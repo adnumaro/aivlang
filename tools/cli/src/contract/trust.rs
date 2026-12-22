@@ -135,9 +135,10 @@ impl Trust {
     }
 
     /// The text that an approver signs. The seal's digest covers the name of
-    /// the destination. The project keeps one approval from serving another.
-    pub fn approval(&self, digest: &str) -> String {
-        format!("aiv/approval/v1 {} {digest}", self.project)
+    /// the destination and its contracts, and the program's digest the code that
+    /// uses them. The project keeps one approval from serving another.
+    pub fn approval(&self, seal: &str, program: &str) -> String {
+        format!("aiv/approval/v2 {} {seal} {program}", self.project)
     }
 
     /// Sign with a key that this environment lists for the role, so a wrong key

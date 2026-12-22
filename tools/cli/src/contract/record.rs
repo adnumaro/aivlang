@@ -69,7 +69,8 @@ pub fn record(
     let trust = Trust::here(root)?;
     // A loopback double is a test. Anything else acts on a trusted approval.
     if !d.test_loopback {
-        doubt(trust.as_ref(), name, &seal, &basis.samples)??;
+        // It approves the contracts. No program runs here.
+        doubt(trust.as_ref(), name, &seal, &basis.samples, None)??;
     }
     // Find a key that does not count before anything is sent.
     let signer = match (key, &trust) {

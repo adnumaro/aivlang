@@ -831,41 +831,35 @@ fn the_kit_records_a_provider_that_nobody_described() {
     assert!(said.contains("does not list this key"), "{said}");
     assert_eq!(provider.report()["attempts good-4"], Value::Null);
     fs::remove_file(root.join("samples/gateway.toml")).unwrap();
-    for args in [
-        &again[..],
-        &[
-            "contract",
-            "record",
-            "gateway.charge.no",
-            "--input",
-            "key=t-5",
-            "--input",
-            "amount=1250",
-            "--input",
-            "currency=eur",
-            "--input",
-            "order=declined-5",
-            "--input",
-            "delivery=t-5",
-        ][..],
-        &[
-            "contract",
-            "record",
-            "gateway.search.one",
-            "--input",
-            "delivery=t-4",
-        ][..],
-    ] {
+    let one = [
+        "contract",
+        "record",
+        "gateway.search.one",
+        "--input",
+        "delivery=t-4",
+    ];
+    let no = charge("no", "declined-5", "t-5");
+    let no: Vec<&str> = no.iter().map(String::as_str).collect();
+    let record = |args: &[&str]| {
         let said = trusted(&provider, &[args, &["--key", &rita]].concat());
         assert!(said.contains("Recorded samples/gateway.toml"), "{said}");
-    }
-    assert_eq!(samples().matches(" rita ").count(), 3);
+        said
+    };
+    record(&again);
+    let said = record(&one);
+    assert!(said.contains("charge.refuse 402"), "{said}");
     assert!(trusted(&provider, &sign).contains("Signed · gateway · alice"));
+    // One more recording proves two claims. The approval still stands: what the
+    // program does is the same, and evidence needs nobody.
+    let said = record(&no);
+    assert!(!said.contains("charge.refuse 402"), "{said}");
+    assert_eq!(samples().matches(" rita ").count(), 3);
     let said = trusted(&provider, &["check"]);
     assert!(
         said.contains("Signed · gateway · alice") && !said.contains("Advisory"),
         "{said}"
     );
+    assert!(said.contains("Unsealed · gateway · charge.no"), "{said}");
     // A real place takes a trusted approval and a recorder's key, before any
     // connection.
     edit(

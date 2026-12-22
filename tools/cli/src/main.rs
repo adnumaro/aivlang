@@ -806,8 +806,10 @@ fn execute(
         println!("Built JavaScript · {}", dest.display());
         return Ok(());
     }
-    let app = project::check(root, sources)?;
-    let bundle = infra::compile(&infra::inputs(root)?, &app)?;
+    let mut app = project::check(root, sources)?;
+    let inputs = infra::inputs(root)?;
+    app.files.extend(infra::files(&inputs));
+    let bundle = infra::compile(&inputs, &app)?;
     hex_policy::announce(&app.external);
     let n = app.policies.len();
     // Recorded replies are compared wherever the program is checked, packaged

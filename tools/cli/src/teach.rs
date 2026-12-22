@@ -709,7 +709,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk contract record sends one real request, so an operator decides when. If the message says that the request left, the provider may have acted. Look there before you send it again. Never write the reply by hand as recorded."
         }
         "U011" => {
-            "Only an operator's environment approves. AIV_TRUST_FILE names an absolute path outside the project with the lines project NAME, approver NAME KEY and recorder NAME KEY, and approvals N if one is not enough. As an author, stop and ask. Never make a key for yourself to pass."
+            "Only an operator's environment approves, and an approval covers the contracts and every file of the program. AIV_TRUST_FILE names an absolute path outside the project with the lines project NAME, approver NAME KEY and recorder NAME KEY, and approvals N if one is not enough. As an author, stop and ask. Never make a key for yourself to pass."
         }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."

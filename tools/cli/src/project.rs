@@ -37,6 +37,8 @@ pub struct Checked {
     pub outbound: crate::outbound::Destinations,
     pub dispatch: Option<aiv_transition::Delivery>,
     pub manifest_hash: String,
+    /// A digest of each file that this program was built from, as it was read.
+    pub files: BTreeMap<String, String>,
     pub modules: BTreeMap<String, TypedModule>,
     pub effects: Effects,
     pub reachable: Effects,
@@ -205,7 +207,18 @@ fn order(
 }
 
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Checked, Diagnostic> {
-    check_config(&config(root)?, sources)
+    let files = files(sources);
+    let mut app = check_config(&config(root)?, sources)?;
+    app.files = files;
+    Ok(app)
+}
+
+/// Before the compiler lowers anything, so the digests are of the files.
+pub fn files(sources: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let digest = |(name, text): (&String, &String)| {
+        (format!("src/{name}.{EXT}"), runtime::shape_id(text))
+    };
+    sources.iter().map(digest).collect()
 }
 
 pub fn config(root: &Path) -> Result<String, Diagnostic> {
@@ -745,6 +758,7 @@ pub(crate) fn check_modules_inner(
         outbound: destinations.clone(),
         dispatch: dispatch.cloned(),
         manifest_hash: String::new(),
+        files: BTreeMap::new(),
         modules,
         effects,
         reachable,

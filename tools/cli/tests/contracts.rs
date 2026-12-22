@@ -860,7 +860,7 @@ fn only_a_signature_from_outside_the_project_counts() {
     assert!(ok && said.contains("Advisory · gateway"), "{said}");
     let (_, said) = environment(root, &["check", "--json"], None);
     let report: Value = serde_json::from_str(&said).unwrap();
-    assert_eq!(report["advisory"], json!(["gateway"]));
+    assert_eq!(report["advisory"], json!({"gateway": null}));
     held(
         environment(root, &SEND, None),
         "names no key that it trusts",
@@ -906,8 +906,8 @@ fn only_a_signature_from_outside_the_project_counts() {
     );
     held(operator.run(root, &SEND), "0 of the 1 approvals");
     // The old signature under the new text is no approval either.
-    let (_, signature) = approved.split_once("\nsignatures\n").unwrap();
-    let forged = fs::read_to_string(root.join(SEAL)).unwrap() + "\nsignatures\n" + signature;
+    let (_, signed) = approved.split_once("\nprogram\n").unwrap();
+    let forged = fs::read_to_string(root.join(SEAL)).unwrap() + "\nprogram\n" + signed;
     fs::write(root.join(SEAL), forged).unwrap();
     assert!(environment(root, &["check"], None).0);
     held(operator.run(root, &SEND), "0 of the 1 approvals");
@@ -951,6 +951,27 @@ fn an_approval_is_of_one_project_by_enough_listed_keys() {
     held(operator.run(root, &SEND), "1 of the 2 approvals");
     operator.sign(root, "bob");
     held(operator.run(root, &SEND), "N103");
+    // Two names under one program. Nobody joins an approval of other code.
+    let adapter = "src/adapter.aivl";
+    edit(
+        root,
+        adapter,
+        "p.amount,p.currency",
+        "p.amount * 100,p.currency",
+    );
+    held(operator.run(root, &SEND), "covers another program");
+    operator.sign(root, "bob");
+    held(operator.run(root, &SEND), "1 of the 2 approvals");
+    edit(
+        root,
+        adapter,
+        "p.amount * 100,p.currency",
+        "p.amount,p.currency",
+    );
+    for name in ["alice", "bob"] {
+        operator.sign(root, name);
+    }
+    held(operator.run(root, &SEND), "N103");
     // The same contracts in another project have no approval.
     operator.trust(&format!("project refunds\napprover alice {alice}\n"));
     held(operator.run(root, &SEND), "0 of the 1 approvals");
@@ -981,6 +1002,118 @@ fn an_approval_is_of_one_project_by_enough_listed_keys() {
     held(
         environment(root, &SEND, Some("/nonexistent/trust")),
         "cannot be read",
+    );
+}
+
+/// The contract says where and what kind. The program says how much. An approval
+/// covers both, and an author's own work goes on without it.
+#[cfg(feature = "server")]
+#[test]
+fn an_approval_covers_the_program_that_runs() {
+    let operator = Operator::new();
+    let dir = project();
+    let root = dir.path();
+    let first = operator.sign(root, "alice");
+    assert!(first.contains("+ program src/adapter.aivl "), "{first}");
+    assert!(
+        first.contains("No earlier approval in this file"),
+        "{first}"
+    );
+    held(operator.run(root, &SEND), "N103");
+    for (file, from, to, named, how) in [
+        (
+            "src/adapter.aivl",
+            "p.amount,p.currency",
+            "p.amount * 100,p.currency",
+            "src/adapter.aivl",
+            "changed",
+        ),
+        (
+            "src/domain.aivl",
+            "pub type Stage",
+            "\npub type Stage",
+            "src/domain.aivl",
+            "changed",
+        ),
+        (
+            "aiv.toml",
+            "deadline_seconds = 86400",
+            "deadline_seconds = 8",
+            "aiv.toml",
+            "changed",
+        ),
+        // What comes back needs no seal, but it changes what the program reads.
+        (
+            FORM,
+            "keep: request-id claimed",
+            "keep: none",
+            "contracts/outbound/gateway",
+            "changed",
+        ),
+    ] {
+        let before = fs::read_to_string(root.join(file)).unwrap();
+        edit(root, file, from, to);
+        // The author can check and build. The answer is advice.
+        let (ok, said) = environment(root, &["check"], None);
+        assert!(ok && said.contains("Advisory · gateway"), "{said}");
+        let line = format!(
+            "{named} · program · The approval of gateway covers another program. This file is {how}"
+        );
+        held(operator.run(root, &SEND), &line);
+        let (ok, said) = operator.run(root, &["check"]);
+        assert!(
+            ok && said.contains(&line) && said.contains("Advisory"),
+            "{said}"
+        );
+        // Whoever signs next learns what is different.
+        let again = operator.sign(root, "alice");
+        let since = format!("Since the last approval: {named} is {how}.");
+        assert!(again.contains(&since), "{again}");
+        assert_eq!(
+            again.matches("Since the last approval").count(),
+            1,
+            "{again}"
+        );
+        held(operator.run(root, &SEND), "N103");
+        fs::write(root.join(file), before).unwrap();
+        operator.sign(root, "alice");
+    }
+    // A new module and one that is gone.
+    fs::write(root.join("src/extra.aivl"), "one = 1\n").unwrap();
+    edit(
+        root,
+        "aiv.toml",
+        "[modules.domain]",
+        "[modules.extra]\nexports = [\"one\"]\n\n[modules.domain]",
+    );
+    held(
+        operator.run(root, &SEND),
+        "src/extra.aivl · program · The approval of gateway covers another program. This file is new",
+    );
+    operator.sign(root, "alice");
+    held(operator.run(root, &SEND), "N103");
+    fs::remove_file(root.join("src/extra.aivl")).unwrap();
+    edit(
+        root,
+        "aiv.toml",
+        "[modules.extra]\nexports = [\"one\"]\n\n",
+        "",
+    );
+    held(operator.run(root, &SEND), "This file is gone since then");
+
+    // An author who rewrites the list of files breaks the signature over it,
+    // and the next approver is told that there is nothing to compare with.
+    let sealed = fs::read_to_string(root.join(SEAL)).unwrap();
+    let line = sealed
+        .lines()
+        .find(|line| line.starts_with("  src/extra.aivl "))
+        .unwrap();
+    fs::write(root.join(SEAL), sealed.replace(&format!("{line}\n"), "")).unwrap();
+    held(operator.run(root, &SEND), "0 of the 1 approvals");
+    assert!(
+        operator
+            .sign(root, "alice")
+            .contains("No earlier approval in this file")
     );
 }
 

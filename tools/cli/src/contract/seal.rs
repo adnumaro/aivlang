@@ -34,7 +34,9 @@ pub struct Seal {
     claims: Vec<String>,
     /// `written DIGEST` or `recorded DIGEST` by name.
     samples: BTreeMap<String, String>,
-    /// Approvals of the digest, by the name of the approver.
+    /// The files of the program that was approved with it, by name.
+    pub program: BTreeMap<String, String>,
+    /// Approvals of the digest and the program, by the name of the approver.
     pub signatures: BTreeMap<String, String>,
 }
 
@@ -104,6 +106,7 @@ impl Seal {
                 .iter()
                 .map(|sample| (sample.name.clone(), listed(sample)))
                 .collect(),
+            program: BTreeMap::new(),
             signatures: BTreeMap::new(),
         };
         seal.digest = seal.identity(destination);
@@ -132,13 +135,40 @@ impl Seal {
 
     pub fn text(&self) -> String {
         let mut out = format!("approved {}\n\n{}", self.digest, self.body());
-        if !self.signatures.is_empty() {
-            out += "\nsignatures\n";
-        }
-        for (name, signature) in &self.signatures {
-            writeln!(out, "  {name} {signature}").unwrap();
+        // Only a signature makes a statement about the code. Without one the
+        // author can change it freely, and the seal is about the contracts.
+        let signed = [("program", &self.program), ("signatures", &self.signatures)];
+        for (title, rows) in signed.into_iter().filter(|_| !self.signatures.is_empty()) {
+            write!(out, "\n{title}\n").unwrap();
+            for (name, value) in rows {
+                writeln!(out, "  {name} {value}").unwrap();
+            }
         }
         out
+    }
+
+    /// One name for the files that were approved together.
+    pub fn program_digest(&self) -> String {
+        let rows = self
+            .program
+            .iter()
+            .map(|(name, digest)| format!("{name} {digest}\n"));
+        shape_id(&format!("aiv/program/v1\n{}", rows.collect::<String>()))
+    }
+
+    /// Each file that is not as it was approved.
+    pub fn moved(&self, now: &BTreeMap<String, String>) -> Vec<(String, &'static str)> {
+        let names: std::collections::BTreeSet<_> = self.program.keys().chain(now.keys()).collect();
+        let change = |name: &String| match (self.program.get(name), now.get(name)) {
+            (Some(before), Some(after)) if before == after => None,
+            (Some(_), Some(_)) => Some("changed"),
+            (None, _) => Some("new"),
+            (_, None) => Some("gone"),
+        };
+        names
+            .into_iter()
+            .filter_map(|name| Some((name.clone(), change(name)?)))
+            .collect()
     }
 
     /// Only the text that the Kit writes. None after an edit by hand.
@@ -160,11 +190,13 @@ impl Seal {
             rows: pairs(part()?)?,
             claims: part()?.into_iter().map(str::to_owned).collect(),
             samples: pairs(part()?)?.into_iter().collect(),
-            signatures: match part() {
-                Some(lines) => pairs(lines)?.into_iter().collect(),
-                None => BTreeMap::new(),
-            },
+            program: BTreeMap::new(),
+            signatures: BTreeMap::new(),
         };
+        if let Some(lines) = part() {
+            seal.program = pairs(lines)?.into_iter().collect();
+            seal.signatures = pairs(part()?)?.into_iter().collect();
+        }
         seal.digest = seal.identity(destination);
         (seal.text() == text).then_some(seal)
     }
@@ -262,7 +294,11 @@ impl Seal {
                 let short = sample.len() - 56;
                 format!("sample {name} {}", &sample[..short])
             });
-            rows.chain(claims).chain(samples).collect()
+            let program = seal
+                .program
+                .iter()
+                .map(|(name, digest)| format!("program {name} {}", &digest[..8]));
+            rows.chain(claims).chain(samples).chain(program).collect()
         };
         let (before, after) = (lines(old), lines(self));
         let mut out = String::new();

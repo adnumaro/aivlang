@@ -1014,6 +1014,20 @@ fn contract_files_deliver_what_their_seal_approves() {
             .arg("--key")
             .arg(&key),
     );
+    // The approval is of this program and of no other.
+    let adapter = root.join("src/adapter.aivl");
+    let code = fs::read_to_string(&adapter).unwrap();
+    let greedy = code.replacen("p.amount,p.currency", "p.amount * 100,p.currency", 1);
+    assert_ne!(greedy, code);
+    fs::write(&adapter, greedy).unwrap();
+    let refused = trial.quiet(dispatch(&trial).output().unwrap());
+    let said = String::from_utf8_lossy(&refused.stderr).to_string();
+    assert!(
+        !refused.status.success() && said.contains("src/adapter.aivl"),
+        "{said}"
+    );
+    assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
+    fs::write(&adapter, code).unwrap();
     let report = trial.report(dispatch(&trial).spawn().unwrap());
     assert_eq!(counts(&report)["sent"], 2, "{report}");
     assert_eq!(counts(&report)["refused"], 1, "{report}");
