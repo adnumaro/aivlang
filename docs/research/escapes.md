@@ -16,6 +16,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Branches merged after round three | 5 of 5 |
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
+| Found later, in the comparison with recorded replies | 3, all fixed |
 
 ## What happened
 
@@ -142,9 +143,36 @@ Three things follow.
 
 After the fix the script prints `25 closed, 4 open`: T1 three times and K7.
 
+## Three more, in the comparison with recorded replies
+
+`aivk check` learned to [compare an outbound declaration with recorded replies](outbound.md#compare-the-declaration-with-recorded-replies) on another branch the same day. It merged from `fa408c2` with a passing offline suite. One reviewer then read it and ran it as an author would. The tables and counts above cover the first 17 escapes and do not include these.
+
+| Id | Command | What was accepted | Pattern | State |
+|---|---|---|---|---|
+| S1 | `aivk check` | A sample that states 2,000,000 bytes, 80 header lines or two framings passed as `Answered`. The same reply was `Unknown` over TLS | Yes without looking | Fixed |
+| S2 | `aivk check` | An empty file, samples commented out, a table without a sample and a file in the place of `samples/` printed the plain `OK` line | Yes without looking | Fixed |
+| S3 | `aivk check` | A documented request matched another request: `item.sku` for `sku` inside `item`, no body for a body, `null` for an absent key | Another shape | Fixed |
+
+**S1.** The chapter had a section named "One decoder". Its author had split the host's reply function and called the second half, so the first half never saw a sample. One sentence said that framing stayed outside. The sample format still accepted the headers that the check ignored. The fix removes the split. The check now writes the sample as the bytes of a response and enters where a live call enters. A test compares 20 replies on both paths.
+
+**S2.** The lesson for N104 told an author to keep the recording, and nothing noticed when the author did not. The manifest now states the digest of the approved file. The report names each call without a sample.
+
+**S3.** The runner flattened both bodies into dotted paths and looked up only what the sample stated. It now compares the two decoded bodies as values.
+
+Before committing the fix, its author looked for neighbours of the three reported cases and found six. Each is refused and tested:
+
+- two spellings of one header name, of which one silently won
+- a line break inside a header value, which added a header that the sample did not show
+- `content-encoding = "gzip"` beside a readable body, which no provider sends
+- a repeated key in a stated request body, of which the last one won
+- a changed `expect`, which cleared N104 without touching the recorded body
+- a request that states only its inputs, which compared nothing. It replays as `samples/nothing.toml`
+
+All 12 recorded inputs print `OK` on `fa408c2`. `sh bench/escapes/replay.sh` prints `25 closed, 17 open` there and `38 closed, 4 open` with the fix: K7 and T1 three times.
+
 ## Where the defects lived
 
-All 17 are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+All 17, and the three found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
 
 Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
 

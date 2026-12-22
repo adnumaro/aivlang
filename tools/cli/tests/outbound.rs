@@ -20,6 +20,12 @@ const MAIN: &str = include_str!("../../../examples/outbound/src/main.aivl");
 fn project(manifest: &str, orders: &str, main: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
+    // These projects carry no samples, so their manifest states none.
+    let manifest = manifest
+        .lines()
+        .filter(|line| !line.starts_with("samples = "))
+        .map(|line| format!("{line}\n"))
+        .collect::<String>();
     fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
     fs::write(dir.path().join("src/orders.aivl"), orders).unwrap();
     fs::write(dir.path().join("src/main.aivl"), main).unwrap();

@@ -1,0 +1,9 @@
+# Synthetic. The documentation shows no body. The host sends one.
+[place.s]
+expect = "Answered"
+status = 200
+body = '{"id":"ord-1001","status":"accepted","units":2}'
+[place.s.request]
+inputs = { key = "k-1001", sku = "sku-7", units = 2 }
+method = "POST"
+body = ""
