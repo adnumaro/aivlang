@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use std::{
     env, fs,
     io::{Read, Seek, Write},
+    os::unix::process::ExitStatusExt,
     path::Path,
     process::{Command, Stdio},
     thread,
@@ -18,9 +19,11 @@ fn tokens(s: &str) -> usize {
 fn file(base: &Path, rel: &str, src: &str) {
     fs::write(base.join(rel), src).unwrap()
 }
+/// A program has 60 seconds of processor time, so a busy machine changes no result.
 fn command(name: &str) -> Command {
-    let mut cmd = Command::new(name);
-    cmd.env_clear()
+    let mut cmd = Command::new("/bin/sh");
+    cmd.args(["-c", r#"ulimit -t 60 && exec "$0" "$@""#, name])
+        .env_clear()
         .env("PATH", env::var("PATH").unwrap())
         .env("LANG", "en_US.UTF-8")
         .env("ERL_FLAGS", "+S 1:1 +A 1 +SDcpu 1 +SDio 1");
@@ -41,9 +44,14 @@ fn launch(mut cmd: Command, source: &[u8]) -> Result<Vec<u8>, String> {
         .stderr(Stdio::from(errors.try_clone().unwrap()))
         .spawn()
         .unwrap();
-    let deadline = Instant::now() + Duration::from_secs(60);
+    // Only a program that waits without working gets here.
+    let deadline = Instant::now() + Duration::from_secs(1800);
     loop {
         if let Some(status) = proc.try_wait().unwrap() {
+            // SIGXCPU has this number on macOS and Linux.
+            if status.signal() == Some(24) {
+                return Err("limit".into());
+            }
             errors.rewind().unwrap();
             let mut err = String::new();
             errors
