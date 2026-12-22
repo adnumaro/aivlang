@@ -43,6 +43,8 @@ tools/cli/tests/delivery_postgres.rs
   s_d7e74acac0c60d::t_2757f5a108f0b7 850-855,864
 docs/research/dispatch.md
   s_d7e74acac0c60d::t_2fe0711d7e9a3b 30
+docs/research/Aiv.sha256
+  s_d7e74acac0c60d::t_f952a179ca5326 1
 ---
 {
   "schema_version": "authorship/3.0.0",
