@@ -1,8 +1,9 @@
 //! A failing project gets one checked action per diagnostic. Applying a repair
-//! writes one file, or nothing when the project changed after the preview.
+//! writes one source file, or nothing when the project changed after the preview.
+//! The manifest belongs to the operator and stays byte-identical.
 use serde_json::{Value, json};
-use std::process::{Command, Output};
-use std::{collections::BTreeMap, fs, path::Path};
+use std::process::{Command, Output, Stdio};
+use std::{collections::BTreeMap, fs, path::Path, thread, time::Duration};
 
 const POLICY: &str = r#"edition = 4
 entry = "main"
@@ -81,8 +82,19 @@ fn rejected(out: &Output, code: &str) -> Value {
     error
 }
 
+/// The report on stdout. Like `check`, its exit status and `ok` say whether the project checks.
+fn report(out: &Output) -> Value {
+    assert!(out.stderr.is_empty(), "{out:?}");
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["ok"], report["diagnostics"] == json!([]));
+    assert_eq!(report["ok"], out.status.success());
+    assert_eq!(out.status.code(), Some(i32::from(report["ok"] == false)));
+    assert_eq!(report["scope"].is_string(), report["ok"] == false);
+    report
+}
+
 fn preview(root: &Path) -> Value {
-    success(&run(root, &["repair"]))
+    report(&run(root, &["repair"]))
 }
 
 fn apply(root: &Path, base: &Value, id: &str) -> Output {
@@ -110,7 +122,6 @@ fn only(root: &Path) -> (Value, Value) {
     let before = files(root);
     let report = preview(root);
     assert_eq!(files(root), before);
-    assert_eq!(report["checked"], false);
     let found = report["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 1, "{report}");
     assert_eq!(found[0]["actions"].as_array().unwrap().len(), 1);
@@ -138,10 +149,12 @@ fn repaired(root: &Path, class: &str) -> Value {
     assert_eq!(action["class"], class);
     assert_eq!(action["remaining"], json!([]));
     let id = action["id"].as_str().unwrap();
-    let after = success(&apply(root, &base, id));
-    assert_eq!(after["checked"], true, "{after}");
+    assert!(action.get("new").is_none());
+    let manifest = fs::read(root.join("aiv.toml")).unwrap();
+    let after = report(&apply(root, &base, id));
+    assert_eq!(after["ok"], true, "{after}");
     assert_eq!(after["applied"], id);
-    assert_eq!(after["diagnostics"], json!([]));
+    assert_eq!(fs::read(root.join("aiv.toml")).unwrap(), manifest);
     assert_ne!(after["base"], base);
     success(&run(root, &["check", "--json"]));
     found
@@ -152,7 +165,7 @@ fn a_misspelled_name_returns_to_the_only_one_the_types_accept() {
     for (file, from, to, place) in [
         // A local value, a record field, a function, a qualifier and imported members.
         ("src/main.aivl", "policy.minimum", "polcy.minimum", (4, 58)),
-        ("src/main.aivl", "policy.minimum", "policy.minimun", (4, 65)),
+        ("src/main.aivl", "policy.minimum", "policy.minmum", (4, 65)),
         ("src/main.aivl", "(allowed(3", "(alowed(3", (3, 12)),
         ("src/main.aivl", "rules.quorum", "ruels.quorum", (4, 38)),
         ("src/main.aivl", "rules.quorum", "rules.qourum", (4, 44)),
@@ -187,7 +200,7 @@ fn a_dependent_module_can_settle_the_name() {
     write(
         root,
         "src/rules.aivl",
-        &format!("{RULES}limit policy:domain.Policy = policy.minimun\n"),
+        &format!("{RULES}limit policy:domain.Policy = policy.minmum\n"),
     );
     replace(
         root,
@@ -220,63 +233,216 @@ fn grouping_is_one_repair_with_the_same_edits_as_suggest() {
     );
 }
 
+/// A private operation of another module that holds a grant the caller lacks.
+fn guarded(call: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    write(
+        root,
+        "aiv.toml",
+        "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"rules\"]\n[modules.rules]\nexports = [\"safe\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n",
+    );
+    write(
+        root,
+        "src/rules.aivl",
+        "safe!Print = ~p\"safe\"\nsecret!Print = ~p\"internal\"\n",
+    );
+    write(root, "src/main.aivl", &format!("main!Print = {call}\n"));
+    dir
+}
+
 #[test]
-fn a_missing_import_or_export_changes_only_its_list() {
-    for (from, to, class, list, value, code) in [
-        ("\"rules\", ", "", "import", "main.imports", "rules", "T001"),
+fn a_call_never_obtains_its_own_approval() {
+    let dir = guarded("rules.secret()");
+    let found = decides(dir.path(), "T001");
+    assert_eq!(
+        found["expected"],
+        json!({"manifest":"modules.rules.exports", "value":"secret"})
+    );
+    // A misspelled name returns to the approved operation, never to the private one.
+    repaired(guarded("rules.saef()").path(), "name");
+    let found = decides(guarded("rules.secert()").path(), "T001");
+    assert_eq!(found["expected"], json!({"names":["safe"]}));
+}
+
+#[test]
+fn a_missing_approval_names_its_manifest_entry_and_writes_nothing() {
+    for (from, to, list, value, code) in [
+        ("\"rules\", ", "", "main.imports", "rules", "T001"),
         (
             ", \"aiv/console\"",
             "",
-            "import",
             "main.imports",
             "aiv/console",
             "A002",
         ),
-        ("\"main\", ", "", "export", "main.exports", "main", "A009"),
-        (
-            "[\"quorum\"]",
-            "[ ]",
-            "export",
-            "rules.exports",
-            "quorum",
-            "T001",
-        ),
+        ("\"main\", ", "", "main.exports", "main", "A009"),
+        ("[\"quorum\"]", "[ ]", "rules.exports", "quorum", "T001"),
         (
             "exports = [\"quorum\"]\n",
             "",
-            "export",
             "rules.exports",
             "quorum",
             "T001",
         ),
+        ("grants = [\"Print\"]\n", "", "main.grants", "Print", "E301"),
+        (
+            "exports = [\"main\", \"allowed\"]",
+            "exports = [\"main\", \"allowed\"]\ncalls = []",
+            "main.calls",
+            "rules.quorum",
+            "A010",
+        ),
     ] {
         let dir = broken("aiv.toml", from, to);
-        let root = dir.path();
-        let found = repaired(root, class);
-        assert_eq!(found["code"], code);
-        assert_eq!(
-            found["expected"],
-            json!({"manifest":format!("modules.{list}"), "value":value})
+        let found = decides(dir.path(), code);
+        let list = format!("modules.{list}");
+        assert_eq!(found["expected"], json!({"manifest":list, "value":value}));
+        assert_eq!(found["file"], "src/main.aivl");
+        let reason = found["actions"][0]["reason"].as_str().unwrap();
+        assert!(
+            reason.contains(&format!("ask the operator to add \"{value}\" to {list}.")),
+            "{reason}"
         );
-        assert_eq!(found["actions"][0]["edits"].as_array().unwrap().len(), 1);
-        // List order aside, the manifest is the approved one and keeps its comment.
-        let text = fs::read_to_string(root.join("aiv.toml")).unwrap();
-        assert!(text.contains("# reviewed"));
-        let sorted = |text: &str| {
-            let mut table: toml::Table = text.parse().unwrap();
-            for (_, module) in table["modules"].as_table_mut().unwrap() {
-                for (_, list) in module.as_table_mut().unwrap() {
-                    list.as_array_mut()
-                        .unwrap()
-                        .sort_by_key(ToString::to_string);
-                }
-            }
-            table
-        };
-        assert_eq!(sorted(&text), sorted(POLICY), "{to}");
-        write(root, "aiv.toml", POLICY);
-        assert_eq!(files(root), files(project().path()));
+        assert!(!reason.contains("would then fail"), "{reason}");
     }
+    // One entry can need another. Both belong to the operator.
+    let dir = broken("aiv.toml", ", \"aiv/console\"]\ngrants = [\"Print\"]", "]");
+    let found = decides(dir.path(), "A002");
+    assert_eq!(found["expected"]["value"], "aiv/console");
+    let reason = found["actions"][0]["reason"].as_str().unwrap();
+    assert!(reason.contains("would then fail with E301"), "{reason}");
+
+    // An adapter outside Aiv is an approval too.
+    let dir = broken(
+        "src/main.aivl",
+        "allowed(3, policy)",
+        "decimal.add(\"1\", \"2\")",
+    );
+    let found = decides(dir.path(), "T001");
+    assert_eq!(
+        found["expected"],
+        json!({"manifest":"modules.main.imports", "value":"aiv/external/decimal"})
+    );
+    // Two modules can share the qualifier. The operator knows which one is meant.
+    let dir = broken("aiv.toml", "\"rules\", ", "");
+    let root = dir.path();
+    fs::create_dir(root.join("src/old")).unwrap();
+    write(root, "src/old/rules.aivl", RULES);
+    let manifest = fs::read_to_string(root.join("aiv.toml")).unwrap();
+    write(
+        root,
+        "aiv.toml",
+        &format!("{manifest}[modules.\"old/rules\"]\nexports = [\"quorum\"]\n"),
+    );
+    let found = decides(root, "T001");
+    assert_eq!(found["expected"]["value"], json!(["old/rules", "rules"]));
+    // Edition 3 rejects external adapters, which hides the failure without resolving it.
+    let dir = broken("aiv.toml", ", \"aiv/console\"", "");
+    replace(dir.path(), "aiv.toml", "edition = 4", "edition = 3");
+    let found = decides(dir.path(), "A002");
+    assert_eq!(found["expected"]["value"], "aiv/console");
+
+    let dir = project();
+    write(dir.path(), "src/extra.aivl", "one = 1\n");
+    let found = decides(dir.path(), "A001");
+    assert_eq!(
+        found["expected"],
+        json!({"manifest":"modules", "value":"extra"})
+    );
+}
+
+#[test]
+fn a_manifest_failure_points_at_its_entry() {
+    for (from, to, code, place, expected) in [
+        (
+            "[modules.domain]",
+            "[modules.domain]\nx = [",
+            "A000",
+            (13, 6),
+            None,
+        ),
+        (
+            "[modules.domain]",
+            "[modules.domain]\nexprts = []",
+            "A000",
+            (13, 1),
+            None,
+        ),
+        (
+            "edition = 4",
+            "edition = 5",
+            "A000",
+            (1, 1),
+            Some(json!({"edition":4})),
+        ),
+        (
+            "entry = \"main\"",
+            "entry = \"mian\"",
+            "A005",
+            (2, 1),
+            Some(json!({"modules":["domain", "main", "rules"]})),
+        ),
+        (
+            "\"rules\", ",
+            "\"ruels\", ",
+            "A005",
+            (6, 22),
+            Some(json!({"modules":["domain", "rules"]})),
+        ),
+        (
+            "[modules.domain]",
+            "[modules.domain]\n[modules.votes]",
+            "A005",
+            (13, 10),
+            Some(json!({"file":"src/votes.aivl"})),
+        ),
+        ("\"Print\"", "\"Pritn\"", "A008", (7, 11), None),
+    ] {
+        let found = decides(broken("aiv.toml", from, to).path(), code);
+        assert_eq!(
+            json!([found["file"], found["line"], found["column"]]),
+            json!(["aiv.toml", place.0, place.1]),
+            "{to}"
+        );
+        if let Some(expected) = expected {
+            assert_eq!(found["expected"], expected);
+        }
+        let reason = found["actions"][0]["reason"].as_str().unwrap();
+        assert!(reason.contains("operator"), "{reason}");
+    }
+}
+
+#[test]
+fn the_contract_is_specific_to_the_failure() {
+    for (line, expected) in [
+        (
+            "extra x:Int = x(1)",
+            json!({"type":"a function", "given":"Int"}),
+        ),
+        (
+            "extra x:Int = x.0",
+            json!({"type":"a tuple", "given":"Int"}),
+        ),
+        ("extra x x = 1", json!({"unique":"x"})),
+        ("extra x = double(x, 1)", json!({"arguments":1, "given":2})),
+        (
+            "extra x:Int = x <> \"a\"",
+            json!({"type":"String", "given":"Int"}),
+        ),
+    ] {
+        let dir = project();
+        write(dir.path(), "src/rules.aivl", &format!("{RULES}{line}\n"));
+        assert_eq!(decides(dir.path(), "T001")["expected"], expected, "{line}");
+    }
+    let dir = project();
+    write(dir.path(), "src/rules.aivl", &format!("{RULES}extra = (\n"));
+    let found = decides(dir.path(), "P003");
+    assert_eq!(found["expected"]["here"], "Expected a closing delimiter.");
+    let dir = broken("src/domain.aivl", "label: String)", "label String)");
+    let found = decides(dir.path(), "P001");
+    assert!(found["expected"]["tokens"].is_array(), "{found}");
 }
 
 #[test]
@@ -326,7 +492,7 @@ fn unknown_and_reused_identifiers_are_refused_without_writes() {
     }
     assert_eq!(files(root), before);
 
-    let after = success(&apply(root, &base, id));
+    let after = report(&apply(root, &base, id));
     let fixed = files(root);
     rejected(&apply(root, &base, id), "F001");
     rejected(&apply(root, &after["base"], id), "F002");
@@ -337,16 +503,14 @@ fn unknown_and_reused_identifiers_are_refused_without_writes() {
 fn decisions_get_no_repair() {
     // The types accept an inverted comparison, so there is nothing to report.
     let dir = broken("src/rules.aivl", "count >= minimum", "count < minimum");
-    let report = preview(dir.path());
-    assert_eq!(report["checked"], true);
-    assert_eq!(report["diagnostics"], json!([]));
+    assert_eq!(preview(dir.path())["ok"], true);
 
     // A repair next to it leaves the comparison for the author's tests.
     replace(
         dir.path(),
         "src/main.aivl",
         "policy.minimum",
-        "policy.minimun",
+        "policy.minmum",
     );
     repaired(dir.path(), "name");
     let rules = fs::read_to_string(dir.path().join("src/rules.aivl")).unwrap();
@@ -376,23 +540,9 @@ fn decisions_get_no_repair() {
         ),
         // The export is already listed. The definition is missing.
         ("src/main.aivl", "main!Print =", "mian!Print =", "A006"),
-        // Permissions and grants.
-        ("aiv.toml", "grants = [\"Print\"]\n", "", "E301"),
-        (
-            "aiv.toml",
-            "exports = [\"main\", \"allowed\"]",
-            "exports = [\"main\", \"allowed\"]\ncalls = []",
-            "A010",
-        ),
     ] {
         decides(broken(file, from, to).path(), code);
     }
-    // An import alone cannot carry the capability it would need.
-    let dir = broken("aiv.toml", ", \"aiv/console\"]\ngrants = [\"Print\"]", "]");
-    let found = decides(dir.path(), "A002");
-    assert_eq!(found["expected"]["value"], "aiv/console");
-    let reason = found["actions"][0]["reason"].as_str().unwrap();
-    assert!(reason.contains("E301"), "{reason}");
 }
 
 #[test]
@@ -406,29 +556,117 @@ fn an_open_choice_or_a_missing_definition_stays_with_the_author() {
     let found = decides(dir.path(), "T001");
     assert_eq!(found["expected"], json!({"names":["count", "minimum"]}));
 
-    // `invalid` fits the type and inverts the meaning. It is not a misspelling.
-    let dir = project();
-    replace(
-        dir.path(),
+    // More names than the Kit tries. The closest ones come first and nothing is chosen.
+    let dir = broken(
         "src/rules.aivl",
         "count >= minimum",
-        "valid(count - minimum)",
+        "dubble(count) >= minimum",
     );
-    let rules = fs::read_to_string(dir.path().join("src/rules.aivl")).unwrap();
-    write(
-        dir.path(),
-        "src/rules.aivl",
-        &format!("{rules}invalid n = n < 0\n"),
-    );
+    let mut rules = fs::read_to_string(dir.path().join("src/rules.aivl")).unwrap();
+    for n in 0..130 {
+        rules += &format!("helper_{n} n = n + {n}\n");
+    }
+    write(dir.path(), "src/rules.aivl", &rules);
     let found = decides(dir.path(), "T001");
-    assert_eq!(found["expected"], json!({"names":["invalid"]}));
+    assert_eq!(found["expected"]["names"][0], "double");
+}
+
+#[test]
+fn a_different_existing_name_is_listed_and_never_offered() {
+    for (unknown, known) in [
+        ("min_votes", "max_votes"),
+        ("is_owner", "is_other"),
+        ("valid", "invalid"),
+        ("minimum_of", "maximum_of"),
+    ] {
+        let dir = broken(
+            "src/rules.aivl",
+            "count >= minimum",
+            &format!("{unknown}(count - minimum)"),
+        );
+        let rules = fs::read_to_string(dir.path().join("src/rules.aivl")).unwrap();
+        let rules = format!("{rules}{known} n = n < 0\n");
+        write(dir.path(), "src/rules.aivl", &rules);
+        let found = decides(dir.path(), "T001");
+        assert_eq!(found["expected"], json!({"names":[known]}));
+    }
+    let dir = broken("src/domain.aivl", "minimum: Int", "maximum: Int");
+    let found = decides(dir.path(), "T001");
+    assert_eq!(found["expected"], json!({"names":["maximum"]}));
+}
+
+#[test]
+fn a_slip_is_repaired_when_the_name_is_known() {
+    for (from, to) in [
+        ("task.approved", "task.aproved"),
+        ("task.title", "task.titel"),
+        ("domain.Task(\"a\"", "domain.Tsk(\"a\""),
+    ] {
+        let dir = project();
+        let root = dir.path();
+        let task = "pub type Task { Task(title: String, approved: Bool) }\n";
+        write(root, "src/domain.aivl", &format!("{DOMAIN}{task}"));
+        let extra = "open task:domain.Task = !task.approved\nnamed task:domain.Task = task.title <> \"!\"\nmade = domain.Task(\"a\", True)\n";
+        write(root, "src/main.aivl", &format!("{MAIN}{extra}"));
+        success(&run(root, &["check", "--json"]));
+        replace(root, "src/main.aivl", from, to);
+        repaired(root, "name");
+    }
+}
+
+#[test]
+fn only_the_spelling_can_choose_a_type() {
+    let dir = project();
+    let line = |name: &str| format!("{RULES}extra x:{name} = x\n");
+    write(dir.path(), "src/rules.aivl", &line("Strng"));
+    let found = repaired(dir.path(), "name");
+    assert_eq!(found["expected"]["known_types"][0], "String");
+    write(dir.path(), "src/rules.aivl", &line("Text"));
+    let found = decides(dir.path(), "T001");
+    assert!(found["expected"]["known_types"].as_array().unwrap().len() > 1);
+}
+
+#[test]
+fn a_repair_marks_a_failure_it_reveals_or_causes() {
+    // The only field fits inside `limit`, but its caller needs an Int.
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    write(
+        root,
+        "aiv.toml",
+        "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"domain\", \"rules\"]\n[modules.rules]\nexports = [\"limit\"]\nimports = [\"domain\"]\n[modules.domain]\n",
+    );
+    write(
+        root,
+        "src/domain.aivl",
+        "pub type Policy { Policy(label: String) }\n",
+    );
+    write(
+        root,
+        "src/rules.aivl",
+        "limit policy:domain.Policy = policy.lable\n",
+    );
+    write(
+        root,
+        "src/main.aivl",
+        "main = rules.limit(domain.Policy(\"two\")) + 1\n",
+    );
+    let (base, found) = only(root);
+    let action = &found["actions"][0];
+    assert_eq!(action["remaining"], json!(["T001 src/main.aivl:1:8"]));
+    assert_eq!(action["new"], action["remaining"]);
+    let after = report(&apply(root, &base, action["id"].as_str().unwrap()));
+    // The write is confirmed, and the exit status still says that the project fails.
+    assert_eq!(after["applied"], action["id"]);
+    assert_eq!(after["ok"], false);
 }
 
 #[test]
 fn several_failures_are_listed_and_repaired_one_at_a_time() {
     let dir = broken("src/main.aivl", "domain.Policy(2", "domain.Polcy(2");
     let root = dir.path();
-    replace(root, "src/main.aivl", "policy.minimum", "policy.minimun");
+    replace(root, "src/main.aivl", "policy.minimum", "policy.minmum");
     let first = preview(root);
     let found = first["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 2, "{first}");
@@ -436,14 +674,16 @@ fn several_failures_are_listed_and_repaired_one_at_a_time() {
         found[0]["actions"][0]["remaining"],
         json!(["T001 src/main.aivl:4:65"])
     );
+    // The preview already listed it.
+    assert!(found[0]["actions"][0].get("new").is_none());
     let id = |found: &Value| found["actions"][0]["id"].as_str().unwrap().to_owned();
-    let next = success(&apply(root, &first["base"], &id(&found[0])));
-    assert_eq!(next["checked"], false);
+    let next = report(&apply(root, &first["base"], &id(&found[0])));
+    assert_eq!(next["ok"], false);
     // The second identifier belongs to the state before the first write.
     rejected(&apply(root, &first["base"], &id(&found[1])), "F001");
     rejected(&apply(root, &next["base"], &id(&found[1])), "F002");
-    let last = success(&apply(root, &next["base"], &id(&next["diagnostics"][0])));
-    assert_eq!(last["checked"], true);
+    let last = report(&apply(root, &next["base"], &id(&next["diagnostics"][0])));
+    assert_eq!(last["ok"], true);
     assert_eq!(files(root), files(project().path()));
 }
 
@@ -452,18 +692,88 @@ fn the_fingerprint_is_the_ticket_base() {
     let dir = project();
     let ticket = success(&run(dir.path(), &["ticket", "main.allowed"]));
     let clean = preview(dir.path());
-    assert_eq!(clean["checked"], true);
+    assert_eq!(clean["ok"], true);
     assert_eq!(clean["base"], ticket["base"]);
+}
+
+/// Two failures with one repair each, so either can be applied first.
+fn two() -> (tempfile::TempDir, Value, Vec<String>) {
+    let dir = broken("src/main.aivl", "(allowed(3", "(alowed(3");
+    replace(
+        dir.path(),
+        "src/main.aivl",
+        "policy.minimum",
+        "policy.minmum",
+    );
+    let first = preview(dir.path());
+    let found = first["diagnostics"].as_array().unwrap();
+    let ids = found
+        .iter()
+        .map(|d| d["actions"][0]["id"].as_str().unwrap().to_owned());
+    let ids: Vec<_> = ids.collect();
+    assert_eq!(ids.len(), 2);
+    (dir, first["base"].clone(), ids)
 }
 
 #[cfg(unix)]
 #[test]
-fn a_write_keeps_the_file_mode() {
+fn a_repair_waits_for_the_project_lock_and_checks_again() {
+    let dir = broken("src/main.aivl", "(allowed(3", "(alowed(3");
+    let root = dir.path();
+    let (base, found) = only(root);
+    let lock = fs::File::open(root).unwrap();
+    lock.lock().unwrap();
+    let mut waiting = Command::new(env!("CARGO_BIN_EXE_aivk"))
+        .current_dir(root)
+        .args(["repair", ".", "--base", base.as_str().unwrap(), "--apply"])
+        .arg(found["actions"][0]["id"].as_str().unwrap())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    thread::sleep(Duration::from_secs(2));
+    assert!(waiting.try_wait().unwrap().is_none(), "ignored the lock");
+    // The holder of the lock changes the project first.
+    replace(root, "src/main.aivl", "policy.minimum", "2");
+    let changed = files(root);
+    lock.unlock().unwrap();
+    rejected(&waiting.wait_with_output().unwrap(), "F001");
+    assert_eq!(files(root), changed);
+}
+
+#[test]
+fn concurrent_repairs_with_one_base_apply_once() {
+    for _ in 0..8 {
+        let (dir, base, ids) = two();
+        let root = dir.path();
+        let out: Vec<_> = thread::scope(|scope| {
+            let runs: Vec<_> = ids
+                .iter()
+                .map(|id| scope.spawn(|| apply(root, &base, id)))
+                .collect();
+            runs.into_iter().map(|run| run.join().unwrap()).collect()
+        });
+        let (done, refused): (Vec<_>, Vec<_>) = out.iter().partition(|o| o.stderr.is_empty());
+        assert_eq!((done.len(), refused.len()), (1, 1), "{out:?}");
+        assert!(ids.iter().any(|id| report(done[0])["applied"] == **id));
+        rejected(refused[0], "F001");
+        assert_eq!(preview(root)["diagnostics"].as_array().unwrap().len(), 1);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_write_replaces_the_file_whole_and_keeps_its_mode() {
     use std::os::unix::fs::PermissionsExt;
     let dir = broken("src/main.aivl", "(allowed(3", "(alowed(3");
     let path = dir.path().join("src/main.aivl");
+    let before = fs::read_to_string(&path).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+    // A reader that opened the file earlier never sees a partial write.
+    let mut reader = fs::File::open(&path).unwrap();
     repaired(dir.path(), "name");
+    assert_eq!(std::io::read_to_string(&mut reader).unwrap(), before);
+    assert_ne!(fs::read_to_string(&path).unwrap(), before);
     assert_eq!(
         fs::metadata(path).unwrap().permissions().mode() & 0o777,
         0o640

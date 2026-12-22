@@ -1,25 +1,23 @@
 //! Preview prechecked repairs for a failing project and apply exactly one.
 //! Edits come from checker evidence, never from message text. The Kit applies
 //! each one in memory and checks the project again before giving it an identifier.
-//! A repair spells a name, groups an expression or lists a module's own import or
-//! export. Comparisons, connectives, negations, literals, calls and grants stay
-//! with the author.
+//! A repair spells a name or groups an expression in one source file. The manifest
+//! belongs to the operator, so a missing approval is named and never written.
+//! Comparisons, connectives, negations and literals stay with the author.
 use crate::{
-    Diagnostic, compose, infra,
+    Diagnostic, MANIFEST, compose, infra,
     operation::Sources,
     project, runtime,
     suggestions::{self, Edit},
     teach,
 };
 use aiv_core::{
-    error::misspells,
     parse::{Token, lexer::make_equation_tokenizer},
     type_::{
         error::{Error, UnknownTypeHint},
         printer::{Names, Printer},
     },
 };
-use serde::Deserialize;
 use serde_json::{Value, json};
 use src_span::SrcSpan;
 use std::{
@@ -28,57 +26,128 @@ use std::{
     io::Write,
     path::Path,
 };
+use toml::de::{DeTable, DeValue};
 
 // shortcut: names are tried one by one. Batch them if a check stops taking milliseconds.
 const MAX_OPTIONS: usize = 128;
 const MAX_NAMES: usize = 8;
 
-/// `aivk check` reports the first type error. Keep the evidence behind all of them.
+/// `aivk check` reports one message. Keep the evidence behind it and its other type errors.
 #[derive(Debug)]
-pub struct Typing {
+pub struct Cause {
     pub evidence: Option<Evidence>,
     pub others: Vec<Diagnostic>,
 }
 
-/// What the type checker knew at a failing location.
+/// What the checker knew at a failing location.
 #[derive(Debug)]
 pub enum Evidence {
     Contract(Value),
-    Unknown {
-        name: String,
-        span: SrcSpan,
-        /// Module that should provide the name.
-        module: Option<String>,
-        /// The name qualifies another one, as in `name.field`.
-        qualifier: bool,
-        options: Vec<String>,
+    /// One manifest entry. Without a contract it is missing and needs approval.
+    Manifest {
+        path: Vec<String>,
+        contract: Option<Value>,
     },
+    Unknown(Unknown),
+}
+
+#[derive(Debug)]
+pub struct Unknown {
+    name: String,
+    span: SrcSpan,
+    kind: Kind,
+    options: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Kind {
+    Value,
+    Type,
+    /// The name qualifies another one, as in `name.field`.
+    Qualifier,
+}
+
+fn owned(path: &[&str]) -> Vec<String> {
+    path.iter().map(ToString::to_string).collect()
+}
+
+impl Diagnostic {
+    fn because(mut self, evidence: Evidence) -> Self {
+        self.cause = Some(Box::new(Cause {
+            evidence: Some(evidence),
+            others: Vec::new(),
+        }));
+        self
+    }
+
+    pub fn expects(self, contract: Value) -> Self {
+        self.because(Evidence::Contract(contract))
+    }
+
+    /// The checker needs this manifest entry. Only the operator may add it.
+    pub fn unapproved(self, path: &[&str]) -> Self {
+        self.because(Evidence::Manifest {
+            path: owned(path),
+            contract: None,
+        })
+    }
+
+    /// The manifest entry at `path` breaks this contract.
+    pub fn declared(self, path: &[&str], contract: Value) -> Self {
+        self.because(Evidence::Manifest {
+            path: owned(path),
+            contract: Some(contract),
+        })
+    }
 }
 
 pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
-    let unknown = |name: &str, span: &SrcSpan, module: Option<&str>, options: Vec<String>| {
-        Evidence::Unknown {
+    let unknown = |name: &str, span: &SrcSpan, kind, options| {
+        Evidence::Unknown(Unknown {
             name: name.into(),
             span: *span,
-            module: module.map(Into::into),
-            qualifier: false,
+            kind,
             options,
-        }
+        })
     };
     let list = |names: &[_]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
+    let print = |type_| Printer::new(names).print_type(type_);
     Some(match error {
         Error::CouldNotUnify {
             expected, given, ..
         } => {
+            // One printer keeps the names of type variables apart.
             let mut printer = Printer::new(names);
             Evidence::Contract(json!({
                 "type":printer.print_type(expected), "given":printer.print_type(given)
             }))
         }
+        Error::NotFn { type_, .. } => {
+            Evidence::Contract(json!({"type":"a function", "given":print(type_)}))
+        }
+        Error::NotATuple { given, .. } => {
+            Evidence::Contract(json!({"type":"a tuple", "given":print(given)}))
+        }
+        Error::OutOfBoundsTupleIndex { index, size, .. } => {
+            Evidence::Contract(json!({"tuple_size":size, "given":index}))
+        }
         Error::IncorrectArity {
             expected, given, ..
+        }
+        | Error::IncorrectTypeArity {
+            expected, given, ..
         } => Evidence::Contract(json!({"arguments":expected, "given":given})),
-        Error::InexhaustiveCaseExpression { missing, .. } => {
+        Error::IncorrectNumClausePatterns {
+            expected, given, ..
+        } => Evidence::Contract(json!({"patterns":expected, "given":given})),
+        Error::ArgumentNameAlreadyUsed { name, .. }
+        | Error::DuplicateVarInPattern { name, .. }
+        | Error::DuplicateName { name, .. }
+        | Error::DuplicateTypeName { name, .. }
+        | Error::DuplicateArgument { label: name, .. }
+        | Error::DuplicateField { label: name, .. } => Evidence::Contract(json!({"unique":name})),
+        Error::InexhaustiveCaseExpression { missing, .. }
+        | Error::InexhaustiveLetAssignment { missing, .. } => {
             Evidence::Contract(json!({"missing":list(missing)}))
         }
         Error::UnknownVariable {
@@ -94,46 +163,41 @@ pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
                     .iter()
                     .map(|path| format!("{}.{name}", last(path))),
             );
-            unknown(name, location, None, options)
+            unknown(name, location, Kind::Value, options)
         }
-        Error::UnknownModule { location, name, .. } => Evidence::Unknown {
-            name: name.to_string(),
-            span: *location,
-            module: None,
-            qualifier: true,
-            options: Vec::new(),
-        },
+        Error::UnknownModule { location, name, .. } => {
+            unknown(name, location, Kind::Qualifier, Vec::new())
+        }
         Error::UnknownModuleValue {
             location,
             name,
-            module_name,
-            value_constructors: options,
+            value_constructors,
             ..
-        }
-        | Error::UnknownModuleType {
+        } => unknown(name, location, Kind::Value, list(value_constructors)),
+        Error::UnknownModuleType {
             location,
             name,
-            module_name,
-            type_constructors: options,
+            type_constructors,
             ..
-        } => unknown(name, location, Some(module_name), list(options)),
+        } => unknown(name, location, Kind::Type, list(type_constructors)),
         Error::PrivateValueUse {
-            location,
-            name,
-            module_name,
-        } => unknown(name, location, Some(module_name), Vec::new()),
+            name, module_name, ..
+        } if !module_name.starts_with("aiv/") => Evidence::Manifest {
+            path: owned(&["modules", module_name, "exports", name]),
+            contract: None,
+        },
         Error::UnknownType {
             location,
             name,
             hint: UnknownTypeHint::AlternativeTypes(options),
             ..
-        } => unknown(name, location, None, list(options)),
+        } => unknown(name, location, Kind::Type, list(options)),
         Error::UnknownRecordField {
             location,
             label,
             fields,
             ..
-        } => unknown(label, location, None, list(fields)),
+        } => unknown(label, location, Kind::Value, list(fields)),
         Error::UnknownLabels {
             unknown: labels,
             valid,
@@ -144,18 +208,61 @@ pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
                 .filter(|label| !supplied.contains(label))
                 .cloned()
                 .collect();
-            unknown(&labels[0].0, &labels[0].1, None, list(&free))
+            unknown(&labels[0].0, &labels[0].1, Kind::Value, list(&free))
         }
         _ => return None,
     })
 }
 
 fn known(d: &Diagnostic) -> Option<&Evidence> {
-    d.typing.as_ref()?.evidence.as_ref()
+    d.cause.as_ref()?.evidence.as_ref()
 }
 
 fn last(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
+}
+
+/// One slip while writing one word: a letter missing or extra inside it, or two
+/// neighbours swapped. Everything else can be another name. `min` and `max` differ
+/// by letters, `valid` and `invalid` by the start, `user` and `users` by the end
+/// and `v1` and `v2` by a digit.
+fn slip(name: &str, option: &str) -> bool {
+    let words = |text: &str| -> Vec<Vec<char>> {
+        text.split('_').map(|word| word.chars().collect()).collect()
+    };
+    let (from, to) = (words(name), words(option));
+    let mut changed = from.iter().zip(&to).filter(|(a, b)| a != b);
+    let (Some((a, b)), None) = (changed.next(), changed.next()) else {
+        return false;
+    };
+    let same = a.iter().zip(b).take_while(|(a, b)| a == b).count();
+    let (short, long) = if a.len() < b.len() { (a, b) } else { (b, a) };
+    let (short_end, long_end) = (&short[same..], &long[same..]);
+    let letters = |chars: &[char]| chars.iter().all(|c| c.is_alphabetic());
+    from.len() == to.len()
+        && same > 0
+        && a.len() > 2
+        && match long.len() - short.len() {
+            0 => {
+                long_end.len() > 1
+                    && letters(&long_end[..2])
+                    && long_end[0] == short_end[1]
+                    && long_end[1] == short_end[0]
+                    && long_end[2..] == short_end[2..]
+            }
+            1 => !short_end.is_empty() && letters(&long_end[..1]) && long_end[1..] == *short_end,
+            _ => false,
+        }
+}
+
+/// Letters outside the common start and end. Orders candidates, never accepts one.
+fn apart(name: &str, option: &str) -> usize {
+    let (a, b) = (name.as_bytes(), option.as_bytes());
+    let short = a.len().min(b.len());
+    let start = a.iter().zip(b).take_while(|(a, b)| a == b).count();
+    let end = a.iter().rev().zip(b.iter().rev());
+    let end = end.take_while(|(a, b)| a == b).count().min(short - start);
+    a.len() + b.len() - 2 * (start + end)
 }
 
 #[derive(Clone)]
@@ -185,148 +292,151 @@ impl Project {
             return Vec::new();
         };
         let mut rest = first
-            .typing
+            .cause
             .as_mut()
-            .map_or_else(Vec::new, |typing| std::mem::take(&mut typing.others));
+            .map_or_else(Vec::new, |cause| std::mem::take(&mut cause.others));
         rest.insert(0, first);
         rest
-    }
-
-    fn text(&mut self, edit: &Edit) -> &mut String {
-        match &edit.module {
-            Some(name) => self.sources.get_mut(name).expect("diagnosed module"),
-            None => &mut self.config,
-        }
     }
 
     fn edited(&self, edits: &[Edit]) -> Self {
         let mut next = self.clone();
         for edit in edits {
-            edit.apply(next.text(edit));
+            edit.apply(
+                next.sources
+                    .get_mut(&edit.module)
+                    .expect("diagnosed module"),
+            );
         }
         next
     }
 
-    /// Modules this project could import, without the ones that need an owner's choice.
-    fn importable(&self) -> BTreeSet<String> {
-        let own = aiv_transition::manifest(&self.config)
-            .map(|m| m.modules.into_keys().collect::<Vec<_>>())
-            .unwrap_or_default();
-        runtime::BUILTINS
-            .iter()
-            .map(|(name, _)| *name)
-            .chain(["aiv/dict", "aiv/flow"])
-            .filter(|name| !name.starts_with("aiv/external/"))
-            .map(String::from)
-            .chain(own)
+    /// The same project if the operator approved one more entry. Never written.
+    fn approving(&self, path: &[String]) -> Option<Self> {
+        let [modules, module, list, value] = path else {
+            return None;
+        };
+        let mut config: toml::Table = self.config.parse().ok()?;
+        config
+            .get_mut(modules)?
+            .get_mut(module)?
+            .as_table_mut()?
+            .entry(list)
+            .or_insert_with(|| toml::Value::Array(Vec::new()))
+            .as_array_mut()?
+            .push(value.as_str().into());
+        Some(Self {
+            config: config.to_string(),
+            ..self.clone()
+        })
+    }
+
+    /// File, line and column. A project failure points at its manifest entry, when known.
+    fn locate(&self, d: &Diagnostic) -> Option<(String, usize, usize)> {
+        let (file, text, at) = match (self.sources.get(&d.module), known(d)) {
+            (Some(source), _) => (
+                format!("src/{}.{}", d.module, crate::EXT),
+                source,
+                d.offset as usize,
+            ),
+            (None, Some(Evidence::Manifest { path, .. })) => {
+                (MANIFEST.into(), &self.config, entry(&self.config, path)?)
+            }
+            _ if d.code == "A000" => (MANIFEST.into(), &self.config, d.offset as usize),
+            _ => return None,
+        };
+        let (line, column) = crate::position(text, at);
+        Some((file, line, column))
+    }
+
+    fn place(&self, d: &Diagnostic) -> String {
+        match self.locate(d) {
+            Some((file, line, column)) => format!("{} {file}:{line}:{column}", d.code),
+            None => d.code.clone(),
+        }
+    }
+
+    fn modules(&self) -> BTreeMap<String, crate::Policy> {
+        aiv_transition::manifest(&self.config).map_or_else(|_| BTreeMap::new(), |m| m.modules)
+    }
+
+    /// Imports that `module` lacks, as manifest entries.
+    fn imports(&self, module: &str, accept: impl Fn(&str) -> bool) -> Vec<Vec<String>> {
+        let modules = self.modules();
+        let Some(policy) = modules.get(module) else {
+            return Vec::new();
+        };
+        let kit = runtime::BUILTINS.iter().map(|(name, _)| *name);
+        kit.chain(["aiv/dict", "aiv/flow"])
+            .chain(modules.keys().map(String::as_str))
+            .filter(|path| *path != module && !policy.imports.contains(*path) && accept(path))
+            .map(|path| owned(&["modules", module, "imports", path]))
             .collect()
     }
 
-    /// Lowercase names in one module, enough to cover every local binding.
+    /// Lowercase names in one module, enough to cover every local binding, and its imports.
     fn names(&self, module: &str) -> BTreeSet<String> {
-        let Some(source) = self.sources.get(module) else {
-            return BTreeSet::new();
-        };
-        make_equation_tokenizer(source)
-            .filter_map(|token| match token {
+        let tokens = self.sources.get(module).into_iter().flat_map(|source| {
+            make_equation_tokenizer(source).filter_map(|token| match token {
                 Ok((_, Token::Name { name }, _)) => Some(name.to_string()),
                 _ => None,
             })
+        });
+        let modules = self.modules();
+        let imports = modules.get(module).into_iter().flat_map(|p| &p.imports);
+        tokens
+            .chain(imports.map(|path| last(path).to_owned()))
             .collect()
     }
 }
 
-#[derive(Deserialize)]
-struct Lists {
-    imports: Option<toml::Spanned<Vec<toml::Spanned<String>>>>,
-    exports: Option<toml::Spanned<Vec<toml::Spanned<String>>>>,
-}
-
-#[derive(Deserialize)]
-struct Spans {
-    modules: BTreeMap<String, toml::Spanned<Lists>>,
-}
-
-/// Add one string to `modules.MODULE.LIST`. Reparse to prove that nothing else changed.
-fn declare(config: &str, module: &str, list: &str, value: &str) -> Option<Edit> {
-    let spans: Spans = toml::from_str(config).ok()?;
-    let table = spans.modules.get(module)?;
-    let array = match list {
-        "imports" => &table.get_ref().imports,
-        _ => &table.get_ref().exports,
-    };
-    let listed = |item: &toml::Spanned<String>| item.get_ref() == value;
-    if array
-        .as_ref()
-        .is_some_and(|array| array.get_ref().iter().any(listed))
-    {
-        return None;
-    }
-    let (start, to) = match array {
-        Some(array) => match array.get_ref().last() {
-            Some(item) => (item.span().end, format!(", \"{value}\"")),
-            None => (array.span().start + 1, format!("\"{value}\"")),
-        },
-        None => {
-            let end = table.span().end;
-            match config.get(end..)?.find('\n') {
-                Some(line) => (end + line + 1, format!("{list} = [\"{value}\"]\n")),
-                None => (config.len(), format!("\n{list} = [\"{value}\"]\n")),
+/// Offset of the deepest part of a manifest path that exists.
+fn entry(config: &str, path: &[String]) -> Option<usize> {
+    let root = DeValue::Table(DeTable::parse(config).ok()?.into_inner());
+    let (mut value, mut at) = (&root, None);
+    for part in path {
+        let (start, next) = match value {
+            DeValue::Table(table) => match table.iter().find(|(key, _)| key.get_ref() == part) {
+                Some((key, next)) => (key.span().start, next),
+                None => break,
+            },
+            DeValue::Array(items) => {
+                match items.iter().find(|i| i.get_ref().as_str() == Some(part)) {
+                    Some(item) => (item.span().start, item),
+                    None => break,
+                }
             }
-        }
-    };
-    let edit = Edit {
-        module: None,
-        start,
-        from: String::new(),
-        to,
-    };
-    let mut expected: toml::Table = config.parse().ok()?;
-    expected
-        .get_mut("modules")?
-        .get_mut(module)?
-        .as_table_mut()?
-        .entry(list)
-        .or_insert_with(|| toml::Value::Array(Vec::new()))
-        .as_array_mut()?
-        .push(value.into());
-    let mut next = config.to_owned();
-    edit.apply(&mut next);
-    (next.parse::<toml::Table>().ok()? == expected).then_some(edit)
+            _ => break,
+        };
+        at = Some(start);
+        value = next.get_ref();
+    }
+    at
 }
 
 /// The outcome of one edit that resolved its own diagnostic.
 struct Trial {
     edits: Vec<Edit>,
-    /// New failures in the diagnosed or edited module, or in the project itself.
+    /// New failures in the edited module or in the project itself.
     exposed: Vec<Diagnostic>,
     /// No new type error anywhere, including modules hidden by the first failure.
     typed: bool,
     remaining: Vec<String>,
-}
-
-fn place(d: &Diagnostic, project: &Project) -> String {
-    match project.sources.get(&d.module) {
-        Some(source) => {
-            let (line, column) = d.position(source);
-            format!("{} src/{}.{}:{line}:{column}", d.code, d.module, crate::EXT)
-        }
-        None => d.code.clone(),
-    }
+    /// Part of `remaining`: hidden by this diagnostic until now, or caused by the edit.
+    new: Vec<String>,
 }
 
 fn attempt(
     project: &Project,
     before: &[Diagnostic],
     own: usize,
-    target: &str,
     edits: Vec<Edit>,
 ) -> Option<Trial> {
     let next = project.edited(&edits);
     let moved = |d: &Diagnostic| {
         let mut at = d.offset as usize;
         for edit in &edits {
-            if edit.module.as_ref() == Some(&d.module) && edit.start < at {
+            if edit.module == d.module && edit.start < at {
                 at = (at + edit.to.len()).saturating_sub(edit.from.len());
             }
         }
@@ -339,21 +449,23 @@ fn attempt(
         return None;
     }
     let known: BTreeSet<_> = before.iter().map(moved).collect();
-    let remaining = after.iter().map(|d| place(d, &next)).collect();
+    let remaining = after.iter().map(|d| next.place(d)).collect();
     let fresh: Vec<_> = after
         .into_iter()
         .filter(|d| !known.contains(&key(d)))
         .collect();
+    let new = fresh.iter().map(|d| next.place(d)).collect();
     let typed = fresh.iter().all(|d| d.code != "T001");
     let exposed = fresh
         .into_iter()
-        .filter(|d| [before[own].module.as_str(), target, ""].contains(&d.module.as_str()))
+        .filter(|d| [before[own].module.as_str(), ""].contains(&d.module.as_str()))
         .collect();
     Some(Trial {
         edits,
         exposed,
         typed,
         remaining,
+        new,
     })
 }
 
@@ -362,71 +474,65 @@ enum Action {
     Decide(String),
 }
 
-fn exposes(edit: &str, d: &Diagnostic) -> Action {
-    Action::Decide(format!(
-        "{edit} would then fail with {} · {}",
+fn first(d: &Diagnostic) -> String {
+    format!(
+        "{} · {}",
         d.code,
         d.message.lines().next().unwrap_or_default()
-    ))
+    )
 }
 
-/// Module lists that could resolve this diagnostic by naming one more entry.
-fn declarations(project: &Project, d: &Diagnostic) -> Vec<(String, &'static str, String)> {
-    let importable = project.importable();
-    let imports = |module: &str, accept: &dyn Fn(&str) -> bool| {
-        importable
-            .iter()
-            .filter(|path| path.as_str() != module && accept(path))
-            .map(|path| (module.to_owned(), "imports", path.clone()))
-            .collect::<Vec<_>>()
+fn exposes(edit: &str, d: &Diagnostic) -> Action {
+    Action::Decide(format!("{edit} would then fail with {}", first(d)))
+}
+
+/// Name the entry an operator would have to approve, and what would still fail with it.
+/// Several entries are alternatives. Only the operator knows which one is meant.
+fn approval(project: &Project, before: &[Diagnostic], paths: &[Vec<String>]) -> (Value, Action) {
+    let (_, list) = paths[0].split_last().expect("manifest entry");
+    let list = list.join(".");
+    let values: Vec<_> = paths.iter().filter_map(|path| path.last()).collect();
+    let names: Vec<_> = values.iter().map(|value| format!("\"{value}\"")).collect();
+    let mut reason = format!(
+        "{MANIFEST} does not approve this. Use an approved operation, or ask the operator to add {} to {list}.",
+        names.join(" or ")
+    );
+    let [value] = values.as_slice() else {
+        return (
+            json!({"manifest":list, "value":values}),
+            Action::Decide(reason),
+        );
     };
-    match (d.code.as_str(), known(d)) {
-        // Input contracts report the project instead of a module.
-        ("A002", _) if d.module.is_empty() => project
-            .sources
-            .keys()
-            .flat_map(|module| imports(module, &|_| true))
-            .collect(),
-        ("A002", _) => imports(&d.module, &|_| true),
-        ("A009", _) => vec![(d.module.clone(), "exports", "main".into())],
-        ("A006", _) => project
-            .sources
-            .get(&d.module)
-            .map_or_else(Vec::new, |source| {
-                let at = d.offset as usize;
-                let name: String = source[source.floor_char_boundary(at)..]
-                    .chars()
-                    .take_while(|c| c.is_alphanumeric() || *c == '_')
-                    .collect();
-                vec![(d.module.clone(), "exports", name)]
-            }),
-        (
-            _,
-            Some(Evidence::Unknown {
-                name,
-                module: Some(owner),
-                ..
-            }),
-        ) => vec![(owner.clone(), "exports", name.clone())],
-        (
-            _,
-            Some(Evidence::Unknown {
-                name,
-                qualifier: true,
-                ..
-            }),
-        ) => imports(&d.module, &|path| last(path) == name),
-        _ => Vec::new(),
+    let next = project.approving(&paths[0]).map(|next| next.failures());
+    if let Some(d) = next.iter().flatten().find(|d| {
+        before
+            .iter()
+            .all(|old| (&old.code, &old.message) != (&d.code, &d.message))
+    }) {
+        reason += &format!(
+            " With only that entry, it would then fail with {}",
+            first(d)
+        );
     }
+    (
+        json!({"manifest":list, "value":value}),
+        Action::Decide(reason),
+    )
+}
+
+fn rule(d: &Diagnostic) -> Value {
+    let card = teach::repair(&d.code).unwrap_or_default();
+    let mut contract = json!({"rule":card.split_once('\n').map_or("", |(_, rule)| rule.trim())});
+    // A rule covers its whole code. A syntax message names the form expected at this location.
+    if d.code.starts_with("P0") {
+        contract["here"] = json!(d.message.lines().find(|line| *line != "Syntax error"));
+    }
+    contract
 }
 
 /// Decide the contract and the next action for one reported failure.
 fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action) {
     let d = &before[own];
-    let rule = || {
-        let card = teach::repair(&d.code).unwrap_or_default();
-        json!({"rule":card.split_once('\n').map_or("", |(_, rule)| rule.trim())})
-    };
     if d.grouping {
         let (mut next, mut edits, mut error) = (project.clone(), Vec::new(), None);
         while edits.len() < 2 * suggestions::MAX_GROUPS {
@@ -447,10 +553,10 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
             error = Some(found);
         }
         if !edits.is_empty()
-            && let Some(trial) = attempt(project, before, own, &d.module, edits)
+            && let Some(trial) = attempt(project, before, own, edits)
         {
             return (
-                rule(),
+                rule(d),
                 match trial.exposed.first() {
                     Some(next) => exposes("Grouping with braces", next),
                     None => Action::Repair {
@@ -460,81 +566,77 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
                 },
             );
         }
-        return (rule(), decide(d));
-    }
-
-    let mut listed: Vec<_> = declarations(project, d)
-        .into_iter()
-        .filter_map(|(module, list, value)| {
-            let edit = declare(&project.config, &module, list, &value)?;
-            let trial = attempt(project, before, own, &module, vec![edit])?;
-            Some((module, list, value, trial))
-        })
-        .collect();
-    if listed.len() == 1 {
-        let (module, list, value, trial) = listed.remove(0);
-        let contract = json!({"manifest":format!("modules.{module}.{list}"), "value":value});
-        let action = match trial.exposed.first() {
-            Some(next) => exposes(&format!("Listing {value}"), next),
-            None => Action::Repair {
-                class: if list == "imports" {
-                    "import"
-                } else {
-                    "export"
-                },
-                trial,
-            },
-        };
-        return (contract, action);
+        return (rule(d), decide());
     }
 
     match known(d) {
-        Some(Evidence::Contract(value)) => (value.clone(), decide(d)),
-        Some(Evidence::Unknown {
-            name,
-            span,
-            qualifier,
-            options,
+        Some(Evidence::Contract(contract)) => (contract.clone(), decide()),
+        Some(Evidence::Manifest {
+            path,
+            contract: None,
+        }) => approval(project, before, std::slice::from_ref(path)),
+        Some(Evidence::Manifest {
+            contract: Some(contract),
             ..
-        }) => spell(project, before, own, name, *span, *qualifier, options),
-        None => (rule(), decide(d)),
+        }) => (contract.clone(), operator()),
+        None if d.code == "A000" => (rule(d), operator()),
+        Some(Evidence::Unknown(unknown)) => spell(project, before, own, unknown),
+        // The syntax pass reports a missing import before there are types.
+        None if d.code == "A002" => {
+            // An import the project rejects as a whole hides this failure without resolving it.
+            let resolves = |path: &Vec<String>| {
+                project.approving(path).is_some_and(|next| {
+                    let same = |e: &Diagnostic| (&e.code, e.offset) == (&d.code, d.offset);
+                    !next
+                        .failures()
+                        .iter()
+                        .any(|e| e.module.is_empty() || same(e))
+                })
+            };
+            let mut paths = project.imports(&d.module, |_| true);
+            paths.retain(resolves);
+            match paths.as_slice() {
+                [] => (rule(d), decide()),
+                paths => approval(project, before, paths),
+            }
+        }
+        None => (rule(d), decide()),
     }
 }
 
-fn decide(d: &Diagnostic) -> Action {
-    Action::Decide(match d.code.as_str() {
-        "E301" | "A010" | "A008" => "Grants and call restrictions are the owner's decision.".into(),
-        _ => {
-            "No mechanical repair. Edit the source against this contract and preview again.".into()
-        }
-    })
+fn operator() -> Action {
+    Action::Decide(format!(
+        "The operator owns {MANIFEST}. Fit the sources to it, or ask the operator to correct this entry."
+    ))
 }
 
-/// Replace an unknown name only when the types leave a single choice.
+fn decide() -> Action {
+    Action::Decide(
+        "No mechanical repair. Edit the source against this contract and preview again.".into(),
+    )
+}
+
+/// Replace an unknown name only when the types leave one choice and it is one slip away.
 fn spell(
     project: &Project,
     before: &[Diagnostic],
     own: usize,
-    name: &str,
-    span: SrcSpan,
-    qualifier: bool,
-    options: &[String],
+    unknown: &Unknown,
 ) -> (Value, Action) {
     let d = &before[own];
-    let mut options: BTreeSet<_> = options.iter().cloned().collect();
-    if qualifier {
+    let (name, span) = (unknown.name.as_str(), unknown.span);
+    let mut options: BTreeSet<_> = unknown.options.iter().cloned().collect();
+    if unknown.kind == Kind::Qualifier {
         options.extend(project.names(&d.module));
-        options.extend(
-            project
-                .importable()
-                .iter()
-                .map(|path| last(path).to_owned()),
-        );
     }
     // A lowercase name in a pattern would bind instead of matching a constructor.
     let upper = |text: &str| text.starts_with(|c: char| c.is_uppercase());
     let member = |option: &str| option.rsplit('.').next().unwrap_or(option).to_owned();
     options.retain(|option| option != name && upper(&member(option)) == upper(name));
+    let mut options: Vec<_> = options.into_iter().collect();
+    options.sort_by_key(|option| apart(name, &member(option)));
+    let scope = options.len();
+    options.truncate(MAX_OPTIONS);
     // The span can also cover an access dot or the value of a labelled argument.
     let start = project
         .sources
@@ -545,19 +647,19 @@ fn spell(
             _ if text.starts_with(name) => Some(span.start as usize),
             _ => None,
         });
-    let Some(start) = start.filter(|_| options.len() <= MAX_OPTIONS) else {
-        return (json!({"names":[]}), decide(d));
+    let Some(start) = start else {
+        return (rule(d), decide());
     };
     let mut typed: Vec<_> = options
         .into_iter()
         .filter_map(|option| {
             let edit = Edit {
-                module: Some(d.module.clone()),
+                module: d.module.clone(),
                 start,
                 from: name.into(),
                 to: option.clone(),
             };
-            let trial = attempt(project, before, own, &d.module, vec![edit])?;
+            let trial = attempt(project, before, own, vec![edit])?;
             let fits = trial
                 .exposed
                 .iter()
@@ -569,33 +671,48 @@ fn spell(
     if typed.len() > 1 && typed.iter().filter(|(_, trial)| trial.typed).count() == 1 {
         typed.retain(|(_, trial)| trial.typed);
     }
-    typed.sort_by_key(|(option, _)| !misspells(name, &member(option)));
-    let names: Vec<_> = typed.iter().take(MAX_NAMES).map(|(name, _)| name).collect();
-    let contract = json!({"names":names});
-    let count = typed.len();
-    let Some((option, trial)) = typed.into_iter().next() else {
-        return (
-            contract,
-            Action::Decide(format!("No known name has the type required of {name}.")),
-        );
-    };
-    let action = if count > 1 {
-        Action::Decide(format!(
-            "{count} names have the required type. The types cannot choose."
-        ))
-    } else if matches!(option.as_str(), "True" | "False") {
-        Action::Decide("A Boolean literal is a product decision.".into())
-    } else if !misspells(name, &member(&option)) {
-        Action::Decide(format!(
-            "Only {option} has the required type, but {name} is not a misspelling of it. Define {name} or confirm the intent."
-        ))
-    } else if let Some(next) = trial.exposed.first() {
-        exposes(&option, next)
-    } else {
-        Action::Repair {
-            class: "name",
-            trial,
+    if typed.is_empty() && unknown.kind == Kind::Qualifier {
+        let missing = project.imports(&d.module, |path| last(path) == name);
+        if !missing.is_empty() {
+            return approval(project, before, &missing);
         }
+    }
+    let close = |option: &str| member(option) == name || slip(name, &member(option));
+    typed.sort_by_key(|(option, _)| !close(option));
+    let names: Vec<_> = typed.iter().take(MAX_NAMES).map(|(name, _)| name).collect();
+    // An annotation states a type, so nothing rejects a wrong one. Only the spelling can choose.
+    let types = unknown.kind == Kind::Type;
+    let contract = json!({if types { "known_types" } else { "names" }:names});
+    if types {
+        typed.retain(|(option, _)| close(option));
+    }
+    let count = typed.len();
+    let action = match typed.into_iter().next() {
+        None if types => Action::Decide(format!(
+            "No known type is one slip away from {name}. Define {name} or choose a known type."
+        )),
+        None => Action::Decide(format!(
+            "No known name fits here. Define {name} or change the expression."
+        )),
+        Some(_) if count > 1 => Action::Decide(format!(
+            "{count} names fit here. Nothing in the project chooses between them."
+        )),
+        Some((option, _)) if matches!(option.as_str(), "True" | "False") => {
+            Action::Decide("A Boolean literal is a product decision.".into())
+        }
+        Some((option, _)) if !close(&option) => Action::Decide(format!(
+            "Only {option} fits here, but {name} can be a different name. Define {name} or confirm the intent."
+        )),
+        Some((option, _)) if scope > MAX_OPTIONS && !types => Action::Decide(format!(
+            "{option} fits here, but only the closest {MAX_OPTIONS} of {scope} names were tried. Another one can fit."
+        )),
+        Some((option, trial)) => match trial.exposed.first() {
+            Some(next) => exposes(&option, next),
+            None => Action::Repair {
+                class: "name",
+                trial,
+            },
+        },
     };
     (contract, action)
 }
@@ -616,30 +733,21 @@ fn preview(project: &Project) -> (Vec<Value>, Repairs) {
                     let id = runtime::shape_id(&format!("{}{}", project.base, json!(edits)))[..12]
                         .to_owned();
                     repairs.insert(id.clone(), trial.edits);
-                    json!({"action":"repair", "id":id, "class":class, "edits":edits,
-                        "remaining":trial.remaining})
+                    let mut action = json!({"action":"repair", "id":id, "class":class,
+                        "edits":edits, "remaining":trial.remaining});
+                    if !trial.new.is_empty() {
+                        action["new"] = json!(trial.new);
+                    }
+                    action
                 }
             };
-            let source = project.sources.get(&d.module);
-            let at = source.map(|source| d.position(source));
-            json!({"code":d.code, "file":source.map(|_| format!("src/{}.{}", d.module, crate::EXT)),
-                "line":at.map(|at| at.0), "column":at.map(|at| at.1), "message":d.message,
-                "expected":contract, "actions":[action]})
+            let at = project.locate(d);
+            json!({"code":d.code, "file":at.as_ref().map(|at| &at.0),
+                "line":at.as_ref().map(|at| at.1), "column":at.as_ref().map(|at| at.2),
+                "message":d.message, "expected":contract, "actions":[action]})
         })
         .collect();
     (report, repairs)
-}
-
-/// Replace one file through a sibling of `src`, so an interrupted write leaves the original.
-fn write(root: &Path, edit: &Edit, text: &str) -> Result<(), Diagnostic> {
-    let path = root.join(edit.file());
-    let mut file = tempfile::NamedTempFile::new_in(root)?;
-    file.write_all(text.as_bytes())?;
-    file.as_file()
-        .set_permissions(fs::metadata(&path)?.permissions())?;
-    file.as_file().sync_all()?;
-    file.persist(path).map_err(|e| e.error)?;
-    Ok(())
 }
 
 fn stale() -> Diagnostic {
@@ -649,33 +757,157 @@ fn stale() -> Diagnostic {
     )
 }
 
-/// Print the current failures. With a base and an identifier, first write that one repair.
-pub fn run(root: &Path, selected: Option<(&str, &str)>) -> Result<(), Diagnostic> {
-    let mut project = Project::load(root)?;
-    if let Some((base, id)) = selected {
-        if base != project.base {
-            return Err(stale());
-        }
-        let edits = preview(&project).1.remove(id).ok_or_else(|| {
-            Diagnostic::project(
-                "F002",
-                "Unknown repair for this preview. Nothing was written. Use an id printed with this base.",
-            )
-        })?;
-        // The search takes time. Do not overwrite an edit made meanwhile.
-        if Project::load(root)?.base != project.base {
-            return Err(stale());
-        }
-        let mut next = project.edited(&edits);
-        write(root, &edits[0], next.text(&edits[0]))?;
-        project = Project::load(root)?;
+/// Write one repair. `staged` runs between the complete new file and the last drift check.
+fn apply(root: &Path, base: &str, id: &str, staged: impl FnOnce()) -> Result<(), Diagnostic> {
+    // Repairs of one project take turns. The lock leaves no file and ends with this function.
+    let lock = fs::File::open(root)?;
+    lock.lock()?;
+    let project = Project::load(root)?;
+    if base != project.base {
+        return Err(stale());
     }
+    let edits = preview(&project).1.remove(id).ok_or_else(|| {
+        Diagnostic::project(
+            "F002",
+            "Unknown repair for this preview. Nothing was written. Use an id printed with this base.",
+        )
+    })?;
+    let path = root.join(edits[0].file());
+    let next = project.edited(&edits);
+    // Outside `src`, so an interrupted write never leaves a stray module.
+    let mut file = tempfile::NamedTempFile::new_in(root)?;
+    file.write_all(next.sources[&edits[0].module].as_bytes())?;
+    file.as_file()
+        .set_permissions(fs::metadata(&path)?.permissions())?;
+    file.as_file().sync_all()?;
+    staged();
+    // shortcut: an editor ignores the lock, so a save between this check and the rename
+    // is lost. Swap the files and compare if a platform call for it becomes worthwhile.
+    if Project::load(root)?.base != base {
+        return Err(stale());
+    }
+    file.persist(path).map_err(|e| e.error)?;
+    Ok(())
+}
+
+/// Print the current failures and return whether the project checks. With a base and an
+/// identifier, first write that one repair.
+pub fn run(root: &Path, selected: Option<(&str, &str)>) -> Result<bool, Diagnostic> {
+    if let Some((base, id)) = selected {
+        apply(root, base, id, || ())?;
+    }
+    let project = Project::load(root)?;
     let (diagnostics, _) = preview(&project);
-    let mut report = json!({"ok":true, "checked":diagnostics.is_empty(), "base":project.base,
-        "offsets":"utf8_bytes", "diagnostics":diagnostics});
+    let ok = diagnostics.is_empty();
+    let mut report = json!({"ok":ok, "base":project.base, "offsets":"utf8_bytes",
+        "diagnostics":diagnostics});
+    if !ok {
+        report["scope"] =
+            json!("Only the first failing module is listed. Fixing it can reveal more.");
+    }
     if let Some((_, id)) = selected {
         report["applied"] = json!(id);
     }
     println!("{report}");
-    Ok(())
+    Ok(ok)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_slip_changes_one_word_and_never_its_edges_or_a_digit() {
+        for (name, option) in [
+            ("aproved", "approved"),
+            ("approoved", "approved"),
+            ("titel", "title"),
+            ("Tsk", "Task"),
+            ("Strng", "String"),
+            ("min_vtoes", "min_votes"),
+        ] {
+            assert!(slip(name, option), "{name} {option}");
+        }
+        for (name, option) in [
+            // Other words, prefixes that negate, plurals, tenses and numbered names.
+            ("min_votes", "max_votes"),
+            ("minimum", "maximum"),
+            ("is_owner", "is_other"),
+            ("valid", "invalid"),
+            ("typical", "atypical"),
+            ("sent", "send"),
+            ("users", "user"),
+            ("close", "closed"),
+            ("step_1", "step_2"),
+            ("v12", "v21"),
+            ("v1x", "v12x"),
+            ("is", "its"),
+            ("on", "one"),
+            // Two slips, a different word count and no slip at all.
+            ("aproevd", "approved"),
+            ("minvotes", "min_votes"),
+            ("mni_vtoes", "min_votes"),
+            ("count", "count"),
+        ] {
+            assert!(!slip(name, option), "{name} {option}");
+        }
+        // The known limit. Both are words, and no spelling rule can tell them apart.
+        assert!(slip("untied", "united"));
+    }
+
+    /// A failing project with one repair: the root, its base and the identifier.
+    fn offered() -> (tempfile::TempDir, String, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("src")).unwrap();
+        fs::write(
+            root.join(MANIFEST),
+            "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("src/main.aivl"),
+            "main = dobule(2)\ndouble n = n * 2\n",
+        )
+        .unwrap();
+        let project = Project::load(root).unwrap();
+        let (_, repairs) = preview(&project);
+        let id = repairs.keys().next().unwrap().clone();
+        (dir, project.base, id)
+    }
+
+    #[test]
+    fn an_edit_during_the_write_survives_and_stops_the_repair() {
+        for file in ["src/main.aivl", MANIFEST] {
+            let (dir, base, id) = offered();
+            let path = dir.path().join(file);
+            let edited = fs::read_to_string(&path).unwrap() + "\n";
+            let error = apply(dir.path(), &base, &id, || {
+                fs::write(&path, &edited).unwrap()
+            });
+            assert_eq!(error.unwrap_err().code, "F001");
+            assert_eq!(fs::read_to_string(path).unwrap(), edited);
+            // The complete new file was discarded too.
+            assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+        }
+    }
+
+    #[test]
+    fn the_original_stays_in_place_until_the_new_file_is_complete() {
+        let (dir, base, id) = offered();
+        let source = dir.path().join("src/main.aivl");
+        let before = fs::read_to_string(&source).unwrap();
+        let after = before.replace("dobule", "double");
+        apply(dir.path(), &base, &id, || {
+            assert_eq!(fs::read_to_string(&source).unwrap(), before);
+            let ready = fs::read_dir(dir.path())
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .filter(|path| path.is_file())
+                .any(|path| fs::read_to_string(path).unwrap() == after);
+            assert!(ready);
+        })
+        .unwrap();
+        assert_eq!(fs::read_to_string(source).unwrap(), after);
+    }
 }

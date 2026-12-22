@@ -396,7 +396,8 @@ pub fn analyze(
                     module,
                     span.start,
                     format!("{key} is missing from the list of allowed public operations."),
-                ));
+                )
+                .unapproved(&["modules", module, "exports", name]));
             }
             if public && !annotations.contains_key(&key) {
                 return Err(Diagnostic::at(
@@ -444,7 +445,8 @@ pub fn analyze(
                             module,
                             *at,
                             format!("{key} cannot call {callee}. Allowed operations: {allowed:?}"),
-                        ));
+                        )
+                        .unapproved(&["modules", module, "calls", callee]));
                     }
                 }
             }
@@ -458,7 +460,8 @@ pub fn analyze(
                             "{module} needs the {effect} capability to use {} in {key}.",
                             public_name(origin, canonical)
                         ),
-                    ));
+                    )
+                    .unapproved(&["modules", module, "grants", effect]));
                 }
             }
             functions.insert(
@@ -476,7 +479,8 @@ pub fn analyze(
                 module,
                 0,
                 format!("Declared operation {module}.{name} is missing or private."),
-            ));
+            )
+            .expects(serde_json::json!({"definition":format!("{module}.{name}")})));
         }
     }
     let (summary, reachable) = infer(&functions, annotations, canonical)?;

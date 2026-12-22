@@ -7,6 +7,7 @@ use aiv_core::{
     build::Target,
 };
 use aiv_transition::{Manifest, Schema, manifest, valid_name};
+use serde_json::json;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -269,6 +270,7 @@ pub fn check_config(
         let (module, name) = operation.split_once('.').expect("validated operation");
         let body = generated.get_mut(module).ok_or_else(|| {
             Diagnostic::project("A005", format!("Missing transition module {module}."))
+                .declared(&["transitions", operation], source_of(module))
         })?;
         *body = schema.compile(module, name, body)?;
     }
@@ -276,6 +278,10 @@ pub fn check_config(
     bind(&mut app, web)?;
     app.transitions = transitions;
     Ok(app)
+}
+
+fn source_of(module: &str) -> serde_json::Value {
+    json!({"file":format!("src/{module}.{EXT}")})
 }
 
 pub fn check_modules(
@@ -325,7 +331,8 @@ pub fn check_modules(
             return Err(Diagnostic::project(
                 "A000",
                 format!("Unsupported edition {n}. Use 4 for new projects."),
-            ));
+            )
+            .declared(&["edition"], json!({"edition":4})));
         }
     };
     if let Some(name) = policies.keys().find(|name| name.starts_with("aiv/")) {
@@ -344,6 +351,7 @@ pub fn check_modules(
                 0,
                 format!("Module not declared in {MANIFEST}."),
             )
+            .unapproved(&["modules", name])
         })?;
         let ast = if is_gleam {
             parse_application(name, src)?
@@ -370,7 +378,8 @@ pub fn check_modules(
                         "Forbidden import · {name} → {dep}. Allowed imports: {:?}",
                         policy.imports
                     ),
-                ));
+                )
+                .unapproved(&["modules", name, "imports", dep.as_str()]));
             }
         }
         parsed.insert(name.clone(), ast);
@@ -410,6 +419,10 @@ pub fn check_modules(
         return Err(Diagnostic::project(
             "A005",
             format!("Entry point {entry} is missing from modules."),
+        )
+        .declared(
+            &["entry"],
+            json!({"modules":policies.keys().collect::<Vec<_>>()}),
         ));
     }
     for resource in once::install(&mut policies, &mut contracts, &mut stores)? {
@@ -423,13 +436,18 @@ pub fn check_modules(
             return Err(Diagnostic::project(
                 "A005",
                 format!("Missing or reserved module · {name}"),
-            ));
+            )
+            .declared(&["modules", name], source_of(name)));
         }
         for dep in &policy.imports {
             if !parsed.contains_key(dep) {
                 return Err(Diagnostic::project(
                     "A005",
                     format!("Import grant {name} → {dep} has no target module."),
+                )
+                .declared(
+                    &["modules", name, "imports", dep],
+                    json!({"modules":policies.keys().filter(|m| *m != name).collect::<Vec<_>>()}),
                 ));
             }
         }
@@ -444,6 +462,10 @@ pub fn check_modules(
                 return Err(Diagnostic::project(
                     "A010",
                     format!("Operation unavailable to {name} in {MANIFEST} · {operation}"),
+                )
+                .declared(
+                    &["modules", name, "calls", operation],
+                    json!({"operation":"an export of a module listed in imports"}),
                 ));
             }
         }
@@ -543,12 +565,17 @@ pub fn check_modules(
             Entry::Transaction
         }
         _ => {
-            return Err(Diagnostic::at(
+            let error = Diagnostic::at(
                 "A009",
                 &entry,
                 0,
                 "Export main(), pure main(json.Value) -> json.Value, pure main(json.Value, json.Value) -> tx.Decision or pure main(String, T, Result(T, Nil)) -> tx.Decision.",
-            ));
+            );
+            return Err(if policies[&entry].exports.contains("main") {
+                error
+            } else {
+                error.unapproved(&["modules", &entry, "exports", "main"])
+            });
         }
     };
     if builtins.contains_key(crate::protocol::MODULE) {

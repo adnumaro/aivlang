@@ -1,6 +1,6 @@
 //! A bounded, read-only repair for an observed first-draft mistake.
 //! Use parser evidence, never string matching on translated diagnostics.
-use crate::{Diagnostic, EXT, MANIFEST, project};
+use crate::{Diagnostic, EXT, project};
 use aiv_core::parse::{Token, lexer::make_tokenizer};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
@@ -58,10 +58,10 @@ fn closing_offset(source: &str, start: usize) -> Option<usize> {
     None
 }
 
-/// One replacement in a module, or in the manifest when no module is named.
+/// One replacement in a module. No edit can name the manifest.
 #[derive(Clone, Debug)]
 pub struct Edit {
-    pub module: Option<String>,
+    pub module: String,
     pub start: usize,
     pub from: String,
     pub to: String,
@@ -69,10 +69,7 @@ pub struct Edit {
 
 impl Edit {
     pub fn file(&self) -> String {
-        match &self.module {
-            Some(name) => format!("src/{name}.{EXT}"),
-            None => MANIFEST.into(),
-        }
+        format!("src/{}.{EXT}", self.module)
     }
 
     pub fn json(&self) -> Value {
@@ -90,7 +87,7 @@ pub fn group(error: &Diagnostic, source: &str) -> Option<[Edit; 2]> {
     let close = error.grouping.then(|| closing_offset(source, open))??;
     Some(
         [(open, "(", "{"), (close, ")", "}")].map(|(start, from, to)| Edit {
-            module: Some(error.module.clone()),
+            module: error.module.clone(),
             start,
             from: from.into(),
             to: to.into(),

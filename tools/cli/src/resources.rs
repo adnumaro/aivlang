@@ -37,6 +37,10 @@ pub fn expand(policies: &mut BTreeMap<String, Policy>) -> Result<BTreeSet<String
                 return Err(Diagnostic::project(
                     "A008",
                     format!("Unknown capability in {module} · {grant}"),
+                )
+                .declared(
+                    &["modules", module, "grants", grant],
+                    serde_json::json!({"grants":KNOWN}),
                 ));
             };
             policy.imports.insert(format!("{PREFIX}{name}"));

@@ -84,7 +84,7 @@ impl From<aiv_transition::Diagnostic> for Diagnostic {
 #[derive(Debug)]
 pub struct Diagnostic {
     grouping: bool,
-    typing: Option<Box<repair::Typing>>,
+    cause: Option<Box<repair::Cause>>,
     issues: Option<Box<[String]>>,
     details: Option<Box<serde_json::Value>>,
     code: String,
@@ -92,11 +92,18 @@ pub struct Diagnostic {
     offset: u32,
     message: String,
 }
+/// One-based line and column of a byte.
+fn position(text: &str, offset: usize) -> (usize, usize) {
+    let prefix = &text[..text.floor_char_boundary(offset)];
+    let row = prefix.bytes().filter(|b| *b == b'\n').count();
+    let col = prefix.rsplit('\n').next().unwrap_or("").chars().count();
+    (row + 1, col + 1)
+}
 impl Diagnostic {
     pub fn at(code: &str, module: &str, offset: u32, message: impl Into<String>) -> Self {
         Self {
             grouping: false,
-            typing: None,
+            cause: None,
             issues: None,
             details: None,
             code: code.into(),
@@ -107,13 +114,6 @@ impl Diagnostic {
     }
     fn project(code: &str, message: impl Into<String>) -> Self {
         Self::at(code, "", 0, message)
-    }
-    /// One-based line and column of the failing byte.
-    fn position(&self, source: &str) -> (usize, usize) {
-        let prefix = &source[..source.floor_char_boundary(self.offset as usize)];
-        let row = prefix.bytes().filter(|b| *b == b'\n').count();
-        let col = prefix.rsplit('\n').next().unwrap_or("").chars().count();
-        (row + 1, col + 1)
     }
     fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str, stdin: bool) {
         let mut file = None;
@@ -126,7 +126,7 @@ impl Diagnostic {
             } else {
                 format!("src/{}.{extension}", self.module)
             });
-            let (row, pos) = self.position(source);
+            let (row, pos) = position(source, self.offset as usize);
             line = Some(row);
             col = Some(pos);
             excerpt = source.lines().nth(row - 1);
@@ -657,7 +657,11 @@ fn execute(
             return suggestions::show(path, sources);
         }
         Repair { path, base, apply } => {
-            return repair::run(path, base.as_deref().zip(apply.as_deref()));
+            // Like `check`, a failing project exits with 1. Its report is already on stdout.
+            if !repair::run(path, base.as_deref().zip(apply.as_deref()))? {
+                std::process::exit(1);
+            }
+            return Ok(());
         }
         New {
             path,

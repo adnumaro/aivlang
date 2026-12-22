@@ -961,19 +961,6 @@ fn edit_distance_with_substrings(a: &str, b: &str, limit: usize) -> Option<usize
     (score <= limit).then_some(score)
 }
 
-/// Whether `name` is a plain misspelling of `option`. Stricter than `did_you_mean`:
-/// each word keeps its first letter, so `valid` never matches `invalid`.
-pub fn misspells(name: &str, option: &str) -> bool {
-    let initials = |text: &str| {
-        text.split('_')
-            .map(|word| word.chars().next().map(|c| c.to_ascii_lowercase()))
-            .collect_vec()
-    };
-    option.eq_ignore_ascii_case(name)
-        || initials(name) == initials(option)
-            && edit_distance(option, name, name.chars().count() / 3).is_some()
-}
-
 /// Returns a "Did you mean ...?" suggestion using the string from `options` that's most similar to
 /// `name`.
 pub fn did_you_mean(name: &str, options: &[EcoString]) -> Option<String> {

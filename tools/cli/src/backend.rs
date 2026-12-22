@@ -56,10 +56,14 @@ pub(crate) fn finish_parse(
     result: Result<aiv_core::parse::Parsed, aiv_core::parse::error::ParseError>,
 ) -> Result<UntypedModule, Diagnostic> {
     let mut parsed = result.map_err(|error| {
-        let grouping = matches!(
-            error.error,
-            aiv_core::parse::error::ParseErrorType::ExprLparStart
-        );
+        use aiv_core::parse::error::ParseErrorType;
+        let grouping = matches!(error.error, ParseErrorType::ExprLparStart);
+        let tokens = match &error.error {
+            ParseErrorType::UnexpectedToken { expected, .. } if !expected.is_empty() => {
+                Some(serde_json::json!({"tokens":expected}))
+            }
+            _ => None,
+        };
         let mut report = diagnostic(
             "P001",
             name,
@@ -70,7 +74,10 @@ pub(crate) fn finish_parse(
             },
         );
         report.grouping = grouping;
-        report
+        match tokens {
+            Some(tokens) => report.expects(tokens),
+            None => report,
+        }
     })?;
     parsed.module.name = name.into();
     Ok(parsed.module)
@@ -125,7 +132,7 @@ pub fn infer(
         };
         // Report the first error and keep the rest of this module for `aivk repair`.
         let mut found = errors.into_iter().map(|error| {
-            let typing = crate::repair::Typing {
+            let cause = crate::repair::Cause {
                 evidence: crate::repair::evidence(&error, &names),
                 others: Vec::new(),
             };
@@ -143,13 +150,13 @@ pub fn infer(
                     failed_modules: HashMap::from([(name.as_str().into(), failed)]),
                 },
             );
-            report.typing = Some(Box::new(typing));
+            report.cause = Some(Box::new(cause));
             report
         });
         let mut first = found.next().expect("a failed module has an error");
         let others = found.collect();
-        if let Some(typing) = &mut first.typing {
-            typing.others = others;
+        if let Some(cause) = &mut first.cause {
+            cause.others = others;
         }
         return Err(first);
     }
