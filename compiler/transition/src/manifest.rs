@@ -740,6 +740,12 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             } else {
                 Diagnostic::project("A000", format!("aiv.toml · {error}"))
             }
+        })
+        .map_err(|mut found: Diagnostic| {
+            // The message can hide the text. The offset only says where to look.
+            let span = toml::from_str::<Source>(config).err().and_then(|e| e.span());
+            found.offset = span.map_or(0, |span| span.start as u32);
+            found
         })?
         .normalize()?;
     if let Some(settings) = &m.external

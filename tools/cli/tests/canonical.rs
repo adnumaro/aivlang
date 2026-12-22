@@ -66,6 +66,25 @@ fn reject(out: Output, code: &str) -> Value {
 }
 
 #[test]
+fn an_import_line_is_reported_where_it_is() {
+    let equations = "main!Print = ~p\"ok\"\n";
+    let dir = project(4, &format!("import aiv/console\n{equations}"));
+    let error = reject(kit(dir.path(), &["check", "--json"], ""), "P007");
+    assert_eq!((&error["line"], &error["column"]), (&json!(1), &json!(1)));
+    assert!(error["message"].as_str().unwrap().contains("import lines"));
+    // A type module still names its imports, whatever its layout.
+    let dir = project(4, equations);
+    let types = "import aiv/json\npub type Row {\nRow(\nvalue: json.Value)\n}\n";
+    fs::write(dir.path().join("src/domain.aivl"), types).unwrap();
+    let policy = POLICY.replace(
+        "[modules.domain]\n",
+        "[modules.domain]\nimports=['aiv/json']\n",
+    );
+    fs::write(dir.path().join("aiv.toml"), format!("edition=4\n{policy}")).unwrap();
+    success(kit(dir.path(), &["check", "--json"], ""));
+}
+
+#[test]
 fn only_legacy_projects_accept_alternative_spellings() {
     for source in [
         "pub pure main() {42}",

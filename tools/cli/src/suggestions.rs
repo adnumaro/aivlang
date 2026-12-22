@@ -2,10 +2,10 @@
 //! Use parser evidence, never string matching on translated diagnostics.
 use crate::{Diagnostic, EXT, project};
 use aiv_core::parse::{Token, lexer::make_tokenizer};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 
-const MAX_GROUPS: usize = 16;
+pub const MAX_GROUPS: usize = 16;
 
 // Only pair the opening '(' diagnosed by the parser. Skip balanced argument
 // lists and tuples. A nested group needs its own diagnostic on the next pass.
@@ -58,6 +58,43 @@ fn closing_offset(source: &str, start: usize) -> Option<usize> {
     None
 }
 
+/// One replacement in a module. No edit can name the manifest.
+#[derive(Clone, Debug)]
+pub struct Edit {
+    pub module: String,
+    pub start: usize,
+    pub from: String,
+    pub to: String,
+}
+
+impl Edit {
+    pub fn file(&self) -> String {
+        format!("src/{}.{EXT}", self.module)
+    }
+
+    pub fn json(&self) -> Value {
+        json!({"file":self.file(), "start":self.start, "from":self.from, "to":self.to})
+    }
+
+    pub fn apply(&self, text: &mut String) {
+        text.replace_range(self.start..self.start + self.from.len(), &self.to);
+    }
+}
+
+/// Pair the grouping the parser diagnosed, or nothing for any other error.
+pub fn group(error: &Diagnostic, source: &str) -> Option<[Edit; 2]> {
+    let open = error.offset as usize;
+    let close = error.grouping.then(|| closing_offset(source, open))??;
+    Some(
+        [(open, "(", "{"), (close, ")", "}")].map(|(start, from, to)| Edit {
+            module: error.module.clone(),
+            start,
+            from: from.into(),
+            to: to.into(),
+        }),
+    )
+}
+
 pub fn show(root: &Path, sources: &BTreeMap<String, String>) -> Result<(), Diagnostic> {
     let mut candidate = sources.clone();
     let mut edits = Vec::new();
@@ -73,20 +110,18 @@ pub fn show(root: &Path, sources: &BTreeMap<String, String>) -> Result<(), Diagn
             }
             Err(error) => error,
         };
-        if !error.grouping || edits.len() >= 2 * MAX_GROUPS {
+        if edits.len() >= 2 * MAX_GROUPS {
             return Err(error);
         }
         let Some(source) = candidate.get_mut(&error.module) else {
             return Err(error);
         };
-        let open = error.offset as usize;
-        let Some(close) = closing_offset(source, open) else {
+        let Some(pair) = group(&error, source) else {
             return Err(error);
         };
-        let file = format!("src/{}.{EXT}", error.module);
-        for (start, from, to) in [(open, "(", "{"), (close, ")", "}")] {
-            source.replace_range(start..start + 1, to);
-            edits.push(json!({"file":file, "start":start, "from":from, "to":to}));
+        for edit in pair {
+            edit.apply(source);
+            edits.push(edit.json());
         }
     }
 }

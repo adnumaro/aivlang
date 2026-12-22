@@ -119,7 +119,8 @@ pub(crate) fn parse(
                 return Err(Diagnostic::project(
                     "A002",
                     format!("Input {operation}.{name} requires an approved {path} import."),
-                ));
+                )
+                .unapproved(&["modules", module, "imports", path]));
             }
             if policy
                 .imports

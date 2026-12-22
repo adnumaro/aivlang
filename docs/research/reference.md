@@ -140,6 +140,41 @@ The fingerprint covers the selected server feature, sources under `tools/cli/src
 
 The [historical fixture](../../tools/cli/tests/kit_revision.rs) loses both previous identifiers while the generated application artifact stays the same. The source fingerprint does not identify a specific binary, all compiler flags, the installed VM or an approving person. Record the exact executable separately for release. Running services are not stopped by this change.
 
+## Repair a failing project
+
+```sh
+bin/aivk repair PROJECT
+bin/aivk repair PROJECT --base BASE --apply ID
+```
+
+The [first command](../../tools/cli/src/repair.rs) never writes. It prints the project fingerprint as `base` and one entry per diagnostic. Each entry has the failing file, line and column, the contract expected there and one action. `expected` holds the names that type-check, the required and given types, the missing manifest entry or the rule for that code. A manifest failure points into `aiv.toml`. The location is null when no file or entry is known, for example without a `src` directory. Only the first failing module is listed, and `scope` says so. Fixing it can reveal failures in a later one.
+
+`ok` and the exit status describe the project, as in `aivk check`. A preview of a failing project prints its report on stdout with `"ok":false` and exits with 1. So does an applied repair that leaves another failure. There, `applied` confirms the write. A refusal prints one diagnostic with a `code` on stderr instead.
+
+| Action | Meaning |
+|---|---|
+| `repair` | The Kit applied `edits` in memory and checked the project again. This diagnostic is gone and the edited module shows no new one. `remaining` lists what would still fail. An empty list means the project checks. `new` marks the part of `remaining` that this preview had not shown. The edit revealed or caused it. |
+| `decide` | No mechanical repair exists. `reason` says why. Edit the sources against `expected` and preview again. |
+
+| Class | Edit | Condition |
+|---|---|---|
+| `name` | One unknown name | The project uses that name nowhere else. Exactly one known name type-checks there, and it is one slip away. |
+| `grouping` | `(a + b)` to `{a + b}` | The same edits as `aivk suggest`, limited to one module. |
+
+A repair writes one file under `src/` and never `aiv.toml`. Otherwise, a call could obtain its own approval. A missing import, export, call, grant or module gets `decide` with the entry an operator would have to approve, such as `{"manifest":"modules.rules.exports","value":"secret"}`. The Kit tries that entry in memory and reports the next failure if one entry is not enough. A list in `value` holds alternatives, when several modules share the qualifier.
+
+A slip changes one word of the name. One letter is missing or extra inside the word, or two neighbours are swapped. `aproved`, `Tsk` and `titel` qualify. A replaced letter, a different first letter, a letter added or dropped at the end, a digit or a word under three letters does not. These are the usual differences between two real names, such as `min_votes` and `max_votes`, `valid` and `invalid`, `user` and `users` or `step_1` and `step_2`. The action is then `decide` with the candidate in `expected`.
+
+A name that exists is never a slip, however close its neighbour is. The Kit looks for the exact name first. A module that is not imported gets the import to request. An export of another module gets the qualified name to write, such as `{"names":["rules.contract"]}`, plus any entry the operator would have to add for it. A name used in any other place, such as a parameter or a field, gets `decide` with that place. `IsSent` and `is_sent` count as one name here. Defining it again would only add a duplicate.
+
+The rule reads letters, not meaning. With `united` as the only name that fits, an undefined `untied` still gets a repair. So does `is_set` next to `is_sent`. Read the edit before applying it, and check the behavior with [independent cases](independent.md).
+
+An annotation states a type, so no check rejects a wrong one. There the spelling alone chooses, and `known_types` lists the types in scope. With several failures in one module, one can hide the type another needs. The list then has `"provisional":true`. Repair the other failure first and preview again. Two `Int` parameters leave the choice to the author. So do more than 128 names in scope, because the Kit tries only the closest ones. No repair edits a comparison, connective, negation or literal. An inverted comparison type-checks and produces no diagnostic.
+
+The second command writes the file and prints the next preview. `base` is the [ticket fingerprint](#which-kit-issued-a-ticket). It covers the Kit, manifest, sources, `product.toml`, `decision.json` and infrastructure contracts. If any of them changed, the Kit returns F001. An identifier missing from that preview returns F002. If another process holds the project lock for five seconds, it returns F003. No refusal writes. A repair changes the base, so an identifier works once.
+
+Repairs of one project take turns through a lock on its directory. The Kit completes the new file as `build/aivk-repair.tmp`, checks the fingerprint again and then renames it over the original. Projects ignore `build/`, and the next repair removes a file left by a killed one. A reader sees the old or the new file, never a part. Editors ignore this lock. A save to the same file between that last check and the rename is lost, and an editor with an older buffer can overwrite the repair later. The [fixtures](../../tools/cli/tests/repair.rs) check each class, seven missing approvals, five kinds of drift, concurrent repairs, names that exist elsewhere and unchanged bytes after every refusal. This command reads Aiv projects only, not checked Gleam.
+
 ## Generate a finite decision
 
 The [decision generator](../../tools/cli/src/decision.rs) accepts two sources of authority. Start a new operation with a total policy. Change an existing operation with a reviewed baseline and the exact rows that should flip. The Kit needs no author-written function body for either path. It never grants access from a prose description.
@@ -256,6 +291,7 @@ bin/aivk teach --documents
 bin/aivk teach --shards
 bin/aivk teach --rebalance
 bin/aivk teach --repartition
+bin/aivk teach --repair
 bin/aivk teach --error E201
 bin/aivk teach main.allowed examples/approval
 bin/aivk ticket main.allowed examples/approval
@@ -264,7 +300,7 @@ printf '%s\n' 'distinct_count(chapter.approvers) >= policy.minimum' | bin/aivk f
 
 Combine [topics](../../tools/cli/tests/teaching.rs) in one request. The loop selectors are `tail` and `list`. Keep a diagnostic or operation query separate. A scoped card lists checked dependencies, including a named inspection callback. Request `--reference` only when a wider interface is needed.
 
-`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tools/cli/tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 159 lessons took at most 87 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
+`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tools/cli/tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 163 lessons took at most 87 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
 
 `fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tools/cli/tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
 

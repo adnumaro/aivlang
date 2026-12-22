@@ -97,6 +97,23 @@ pub(crate) fn surface(
         ));
     }
     if data {
+        // An import line hides the equations below it from the module check.
+        let mut depth = 0;
+        let imports = matches!(code.first(), Some((_, Import, _)));
+        for (at, token, _) in code.iter().filter(|_| imports) {
+            match token {
+                LeftBrace | LeftParen | LeftSquare => depth += 1,
+                RightBrace | RightParen | RightSquare => depth -= 1,
+                Name { .. } if depth == 0 && source[..*at as usize].ends_with('\n') => {
+                    return Err(error(
+                        module,
+                        code[0].0,
+                        "Omit import lines before equations. A qualified name selects an approved import.",
+                    ));
+                }
+                _ => {}
+            }
+        }
         return match code.as_slice() {
             [] | [(_, Pub, _), (_, Type, _), ..] | [(_, Import, _), ..] => Ok(()),
             [(at, _, _), ..] => Err(error(

@@ -67,6 +67,7 @@ topics! {
     layout => "Start snake_case equations in column 1. Keep a lone expression or case header on the = line. Indent let bindings and their result, Boolean rows and case arms two spaces. No comments, explicit imports or block braces.",
     function => "add x y = x + y",
     discover => "aivk discover MODULE.FUNCTION --from arg.field | --args arg,Int --to Bool. none = no authorized match.",
+    repair => "aivk repair PROJECT lists each diagnostic with its expected contract and one action. ok:false and exit 1 mean the project still fails, as in check. On repair, run aivk repair PROJECT --base BASE --apply ID to write that edit and print the next preview. On decide, edit the sources. Never edit aiv.toml. Ask its operator for a missing entry.",
     vote => "Start with main. Imports implicit. Use this body shape, && || !, no if:\n  let ok = case prior\n    Error(Nil) -> next.n == 1\n    Ok(old) -> old.n < next.n\n  key == \"\" -> tx.Reject(\"key\")\n  !ok -> tx.Reject(\"order\")\n  _ -> tx.Commit",
     access => "[access] # edition 4\npublish='status'\nminimum=2\nmember=['status','title']\neditor=['content']\nsql_plaintext=['status']\nOwner writes. Omitted fields owner only. Publish by id, key, version, publish:true.",
     document => "[document]\n# Review read roles. status_exp exposes status to SQL.\ntitle='member'\ncontent='editor'\nstatus='member'\nstatus_exp=true\nlocal_inbox=true\nnonempty_title=true\nnonempty_content=true\n# Nonempty accepts spaces. To reject whitespace-only values:\n# reject_blank=['title','content']",
@@ -710,6 +711,15 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "C008" => {
             "Keep all public types fixed. A new recursive call can narrow an inferred type in an untouched function."
         }
+        "F001" => {
+            "The source, contract or Kit changed after the preview. Run aivk repair PROJECT again and choose from the new base. Nothing was written."
+        }
+        "F002" => {
+            "Use an id printed by aivk repair PROJECT with the same base. Each id applies once. On decide, edit the sources yourself."
+        }
+        "F003" => {
+            "Another process holds the project directory, usually another aivk repair. Nothing was written. Wait for it to end, then preview again."
+        }
         "C006" => {
             "Review product and project drift. Get fresh tickets before reapplying a body to a new base."
         }
@@ -942,7 +952,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = ~p\"ok\"."
         }
         "T001" | "T002" => {
-            "Compare argument order and result types with the checked interface. Verify every case branch returns the same type."
+            "Compare argument order and result types with the checked interface. Verify every case branch returns the same type. Preview fixes with aivk repair PROJECT."
         }
         "E201" | "E204" => {
             "Follow the diagnostic call path to the disallowed effect. Keep the contract fixed and choose an approved operation."
