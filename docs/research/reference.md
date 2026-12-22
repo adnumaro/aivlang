@@ -147,22 +147,31 @@ bin/aivk repair PROJECT
 bin/aivk repair PROJECT --base BASE --apply ID
 ```
 
-The [first command](../../tools/cli/src/repair.rs) never writes. It prints the project fingerprint as `base` and one entry per diagnostic. Each entry has the failing file, line and column, the contract expected there and one action. `expected` holds the names that type-check, the required and given types, the manifest entry or the rule for that code. A project-level failure has a null location. Type errors come from the first failing module, so a dependent module can report more after a repair.
+The [first command](../../tools/cli/src/repair.rs) never writes. It prints the project fingerprint as `base` and one entry per diagnostic. Each entry has the failing file, line and column, the contract expected there and one action. `expected` holds the names that type-check, the required and given types, the missing manifest entry or the rule for that code. A manifest failure points into `aiv.toml`. The location is null when no file or entry is known, for example without a `src` directory. Only the first failing module is listed, and `scope` says so. Fixing it can reveal failures in a later one.
+
+`ok` and the exit status describe the project, as in `aivk check`. A preview of a failing project prints its report on stdout with `"ok":false` and exits with 1. So does an applied repair that leaves another failure. There, `applied` confirms the write. A refusal prints one diagnostic with a `code` on stderr instead.
 
 | Action | Meaning |
 |---|---|
-| `repair` | The Kit applied `edits` in memory and checked the project again. This diagnostic is gone and the edited module shows no new one. `remaining` lists what would still fail. An empty list means the project checks. |
-| `decide` | No mechanical repair exists. `reason` says why. Edit the project against `expected` and preview again. |
+| `repair` | The Kit applied `edits` in memory and checked the project again. This diagnostic is gone and the edited module shows no new one. `remaining` lists what would still fail. An empty list means the project checks. `new` marks the part of `remaining` that this preview had not shown. The edit revealed or caused it. |
+| `decide` | No mechanical repair exists. `reason` says why. Edit the sources against `expected` and preview again. |
 
 | Class | Edit | Condition |
 |---|---|---|
-| `name` | One unknown name | Exactly one known name type-checks there, and the unknown one is a misspelling of it. |
+| `name` | One unknown name | Exactly one known name type-checks there, and the unknown one is one slip away from it. |
 | `grouping` | `(a + b)` to `{a + b}` | The same edits as `aivk suggest`, limited to one module. |
-| `import`, `export` | One string in a module's list | The checker needs exactly that entry, and the module already holds any grant it uses. |
 
-Types determine a name only when every other one fails. Two `Int` parameters leave the choice to the author. So does a lone candidate with a different spelling, because the definition could be missing. Each word must keep its first letter, so `valid` never becomes `invalid`. No repair edits a comparison, connective, negation, literal, call restriction or grant. An inverted comparison type-checks and produces no diagnostic. Only [independent cases](independent.md) can catch it. Adapters under `aiv/external/` also stay with the owner.
+A repair writes one file under `src/` and never `aiv.toml`. Otherwise, a call could obtain its own approval. A missing import, export, call, grant or module gets `decide` with the entry an operator would have to approve, such as `{"manifest":"modules.rules.exports","value":"secret"}`. The Kit tries that entry in memory and reports the next failure if one entry is not enough.
 
-The second command writes one file and prints the next preview. `base` is the [ticket fingerprint](#which-kit-issued-a-ticket). It covers the Kit, manifest, sources, `product.toml`, `decision.json` and infrastructure contracts. If any of them changed, the Kit returns F001. An identifier missing from that preview returns F002. Neither refusal writes. A repair changes the base, so an identifier works once. The [fixtures](../../tools/cli/tests/repair.rs) check each class, five kinds of drift and unchanged bytes after every refusal. This command reads Aiv projects only, not checked Gleam.
+A slip changes one word of the name. One letter is missing or extra inside the word, or two neighbours are swapped. `aproved`, `Tsk` and `titel` qualify. A replaced letter, a different first letter, a letter added or dropped at the end, a digit or a word under three letters does not. These are the usual differences between two real names, such as `min_votes` and `max_votes`, `valid` and `invalid`, `user` and `users` or `step_1` and `step_2`. The action is then `decide` with the candidate in `expected`.
+
+The rule reads letters, not meaning. With `united` as the only name that fits, an undefined `untied` still gets a repair. So does `is_set` next to `is_sent`. Read the edit before applying it, and check the behavior with [independent cases](independent.md).
+
+An annotation states a type, so no check rejects a wrong one. There the spelling alone chooses, and `known_types` lists the types in scope. Two `Int` parameters leave the choice to the author. So do more than 128 names in scope, because the Kit tries only the closest ones. No repair edits a comparison, connective, negation or literal. An inverted comparison type-checks and produces no diagnostic.
+
+The second command writes the file and prints the next preview. `base` is the [ticket fingerprint](#which-kit-issued-a-ticket). It covers the Kit, manifest, sources, `product.toml`, `decision.json` and infrastructure contracts. If any of them changed, the Kit returns F001. An identifier missing from that preview returns F002. Neither refusal writes. A repair changes the base, so an identifier works once.
+
+Repairs of one project take turns through a lock on its directory. The Kit completes the new file next to `src`, checks the fingerprint again and then renames it over the original. A reader sees the old or the new file, never a part. Editors ignore this lock. A save to the same file between that last check and the rename is lost, and an editor with an older buffer can overwrite the repair later. The [fixtures](../../tools/cli/tests/repair.rs) check each class, seven missing approvals, five kinds of drift, concurrent repairs and unchanged bytes after every refusal. This command reads Aiv projects only, not checked Gleam.
 
 ## Generate a finite decision
 
