@@ -167,8 +167,8 @@ fn the_commands_that_help_to_fill_a_hole_accept_one() {
         let out = kit(dir.path(), &["fill", "main.label"], body);
         assert!(out.status.success(), "{body} {out:?}");
     }
-    // While it is open, an annotation is not needless.
-    let typed = format!("{TYPES}label o Order = o.id\nlate n Int = ?\n");
+    // While one is open, no annotation of the program is needless.
+    let typed = format!("{TYPES}label o Order = o.id\nlate n Int = ?\nmore n Int = n + 1\n");
     let dir = project(POLICY, &[("main", &typed)]);
     assert_eq!(refused(&dir, &["check", "--json"])["code"], "P011");
 }
@@ -233,6 +233,17 @@ fn a_skeleton_writes_what_the_project_already_says() {
   Held(text) -> ?
   Late(days, fee) -> ?";
     fits(POLICY, &[("main", &calls)], "main.state", &[], state);
+    // A field with the name of the equation is no call. The caller names the parameter.
+    let same = "main!Print =
+  let bills = [Item(2)]
+  bills |> stage print
+label = \"\"
+";
+    let bills = "stage bills List(Item) = case bills\n  [] -> ?\n  [bill, ..rest] -> ?";
+    fits(POLICY, &[("main", same)], "main.stage", &[], bills);
+    let field = main("label o Order = stage(o.stage)\n");
+    let rows = state.replace("state stage", "stage stage");
+    fits(POLICY, &[("main", &field)], "main.stage", &[], &rows);
     // The whole module at once.
     let dir = project(POLICY, &[("main", &calls)]);
     assert_eq!(written(&dir, &["skeleton", "main"]), format!("{state}\n"));

@@ -252,8 +252,16 @@ impl<'a> Reader<'a> {
         if range.is_empty() {
             return None;
         }
+        // The last expression is the result, so `return` says nothing.
+        if word(&self.tokens[range.start]) == "return" && range.len() > 1 {
+            range = self.trim(range.start + 1..range.end);
+        }
         match &self.tokens[range.start].1 {
             Let => self.bindings(range),
+            // `y = x + 1` lacks its let.
+            Name { .. } if matches!(self.tokens.get(range.start + 1), Some((_, Equal, _))) => {
+                self.bindings(range)
+            }
             If => self.choice(range),
             Case => self.case(range),
             Name { name }
@@ -276,7 +284,8 @@ impl<'a> Reader<'a> {
         use Token::*;
         let start = range.start;
         let equal = self.find(start..range.end, |i| self.tokens[i].1 == Equal)?;
-        let name = self.expression(start + 1..equal)?;
+        let first = start + usize::from(self.tokens[start].1 == Let);
+        let name = self.expression(first..equal)?;
         let column = match self.first_in_row(start) {
             true => self.column(start),
             false => usize::MAX,

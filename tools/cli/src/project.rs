@@ -382,6 +382,22 @@ fn settle(
     let row = crate::position(source, at).0;
     // A row with another fault that no rewrite settles. Do not suggest it.
     let spelling = |error: &Diagnostic| error.code.starts_with("P0");
+    // The next fault, once these rows are written. It saves a round.
+    let next = last
+        .as_ref()
+        .filter(|error| !spelling(error) && error.code != "P011");
+    let next = next.map(|error| {
+        let place = after
+            .get(&error.module)
+            .filter(|_| error.offset > 0)
+            .map(|source| {
+                let row = crate::position(source, error.offset as usize).0;
+                let text = source.lines().nth(row - 1).unwrap_or_default().trim();
+                format!(" in {text}")
+            });
+        let place = place.unwrap_or_default();
+        format!("\nThen {}{place}\n  {}", error.code, error.message)
+    });
     let faulty = last.filter(spelling).and_then(|error| {
         let source = after.get(&error.module)?;
         let row = crate::position(source, error.offset as usize).0;
@@ -454,6 +470,7 @@ fn settle(
     if !others.is_empty() {
         first.message += &format!("\nAlso replace{others}");
     }
+    first.message += &next.unwrap_or_default();
     let rows = rows(&module, before, source);
     first.because(Evidence::Edits {
         contract: json!({"line":line}),
@@ -1072,7 +1089,8 @@ fn infer_modules(
     if builtins.contains_key(crate::protocol::MODULE) {
         crate::protocol::verify(&entry, &modules, &effects)?;
     }
-    if let Some(needless) = needless {
+    // An unfinished program can still need every annotation.
+    if let Some(needless) = needless.filter(|_| holes.is_empty()) {
         return Err(needless);
     }
     Ok(Checked {

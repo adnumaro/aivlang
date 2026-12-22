@@ -10,12 +10,16 @@ use crate::{
 };
 use aiv_core::{
     ast::{
-        TypedExpr, TypedFunction, TypedModule,
+        Statement, TypedExpr, TypedFunction, TypedModule,
         visit::{self, Visit},
     },
     type_::{Type, printer::Printer},
 };
-use std::{collections::BTreeSet, path::Path, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+    sync::Arc,
+};
 
 fn error(message: impl Into<String>) -> Diagnostic {
     Diagnostic::project("C010", message)
@@ -24,6 +28,8 @@ fn error(message: impl Into<String>) -> Diagnostic {
 /// The arguments of every direct call to one equation.
 struct Calls<'a> {
     key: &'a str,
+    /// What a chain hands from one stage to the next.
+    handed: BTreeMap<String, String>,
     found: Vec<Vec<(Option<String>, Arc<Type>)>>,
 }
 
@@ -41,6 +47,10 @@ fn snake(name: &str) -> String {
 /// What the caller calls this value.
 fn called(expr: &TypedExpr) -> Option<String> {
     let name = match expr {
+        TypedExpr::Block { statements, .. } => match statements.as_slice() {
+            [Statement::Expression(only)] => return called(only),
+            _ => return None,
+        },
         TypedExpr::Var { name, .. } => name.to_string(),
         TypedExpr::RecordAccess { label, .. } => label.to_string(),
         _ => return None,
@@ -51,12 +61,22 @@ fn called(expr: &TypedExpr) -> Option<String> {
 
 impl<'ast> Visit<'ast> for Calls<'_> {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+        if let TypedExpr::Pipeline { first_value, .. } = expr
+            && let Some(name) = called(&first_value.value)
+        {
+            self.handed.insert(first_value.name.to_string(), name);
+        }
         if let TypedExpr::Call { fun, arguments, .. } = expr
             && crate::effects::function_name(fun).as_deref() == Some(self.key)
         {
-            let arguments = arguments
-                .iter()
-                .map(|arg| (called(&arg.value), arg.value.type_()));
+            let handed = |expr: &TypedExpr| match expr {
+                TypedExpr::Var { name, .. } => self.handed.get(name.as_str()).cloned(),
+                _ => None,
+            };
+            let arguments = arguments.iter().map(|arg| {
+                let name = called(&arg.value).or_else(|| handed(&arg.value));
+                (name, arg.value.type_())
+            });
             self.found.push(arguments.collect());
         }
         visit::visit_typed_expr(self, expr);
@@ -199,6 +219,7 @@ impl Writer<'_> {
         let key = format!("{}.{name}", self.module);
         let mut calls = Calls {
             key: &key,
+            handed: BTreeMap::new(),
             found: vec![],
         };
         for ast in self.app.modules.values() {

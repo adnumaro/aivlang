@@ -234,6 +234,26 @@ pub(crate) fn explain(
                 .into();
         return error;
     }
+    if error.message.starts_with("Unknown module")
+        && let Some((_, Token::Name { name }, _)) = tokens.iter().find(|t| t.0 as usize == at)
+    {
+        let known: Vec<_> = policy
+            .imports
+            .iter()
+            .map(|path| path.rsplit('/').next().unwrap_or(path))
+            .collect();
+        let known = match known.is_empty() {
+            true => "It imports none".to_owned(),
+            false => format!("It has {}", known.join(", ")),
+        };
+        let instead = match name.as_str() {
+            "int" | "string" | "float" => " A template writes an Int, as in n |> f\"$0:d\".",
+            "list" => " An equation goes through a list with case xs, [] and [x, ..rest].",
+            _ => "",
+        };
+        error.message = format!("{} has no module {name}. {known}.{instead}", error.module);
+        return error;
+    }
     if let Some(name) = crate::repair::unknown_value(&error)
         && super::arity(&error.module, source, name).is_some()
         && error.message.starts_with("Unknown variable")

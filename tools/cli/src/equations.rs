@@ -567,7 +567,50 @@ fn lower<'a>(
 
 /// The tokens of Edition 5, which has holes.
 fn scan(module: &str, source: &str) -> Result<Vec<Spanned>, Diagnostic> {
-    read(module, make_open_equation_tokenizer(source))
+    read(module, make_open_equation_tokenizer(source)).map_err(|error| sign(error, source))
+}
+
+/// A sign of another language, with what Edition 5 writes instead.
+fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
+    let at = error.offset as usize;
+    let Some(rest) = source.get(at..) else {
+        return error;
+    };
+    let quoted = || {
+        let end = rest[1..].find(['\'', '\n', '"'])?;
+        rest[1 + end..].starts_with('\'').then(|| &rest[1..1 + end])
+    };
+    let (why, change) = match rest.chars().next() {
+        Some(';') => (
+            "A row ends without a sign.",
+            Some((1, std::string::String::new())),
+        ),
+        Some('\'') => (
+            "A String stands in double quotes.",
+            quoted().map(|text| (text.len() + 2, format!("\"{text}\""))),
+        ),
+        Some('+') if rest.starts_with("++") => ("<> joins two Strings.", Some((2, "<>".into()))),
+        Some('+') if source[..at].ends_with('+') => ("<> joins two Strings.", None),
+        Some('\\') => (
+            "A function is no value. Give it a name as an equation of its own.",
+            None,
+        ),
+        Some(sign) => {
+            error.message = format!("{sign} means nothing in an equation.");
+            return error;
+        }
+        None => return error,
+    };
+    match change {
+        Some((len, text)) => {
+            let change = vec![(at..at + len, text)];
+            words::respelled("P001", &error.module, source, at, why, change)
+        }
+        None => {
+            error.message = why.into();
+            error
+        }
+    }
 }
 
 fn read(module: &str, lexer: Lexer<'_>) -> Result<Vec<Spanned>, Diagnostic> {
@@ -613,9 +656,20 @@ pub(crate) fn arity(module: &str, source: &str, name: &str) -> Option<usize> {
     let mut tokens = scan(module, source).ok()?;
     reserved::free(source, &mut tokens);
     for line in declarations(source, &tokens) {
-        for row in line.split(|t| t.1 == NewLine) {
-            let uses = |t: &Spanned| matches!(&t.1, Name { name: own } if own == name);
-            let Some(at) = row.iter().position(uses) else {
+        // A field or a parameter can have the same name.
+        let Some(equal) = line.iter().position(|t| t.1 == Equal) else {
+            continue;
+        };
+        if !matches!(line[0].1, Name { .. }) {
+            continue;
+        }
+        for row in line[equal..].split(|t| t.1 == NewLine) {
+            let uses = |(i, t): (usize, &Spanned)| {
+                matches!(&t.1, Name { name: own } if own == name)
+                    && !matches!(i.checked_sub(1).map(|i| &row[i].1), Some(Dot | At | Let))
+                    && !matches!(row.get(i + 1), Some((_, Colon, _)))
+            };
+            let Some(at) = row.iter().enumerate().position(uses) else {
                 continue;
             };
             let written = names::arguments(row, at + 1).map_or(0, |args| args.len());

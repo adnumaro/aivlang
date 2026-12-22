@@ -448,7 +448,6 @@ fn a_body_with_two_readings_is_not_rewritten() {
         "main = f(1)\nf x =\n  x > 1 -> \"a\"\n  let y = x + 1\n  y > 3 -> \"b\"\n  _ -> \"c\"",
         "main = f([1])\nf xs = case xs\n  [] -> 0\n  [x, ..rest] ->\n    let y = x + 1\n    y * 2",
         "main = f(1)\nf x = (x + 1",
-        "main = f(1)\nf x = x ++ 1",
         // Position tells what the 1 means, and the row without underscores would not.
         "main = f(Late(days: 1, fee: 1))\nLate(days Int, fee Int)\nf l = case l\n  Late(_, 1) -> 0\n  _ -> 1",
     ] {
@@ -477,15 +476,12 @@ fn skipped_fields_and_empty_fallbacks_print_the_short_form() {
         one_round("P009", &format!("{doc}  {row}"), line);
     }
     let json = "imports = [\"aiv/json\"]\n";
-    for (read, written) in [
-        ("r@last(null)", "r@last"),
-        ("r@moves([])", "json.items(r@moves)"),
+    for (read, written, last) in [
+        ("r@last(null)", "r@last", "v"),
+        ("r@moves([])", "json.items(r@moves)", "json.array(v)"),
     ] {
-        let dir = project(
-            json,
-            &[("main", &format!("main r =\n  let v = {read}\n  v\n"))],
-        );
-        let text = message(&dir, "P004");
+        let main = format!("main r =\n  let v = {read}\n  {last}\n");
+        let text = message(&project(json, &[("main", &main)]), "P004");
         assert!(
             text.ends_with(&format!(" Write let v = {written}")),
             "{text}"
@@ -505,5 +501,61 @@ fn arguments_of_the_first_stage_move_before_the_pipe() {
     assert_eq!(
         rewritten(&dir("\"a\" |> join(\"b\") |> print")),
         dir("\"a\",\"b\" |> join print")
+    );
+}
+
+#[test]
+fn a_sign_of_another_language_prints_the_right_one() {
+    for (main, line) in [
+        ("main = \"a\";", "main = \"a\""),
+        ("main = 'a b' <> 'c'", "main = \"a b\" <> \"c\""),
+        (
+            "main = f(1)\nf x =\n  let y = x + 1;\n  y;",
+            "let y = x + 1",
+        ),
+    ] {
+        one_round("P001", main, line);
+    }
+    let joined = refused("main = \"a\" ++ \"b\"");
+    assert!(
+        joined["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("<> joins two Strings."),
+        "{joined}"
+    );
+    for (main, says) in [
+        ("main = f(1)\nf x = \\x -> x", "A function is no value"),
+        ("main = 1 @@ 2 ^ 3", "^ means nothing in an equation"),
+    ] {
+        let d = refused(main);
+        assert_eq!(d["code"], "P001", "{d}");
+        assert!(d["message"].as_str().unwrap().contains(says), "{d}");
+    }
+    let rows = "main = f(1)\nf x =\n  let y = x + 1\n  y * 2\n";
+    for body in [
+        "  y = x + 1\n  return y * 2\n",
+        "  let y = x + 1\n  return y * 2\n",
+    ] {
+        assert_eq!(rewritten(&format!("main = f(1)\nf x =\n{body}")), rows);
+    }
+    let d = refused("main = list.map([1],f)\nf x = x");
+    let says = d["message"].as_str().unwrap();
+    assert!(
+        says.starts_with("main has no module list.") && says.contains("case xs"),
+        "{d}"
+    );
+}
+
+/// The fault that would come next is already in the first refusal.
+#[test]
+fn a_refusal_names_the_fault_behind_the_rows_that_it_prints() {
+    let d = refused("main!Print = ~p(3)");
+    assert_eq!(d["code"], "P005");
+    assert_eq!(
+        d["message"],
+        "Edition 5 has no sigils. Write main!Print = print(3)
+Then T001 in main!Print = print(3)
+  Expected String and found Int. A template writes an Int, as in n |> f\"$0:d\"."
     );
 }
