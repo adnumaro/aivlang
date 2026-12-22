@@ -88,6 +88,7 @@ const OUTSIDE: &[(&str, &str)] = &[
         "contract",
         "contract files before anybody approved them. contracts.rs says which of its commands refuses what",
     ),
+    ("form", "one form of contracts/, before the rest is there"),
     ("help", "nothing"),
 ];
 

@@ -363,6 +363,17 @@ enum Action {
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
         edition: u8,
     },
+    /// List the fields of a form in contracts/, each with its value or with what it takes, or fill them.
+    Form {
+        /// A destination, as gateway, or one of its calls, as gateway.charge.
+        name: String,
+        /// Values to fill in, as host=localhost port=8443.
+        #[arg(value_name = "FIELD=VALUE")]
+        values: Vec<String>,
+        /// The project that holds the form.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+    },
     /// Write a form in contracts/, approve a destination, record one live exchange, fill a shape from the recordings, or make a key.
     Contract {
         /// outbound and call write a form. seal approves a destination, for an operator. record sends one request. fill lists what the recordings show. key makes the key pair of an approver or a recorder.
@@ -746,6 +757,11 @@ fn execute(
                 create(path, *edition)
             };
         }
+        Form {
+            name,
+            values,
+            project,
+        } => return contract::sheet(project, name, values),
         Contract {
             kind,
             name,
@@ -912,6 +928,7 @@ fn execute(
         | Single { .. }
         | New { .. }
         | Contract { .. }
+        | Form { .. }
         | Teach { .. }
         | Suggest { .. }
         | Repair { .. }

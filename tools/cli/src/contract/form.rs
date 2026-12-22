@@ -22,6 +22,11 @@ pub struct Field {
 }
 
 impl Field {
+    /// What an author can give, and what goes with it.
+    pub fn takes(&self) -> String {
+        format!("{}{}", self.accepts.replace(" [claimed]", ""), self.needs)
+    }
+
     const fn with(mut self, needs: &'static str) -> Self {
         self.needs = needs;
         self
@@ -188,8 +193,43 @@ fn rows(source: &str) -> Res<Vec<Row<'_>>> {
     Ok(rows)
 }
 
+pub fn fields(kind: &str) -> &'static [Field] {
+    let found = KINDS.iter().find(|(name, _)| *name == kind);
+    found.expect("a kind").1
+}
+
+/// The fields that nobody has to approve.
+pub fn open_names(fields: &[Field]) -> String {
+    let open = fields.iter().filter(|field| !field.sealed);
+    open.map(|field| field.name).collect::<Vec<_>>().join(", ")
+}
+
+/// One value that somebody gives for a field, in the spelling of the Kit. What a
+/// recording shows is the Kit's to say.
+pub fn judge(field: &'static Field, value: &str) -> Res<String> {
+    let plain = !value.is_empty() && value.trim() == value;
+    let ascii = value.bytes().all(|b| b.is_ascii_graphic() || b == b' ');
+    let text = format!("{}: {value}", field.name);
+    let slot = Slot::new(
+        &Row {
+            line: 0,
+            text: &text,
+        },
+        field,
+        false,
+    )?;
+    if !plain || !ascii || slot.value.contains("claimed") {
+        return Err(slot.refuse());
+    }
+    slot.check()?;
+    Ok(match field.accepts.contains(", ..") {
+        true if value != "none" => slot.items()?.join(", "),
+        _ => value.into(),
+    })
+}
+
 /// The line that the Kit writes for a field that nobody has filled.
-fn written(field: &Field) -> String {
+pub fn written(field: &Field) -> String {
     let seal = if field.sealed { " (sealed)" } else { "" };
     format!("{}: ? {}{seal}{}", field.name, field.accepts, field.needs)
 }

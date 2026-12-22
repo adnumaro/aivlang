@@ -2,7 +2,7 @@
 
 **Unreleased experiment.** An [outbound destination](outbound.md) in `aiv.toml` is a table that its author writes, and nobody has to approve it. A project can declare its destinations in `contracts/` instead. Each statement there rests on a definition of the Kit, on a recorded reply or on the signature of an approver whose key the author cannot reach. Without that signature the program holds no address of a real place.
 
-Projects without `contracts/` keep their meaning. No existing example was migrated. The [gateway example](../../examples/gateway/contracts/outbound/gateway.form) declares the same destination as the [payments example](../../examples/payments/aiv.toml). Every key, provider and reply is synthetic. No real provider was contacted, and who holds the keys of a real project is not decided.
+Projects without `contracts/` keep their meaning. No existing example was migrated. The [gateway example](../../examples/gateway/contracts/outbound/gateway.seal) declares the same destination as the [payments example](../../examples/payments/aiv.toml). Every key, provider and reply is synthetic. No real provider was contacted, and who holds the keys of a real project is not decided.
 
 ## Files
 

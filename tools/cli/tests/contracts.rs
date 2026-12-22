@@ -1347,6 +1347,158 @@ fn the_manifest_declares_no_distinct_inputs() {
     assert!(said(dir.path(), "N101").contains("newtype"));
 }
 
+/// An author sees the fields of a form and gives values. The file is none that
+/// a text tool can edit, and nothing in it names a field.
+#[test]
+fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
+    let dir = project();
+    let root = dir.path();
+    let form = |args: &[&str]| {
+        let out = kit(&[&["form"], args, &["--project"]].concat(), root);
+        let text = [out.stdout, out.stderr].concat();
+        (out.status.success(), String::from_utf8(text).unwrap())
+    };
+    let check = || environment(root, &["check"], None);
+    let (_, before) = check();
+    for file in [FORM, CHARGE, SEARCH] {
+        fs::remove_file(root.join(file)).unwrap();
+    }
+    // A form that does not exist lists what it takes, and nothing is written.
+    let (ok, blank) = form(&["gateway"]);
+    assert!(ok && blank.starts_with("host=? lowercase.dns.name\nport=? 1..65535\n"));
+    assert!(blank.contains("\nkeep=none\n") && !root.join(FORM).exists());
+    // Every wrong value at once. The right ones stay, so nobody repeats them.
+    let given = [
+        "gateway",
+        "host=https://localhost",
+        "port=8443",
+        "timeout_ms=3000",
+        "max_bytes=16384",
+        "secret_env=synthetic credential",
+        "test_loopback=true",
+        "body=form",
+        "fixed=gateway-version \"2026-11-01\"",
+        "keep=request-id",
+        "keep=none",
+        "error=ApiError",
+        "title=x",
+    ];
+    let (ok, said) = form(&given);
+    assert!(
+        !ok && said.contains("8 of 10 filled · open: host, secret_env"),
+        "{said}"
+    );
+    for part in [
+        "host · Character 6 is ':'",
+        "secret_env · Character 1 is no uppercase",
+        "keep · Given twice.",
+        "title · This form has no such field. It has host, port,",
+    ] {
+        assert!(said.contains(part), "{part} · {said}");
+    }
+    assert!(!said.contains("synthetic credential"), "{said}");
+    // What a recording shows is the Kit's to say.
+    let (ok, said) = form(&["gateway.charge", "accept=200 claimed"]);
+    assert!(!ok && said.contains("accept takes 200..299"), "{said}");
+    for given in [
+        &["gateway", "host=localhost", "secret_env=GATEWAY_KEY"][..],
+        &[
+            "gateway.charge",
+            "method=POST",
+            "path=/v1/charges",
+            "reply=Charge",
+            "accept=200",
+            "refuse=400,402",
+        ],
+        &[
+            "gateway.search",
+            "method=GET",
+            "path=/v1/charges?delivery={delivery}",
+            "reply=Page",
+            "accept=200",
+            "refuse=none",
+        ],
+    ] {
+        let (ok, said) = form(given);
+        assert!(
+            ok && said.ends_with(" filled.\n") && !said.contains("open"),
+            "{said}"
+        );
+    }
+    let (ok, listed) = form(&["gateway.charge"]);
+    assert!(
+        ok && listed.ends_with("accept=200\nrefuse=400, 402\n"),
+        "{listed}"
+    );
+    // The Kit marks what no recording shows, and the project is as it was.
+    fill(root);
+    assert_eq!(check().1, before);
+
+    // A tool that writes one byte or the text of the listing leaves no form.
+    let bytes = fs::read(root.join(FORM)).unwrap();
+    assert!(std::str::from_utf8(&bytes).is_err());
+    let host = bytes
+        .windows(9)
+        .position(|part| part == b"localhost")
+        .unwrap();
+    let mut other = bytes.clone();
+    other[host] = b'L';
+    for edited in [other, bytes[..bytes.len() - 1].to_vec()] {
+        fs::write(root.join(FORM), &edited).unwrap();
+        for (ok, said) in [check(), form(&["gateway"]), form(&["gateway", "port=443"])] {
+            assert!(!ok && said.contains("This is no form of the Kit"), "{said}");
+        }
+        assert_eq!(fs::read(root.join(FORM)).unwrap(), edited);
+    }
+    // A form of another kind in its place is none either.
+    fs::copy(root.join(CHARGE), root.join(FORM)).unwrap();
+    assert!(!check().0 && !form(&["gateway"]).0);
+}
+
+/// Git compares two versions of a form line by line, through the Kit.
+#[test]
+fn two_commits_of_a_form_are_compared_by_field() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let git = |args: &[&str]| {
+        let mut command = Command::new("git");
+        command
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null");
+        let author = ["-c", "user.name=t", "-c", "user.email=t@example.test"];
+        let out = command.args(author).args(args).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    git(&["init", "-q"]);
+    let rules = include_str!("../../../.gitattributes");
+    fs::write(root.join(".gitattributes"), rules).unwrap();
+    for (host, port) in [("localhost", "8443"), ("pay.example.test", "8443")] {
+        let given = [format!("host={host}"), format!("port={port}")];
+        let out = kit(
+            &["form", "gateway", &given[0], &given[1], "--project"],
+            root,
+        );
+        assert!(out.status.success(), "{out:?}");
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", host]);
+    }
+    assert!(git(&["diff", "HEAD~1", "HEAD"]).contains("Binary files"));
+    git(&["config", "diff.aiv.textconv", &format!("'{KIT}' form")]);
+    let diff = git(&["diff", "HEAD~1", "HEAD"]);
+    let changed: Vec<_> = diff
+        .lines()
+        .filter(|line| {
+            line.starts_with(['-', '+']) && !line.starts_with("---") && !line.starts_with("+++")
+        })
+        .collect();
+    assert_eq!(
+        changed,
+        ["-host=localhost", "+host=pay.example.test"],
+        "{diff}"
+    );
+}
+
 /// A recorded reply is a text of the provider, and `fill` suggests lines from
 /// it. Here the reply chooses a form with a line of the Kit's own words.
 #[test]

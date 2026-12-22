@@ -6,11 +6,13 @@
 //! is the Kit's record of what an operator approved: all authority, and each
 //! claim about the provider that no recording shows.
 mod evidence;
+mod file;
 mod fill;
 mod form;
 mod record;
 mod seal;
 mod shape;
+mod sheet;
 mod trust;
 
 use crate::{Diagnostic, MANIFEST, infra::identifier};
@@ -23,6 +25,7 @@ use evidence::Stated;
 use seal::{Row, Seal};
 use serde_json::json;
 use shape::{Decl, Place};
+pub use sheet::sheet;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -213,8 +216,20 @@ fn scan(root: &Path, kind: &str) -> Result<Vec<(String, String)>, Diagnostic> {
         if !ty.is_file() || kind.is_empty() {
             return Err(misplaced(&format!("{folder}/{}", Name(&file))));
         }
-        let text = fs::read_to_string(entry.path())
-            .map_err(|e| Diagnostic::project("U000", format!("{folder}/{} · {e}", Name(&file))))?;
+        let refuse = |e| Diagnostic::project("U000", format!("{folder}/{} · {e}", Name(&file)));
+        let bytes = fs::read(entry.path()).map_err(refuse)?;
+        // shortcut: a form can still be a text. Refuse one when the tests, the
+        // replay and `contract outbound` and `call` use the Kit's own file.
+        let text = if file.ends_with(".form") && file::is_form(&bytes) {
+            let at = format!("{folder}/{file}");
+            match file::decode(&bytes) {
+                Some((found, values)) if found == kind => file::lines(form::fields(kind), &values),
+                _ => return Err(sheet::damaged(&at)),
+            }
+        } else {
+            let odd = |e| refuse(std::io::Error::other(e));
+            String::from_utf8(bytes).map_err(|e| odd(e.utf8_error()))?
+        };
         found.push((file, text));
     }
     Ok(found)

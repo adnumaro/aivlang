@@ -1,0 +1,2 @@
+# aivk writes a form. Once in a clone: git config diff.aiv.textconv "aivk form"
+*.form diff=aiv

@@ -7,7 +7,7 @@
 use super::{
     Basis, FORM, SHAPE, UNSEEN,
     evidence::{self, Survey, misfits},
-    named, place, report, say, say_lines,
+    file, named, place, report, say, say_lines,
     shape::Decl,
     short,
 };
@@ -244,8 +244,13 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
     let mut changed = Vec::new();
     for (file, lines) in &files {
         let text = lines.join("\n") + "\n";
-        if fs::read_to_string(root.join(file)).ok().as_ref() != Some(&text) {
-            fs::write(root.join(file), text)?;
+        let old = fs::read(root.join(file)).unwrap_or_default();
+        let new = match file::decode(&old) {
+            Some((kind, _)) => file::encode(kind, &file::values(&text)),
+            None => text.into_bytes(),
+        };
+        if old != new {
+            fs::write(root.join(file), new)?;
             changed.push(file.as_str());
         }
     }
