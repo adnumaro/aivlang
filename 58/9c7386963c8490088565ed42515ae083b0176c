@@ -1,0 +1,49 @@
+CHANGELOG.md
+  s_99de0b69f91ee2::t_c69980f6078744 27-28
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_4fca059864f1ed 1
+docs/research/current.md
+  s_99de0b69f91ee2::t_b84f89204d32fe 9-10
+docs/research/outbound.md
+  s_99de0b69f91ee2::t_3b21f973f23810 126-246,368,375
+docs/research/reference.md
+  s_99de0b69f91ee2::t_77c60950b127f8 303
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_5f51bbe1865d42 180-181
+docs/research/status.md
+  s_99de0b69f91ee2::t_888e5ec6e5823c 21-22,126
+examples/outbound/samples/shop.toml
+  s_99de0b69f91ee2::t_7bea108b7f15bb 1-42
+examples/payments/samples/gateway.toml
+  s_99de0b69f91ee2::t_2455041a95b762 1-56
+packages/outbound/client.hrl
+  s_99de0b69f91ee2::t_ef1e539bcd4dca 221,224-228,232
+runtime/beam/samples.escript
+  s_99de0b69f91ee2::t_7b80387b93c83e 1-178
+tools/cli/src/main.rs
+  s_99de0b69f91ee2::t_a44b5d76509d3b 51,785-790,880-882,889-896
+tools/cli/src/outbound.rs
+  s_99de0b69f91ee2::t_4a56fdfca4a31d 118
+tools/cli/src/samples.rs
+  s_99de0b69f91ee2::t_cbc5ff513d5e14 1-198
+tools/cli/src/teach.rs
+  s_99de0b69f91ee2::t_9d0c45ba22ca70 184,645-647,672-674
+tools/cli/tests/outbound_samples.rs
+  s_99de0b69f91ee2::t_06b8d22e208834 1-451
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "589c7386963c8490088565ed42515ae083b0176c",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
