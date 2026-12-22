@@ -14,11 +14,11 @@ use std::{
 use tempfile::{TempDir, tempdir};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const FORM: &str = "contracts/gateway.form";
-const CHARGE: &str = "contracts/gateway.charge.form";
-const SEARCH: &str = "contracts/gateway.search.form";
-const SHAPE: &str = "contracts/gateway.shape";
-const SEAL: &str = "contracts/gateway.seal";
+const FORM: &str = "contracts/outbound/gateway.form";
+const CHARGE: &str = "contracts/outbound/call/gateway.charge.form";
+const SEARCH: &str = "contracts/outbound/call/gateway.search.form";
+const SHAPE: &str = "contracts/outbound/gateway.shape";
+const SEAL: &str = "contracts/outbound/gateway.seal";
 const SAMPLES: &str = "samples/gateway.toml";
 
 macro_rules! files {
@@ -33,17 +33,17 @@ const FILES: [(&str, &str); 10] = files![
     "src/domain.aivl" from "../../../examples/gateway/src/domain.aivl",
     "src/adapter.aivl" from "../../../examples/gateway/src/adapter.aivl",
     "samples/gateway.toml" from "contracts/gateway.toml",
-    "contracts/gateway.form" from "contracts/gateway.form",
-    "contracts/gateway.charge.form" from "contracts/gateway.charge.form",
-    "contracts/gateway.search.form" from "contracts/gateway.search.form",
-    "contracts/gateway.shape" from "contracts/gateway.shape",
-    "contracts/gateway.seal" from "contracts/gateway.seal"
+    "contracts/outbound/gateway.form" from "contracts/outbound/gateway.form",
+    "contracts/outbound/call/gateway.charge.form" from "contracts/outbound/call/gateway.charge.form",
+    "contracts/outbound/call/gateway.search.form" from "contracts/outbound/call/gateway.search.form",
+    "contracts/outbound/gateway.shape" from "contracts/outbound/gateway.shape",
+    "contracts/outbound/gateway.seal" from "contracts/outbound/gateway.seal"
 ];
 
 fn project() -> TempDir {
     let dir = tempdir().unwrap();
-    for name in ["src", "samples", "contracts"] {
-        fs::create_dir(dir.path().join(name)).unwrap();
+    for name in ["src", "samples", "contracts/outbound/call"] {
+        fs::create_dir_all(dir.path().join(name)).unwrap();
     }
     for (file, text) in FILES {
         fs::write(dir.path().join(file), text).unwrap();
@@ -153,7 +153,7 @@ fn the_kit_writes_forms_that_do_not_build_until_they_are_filled() {
     // The provider's data has no definition, so the Kit leaves it open.
     assert_eq!(read(SHAPE), "?\n");
 
-    let message = placed(&root, "U001", FORM, 3, "host");
+    let message = placed(&root, "U001", FORM, 1, "host");
     assert!(message.contains("lowercase.dns.name"), "{message}");
     // The Kit never replaces what an author filled, and knows two kinds.
     let form = read(FORM);
@@ -193,10 +193,10 @@ fn the_kit_writes_forms_that_do_not_build_until_they_are_filled() {
     let draft = format!("{newtypes}record ChargeInput{inputs}");
     fs::write(root.join(SHAPE), &draft).unwrap();
     let sealed = seal(&root);
-    let open = format!("Not complete, so nothing builds yet · {CHARGE} · line 6 · reply");
+    let open = format!("Not complete, so nothing builds yet · {CHARGE} · line 4 · reply");
     assert!(sealed.contains(&open), "{sealed}");
-    placed(&root, "U001", CHARGE, 6, "reply");
-    // A hole where the author chooses what to read, and nothing to fill it from.
+    placed(&root, "U001", CHARGE, 4, "reply");
+    // A hole where the author chooses what to read.
     fs::write(root.join(SHAPE), format!("{draft}\nrecord Charge\n  ?\n")).unwrap();
     edit(&root, CHARGE, "reply: ? Record", "reply: Charge");
     edit(
@@ -206,11 +206,10 @@ fn the_kit_writes_forms_that_do_not_build_until_they_are_filled() {
         "accept: 200 claimed",
     );
     placed(&root, "U001", SHAPE, 15, "Charge");
-    let out = kit(&["contract", "fill", "gateway"], &root);
-    assert!(
-        String::from_utf8_lossy(&out.stderr).starts_with("U010"),
-        "{out:?}"
-    );
+    // Without a choice there is nothing to claim.
+    fill(&root);
+    let shape = fs::read_to_string(root.join(SHAPE)).unwrap();
+    assert!(shape.ends_with("\nrecord Charge\n  ?\n"), "{shape}");
     fs::write(root.join(SHAPE), "?\n").unwrap();
 
     // Filled forms still wait for the provider's data.
@@ -269,32 +268,32 @@ fn filled_contracts_report_what_the_manifest_reported() {
 
 #[test]
 fn each_change_to_a_form_names_its_field_and_line() {
-    let hole = refused(FORM, "3000", "?", "U001", 5, "timeout_ms");
+    let hole = refused(FORM, "3000", "?", "U001", 3, "timeout_ms");
     assert!(hole.contains("with 1..60000"), "{hole}");
-    refused(CHARGE, ": Charge\n", ": ? Record\n", "U001", 6, "reply");
-    let renamed = refused(FORM, "host:", "hostname:", "U002", 3, "hostname");
+    refused(CHARGE, ": Charge\n", ": ? Record\n", "U001", 4, "reply");
+    let renamed = refused(FORM, "host:", "hostname:", "U002", 1, "hostname");
     assert!(
         renamed.contains("The field on this line is host"),
         "{renamed}"
     );
-    refused(CHARGE, "refuse:", "reject:", "U002", 8, "reject");
-    let extra = refused(FORM, "port:", "retries: 3\nport:", "U002", 4, "retries");
+    refused(CHARGE, "refuse:", "reject:", "U002", 6, "reject");
+    let extra = refused(FORM, "port:", "retries: 3\nport:", "U002", 2, "retries");
     assert!(extra.contains("Remove this line"), "{extra}");
-    let missing = refused(FORM, "max_bytes: 16384\n", "", "U002", 6, "max_bytes");
+    let missing = refused(FORM, "max_bytes: 16384\n", "", "U002", 4, "max_bytes");
     assert!(
         missing.contains("Insert this line: max_bytes: ? 1..1048576 (sealed)"),
         "{missing}"
     );
     // A form holds no declaration and a shape holds no value.
     let text = "record Charge\nreply:";
-    let declared = refused(CHARGE, "reply:", text, "U002", 6, "record");
+    let declared = refused(CHARGE, "reply:", text, "U002", 4, "record");
     assert!(declared.contains("never a declaration"), "{declared}");
     let text = "host: localhost\nset Status";
     let value = refused(SHAPE, "set Status", text, "U004", 4, "host");
     assert!(value.contains("holds data only"), "{value}");
     // A value outside what the field accepts, without repeating the value.
     let secret = ": synthetic credential";
-    let value = refused(FORM, ": GATEWAY_KEY", secret, "U003", 7, "secret_env");
+    let value = refused(FORM, ": GATEWAY_KEY", secret, "U003", 5, "secret_env");
     assert!(!value.contains("synthetic"), "{value}");
 }
 
@@ -347,13 +346,22 @@ fn nothing_rests_on_a_reply_that_somebody_wrote() {
             format!("{SHAPE} · line 8 · Charge"),
             format!("{SHAPE} · line 15 · Page"),
             format!("{SHAPE} · line 18 · ApiError"),
-            format!("{CHARGE} · line 7 · charge.accept"),
-            format!("{CHARGE} · line 8 · charge.refuse"),
-            format!("{CHARGE} · line 8 · charge.refuse"),
-            format!("{FORM} · line 11 · keep"),
-            format!("{SEARCH} · line 7 · search.accept"),
+            format!("{CHARGE} · line 5 · charge.accept"),
+            format!("{CHARGE} · line 6 · charge.refuse"),
+            format!("{CHARGE} · line 6 · charge.refuse"),
+            format!("{SEARCH} · line 5 · search.accept"),
+            format!("{FORM} · line 9 · keep"),
         ]
     );
+    // The Kit writes each marker. The files are those of the fixture again.
+    let filled = fill(dir.path());
+    let claimed = "Claimed, because no recording shows it: Status.succeeded, ";
+    assert!(filled.contains(claimed), "{filled}");
+    for (file, text) in FILES {
+        let now = fs::read_to_string(dir.path().join(file)).unwrap();
+        assert_eq!(now, text, "{file}");
+    }
+    assert!(kit(&["check"], dir.path()).status.success());
     // An unread key says what the provider sends, so it is never a claim.
     let unread = "  id String\n  object unread\n";
     refused(SHAPE, "  id String\n", unread, "U005", 10, "Charge.object");
@@ -373,13 +381,13 @@ fn a_recording_proves_what_it_shows_and_nothing_more() {
             format!("{SHAPE} · line 4 · Status"),
             format!("{SHAPE} · line 8 · Charge"),
             format!("{SHAPE} · line 8 · Charge"),
-            format!("{CHARGE} · line 7 · charge.accept"),
-            format!("{FORM} · line 11 · keep"),
+            format!("{CHARGE} · line 5 · charge.accept"),
+            format!("{FORM} · line 9 · keep"),
         ]
     );
     let text = found["message"].as_str().unwrap();
     assert!(
-        text.contains("so it is no claim. Remove claimed.")
+        text.contains("so it is no claim any more.")
             && text.contains("Run aivk contract fill gateway")
             && text.contains("metadata.delivery, object."),
         "{text}"
@@ -431,25 +439,32 @@ fn a_recording_proves_what_it_shows_and_nothing_more() {
 
 #[test]
 fn a_sample_says_where_it_came_from() {
-    // Silence, an invented origin and an edited recording.
-    for (from, to) in [
-        ("origin = \"written\"\n", ""),
-        ("\"written\"", "\"provider docs\""),
-        ("\"written\"", "\"recorded\""),
-        (
-            "\"written\"",
-            "\"recorded localhost:8443 2026-12-22T12:00:00Z 00\"",
-        ),
+    // Silence is no answer. The Kit writes that nobody recorded it.
+    let dir = project();
+    edit(dir.path(), SAMPLES, "origin = \"written\"\n", "");
+    let silent = issue(dir.path(), "U009");
+    assert_eq!(silent["details"]["field"], "charge.succeeded", "{silent}");
+    let early = kit(&["contract", "seal", "gateway"], dir.path());
+    assert!(String::from_utf8_lossy(&early.stderr).starts_with("U009"));
+    assert!(fill(dir.path()).starts_with("Filled samples/gateway.toml from no recording."));
+    let text = fs::read_to_string(dir.path().join(SAMPLES)).unwrap();
+    assert_eq!(text, FILES[4].1);
+    // Nobody else writes an origin.
+    for origin in [
+        "provider docs",
+        "recorded",
+        "recorded localhost:8443 2026-12-22T12:00:00Z 00",
     ] {
         let dir = project();
-        edit(dir.path(), SAMPLES, from, to);
-        let issue = issue(dir.path(), "U009");
-        assert_eq!(issue["details"]["field"], "charge.succeeded", "{issue}");
+        edit(dir.path(), SAMPLES, "\"written\"", &format!("{origin:?}"));
+        assert!(said(dir.path(), "U009").contains("Only the Kit writes an origin"));
+        let out = kit(&["contract", "fill", "gateway"], dir.path());
+        assert!(String::from_utf8_lossy(&out.stderr).starts_with("U009"));
     }
     let dir = project();
     record(dir.path(), "charge.succeeded", "localhost:8443");
     edit(dir.path(), SAMPLES, "\"amount\":1250", "\"amount\":9999");
-    assert!(said(dir.path(), "U009").contains("not what the Kit wrote"));
+    assert!(said(dir.path(), "U009").contains("not what it wrote for this reply"));
     // Another place shows what another provider does. The claims stay claims.
     let dir = project();
     record(dir.path(), "charge.succeeded", "sandbox.example.test:443");
@@ -467,7 +482,7 @@ fn a_new_claim_waits_for_a_new_seal() {
         "402 claimed",
         "402 claimed, 409 claimed",
         "U006",
-        8,
+        6,
         "charge.refuse",
     );
     assert!(conflict.contains("charge.refuse 409"), "{conflict}");
@@ -598,11 +613,11 @@ main([]) ->
 fn a_change_of_authority_waits_for_a_new_seal() {
     // Each value that lets something out, wherever the project states it.
     for (file, from, to, line, field) in [
-        (FORM, ": localhost", ": pay.example.test", Some(3), "host"),
-        (FORM, ": 16384", ": 32768", Some(6), "max_bytes"),
-        (FORM, ": GATEWAY_KEY", ": OTHER_KEY", Some(7), "secret_env"),
-        (FORM, ": true", ": false", Some(8), "test_loopback"),
-        (FORM, "\"2026-11-01\"", "\"2026-12-01\"", Some(10), "fixed"),
+        (FORM, ": localhost", ": pay.example.test", Some(1), "host"),
+        (FORM, ": 16384", ": 32768", Some(4), "max_bytes"),
+        (FORM, ": GATEWAY_KEY", ": OTHER_KEY", Some(5), "secret_env"),
+        (FORM, ": true", ": false", Some(6), "test_loopback"),
+        (FORM, "\"2026-11-01\"", "\"2026-12-01\"", Some(8), "fixed"),
         (
             SHAPE,
             "  key Ticket header idempotency-key\n  amount Int\n  currency String\n  order Order at metadata.order\n  delivery Ticket at metadata.delivery\n",
@@ -667,10 +682,14 @@ fn a_change_of_authority_waits_for_a_new_seal() {
     // A new call, and one that is gone.
     let dir = project();
     let root = dir.path();
-    fs::copy(root.join(SEARCH), root.join("contracts/gateway.again.form")).unwrap();
+    fs::copy(
+        root.join(SEARCH),
+        root.join("contracts/outbound/call/gateway.again.form"),
+    )
+    .unwrap();
     edit(
         root,
-        "contracts/gateway.again.form",
+        "contracts/outbound/call/gateway.again.form",
         "SearchInput",
         "AgainInput",
     );
@@ -693,7 +712,7 @@ fn a_change_of_authority_waits_for_a_new_seal() {
         "{changes}"
     );
     assert!(!changes.contains("host"), "{changes}");
-    fs::remove_file(root.join("contracts/gateway.again.form")).unwrap();
+    fs::remove_file(root.join("contracts/outbound/call/gateway.again.form")).unwrap();
     edit(
         root,
         SHAPE,
@@ -740,9 +759,14 @@ fn only_the_kit_writes_a_seal() {
     fs::remove_dir_all(root.join("samples")).unwrap();
     assert_eq!(places(&issue(root, "U007")).len(), 8);
 
-    // The seal names the definitions that its values were written for.
+    // The seal names each file with its kind, and the definition that its
+    // values were written for.
     let text = fs::read_to_string(root.join(SEAL)).unwrap();
-    assert!(text.contains("\n  definition.outbound ") && text.contains("\n  definition.call "));
+    assert!(
+        text.contains("\n  outbound/gateway.form ")
+            && text.contains("\n  outbound/call/gateway.charge.form ")
+            && text.contains("\n  outbound/gateway.shape ")
+    );
 }
 
 /// The queue refuses before it reads a credential or reaches a database.
@@ -791,30 +815,36 @@ fn a_destination_has_one_declaration_and_the_folder_holds_only_contracts() {
         );
     }
 
+    // The folder says what a file is. A file elsewhere, or of another kind, is
+    // no contract, and no line of a file can say otherwise.
     for file in [
         "notes.md",
-        "gateway.contract",
-        "gateway.charge.shape",
-        "gateway.a.b.form",
-        "2gateway.form",
+        "gateway.form",
+        "inbound/hooks.form",
+        "outbound/gateway.charge.form",
+        "outbound/gateway.contract",
+        "outbound/2gateway.form",
+        "outbound/call/gateway.form",
+        "outbound/call/gateway.shape",
+        "outbound/call/gateway.a.b.form",
     ] {
         let dir = project();
-        fs::write(dir.path().join("contracts").join(file), "notes").unwrap();
+        let path = dir.path().join("contracts").join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "notes").unwrap();
         let message = said(dir.path(), "U000");
+        let at = file.strip_suffix("/hooks.form").unwrap_or(file);
         assert!(
-            message.starts_with(&format!("contracts/{file}")),
+            message.starts_with(&format!("contracts/{at} · ")),
             "{message}"
         );
     }
-
-    // The header states the kind, and the name of the file agrees with it.
     let dir = project();
-    edit(dir.path(), CHARGE, "form call", "form outbound");
-    let message = said(dir.path(), "U000");
-    assert!(
-        message.starts_with(&format!("{CHARGE} · line 1 · ")),
-        "{message}"
-    );
+    fs::copy(dir.path().join(CHARGE), dir.path().join(FORM)).unwrap();
+    placed(dir.path(), "U002", FORM, 1, "method");
+    let dir = project();
+    edit(dir.path(), CHARGE, "method:", "form call\nmethod:");
+    placed(dir.path(), "U002", CHARGE, 1, "form");
 
     // Each file of a destination needs the others.
     for (gone, code) in [(FORM, "U000"), (SHAPE, "U000"), (CHARGE, "U004")] {
@@ -834,7 +864,13 @@ fn a_destination_has_one_declaration_and_the_folder_holds_only_contracts() {
 fn the_example_rests_on_its_recordings() {
     let dir = tempdir().unwrap();
     let example = Path::new("../../examples/gateway");
-    for folder in ["", "src", "samples", "contracts"] {
+    for folder in [
+        "",
+        "src",
+        "samples",
+        "contracts/outbound",
+        "contracts/outbound/call",
+    ] {
         fs::create_dir_all(dir.path().join(folder)).unwrap();
         for entry in fs::read_dir(example.join(folder)).unwrap() {
             let entry = entry.unwrap();
@@ -854,4 +890,74 @@ fn the_example_rests_on_its_recordings() {
     assert_eq!(report["unsealed"], json!({}));
     assert!(fill(dir.path()).starts_with("Unchanged"));
     assert!(seal(dir.path()).starts_with("Unchanged"));
+}
+
+/// A refusal says what is wrong. It never hands out the approval that clears it.
+#[test]
+fn no_refusal_names_its_own_way_past() {
+    let mut refusals = Vec::new();
+    for (code, file, from, to) in [
+        ("U005", CHARGE, "200 claimed", "200"),
+        ("U005", SHAPE, "set Status claimed", "set Status"),
+        ("U006", FORM, ": localhost", ": pay.example.test"),
+        ("U006", SEAL, "  host localhost", "  host pay.example.test"),
+        ("U007", SAMPLES, "\"id\":\"ch_3f3\"", "\"id\":\"ch_3f4\""),
+        ("U009", SAMPLES, "origin = \"written\"\n", ""),
+    ] {
+        let dir = project();
+        edit(dir.path(), file, from, to);
+        refusals.push(issue(dir.path(), code));
+    }
+    let dir = project();
+    fs::remove_file(dir.path().join(SEAL)).unwrap();
+    refusals.push(issue(dir.path(), "U006"));
+    for refusal in refusals {
+        let text = refusal.to_string();
+        for way in ["contract seal", "origin =", "mark it", "Remove claimed"] {
+            assert!(!text.contains(way), "{way} · {text}");
+        }
+        let mut words = text.split(|c: char| !c.is_ascii_hexdigit());
+        assert!(words.all(|word| word.len() < 32), "{text}");
+        let code = refusal["code"].as_str().unwrap();
+        let card = Command::new(KIT)
+            .args(["teach", "--error", code])
+            .output()
+            .unwrap();
+        let card = String::from_utf8_lossy(&card.stdout).to_string();
+        assert!(!card.contains("contract seal"), "{card}");
+    }
+}
+
+/// Contract projects compare a declaration with a reply in the same code as any
+/// other project, with its limits on size, headers and an empty file.
+#[test]
+fn samples_of_a_contract_meet_the_same_comparison() {
+    let declined = "\"error\":{\"type\":\"card_error\"";
+    for (from, to, why) in [
+        (
+            "[charge.declined]\n",
+            "[charge.declined]\nheaders = { content-encoding = \"gzip\" }\n",
+            "charge.declined",
+        ),
+        (
+            "amount=1250&currency=eur",
+            "currency=eur",
+            "charge.succeeded",
+        ),
+        (
+            declined,
+            "\"error\":{\"kind\":\"card_error\"",
+            "charge.declined",
+        ),
+    ] {
+        let dir = project();
+        edit(dir.path(), SAMPLES, from, to);
+        let message = said(dir.path(), "N104");
+        assert!(message.contains(why), "{message}");
+    }
+    for text in ["", "# [charge.failed]\n"] {
+        let dir = project();
+        fs::write(dir.path().join(SAMPLES), text).unwrap();
+        assert!(said(dir.path(), "N104").contains("Record at least one reply"));
+    }
 }

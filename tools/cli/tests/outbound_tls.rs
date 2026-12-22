@@ -79,9 +79,7 @@ impl Drop for Provider {
 const CONTRACTS: [(&str, &str); 4] = [
     (
         ".form",
-        r#"form outbound
-
-host: $host
+        r#"host: $host
 port: $port
 timeout_ms: $timeout
 max_bytes: 4096
@@ -95,9 +93,7 @@ error: Problem
     ),
     (
         ".probe.form",
-        r#"form call
-
-method: GET
+        r#"method: GET
 path: /v1/{target}
 inputs: ProbeInput
 reply: Charge
@@ -107,9 +103,7 @@ refuse: 402 claimed
     ),
     (
         ".send.form",
-        r#"form call
-
-method: POST
+        r#"method: POST
 path: /v1/{target}
 inputs: SendInput
 reply: Short
@@ -198,7 +192,7 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
     );
     let mut source = String::new();
     if contracts {
-        fs::create_dir(root.join("contracts")).unwrap();
+        fs::create_dir_all(root.join("contracts/outbound/call")).unwrap();
     }
     for (name, host, port, timeout, loopback) in destinations {
         // The shape gives the two texts a type each. The provider sees no change.
@@ -217,7 +211,10 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
                     .replace("$port", &ports[port].to_string())
                     .replace("$timeout", &timeout.to_string())
                     .replace("$loopback", &loopback.to_string());
-                fs::write(root.join(format!("contracts/{name}{file}")), filled).unwrap();
+                let call = file.matches('.').count() == 2;
+                let kind = if call { "outbound/call" } else { "outbound" };
+                let to = root.join(format!("contracts/{kind}/{name}{file}"));
+                fs::write(to, filled).unwrap();
             }
             continue;
         }
@@ -634,36 +631,40 @@ fn the_kit_records_a_provider_that_nobody_described() {
         let (ok, text) = aivk(provider, args);
         assert!(!ok && text.contains(why), "{args:?} {text}");
     };
+    let place = |file: &str| {
+        let call = file.matches('.').count() == 2;
+        let kind = if call { "outbound/call" } else { "outbound" };
+        root.join("contracts").join(kind).join(file)
+    };
     let edit = |file: &str, from: &str, to: &str| {
-        let path = root.join("contracts").join(file);
-        let text = fs::read_to_string(&path).unwrap();
+        let text = fs::read_to_string(place(file)).unwrap();
         assert!(text.contains(from), "{from} · {text}");
-        fs::write(path, text.replacen(from, to, 1)).unwrap();
+        fs::write(place(file), text.replacen(from, to, 1)).unwrap();
     };
     let samples = || fs::read_to_string(root.join("samples/gateway.toml")).unwrap();
-    let shape = || fs::read_to_string(root.join("contracts/gateway.shape")).unwrap();
+    let shape = || fs::read_to_string(place("gateway.shape")).unwrap();
 
     let port = provider.ports["honest"].to_string();
     let form = format!(
-        "form outbound\n\nhost: localhost\nport: {port}\ntimeout_ms: 20000\nmax_bytes: 16384\nsecret_env: GATEWAY_KEY\ntest_loopback: true\nbody: form\nfixed: gateway-version \"2026-11-01\"\nkeep: request-id\nerror: ApiError\n"
+        "host: localhost\nport: {port}\ntimeout_ms: 20000\nmax_bytes: 16384\nsecret_env: GATEWAY_KEY\ntest_loopback: true\nbody: form\nfixed: gateway-version \"2026-11-01\"\nkeep: request-id\nerror: ApiError\n"
     );
-    fs::create_dir(root.join("contracts")).unwrap();
+    fs::create_dir_all(root.join("contracts/outbound/call")).unwrap();
     for (file, text) in [
         ("gateway.form", form.as_str()),
         (
             "gateway.charge.form",
-            "form call\n\nmethod: POST\npath: /v1/charges\ninputs: ChargeInput\nreply: Charge\naccept: ? 200..299 [claimed], ..\nrefuse: none\n",
+            "method: POST\npath: /v1/charges\ninputs: ChargeInput\nreply: Charge\naccept: ? 200..299 [claimed], ..\nrefuse: none\n",
         ),
         (
             "gateway.search.form",
-            "form call\n\nmethod: GET\npath: /v1/charges?delivery={delivery}\ninputs: SearchInput\nreply: Page\naccept: 200\nrefuse: none\n",
+            "method: GET\npath: /v1/charges?delivery={delivery}\ninputs: SearchInput\nreply: Page\naccept: 200\nrefuse: none\n",
         ),
         (
             "gateway.shape",
             "newtype Ticket String\nnewtype Order String\n\nrecord ChargeInput\n  key Ticket header idempotency-key\n  amount Int\n  currency String\n  order Order at metadata.order\n  delivery Ticket at metadata.delivery\n\nrecord SearchInput\n  delivery Ticket path\n",
         ),
     ] {
-        fs::write(root.join("contracts").join(file), text).unwrap();
+        fs::write(place(file), text).unwrap();
     }
     let charge = |sample: &str, order: &str, key: &str| -> Vec<String> {
         let mut args = vec![
@@ -706,7 +707,6 @@ fn the_kit_records_a_provider_that_nobody_described() {
         "{said}"
     );
     assert!(samples().contains(&format!("origin = \"recorded localhost:{port} ")));
-    let said = done(&provider, &["contract", "fill", "gateway"]);
     assert!(
         said.contains("\n  order String at metadata.order\n")
             && said.contains("Replace ? under record Charge"),
@@ -720,7 +720,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
     edit(
         "gateway.shape",
         "record Charge\n  ?\n",
-        "set Status\n  succeeded\n  failed claimed\n\nrecord Charge\n  id String\n  status Status\n  amount Int\n  currency String\n  order String at metadata.order\n",
+        "set Status\n  succeeded\n  failed\n\nrecord Charge\n  id String\n  status Status\n  amount Int\n  currency String\n  order String at metadata.order\n",
     );
     edit(
         "gateway.charge.form",

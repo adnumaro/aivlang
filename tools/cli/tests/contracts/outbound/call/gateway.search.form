@@ -1,5 +1,3 @@
-form call
-
 method: GET
 path: /v1/charges?delivery={delivery}
 inputs: SearchInput

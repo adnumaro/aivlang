@@ -825,7 +825,7 @@ fn execute(
     if !matches!(cmd, Check { json: true, .. }) {
         for (name, claims) in &verdict.claims {
             eprintln!(
-                "Claimed · {name} · {} about the provider that no recording shows. An approval covers each. See contracts/{name}.seal.",
+                "Claimed · {name} · {} about the provider that no recording shows. An approval covers each. See contracts/outbound/{name}.seal.",
                 match claims.len() {
                     1 => "1 statement".into(),
                     n => format!("{n} statements"),

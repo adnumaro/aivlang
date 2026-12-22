@@ -5,7 +5,12 @@ use super::{Res, label, problem, split};
 use crate::infra::identifier;
 
 /// The closed list of what a shape file may contain, as every refusal says it.
-const HOLDS: &str = "A shape file holds data only. Write set Name and under it one text of the provider on each line. Write newtype Name String, or Int or Bool, for an input that must not be mistaken for another. Write record Name and under it one field on each line: name Type, then at body.place, header request-header or path when the value is not in the body under its own name. Type is String, Int, Bool, List(T), Result(T, Nil) or a name declared here. List the keys that the program does not read as key, key unread. End a set, a record or one of its lines with claimed when no recording shows it.";
+const HOLDS: &str = "A shape file holds data only. Write set Name and under it one text of the provider on each line. Write newtype Name String, or Int or Bool, for an input that must not be mistaken for another. Write record Name and under it one field on each line: name Type, then at body.place, header request-header or path when the value is not in the body under its own name. Type is String, Int, Bool, List(T), Result(T, Nil) or a name declared here. List the keys that the program does not read as key, key unread. aivk contract fill writes the unread lines and marks with claimed what no recording shows.";
+
+/// The version of this closed list, as a seal names it.
+pub fn mark() -> String {
+    crate::runtime::shape_id("aiv/shape/v1")[..8].into()
+}
 
 /// Where a value travels. Only an input of a call uses a header or the path.
 #[derive(Debug, PartialEq)]
@@ -230,12 +235,12 @@ pub fn parse(source: &str, draft: bool) -> Res<Vec<Decl>> {
             Some(text) => (text, true),
             None => (text, false),
         };
-        if claimed && (decl.claimed || text.ends_with(" unread")) {
+        if claimed && !draft && (decl.claimed || text.ends_with(" unread")) {
             return Err(problem(
                 "U004",
                 line,
                 &format!("{}.{}", decl.name, label(text)),
-                "Claim a whole set or record on its first line, or single lines of one that a recording reaches. Only a recording shows an unread key.",
+                "The whole set or record is a claim already, or this is an unread key, which only a recording shows. aivk contract fill writes the markers.",
             ));
         }
         if decl.set {

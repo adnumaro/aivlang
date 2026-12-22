@@ -1,7 +1,7 @@
 //! Make the evidence that a contract rests on: one live exchange with the
 //! provider, through the host's own client, written down as it came. This is
 //! the only place that writes a recorded origin.
-use super::{Basis, SEAL, approved, evidence, named, place, report};
+use super::{Basis, SEAL, approved, evidence, fill, named, place, report};
 use crate::{Diagnostic, infra::identifier, outbound};
 use aiv_transition::{Kind, Shape};
 use serde::Serialize;
@@ -208,8 +208,7 @@ pub fn record(root: &Path, target: &str, given: &[String]) -> Result<(), Diagnos
             others.join(", ")
         );
     }
-    println!(
-        "The reply is stored as it came. Do not commit personal data. Next: aivk contract fill {name}"
-    );
-    Ok(())
+    println!("The reply is stored as it came. Do not commit personal data.");
+    // What a recording shows, the Kit writes. Nobody edits a marker.
+    fill::fill(root, name)
 }

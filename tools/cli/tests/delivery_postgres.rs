@@ -937,24 +937,28 @@ fn contract_files_deliver_what_their_seal_approves() {
     let example = Path::new("../../examples/gateway");
     // A recording proves what one place does, and this port is another place.
     // The fixture claims what the example has recorded.
+    let fixture = Path::new("tests/contracts");
     for (from, to) in [
-        (example.join("src"), root.join("src")),
-        ("tests/contracts".into(), root.join("contracts")),
+        (example.join("src"), "src"),
+        (fixture.join("outbound"), "contracts/outbound"),
+        (fixture.join("outbound/call"), "contracts/outbound/call"),
     ] {
-        fs::create_dir_all(&to).unwrap();
+        fs::create_dir_all(root.join(to)).unwrap();
         for entry in fs::read_dir(from).unwrap() {
             let entry = entry.unwrap();
-            fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+            if entry.file_type().unwrap().is_file() {
+                fs::copy(entry.path(), root.join(to).join(entry.file_name())).unwrap();
+            }
         }
     }
     fs::create_dir(root.join("samples")).unwrap();
     let samples = root.join("samples/gateway.toml");
-    fs::rename(root.join("contracts/gateway.toml"), samples).unwrap();
+    fs::copy(fixture.join("gateway.toml"), samples).unwrap();
     let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
     let role = format!("{:?}", trial.service);
     let manifest = manifest.replacen("\"aiv_payments\"", &role, 1);
     fs::write(root.join("aiv.toml"), manifest).unwrap();
-    let form = root.join("contracts/gateway.form");
+    let form = root.join("contracts/outbound/gateway.form");
     let text = fs::read_to_string(&form).unwrap();
     assert!(text.contains("port: 8443\n") && text.contains("timeout_ms: 3000\n"));
     let text = text

@@ -45,8 +45,9 @@ const fn open(
     }
 }
 
-/// Every kind of form that the Kit defines, as its header names it.
-pub const KINDS: &[(&str, &[Field])] = &[("outbound", OUTBOUND), ("call", CALL)];
+/// Every kind of form that the Kit defines, by its folder under contracts/. The
+/// place says the kind, so no line of a file can say another one.
+pub const KINDS: &[(&str, &[Field])] = &[("outbound", OUTBOUND), ("outbound/call", CALL)];
 
 pub const OUTBOUND: &[Field] = &[
     sealed(
@@ -151,11 +152,11 @@ struct Row<'a> {
     text: &'a str,
 }
 
-/// The lines after the header. A form has one level and no comment: every line
-/// is a name of the definition and one value.
+/// A form has one level and no comment: every line is a name of the definition
+/// and one value.
 fn rows(source: &str) -> Res<Vec<Row<'_>>> {
     let mut rows = Vec::new();
-    for (i, text) in source.lines().enumerate().skip(1) {
+    for (i, text) in source.lines().enumerate() {
         if text.is_empty() {
             continue;
         }
@@ -179,7 +180,7 @@ fn written(field: &Field) -> String {
 }
 
 /// Require exactly the fields of the definition, in its order.
-fn align(rows: &[Row], fields: &[Field], kind: &str, end: usize) -> Res<()> {
+fn align(rows: &[Row], fields: &[Field], end: usize) -> Res<()> {
     let names: Vec<_> = rows.iter().map(|row| label(row.text)).collect();
     let list = fields.iter().map(|f| f.name).collect::<Vec<_>>().join(", ");
     let mut next = 0;
@@ -214,11 +215,11 @@ fn align(rows: &[Row], fields: &[Field], kind: &str, end: usize) -> Res<()> {
                 ));
             }
             (None, Some(e)) if !names.contains(&e.name) => format!(
-                "{name} is not a field of form {kind}. The field on this line is {}. Names belong to the definition. Only the value changes.",
+                "{name} is not a field of this form. The field on this line is {}. Names belong to the definition. Only the value changes.",
                 e.name
             ),
             _ => format!(
-                "{name} is not a field of form {kind}. Remove this line. The fields are {list}."
+                "{name} is not a field of this form. Remove this line. The fields are {list}."
             ),
         };
         return Err(problem("U002", row.line, name, why));
@@ -247,14 +248,9 @@ pub struct Slot<'a> {
 
 /// The values of a form, one for each field of its definition. In a draft what
 /// comes back may still be unknown, and its fields may be holes.
-pub fn read<'a>(
-    source: &'a str,
-    kind: &str,
-    fields: &'static [Field],
-    draft: bool,
-) -> Res<Vec<Slot<'a>>> {
+pub fn read<'a>(source: &'a str, fields: &'static [Field], draft: bool) -> Res<Vec<Slot<'a>>> {
     let rows = rows(source)?;
-    align(&rows, fields, kind, source.lines().count() + 1)?;
+    align(&rows, fields, source.lines().count() + 1)?;
     rows.iter()
         .zip(fields)
         .map(|(row, field)| Slot::new(row, field, draft && !field.sealed))
@@ -410,7 +406,7 @@ impl<'a> Slot<'a> {
 /// The form that the Kit writes. `inputs` is the only value it can fill in.
 pub fn blank(kind: &str, inputs: Option<&str>) -> Option<String> {
     let (_, fields) = KINDS.iter().find(|(name, _)| *name == kind)?;
-    let mut out = format!("form {kind}\n\n");
+    let mut out = String::new();
     for field in *fields {
         out += &match inputs.filter(|_| field.name == "inputs") {
             Some(inputs) => format!("inputs: {inputs}"),

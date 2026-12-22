@@ -1,8 +1,9 @@
-//! Bring the contracts of a destination in line with its recordings. The Kit
-//! writes what a recording shows and never what it means: every key that the
-//! program does not read goes to an `unread` line, a record that nobody has
-//! declared starts with a hole, and a claim that a recording proves loses its
-//! marker. What to read stays the author's choice.
+//! Bring the contracts of a destination in line with its recordings. The author
+//! names things and decides what to read. The Kit writes what it can prove,
+//! and it is the only one to write a marker: `unread` for each key that
+//! nothing reads, `claimed` for each statement that no recording shows, and
+//! `written` for a reply that nobody recorded. A new claim is no approval. The
+//! seal does not list it until an operator decides.
 use super::{Basis, FORM, SHAPE, UNSEEN, evidence::Survey, named, place, shape::Decl};
 use crate::Diagnostic;
 use aiv_core::{parse::lexer::string_to_keyword, strings::to_snake_case};
@@ -59,15 +60,6 @@ pub fn fill(root: &Path, name: &str) -> Result<(), Diagnostic> {
     let parts = named(root, name)?;
     let basis = Basis::of(root, name, &parts, true)?;
     let count = basis.samples.iter().filter(|sample| sample.proves).count();
-    if count == 0 {
-        return Err(Diagnostic::project(
-            "U010",
-            format!(
-                "samples/{name}.toml has no recording from the place that {} names. A reply that somebody wrote fills nothing. Make one with aivk contract record {name}.CALL.SAMPLE.",
-                place(name, FORM)
-            ),
-        ));
-    }
     let lowered = &basis.lowered;
     let (d, decls) = (&lowered.destination, &lowered.decls);
     let seen = Survey::of(d, decls, &basis.samples, false);
@@ -77,23 +69,25 @@ pub fn fill(root: &Path, name: &str) -> Result<(), Diagnostic> {
         let keys = seen.extra.keys().filter(|(d, _)| d == decl);
         keys.map(|(_, key)| key.as_str()).collect()
     };
-    let bare = |line: &String| line.strip_suffix(" claimed").unwrap_or(line).to_owned();
+    let mark = |line: &mut String, claimed: bool| {
+        let bare = line.strip_suffix(" claimed").unwrap_or(line);
+        *line = format!("{bare}{}", if claimed { " claimed" } else { "" });
+    };
 
     for decl in decls {
-        if !lowered.judged.contains(&decl.name) || !seen.decls.contains(&decl.name) {
+        if !lowered.judged.contains(&decl.name) {
             continue;
         }
-        // A claim about the whole narrows to the lines that nothing shows.
-        let header = &mut lines[decl.line - 1][0];
-        *header = bare(header);
+        // A claim about the whole, or one for each line that nothing shows.
+        // Where nobody has chosen what to read there is nothing to claim yet.
+        let reached = seen.decls.contains(&decl.name);
+        mark(
+            &mut lines[decl.line - 1][0],
+            !reached && !decl.items.is_empty(),
+        );
         for item in &decl.items {
-            let line = &mut lines[item.line - 1][0];
             let shown = seen.names.contains(&(decl.name.clone(), item.name.clone()));
-            if shown {
-                *line = bare(line);
-            } else if decl.claimed {
-                line.push_str(" claimed");
-            }
+            mark(&mut lines[item.line - 1][0], reached && !shown);
         }
         let old: BTreeSet<_> = decl.unread.iter().map(|(line, _)| *line).collect();
         for line in &old {
@@ -123,7 +117,7 @@ pub fn fill(root: &Path, name: &str) -> Result<(), Diagnostic> {
         }
     }
 
-    // A status or a header that a recording shows is no claim any more.
+    // A status or a header is a claim until a recording shows it.
     let mut files = BTreeMap::from([(place(name, SHAPE), shape)]);
     let forms = [(place(name, FORM), parts.outbound.as_ref())];
     let calls = parts.calls.iter();
@@ -132,24 +126,44 @@ pub fn fill(root: &Path, name: &str) -> Result<(), Diagnostic> {
         let text = text.map_or("", String::as_str);
         files.insert(file, text.lines().map(str::to_owned).collect());
     }
-    for stated in lowered.stated.iter().filter(|s| s.claimed && seen.shows(s)) {
+    for stated in lowered.stated.iter().filter(|s| s.claimed == seen.shows(s)) {
         let lines = files
             .get_mut(&stated.row.file)
             .expect("a form that was read");
         let line = &mut lines[stated.row.line - 1];
         let (field, items) = line.split_once(": ").expect("a filled line");
-        let claim = format!("{} claimed", stated.row.value);
+        let bare = stated.row.value.clone();
+        let claim = format!("{bare} claimed");
+        let (from, to) = if stated.claimed {
+            (claim, bare)
+        } else {
+            (bare, claim)
+        };
         let items: Vec<_> = items
             .split(", ")
-            .map(|item| {
-                if item == claim {
-                    &stated.row.value
-                } else {
-                    item
-                }
-            })
+            .map(|item| if item == from { to.as_str() } else { item })
             .collect();
         *line = format!("{field}: {}", items.join(", "));
+    }
+    let samples = format!("samples/{name}.toml");
+    if basis.samples.iter().any(|sample| sample.unsaid) {
+        let text = fs::read_to_string(root.join(&samples))?;
+        let mut lines: Vec<_> = text.lines().map(str::to_owned).collect();
+        for sample in basis.samples.iter().filter(|sample| sample.unsaid) {
+            let header = format!("[{}]", sample.name);
+            let at = lines.iter().position(|line| line.trim() == header);
+            let at = at.ok_or_else(|| {
+                Diagnostic::project(
+                    "U009",
+                    format!(
+                        "{samples} · {} · Start this reply with its own table, as {header}.",
+                        sample.name
+                    ),
+                )
+            })?;
+            lines.insert(at + 1, "origin = \"written\"".into());
+        }
+        files.insert(samples, lines);
     }
     let mut changed = Vec::new();
     for (file, lines) in &files {
@@ -160,15 +174,26 @@ pub fn fill(root: &Path, name: &str) -> Result<(), Diagnostic> {
         }
     }
 
-    let plural = if count == 1 {
-        "recording"
-    } else {
-        "recordings"
+    let from = match count {
+        0 => "no recording".into(),
+        1 => "1 recording".into(),
+        n => format!("{n} recordings"),
     };
     if changed.is_empty() {
-        println!("Unchanged · the contracts of {name} agree with {count} {plural}.");
+        println!("Unchanged · the contracts of {name} agree with {from}.");
     } else {
-        println!("Filled {} from {count} {plural}.", changed.join(", "));
+        println!("Filled {} from {from}.", changed.join(", "));
+    }
+    // What a new reader of the files would find.
+    if let Some(parts) = super::load(root)?.remove(name)
+        && let Ok(now) = Basis::of(root, name, &parts, true)
+        && !now.claims.is_empty()
+    {
+        let claims: Vec<_> = now.claims.iter().map(|row| row.text()).collect();
+        println!(
+            "Claimed, because no recording shows it: {}. An operator decides on each.",
+            claims.join(", ")
+        );
     }
     let none = Decl::default();
     for name in &seen.decls {

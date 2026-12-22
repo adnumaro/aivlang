@@ -676,7 +676,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure and omit [access] and [web]."
         }
         "U000" => {
-            "contracts/ holds DESTINATION.form, DESTINATION.CALL.form, DESTINATION.shape and the Kit's DESTINATION.seal, and nothing else. Create a form with aivk contract outbound NAME or aivk contract call NAME.CALL. Declare each destination once, there or in aiv.toml."
+            "The folder says what a contract is: contracts/outbound/ holds NAME.form, NAME.shape and the Kit's NAME.seal, contracts/outbound/call/ holds NAME.CALL.form. Create a form with aivk contract outbound NAME or aivk contract call NAME.CALL. Move no file."
         }
         "U001" => {
             "Replace ? and its hint on the named line with a value. A shape takes the provider's records and sets. Only an operator approves a field marked sealed, also when it is none. Ask for a value you do not know. Never guess one."
@@ -688,22 +688,22 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Write a value that the message lists. A reference names a record of the destination's shape file. Do not widen a destination, path or status to satisfy a call. An operator approves it."
         }
         "U004" => {
-            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, newtype Name String for an input, key unread, and claimed. Move any setting to a form."
+            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, and newtype Name String for an input. aivk contract fill writes unread and claimed. Move any setting to a form."
         }
         "U005" => {
-            "A recording shows a statement about the provider, or it says claimed and the seal lists it. Never both. Run aivk contract fill NAME: it lists the keys that nothing reads and narrows proven claims. Add claimed yourself, only where the program relies on something that nobody recorded."
+            "Run aivk contract fill NAME. The Kit writes which statements a recording shows and which are claims. Decide only what the program reads, and drop what it does not need."
         }
         "U006" => {
-            "The seal records what an operator approved: where the program connects and what it sends, and each claim about the provider that no recording shows. Restore each named value or drop the claim. If you need the change, stop and ask. Only an operator runs aivk contract seal."
+            "The seal records what an operator approved: where the program connects, what it sends, and each claim about the provider that no recording shows. Restore each named value or drop the claim. If you need the change, stop and ask. The approval is not yours to give."
         }
         "U007" => {
-            "Restore the sealed sample as it was. A new recording needs no approval, so it can stand beside it. Only an operator removes one, with aivk contract seal."
+            "Restore the sealed sample as it was. A new recording needs no approval, so it can stand beside it. To remove one, stop and ask."
         }
         "U008" => {
             "Aiv passes inputs by position. Give each named input its own type: newtype Order String in the shape, order Order in the record, module.Order(text) in the program. Share one newtype only between inputs that hold the same kind of value."
         }
         "U009" => {
-            "Write origin = \"written\" on a reply that you or a document supplied. It proves nothing and the seal lists it as a claim. Only the Kit writes a recorded origin. Never copy or compute one."
+            "Only the Kit writes an origin. For a reply that you or a document supplied, leave it out and run aivk contract fill NAME. Such a reply proves nothing. Restore a recording that was edited, or record again."
         }
         "U010" => {
             "aivk contract record sends one real request, so an operator decides when. If the message says that the request left, the provider may have acted. Look there before you send it again. Never write the reply by hand as recorded."

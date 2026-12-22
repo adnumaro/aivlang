@@ -1,5 +1,3 @@
-form outbound
-
 host: localhost
 port: 8443
 timeout_ms: 3000

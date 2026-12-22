@@ -34,6 +34,9 @@ pub struct Sample {
     pub name: String,
     /// The Kit recorded it, whatever the place.
     pub recorded: bool,
+    /// The file does not say where it came from. `fill` writes that nobody
+    /// recorded it.
+    pub unsaid: bool,
     /// Comments and spacing in the file do not count.
     pub digest: String,
     /// The Kit recorded it at the place that the contract names.
@@ -87,16 +90,12 @@ pub fn samples(root: &Path, name: &str, d: &Destination) -> Result<Vec<Sample>, 
             let origin = entry.origin.clone().unwrap_or_default();
             let words: Vec<_> = origin.split(' ').collect();
             let (recorded, proves) = match words[..] {
-                ["written"] => (false, false),
+                ["written"] | [""] => (false, false),
                 ["recorded", at, time, given] if given == mark(at, time, &call, &value) => {
                     (true, at == here)
                 }
                 _ => {
-                    let why = if words[0] == "recorded" {
-                        "This says that the Kit recorded it, and its text is not what the Kit wrote. Restore the recording, or say origin = \"written\"."
-                    } else {
-                        "Say where this reply came from. Only the Kit records one. For a reply that somebody wrote, add origin = \"written\". It is a claim, and the seal lists it."
-                    };
+                    let why = "Only the Kit writes an origin, and this one is not what it wrote for this reply. Restore the sample.";
                     issues.push((file.clone(), problem("U009", 0, &name, why)));
                     continue;
                 }
@@ -104,6 +103,7 @@ pub fn samples(root: &Path, name: &str, d: &Destination) -> Result<Vec<Sample>, 
             found.push(Sample {
                 name,
                 recorded,
+                unsaid: origin.is_empty(),
                 digest,
                 proves,
                 call: call.clone(),
@@ -353,10 +353,12 @@ pub fn judge(
         (_, both) => {
             let what = row.text();
             let why = if both {
-                format!("A recording shows {what}, so it is no claim. Remove claimed.")
+                format!(
+                    "A recording shows {what}, so it is no claim any more. Run aivk contract fill {name}."
+                )
             } else {
                 format!(
-                    "No recording shows {what}. If the program relies on it, mark it claimed. The seal lists each claim, so an operator approves it."
+                    "No recording shows {what}, and nothing says so. Run aivk contract fill {name}. Then an operator decides."
                 )
             };
             issues.push((row.file.clone(), problem("U005", row.line, &row.name, why)));
@@ -398,7 +400,8 @@ pub fn judge(
     for decl in decls {
         for (line, key) in &decl.unread {
             if !seen.names.contains(&(decl.name.clone(), key.clone())) {
-                let why = "No recording has this unread key. Remove it from the line.";
+                let why =
+                    format!("No recording has this unread key. Run aivk contract fill {name}.");
                 let field = format!("{}.{key}", decl.name);
                 issues.push((file.clone(), problem("U005", *line, &field, why)));
             }
@@ -413,6 +416,13 @@ pub fn judge(
             );
             issues.push((file.clone(), problem("U005", decl.line, &decl.name, why)));
         }
+    }
+    for sample in samples.iter().filter(|sample| sample.unsaid) {
+        let why = format!(
+            "This reply does not say where it came from. Run aivk contract fill {name}. Then an operator decides."
+        );
+        let file = format!("samples/{name}.toml");
+        issues.push((file, problem("U009", 0, &sample.name, why)));
     }
     issues.sort_by_key(|(file, issue)| (file.ends_with(FORM), file.clone(), issue.line));
     (claims, issues)
