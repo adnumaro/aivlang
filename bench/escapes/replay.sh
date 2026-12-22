@@ -135,6 +135,20 @@ runner_blamed() {
   else still "$1 targets/plain.json" "$(first "$out")"; fi
 }
 
+# Twelve equal cases, each of which has room enough alone. A program named docker
+# gives the container 1 MiB for all of them.
+little_room() {
+  if [ "$(uname -sm)" = "Linux aarch64" ]; then skip "$1 targets/equal.json" "use for Docker on Linux ARM64"; return; fi
+  real=$(command -v docker) || { skip "$1 targets/equal.json" "Docker to run on"; return; }
+  work=$(mktemp -d) || return
+  printf '#!/bin/sh\nfor a; do shift; [ "$a" = /work:mode=1777 ] && a=$a,size=1m; set -- "$@" "$a"; done\nexec "%s" "$@"\n' "$real" > "$work/docker"
+  chmod +x "$work/docker"
+  out=$(PATH="$work:$PATH" "$kit" check-targets "$here/targets" --cases "$here/targets/equal.json" 2>&1)
+  rm -r "$work"
+  if printf '%s' "$out" | grep -q -E '"ok": *true'; then closed "$1 targets/equal.json"
+  else still "$1 targets/equal.json" "$(first "$out")"; fi
+}
+
 # One container of several fails to start. The others found a difference. A
 # program named docker lets the first start through and refuses the second.
 one_start_fails() {
@@ -240,8 +254,9 @@ if has check-targets; then
   targets_agree N6 shop/one
   targets_differ N7 orders/many square
   one_start_fails N8
+  little_room N9
 else
-  skip "N1 N2 N3 N5 N6 N7 N8" "check-targets command"
+  skip "N1 N2 N3 N5 N6 N7 N8 N9" "check-targets command"
 fi
 
 echo "$closed closed, $open open, $skipped groups skipped"

@@ -63,6 +63,32 @@ status=0
 test "$status" = 1
 test "$(jq -c '[.code, [.details.results[].verdict], .details.unfinished[].error.code]' "$stage/orders")" = '["N006",["agree","differ","unfinished"],"K001"]'
 
+# What one case uses up is not taken from another, a failed first start is tried
+# again, and no container outlives the Kit. A program named docker gives the
+# programs 1 MiB to write to, refuses its first start and labels the container.
+# Linux ARM64 runs the programs without Docker.
+if [ "$(uname -sm)" != 'Linux aarch64' ]; then
+    mkdir "$stage/bin"
+    cat > "$stage/bin/docker" << END
+#!/bin/sh
+mkdir "$stage/bin/once" 2>/dev/null && exit 125
+shift
+for a; do shift; [ "\$a" = /work:mode=1777 ] && a=\$a,size=1m; set -- "\$@" "\$a"; done
+exec "$(command -v docker)" run --label "aiv-check=$stage" "\$@"
+END
+    chmod +x "$stage/bin/docker"
+    PATH="$stage/bin:$PATH" "$kit" check-targets bench/escapes/targets --cases bench/escapes/targets/equal.json > "$stage/equal"
+    test "$(jq -c '[.ok, .cases]' "$stage/equal")" = '[true,12]'
+
+    running() { docker ps -q --filter "label=aiv-check=$stage" | wc -l | tr -d ' '; }
+    becomes() { for _ in $(seq 60); do [ "$(running)" = "$1" ] && return; sleep 0.5; done; return 1; }
+    PATH="$stage/bin:$PATH" "$kit" check-targets bench/escapes/targets --cases bench/escapes/targets/loop.json > /dev/null 2>&1 &
+    becomes 1
+    kill -KILL $!
+    { wait $! || true; } 2> /dev/null
+    becomes 0
+fi
+
 # A pattern escape in a direct literal is refused before anything runs.
 status=0
 "$kit" check-targets "$here/refused" --cases "$here/refused.json" 2> "$stage/refused" || status=$?
