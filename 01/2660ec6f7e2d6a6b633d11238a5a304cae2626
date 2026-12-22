@@ -1,0 +1,30 @@
+tools/cli/tests/readings.rs
+  s_abaf5ff9ac31e9::t_3f9e38ec20bb33 501-502,509
+  s_abaf5ff9ac31e9::t_6707fe4cf5c2c4 401-483,488-500,503-508,510-523,740-753
+  s_abaf5ff9ac31e9::t_c7ec55ecfb3544 484-487
+tools/cli/src/readings.rs
+  s_abaf5ff9ac31e9::t_846ee431c372ee 1284
+  s_abaf5ff9ac31e9::t_fc035cd035bc1c 1182
+  s_abaf5ff9ac31e9::t_6c88f7d81cd273 20,26-28,323-324,462-471,491,539,551,579,634-639,662-668,673-680,687-689,691-693,774-828,833-835,941,946-963,965-969,974-975,1015-1023,1025-1050,1052-1056,1059,1062-1063,1078-1162,1164,1176-1177,1179-1181,1183,1187-1200,1203,1205,1208-1283,1285-1311,1313,1321,1340-1345,1351,1409,1411-1415,1417-1418,1427-1434,1442,1446-1466,1480,1483,1485-1489,1491-1493,1495-1497,1500-1508,1510-1517,1524,1527,1534,1537-1557,1573,1575
+  s_abaf5ff9ac31e9::t_91b73b0abd0e3b 964
+  s_abaf5ff9ac31e9::t_6707fe4cf5c2c4 24-25,193
+  s_abaf5ff9ac31e9::t_b630f652cd16c0 1061,1064-1074,1076-1077,1163,1165-1175,1467-1479,1481-1482,1490,1494,1498-1499
+tools/cli/src/teach.rs
+  s_abaf5ff9ac31e9::t_6707fe4cf5c2c4 735
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "012660ec6f7e2d6a6b633d11238a5a304cae2626",
+  "prompts": {},
+  "sessions": {
+    "s_abaf5ff9ac31e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b91d37cb-63f7-4a4e-b70a-da71c5b60fe4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
