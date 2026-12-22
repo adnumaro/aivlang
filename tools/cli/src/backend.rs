@@ -4,6 +4,7 @@ use crate::{
     Diagnostic,
     equations::{annotations, names},
 };
+use aiv_transition::show::Message;
 use aiv_core::{
     Error,
     analyse::{ModuleAnalyzerConstructor, TargetSupport},
@@ -45,7 +46,7 @@ fn report(name: &str, source: &str, names: &Names, error: TypeError) -> Diagnost
 // The CLI computes the line and column in the original source.
 fn diagnostic(code: &'static str, name: &str, error: Error) -> Diagnostic {
     let Some(detail) = error.to_diagnostics().into_iter().next() else {
-        return Diagnostic::at(code, name, 0, error.to_string());
+        return Diagnostic::at(code, name, 0, Message::compiler(&error.to_string()));
     };
     let mut parts = vec![detail.title];
     let mut offset = 0;
@@ -57,7 +58,7 @@ fn diagnostic(code: &'static str, name: &str, error: Error) -> Diagnostic {
         parts.push(detail.text);
     }
     parts.extend(detail.hint);
-    Diagnostic::at(code, name, offset, parts.join("\n"))
+    Diagnostic::at(code, name, offset, Message::compiler(&parts.join("\n")))
 }
 
 pub fn parse(name: &str, source: &str) -> Result<UntypedModule, Diagnostic> {

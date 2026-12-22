@@ -269,6 +269,7 @@ fn generated_vote_matches_explicit_erlang_and_keeps_source_offsets() {
         let app = crate::project::check_config(
             include_str!("../../../examples/tasks/aiv.toml"),
             &mut sources,
+            &Default::default(),
         )
         .unwrap();
         let module = &app.modules["task"];

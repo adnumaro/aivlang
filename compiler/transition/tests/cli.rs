@@ -112,3 +112,15 @@ fn standalone_sources_cannot_be_redirected_through_symlinks() {
     symlink(p, p.join("src")).unwrap();
     fail(kit(p, "cpp", "inventory.step", &[]), "A004");
 }
+
+/// The argument parser repeats what it refuses.
+#[test]
+fn an_argument_is_repeated_as_every_other_text() {
+    let out = Command::new(env!("CARGO_BIN_EXE_aivc"))
+        .args(["check", "--x\u{202e}\nOK"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(2), "{err}");
+    assert!(err.contains(r"--x\u202e\u000aOK"), "{err}");
+}

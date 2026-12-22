@@ -168,7 +168,7 @@ mod tests {
         // Integer division needs a helper imported by the JavaScript backend.
         let division = SOURCE.replace("0 -> 250", "0 -> failures / failures");
         let err = compile(&division).unwrap_err();
-        assert_eq!(err.message, "The browser policy must be self-contained.");
+        assert_eq!(&*err.message, "The browser policy must be self-contained.");
     }
 
     #[test]
@@ -219,7 +219,7 @@ imports = ["aiv/console"]
 grants = ["Print"]
 "#;
         let mut sources = BTreeMap::from([("main".into(), format!("{SOURCE}\n{oracle}"))]);
-        let app = crate::project::check_config(config, &mut sources).unwrap();
+        let app = crate::project::check_config(config, &mut sources, &Default::default()).unwrap();
         let dir = tempfile::tempdir().unwrap();
         let program = crate::runtime::compile(&app, dir.path()).unwrap();
         let output = aivlang::beam_command("escript", &[])

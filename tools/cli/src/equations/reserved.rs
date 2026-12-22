@@ -86,14 +86,7 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
         }
     }
     match first {
-        Some((at, why)) => Err(respelled(
-            "P003",
-            module,
-            source,
-            at as usize,
-            &why,
-            changes,
-        )),
+        Some((at, why)) => Err(respelled("P003", module, source, at as usize, why, changes)),
         None => Ok(()),
     }
 }

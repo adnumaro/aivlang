@@ -232,7 +232,7 @@ pub(crate) fn refuse(source: &str, needless: &[Needless]) -> Option<Diagnostic> 
         module,
         source,
         first.at as usize,
-        &format!(
+        format!(
             "The type of {} is inferred without this annotation.",
             first.parameter
         ),

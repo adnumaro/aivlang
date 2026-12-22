@@ -103,9 +103,13 @@ fn spoiled(
 }
 
 /// Follow the printed lines until the project checks or a refusal prints none.
-fn follow(config: &str, mut sources: Sources) -> (Sources, Option<Diagnostic>) {
+fn follow(
+    config: &str,
+    beside: &project::Beside,
+    mut sources: Sources,
+) -> (Sources, Option<Diagnostic>) {
     for _ in 0..24 {
-        let Err(error) = project::check_config(config, &mut sources.clone()) else {
+        let Err(error) = project::check_config(config, &mut sources.clone(), beside) else {
             return (sources, None);
         };
         let before = sources.clone();
@@ -119,6 +123,7 @@ fn follow(config: &str, mut sources: Sources) -> (Sources, Option<Diagnostic>) {
 
 pub(super) fn obeyed(
     config: &str,
+    beside: &project::Beside,
     sources: &Sources,
     app: &project::Checked,
     totals: &mut [usize; 3],
@@ -129,19 +134,19 @@ pub(super) fn obeyed(
         let open = open.into_iter().any(|word| word.len() == 1);
         (old.is_none() && !open).then(|| format!(" {ty}"))
     });
-    let (after, left) = follow(config, added);
+    let (after, left) = follow(config, beside, added);
     assert!(left.is_none(), "{left:?}\n{after:#?}");
     assert_eq!(after, *sources);
     totals[0] += n;
     // The same types in the spelling of another language.
     let (colons, n) = spoiled(sources, app, |old, _| Some(format!(": {}", old?)));
-    let (after, left) = follow(config, colons);
+    let (after, left) = follow(config, beside, colons);
     assert!(left.is_none(), "{left:?}\n{after:#?}");
     assert_eq!(after, *sources);
     totals[1] += n;
     // Without any type, the Kit prints each header that only one type fits.
     let (bare, n) = spoiled(sources, app, |old, _| old.map(|_| Text::new()));
-    let (after, left) = follow(config, bare);
+    let (after, left) = follow(config, beside, bare);
     match left {
         None => assert_eq!(after, *sources),
         // Several types fit, so the author chooses. No printed line was wrong.
@@ -158,9 +163,10 @@ fn the_lines_printed_for_a_starter_check() {
         let root = dir.path().join("starter");
         crate::starter::web(&root, 5, profile).unwrap();
         let config = project::config(&root).unwrap();
+        let beside = project::Beside::read(&root).unwrap();
         let sources = project::load(&root).unwrap();
-        let app = project::check_config(&config, &mut sources.clone()).unwrap();
-        obeyed(&config, &sources, &app, &mut totals);
+        let app = project::check_config(&config, &mut sources.clone(), &beside).unwrap();
+        obeyed(&config, &beside, &sources, &app, &mut totals);
     }
     println!("starters: {totals:?}");
     assert!(totals.iter().all(|n| *n > 3), "{totals:?}");

@@ -101,6 +101,8 @@ mod native {
         let project = Path::new("../../bench/escapes/targets");
         let error = without_a_runner(project, &project.join("plain.json"));
         assert_eq!(error["code"], "N007", "{error}");
+        let said = error["message"].as_str().unwrap();
+        assert!(said.starts_with("No program ran. "), "{said}");
     }
 
     /// Guards the names that the check gives its own modules. The third one

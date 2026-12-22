@@ -4,6 +4,7 @@
 //! every older spelling too. It refuses each one with the line that replaces it, and
 //! turns the accepted form into the tokens of the core.
 use super::{Diagnostic, Spanned, Token, declarations, ordinary, words::respelled};
+use aiv_transition::show::Message;
 use std::collections::BTreeSet;
 
 const DECLARED: &str = "A type is declared by its name alone.";
@@ -79,7 +80,7 @@ impl<'a> Reader<'a> {
         self.rest().first().map_or(end, |t| t.0)
     }
 
-    fn error(&self, code: &str, at: u32, message: impl Into<String>) -> Diagnostic {
+    fn error(&self, code: &str, at: u32, message: impl Into<Message>) -> Diagnostic {
         Diagnostic::at(code, self.module, at, message)
     }
 
@@ -418,11 +419,15 @@ impl<'a> Reader<'a> {
             word(constructors[first - 1].name),
             word(constructors[first].name),
         );
-        let message = format!(
-            "{outer} {inner} has two readings.\n  For {inner} inside {outer}, write {}\n  For two alternatives, write {}",
-            render(held),
-            render(constructors)
-        );
+        let message = Message::from(format!("{outer} {inner} has two readings."))
+            .and(format!(
+                "  For {inner} inside {outer}, write {}",
+                render(held)
+            ))
+            .and(format!(
+                "  For two alternatives, write {}",
+                render(constructors)
+            ));
         Err(self.error("P003", self.tokens[spans[first].start].0, message))
     }
 

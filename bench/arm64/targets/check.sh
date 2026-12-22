@@ -8,7 +8,8 @@ export ERL_FLAGS=${ERL_FLAGS:-'+S 2:2'}
 here=bench/arm64/targets
 mkdir -p target
 stage=$(mktemp -d "$PWD/target/targets-check.XXXXXX")
-trap 'rm -r "$stage"' EXIT
+ours() { docker ps -aq --filter "label=aiv-check=$stage" 2> /dev/null || true; }
+trap 'ours | xargs docker rm -f > /dev/null 2>&1 || true; rm -r "$stage"' EXIT
 
 # A record service and its eight cases agree. The project stays untouched.
 "$kit" check-targets examples/records --cases tools/cli/tests/fixtures/rule_records.json > "$stage/records"
@@ -68,24 +69,47 @@ test "$(jq -c '[.code, [.details.results[].verdict], .details.unfinished[].error
 
 # What one case uses up is not taken from another, a failed first start is tried
 # again, and no container outlives the Kit. A program named docker gives the
-# programs 1 MiB to write to, refuses its first start and labels the container.
-# Linux ARM64 runs the programs without Docker.
+# programs 1 MiB to write to and labels the containers. The first time it dies
+# after it created one. It refuses to run in the group of the Kit, where Ctrl-C
+# would reach it. Linux ARM64 runs the programs without Docker.
 if [ "$(uname -sm)" != 'Linux aarch64' ]; then
     mkdir "$stage/bin"
     cat > "$stage/bin/docker" << END
 #!/bin/sh
-mkdir "$stage/bin/once" 2>/dev/null && exit 125
+[ "\$1" = run ] || exec "$(command -v docker)" "\$@"
+[ "\$(ps -o pgid= -p \$\$)" != "\$(ps -o pgid= -p \$PPID)" ] || exit 125
 shift
 for a; do shift; [ "\$a" = /work:mode=1777 ] && a=\$a,size=1m; set -- "\$@" "\$a"; done
+mkdir "$stage/bin/once" 2>/dev/null && "$(command -v docker)" create --label "aiv-check=$stage" "\$@" && kill -KILL \$\$
+[ -z "\$QUIET" ] || { sleep 60 | "$(command -v docker)" run --label "aiv-check=$stage" "\$@"; exit; }
 exec "$(command -v docker)" run --label "aiv-check=$stage" "\$@"
 END
     chmod +x "$stage/bin/docker"
     PATH="$stage/bin:$PATH" "$kit" check-targets bench/escapes/targets --cases bench/escapes/targets/equal.json > "$stage/equal"
-    test "$(jq -c '[.ok, .cases]' "$stage/equal")" = '[true,12]'
+    test "$(jq -c '[.ok, .cases, .ran_twice[0].target]' "$stage/equal")" = '[true,12,"arm64"]'
+    test -z "$(ours)"
 
-    running() { docker ps -q --filter "label=aiv-check=$stage" | wc -l | tr -d ' '; }
-    becomes() { for _ in $(seq 60); do [ "$(running)" = "$1" ] && return; sleep 0.5; done; return 1; }
-    PATH="$stage/bin:$PATH" "$kit" check-targets bench/escapes/targets --cases bench/escapes/targets/loop.json > /dev/null 2>&1 &
+    # Another run leaves the containers of a live one alone, also one that has
+    # not started yet. When its Kit is killed the one that runs ends by itself,
+    # and the next run removes the other.
+    left() { ours | wc -l | tr -d ' '; }
+    becomes() { for _ in $(seq 60); do [ "$(left)" = "$1" ] && return; sleep 0.5; done; return 1; }
+    another() { "$kit" check-targets bench/escapes/targets --cases bench/escapes/targets/plain.json > /dev/null; }
+    mkdir "$stage/tmp"
+    TMPDIR="$stage/tmp" PATH="$stage/bin:$PATH" "$kit" check-targets bench/escapes/targets --cases bench/escapes/targets/loop.json > /dev/null 2>&1 &
+    becomes 1
+    read -r image run <<< "$(docker inspect --format '{{.Config.Image}} {{index .Config.Labels "aiv.check-targets"}}' "$(ours)")"
+    docker create --pull=never --label "aiv-check=$stage" --label "aiv.check-targets=$run" "$image" > /dev/null
+    another
+    test "$(left)" = 2
+    kill -KILL $!
+    { wait $! || true; } 2> /dev/null
+    becomes 1
+    another
+    test "$(left)" = 0
+
+    # Docker can lose the close of an input. This container only hears nothing.
+    TMPDIR="$stage/tmp" PATH="$stage/bin:$PATH" QUIET=1 "$kit" check-targets bench/escapes/targets --cases bench/escapes/targets/loop.json > /dev/null 2>&1 &
     becomes 1
     kill -KILL $!
     { wait $! || true; } 2> /dev/null

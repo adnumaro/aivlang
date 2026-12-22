@@ -4,7 +4,6 @@ use super::*;
 use std::{fs, path::Path};
 use tiktoken_rs::o200k_base_singleton;
 
-#[path = "finished.rs"]
 mod finished;
 
 type Sources = BTreeMap<String, String>;
@@ -233,7 +232,8 @@ fn every_edition_4_example_compiles_to_the_same_program() {
             continue;
         }
         let sources = project::load(&root).unwrap();
-        let before = match project::check_config(&config, &mut sources.clone()) {
+        let beside = project::Beside::read(&root).unwrap();
+        let before = match project::check_config(&config, &mut sources.clone(), &beside) {
             Ok(app) => app,
             // The native programs need another Kit. The others lack a generated module.
             Err(error) => {
@@ -268,7 +268,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
         };
         let (bare, mut after) = (rewrite(false), rewrite(true));
         let app = loop {
-            match project::check_config(&config, &mut after.clone()) {
+            match project::check_config(&config, &mut after.clone(), &beside) {
                 Ok(app) => break app,
                 Err(error) => {
                     let source = after.get_mut(&error.module);
@@ -297,7 +297,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
             assert_eq!(code, &new[function], "{root:?} {function}");
         }
         assert_eq!(before.effects, app.effects, "{root:?}");
-        finished::obeyed(&config, &after, &app, &mut obeyed);
+        finished::obeyed(&config, &beside, &after, &app, &mut obeyed);
         let counts = [&sources, &typed, &bare, &after].map(count);
         println!("{:?} {counts:?}", root.file_name().unwrap());
         for (total, n) in totals.iter_mut().zip(counts) {

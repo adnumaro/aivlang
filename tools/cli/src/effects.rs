@@ -786,7 +786,7 @@ pub fn edition5(
                 module,
                 source,
                 *at as usize,
-                why,
+                *why,
                 changes,
             ));
         }

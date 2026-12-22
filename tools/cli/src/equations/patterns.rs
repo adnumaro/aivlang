@@ -5,6 +5,7 @@ use aiv_core::ast::{
     BoundVariableName, TypedClause, TypedModule,
     visit::{self, Visit},
 };
+use aiv_transition::show::Message;
 use std::collections::{BTreeMap, BTreeSet};
 
 type Text = std::string::String;
@@ -291,15 +292,24 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
     let why = format!(
         "{value} is a value of {module}. A pattern does not compare with it: here {value} is a new name that takes anything."
     );
-    let message = match place(*at).and_then(rows) {
-        Some((compare, bind)) if pure => {
-            format!("{why}\n  To compare, write {compare}\n  To take anything, write {bind}")
+    let shown = place(*at)
+        .and_then(rows)
+        .and_then(|(compare, bind)| Some((Message::row(&compare)?, Message::row(&bind)?)));
+    let message: Message = match shown {
+        Some((compare, bind)) => {
+            let compare = match pure {
+                true => Message::from("  To compare, write ").more(compare),
+                false => format!(
+                    "  To compare, bind the result of {value}() with let above the case and name that in a guard."
+                )
+                .into(),
+            };
+            let bind = Message::from("  To take anything, write ").more(bind);
+            Message::from(why).and(compare).and(bind)
         }
-        Some((_, bind)) => format!(
-            "{why}\n  To compare, bind the result of {value}() with let above the case and name that in a guard.\n  To take anything, write {bind}"
-        ),
         None => {
             format!("{why} Compare in a guard, as in id if id == {value}, or choose another name.")
+                .into()
         }
     };
     Err(Diagnostic::at("P012", module, *at, message))

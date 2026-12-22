@@ -1,5 +1,6 @@
 //! Only the trusted client selects a project and fully typed public operations.
 //! Proposed bodies never select a path, policy or signature.
+use aiv_transition::show;
 use crate::{Diagnostic, gleam, project};
 use aiv_core::{
     ast::{ArgNames, Statement, TypeAst, TypedFunction},
@@ -402,9 +403,9 @@ fn read_body() -> Result<String, Diagnostic> {
 
 fn deliver(export: bool, operation: &str, source: &str) {
     if export {
-        print!("{source}");
+        show::exact(source);
     } else {
-        println!("{}", json!({"ok":true,"operation":operation}));
+        show::json(&json!({"ok":true,"operation":operation}));
     }
 }
 
@@ -425,12 +426,25 @@ pub(crate) fn config(root: &Path, is_gleam: bool) -> Result<String, Diagnostic> 
     }
 }
 
+/// Stock Gleam declares no outbound call, so its samples/ is its own.
+pub(crate) fn beside(root: &Path, is_gleam: bool) -> Result<project::Beside, Diagnostic> {
+    if is_gleam {
+        Ok(project::Beside {
+            infra: crate::infra::inputs(root)?,
+            ..Default::default()
+        })
+    } else {
+        project::Beside::read(root)
+    }
+}
+
 pub(crate) fn check(
     config: &str,
     is_gleam: bool,
     sources: &Sources,
+    beside: &project::Beside,
 ) -> Result<project::Checked, Diagnostic> {
-    open(config, is_gleam, sources)?.finished(sources)
+    open(config, is_gleam, sources, beside)?.finished(sources)
 }
 
 /// A project whose other equations can still have holes.
@@ -438,14 +452,15 @@ pub(crate) fn open(
     config: &str,
     is_gleam: bool,
     sources: &Sources,
+    beside: &project::Beside,
 ) -> Result<project::Checked, Diagnostic> {
     // The checker installs generated and trusted modules in its working copy.
-    let check = if is_gleam {
-        gleam::check_config
+    let mut sources = sources.clone();
+    if is_gleam {
+        project::whole(gleam::check_config(config, &mut sources)?, beside)
     } else {
-        project::check_open
-    };
-    check(config, &mut sources.clone())
+        project::check_open(config, &mut sources, beside)
+    }
 }
 
 pub(crate) fn select<'a>(
@@ -469,10 +484,11 @@ fn headed(
     config: &str,
     is_gleam: bool,
     sources: &mut Sources,
+    beside: &project::Beside,
     expected: &mut [Spliced],
 ) -> Result<project::Checked, Diagnostic> {
     loop {
-        let error = match open(config, is_gleam, sources) {
+        let error = match open(config, is_gleam, sources, beside) {
             Ok(revised) => return Ok(revised),
             Err(error) => error,
         };
@@ -529,6 +545,7 @@ pub(crate) fn apply(
     config: &str,
     is_gleam: bool,
     sources: &mut Sources,
+    beside: &project::Beside,
     edits: &mut [(Selection<'_>, String)],
 ) -> Result<(), Diagnostic> {
     edits.sort_unstable_by_key(|(e, _)| (e.module, e.body.start));
@@ -568,7 +585,7 @@ pub(crate) fn apply(
         *source = next;
     }
     let checked = |sources: &mut Sources, expected: &mut Vec<Spliced>| {
-        let revised = headed(config, is_gleam, sources, expected)?;
+        let revised = headed(config, is_gleam, sources, beside, expected)?;
         for (edit, span) in &*expected {
             let actual = target(&revised, edit.module, edit.name, &sources[edit.module])?;
             if actual.body != *span || actual.equation.is_some() != edit.equation.is_some() {
@@ -622,6 +639,7 @@ pub fn run(
 ) -> Result<(), Diagnostic> {
     let (module, _) = split(operation)?;
     let config = config(root, is_gleam)?;
+    let beside = beside(root, is_gleam)?;
     // The policy fixes the entire transition module, including a pure ABI.
     // It supports a first submission even if no valid earlier body exists.
     if let Some(export) = emit
@@ -631,11 +649,11 @@ pub fn run(
         let body = read_body()?;
         require_body(&body)?;
         sources.insert(module.to_owned(), body);
-        open(&config, is_gleam, sources)?;
+        open(&config, is_gleam, sources, &beside)?;
         deliver(export, operation, &sources[module]);
         return Ok(());
     }
-    let original = open(&config, is_gleam, sources)?;
+    let original = open(&config, is_gleam, sources, &beside)?;
     let selection = select(&original, sources, operation)?;
     let Some(export) = emit else {
         let policy = &original.policies[module];
@@ -647,7 +665,7 @@ pub fn run(
         if let Some(schema) = original.transitions.get(operation) {
             view["transition"] = json!(schema);
         }
-        println!("{view}");
+        show::json(&view);
         return Ok(());
     };
 
@@ -656,6 +674,7 @@ pub fn run(
         &config,
         is_gleam,
         sources,
+        &beside,
         &mut [(selection, read_body()?)],
     )?;
     deliver(export, operation, &sources[module]);

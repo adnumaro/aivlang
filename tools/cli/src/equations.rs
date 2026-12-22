@@ -11,6 +11,7 @@ mod reserved;
 mod rows;
 pub(crate) mod types;
 pub(crate) mod words;
+use aiv_transition::show::Message;
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
 use aiv_core::{
     ast::{Definition, Publicity, Statement, UntypedModule},
@@ -26,7 +27,7 @@ use aiv_core::{
 use aiv_frontend::{Lowered, boolean, declarations, lower_expressions};
 use std::collections::{BTreeMap, BTreeSet};
 
-fn error(module: &str, at: u32, message: impl Into<String>) -> Diagnostic {
+fn error(module: &str, at: u32, message: impl Into<Message>) -> Diagnostic {
     Diagnostic::at("P003", module, at, message)
 }
 
@@ -619,7 +620,7 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
             None,
         ),
         Some(sign) => {
-            error.message = format!("{sign} means nothing in an equation.");
+            error.message = format!("{sign} means nothing in an equation.").into();
             return error;
         }
         None => return error,
@@ -775,7 +776,7 @@ pub(crate) fn laid_out(
         return error;
     }
     let (code, why) = (error.code.clone(), error.message.clone());
-    words::respelled(&code, &error.module, source, at, &why, vec![(range, text)])
+    words::respelled(&code, &error.module, source, at, why, vec![(range, text)])
 }
 
 /// `names` holds the public names that Edition 5 writes without a module.

@@ -1,4 +1,6 @@
 //! Compile and package in an isolated directory. The build command never runs the program.
+use aiv_transition::show::{Message, Name};
+use aiv_transition::shown;
 use crate::{
     Diagnostic, backend, outbound,
     project::{Checked, Entry},
@@ -138,11 +140,22 @@ pub(crate) fn tool(
     dir: &Path,
     args: &[String],
 ) -> Result<(), Diagnostic> {
+    // Offline probes can request debug_info on ordinary application builds.
+    let plain = has_ui(app) || !app.external.is_empty();
+    beam(program, plain, dir, args)
+}
+
+/// Run a BEAM tool of the Kit. `plain` drops the flags of the caller too.
+pub(crate) fn beam(
+    program: &str,
+    plain: bool,
+    dir: &Path,
+    args: &[String],
+) -> Result<(), Diagnostic> {
     let mut command = aivlang::beam_command(program, &[]);
     // Never resolve modules from a library tree outside the compiler.
-    // Offline probes can request debug_info on ordinary application builds.
     command.env_remove("ERL_LIBS");
-    if has_ui(app) || !app.external.is_empty() {
+    if plain {
         command.env_remove("ERL_FLAGS");
     }
     let out = command.args(args).current_dir(dir).output().map_err(|e| {
@@ -154,10 +167,11 @@ pub(crate) fn tool(
     if !out.status.success() {
         return Err(Diagnostic::project(
             "B002",
-            format!(
-                "{program} · {}{}",
-                String::from_utf8_lossy(&out.stdout),
-                String::from_utf8_lossy(&out.stderr)
+            Message::framed(
+                shown![Name(program), " · "],
+                &[out.stdout, out.stderr]
+                    .map(|text| String::from_utf8_lossy(&text).into_owned())
+                    .concat(),
             ),
         ));
     }

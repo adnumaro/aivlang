@@ -10,6 +10,7 @@ use aiv_core::{
     },
     type_::{Type, TypeVar, printer::Printer},
 };
+use aiv_transition::show::Message;
 use serde_json::json;
 use src_span::SrcSpan;
 use std::{collections::BTreeMap, sync::Arc};
@@ -192,20 +193,16 @@ pub fn report(holes: &[Hole], sources: &BTreeMap<String, String>) -> Diagnostic 
         .collect();
     let first = &holes[0];
     let message = match holes {
-        [only] => format!("One hole is left. {}", only.text()),
+        [only] => format!("One hole is left. {}", only.text()).into(),
         several => {
-            let rows = several.iter().map(|hole| {
+            let first_line = Message::from(format!("{} holes are left.", several.len()));
+            several.iter().fold(first_line, |message, hole| {
                 let file = match hole.module == first.module {
                     true => String::new(),
                     false => format!("src/{}.{EXT} ", hole.module),
                 };
-                format!("\n  {file}{}: {}", row(hole).0, hole.text())
-            });
-            format!(
-                "{} holes are left.{}",
-                several.len(),
-                rows.collect::<String>()
-            )
+                message.and(format!("  {file}{}: {}", row(hole).0, hole.text()))
+            })
         }
     };
     let mut report = Diagnostic::at("P011", &first.module, first.at, message);

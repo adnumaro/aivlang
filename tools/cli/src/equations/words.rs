@@ -4,6 +4,7 @@
 //! every sigil with the line that replaces it.
 use super::{Diagnostic, Policy, Spanned, Token, declarations, names::arguments};
 use crate::{repair::Evidence, suggestions::Edit};
+use aiv_transition::show::Message;
 use serde_json::json;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -27,9 +28,10 @@ pub(crate) fn respelled(
     module: &str,
     source: &str,
     at: usize,
-    why: &str,
+    why: impl Into<Message>,
     mut changes: Vec<Change>,
 ) -> Diagnostic {
+    let why = why.into();
     // Apply from the end, so that earlier offsets stay valid.
     changes.sort_by_key(|(range, _)| std::cmp::Reverse((range.start, range.end)));
     let edits = changes.into_iter().map(|(range, to)| Edit {
@@ -38,8 +40,9 @@ pub(crate) fn respelled(
         from: source[range].into(),
         to,
     });
+    let contract = json!({"here":why});
     Diagnostic::at(code, module, at as u32, why).because(Evidence::Edits {
-        contract: json!({"here":why}),
+        contract,
         options: vec![(String::new(), edits.collect())],
     })
 }
@@ -264,7 +267,7 @@ pub(super) fn lower(
                 module,
                 source,
                 *at as usize,
-                &why,
+                why,
                 changes,
             ));
         }
@@ -299,9 +302,15 @@ pub(super) fn lower(
             if let Some(end) = group.filter(|end| *end < stop) {
                 let inner = slice(source, &tokens[i + 2..end - 1]);
                 let rest = slice(source, &tokens[end..stop]);
-                let message = format!(
-                    "{name} ({inner}) {rest} has two readings.\n  For {inner} alone, write {name}({inner}) {rest}\n  For all of it, write {name}({inner} {rest})"
-                );
+                let written = |text: std::string::String| Message::row(&text);
+                let one = written(format!("{name}({inner}) {rest}"));
+                let all = written(format!("{name}({inner} {rest})"));
+                let mut message = Message::from("This has two readings.");
+                if let Some((one, all)) = one.zip(all) {
+                    let alone = format!("  For {inner} alone, write ");
+                    let whole = Message::from("  For all of it, write ").more(all);
+                    message = message.and(Message::from(alone).more(one)).and(whole);
+                }
                 return Err(Diagnostic::at("P007", module, *at, message));
             }
             let range = *at as usize..tokens[stop - 1].2 as usize;
@@ -314,7 +323,7 @@ pub(super) fn lower(
                 module,
                 source,
                 *at as usize,
-                &why,
+                why,
                 changes,
             ));
         }

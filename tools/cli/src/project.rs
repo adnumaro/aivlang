@@ -11,7 +11,7 @@ use aiv_core::{
     ast::{TypedModule, UntypedModule},
     build::Target,
 };
-use aiv_transition::{Manifest, Schema, manifest, valid_name};
+use aiv_transition::{Manifest, Schema, manifest, show::Message, valid_name};
 use serde_json::json;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -30,7 +30,27 @@ pub enum Entry {
     Private,
 }
 
+/// What a project holds beside aiv.toml and src/. A verdict covers all of it.
+#[derive(Clone, Default, PartialEq)]
+pub struct Beside {
+    pub infra: crate::infra::Inputs,
+    pub samples: crate::samples::Inputs,
+}
+
+impl Beside {
+    pub fn read(root: &Path) -> Result<Self, Diagnostic> {
+        Ok(Self {
+            infra: crate::infra::inputs(root)?,
+            samples: crate::samples::inputs(root)?,
+        })
+    }
+}
+
 pub struct Checked {
+    /// The compiled infra/ plans.
+    pub bundle: crate::infra::Bundle,
+    /// What the recorded provider replies showed.
+    pub replies: crate::samples::Replies,
     pub external: Vec<serde_json::Value>,
     /// Application edition. Zero denotes the checked Gleam profile.
     pub edition: u8,
@@ -218,7 +238,19 @@ fn order(
 }
 
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Checked, Diagnostic> {
-    check_config(&config(root)?, sources)
+    check_config(&config(root)?, sources, &Beside::read(root)?)
+}
+
+/// For an operator who looks at or stops what is already deployed, or reviews
+/// new samples. A failing sample must not take that away. Never call the
+/// project fine after this.
+pub fn check_without_samples(
+    root: &Path,
+    sources: &mut BTreeMap<String, String>,
+) -> Result<Checked, Diagnostic> {
+    let mut app = check_target(&config(root)?, sources, Target::Erlang)?.finished(sources)?;
+    app.bundle = crate::infra::compile(&crate::infra::inputs(root)?, &app)?;
+    Ok(app)
 }
 
 pub fn config(root: &Path) -> Result<String, Diagnostic> {
@@ -245,11 +277,20 @@ pub fn contract(config: &str, operation: &str) -> Result<(u8, Option<Schema>), D
     Ok((m.edition.unwrap_or(1), m.transitions.remove(operation)))
 }
 
+/// The declared destinations of a manifest that parses, whatever src/ holds.
+pub(crate) fn destinations(config: &str) -> Option<crate::outbound::Destinations> {
+    Some(manifest(config).ok()?.outbound)
+}
+
+/// The one definition of a checked project. A new check goes in `whole`, and
+/// then every command has it. `beside` is a parameter so that no caller can
+/// leave a part out unnoticed.
 pub fn check_config(
     config: &str,
     sources: &mut BTreeMap<String, String>,
+    beside: &Beside,
 ) -> Result<Checked, Diagnostic> {
-    check_open(config, sources)?.finished(sources)
+    check_open(config, sources, beside)?.finished(sources)
 }
 
 /// A project that can still have holes. Only a command that helps to fill them may use
@@ -257,8 +298,15 @@ pub fn check_config(
 pub fn check_open(
     config: &str,
     sources: &mut BTreeMap<String, String>,
+    beside: &Beside,
 ) -> Result<Checked, Diagnostic> {
-    check_target(config, sources, Target::Erlang)
+    whole(check_target(config, sources, Target::Erlang)?, beside)
+}
+
+pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagnostic> {
+    app.bundle = crate::infra::compile(&beside.infra, &app)?;
+    app.replies = crate::samples::check(&beside.samples, &app.outbound)?;
+    Ok(app)
 }
 
 // Check the declared boundary before resolving any external dependency.
@@ -294,13 +342,15 @@ pub(crate) fn check_client(
     root: &Path,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
-    if !crate::infra::inputs(root)?.is_empty() {
+    let beside = Beside::read(root)?;
+    if !beside.infra.is_empty() {
         return Err(Diagnostic::project(
             "J001",
             "Keep infrastructure plans out of the JavaScript client.",
         ));
     }
     let app = check_target(&config(root)?, sources, Target::JavaScript)?.finished(sources)?;
+    let app = whole(app, &beside)?;
     if app.mode != Entry::Console
         || !app.builtins.is_empty()
         || app.effects.values().any(|row| !row.is_empty())
@@ -390,7 +440,7 @@ fn settle(
     // Where the refused place is after each round.
     let mut at = first.offset as usize;
     let mut last = None;
-    let mut promised = String::new();
+    let mut promised = Vec::new();
     // shortcut: 64 checks. A project that needs more gets the rest in the next refusal.
     for _ in 0..64 {
         let Some(rewrites) = edits.take() else { break };
@@ -438,7 +488,8 @@ fn settle(
                 format!(" in {text}")
             });
         let place = place.unwrap_or_default();
-        format!("\nThen {}{place}\n  {}", error.code, error.message)
+        let message = Message::from("  ").more(error.message.clone());
+        Message::from(format!("Then {}{place}", error.code)).and(message)
     });
     let faulty = last.filter(spelling).and_then(|error| {
         let source = after.get(&error.module)?;
@@ -465,9 +516,14 @@ fn settle(
         _ => row,
     };
     let line = source.lines().nth(row - 1).unwrap_or_default().trim();
-    let mut others = String::new();
-    let mut place = String::new();
-    let mut block = String::new();
+    // Each row as it is, or nothing if one of them cannot be shown so.
+    let mut others = Some(Message::from("Also replace"));
+    let mut more = false;
+    let mut finished = Message::row(line).map(|line| Message::from(" Write ").more(line));
+    let rows_of = |first: Message, text: &[&str]| {
+        let mut rows = text.iter().map(|row| Message::row(row));
+        rows.try_fold(first, |all, row| Some(all.and(row?)))
+    };
     let own = std::iter::once((&module, before));
     for (path, old) in own.chain(written.iter().filter(|(path, _)| **path != module)) {
         // How far a row of the finished file is from its old place.
@@ -487,10 +543,10 @@ fn settle(
             // The first line of the message holds this row. Print several as they stand.
             if *path == module && holds(row) {
                 if text.len() > 1 {
-                    block = format!("\n{}\n", text.join("\n"));
-                    place = format!("instead of {span}");
+                    let block = rows_of(" Write".into(), &text);
+                    finished = block.map(|block| block.and(format!("instead of {span}")));
                 } else if rows.len() > 1 {
-                    place = format!(" instead of rows {span}");
+                    finished = finished.map(|line| line.more(format!(" instead of rows {span}")));
                 }
                 continue;
             }
@@ -498,22 +554,32 @@ fn settle(
                 true => String::new(),
                 false => format!("src/{path}.{EXT} "),
             };
-            others += &match text.as_slice() {
-                [] => format!("\n  {file}{span}: (remove)"),
-                [only] => format!("\n  {file}{span}: {only}"),
-                several => format!("\n  {file}{span}:\n{}", several.join("\n")),
-            };
+            more = true;
+            others = others.and_then(|others| match text.as_slice() {
+                [] => Some(others.and(format!("  {file}{span}: (remove)"))),
+                [only] => {
+                    let place = Message::from(format!("  {file}{span}: "));
+                    Some(others.and(place.more(Message::row(only)?)))
+                }
+                several => rows_of(others.and(format!("  {file}{span}:")), several),
+            });
         }
     }
-    first.message += &match block.is_empty() {
-        true => format!(" Write {line}{place}"),
-        false => format!(" Write{block}{place}"),
+    let Some((finished, others)) = finished.zip(others) else {
+        first.message = first.message.and(
+            "The row that replaces this one holds a character that cannot be shown. aivk repair PROJECT writes it.",
+        );
+        let options = vec![(String::new(), rows(&module, before, source))];
+        let contract = json!({"here":"aivk repair writes the rows."});
+        return first.because(Evidence::Edits { contract, options });
     };
-    if !others.is_empty() {
-        first.message += &format!("\nAlso replace{others}");
+    first.message = first.message.more(finished);
+    if more {
+        first.message = first.message.and(others);
     }
-    first.message += &next.unwrap_or_default();
-    first.message += &promised;
+    for line in next.into_iter().chain(promised) {
+        first.message = first.message.and(line);
+    }
     let rows = rows(&module, before, source);
     first.because(Evidence::Edits {
         contract: json!({"line":line}),
@@ -523,8 +589,8 @@ fn settle(
 
 /// A header can write the type of its result, which Edition 5 infers. If the two differ,
 /// the author expects something else than what the finished rows do.
-fn broken_promise(written: &BTreeMap<String, String>, app: &Checked) -> String {
-    let mut out = String::new();
+fn broken_promise(written: &BTreeMap<String, String>, app: &Checked) -> Vec<Message> {
+    let mut out = Vec::new();
     for (module, ast) in &app.modules {
         let Some(source) = written.get(module) else {
             continue;
@@ -545,7 +611,8 @@ fn broken_promise(written: &BTreeMap<String, String>, app: &Checked) -> String {
             };
             let variable = expected.trim().bytes().all(|b| b.is_ascii_lowercase());
             if !variable && plain(&given) != plain(&expected) {
-                out += &format!("\nThen {name} gives {given}, and its header says {expected}.");
+                let line = format!("Then {name} gives {given}, and its header says {expected}.");
+                out.push(line.into());
             }
         }
     }
@@ -1044,8 +1111,8 @@ fn infer_modules(
                 error.module = entry.clone();
                 error.offset = span.start;
             }
-            error.message.push_str(
-                "\nTo derive the key and previous value types, annotate only the second parameter of main.",
+            error.message = std::mem::take(&mut error.message).and(
+                "To derive the key and previous value types, annotate only the second parameter of main.",
             );
         }
         error
@@ -1166,6 +1233,8 @@ fn infer_modules(
     Ok(Checked {
         needless,
         holes: vec![],
+        bundle: Default::default(),
+        replies: Default::default(),
         external: Vec::new(),
         edition,
         canonical,

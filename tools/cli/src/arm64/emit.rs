@@ -1,6 +1,7 @@
 //! Internal ABI: one word per value, arguments in x0..x15, result in x0.
 //! Stack slots never move within a function. Tail calls release the frame.
 //! The only foreign boundary in the output is Linux's syscall instruction.
+use aiv_transition::show::{Message};
 use super::{Checked, Diagnostic, Result};
 use aiv_core::{
     analyse::Inferred,
@@ -17,7 +18,7 @@ macro_rules! op {
     ($c:expr, $($arg:tt)*) => {writeln!(&mut $c.code,$($arg)*).unwrap()};
 }
 
-fn error(message: impl Into<String>) -> Diagnostic {
+fn error(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("N003", message)
 }
 
@@ -228,7 +229,7 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
                     }
                 }
                 c.body(&fun.body, true).map_err(|mut e| {
-                    e.message = format!("{module}.{name} · {}", e.message);
+                    e.message = format!("{module}.{name} · {}", e.message).into();
                     e
                 })?;
                 let size = (c.high * 8).next_multiple_of(16);

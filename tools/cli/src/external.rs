@@ -161,7 +161,7 @@ grants = ["External"]
             ("main".into(), "main = 0\n".into()),
             ("api".into(), module.into()),
         ]);
-        crate::project::check_config(config, &mut sources).unwrap()
+        crate::project::check_config(config, &mut sources, &Default::default()).unwrap()
     }
 
     #[test]

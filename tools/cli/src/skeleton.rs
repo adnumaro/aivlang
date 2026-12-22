@@ -15,13 +15,14 @@ use aiv_core::{
     },
     type_::{Type, printer::Printer},
 };
+use aiv_transition::show::{self, Message};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
     sync::Arc,
 };
 
-fn error(message: impl Into<String>) -> Diagnostic {
+fn error(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("C010", message)
 }
 
@@ -294,6 +295,10 @@ pub fn run(
     sources: &mut Sources,
 ) -> Result<(), Diagnostic> {
     let config = project::config(root)?;
+    let manifest = aiv_transition::manifest(&config).map_err(|_| error("Check aiv.toml first."))?;
+    // A missing equation is the only fault that this command looks past.
+    let beside = project::Beside::read(root)?;
+    crate::samples::check(&beside.samples, &manifest.outbound)?;
     if project::edition(&config) != Some(5) {
         return Err(error("A skeleton needs an Edition 5 project."));
     }
@@ -305,7 +310,6 @@ pub fn run(
     if !sources.contains_key(module) {
         return Err(Diagnostic::project("C002", "Unknown application module."));
     }
-    let manifest = aiv_transition::manifest(&config).map_err(|_| error("Check aiv.toml first."))?;
     let mut effects = String::new();
     let mut known = false;
     let mut wanted: Vec<String> = name.map(str::to_owned).into_iter().collect();
@@ -315,7 +319,9 @@ pub fn run(
         {
             // The host gives these three types, so the rows need no other source.
             if name == "main" && module == manifest.entry && manifest.postgres.is_some() {
-                println!("{header} case prior\n  Ok(old) -> ?\n  Error(Nil) -> ?");
+                show::page(&format!(
+                    "{header} case prior\n  Ok(old) -> ?\n  Error(Nil) -> ?\n"
+                ));
                 return Ok(());
             }
             known = true;
@@ -329,7 +335,7 @@ pub fn run(
             known = true;
         }
     }
-    let app = complete(&config, sources, module, name, &mut wanted)?;
+    let app = complete(&config, &beside, sources, module, name, &mut wanted)?;
     let writer = Writer { app: &app, module };
     let mut written = Vec::new();
     for name in &wanted {
@@ -347,7 +353,7 @@ pub fn run(
     if written.is_empty() {
         return Err(error(format!("Every equation that {module} calls exists.")));
     }
-    println!("{}", written.join("\n"));
+    show::page(&(written.join("\n") + "\n"));
     Ok(())
 }
 
@@ -363,6 +369,7 @@ fn stub(sources: &mut Sources, module: &str, equation: &str) {
 /// Give every missing equation a hole, until the rest of the project checks.
 fn complete(
     config: &str,
+    beside: &project::Beside,
     sources: &mut Sources,
     module: &str,
     name: Option<&str>,
@@ -370,7 +377,7 @@ fn complete(
 ) -> Result<Checked, Diagnostic> {
     // Each round adds one equation, so this ends.
     for _ in 0..256 {
-        let error = match project::check_open(config, &mut sources.clone()) {
+        let error = match project::check_open(config, &mut sources.clone(), beside) {
             Ok(app) => return Ok(app),
             Err(error) => error,
         };

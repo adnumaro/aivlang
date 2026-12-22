@@ -1,6 +1,7 @@
 //! A bounded, stdin-only equation module under a fixed console policy.
 use crate::{Diagnostic, equations, project, runtime};
 use aiv_core::ast::Definition;
+use aiv_transition::{show, shown};
 use serde_json::json;
 use std::{
     collections::BTreeMap,
@@ -80,21 +81,25 @@ pub fn run(
     let config = format!("edition = {edition}{CONFIG}");
     if let Err(error) = require_profile(&sources["main"], &config, edition) {
         // The project check knows the finished line of a refused spelling.
-        return Err(match project::check_config(&config, &mut sources.clone()) {
+        let finished = project::check_config(&config, &mut sources.clone(), &Default::default());
+        return Err(match finished {
             Err(finished) if finished.code == error.code => finished,
             _ => error,
         });
     }
-    let app = project::check_config(&config, sources)?;
+    let app = project::check_config(&config, sources, &Default::default())?;
     if check {
         if json {
-            println!(
-                "{}",
-                json!({"ok":true,"profile":"single","edition":edition,"entry":app.entry,
-                                 "modules":app.modules.len(),"effects":app.effects})
+            show::json(
+                &json!({"ok":true,"profile":"single","edition":edition,"entry":app.entry,
+                                 "modules":app.modules.len(),"effects":app.effects}),
             );
         } else {
-            println!("OK · single · edition {edition} · main · Print ceiling");
+            show::say(shown![
+                "OK · single · edition ",
+                edition,
+                " · main · Print ceiling"
+            ]);
         }
         return Ok(());
     }

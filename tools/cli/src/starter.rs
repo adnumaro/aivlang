@@ -1,4 +1,5 @@
 //! A checked web service without local credentials or generated host code.
+use aiv_transition::show;
 use crate::{Diagnostic, MANIFEST, project, teach};
 use std::{fs, io::Write, path::Path};
 
@@ -131,7 +132,7 @@ pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diag
     } else {
         install(path, files)?;
     }
-    println!("{message}");
+    show::say(message.into());
     Ok(())
 }
 

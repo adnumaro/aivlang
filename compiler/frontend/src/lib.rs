@@ -15,7 +15,7 @@ use aiv_core::parse::{Token, lexer::Spanned};
 use aiv_transition::Diagnostic;
 use std::collections::BTreeSet;
 
-fn diagnostic(code: &str, module: &str, offset: u32, message: impl Into<String>) -> Diagnostic {
+fn diagnostic(code: &str, module: &str, offset: u32, message: impl Into<aiv_transition::show::Message>) -> Diagnostic {
     Diagnostic {
         code: code.into(),
         module: module.into(),

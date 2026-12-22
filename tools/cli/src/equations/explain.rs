@@ -2,6 +2,7 @@
 //! write, and prints the line when only one is possible.
 use super::{Spanned, Token, declarations, names::Index, pipes, scan, words::respelled};
 use crate::{Diagnostic, Policy, repair::Evidence};
+use aiv_transition::show::Message;
 use std::collections::BTreeSet;
 
 type Text = std::string::String;
@@ -106,7 +107,7 @@ fn slot(
         module,
         source,
         at,
-        &why,
+        why,
         vec![(range, next)],
     ))
 }
@@ -186,7 +187,7 @@ fn owner(
                 format!(" {only}")
             };
             let change = vec![(end..end, ty)];
-            Some(respelled("T001", module, source, at, &why, change))
+            Some(respelled("T001", module, source, at, why, change))
         }
         [] => {
             let message = format!("{why} No type in scope has {list}.");
@@ -232,7 +233,7 @@ pub(crate) fn explain(
         if let (Some(equation), Some(ty)) = (equation, ty) {
             error.message = format!(
                 "{equation} is exported and uses {ty}, which is private beside equations. Declare {ty} in a module that holds only types, or take {equation} out of exports."
-            );
+            ).into();
         }
         return error;
     }
@@ -249,7 +250,7 @@ pub(crate) fn explain(
             .unwrap_or_else(|| "It".into());
         error.message = format!(
             "A guard compares local names and values. {name} has parameters or effects, or it calls this equation. Bind its result with let above the case."
-        );
+        ).into();
         return error;
     }
     if error.message.starts_with("Constant todo found") {
@@ -275,7 +276,7 @@ pub(crate) fn explain(
             "list" => " An equation goes through a list with case xs, [] and [x, ..rest].",
             _ => "",
         };
-        error.message = format!("{} has no module {name}. {known}.{instead}", error.module);
+        error.message = format!("{} has no module {name}. {known}.{instead}", error.module).into();
         return error;
     }
     if let Some(name) = crate::repair::unknown_value(&error)
@@ -285,7 +286,7 @@ pub(crate) fn explain(
         let module = &error.module;
         error.message = format!(
             "{name} does not exist. If it is a missing equation, aivk skeleton {module}.{name} writes it."
-        );
+        ).into();
         return error;
     }
     let evidence = error
@@ -297,8 +298,8 @@ pub(crate) fn explain(
     };
     if let Some(missing) = contract.get("missing").and_then(|rows| rows.as_array()) {
         let rows = missing.iter().filter_map(|row| row.as_str());
-        let rows: Text = rows.map(|row| format!("\n  {row} -> ?")).collect();
-        error.message = format!("This case lacks rows. Add{rows}");
+        let first = Message::from("This case lacks rows. Add");
+        error.message = rows.fold(first, |all, row| all.and(format!("  {row} -> ?")));
         return error;
     }
     let ty = |key: &str| {
@@ -328,9 +329,9 @@ pub(crate) fn explain(
         };
         let why = format!("This input is {given}. A slot takes a String, or an Int with :d.");
         return match change {
-            Some(change) => respelled("T001", &error.module, source, at, &why, vec![change]),
+            Some(change) => respelled("T001", &error.module, source, at, why, vec![change]),
             None => {
-                error.message = why;
+                error.message = why.into();
                 error
             }
         };
@@ -353,7 +354,7 @@ pub(crate) fn explain(
         }
         // The excerpt shows the place, so two types say the rest.
         if !error.message.contains("being called as a function") {
-            error.message = format!("Expected {wanted} and found {given}.");
+            error.message = format!("Expected {wanted} and found {given}.").into();
         }
     }
     error
