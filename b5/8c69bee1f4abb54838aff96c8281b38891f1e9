@@ -1,0 +1,60 @@
+examples/gateway/contracts/gateway.form
+  s_9fe5af6fc45430::t_2f038c4abb03e5 1-12
+tools/cli/src/contract/shape.rs
+  s_9fe5af6fc45430::t_730fdeb2aa0855 46-50
+  s_9fe5af6fc45430::t_6ae05ca4b6bf99 1-45,51-191,195-205
+  s_9fe5af6fc45430::t_358afdc2407c5f 192-194
+tools/cli/src/contract.rs
+  s_9fe5af6fc45430::t_d6a116f8401250 765
+  s_9fe5af6fc45430::t_730fdeb2aa0855 385
+  s_9fe5af6fc45430::t_31ff6f7a0a3a5f 1-9,11-12,15-17,37-55,61-62,85-90,93-124,126,130-140,142,144,146-148,150,153,156-161,163-167,171-177,179-196,198-213,216-249,253-258,261-299,314,318-325,330,333,339-378,380-384,386-415,417-440,444-450,454,457-458,460,463,471-474,477,488-491,494-511,520-543
+  s_9fe5af6fc45430::t_903b952f5a83a8 178,214-215,250-252,302,544-545,554-586,589-591,593-594,596,598,603,606,622-625,627-634,636-637,642-648,650-653,655-657,663-666,668-670,672,675-694,699-705,707-711,713-753,755-758,760-764,766-767,769-772,775-778,781-782,784-821,824,826
+  s_9fe5af6fc45430::t_f6e37cc5b59621 827-832
+tools/cli/tests/outbound_tls.rs
+  s_9fe5af6fc45430::t_903b952f5a83a8 77-81,92-151,154,204-211,250,252
+tools/cli/src/contract/form.rs
+  s_9fe5af6fc45430::t_6ae05ca4b6bf99 1-366
+examples/gateway/contracts/gateway.charge.form
+  s_9fe5af6fc45430::t_2f038c4abb03e5 1-8
+examples/gateway/contracts/gateway.search.form
+  s_9fe5af6fc45430::t_2f038c4abb03e5 1-8
+tools/cli/src/teach.rs
+  s_9fe5af6fc45430::t_d226b831bc3868 679,682,685,688-694
+examples/gateway/samples/gateway.toml
+  s_9fe5af6fc45430::t_903b952f5a83a8 20-25
+tools/cli/tests/contracts.rs
+  s_9fe5af6fc45430::t_d6a116f8401250 1-5,14-34,37,48-55,76-77,79,83,88-101,103,107-119,121-122,124-132,134-135,138-149,152-158,162-163,166-167,192-193,195-196,201-202,204-205,210-216,218-219,224-244,246-254,256-263,265-298,300-305,307,309-313,315-328,330,334-342
+  s_9fe5af6fc45430::t_d226b831bc3868 264
+  s_9fe5af6fc45430::t_f6e37cc5b59621 255,314
+tools/cli/src/contract/evidence.rs
+  s_9fe5af6fc45430::t_d6a116f8401250 271-288
+  s_9fe5af6fc45430::t_358afdc2407c5f 1-190,195-232,242-246,248-254,258-270
+  s_9fe5af6fc45430::t_903b952f5a83a8 191-194,255-257
+  s_9fe5af6fc45430::t_31ff6f7a0a3a5f 233-241,247
+examples/gateway/contracts/gateway.shape
+  s_9fe5af6fc45430::t_2f038c4abb03e5 1-10,12-28
+  s_9fe5af6fc45430::t_903b952f5a83a8 11
+tools/cli/src/main.rs
+  s_9fe5af6fc45430::t_31ff6f7a0a3a5f 367,369,371,740,807-820,916-917
+  s_9fe5af6fc45430::t_7ed7cde9520d7c 918
+compiler/transition/src/lib.rs
+  s_9fe5af6fc45430::t_b4afa2c4dfca46 21-23
+compiler/transition/src/outbound.rs
+  s_9fe5af6fc45430::t_b4afa2c4dfca46 161-162,165-185,231,257-262,267-268,270,273-276,278,284-286,305,307,344,471-478
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b58c69bee1f4abb54838aff96c8281b38891f1e9",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
