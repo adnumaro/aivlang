@@ -1,0 +1,95 @@
+tools/cli/src/operation.rs
+  s_cbe35fd0f38c46::t_a23731fe40fa6c 630,634
+  s_cbe35fd0f38c46::t_cc9de2b50cfa4b 433-440,475
+  s_cbe35fd0f38c46::t_48b62e70d1d7de 6-9,196,221-225,549
+  s_cbe35fd0f38c46::t_c1146f571f168f 195
+  s_cbe35fd0f38c46::t_f064de57047d4a 446
+  s_cbe35fd0f38c46::t_ed0edf7b6ffc1a 432
+tools/cli/src/main.rs
+  s_cbe35fd0f38c46::t_240e613244f7b2 54,344-354,730-733,910
+  s_cbe35fd0f38c46::t_cc360f11700bcb 734
+  s_cbe35fd0f38c46::t_f064de57047d4a 33,823-829
+tools/cli/src/repair.rs
+  s_cbe35fd0f38c46::t_240e613244f7b2 239-246
+tools/cli/src/effects.rs
+  s_cbe35fd0f38c46::t_48b62e70d1d7de 289
+  s_cbe35fd0f38c46::t_f064de57047d4a 290
+tools/cli/src/equations/names.rs
+  s_cbe35fd0f38c46::t_ca01ac629b0ef0 692-714
+  s_cbe35fd0f38c46::t_f5e318c335ee26 763-764,774-775,784,790-805,807-808
+  s_cbe35fd0f38c46::t_c1146f571f168f 765-773,776-783,785-789
+tools/cli/src/holes.rs
+  s_cbe35fd0f38c46::t_48b62e70d1d7de 1-10,12-75,78-90,116-118,123-134,137,144-163,171-203,209-223
+  s_cbe35fd0f38c46::t_c1146f571f168f 76-77,164-170,204-208
+  s_cbe35fd0f38c46::t_cc360f11700bcb 11,91-115,119-122,135-136,138-143
+tools/cli/tests/edition5_holes.rs
+  s_cbe35fd0f38c46::t_c1146f571f168f 1-15,17,19,21,23,26-30,34-87,91-94,96-144,147-248,251-252,254-258,261,263,265-267,269-337
+  s_cbe35fd0f38c46::t_ca01ac629b0ef0 250
+  s_cbe35fd0f38c46::t_56d7969b120763 145-146,253
+  s_cbe35fd0f38c46::t_94caf306341fd3 16,18,20,22,24-25,31-33,88-90,95,249
+  s_cbe35fd0f38c46::t_4bf1676a0b4d2b 259-260,262,264,268
+tools/cli/tests/edition5.rs
+  s_cbe35fd0f38c46::t_4bf1676a0b4d2b 349-351
+  s_cbe35fd0f38c46::t_94caf306341fd3 883
+tools/cli/src/compose.rs
+  s_cbe35fd0f38c46::t_cc9de2b50cfa4b 55,111,172
+tools/cli/src/equations.rs
+  s_cbe35fd0f38c46::t_4a1e3842b4e3ed 10,660-665,682-701
+  s_cbe35fd0f38c46::t_c1146f571f168f 122,622-624,630-633,670-677,679-681
+  s_cbe35fd0f38c46::t_005a2ad52522c5 309,311-319,666-669,678
+  s_cbe35fd0f38c46::t_240e613244f7b2 588-621,625-629,634-642,702
+  s_cbe35fd0f38c46::t_48b62e70d1d7de 18-21,568,570-574,714-717
+  s_cbe35fd0f38c46::t_3ef01248c68751 703
+tools/cli/src/skeleton.rs
+  s_cbe35fd0f38c46::t_cc360f11700bcb 269-274,279,307,311
+  s_cbe35fd0f38c46::t_c1146f571f168f 57-59,86-89,98-101,108-109,184-186,200-203,232-235,250-251,254-256,292-294,316-318
+  s_cbe35fd0f38c46::t_240e613244f7b2 1-56,60-85,90-97,102-107,110-183,187-199,204-231,236-249,252-253,257-268,275-278,280-291,295-306,308-310,312-315,319-370
+tools/cli/src/equations/chain.rs
+  s_cbe35fd0f38c46::t_ef569cbc05b442 227,230-237
+  s_cbe35fd0f38c46::t_56d7969b120763 215-226,228-229,238
+tools/cli/src/project.rs
+  s_cbe35fd0f38c46::t_cc9de2b50cfa4b 640,642-647,657-666,673
+  s_cbe35fd0f38c46::t_c1146f571f168f 384-385,648-656,773-776
+  s_cbe35fd0f38c46::t_a23731fe40fa6c 641
+  s_cbe35fd0f38c46::t_4a1e3842b4e3ed 767-769
+  s_cbe35fd0f38c46::t_7d83efb1e35f21 411-412,420-421,424,429-447,450-453
+  s_cbe35fd0f38c46::t_48b62e70d1d7de 6,35-36,246-254,298,992,1079
+tools/cli/src/teach.rs
+  s_cbe35fd0f38c46::t_f064de57047d4a 589,1259-1260
+  s_cbe35fd0f38c46::t_53318363bb81e1 1261
+tools/cli/src/equations/rows.rs
+  s_cbe35fd0f38c46::t_a11cd225f151a0 10-12,493,497-510,517
+  s_cbe35fd0f38c46::t_c1146f571f168f 259-261,265-268,429-430,462-464,468-471,512-515,590-592,601-606
+  s_cbe35fd0f38c46::t_ca01ac629b0ef0 176,179-184
+  s_cbe35fd0f38c46::t_f5e318c335ee26 599
+  s_cbe35fd0f38c46::t_4a1e3842b4e3ed 1-9,13-175,177-178,185-258,262-264,269-428,431-461,465-467,472-492,494-496,511,516,518-585,612-649
+  s_cbe35fd0f38c46::t_005a2ad52522c5 586-589,593-598,600,607-611
+tools/cli/tests/edition5_refusals.rs
+  s_cbe35fd0f38c46::t_ef569cbc05b442 329-509
+tools/cli/src/equations/reserved.rs
+  s_cbe35fd0f38c46::t_48b62e70d1d7de 56-61
+tools/cli/src/equations/explain.rs
+  s_cbe35fd0f38c46::t_7f93fd500c7754 225,229-240,248-253
+  s_cbe35fd0f38c46::t_c1146f571f168f 226-228
+  s_cbe35fd0f38c46::t_94caf306341fd3 211-224
+tools/cli/src/equations/annotations.rs
+  s_cbe35fd0f38c46::t_48b62e70d1d7de 80-86
+compiler/core/src/parse/lexer.rs
+  s_cbe35fd0f38c46::t_48b62e70d1d7de 19-20,68-74,79,179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f13c8f2a78767ee74672ed85b05289612e9f452e",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
