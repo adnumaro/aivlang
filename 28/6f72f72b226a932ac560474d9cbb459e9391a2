@@ -1,0 +1,68 @@
+packages/server/src/lib.rs
+  s_4f3f8cbc966a2a::t_076fe66f111651 10,36
+runtime/beam/dispatch.escript
+  s_4f3f8cbc966a2a::t_af90c1ddcf86c4 7-20,33-35,106-107,110,152-161,178,180,189-190,195,199-201,223-224,233,239-241,245-246,262,265,268-270,279
+justfile
+  s_4f3f8cbc966a2a::t_b96a1a3df2a9aa 165,235-237
+  s_4f3f8cbc966a2a::t_e031004613c887 238
+tools/cli/src/runtime.rs
+  s_4f3f8cbc966a2a::t_076fe66f111651 325-326,517-521
+tools/cli/tests/delivery.rs
+  s_4f3f8cbc966a2a::t_42e6a328b656bc 1-113,116-141,143,145-265
+  s_4f3f8cbc966a2a::t_6fa7e5ccea4cdd 114-115,142,144
+tools/cli/src/dispatch.rs
+  s_4f3f8cbc966a2a::t_076fe66f111651 3,85-92,143-145,147-150,162-177,203
+packages/server/dispatch_pool.hrl
+  s_4f3f8cbc966a2a::t_af90c1ddcf86c4 34-37,44,47,52,55
+tools/cli/src/assurance.rs
+  s_4f3f8cbc966a2a::t_076fe66f111651 272-275,283
+examples/payments/src/domain.aivl
+  s_4f3f8cbc966a2a::t_875303e4edaef6 1-2
+tools/cli/src/project.rs
+  s_4f3f8cbc966a2a::t_42e6a328b656bc 434
+  s_4f3f8cbc966a2a::t_076fe66f111651 246-248
+tools/cli/src/main.rs
+  s_4f3f8cbc966a2a::t_076fe66f111651 14,801-803
+packages/postgres/test.sh
+  s_4f3f8cbc966a2a::t_b96a1a3df2a9aa 10-11,27,79-80
+  s_4f3f8cbc966a2a::t_22885e1e4c780f 81-82
+tools/cli/src/teach.rs
+  s_4f3f8cbc966a2a::t_076fe66f111651 180,664-665
+  s_4f3f8cbc966a2a::t_6d7933def31c30 666
+tools/cli/tests/delivery/oracle.aivl
+  s_4f3f8cbc966a2a::t_42e6a328b656bc 1-90
+examples/payments/src/payment.aivl
+  s_4f3f8cbc966a2a::t_875303e4edaef6 4,9-11
+tools/cli/tests/delivery_postgres.rs
+  s_4f3f8cbc966a2a::t_b96a1a3df2a9aa 1-633
+tools/cli/src/outbound.rs
+  s_4f3f8cbc966a2a::t_f850d41685fc49 7
+  s_4f3f8cbc966a2a::t_42e6a328b656bc 126-128,145-146
+examples/payments/aiv.toml
+  s_4f3f8cbc966a2a::t_875303e4edaef6 9,11-13,23-27,29,33-34,36-47,51-53,55,57-59
+tools/cli/src/delivery.rs
+  s_4f3f8cbc966a2a::t_076fe66f111651 1-215
+packages/server/delivery.hrl
+  s_4f3f8cbc966a2a::t_076fe66f111651 176
+  s_4f3f8cbc966a2a::t_af90c1ddcf86c4 1-75,77-175,177-240
+  s_4f3f8cbc966a2a::t_38c1e7023b00b7 76
+examples/payments/src/adapter.aivl
+  s_4f3f8cbc966a2a::t_b96a1a3df2a9aa 20-24
+  s_4f3f8cbc966a2a::t_875303e4edaef6 1-19,25-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "286f72f72b226a932ac560474d9cbb459e9391a2",
+  "prompts": {},
+  "sessions": {
+    "s_4f3f8cbc966a2a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d8ba0ca-ad76-4a1d-9a31-b53c50ef1cc4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
