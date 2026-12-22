@@ -5759,8 +5759,7 @@ impl<'line_numbers> ErlangBinaryBuilder<'line_numbers> {
                 // If there's just a `\` and no character following it that must
                 // be a bug
                 Some(_) | None => {
-                    println!("{str}");
-                    unreachable!("invalid escape code sequence made it to codegen")
+                    unreachable!("invalid escape code sequence made it to codegen: {str:?}")
                 }
             };
             self.etf.usize(char_value);

@@ -1,5 +1,6 @@
 //! Local development with the same generated service and PostgreSQL policy
 //! used in deployment. Never inherit a deployment URL, identity file or key.
+use aiv_transition::show;
 use crate::{
     Diagnostic, database,
     devdb::{self, DevDb},
@@ -28,7 +29,7 @@ pub(crate) fn stopped() -> bool {
     STOP.load(Ordering::Relaxed)
 }
 
-fn fail(message: &str) -> Diagnostic {
+fn fail(message: &'static str) -> Diagnostic {
     Diagnostic::project("P425", message)
 }
 
@@ -168,7 +169,7 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
             Ok(address) => {
                 info["disposable"] = json!(true);
                 info["url"] = json!(format!("{address}{route}"));
-                writeln!(std::io::stdout().lock(), "{info}")?;
+                show::try_json(&info)?;
                 listening = true;
             }
             Err(mpsc::RecvTimeoutError::Timeout) if started.elapsed() < Duration::from_secs(30) => {
@@ -327,7 +328,7 @@ mod tests {
         ] {
             let config = project::config(root).unwrap();
             let clients = |config: &str| {
-                let app = project::check_config(config, &mut project::load(root).unwrap()).unwrap();
+                let app = project::check_config(config, &mut project::load(root).unwrap(), &Default::default()).unwrap();
                 Clients::for_service(app.gate.as_ref().unwrap(), app.web.as_ref().unwrap())
             };
             let strict = config

@@ -258,7 +258,7 @@ struct AccessSource {
 
 impl AccessSource {
     fn expand(self, edition: Option<u8>) -> Result<Access, Diagnostic> {
-        fn invalid(message: impl Into<String>) -> Diagnostic {
+        fn invalid(message: impl Into<crate::show::Message>) -> Diagnostic {
             Diagnostic::project("P427", message)
         }
         let groups = [
@@ -684,7 +684,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             {
                 return Diagnostic::project(
                     "N101",
-                    "Declare host, timeout_ms and max_bytes in [outbound.name]. Optional port, secret_env, test_loopback, body, fixed, keep and error. Name records and closed sets in [outbound.name.types]. In [outbound.name.calls.name] declare method, path, inputs and reply. Optional headers, accept, refuse and sequence, from 1 to 1000. Never paste a credential.",
+                    "Declare host, timeout_ms and max_bytes in [outbound.name]. Optional port, secret_env, test_loopback, body, fixed, keep, error and samples. Name records and closed sets in [outbound.name.types]. In [outbound.name.calls.name] declare method, path, inputs and reply. Optional headers, accept, refuse and sequence, from 1 to 1000. Never paste a credential.",
                 );
             }
             if let Some(dispatch) = table.as_ref().and_then(|t| t.get("dispatch"))
@@ -773,7 +773,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                     "Invalid aiv.toml{location}. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material."
                 ))
             } else {
-                Diagnostic::project("A000", format!("aiv.toml · {error}"))
+                Diagnostic::project("A000", crate::show::Message::framed("aiv.toml · ".into(), &error.to_string()))
             }
         })
         .map_err(|mut found: Diagnostic| {

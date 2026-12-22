@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 const MAX_OBJECTS: usize = 16;
 const MAX_DELIMITERS: usize = 64;
 
-fn error(module: &str, at: u32, message: &str) -> Diagnostic {
+fn error(module: &str, at: u32, message: &'static str) -> Diagnostic {
     crate::diagnostic("P004", module, at, message)
 }
 
@@ -29,7 +29,7 @@ struct Objects<'a> {
 }
 
 impl Objects<'_> {
-    fn error(&self, at: u32, message: &str) -> Diagnostic {
+    fn error(&self, at: u32, message: &'static str) -> Diagnostic {
         error(self.module, at, message)
     }
 

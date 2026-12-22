@@ -1,4 +1,6 @@
 //! Affine handles checked on the resolved Aiv syntax tree.
+use aiv_transition::show::{self, Name};
+use aiv_transition::shown;
 use crate::{Diagnostic, Effects, project};
 use aiv_core::ast::TypedModule;
 use std::{collections::BTreeMap, path::Path};
@@ -97,13 +99,10 @@ pub(crate) fn run(
         ));
     }
     if json {
-        println!(
-            "{}",
-            serde_json::json!({"ok":true,"entry":app.entry,"steps":steps})
-        );
+        show::json(&serde_json::json!({"ok":true,"entry":app.entry,"steps":steps}));
     } else {
         for step in steps {
-            println!("{}@{} {}", step.operation, step.offset, step.action);
+            show::say(shown![Name(&step.operation), "@", step.offset, " ", Name(&step.action)]);
         }
     }
     Ok(())

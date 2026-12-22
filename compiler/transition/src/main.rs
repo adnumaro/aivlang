@@ -3,7 +3,7 @@
 
 //! A standalone compiler for one manifest-bound transition.
 //! It has no access to the application runtime, FFI or a project's build scripts.
-use aiv_transition::{Diagnostic, manifest};
+use aiv_transition::{Diagnostic, manifest, show};
 use clap::{Args, Parser, Subcommand};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -110,9 +110,10 @@ fn execute(cmd: Action) -> Result<(), Diagnostic> {
     })?;
     let (module, name) = op.split_once('.').expect("validated transition");
     if matches!(cmd, Action::Teach(_)) {
-        print!("{}", schema.lesson(op));
-        println!(
+        show::page(&schema.lesson(op));
+        show::say(
             "Native only · signed 64-bit inputs and intermediate values. Reject overflow. Row order is balances, metadata, inputs. Output replaces inputs with status."
+                .into(),
         );
         return Ok(());
     }
@@ -131,10 +132,7 @@ fn execute(cmd: Action) -> Result<(), Diagnostic> {
     if let Action::Witness { limit, .. } = &cmd {
         let next = std::io::read_to_string(std::io::stdin().lock())
             .map_err(|e| Diagnostic::project("IO01", e.to_string()))?;
-        println!(
-            "{}",
-            schema.witness(module, name, &body, &next, *limit as usize)?
-        );
+        show::json(&serde_json::json!(schema.witness(module, name, &body, &next, *limit as usize)?));
         return Ok(());
     }
     let header = if matches!(cmd, Action::Cpp { compact: true, .. }) {
@@ -144,21 +142,19 @@ fn execute(cmd: Action) -> Result<(), Diagnostic> {
     };
     match &cmd {
         Action::Teach(_) | Action::Witness { .. } => unreachable!(),
-        Action::Check(_) => println!(
-            "{}",
-            serde_json::json!({"ok":true,"target":"checked-i64","operation":op})
-        ),
-        Action::Cpp { .. } => print!("{header}"),
+        Action::Check(_) => {
+            show::json(&serde_json::json!({"ok":true,"target":"checked-i64","operation":op}));
+        }
+        Action::Cpp { .. } => show::exact(&header),
         Action::Build { output, .. } => build(&header, output)?,
     }
     Ok(())
 }
 
 fn main() -> ExitCode {
-    if let Err(d) = execute(Cli::parse().cmd) {
-        eprintln!(
-            "{}",
-            serde_json::json!({"ok":false,"code":d.code,"message":d.message,"module":d.module,"byte":d.offset})
+    if let Err(d) = execute(show::arguments::<Cli>().0.cmd) {
+        show::json_error(
+            &serde_json::json!({"ok":false,"code":d.code,"message":d.message,"module":d.module,"byte":d.offset}),
         );
         return ExitCode::FAILURE;
     }

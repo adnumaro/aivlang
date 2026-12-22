@@ -101,9 +101,15 @@ mod native {
         let project = Path::new("../../bench/escapes/targets");
         let error = without_a_runner(project, &project.join("plain.json"));
         assert_eq!(error["code"], "N007", "{error}");
+        let said = error["message"].as_str().unwrap();
+        assert!(said.starts_with("No program ran. "), "{said}");
     }
 
-    /// A name that the check once took for itself, or that it takes now.
+    /// Guards the names that the check gives its own modules. The third one
+    /// fails on c6eecb1, which had a fixed name. The last one fails when the
+    /// check no longer looks for a free prefix. This test passes on c8bda64,
+    /// where two names of the project clashed with each other. For that see
+    /// modules_and_types_may_share_a_last_name.
     #[cfg(all(unix, not(all(target_os = "linux", target_arch = "aarch64"))))]
     #[test]
     fn a_project_module_may_have_any_name() {

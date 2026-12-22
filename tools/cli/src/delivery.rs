@@ -1,6 +1,7 @@
 //! Bind a queued call to its checked program. The program is pure. It builds
 //! the request from a committed record and reads the outcome that the host saw.
 //! The dispatcher runs both operations in a separate process without credentials.
+use aiv_transition::show::{Message};
 use crate::{Diagnostic, operation::InterfaceType as Ty, outbound, project::Checked};
 #[cfg(feature = "server")]
 use aiv_core::ast::TypedModule;
@@ -8,7 +9,7 @@ use aiv_core::type_::PRELUDE_MODULE_NAME;
 use aiv_transition::{Delivery, Destination, Exchange, Kind, Template, input_type};
 use std::collections::{BTreeMap, BTreeSet};
 
-fn invalid(message: impl Into<String>) -> Diagnostic {
+fn invalid(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("N201", message)
 }
 

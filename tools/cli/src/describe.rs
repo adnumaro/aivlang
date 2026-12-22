@@ -1,4 +1,6 @@
 //! Describe resolved calls without guessing product intent from source text.
+use aiv_transition::show::{self, Name, Shown};
+use aiv_transition::shown;
 use crate::{Diagnostic, effects::function_name, project::Checked};
 use aiv_core::{
     ast::{
@@ -173,7 +175,7 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
             line.push('!');
             line.push_str(&list(effects));
         }
-        println!("{line}");
+        show::say(Name(&line).into());
         return Ok(());
     }
     let direct = source_calls(app, fun);
@@ -189,34 +191,31 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
     }
     let declared = app.intent.get(key);
     if machine {
-        println!(
-            "{}",
-            json!({
+        show::json(&json!({
                 "ok":true, "operation":key, "declared":declared,
                 "inferred":{"params":params,"returns":result,"public":fun.publicity.is_public(),
                             "effects":effects,"calls":direct,"called_by":callers}
-            })
-        );
+            }));
     } else {
         let visibility = if fun.publicity.is_public() {
             "public"
         } else {
             "private"
         };
-        println!("{visibility} {key}({}) -> {result}", params.join(","));
+        show::say(shown![visibility, " ", Name(&format!("{key}({}) -> {result}", params.join(",")))]);
         if effects.is_empty() {
-            println!("Pure");
+            show::say("Pure".into());
         } else {
-            println!("May use {}", list(effects));
+            show::say(shown!["May use ", Name(&list(effects))]);
         }
         if !direct.is_empty() {
-            println!("Calls {}", list(&direct));
+            show::say(shown!["Calls ", Name(&list(&direct))]);
         }
         if !callers.is_empty() {
-            println!("Called by {}", list(&callers));
+            show::say(shown!["Called by ", Name(&list(&callers))]);
         }
         if let Some(intent) = declared {
-            println!("Declared {}", json!(intent));
+            show::say(shown!["Declared ", Shown::json(&json!(intent))]);
         }
     }
     Ok(())

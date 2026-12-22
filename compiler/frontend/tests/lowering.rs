@@ -129,6 +129,6 @@ fn syntax_diagnostics_precede_json_authorization() {
         assert_eq!(err.code, code);
         assert_eq!(err.module, "demo");
         assert_eq!(err.offset as usize, source.find(location).unwrap());
-        assert_eq!(err.message, message);
+        assert_eq!(&*err.message, message);
     }
 }

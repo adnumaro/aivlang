@@ -1,12 +1,14 @@
 #!/usr/bin/env escript
-%%! -noinput
 -mode(compile).
 
 %% Run the generated cases on OTP. Each case has an Erlang process of its own,
 %% with its own heap and its own output file, so none can reach another. The
 %% arguments are the directory of the modules and the cases to run. A case
 %% whose status file is missing did not end. The Kit runs it again alone.
+%% Standard input is the Kit's hold. When it closes the Kit is gone. Until then
+%% it brings empty lines.
 main([Modules | Wanted]) ->
+    spawn(fun() -> hold(io:get_line("")) end),
     logger:set_primary_config(level, none),
     code:del_path("."),
     {ok, All} = file:consult(filename:join(Modules, "cases")),
@@ -15,6 +17,9 @@ main([Modules | Wanted]) ->
     Needed = lists:usort(lists:append([Names || {_, _, Names} <- Cases])),
     each(fun(Name) -> load(filename:join(Modules, atom_to_list(Name))) end, Needed),
     each(fun run/1, Cases).
+
+hold(eof) -> halt(1);
+hold(_) -> hold(io:get_line("")).
 
 each(Do, Items) ->
     Queue = list_to_tuple(Items),
@@ -62,7 +67,12 @@ wait(Pid, Ref) ->
     receive
         {'DOWN', Ref, process, Pid, normal} -> "0";
         {'DOWN', Ref, process, Pid, killed} -> "limit of 512 MiB of memory";
-        {'DOWN', Ref, process, Pid, {Reason, Stack}} when is_list(Stack) -> stopped(Reason);
+        {'DOWN', Ref, process, Pid, {Reason, Stack}} when is_list(Stack) ->
+            %% A pure rule prints nothing, so a failed write is never its own.
+            case [Name || {aiv_rt, Name = println, _, _} <- Stack] of
+                [] -> stopped(Reason);
+                _ -> "failed write"
+            end;
         {'DOWN', Ref, process, Pid, Reason} -> stopped(Reason)
     after 100 ->
         case process_info(Pid, reductions) of

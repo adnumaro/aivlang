@@ -1,6 +1,10 @@
 //! Compile a typed ledger selector into a supervised local inbox consumer.
 //! The dispatcher is packaged separately from every application executable.
 use crate::{Diagnostic, database, delivery::selector, outbound, project::Checked};
+use aiv_transition::{
+    show::{self, Foreign, Message, Name, Shown},
+    shown,
+};
 mod followers;
 
 #[derive(clap::Args)]
@@ -40,9 +44,17 @@ pub(crate) struct Args {
     limit: u16,
 }
 
+impl Args {
+    /// Whether this pass sends. Every other mode looks at the queue, prepares
+    /// it or takes a ticket out of it.
+    pub(crate) fn delivers(&self) -> bool {
+        self.install.is_none() && !self.status && !self.stage_only && self.cancel.is_none()
+    }
+}
+
 pub(crate) fn run(app: &Checked, opts: &Args) -> Result<(), Diagnostic> {
     let report = execute(app, opts)?;
-    println!("{report}");
+    show::json(&report);
     Ok(())
 }
 
@@ -156,9 +168,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     // the outcome and votes on the conclusion. The host asks a separate process
     // for each of those and gives it no key, address or credential.
     let temporary = private_directory()?;
-    let external = app.dispatch.as_ref().filter(|_| {
-        opts.install.is_none() && !opts.status && !opts.stage_only && opts.cancel.is_none()
-    });
+    let external = app.dispatch.as_ref().filter(|_| opts.delivers());
     let mut file = temporary.path().join("dispatch.escript");
     fs::write(
         &file,
@@ -172,9 +182,6 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     )?;
     let mut inputs = vec![seal.key_env.as_str(), "AIV_DISPATCH_KEY"];
     if let Some(delivery) = external {
-        // Only this pass sends. Refuse it while a recorded reply disagrees with
-        // the declaration. Installation, status, staging and cancellation go on.
-        crate::samples::check(&opts.db.path, app)?;
         let secrets: Vec<_> = outbound::secrets(&app.outbound).into_iter().collect();
         outbound::present(&secrets)?;
         inputs.extend(secrets);
@@ -269,51 +276,60 @@ fn refusal(found: &str) -> Diagnostic {
 
 /// A new queue has new tickets, so it knows nothing of what is still open.
 fn forgotten(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
-    use std::fmt::Write;
     let open = found["open"].as_u64().unwrap_or(0);
-    let mut text = format!(
-        "The new queue would forget {open} open deliver{}. Nothing was installed or removed.",
-        if open == 1 { "y" } else { "ies" }
-    );
+    let deliveries = if open == 1 {
+        " delivery"
+    } else {
+        " deliveries"
+    };
+    let mut lines = vec![shown![
+        "The new queue would forget ",
+        open,
+        " open",
+        deliveries,
+        ". Nothing was installed or removed."
+    ]];
     let mut advice = std::collections::BTreeSet::new();
     let listed = found["deliveries"].as_array().into_iter().flatten();
-    let mut shown = 0;
     for delivery in listed {
-        shown += 1;
-        let state = delivery["state"].as_str().unwrap_or("open");
         let ticket = delivery["ticket"].as_str();
         let key = match delivery["key"].as_str() {
-            Some(key) => format!("{key:?}"),
+            Some(key) => Foreign(key).into(),
             // Its ticket was made with another dispatch key or record type.
-            None => "A record that this key cannot name".into(),
+            None => Shown::from("A record that this key cannot name"),
         };
-        write!(text, "\n  {key} is {state}").unwrap();
-        if let Some(ticket) = ticket {
-            write!(text, ", ticket {ticket}").unwrap();
-        }
-        advice.insert(match (state, ticket) {
-            ("waiting", _) => {
-                "waiting: run aivk dispatch with the project that installed the queue. If no queue has sent from this ledger, add --include-history. If one has and is gone, ask the provider and take the decision back."
-            }
-            ("removed", _) => {
-                "removed: the record asks for a call that this project does not have. Send or settle it with the project that installed the queue."
-            }
-            ("escalated", _) => {
-                "escalated: ask the provider and settle the record. Then close it with --cancel TICKET and the project that installed the queue."
-            }
-            (_, Some(_)) => {
-                "unknown or sending: run aivk dispatch with the project that installed the queue. A lookup or the deadline ends it."
-            }
-            (_, None) => {
-                "unknown without a ticket: the queue that sent it is gone. Ask the provider and settle the record. If the record has to stay as it is, add --include-history."
-            }
+        let (state, close) = match (delivery["state"].as_str(), ticket) {
+            (Some("waiting"), _) => (
+                "waiting",
+                "waiting: run aivk dispatch with the project that installed the queue. If no queue has sent from this ledger, add --include-history. If one has and is gone, ask the provider and take the decision back.",
+            ),
+            (Some("removed"), _) => (
+                "removed",
+                "removed: the record asks for a call that this project does not have. Send or settle it with the project that installed the queue.",
+            ),
+            (Some("escalated"), _) => (
+                "escalated",
+                "escalated: ask the provider and settle the record. Then close it with --cancel TICKET and the project that installed the queue.",
+            ),
+            (Some("sending"), _) => ("sending", UNKNOWN),
+            (_, Some(_)) => ("unknown", UNKNOWN),
+            (_, None) => (
+                "unknown",
+                "unknown without a ticket: the queue that sent it is gone. Ask the provider and settle the record. If the record has to stay as it is, add --include-history.",
+            ),
+        };
+        lines.push(match ticket {
+            Some(ticket) => shown![key, " is ", state, ", ticket ", Name(ticket)],
+            None => shown![key, " is ", state],
         });
+        advice.insert(close);
     }
+    let shown = lines.len() as u64 - 1;
     if open > shown {
-        write!(text, "\n  and {} more", open - shown).unwrap();
+        lines.push(shown!["and ", open - shown, " more"]);
     }
-    for line in advice {
-        write!(text, "\n{line}").unwrap();
-    }
-    Diagnostic::project("Q504", text)
+    lines.extend(advice.into_iter().map(Shown::from));
+    Diagnostic::project("Q504", Message::lines(&lines))
 }
+
+const UNKNOWN: &str = "unknown or sending: run aivk dispatch with the project that installed the queue. A lookup or the deadline ends it.";

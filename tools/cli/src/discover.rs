@@ -1,6 +1,7 @@
 //! Resolve small, read-only call inventories in the target operation's scope.
 mod typed;
 
+use aiv_transition::show::{self, Message, Name};
 use crate::{Diagnostic, context, describe, operation::InterfaceType as Ty, project::Checked};
 use aiv_core::{
     ast::{TypedFunction, TypedModule},
@@ -28,7 +29,7 @@ pub(crate) struct Query {
     all: bool,
 }
 
-fn invalid(message: impl Into<String>) -> Diagnostic {
+fn invalid(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("D003", message)
 }
 
@@ -294,15 +295,12 @@ pub(crate) fn show(
             .iter()
             .map(|(signature, key)| serde_json::json!({"operation":crate::effects::public_name(key,app.canonical),"signature":signature}))
             .collect();
-        println!(
-            "{}",
-            serde_json::json!({"ok":true,"operation":operation,"functions":functions})
-        );
+        show::json(&serde_json::json!({"ok":true,"operation":operation,"functions":functions}));
     } else if matches.is_empty() {
-        println!("none");
+        show::say("none".into());
     } else {
         for signature in matches.keys() {
-            println!("{signature}");
+            show::say(Name(signature).into());
         }
     }
     Ok(())

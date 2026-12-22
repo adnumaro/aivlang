@@ -18,6 +18,7 @@
 //! Two different values of one type never print alike. A String is written with
 //! its UTF-8 byte count, so its content is never read as structure. Everything
 //! else uses fixed words and delimiters that the type decides.
+use aiv_transition::show;
 use super::{Case, Rule, Suite, invalid, read, rule};
 use crate::{
     Diagnostic, arm64, backend, operation::InterfaceType as Ty, operation::Sources, project, web,
@@ -28,6 +29,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
     fs,
+    io::Write as _,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{
@@ -85,24 +87,43 @@ digit n:Int = case n
 
 "#;
 /// Start the wanted programs of a directory, four at once, each in a process of
-/// its own with 60 seconds of CPU. A program that never ends gets status 137.
-/// The shell only starts them and records how each one ended. A status file
-/// appears last, so a missing one means that the runner ended first.
+/// its own. One that uses its 60 seconds of CPU gets status 152, which nothing
+/// outside it can cause. The shell only starts them and records how each one
+/// ended. A status file appears last, so a missing one means that the runner
+/// ended first. Standard input is the Kit's hold on all of it. When it closes,
+/// because the Kit let go or died, the whole process group is killed. Docker
+/// can lose the close of a container that is just starting. So the Kit also
+/// sends a line every second, and ten seconds without one end it too.
 const INSIDE: &str = r#"export cases="$1" out="$2" work="$3"; shift 3
+exec 3<&0
+{ while timeout 10 sh -c "read -r line" <&3; do :; done; kill -KILL 0; } &
 : > "$out/started"
-printf '%s\n' "$@" | xargs -P 4 -I @ sh -c '
-ulimit -t 60
+{ printf '%s\n' "$@" | xargs -P 4 -I @ sh -c '
+exec 3<&-
+ulimit -S -t 60 && ulimit -H -t 65
 "$cases/@" > "$work/@" 2> "$out/@.err"
 status=$?
-cp "$work/@" "$out/@.out" && rm "$work/@" && echo "$status" > "$out/@.part" && mv "$out/@.part" "$out/@.status"'
+cp "$work/@" "$out/@.out" && echo "$status" > "$out/@.part" && mv "$out/@.part" "$out/@.status"
+rm -f "$work/@"'; } < /dev/null &
+wait $!
 "#;
 const OBSERVER: &str = include_str!("targets.escript");
 /// Programs that are built at once. The two runners above also take four.
 const WORKERS: usize = 4;
-/// Only for a runner that hangs, once and again for each four cases. Programs
-/// are bounded by their own CPU time or work, which the load of the machine
-/// does not change.
-const PATIENCE: Duration = Duration::from_secs(300);
+/// The bound of a whole run, building included. Each target has one half, so
+/// cases that never end on the first leave time for the others on the second.
+/// Each program has its own bound of CPU time or work, which the load of the
+/// machine does not change.
+const BOUND: Duration = Duration::from_secs(600);
+/// How long a runner may take to end after the Kit lets go of it.
+const GRACE: Duration = Duration::from_secs(10);
+/// Linux ARM64 runs the programs itself. Every other system asks Docker.
+const DIRECT: bool = cfg!(all(target_os = "linux", target_arch = "aarch64"));
+/// The label of every container. Its value is the directory of the run that
+/// made it.
+const LABEL: &str = "aiv.check-targets";
+/// A file in that directory, locked for as long as the Kit of the run lives.
+const ALIVE: &str = "alive";
 /// Items of one list that one generated function holds. The ARM64 frame ends
 /// near 500 and a case may have more.
 const ITEMS: usize = 64;
@@ -641,20 +662,39 @@ enum Outcome {
     Stopped(Value, String),
     /// Something else ended it. This says nothing about the rule.
     Unfinished(String),
+    /// What two runs printed when neither is the beginning of the other. A pure
+    /// rule has one answer, so the target is wrong.
+    Unstable(Vec<u8>, Vec<u8>),
+}
+
+fn shown(key: &str, bytes: &[u8]) -> Value {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => json!({key:text}),
+        Err(_) => {
+            let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+            json!({format!("{key}_hex"):hex})
+        }
+    }
+}
+
+/// The answer in the output of a program, or the part of it that is there.
+fn printed(out: &[u8]) -> Value {
+    let rest = out.strip_prefix(START);
+    let rest = rest.and_then(|out| out.strip_prefix(ANSWERED));
+    let rest = rest.unwrap_or(out);
+    match answer(rest) {
+        Some(answer) => shown("answer", &answer),
+        None => shown("cut", rest),
+    }
 }
 
 impl Outcome {
     fn report(&self) -> Value {
         match self {
-            Self::Answer(bytes) => match std::str::from_utf8(bytes) {
-                Ok(text) => json!({"answer":text}),
-                Err(_) => {
-                    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-                    json!({"answer_hex":hex})
-                }
-            },
+            Self::Answer(answer) => shown("answer", answer),
             Self::Stopped(status, said) => json!({"stopped":status,"stderr":said}),
             Self::Unfinished(reason) => json!({"unfinished":reason}),
+            Self::Unstable(first, second) => json!({"two_runs":[printed(first),printed(second)]}),
         }
     }
 }
@@ -694,7 +734,10 @@ enum End {
     Clean,
     /// In a way that only the program itself can cause.
     Own(Value),
-    Other(String),
+    /// At a limit that counts the program alone.
+    Limit(String),
+    /// By anything else, perhaps by what another case used up.
+    Outside(String),
 }
 
 /// Read the status file of a runner. None when it holds no whole status.
@@ -709,14 +752,16 @@ fn ended(target: Target, status: &str) -> Option<End> {
     if target == Target::Otp {
         return Some(match status.strip_prefix("error ") {
             Some(reason) => End::Own(json!(reason)),
-            None => End::Other(status.to_string()),
+            None if status.starts_with("limit ") => End::Limit(status.to_string()),
+            None => End::Outside(status.to_string()),
         });
     }
     Some(match status.parse::<i32>().ok()? {
-        // A halt or a fault of the ARM64 code. Halt 121 is a failed write.
+        // A halt or a fault of the ARM64 code. Halt 121 is a failed write, and
+        // the programs write to one area.
         own @ (118..=120 | 122 | 123 | 132 | 133 | 135 | 136 | 139) => End::Own(json!(own)),
-        137 => End::Other("exit 137, killed or out of its 60 seconds of CPU".into()),
-        other => End::Other(format!("exit {other}")),
+        152 => End::Limit("limit of 60 seconds of CPU".into()),
+        other => End::Outside(format!("exit {other}")),
     })
 }
 
@@ -726,7 +771,7 @@ fn outcome(out: &[u8], end: End, said: &str) -> Option<Outcome> {
     let how = match &end {
         End::Clean => "a clean exit".to_string(),
         End::Own(status) => format!("a stop with {status}"),
-        End::Other(reason) => reason.clone(),
+        End::Limit(reason) | End::Outside(reason) => reason.clone(),
     };
     let unfinished = |what: &str| {
         let reason = format!("{how} {what} {said}");
@@ -745,27 +790,38 @@ fn outcome(out: &[u8], end: End, said: &str) -> Option<Outcome> {
     })
 }
 
-/// Run a command to its end. Its exit status, without one after the limit, and
-/// the first line of its standard error.
-fn execute(mut command: Command, dir: &Path, limit: Duration) -> Result<(Option<i32>, String)> {
+/// Run a command until the deadline. Its exit status, without one after that,
+/// and the first line of its standard error. The Kit holds the standard input
+/// open and sends a line every second while it waits. Every runner ends itself
+/// when that closes, so it ends with the Kit too, even if a signal kills it.
+fn execute(mut command: Command, dir: &Path, deadline: Instant) -> Result<(Option<i32>, String)> {
     let err = dir.join("stderr");
     let mut child = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
+        .stdin(Stdio::piped())
+        .stdout(fs::File::create(dir.join("stdout"))?)
         .stderr(fs::File::create(&err)?)
         .spawn()
         .map_err(|e| Diagnostic::project("B001", format!("Could not start {command:?} · {e}")))?;
-    let start = Instant::now();
+    let mut hold = child.stdin.take();
+    let mut sent = Instant::now();
     let status = loop {
-        match child.try_wait()? {
-            Some(status) => break status.code(),
-            None if start.elapsed() < limit => thread::sleep(Duration::from_millis(10)),
-            None => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
+        if let Some(status) = child.try_wait()? {
+            break status.code().filter(|_| hold.is_some());
         }
+        if Instant::now() >= deadline {
+            hold = None;
+        }
+        if sent.elapsed() >= Duration::from_secs(1) {
+            sent = Instant::now();
+            // A runner that has ended reads nothing. The next turn sees that.
+            let _ = hold.as_mut().map(|hold| hold.write_all(b"\n"));
+        }
+        if Instant::now() >= deadline + GRACE {
+            let _ = child.kill();
+            let _ = child.wait();
+            break None;
+        }
+        thread::sleep(Duration::from_millis(10));
     };
     Ok((status, first_line(&err)))
 }
@@ -785,9 +841,22 @@ fn first_line(path: &Path) -> String {
 /// not be built or started.
 type Judged = Result<Outcome>;
 
-/// Start one runner for these programs and read what each one left behind. A
-/// case without a status is left out. An error means that nothing started.
-fn batch(target: Target, stage: &Path, wanted: &[usize]) -> Result<BTreeMap<usize, Judged>> {
+/// What one run of a case left behind.
+struct Run {
+    judged: Judged,
+    printed: Vec<u8>,
+    /// The case answered or ended by itself, or it ran alone.
+    last: bool,
+}
+
+/// Start one runner for these programs and read what each one left behind. An
+/// error means that the runner did not start, so no program did.
+fn batch(
+    target: Target,
+    stage: &Path,
+    deadline: Instant,
+    wanted: &[usize],
+) -> Result<BTreeMap<usize, Run>> {
     let temp = tempfile::tempdir_in(stage)?;
     let (out, work) = (temp.path().join("out"), temp.path().join("work"));
     fs::create_dir(&out)?;
@@ -800,120 +869,207 @@ fn batch(target: Target, stage: &Path, wanted: &[usize]) -> Result<BTreeMap<usiz
             command.arg(modules.join("targets.escript")).arg(modules);
             command
         }
-        Target::Arm64 => runner(&stage.join("cases"), &out, &work)?,
+        Target::Arm64 => runner(stage, &out, &work)?,
     };
     command.args(wanted.iter().map(usize::to_string));
-    let limit = PATIENCE * (1 + wanted.len().div_ceil(WORKERS) as u32);
-    let (status, said) = execute(command, temp.path(), limit)?;
+    let (status, said) = execute(command, temp.path(), deadline)?;
+    let code = match target {
+        Target::Otp => "B001",
+        Target::Arm64 => "N007",
+    };
     if !out.join("started").exists() {
-        let status = status.map_or("no exit".into(), |status| format!("exit {status}"));
-        return Err(match target {
-            Target::Otp => Diagnostic::project(
-                "B001",
-                format!("OTP did not start the programs · {status} · {said}"),
+        let status = status.map_or(
+            "still not started at the bound of the check".into(),
+            |status| format!("exit {status}"),
+        );
+        let what = match target {
+            Target::Otp => format!("OTP did not start · {status} · {said}"),
+            Target::Arm64 => format!(
+                "The runner for Linux ARM64 did not start · {status} · {said} · It needs Docker with {IMAGE} already cached, or Linux ARM64 itself."
             ),
-            Target::Arm64 => Diagnostic::project(
-                "N007",
-                format!(
-                    "No Linux ARM64 to run the programs on · {status} · {said} · Start Docker with {IMAGE} already cached, or run on Linux ARM64."
-                ),
-            ),
-        });
+        };
+        return Err(Diagnostic::project(code, what));
     }
     let mut found = BTreeMap::new();
     for i in wanted {
         let file = |kind: &str| out.join(format!("{i}.{kind}"));
         let status = fs::read_to_string(file("status")).unwrap_or_default();
-        let Some(end) = ended(target, &status) else {
-            continue;
-        };
         let (printed, said) = (
             fs::read(file("out")).unwrap_or_default(),
             first_line(&file("err")),
         );
-        let judged = outcome(&printed, end, &said).ok_or_else(|| {
-            let code = if target == Target::Otp {
-                "B001"
-            } else {
-                "N007"
-            };
-            let status = status.trim_end();
-            Diagnostic::project(
-                code,
-                format!("The program of this case did not start · {status} · {said}"),
-            )
-        });
-        found.insert(*i, judged);
+        let (judged, own) = match ended(target, &status) {
+            None => {
+                let why = "The runner ended before this case did.".into();
+                (Ok(Outcome::Unfinished(why)), false)
+            }
+            Some(end) => {
+                let own = matches!(end, End::Own(_) | End::Limit(_));
+                let judged = outcome(&printed, end, &said).ok_or_else(|| {
+                    let status = status.trim_end();
+                    let what = "The program of this case did not print its first line";
+                    Diagnostic::project(code, format!("{what} · {status} · {said}"))
+                });
+                (judged, own || wanted.len() == 1)
+            }
+        };
+        let run = Run {
+            last: own || matches!(judged, Ok(Outcome::Answer(_))),
+            judged,
+            printed,
+        };
+        found.insert(*i, run);
     }
     Ok(found)
 }
 
-/// Run all cases together. A runner can end before some of them did, whatever
-/// the reason. Each of those runs again alone, so none is lost to another.
+/// Run all cases together. Each one that something else may have ended runs
+/// again alone, so no case gets its row from what another did or used up. A
+/// start that failed says nothing about any case, so it gets a second try.
+/// Nothing starts after the deadline. Beside the rows this gives every case
+/// that ran twice, with the end of its first run.
 fn settle(
     wanted: &[usize],
-    mut batch: impl FnMut(&[usize]) -> Result<BTreeMap<usize, Judged>>,
-) -> BTreeMap<usize, Judged> {
-    let copy = |d: &Diagnostic| Diagnostic::project(&d.code, d.message.clone());
-    if wanted.is_empty() {
-        return BTreeMap::new();
-    }
-    let mut found = match batch(wanted) {
-        Ok(found) => found,
-        Err(d) => return wanted.iter().map(|i| (*i, Err(copy(&d)))).collect(),
+    deadline: Instant,
+    mut batch: impl FnMut(&[usize]) -> Result<BTreeMap<usize, Run>>,
+) -> (BTreeMap<usize, Judged>, BTreeMap<usize, String>) {
+    let late = || Instant::now() >= deadline;
+    let mut start = |wanted: &[usize]| match batch(wanted) {
+        Err(_) if !late() => batch(wanted),
+        done => done,
     };
-    for i in wanted {
-        if found.contains_key(i) {
+    let (mut found, mut twice) = (BTreeMap::new(), BTreeMap::new());
+    if wanted.is_empty() {
+        return (found, twice);
+    }
+    let runs = match start(wanted) {
+        Ok(runs) => runs,
+        Err(d) => {
+            let none = || Diagnostic::project(&d.code, format!("No program ran. {}", d.message));
+            found.extend(wanted.iter().map(|i| (*i, Err(none()))));
+            return (found, twice);
+        }
+    };
+    for (i, run) in runs {
+        if run.last {
+            found.insert(i, run.judged);
             continue;
         }
-        let alone = if wanted.len() == 1 {
-            Ok(BTreeMap::new())
+        let first = match &run.judged {
+            Ok(Outcome::Unfinished(why)) => why.clone(),
+            Ok(other) => other.report().to_string(),
+            Err(d) => d.message.to_string(),
+        };
+        let unfinished = |why: String| Ok(Outcome::Unfinished(format!("{first} · {why}")));
+        let judged = if late() {
+            unfinished(format!(
+                "It did not run again alone, because the check has {} seconds for this target.",
+                BOUND.as_secs() / 2
+            ))
         } else {
-            batch(&[*i])
+            match start(&[i]) {
+                Err(d) => unfinished(format!("It could not run again alone. {}", d.message)),
+                Ok(mut second) => {
+                    let second = second.remove(&i).unwrap();
+                    twice.insert(i, first);
+                    let (a, b) = (run.printed, second.printed);
+                    match a.starts_with(&b) || b.starts_with(&a) {
+                        true => second.judged,
+                        false => Ok(Outcome::Unstable(a, b)),
+                    }
+                }
+            }
         };
-        let judged = match alone {
-            Ok(mut one) => one.remove(i).unwrap_or_else(|| {
-                Ok(Outcome::Unfinished(
-                    "The runner ended before this case did, although it ran alone.".into(),
-                ))
-            }),
-            Err(d) => Err(d),
-        };
-        found.insert(*i, judged);
+        found.insert(i, judged);
     }
-    found
+    (found, twice)
 }
 
 /// The programs run directly on Linux ARM64. Elsewhere one container runs them,
 /// with the flags of bench/arm64/portable.sh. It writes to memory first, since
 /// a shared directory is slow for many short lines.
-fn runner(cases: &Path, out: &Path, work: &Path) -> Result<Command> {
-    if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
-        let mut command = Command::new("sh");
+fn runner(stage: &Path, out: &Path, work: &Path) -> Result<Command> {
+    let cases = &stage.join("cases");
+    let mut command;
+    if DIRECT {
+        command = Command::new("sh");
         command.args(["-c", INSIDE, "sh"]).args([cases, out, work]);
-        return Ok(command);
+    } else {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(out, fs::Permissions::from_mode(0o777))?;
+        }
+        command = Command::new("docker");
+        command.args(["run", "--rm", "-i", "--pull=never"]);
+        command.args(["--label", &format!("{LABEL}={}", stage.display())]);
+        command.args(["--platform", "linux/arm64"]);
+        command.args(["--network", "none", "--read-only", "--user", "10002:10002"]);
+        command.args(["--cap-drop", "ALL", "--security-opt", "no-new-privileges"]);
+        command.args(["--tmpfs", "/work:mode=1777", "--mount"]);
+        command.arg(format!(
+            "type=bind,src={},dst=/cases,readonly",
+            cases.display()
+        ));
+        command.args([
+            "--mount",
+            &format!("type=bind,src={},dst=/out", out.display()),
+        ]);
+        command.args(["--entrypoint", "/bin/sh", IMAGE, "-c", INSIDE, "sh"]);
+        command.args(["/cases", "/out", "/work"]);
     }
+    // A terminal sends Ctrl-C to the whole group of the Kit. The shell kills
+    // its own group. Docker's client must not die between creating a container
+    // and starting it, so it learns that the Kit is gone from its input alone.
     #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(out, fs::Permissions::from_mode(0o777))?;
-    }
-    let mut command = Command::new("docker");
-    command.args(["run", "--rm", "--pull=never", "--platform", "linux/arm64"]);
-    command.args(["--network", "none", "--read-only", "--user", "10002:10002"]);
-    command.args(["--cap-drop", "ALL", "--security-opt", "no-new-privileges"]);
-    command.args(["--tmpfs", "/work:mode=1777", "--mount"]);
-    command.arg(format!(
-        "type=bind,src={},dst=/cases,readonly",
-        cases.display()
-    ));
-    command.args([
-        "--mount",
-        &format!("type=bind,src={},dst=/out", out.display()),
-    ]);
-    command.args(["--entrypoint", "/bin/sh", IMAGE, "-c", INSIDE, "sh"]);
-    command.args(["/cases", "/out", "/work"]);
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
     Ok(command)
+}
+
+/// Whether the Kit of another run is gone. It locks a file in the directory of
+/// its run until it ends. A directory that this user may not read is no proof.
+fn gone(run: &Path) -> bool {
+    match fs::File::open(run.join(ALIVE)) {
+        Ok(file) => file.try_lock().is_ok(),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
+/// Remove the containers that this run or a dead one left. Docker creates a
+/// container before it starts it and `--rm` waits for its end, so a client that
+/// is killed in between leaves one that never starts. One of another run that
+/// is running is never touched. It ends when its own input closes.
+fn sweep(stage: &Path) {
+    if DIRECT {
+        return;
+    }
+    let ask = |args: &[&str]| {
+        let mut command = Command::new("docker");
+        command.args(args);
+        // The grace period is all that Docker has to reply.
+        let _ = execute(command, stage, Instant::now());
+        fs::read_to_string(stage.join("stdout")).unwrap_or_default()
+    };
+    let (filter, format) = (
+        format!("label={LABEL}"),
+        format!("{{{{.ID}}}} {{{{.Label \"{LABEL}\"}}}}"),
+    );
+    let listed = ask(&["ps", "-a", "--filter", &filter, "--format", &format]);
+    let (mut own, mut dead) = (vec!["rm", "-f"], vec!["rm"]);
+    for (id, run) in listed.lines().filter_map(|row| row.split_once(' ')) {
+        let run = Path::new(run);
+        if run == stage {
+            own.push(id);
+        } else if gone(run) {
+            dead.push(id);
+        }
+    }
+    if own.len() > 2 {
+        ask(&own);
+    }
+    if dead.len() > 1 {
+        ask(&dead);
+    }
 }
 
 /// The modules of one case as Erlang loads them.
@@ -924,7 +1080,7 @@ struct Built {
 
 /// Check one case as a project of its own and build it for both targets.
 fn build(program: &Program, stage: &Path, i: usize) -> Result<Built> {
-    let app = project::check_config(&program.manifest, &mut program.modules.clone())?;
+    let app = project::check_config(&program.manifest, &mut program.modules.clone(), &Default::default())?;
     let temp = tempfile::tempdir_in(stage)?;
     fs::rename(
         arm64::build(temp.path(), &app)?,
@@ -961,6 +1117,11 @@ fn each<T: Sync, R: Send>(jobs: &[T], run: impl Fn(usize, &T) -> R + Sync) -> Ve
     done.into_inner().unwrap().into_values().collect()
 }
 
+/// What OTP and then ARM64 did with one case, or why it never ran.
+type Pair = Result<(Outcome, Outcome)>;
+/// A case that ran twice, on which target and how its first run ended.
+type Twice = (usize, &'static str, String);
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Verdict {
     Agree,
@@ -969,9 +1130,11 @@ enum Verdict {
 }
 
 /// Targets agree when both gave the same answer. A stop is no answer, so two
-/// stops differ. A case that the check could not finish has no verdict.
-fn verdict(judged: &Result<(Outcome, Outcome)>) -> Verdict {
+/// stops differ. A target that gave two answers differs from any other. A case
+/// that the check could not finish has no verdict.
+fn verdict(judged: &Pair) -> Verdict {
     match judged {
+        Ok((Outcome::Unstable(..), _) | (_, Outcome::Unstable(..))) => Verdict::Differ,
         Err(_) | Ok((Outcome::Unfinished(_), _) | (_, Outcome::Unfinished(_))) => {
             Verdict::Unfinished
         }
@@ -980,11 +1143,14 @@ fn verdict(judged: &Result<(Outcome, Outcome)>) -> Verdict {
     }
 }
 
-/// Both targets for every program. ARM64 goes first, so a case that it refuses
-/// costs no run on OTP.
-fn judge(programs: Vec<Result<Program>>) -> Result<Vec<Result<(Outcome, Outcome)>>> {
+/// Both targets for every program, and the cases that ran twice. ARM64 goes
+/// first, so a case that it refuses costs no run on OTP.
+fn judge(programs: Vec<Result<Program>>) -> Result<(Vec<Pair>, Vec<Twice>)> {
+    let start = Instant::now();
     let temp = tempfile::tempdir()?;
     let stage = temp.path();
+    let alive = fs::File::create(stage.join(ALIVE))?;
+    alive.lock()?;
     let modules = stage.join("modules");
     fs::create_dir(stage.join("cases"))?;
     fs::create_dir(&modules)?;
@@ -1011,25 +1177,45 @@ fn judge(programs: Vec<Result<Program>>) -> Result<Vec<Result<(Outcome, Outcome)
     let ready: Vec<usize> = (0..built.len())
         .filter(|i| matches!(built[*i], Ok(Some(_))))
         .collect();
-    let mut arm64 = settle(&ready, |wanted| batch(Target::Arm64, stage, wanted));
+    let deadline = start + BOUND / 2;
+    let (mut arm64, twice) = settle(&ready, deadline, |wanted| {
+        batch(Target::Arm64, stage, deadline, wanted)
+    });
+    let mut again: Vec<_> = twice
+        .into_iter()
+        .map(|(i, why)| (i, "arm64", why))
+        .collect();
+    if !ready.is_empty() {
+        sweep(stage);
+    }
     let ran: Vec<usize> = ready.into_iter().filter(|i| arm64[i].is_ok()).collect();
-    let mut otp = settle(&ran, |wanted| batch(Target::Otp, stage, wanted));
+    let deadline = start + BOUND;
+    let (mut otp, twice) = settle(&ran, deadline, |wanted| {
+        batch(Target::Otp, stage, deadline, wanted)
+    });
+    again.extend(twice.into_iter().map(|(i, why)| (i, "otp", why)));
     let rows = programs.into_iter().zip(built).enumerate();
-    Ok(rows
-        .map(|(i, (program, built))| {
-            program?;
-            built?;
-            let arm64 = arm64.remove(&i).unwrap()?;
-            Ok((otp.remove(&i).unwrap()?, arm64))
-        })
-        .collect())
+    let judged = rows.map(|(i, (program, built))| {
+        program?;
+        built?;
+        let arm64 = arm64.remove(&i).unwrap()?;
+        let otp = match otp.remove(&i).unwrap() {
+            // Two answers of one target need no other to be a finding.
+            Err(d) if matches!(arm64, Outcome::Unstable(..)) => Outcome::Unfinished(d.message.to_string()),
+            otp => otp?,
+        };
+        Ok((otp, arm64))
+    });
+    Ok((judged.collect(), again))
 }
 
 pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
     *sources = project::load(&args.path)?;
     let original = project::config(&args.path)?;
-    let app = project::check_config(&original, &mut sources.clone())?;
-    let table: Value = toml::from_str(&original).map_err(|e| invalid(e.to_string()))?;
+    let beside = project::Beside::read(&args.path)?;
+    let app = project::check_config(&original, &mut sources.clone(), &beside)?;
+    let table: Value = toml::from_str(&original)
+        .map_err(|e| invalid(show::Message::framed("".into(), &e.to_string())))?;
     let (suites, digest) = read(&args.cases)?;
     let mut names: Vec<(&Suite, &Case)> = Vec::new();
     let mut programs = Vec::new();
@@ -1040,7 +1226,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
             names.push((suite, case));
         }
     }
-    let mut judged = judge(programs)?;
+    let (mut judged, again) = judge(programs)?;
     let results: Vec<Value> = names
         .iter()
         .zip(&judged)
@@ -1072,11 +1258,18 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
         ran.filter(|outcome| matches!(outcome, Outcome::Stopped(..)))
             .count()
     };
+    let ran_twice: Vec<Value> = again
+        .into_iter()
+        .map(|(i, target, first)| {
+            let (suite, case) = names[i];
+            json!({"operation":suite.operation,"case":case.name,"target":target,"first_run":first})
+        })
+        .collect();
     let report = json!({"ok":differences.is_empty() && unfinished.is_empty(),
         "targets":["otp","aarch64-linux"],
         "cases":names.len(),"cases_sha256":digest,
         "stopped":{"otp":stopped(|pair| &pair.0),"arm64":stopped(|pair| &pair.1)},
-        "results":results,"differences":differences,"unfinished":unfinished,
+        "results":results,"differences":differences,"unfinished":unfinished,"ran_twice":ran_twice,
         "limit":"Agreement covers these cases only."});
     let count = names.len();
     let (code, said, found) = if let Some(first) = differences.first() {
@@ -1087,7 +1280,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
         (
             "N006",
             format!(
-                "OTP and Linux ARM64 do not give the same answer on {} of {count} cases.{others}",
+                "OTP and Linux ARM64 do not give one and the same answer on {} of {count} cases.{others}",
                 differences.len()
             ),
             first,
@@ -1095,7 +1288,8 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
     } else if let Some(first) = unfinished.first() {
         // When every case fails alike, the first diagnostic keeps its code and
         // the place that it points at. The rows still name each case.
-        let same = |other: &Result<(Outcome, Outcome)>| matches!((&judged[0], other), (Err(a), Err(b)) if a.code == b.code);
+        let same =
+            |other: &Pair| matches!((&judged[0], other), (Err(a), Err(b)) if a.code == b.code);
         if judged.iter().all(same) {
             let mut error = judged.swap_remove(0).unwrap_err();
             error.details = Some(Box::new(report));
@@ -1110,7 +1304,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
             first,
         )
     } else {
-        println!("{report}");
+        show::json(&report);
         return Ok(());
     };
     let mut place = found.clone();
@@ -1154,7 +1348,7 @@ mod tests {
         let found = ran(Target::Otp, before, "error badarith");
         assert_eq!(found, stopped(json!("badarith")));
         // A kill, a limit, a runner's own status, or an end without an answer.
-        for status in ["137", "125", "255", "121", "0"] {
+        for status in ["152", "137", "125", "255", "121", "0"] {
             let found = ran(Target::Arm64, before, status);
             assert!(matches!(found, Outcome::Unfinished(_)), "{found:?}");
         }
@@ -1208,30 +1402,223 @@ mod tests {
         assert_eq!(of(cut(), stop()), Verdict::Unfinished);
         assert_eq!(of(cut(), cut()), Verdict::Unfinished);
         assert_eq!(verdict(&Err(invalid("x"))), Verdict::Unfinished);
+        // Two answers of one target are a finding, whatever the other one did.
+        let two = || Outcome::Unstable("y".into(), "x".into());
+        for other in [text("x"), stop(), cut(), two()] {
+            assert_eq!(of(other, two()), Verdict::Differ);
+        }
+        assert_eq!(of(two(), text("x")), Verdict::Differ);
+    }
+
+    fn soon() -> Instant {
+        Instant::now() + Duration::from_secs(60)
+    }
+
+    fn answers(answer: &str) -> Run {
+        Run {
+            judged: Ok(text(answer)),
+            printed: format!("aiv_targets\nanswered\n.{answer}\nend\n").into(),
+            last: true,
+        }
+    }
+
+    /// Something ended it from outside after it had printed this.
+    fn killed(printed: &str) -> Run {
+        Run {
+            judged: Ok(Outcome::Unfinished("exit 137".into())),
+            printed: printed.into(),
+            last: false,
+        }
     }
 
     #[test]
     fn a_runner_that_ends_early_loses_no_other_case() {
         // Case 2 ends every runner that it is in. Only 0 had finished by then.
         let mut runs = Vec::new();
-        let found = settle(&[0, 1, 2, 3], |wanted| {
+        let (found, twice) = settle(&[0, 1, 2, 3], soon(), |wanted| {
             runs.push(wanted.to_vec());
-            let done = |i: &&usize| wanted.len() == 1 && **i != 2 || **i == 0;
-            let done = wanted.iter().filter(done);
-            Ok(done.map(|i| (*i, Ok(text(&i.to_string())))).collect())
+            let run = |i: &usize| match wanted.len() == 1 && *i != 2 || *i == 0 {
+                true => (*i, answers(&i.to_string())),
+                false => (*i, killed("")),
+            };
+            Ok(wanted.iter().map(run).collect())
         });
         assert_eq!(runs, [vec![0, 1, 2, 3], vec![1], vec![2], vec![3]]);
         for i in [0, 1, 3] {
             assert_eq!(*found[&i].as_ref().unwrap(), text(&i.to_string()));
         }
         assert!(matches!(found[&2], Ok(Outcome::Unfinished(_))));
-        // A runner that never starts gives every case that reason, once.
-        let found = settle(&[0, 1], |_| Err(Diagnostic::project("N007", "none")));
-        assert!(
-            found
-                .values()
-                .all(|judged| judged.as_ref().unwrap_err().code == "N007")
-        );
+        let first = "exit 137".to_string();
+        assert_eq!(twice, [1, 2, 3].map(|i| (i, first.clone())).into());
+    }
+
+    #[test]
+    fn two_runs_that_contradict_each_other_are_no_answer() {
+        let twice = |first: &str, second: Run| {
+            let mut runs = [killed(first), second].into_iter();
+            let (mut found, twice) =
+                settle(&[0], soon(), |_| Ok([(0, runs.next().unwrap())].into()));
+            assert_eq!(twice.len(), 1);
+            found.remove(&0).unwrap().unwrap()
+        };
+        let before = "aiv_targets\nanswered\n";
+        // The same answer, the beginning of it, and nothing.
+        for first in [".12\nend\n", ".12\nen", ".1", ""] {
+            assert_eq!(
+                twice(&format!("{before}{first}"), answers("12")),
+                text("12")
+            );
+        }
+        // A shorter number is another number. A part can be wrong already.
+        for (first, shown) in [
+            (".1\nend\n", json!({"answer":"1"})),
+            (".7", json!({"cut":".7"})),
+        ] {
+            let found = twice(&format!("{before}{first}"), answers("12"));
+            let runs = json!({"two_runs":[shown, {"answer":"12"}]});
+            assert_eq!(found.report(), runs);
+            assert_eq!(verdict(&Ok((text("12"), found))), Verdict::Differ);
+        }
+        let end = Outcome::Unfinished("exit 137".into());
+        assert_eq!(twice(before, killed("aiv_targets\n")), end);
+    }
+
+    #[test]
+    fn a_refused_second_run_does_not_deny_the_first() {
+        let (found, twice) = settle(&[0, 1], soon(), |wanted| match wanted.len() {
+            1 => Err(Diagnostic::project("N007", "refused")),
+            _ => Ok([(0, answers("x")), (1, killed(""))].into()),
+        });
+        assert_eq!(*found[&0].as_ref().unwrap(), text("x"));
+        let why = "exit 137 · It could not run again alone. refused".to_string();
+        assert_eq!(*found[&1].as_ref().unwrap(), Outcome::Unfinished(why));
+        assert!(twice.is_empty());
+    }
+
+    #[test]
+    fn a_failed_start_gets_a_second_try_and_no_third() {
+        let none = || Err(Diagnostic::project("N007", "none"));
+        for (fails, answered) in [(1, true), (2, false)] {
+            let mut starts = 0;
+            let (found, _) = settle(&[0, 1], soon(), |wanted| {
+                starts += 1;
+                if starts <= fails {
+                    return none();
+                }
+                Ok(wanted.iter().map(|i| (*i, answers("x"))).collect())
+            });
+            assert_eq!(starts, 2);
+            for judged in found.values() {
+                match judged {
+                    Ok(answer) => assert!(answered && *answer == text("x")),
+                    Err(d) => assert!(!answered && &*d.message == "No program ran. none"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_starts_after_the_bound() {
+        let mut starts = 0;
+        let (found, _) = settle(&[0, 1, 2], Instant::now(), |_| {
+            starts += 1;
+            Ok([(0, answers("x")), (1, killed("")), (2, killed(""))].into())
+        });
+        assert_eq!(starts, 1);
+        assert_eq!(*found[&0].as_ref().unwrap(), text("x"));
+        for i in [1, 2] {
+            assert!(
+                matches!(&found[&i], Ok(Outcome::Unfinished(why)) if why.contains("300 seconds"))
+            );
+        }
+    }
+
+    /// Fail instead of waiting for ever. A runner that is left behind ends
+    /// with the tests, since that closes its input.
+    fn within<T: Send + 'static>(limit: Duration, run: impl FnOnce() -> T + Send + 'static) -> T {
+        let (done, wait) = std::sync::mpsc::channel();
+        thread::spawn(move || done.send(run()));
+        wait.recv_timeout(limit)
+            .expect("It goes on after its limit")
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_runner_ends_when_the_kit_lets_go() {
+        // It waits for its standard input to close, as every runner does.
+        let ended = within(GRACE, || {
+            let dir = tempfile::tempdir().unwrap();
+            let mut command = Command::new("sh");
+            command.args(["-c", "cat > /dev/null; echo released >&2"]);
+            let deadline = Instant::now() + Duration::from_millis(200);
+            execute(command, dir.path(), deadline).unwrap()
+        });
+        assert_eq!(ended, (None, "released".to_string()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_runner_hears_from_the_kit_while_it_works() {
+        let ended = within(GRACE, || {
+            let dir = tempfile::tempdir().unwrap();
+            let mut command = Command::new("sh");
+            command.args(["-c", "read -r a && read -r b && echo heard >&2"]);
+            execute(command, dir.path(), soon()).unwrap()
+        });
+        assert_eq!(ended, (Some(0), "heard".to_string()));
+    }
+
+    /// Run one Erlang function as if it were the program of a case.
+    fn erlang(main: &str, time: Duration) -> Result<BTreeMap<usize, Run>> {
+        let stage = tempfile::tempdir().unwrap();
+        let modules = stage.path().join("modules");
+        fs::create_dir(&modules).unwrap();
+        let write = |file: &str, text: &str| fs::write(modules.join(file), text).unwrap();
+        write("targets.escript", OBSERVER);
+        write("cases", "{0,'planted',['aiv_rt','planted']}.");
+        write("aiv_rt.erl", aiv_runtime::RUNTIME);
+        let head = "-module(planted).\n-export([main/0]).\nmain() ->";
+        write("planted.erl", &format!("{head} {main}.\n"));
+        batch(Target::Otp, stage.path(), Instant::now() + time, &[0])
+    }
+
+    /// It does no work, so no limit of its own ends it. Without the hold it
+    /// would sleep until the Kit kills it, and for ever if the Kit is gone.
+    #[test]
+    fn otp_ends_when_the_kit_lets_go() {
+        let time = Duration::from_secs(3);
+        let start = Instant::now();
+        let _ = within(time + 2 * GRACE, move || {
+            erlang("timer:sleep(infinity)", time).map(|_| ())
+        });
+        assert!(start.elapsed() < time + GRACE);
+    }
+
+    #[test]
+    fn a_failed_write_on_otp_is_not_a_stop_of_the_rule() {
+        let main = "aiv_rt:println(<<\"aiv_targets\">>), file:close(group_leader()), aiv_rt:println(<<\"answered\">>)";
+        let mut found = erlang(main, 6 * GRACE).unwrap();
+        let why = "failed write before the rule answered.".to_string();
+        let judged = found.remove(&0).unwrap().judged.unwrap();
+        assert_eq!(judged, Outcome::Unfinished(why));
+    }
+
+    #[test]
+    fn a_run_is_gone_when_nothing_holds_its_lock() {
+        let run = tempfile::tempdir().unwrap();
+        let alive = fs::File::create(run.path().join(ALIVE)).unwrap();
+        alive.lock().unwrap();
+        assert!(!gone(run.path()));
+        drop(alive);
+        // A process that another test starts just now may hold a copy for a moment.
+        let free = || {
+            gone(run.path()) || {
+                thread::sleep(Duration::from_millis(50));
+                false
+            }
+        };
+        assert!((0..100).any(|_| free()));
+        assert!(gone(&run.path().join("removed")));
     }
 
     #[test]

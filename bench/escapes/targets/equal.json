@@ -1,0 +1,14 @@
+[{"operation": "project.create", "cases": [
+  {"name": "equal 1", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null},
+  {"name": "equal 2", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null},
+  {"name": "equal 3", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null},
+  {"name": "equal 4", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null},
+  {"name": "equal 5", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null},
+  {"name": "equal 6", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null},
+  {"name": "equal 7", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null},
+  {"name": "equal 8", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null},
+  {"name": "equal 9", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null},
+  {"name": "equal 10", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null},
+  {"name": "equal 11", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null},
+  {"name": "equal 12", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 40000}}, "expect": null}
+]}]

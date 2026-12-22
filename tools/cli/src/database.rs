@@ -1,5 +1,6 @@
 //! The compiler fixes the storage policy. Neither a request nor an Aiv function
 //! can select an SQL role, a key reference, or a more permissive cipher.
+use aiv_transition::show::{Message};
 use crate::{
     Diagnostic,
     project::{Checked, Entry},
@@ -49,7 +50,7 @@ pub(crate) fn storage_report(app: &Checked) -> Option<Value> {
     })
 }
 
-fn invalid(message: impl Into<String>) -> Diagnostic {
+fn invalid(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("P401", message)
 }
 

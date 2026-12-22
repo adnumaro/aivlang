@@ -1,0 +1,5 @@
+# Synthetic. The text ends with U+3164, which no terminal shows.
+[find.shipped]
+expect = "Answered"
+status = 200
+body = '{"id":"ord-1001\u3164","status":"shipped","units":2}'
