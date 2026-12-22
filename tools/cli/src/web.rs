@@ -38,7 +38,11 @@ fn invalid(reason: impl Into<String>) -> Diagnostic {
     Diagnostic::project("H001", reason)
 }
 
-fn exported<'a>(app: &'a Checked, module: &str, name: &str) -> Option<&'a TypedFunction> {
+pub(crate) fn exported<'a>(
+    app: &'a Checked,
+    module: &str,
+    name: &str,
+) -> Option<&'a TypedFunction> {
     app.modules
         .get(module)?
         .definitions
@@ -48,7 +52,7 @@ fn exported<'a>(app: &'a Checked, module: &str, name: &str) -> Option<&'a TypedF
 }
 
 // Only called on records already accepted by the wire shape checker.
-fn fields(app: &Checked, record: &Ty) -> BTreeMap<String, Ty> {
+pub(crate) fn fields(app: &Checked, record: &Ty) -> BTreeMap<String, Ty> {
     let Ty::Named(_, module, name, _) = record else {
         unreachable!()
     };
@@ -68,6 +72,79 @@ fn fields(app: &Checked, record: &Ty) -> BTreeMap<String, Ty> {
             )
         })
         .collect()
+}
+
+/// Every stored value with the lowest role that reads it and its type. Named
+/// queries only receive member fields, so these rows already bound them.
+pub(crate) fn readers(app: &Checked) -> BTreeMap<String, (String, String)> {
+    type Rows = BTreeMap<String, (String, String)>;
+    // The variants of an enum are part of what it stores.
+    fn spelled(app: &Checked, ty: &Ty) -> String {
+        let Ty::Named(_, module, name, args) = ty else {
+            unreachable!()
+        };
+        let Some(checked) = app.modules.get(module) else {
+            let args: Vec<_> = args.iter().map(|item| spelled(app, item)).collect();
+            return if args.is_empty() {
+                name.clone()
+            } else {
+                format!("{name}({})", args.join(", "))
+            };
+        };
+        let types = &checked.definitions.custom_types;
+        let def = types.iter().find(|t| t.name == name.as_str()).unwrap();
+        let variants: Vec<_> = def.constructors.iter().map(|c| c.name.as_str()).collect();
+        format!("{module}.{name} {{ {} }}", variants.join(" "))
+    }
+    fn add(app: &Checked, path: String, ty: &Ty, role: &str, rows: &mut Rows) {
+        let Ty::Named(_, module, _, args) = ty else {
+            unreachable!()
+        };
+        if module == aiv_core::type_::PRELUDE_MODULE_NAME {
+            for item in args {
+                add(app, path.clone(), item, role, rows);
+            }
+        } else {
+            for (field, ty) in fields(app, ty) {
+                add(app, format!("{path}.{field}"), &ty, role, rows);
+            }
+        }
+        rows.insert(path, (role.to_string(), spelled(app, ty)));
+    }
+    let mut rows = BTreeMap::new();
+    let Some(gate) = &app.gate else {
+        return rows;
+    };
+    let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
+    let entry = exported(app, &app.entry, "main").unwrap();
+    let state = ty(&entry.arguments[usize::from(!gate.unary)].type_);
+    let roles = &gate.report()["read"];
+    for (field, ty) in fields(app, &state) {
+        let role = roles[&field].as_str().unwrap();
+        add(app, field, &ty, role, &mut rows);
+    }
+    for (family, report) in record_families(app) {
+        let create = report["operations"]["create"]["operation"]
+            .as_str()
+            .unwrap();
+        let (module, name) = create.split_once('.').unwrap();
+        let output = ty(&exported(app, module, name).unwrap().return_type);
+        let [item, _] = related::builtin(&output, "Result").unwrap() else {
+            unreachable!()
+        };
+        let role = report["read"].as_str().unwrap();
+        for (field, ty) in fields(app, item) {
+            add(app, format!("{family}[].{field}"), &ty, role, &mut rows);
+        }
+    }
+    rows
+}
+
+pub(crate) fn record_families(app: &Checked) -> impl Iterator<Item = (&String, &Value)> {
+    app.web
+        .iter()
+        .filter_map(|web| web.report["records"].as_object())
+        .flatten()
 }
 
 fn segment(s: &str) -> bool {

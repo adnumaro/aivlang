@@ -92,6 +92,71 @@ The condition concerns the original creator of every affected record. Both the s
 
 The [typed analysis](../../tools/cli/src/web/records/authority.rs) recognizes a direct comparison of the first parameter's actor and author within a conjunction guarding the only successful branch. Reversing the operands preserves the requirement. An alternative successful branch, unresolved helper or a comparison on client data is insufficient. Missing metadata means **unknown**. A condition on the deadline or submitted values can still reject the update. A 403 alone does not distinguish an exhausted capacity from denied access. An authorized replay can return an earlier receipt even after the rule changes.
 
+## Check the rule with independent cases
+
+Types accept a rule written upside down. In [one trial](../../bench/readings/README.md) an author returned an approval rule that let a teammate approve a large expense and refused the manager. It compiled. Have somebody other than the rule's author write cases from the request, keep that file outside the author's write access and run them against the compiled rule.
+
+```sh
+aivk check-rule app --cases cases.json --against approved
+```
+
+`approved` is a separate copy of the project that was reviewed, for example a checkout of the approved commit. The command refuses the project itself and any directory inside it. The case file is a JSON list with one entry per operation. This excerpt covers `edit`.
+
+```json
+[{"operation": "project.edit", "cases": [
+  {"name": "the author renames a draft", "actor": "ana", "author": "ana",
+   "given": {"context": {"now": 10},
+             "parent": {"archived": false, "quota": 5, "closes_at": 100},
+             "old": {"title": "Draft", "approved": false},
+             "input": {"title": "Final"}},
+   "expect": {"title": "Final", "approved": false}},
+  {"name": "another editor cannot rename it", "actor": "bo", "author": "ana",
+   "given": {"context": {"now": 10},
+             "parent": {"archived": false, "quota": 5, "closes_at": 100},
+             "old": {"title": "Draft", "approved": false},
+             "input": {"title": "Final"}},
+   "expect": null}]}]
+```
+
+`expect` is the complete stored value or `null` for a refusal. The Kit places `actor` and `author` where the host would. On creation omit `author` and `old`, because the actor becomes the author. See the [complete set for the example](../../tools/cli/tests/fixtures/rule_records.json).
+
+An exported pure function that returns `Bool` works too. Name the parameter or field that holds each identity and use the function's own parameter names. This is the start of the [cases for the three expense sentences](../../tools/cli/tests/fixtures/rule_expenses.json).
+
+```json
+[{"operation": "rule.main", "actor": "who.name", "author": "expense.author", "cases": [
+  {"name": "a teammate approves a small expense", "actor": "luis", "author": "ana",
+   "given": {"who": {"manager": false}, "expense": {"amount": 20, "approved": false}},
+   "expect": true}]}]
+```
+
+The expected outcomes are a list and not an Aiv oracle on purpose. An oracle would be a second implementation of the rule, open to the same misreading and in need of its own check. A row states one outcome that a person can hold against the request. The list decides nothing and never executes. The rule, its variants and every decision stay in Aiv.
+
+The command stops at the first step that fails.
+
+| Step | What it requires | Code |
+|---|---|---|
+| Authority | The same authority as the approved project. | K005 |
+| Coverage | The comparisons of the actor that the approved project makes, one with the author wherever an operation receives both, and cases for every operation that receives an identity. | K005, K003, K001 |
+| Cases | Every case returns its expected outcome on the compiled rule. Each mismatch lists the whole case and the actual answer. | K004 |
+| Variants | At least one case fails when a comparison of the actor is removed or inverted. | K007 |
+| Same action | One action allowed for one actor and refused for another, one of them its author. | K008 |
+
+**Authority** covers every setting in `aiv.toml` and `product.toml`, the decision binding, each infra/ contract, the fields each named query reads, the readers and the type of every stored field with nested fields included, and the SQL projection. Module grants, exports, imports, calls, write roles, capacity and quorum are settings, so a difference in any of them stops the check and appears by name in `changes`. A tighter setting also needs a new baseline. Comments and the order of module lists do not count. One change passes. A new operation may add its export and its `[web.records.*.update]` entry if the cases cover it. The report then says `only_covered_operations_added` and lists both. Without `--against` it says `not_compared`, which is allowed only for a project without read access or infra/.
+
+**Coverage** cannot be avoided by dropping the check. Every comparison of the actor in the approved operation must remain, with the same part of the arguments. That part can be the author, a stored owner such as `old.owner`, a field of the parent or an item of a stored list. They are counted per part, so one of two equal checks cannot disappear either. A missing one fails with K005 and appears in `deleted`, whatever the cases say. Joining two such rows into one therefore needs a new baseline. So does an approved rule that uses the actor where the Kit cannot follow. Beyond that, every record operation that receives an identity needs cases, even a creation that only stores the actor. An update that the approved project lacks, or that no longer receives an identity, needs the same action decided for its author and for another actor.
+
+An exported Boolean decision needs cases when it takes the record in which a covered decision finds its actor. Omit `author` in the case file only if the decision receives none. The report lists every exported operation, and `cases: 0` marks one without cases that receives no known identity. The Kit cannot recognize an actor passed under another type or name, so read those rows.
+
+For the variants the Kit takes every `==` or `!=` with the acting identity on one side from the checked syntax tree. It follows the actor through field reads, `let` names, patterns, case guards, pipes and named functions, and through any record, tuple or result that holds a copy. It builds the program again with that comparison always true, always false and inverted. Cases that only show allowed actions miss the first one. The failure then names the comparison and `missing_case`, usually the same action under a different actor. `rule_returns` there is what the rule does today. Decide the expected outcome from the request.
+
+Editing a shared helper changes all its calls at once. When an operation calls one Boolean helper in several places, each call therefore gets the same three variants. A helper that also tests something else, or that does not return `Bool`, can still hide a call whose comparison decides nothing.
+
+When `missing_case` is null, changing the actor of the supplied cases never changes the answer. Add a case where only that comparison decides, or delete it if an earlier row already covers it.
+
+K003 also stops the check at any use of the actor that the Kit cannot follow, such as a list, a text function, a comparison of whole records built in the rule or a value that holds the actor in only one branch. A sound rule can be refused this way. Compare the two identities directly. K002 rejects an operation the command cannot run. K006 means that the run did not end. The limit for a rule counts its work and not the time, so a busy machine alone does not reach it. The whole run still has a deadline of one minute plus five seconds per variant.
+
+**Limits.** The cases check the rule against whoever wrote the cases. They cannot show that the cases match what the operator meant. The report repeats this in `limit`. Only comparisons of the actor get variants. A wrong deadline or amount is caught only if a case exposes it. With the five expense cases, `amount > 1000` passes in place of `amount >= 1000`. An extra row also passes if no case reaches it, for example one that accepts any actor for a special title. The Kit cannot tell whether `approved` was really approved. Compare `baseline_base` with the revision you reviewed. The command runs the pure rule. Roles, capacity, versions, receipts and storage belong to the host and need separate tests. Reproduce the failures with `just rule-check`. The [tests](../../tools/cli/tests/check_rule.rs) include the inverted expense rule, a weak case set, an undeclared disclosure, a deleted ownership check and an actor hidden in a record.
+
 ## Count records or units
 
 A parent `quota` of ten can mean ten loads or ten units of cargo. Use `capacity = "quota"` alone for ten loads. To charge by weight in a **fresh namespace**, the child must contain an original Int field called `weight`. Add one line beside capacity.

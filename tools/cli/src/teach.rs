@@ -88,6 +88,10 @@ topics! {
     crypto => "aivk inspect PROJECT --crypto. Local provider and frame checks with a disposable key. Use audit --deep for stored data.",
     evidence => "aivk evidence PROJECT --out FILE [--require-base BASE] [--postgres NS] [--profile soc2]. Keep stdout separately. aivk evidence --verify FILE --sha256 PIN. A point check only.",
     witness => "aivk witness MODULE.FUNCTION PROJECT --against BASE [--expect FILE]. Public pure Bool result, 0-8 Bool or finite enum inputs, at most 256 rows. Keep signature and policy fixed.",
+    rule => r#"aivk check-rule PROJECT --cases FILE --against APPROVED
+[{"operation":"project.edit","cases":[{"name":"another editor","actor":"bo","author":"ana","given":{"context":{"now":1},"parent":{"open":true},"old":{"title":"A"},"input":{"title":"B"}},"expect":null}]}]
+Someone other than the rule's author writes FILE from the request. expect is the stored value or null for a refusal. On create omit author and old. For a Bool function add "actor":"who.name","author":"expense.author" beside operation, use its parameter names in given and expect true or false.
+For each operation with both identities, include one action allowed for one actor and refused for another, one of them its author. The Kit removes and inverts each actor comparison and fails if no case notices. Every record operation that receives an identity needs cases. APPROVED is a separate copy. A changed setting or a deleted actor comparison fails, except a new operation with cases."#,
     decide => "aivk decide POLICY.toml or aivk decide MODULE.FUNCTION --from BASE --expect REVIEW.json. Keep --invariants FILE fixed. --brief counts only. Controller retains full preview. --revision PIN --output NEW or --revision PIN --verify TREE.",
     policy => "operation='visible'\ninputs=['role:Role','paused:Bool']\nallow=[{role='Editor',paused=false}]\ndefault=false\n[types]\nRole=['Guest','Editor']",
     invariants => "Separate TOML for decide --invariants FILE. Omitted inputs match all.\nmust_deny=[{paused=true}]\nmust_allow=[{role='Editor',paused=false}]",
@@ -850,6 +854,30 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "W007" => {
             "Reproduce first_missing and first_unexpected with the listed parameters. Fix the rule, keeping the reviewer's file fixed."
+        }
+        "K001" => {
+            "Have the case author fix the file or add the named operation. Give every argument except the named actor and author. Expect the stored value, null, true or false. See aivk teach --rule."
+        }
+        "K002" => {
+            "Select an operation listed in [web.records] or an exported pure Bool function, both outside generated transitions."
+        }
+        "K003" => {
+            "Compare the acting identity directly with the author using == or !=. A let name, a record field or a named function also works. Keep the actor out of lists and text functions."
+        }
+        "K004" => {
+            "Reproduce the listed case and fix the rule. Keep the case file fixed. If a case contradicts the request, return it to its author."
+        }
+        "K005" => {
+            "Restore each setting in changes, each reader in witnesses and each comparison in deleted. Otherwise get the change approved and name a separate copy of that project with --against."
+        }
+        "K006" => {
+            "Check OTP and termination of the rule on every case. An incomplete observation cannot establish agreement."
+        }
+        "K007" => {
+            "Ask the case author for the listed action under a different actor, decided from the request. Never copy the answer from the rule."
+        }
+        "K008" => {
+            "Ask the case author for one action decided for its author and for another actor. With both identities, one is allowed and the other refused."
         }
         "Q503" => {
             "Inspect exhausted jobs with dispatch --status. Preserve the ledger and ownership trail. Escalate undelivered work for review."

@@ -5,6 +5,7 @@ mod backend;
 #[cfg(feature = "server")]
 mod bundle;
 mod case_layout;
+mod check_rule;
 mod compose;
 mod context;
 mod database;
@@ -193,6 +194,8 @@ enum Action {
         #[arg(long, value_name = "FILE")]
         expect: Option<PathBuf>,
     },
+    /// Check a rule against independent cases and require them to notice a missing actor check.
+    CheckRule(check_rule::Args),
     /// List calls affected by a change without skipping whole-project verification.
     Impact {
         #[arg(default_value = ".")]
@@ -547,6 +550,7 @@ fn execute(
             against,
             expect,
         } => return witness::run(operation, path, against, expect.as_deref()),
+        CheckRule(opts) => return check_rule::run(opts, sources),
         Impact {
             path,
             baseline,
@@ -769,6 +773,7 @@ fn execute(
         Impact { .. }
         | Evidence(_)
         | Witness { .. }
+        | CheckRule(_)
         | Derive(_)
         | Decide(_)
         | Advise(_)
@@ -928,6 +933,7 @@ fn main() -> ExitCode {
                 args.cmd,
                 Action::Impact { json: true, .. }
                     | Action::Witness { .. }
+                    | Action::CheckRule(_)
                     | Action::Derive(_)
                     | Action::Decide(_)
                     | Action::Advise(advice::Args { json: true, .. })

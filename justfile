@@ -138,6 +138,10 @@ aiv-check:
 guard-check:
     {{ CARGO }} test --locked --offline --test guard_behavior -- --nocapture
 
+# Require independent cases to catch a removed or inverted actor check.
+rule-check:
+    {{ CARGO }} test --locked --offline -p aivlang --test check_rule
+
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
     {{ CARGO }} test --locked --offline --test record_authority --test records_compiler --test related --test documents --test document_api --test collaboration --test collection_roles --test access_roles
