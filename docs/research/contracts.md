@@ -18,6 +18,12 @@ The folder and the extension say what a file is, so no line inside can say other
 
 A form has the fields of its definition in their order. A field starts as a hole that says what it accepts, as `port: ? 1..65535 (sealed)`. A sealed field grants authority. A check reports every wrong value of a destination at once, by line, item and character.
 
+**A destination can also be one file that the Kit writes**, `contracts/outbound/NAME.aivf`, with its calls inside. This is the base of the next form, and the [gateway example](../../examples/gateway/contracts/outbound/gateway.seal) uses it. The file describes itself: each field has its name, what it takes, its details, an example and its value. `aivk form gateway` lists the fields in order. `aivk form gateway.charge refuse` tells the details of one. `aivk form gateway host=localhost port=8443` fills them: the Kit keeps the right values, reports every wrong one at once and says what is left. A text tool cannot edit the file, and after a changed byte it is no form.
+
+**The format prevents mistakes. Only the signature of an approver prevents lies**, because an author with a script can write any file. The Kit judges a value by its own definition and never by what a file says about a field.
+
+To compare two commits field by field, run `git config diff.aiv.textconv "aivk form"` once in a clone.
+
 Two inputs of one call never share `String`, `Int` or `Bool`, because Aiv passes them by position. `newtype Order String` keeps an order from taking the place of a key. The provider sees no difference.
 
 ### What a plain record cannot say

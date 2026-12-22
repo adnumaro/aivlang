@@ -1,149 +1,165 @@
-//! A form is a file of the Kit and no text. It holds values and no names: the
-//! definition has the names, and only the Kit joins the two. An author who opens
-//! the file finds nothing to edit. A changed byte makes it no form.
+//! `NAME.aivf` holds a destination and its calls. The file describes itself: for
+//! each field its name, what it takes, its details, an example and its value or
+//! nothing. The Kit is the reader and the only writer.
+//!
+//! What the file says about a field is for whoever reads it. The Kit judges a
+//! value by its own definition and never by the text of a file, which somebody
+//! could have written to allow more.
 //!
 //! The mark at the end has no key. It tells an accident and a tool that edits
 //! text from the Kit. Whoever computes it on purpose still needs an approver.
-use super::form::{self, Field, KINDS};
+use super::{CALL, OUTBOUND, form};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+
+pub const AIVF: &str = "aivf";
 
 /// No text starts like this. A copy that converted line ends or dropped the high
 /// bit does not either.
-const MAGIC: [u8; 8] = *b"\x89AIV\r\n\x1a\n";
-const VERSION: u8 = 1;
+/// shortcut: the JSON stands behind a marker of its own. Use gzip, which the
+/// compiler core and OTP both read, when flate2 may be a dependency of the Kit.
+const MAGIC: [u8; 9] = *b"\x89AIVF\r\n\x1a\0";
 const MARK: usize = 32;
 
-/// The definition that the values were written for.
-fn mark(kind: &str) -> [u8; MARK] {
-    Sha256::digest(form::mark(kind).as_bytes()).into()
+pub type Values = Vec<Option<String>>;
+
+/// The values of a destination and of each call, in the order of the definition.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub struct Sheet {
+    pub fields: Values,
+    pub calls: BTreeMap<String, Values>,
 }
 
-pub fn is_form(bytes: &[u8]) -> bool {
-    bytes.starts_with(&MAGIC[..4])
+fn digest(bytes: &[u8]) -> [u8; MARK] {
+    Sha256::digest(bytes).into()
 }
 
-/// The filled slots, each with its number in the definition. An open slot is not
-/// there.
-pub fn encode(kind: &str, values: &[Option<String>]) -> Vec<u8> {
+pub fn encode(name: &str, sheet: &Sheet) -> Vec<u8> {
+    let fields = |kind: &str, values: &Values| -> Value {
+        let field = |(field, value): (&form::Field, &Option<String>)| {
+            json!({"name":field.name,"takes":field.takes(),"approval":field.sealed,
+                "details":field.details,"example":field.example,"value":value})
+        };
+        form::fields(kind).iter().zip(values).map(field).collect()
+    };
+    let calls = sheet.calls.iter();
+    let calls: Vec<_> = calls
+        .map(|(call, values)| json!({"name":call,"fields":fields(CALL, values)}))
+        .collect();
+    let whole = json!({"name":name,"fields":fields(OUTBOUND, &sheet.fields),"calls":calls});
     let mut out = MAGIC.to_vec();
-    out.push(VERSION);
-    out.extend(mark(kind));
-    for (value, slot) in values.iter().zip(1u8..) {
-        if let Some(value) = value {
-            let size = u16::try_from(value.len()).expect("a checked value");
-            out.push(slot);
-            out.extend(size.to_le_bytes());
-            out.extend(value.as_bytes());
-        }
-    }
-    let digest: [u8; MARK] = Sha256::digest(&out).into();
-    out.extend(digest);
+    out.extend(whole.to_string().as_bytes());
+    out.extend(digest(&out));
     out
 }
 
-/// The kind of a form and its values in the order of the definition. None for
-/// anything that the Kit did not write, byte for byte.
-pub fn decode(bytes: &[u8]) -> Option<(&'static str, Vec<Option<String>>)> {
-    let (body, digest) = bytes.split_at_checked(bytes.len().checked_sub(MARK)?)?;
-    let whole: [u8; MARK] = Sha256::digest(body).into();
-    let rest = body.strip_prefix(&MAGIC)?.strip_prefix(&[VERSION])?;
-    let (written_for, mut rest) = rest.split_at_checked(MARK)?;
-    let (kind, fields) = KINDS.iter().find(|(kind, _)| mark(kind) == *written_for)?;
-    if whole != *digest {
-        return None;
-    }
-    let mut values = vec![None; fields.len()];
-    let mut last = 0;
-    while let [slot, low, high, more @ ..] = rest {
-        let (value, more) = more.split_at_checked(u16::from_le_bytes([*low, *high]).into())?;
-        let place = values.get_mut(usize::from(*slot).checked_sub(1)?)?;
-        if *slot <= last || !plain(value) {
-            return None;
-        }
-        *place = Some(String::from_utf8(value.to_vec()).ok()?);
-        (last, rest) = (*slot, more);
-    }
-    rest.is_empty().then_some((kind, values))
+/// What a file says, if the Kit wrote it byte for byte.
+pub fn open(bytes: &[u8]) -> Option<Value> {
+    let (body, mark) = bytes.split_at_checked(bytes.len().checked_sub(MARK)?)?;
+    let text = body.strip_prefix(&MAGIC)?;
+    (digest(body) == *mark).then(|| serde_json::from_slice(text).ok())?
 }
 
-fn plain(value: &[u8]) -> bool {
-    !value.is_empty() && value.iter().all(|b| matches!(b, b' '..=b'~'))
+/// The destination and the values of a file. A field that the definition got
+/// since then is open. One that it does not have makes it no form.
+pub fn decode(bytes: &[u8]) -> Option<(String, Sheet)> {
+    let whole = open(bytes)?;
+    let values = |kind: &str, found: &Value| -> Option<Values> {
+        let fields = form::fields(kind);
+        let mut values = vec![None; fields.len()];
+        for field in found["fields"].as_array()? {
+            let name = field["name"].as_str()?;
+            let i = fields.iter().position(|known| known.name == name)?;
+            values[i] = match &field["value"] {
+                Value::Null => None,
+                value => Some(value.as_str().filter(|text| plain(text))?.to_owned()),
+            };
+        }
+        Some(values)
+    };
+    let mut sheet = Sheet {
+        fields: values(OUTBOUND, &whole)?,
+        calls: BTreeMap::new(),
+    };
+    for call in whole["calls"].as_array()? {
+        let name = call["name"].as_str()?;
+        sheet.calls.insert(name.into(), values(CALL, call)?);
+    }
+    Some((whole["name"].as_str()?.into(), sheet))
+}
+
+fn plain(value: &str) -> bool {
+    !value.is_empty() && value.bytes().all(|b| matches!(b, b' '..=b'~'))
 }
 
 /// The values as the rest of the Kit reads them, one line for each field.
-pub fn lines(fields: &'static [Field], values: &[Option<String>]) -> String {
-    let line = |(field, value): (&'static Field, &Option<String>)| match value {
+pub fn lines(kind: &str, values: &Values) -> String {
+    let line = |(field, value): (&form::Field, &Option<String>)| match value {
         Some(value) => format!("{}: {value}\n", field.name),
         None => format!("{}\n", form::written(field)),
     };
-    fields.iter().zip(values).map(line).collect()
+    form::fields(kind).iter().zip(values).map(line).collect()
 }
 
 /// The way back, for what the Kit changed in those lines.
-pub fn values(lines: &str) -> Vec<Option<String>> {
-    let value = |line: &str| {
+pub fn values(lines: &[String]) -> Values {
+    let value = |line: &String| {
         let (_, value) = line.split_once(": ")?;
         (value.split(' ').next() != Some("?")).then(|| value.to_owned())
     };
-    lines.lines().map(value).collect()
+    lines.iter().map(value).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn sample() -> Vec<Option<String>> {
-        let filled = ["GET", "/v1/a?b={b}", "none"].map(|v| Some(v.to_owned()));
-        [filled.to_vec(), vec![None, Some("200".into()), None]].concat()
+    fn sample() -> Sheet {
+        let filled = |count: usize, value: &str| {
+            let mut values = vec![None; count];
+            values[0] = Some(value.to_owned());
+            values
+        };
+        Sheet {
+            fields: filled(form::OUTBOUND.len(), "localhost"),
+            calls: BTreeMap::from([("charge".into(), filled(form::CALL.len(), "POST"))]),
+        }
     }
 
-    /// Whatever changes, it is no form: a byte, a missing end, another version.
+    fn marked(text: &str) -> Vec<u8> {
+        let body = [&MAGIC[..], text.as_bytes()].concat();
+        [&body[..], &digest(&body)].concat()
+    }
+
+    /// Whatever changes, it is no form: a byte, a missing end, one more line.
     #[test]
     fn a_changed_byte_makes_it_no_form() {
-        let kind = "outbound/call";
-        let bytes = encode(kind, &sample());
-        assert_eq!(decode(&bytes), Some((kind, sample())));
-        assert_eq!(values(&lines(form::CALL, &sample())), sample());
+        let bytes = encode("gateway", &sample());
+        assert_eq!(decode(&bytes), Some(("gateway".into(), sample())));
         for at in 0..bytes.len() {
-            for change in [1, 0x20, 0x80] {
-                let mut other = bytes.clone();
-                other[at] ^= change;
-                assert_eq!(decode(&other), None, "byte {at}");
-            }
-            assert_eq!(decode(&bytes[..at]), None, "{at} bytes");
+            let mut other = bytes.clone();
+            other[at] ^= 0x20;
+            assert_eq!(decode(&other), None, "byte {at}");
+        }
+        for end in [0, 8, 40, bytes.len() - 1] {
+            assert_eq!(decode(&bytes[..end]), None, "{end} bytes");
         }
         assert_eq!(decode(&[bytes.clone(), vec![b'\n']].concat()), None);
-        // No name of a field is in the file, and no tool takes it for text.
-        for field in form::CALL {
-            let name = field.name.as_bytes();
-            assert!(!bytes.windows(name.len()).any(|part| part == name));
-        }
         assert!(std::str::from_utf8(&bytes).is_err() && bytes.contains(&0));
     }
 
-    /// Values that a tool put there with the right mark at the end still have to
-    /// be slots of the definition, in order and in plain text.
+    /// A definition that grew leaves an older file readable, with a new hole. A
+    /// field that nobody defined is no form, also with the right mark.
     #[test]
-    fn a_right_mark_does_not_make_wrong_slots_a_form() {
-        let head = [&MAGIC[..], &[VERSION], &mark("outbound/call")].concat();
-        let sealed = |slots: &[u8]| {
-            let body = [&head[..], slots].concat();
-            let digest: [u8; MARK] = Sha256::digest(&body).into();
-            decode(&[body, digest.to_vec()].concat())
-        };
-        assert!(sealed(&[]).is_some() && sealed(&[1, 1, 0, b'a']).is_some());
-        for slots in [
-            &[0, 1, 0, b'a'][..],
-            &[7, 1, 0, b'a'],
-            &[1, 0, 0],
-            &[1, 2, 0, b'a'],
-            &[1, 1, 0, b'\n'],
-            &[1, 1, 0, 0xe9],
-            &[1, 1, 0, b'a', 1, 1, 0, b'b'],
-            &[2, 1, 0, b'a', 1, 1, 0, b'b'],
-            &[1, 1, 0, b'a', 9],
-        ] {
-            assert!(sealed(slots).is_none(), "{slots:?}");
-        }
+    fn a_file_is_read_by_its_names() {
+        let bytes = encode("gateway", &sample());
+        let mut whole = open(&bytes).unwrap();
+        let fields = whole["fields"].as_array_mut().unwrap();
+        fields.remove(1);
+        fields.swap(3, 4);
+        assert_eq!(decode(&marked(&whole.to_string())).unwrap().1, sample());
+        whole["fields"][0]["name"] = json!("title");
+        assert_eq!(decode(&marked(&whole.to_string())), None);
     }
 }

@@ -216,20 +216,11 @@ fn scan(root: &Path, kind: &str) -> Result<Vec<(String, String)>, Diagnostic> {
         if !ty.is_file() || kind.is_empty() {
             return Err(misplaced(&format!("{folder}/{}", Name(&file))));
         }
-        let refuse = |e| Diagnostic::project("U000", format!("{folder}/{} · {e}", Name(&file)));
-        let bytes = fs::read(entry.path()).map_err(refuse)?;
-        // shortcut: a form can still be a text. Refuse one when the tests, the
-        // replay and `contract outbound` and `call` use the Kit's own file.
-        let text = if file.ends_with(".form") && file::is_form(&bytes) {
-            let at = format!("{folder}/{file}");
-            match file::decode(&bytes) {
-                Some((found, values)) if found == kind => file::lines(form::fields(kind), &values),
-                _ => return Err(sheet::damaged(&at)),
-            }
-        } else {
-            let odd = |e| refuse(std::io::Error::other(e));
-            String::from_utf8(bytes).map_err(|e| odd(e.utf8_error()))?
-        };
+        if kind == OUTBOUND && file.ends_with(&format!(".{}", file::AIVF)) {
+            continue;
+        }
+        let text = fs::read_to_string(entry.path())
+            .map_err(|e| Diagnostic::project("U000", format!("{folder}/{} · {e}", Name(&file))))?;
         found.push((file, text));
     }
     Ok(found)
@@ -244,9 +235,48 @@ fn misplaced(at: &str) -> Diagnostic {
     )
 }
 
+/// The destinations that the Kit keeps in a file of its own.
+fn sheets(root: &Path) -> Result<Vec<(String, file::Sheet)>, Diagnostic> {
+    let folder = root.join(DIR).join(OUTBOUND);
+    let mut found = Vec::new();
+    if !folder.is_dir() {
+        return Ok(found);
+    }
+    for entry in fs::read_dir(folder)? {
+        let file = entry?.file_name().to_string_lossy().to_string();
+        let Some(name) = file.strip_suffix(&format!(".{}", file::AIVF)) else {
+            continue;
+        };
+        let at = sheet::place(name);
+        let own = root.join(&at);
+        let bytes = if own.is_symlink() {
+            Vec::new()
+        } else {
+            fs::read(own)?
+        };
+        match file::decode(&bytes) {
+            Some((inside, sheet)) if inside == name && identifier(name) => {
+                found.push((name.into(), sheet));
+            }
+            _ => return Err(sheet::damaged(&at)),
+        }
+    }
+    Ok(found)
+}
+
 fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
     let mut contracts = BTreeMap::<String, Parts>::new();
     scan(root, "")?;
+    // shortcut: a destination can still have text forms. Refuse them when the
+    // tests, the replay and `contract outbound` and `call` use the Kit's file.
+    for (name, sheet) in sheets(root)? {
+        let parts = contracts.entry(name).or_default();
+        parts.outbound = Some(file::lines(OUTBOUND, &sheet.fields));
+        let calls = sheet.calls.iter();
+        parts.calls = calls
+            .map(|(call, values)| (call.clone(), file::lines(CALL, values)))
+            .collect();
+    }
     for (file, text) in scan(root, OUTBOUND)? {
         let known = |(name, _): &(&str, &str)| identifier(name);
         let Some((name, extension)) = file.split_once('.').filter(known) else {

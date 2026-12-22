@@ -9,7 +9,7 @@ use super::{
     evidence::{self, Survey, misfits},
     file, named, place, report, say, say_lines,
     shape::Decl,
-    short,
+    sheet, short,
 };
 use crate::Diagnostic;
 use aiv_core::{parse::lexer::string_to_keyword, strings::to_snake_case};
@@ -242,16 +242,27 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         files.insert(samples, lines);
     }
     let mut changed = Vec::new();
+    // A destination in a file of the Kit has its forms there.
+    let own = root.join(sheet::place(name));
+    if let Some((_, old)) = fs::read(&own).ok().and_then(|bytes| file::decode(&bytes)) {
+        let mut take = |at: String| file::values(&files.remove(&at).unwrap_or_default());
+        let calls = parts.calls.keys();
+        let now = file::Sheet {
+            fields: take(place(name, FORM)),
+            calls: calls
+                .map(|call| (call.clone(), take(place(&format!("{name}.{call}"), FORM))))
+                .collect(),
+        };
+        if now != old {
+            fs::write(&own, file::encode(name, &now))?;
+            changed.push(sheet::place(name));
+        }
+    }
     for (file, lines) in &files {
         let text = lines.join("\n") + "\n";
-        let old = fs::read(root.join(file)).unwrap_or_default();
-        let new = match file::decode(&old) {
-            Some((kind, _)) => file::encode(kind, &file::values(&text)),
-            None => text.into_bytes(),
-        };
-        if old != new {
-            fs::write(root.join(file), new)?;
-            changed.push(file.as_str());
+        if fs::read_to_string(root.join(file)).ok().as_ref() != Some(&text) {
+            fs::write(root.join(file), text)?;
+            changed.push(file.clone());
         }
     }
 

@@ -1347,8 +1347,10 @@ fn the_manifest_declares_no_distinct_inputs() {
     assert!(said(dir.path(), "N101").contains("newtype"));
 }
 
+const AIVF: &str = "contracts/outbound/gateway.aivf";
+
 /// An author sees the fields of a form and gives values. The file is none that
-/// a text tool can edit, and nothing in it names a field.
+/// a text tool can edit, and it tells the details of a field when asked.
 #[test]
 fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
     let dir = project();
@@ -1366,7 +1368,14 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
     // A form that does not exist lists what it takes, and nothing is written.
     let (ok, blank) = form(&["gateway"]);
     assert!(ok && blank.starts_with("host=? lowercase.dns.name\nport=? 1..65535\n"));
-    assert!(blank.contains("\nkeep=none\n") && !root.join(FORM).exists());
+    assert!(blank.contains("\nkeep=none\n") && !root.join(AIVF).exists());
+    // The details of a field come when somebody asks.
+    let (ok, told) = form(&["gateway.charge", "inputs"]);
+    assert!(
+        ok && told.contains("goes to two places is two fields of one type"),
+        "{told}"
+    );
+    assert!(told.contains("\nExample: inputs=ChargeInput\n"), "{told}");
     // Every wrong value at once. The right ones stay, so nobody repeats them.
     let given = [
         "gateway",
@@ -1385,14 +1394,14 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
     ];
     let (ok, said) = form(&given);
     assert!(
-        !ok && said.contains("8 of 10 filled · open: host, secret_env"),
+        !ok && said.contains("8 of 10 filled · left: host, secret_env"),
         "{said}"
     );
     for part in [
         "host · Character 6 is ':'",
         "secret_env · Character 1 is no uppercase",
         "keep · Given twice.",
-        "title · This form has no such field. It has host, port,",
+        "title · There is no such field. The fields are host, port,",
     ] {
         assert!(said.contains(part), "{part} · {said}");
     }
@@ -1421,7 +1430,7 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
     ] {
         let (ok, said) = form(given);
         assert!(
-            ok && said.ends_with(" filled.\n") && !said.contains("open"),
+            ok && said.ends_with(" filled.\n") && !said.contains("left"),
             "{said}"
         );
     }
@@ -1433,9 +1442,11 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
     // The Kit marks what no recording shows, and the project is as it was.
     fill(root);
     assert_eq!(check().1, before);
+    let (_, told) = form(&["gateway.charge", "refuse"]);
+    assert!(told.contains("\nNow: refuse=400 claimed, 402"), "{told}");
 
     // A tool that writes one byte or the text of the listing leaves no form.
-    let bytes = fs::read(root.join(FORM)).unwrap();
+    let bytes = fs::read(root.join(AIVF)).unwrap();
     assert!(std::str::from_utf8(&bytes).is_err());
     let host = bytes
         .windows(9)
@@ -1444,15 +1455,17 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
     let mut other = bytes.clone();
     other[host] = b'L';
     for edited in [other, bytes[..bytes.len() - 1].to_vec()] {
-        fs::write(root.join(FORM), &edited).unwrap();
+        fs::write(root.join(AIVF), &edited).unwrap();
         for (ok, said) in [check(), form(&["gateway"]), form(&["gateway", "port=443"])] {
             assert!(!ok && said.contains("This is no form of the Kit"), "{said}");
         }
-        assert_eq!(fs::read(root.join(FORM)).unwrap(), edited);
+        assert_eq!(fs::read(root.join(AIVF)).unwrap(), edited);
     }
-    // A form of another kind in its place is none either.
-    fs::copy(root.join(CHARGE), root.join(FORM)).unwrap();
-    assert!(!check().0 && !form(&["gateway"]).0);
+    // The file of another destination in its place is none either.
+    fs::write(root.join(AIVF), &bytes).unwrap();
+    let other = root.join("contracts/outbound/other.aivf");
+    fs::rename(root.join(AIVF), other).unwrap();
+    assert!(!check().0 && !form(&["other"]).0);
 }
 
 /// Git compares two versions of a form line by line, through the Kit.
@@ -2846,13 +2859,7 @@ fn a_destination_has_one_declaration_and_the_folder_holds_only_contracts() {
 fn the_example_rests_on_its_recordings() {
     let dir = tempdir().unwrap();
     let example = Path::new("../../examples/gateway");
-    for folder in [
-        "",
-        "src",
-        "samples",
-        "contracts/outbound",
-        "contracts/outbound/call",
-    ] {
+    for folder in ["", "src", "samples", "contracts/outbound"] {
         fs::create_dir_all(dir.path().join(folder)).unwrap();
         for entry in fs::read_dir(example.join(folder)).unwrap() {
             let entry = entry.unwrap();
