@@ -53,7 +53,12 @@ dispatch_main([Name, Selector, Destination | Args]) ->
                 check_queue(Writer,Schema,Service,Sender,Proof),
                 execute(Args,Reader,Ns,Seal,{Field,Tag,Key,Scope},Writer,Schema)
         end,
-        ok = file:write(standard_io,[json:encode(Report#{ok=>true}),$\n])
+        %% The inbox has no outcome. Its report keeps the original counters.
+        Shown = case Destination of
+            "inbox" -> maps:without([sending,refused,unknown,escalated],Report);
+            _ -> Report
+        end,
+        ok = file:write(standard_io,[json:encode(Shown#{ok=>true}),$\n])
     catch _:_ -> halt(74) end.
 
 endpoint(Options) ->

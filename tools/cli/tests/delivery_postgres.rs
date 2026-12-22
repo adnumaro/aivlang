@@ -135,6 +135,8 @@ impl Trial {
             let text = fs::read_to_string(example.join(file)).unwrap();
             let text = text
                 .replacen("port = 8443", &format!("port = {}", self.port), 1)
+                // A loaded machine must not turn a slow handshake into Unsent.
+                .replacen("timeout_ms = 3000", "timeout_ms = 20000", 1)
                 .replacen("\"aiv_payments\"", &format!("{:?}", self.service), 1);
             fs::write(root.join(file), edit(text)).unwrap();
         }
@@ -423,7 +425,10 @@ fn a_lost_reply_stays_unknown_until_a_lookup_settles_it() {
 fn a_killed_dispatcher_never_sends_twice() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "held-1")]);
-    let app = trial.dir.path().join("app");
+    // The lease outlives the call budget. Keep it short enough to wait for.
+    let app = trial.variant("killed", |text| {
+        text.replacen("timeout_ms = 20000", "timeout_ms = 8000", 1)
+    });
     let mut child = trial
         .command("dispatch", &app)
         .process_group(0)
@@ -447,7 +452,7 @@ fn a_killed_dispatcher_never_sends_twice() {
     assert_eq!(counts(&during), BTreeMap::from([("sending", 1)]));
     let after = loop {
         assert!(
-            Instant::now() < limit + Duration::from_secs(20),
+            Instant::now() < limit + Duration::from_secs(40),
             "The lease never expired"
         );
         let report = trial.dispatch(&app);
