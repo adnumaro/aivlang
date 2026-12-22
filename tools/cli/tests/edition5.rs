@@ -347,7 +347,8 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ),
     // One field stays positional.
     ("P009", "needs no name", "main = Named(label: \"a\")"),
-    ("P009",
+    (
+        "P009",
         "needs no name",
         "main = f(Named(\"a\"))\nf s = case s\n  Named(label: a) -> a\n  _ -> \"\"",
     ),
@@ -880,7 +881,11 @@ fn cards_discovery_and_messages_use_the_project_spelling() {
     assert!(ask(&["teach", "main.main", "--reference"]).contains("Name constructor fields"));
 
     let missing = project(5, "main = show(Empty)\nshow s = case s\n  Empty -> 1\n");
-    let d = refused(&missing, "T001", "Circle(center, radius) -> ?\n  Named(label) -> ?");
+    let d = refused(
+        &missing,
+        "T001",
+        "Circle(center, radius) -> ?\n  Named(label) -> ?",
+    );
     assert!(!d["message"].as_str().unwrap().contains("domain."), "{d}");
     // The printed patterns are complete source.
     let filled = "main = show(Empty)\nshow s = case s\n  Empty -> 1\n  Circle(center, radius) -> center.x + radius\n  Named(label) -> 2\n";
@@ -901,6 +906,7 @@ fn lessons_follow_the_edition_of_the_project() {
     // The first thing an author reads holds the rules of the edition.
     let first = success(kit(five.path(), &["teach"], ""));
     let (program, topics) = first.split_once("aivk teach --TOPIC: ").unwrap();
+    let (program, _) = program.split_once("aivk skeleton ").unwrap();
     let out = kit(outside.path(), &["single", "--edition", "5"], program);
     assert_eq!(success(out), "a7 late by 3 days\n");
     for topic in topics.split_whitespace() {

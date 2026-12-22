@@ -112,7 +112,26 @@ main!Print =
 
 A named binding can end in `|> print` with no other stage. It binds the String and prints it, so this shows `Aiv` and then `Aiv!`. As the last row of an equation the String is also the result. A simple `let` needs a following result.
 
-A refused spelling prints the finished line, with every rule applied to it. `aivk repair` rewrites the rest of the module in the same step.
+##### Holes and skeletons
+
+A `?` stands for an expression that is still missing. It checks as the type that its place needs, and `aivk check` lists every hole with that type and the names in scope. A program with a hole fails `check` with P011, after every other rule. Nothing can build, run, bundle or deliver it. Only the commands that help to fill one accept it: `teach`, `discover`, `describe`, `context`, `focus`, `ticket`, `fill`, `compose` and `skeleton`.
+
+```aiv
+Order(id String, stage Stage)
+Stage = Paid | Held(String)
+main!Print = Order(id: "a", stage: Paid) |> label print
+label o Order = case o.stage
+  Paid -> ?
+  Held(why) -> o.id <> ?
+```
+
+`aivk skeleton MODULE.FUNCTION` writes an equation up to its decisions. The parameters come from its header, from `[inputs]` or from the first call. The rows come from the alternatives of a type, a list or a Bool. Choose the parameter with `--case NAME`. `aivk skeleton MODULE` drafts every equation that the module calls and lacks. It prints source and never writes a file.
+
+##### Refusals
+
+A refusal prints the finished line if only one is possible, with every rule applied to it. The other rows to replace follow, in every module of the project. `aivk repair` writes the same rows, one module at a time. This covers the forms of Edition 4, common layouts of other languages such as `if`, braces, `or` and pipes on several rows, a field that lacks its type, and an Int or a field inside a string. The Kit parses the rows before it prints them. If a body has two readings, the message prints no line.
+
+`echo`, `test`, `else` and five other words that mean nothing in an equation are ordinary names. A word that stays reserved is named in the refusal, with a name that works. There is no limit on bindings or conditions. A row of a decision can hold a `case`.
 
 ##### Names and fields
 

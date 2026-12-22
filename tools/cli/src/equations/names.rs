@@ -692,8 +692,14 @@ pub(super) fn lower(
         match fields.map(Vec::as_slice) {
             Some([(field, _)]) if places[i] == Place::Value => {
                 let args = arguments(tokens, i + 1).unwrap_or_default();
-                let Some([(start, Name { name: label }, _), (_, Token::Colon, _), (value, ..), ..]) =
-                    args.first().map(|arg| &tokens[arg.clone()])
+                let Some(
+                    [
+                        (start, Name { name: label }, _),
+                        (_, Token::Colon, _),
+                        (value, ..),
+                        ..,
+                    ],
+                ) = args.first().map(|arg| &tokens[arg.clone()])
                 else {
                     continue;
                 };

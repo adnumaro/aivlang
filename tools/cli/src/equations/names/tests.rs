@@ -163,6 +163,47 @@ fn beam(app: &project::Checked) -> BTreeMap<std::string::String, std::string::St
     found
 }
 
+/// The reader of refused bodies must never change what an equation says. It gives a
+/// correct body back as it is, and a mangled one as it was or not at all.
+fn faithful(module: &str, source: &str, read: &mut [usize; 3]) {
+    let tokens = scan(module, source).unwrap();
+    for line in declarations(source, &tokens) {
+        let Some(equal) = line.iter().find(|t| t.1 == Token::Equal) else {
+            continue;
+        };
+        if !matches!(line[0].1, Token::Name { .. }) {
+            continue;
+        }
+        let (at, start) = (line[0].0 as usize, equal.2 as usize);
+        let body = &source[start..line[line.len() - 1].2 as usize];
+        let rewritten = super::super::rows::rewrite(source, at);
+        assert_eq!(
+            rewritten,
+            None,
+            "{module}\n{}",
+            &source[at..start + body.len()]
+        );
+        read[0] += 1;
+        let header = &source[at..start];
+        let joined = body.split_whitespace().collect::<Vec<_>>().join(" ");
+        let piped = body.replace(" |> ", "\n    |> ");
+        let braces = format!(" {{{body}\n}}");
+        for mangled in [format!(" {joined}"), piped, braces] {
+            // A string with two spaces in a row does not survive the first mangling.
+            if mangled == body || body.contains("  \"") || body.contains("\"  ") {
+                continue;
+            }
+            match super::super::rows::rewrite(&format!("{header}{mangled}\n"), 0) {
+                Some((_, text)) => {
+                    assert_eq!(text, body, "{module}\n{header}{mangled}");
+                    read[1] += 1;
+                }
+                None => read[2] += 1,
+            }
+        }
+    }
+}
+
 #[test]
 fn every_edition_4_example_compiles_to_the_same_program() {
     let count = |sources: &Sources| -> usize {
@@ -178,6 +219,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
     roots.sort();
     let mut totals = [0; 4];
     let mut compared = 0;
+    let mut read = [0; 3];
     let mut skipped = Vec::new();
     for root in roots {
         let Ok(config) = fs::read_to_string(root.join("aiv.toml")) else {
@@ -239,6 +281,9 @@ fn every_edition_4_example_compiles_to_the_same_program() {
                 "{extfunc,aiv@console,print,1}",
             )
         };
+        for (name, text) in after.iter().filter(|(name, _)| !name.starts_with("aiv/")) {
+            faithful(name, text, &mut read);
+        }
         let mut old = beam(&before);
         old.values_mut()
             .for_each(|code| *code = words(std::mem::take(code)));
@@ -265,5 +310,8 @@ fn every_edition_4_example_compiles_to_the_same_program() {
         &["arm64", "prisma", "qwen", "selector"]
     };
     assert_eq!(skipped, expected);
+    // Every equation as it stands, on one row, and with its pipe on several rows.
+    println!("bodies read as written, mangled and given back, mangled and left alone: {read:?}");
+    assert!(read[0] > 150 && read[1] > 100, "{read:?}");
     assert!(compared > 12, "{compared}");
 }

@@ -95,6 +95,7 @@ label o Order = case o.stage
 ratio a b =
   b == 0 -> Error("zero")
   _ -> Ok(a / b)
+aivk skeleton MODULE drafts missing equations
 "#;
 
 const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). They are public in a module without equations and private beside them. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Use $name for String and $$ for a dollar.\n";
@@ -585,10 +586,7 @@ pub fn card(
             return Ok(schema.lesson(op));
         }
         *sources = project::load(root)?;
-        (
-            project::check_open(&config, &mut sources.clone())?,
-            config,
-        )
+        (project::check_open(&config, &mut sources.clone())?, config)
     };
     checked_card(&app, op, &config, is_gleam, reference, sources)
 }
@@ -1255,6 +1253,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P008" => {
             "Edition 5 writes a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. aivk repair rewrites every use in a module at once. Functions always keep their module."
+        }
+        "C010" => {
+            "aivk skeleton MODULE.FUNCTION needs an Edition 5 project and something that determines the equation: its header, its inputs in aiv.toml or a call to it. Name another parameter with --case. aivk skeleton MODULE drafts every equation that the module calls and lacks."
         }
         "P011" => {
             "A ? stands for an expression that is still missing. It checks as the type that its place needs. A program with one never builds, runs or ships. aivk skeleton MODULE.FUNCTION writes the header, one row per alternative and a hole in each."

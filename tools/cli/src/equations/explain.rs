@@ -208,13 +208,19 @@ pub(crate) fn explain(
     if error.message.starts_with("Unknown type for record access") {
         return owner(&error.module, source, &tokens, at, index, policy).unwrap_or(error);
     }
-    if error.message.starts_with("Private type used in public interface") {
+    if error
+        .message
+        .starts_with("Private type used in public interface")
+    {
         let name = |t: &Spanned| match &t.1 {
             Token::Name { name } => Some(name.to_string()),
             _ => None,
         };
         let equation = tokens.iter().find(|t| t.0 as usize == at).and_then(name);
-        let ty = error.message.lines().find_map(|line| line.strip_prefix("    "));
+        let ty = error
+            .message
+            .lines()
+            .find_map(|line| line.strip_prefix("    "));
         if let (Some(equation), Some(ty)) = (equation, ty) {
             error.message = format!(
                 "{equation} is exported and uses {ty}, which is private beside equations. Declare {ty} in a module that holds only types, or take {equation} out of exports."
