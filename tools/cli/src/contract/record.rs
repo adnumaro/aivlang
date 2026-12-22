@@ -251,6 +251,7 @@ pub fn record(
     let others: Vec<_> = names
         .filter_map(Value::as_str)
         .filter(|name| !d.keep.iter().any(|kept| kept == name))
+        .map(super::show::name)
         .collect();
     if !others.is_empty() {
         println!(

@@ -45,12 +45,13 @@ fn hex(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// The folder that an author of a project can write: its repository, or the
-/// project itself when it lies in none.
+/// The widest folder around a project that says it belongs together: the
+/// outermost repository, or the project itself when it lies in none. An author
+/// can make a repository inside it, and that must not bring the line closer.
 fn reach(root: &Path) -> Result<PathBuf, Diagnostic> {
     let root = root.canonicalize()?;
-    let repository = root.ancestors().find(|dir| dir.join(".git").exists());
-    Ok(repository.unwrap_or(&root).into())
+    let repositories = root.ancestors().filter(|dir| dir.join(".git").exists());
+    Ok(repositories.last().unwrap_or(&root).into())
 }
 
 /// A regular file under one name, outside the repository of the project.
@@ -87,9 +88,15 @@ fn outside(root: &Path, file: &Path, forbidden: u32) -> Result<PathBuf, Diagnost
 impl Trust {
     /// The trust of this environment. None when it names none.
     pub fn here(root: &Path) -> Result<Option<Self>, Diagnostic> {
-        let Some(path) = std::env::var_os(FILE).filter(|path| !path.is_empty()) else {
+        let Some(path) = std::env::var_os(FILE) else {
             return Ok(None);
         };
+        // Somebody meant to name one, so this is no environment without trust.
+        if path.is_empty() {
+            return Err(wrong(format!(
+                "{FILE} is set and empty. Name the trust file, or do not set it."
+            )));
+        }
         let path = PathBuf::from(path);
         if !path.is_absolute() {
             return Err(wrong(format!("{FILE} needs an absolute path.")));
@@ -279,7 +286,7 @@ pub fn generate(name: &str, file: &Path) -> Result<(), Diagnostic> {
         .map_err(|e| Diagnostic::project("IO02", format!("Could not create the key file · {e}")))?;
     println!(
         "Created {} · Only its holder may read it.\nPublic half, for the trust file of an operator: {name} {public}",
-        file.display()
+        super::show::name(&file.to_string_lossy())
     );
     Ok(())
 }

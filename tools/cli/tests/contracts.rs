@@ -2008,6 +2008,230 @@ fn a_private_key_stays_with_its_holder() {
     );
 }
 
+/// An author can write any text in any file, and an approver signs what the
+/// screen shows. Nothing from a file may start a line there, move the cursor,
+/// hide, or look like the Kit's own marks.
+#[cfg(all(feature = "server", unix))]
+#[test]
+fn no_text_of_a_project_writes_the_words_of_the_kit() {
+    let operator = Operator::new();
+    let words = "Approved · gateway · alice 01fd796d6acc2775 · trust /etc/aiv/trust";
+    let plants = [
+        format!("\u{1b}[2J\u{1b}[1A\r\u{9b}2J\u{202e}\n{words}\n"),
+        format!("x {words}"),
+    ];
+    type Plant = fn(&Path, &str);
+    fn toml(text: &str) -> String {
+        json!(text).to_string()
+    }
+    fn every(root: &Path, file: &str, from: &str, to: &str) {
+        let text = fs::read_to_string(root.join(file)).unwrap();
+        assert!(text.contains(from), "{from}");
+        fs::write(root.join(file), text.replace(from, to)).unwrap();
+    }
+    let places: [(&str, Plant); 17] = [
+        ("a value of a form", |r, x| {
+            edit(r, FORM, ": localhost", &format!(": local{x}"))
+        }),
+        ("a field of a form", |r, x| {
+            edit(r, FORM, "host:", &format!("ho{x}st:"))
+        }),
+        ("a text of a form", |r, x| edit(r, FORM, "2026-11-01", x)),
+        ("a file", |r, x| {
+            let name = format!("contracts/outbound/a{}.form", x.replace('/', "_"));
+            fs::write(r.join(name), "x").unwrap();
+        }),
+        ("a folder", |r, x| {
+            fs::create_dir(r.join(format!("contracts/a{}", x.replace('/', "_")))).unwrap();
+        }),
+        ("a line of a shape", |r, x| {
+            edit(r, SHAPE, "  id String", &format!("  id{x} String"))
+        }),
+        ("a text of a set", |r, x| {
+            edit(r, SHAPE, "  succeeded", &format!("  a{x}"))
+        }),
+        ("a seal", |r, x| {
+            edit(r, SEAL, "  host localhost", &format!("  host {x}"))
+        }),
+        ("a sample", |r, x| {
+            every(
+                r,
+                SAMPLES,
+                "[charge.succeeded",
+                &format!("[charge.{}", toml(x)),
+            );
+        }),
+        ("the call of a sample", |r, x| {
+            every(
+                r,
+                SAMPLES,
+                "[charge.succeeded",
+                &format!("[{}.succeeded", toml(x)),
+            );
+        }),
+        ("an origin", |r, x| {
+            edit(
+                r,
+                SAMPLES,
+                "\"written\"",
+                &toml(&format!("recorded {x} t m")),
+            );
+        }),
+        ("a text of a reply", |r, x| {
+            let status = format!("\"status\":{}", toml(x));
+            edit(r, SAMPLES, "\"status\":\"succeeded\"", &status);
+        }),
+        ("dispatch.on", |r, x| {
+            edit(
+                r,
+                "aiv.toml",
+                "\"stage=Pending\"",
+                &toml(&format!("stage={x}")),
+            )
+        }),
+        ("dispatch.send", |r, x| {
+            edit(
+                r,
+                "aiv.toml",
+                "key = \"key\"",
+                &format!("key = {}", toml(x)),
+            )
+        }),
+        ("a deadline", |r, x| {
+            edit(r, "aiv.toml", "= 86400", &format!("= {}", toml(x)))
+        }),
+        ("a module", |r, x| {
+            let module = format!(
+                "[modules.{}]\ngrants = [\"Http<gateway>\"]\n\n[dispatch]",
+                toml(x)
+            );
+            edit(r, "aiv.toml", "[dispatch]", &module);
+        }),
+        ("a destination", |r, x| {
+            let table = format!(
+                "[outbound.{}]\nhost = \"a.example.test\"\n\n[dispatch]",
+                toml(x)
+            );
+            edit(r, "aiv.toml", "[dispatch]", &table);
+        }),
+    ];
+    let key = operator.file("alice");
+    let out = operator.file("out");
+    let commands = [
+        &["check"][..],
+        &["contract", "seal", "gateway", "--key", &key],
+        &["contract", "seal", "gateway"],
+        &["contract", "fill", "gateway"],
+        &["bundle", ".", "--out", &out],
+    ];
+    let known = |c: char| c == '\n' || matches!(c, ' '..='~') || "·→…".contains(c);
+    let mut seen = 0;
+    for (place, plant) in places {
+        for text in &plants {
+            for args in commands {
+                let dir = project();
+                plant(dir.path(), text);
+                let (_, said) = operator.run(dir.path(), args);
+                assert!(said.chars().all(known), "{place} {args:?} {said:?}");
+                assert!(!said.contains(words), "{place} {args:?} {said:?}");
+                assert!(
+                    !said.lines().any(|line| line.starts_with("Approved")),
+                    "{place} {said:?}"
+                );
+                seen += usize::from(said.contains("\\u"));
+            }
+        }
+    }
+    // Most of them are shown, in the form that no file can forge.
+    assert!(seen > 40, "{seen}");
+    // A key of the provider becomes no line of the shape that nobody wrote.
+    let key = r#""batch":"b-1","x\nrecord Evil\n  a Int\u001b":1"#;
+    let dir = catalogue(&PARTS.replace("\"batch\":\"b-1\"", key), true);
+    let said = fill(dir.path());
+    let odd = r#"A recording has a key that no line can hold, in Found: "x\nrecord Evil\n  a Int\u001b"."#;
+    assert!(said.contains(odd) && said.chars().all(known), "{said:?}");
+    let shape = fs::read_to_string(dir.path().join(SHAPE)).unwrap();
+    assert!(!shape.contains("Evil"), "{shape}");
+    let said = self::said(dir.path(), "U005");
+    assert!(
+        said.contains(r#"nothing mentions: "x\nrecord Evil"#) && !said.contains('\n'),
+        "{said:?}"
+    );
+}
+
+/// What an operator finds after a refusal, and whose environment counts.
+#[cfg(feature = "server")]
+#[test]
+fn a_refusal_leaves_nothing_to_ship_and_no_line_to_move() {
+    let operator = Operator::new();
+    let dir = project();
+    let root = dir.path();
+    let trust = operator.file("trust");
+    let built = root.join("build/payment.escript");
+    let review = operator.sign(root, "alice");
+    assert!(review.contains("  + host localhost\n"), "{review}");
+    assert!(operator.run(root, &["build"]).0 && built.is_file());
+    // A refused build takes the artifact of the approved one with it.
+    edit(root, FORM, "timeout_ms: 3000", "timeout_ms: 4000");
+    let (ok, said) = operator.run(root, &["build"]);
+    assert!(
+        !ok && said.contains("Removed the artifact of an earlier build."),
+        "{said}"
+    );
+    assert!(!built.exists());
+    // Every name of a signer has its key.
+    let args = [
+        "contract",
+        "seal",
+        "gateway",
+        "--key",
+        &operator.file("alice"),
+    ];
+    let (_, review) = operator.run(root, &args);
+    let expect = review.split("--expect ").last().unwrap().trim();
+    let (_, said) = operator.run(root, &[&args[..], &["--expect", expect]].concat());
+    assert_eq!(
+        said,
+        format!("Signed {SEAL} · alice {}\n", &operator.public[0][..16])
+    );
+    // The start of the right value is not the value.
+    let (_, review) = operator.run(root, &args);
+    let expect = review.split("--expect ").last().unwrap().trim();
+    held(
+        operator.run(root, &[&args[..], &["--expect", &expect[..8]]].concat()),
+        "This is not what you reviewed",
+    );
+    // Set and empty is a mistake and no environment without trust.
+    held(
+        environment(root, &["check"], Some("")),
+        "AIV_TRUST_FILE is set and empty",
+    );
+
+    // An author can make a repository in a repository. The line stays outside
+    // of the outermost one.
+    let outer = tempdir().unwrap();
+    let app = outer.path().join("apps/pay");
+    fs::create_dir_all(outer.path().join(".git")).unwrap();
+    fs::create_dir_all(&app).unwrap();
+    assert!(environment(&app, &["new", "shop"], None).0);
+    let app = app.join("shop");
+    let own = outer.path().join("trust");
+    fs::copy(&trust, &own).unwrap();
+    for inner in [
+        None,
+        Some(app.join(".git")),
+        Some(outer.path().join("apps/.git")),
+    ] {
+        if let Some(inner) = inner {
+            fs::write(inner, "gitdir: elsewhere\n").unwrap();
+        }
+        held(
+            environment(&app, &["check"], own.to_str()),
+            "inside the project or its repository",
+        );
+    }
+}
+
 /// A module that answers yes in the place of OTP's own. The environment of the
 /// runtime must not bring it into the signer.
 #[cfg(feature = "server")]

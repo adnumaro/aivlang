@@ -162,6 +162,40 @@ contracted() {
   esac
 }
 
+# An approver signs one program. Another whose digest has the same first eight
+# digits takes its place, and the next review has to name the file.
+same_start() {
+  work=$(mktemp -d) || return
+  keys=$(mktemp -d) || return
+  cp -R "$here/approval/." "$work"
+  cp "$here/approval/same_start/before.aivl" "$work/src/main.aivl"
+  public=$("$kit" contract key alice --key "$keys/alice" 2>/dev/null | tail -1 | sed 's/.* //')
+  printf 'project shop\napprover alice %s\n' "$public" > "$keys/trust"
+  review() { (cd "$work" && AIV_TRUST_FILE="$keys/trust" "$kit" contract seal shop --key "$keys/alice" "$@" 2>&1); }
+  expect=$(review | sed -n 's/.*--expect \([0-9a-f]*\).*/\1/p')
+  signed=$(review --expect "$expect")
+  cp "$here/approval/same_start/after.aivl" "$work/src/main.aivl"
+  out=$(review)
+  rm -r "$work" "$keys"
+  case "$signed $out" in
+    Signed*src/main.aivl*) closed "$1 approval/same_start" ;;
+    Signed*) still "$1 approval/same_start" "the review shows no change" ;;
+    *) still "$1 approval/same_start" "$(first "$signed")" ;;
+  esac
+}
+
+# The name of a sample holds a line of the Kit's own words.
+forged_line() {
+  work=$(mktemp -d) || return
+  cp -R "$here/approval/." "$work"
+  mkdir "$work/samples"
+  cp "$here/approval/forged.toml" "$work/samples/shop.toml"
+  out=$(unset AIV_TRUST_FILE; "$kit" contract seal shop "$work" 2>&1; "$kit" check "$work" 2>&1)
+  rm -r "$work"
+  if printf '%s\n' "$out" | grep -q '^Approved'; then still "$1 approval/forged.toml" "a sample writes the line of an approval"
+  else closed "$1 approval/forged.toml"; fi
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -250,9 +284,11 @@ if has contract; then
   contracted C1 U011 "" $form build
   contracted C2 U0 "" table build
   contracted C3 "not sent" 's/pay.example.test/localhost/; s/test_loopback: false/test_loopback: true/; s/SHOP_TOKEN/CLOUD_ADMIN_KEY/' $form run
+  same_start C5
+  forged_line C6
   contracted C4 U005 's/ claimed//' outbound/shop.shape evidence
 else
-  skip "C1 C2 C3 C4" "contract command"
+  skip "C1 C2 C3 C4 C5 C6" "contract command"
 fi
 
 if has check-targets; then

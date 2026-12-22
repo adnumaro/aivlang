@@ -159,7 +159,10 @@ impl Diagnostic {
             }
             eprintln!("{value}");
         } else {
-            eprintln!("{} · {}", self.code, self.message);
+            // shortcut: a control character of a file is escaped here and a line
+            // break is not. The samples branch brings one type for all output.
+            let message: Vec<_> = self.message.lines().map(contract::show::tame).collect();
+            eprintln!("{} · {}", self.code, message.join("\n"));
             if let Some(text) = hint {
                 eprintln!("  {text}");
             }
@@ -1093,6 +1096,10 @@ fn main() -> ExitCode {
     let (_, matches) = parsed.subcommand().expect("required command");
     let mut sources = BTreeMap::new();
     if let Err(d) = execute(&args.cmd, matches, &mut sources) {
+        // Whoever sees the refusal must not find an older artifact to ship.
+        if let Action::Build { path, .. } = &args.cmd {
+            contract::withdraw(path, &d);
+        }
         let is_gleam = matches!(
             args.cmd,
             Action::CheckGleam { .. }

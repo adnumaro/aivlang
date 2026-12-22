@@ -101,7 +101,7 @@ There is one rule, and the host's client is generated from its answer. It does n
 
 From edition 5 on, `aiv.toml` asks like a contract does. That edition is not part of this Kit yet.
 
-`run`, `build`, `bundle`, a delivering `dispatch` and `record` say why before they refuse. A command that forgot to ask would still produce a program without an address. `check` never needs an approval. It ends with `Advisory` when the author's part is done.
+`run`, `build`, `bundle`, a delivering `dispatch` and `record` say why before they refuse. A refused `build` also removes the artifact of an earlier one, so nobody ships it by mistake. A command that forgot to ask would still produce a program without an address. `check` never needs an approval. It ends with `Advisory` when the author's part is done.
 
 The host refuses a reply that carries the credential in a field or header that the program reads. The outcome is `Unknown(Unexpected)`, and nothing says why. In a part that nobody reads, the credential disappears without a word. `aivk contract record` does say it.
 
@@ -120,7 +120,12 @@ recorder rita PUBLIC
 approvals 1
 ```
 
-`aivk contract seal shop PROJECT --key FILE` signs nothing. It prints what the key would approve: all of it the first time, and later only what changed since the same key signed last. Repeat it with the `--expect` value that it prints to sign that text and no other. `aivk teach --approval` is the lesson. `aivk check` then prints the approver, the start of the public key and the trust file in force. The word `Approved` appears only there.
+`aivk contract seal shop PROJECT --key FILE` signs nothing. It prints what the key would approve: all of it the first time, and later every entry that differs from what the same key signed last. Repeat it with the `--expect` value that it prints to sign that text and no other. `aivk teach --approval` is the lesson. `aivk check` then prints a line that starts with `Approved`, with the approver, the start of the public key and the trust file in force. No other line of the Kit starts with that word, and no text of a project can write one.
+
+The review is what an approver decides on, so two rules hold for it.
+
+- **It compares whole digests.** A file appears with the first eight digits of its digest as a label. Two programs with the same eight digits take 0.2 seconds to make. If two labels agree, the review prints both digests in full.
+- **It shows no text of a file as it came.** A name is an identifier or it is refused. Any other text appears as itself only if it is plain ASCII, and in quotes with escapes otherwise. The Kit's own marks, such as `·`, are escaped too.
 
 An approval covers this and nothing else:
 
@@ -139,8 +144,10 @@ A trust file or a private key is refused when one of these holds. Nothing else i
 
 - It is no regular file, or a symbolic link.
 - It has a second name, a hard link.
-- It lies in the project, or in the repository around it: the nearest folder upwards that holds `.git`.
+- It lies in the project, or in the outermost repository around it: the highest folder that holds `.git`. A repository that an author makes inside another one does not bring the line closer.
 - Another account can change the trust file, or read the private key.
+
+**The operator keeps the trust file where the author cannot write.** The Kit cannot know where that is. An author who may write above the project, or who removes the outer `.git`, moves the line. `AIV_TRUST_FILE` set to nothing is refused, because somebody meant to name a file.
 
 A process of the same account can still change the environment, replace the Kit or read the key. Keep the author under another account or on another machine.
 
@@ -184,7 +191,7 @@ It reported four texts that were missing or wrong: the lesson never showed the `
 These are the [questions for admitting a feature](principles.md#questions-for-admitting-a-feature).
 
 1. **Which problem does it prevent?** The author of a program also writes what it may send and where. A review of `aiv.toml` is the only guard, and no command asks whether it happened.
-2. **What exactly does it prevent, and what remains?** Without a trusted signature over these contracts and this program, no command or artifact of the Kit holds the address of a real place. The [limits](#limits) remain. A reviewer [found four ways past the first version](escapes.md#a-contract-that-nobody-approved).
+2. **What exactly does it prevent, and what remains?** Without a trusted signature over these contracts and this program, no command or artifact of the Kit holds the address of a real place. The [limits](#limits) remain. Reviewers [found four ways past the first version](escapes.md#a-contract-that-nobody-approved) and [two ways to deceive an approver](escapes.md#what-the-approver-saw).
 3. **How will the AI know what to fix?** Each refusal points at a value. `Advisory` says that the author is done and who decides.
 4. **What is derived and what does product engineering decide?** The Kit derives the markers, the seal and what changed. The author names things and chooses what to read. An approver decides on the place, the limits, the inputs and the claims.
 5. **Would a library or the Kit suffice?** The Kit does all of it. The language has no new syntax. The distinct input types are ordinary Aiv types that the Kit generates.

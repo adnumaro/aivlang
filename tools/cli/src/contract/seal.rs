@@ -7,8 +7,8 @@
 //! The digest covers the whole record and has no key. Alone it stops a change
 //! that nobody sealed and not a person or agent who may write both the contract
 //! and the seal. The signatures under it close that where `trust` checks them.
-use super::{Problem, evidence::Sample, problem};
-use crate::{MANIFEST, runtime::shape_id};
+use super::{Problem, evidence::Sample, problem, show};
+use crate::{Diagnostic, MANIFEST, runtime::shape_id};
 use std::{collections::BTreeMap, fmt::Write};
 
 /// One value or claim that rests on an approval, and where the project states it.
@@ -27,7 +27,7 @@ impl Row {
     }
 }
 
-#[derive(Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Seal {
     pub digest: String,
     rows: Vec<(String, String)>,
@@ -42,7 +42,10 @@ pub struct Seal {
 
 /// The authority over a destination that aiv.toml gives: which modules may
 /// call it and what the queue sends. An import alone gives types and no call.
-pub fn users(destination: &str, manifest: &toml::Table) -> Vec<Row> {
+/// A value of aiv.toml can hold any text, and a seal has one line for each. So
+/// the row holds the form that a reader sees, which differs whenever the text
+/// does. A module has a name and is refused without one.
+pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diagnostic> {
     let row = |name: String, value: String| Row {
         name,
         value,
@@ -50,11 +53,17 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Vec<Row> {
         line: 0,
     };
     let text =
-        |value: Option<&toml::Value>| value.and_then(|v| v.as_str()).unwrap_or("").to_owned();
+        |value: Option<&toml::Value>| show::name(value.and_then(|v| v.as_str()).unwrap_or("-"));
     let mut rows = Vec::new();
     let grant = format!("Http<{destination}>");
     let modules = manifest.get("modules").and_then(|m| m.as_table());
     for (module, policy) in modules.into_iter().flatten() {
+        if !aiv_transition::valid_name(module) {
+            return Err(Diagnostic::project(
+                "A004",
+                format!("{MANIFEST} · Invalid module name · {}", show::short(module)),
+            ));
+        }
         let grants = policy.get("grants").and_then(|g| g.as_array());
         if grants
             .into_iter()
@@ -70,12 +79,13 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Vec<Row> {
         let Some(exchange) = dispatch.and_then(|d| d.get(step)) else {
             continue;
         };
-        let call = text(exchange.get("call"));
-        if call.split('.').next() == Some(destination) {
+        let call = exchange.get("call").and_then(|call| call.as_str());
+        if call.and_then(|call| call.split('.').next()) == Some(destination) {
             queued.push(row(
                 format!("dispatch.{step}"),
                 format!(
-                    "{call} key {} request {}",
+                    "{} key {} request {}",
+                    text(exchange.get("call")),
                     text(exchange.get("key")),
                     text(exchange.get("request"))
                 ),
@@ -86,11 +96,12 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Vec<Row> {
         let on = text(dispatch.and_then(|d| d.get("on")));
         rows.push(row("dispatch.on".into(), on));
         if let Some(seconds) = dispatch.and_then(|d| d.get("deadline_seconds")) {
-            rows.push(row("dispatch.deadline_seconds".into(), seconds.to_string()));
+            let seconds = show::name(seconds.to_string().trim());
+            rows.push(row("dispatch.deadline_seconds".into(), seconds));
         }
     }
     rows.extend(queued);
-    rows
+    Ok(rows)
 }
 
 /// The closed list of what an approval is about. Each file above is there with
@@ -178,8 +189,12 @@ impl Seal {
             .collect()
     }
 
-    /// Only the text that the Kit writes. None after an edit by hand.
+    /// Only the text that the Kit writes. None after an edit by hand. Its lines
+    /// reach the approver, and the Kit writes nothing but printable ASCII.
     pub fn read(destination: &str, text: &str) -> Option<Self> {
+        if !text.bytes().all(|b| matches!(b, b' '..=b'~' | b'\n')) {
+            return None;
+        }
         let mut parts = text.split("\n\n").skip(1).map(|part| {
             let lines = part.lines().skip(1).map(|line| line.strip_prefix("  "));
             lines.collect::<Option<Vec<_>>>()
@@ -308,37 +323,67 @@ impl Seal {
         out
     }
 
+    /// Everything that the seal states, one entry a line. A digest of the Kit has
+    /// a short label beside it. Only the whole entry is compared.
+    fn entries(&self) -> Vec<Entry> {
+        let digest = |words: String, digest: &str| Entry {
+            label: format!("{words} {}", &digest[..digest.len().min(8)]),
+            whole: format!("{words} {digest}"),
+        };
+        let words = |whole: String| Entry {
+            label: whole.clone(),
+            whole,
+        };
+        let rows = self.rows.iter().map(|(name, value)| match is_file(name) {
+            true => digest(name.clone(), value),
+            false => words(format!("{name} {value}")),
+        });
+        let claims = self
+            .claims
+            .iter()
+            .map(|claim| words(format!("claimed {claim}")));
+        let samples = self.samples.iter().map(|(name, sample)| {
+            let (origin, mark) = sample.rsplit_once(' ').unwrap_or(("", sample));
+            digest(format!("sample {name} {origin}"), mark)
+        });
+        let program = self.program.iter();
+        let program = program.map(|(name, mark)| digest(format!("program {name}"), mark));
+        rows.chain(claims).chain(samples).chain(program).collect()
+    }
+
     /// What a new seal changes, for the operator who writes it.
     pub fn changes(&self, old: &Self) -> String {
-        let lines = |seal: &Self| -> Vec<String> {
-            let rows = seal
-                .rows
-                .iter()
-                .map(|(name, value)| format!("{name} {value}"));
-            let claims = seal.claims.iter().map(|claim| format!("claimed {claim}"));
-            let samples = seal.samples.iter().map(|(name, sample)| {
-                let short = sample.len() - 56;
-                format!("sample {name} {}", &sample[..short])
-            });
-            let program = seal
-                .program
-                .iter()
-                .map(|(name, digest)| format!("program {name} {}", &digest[..8]));
-            rows.chain(claims).chain(samples).chain(program).collect()
+        let (before, after) = (old.entries(), self.entries());
+        let gone = |these: &[Entry], those: &[Entry]| -> Vec<usize> {
+            let missing = |entry: &Entry| !those.iter().any(|other| other.whole == entry.whole);
+            (0..these.len()).filter(|i| missing(&these[*i])).collect()
         };
-        let (before, after) = (lines(old), lines(self));
         let mut out = String::new();
-        for line in before.iter().filter(|line| !after.contains(line)) {
-            writeln!(out, "  - {line}").unwrap();
-        }
-        for line in after.iter().filter(|line| !before.contains(line)) {
-            writeln!(out, "  + {line}").unwrap();
+        for (mark, these, those) in [('-', &before, &after), ('+', &after, &before)] {
+            for i in gone(these, those) {
+                // A label that both sides have would show no difference.
+                let entry = &these[i];
+                let alike = those.iter().any(|other| other.label == entry.label);
+                let text = if alike { &entry.whole } else { &entry.label };
+                writeln!(out, "  {mark} {text}").unwrap();
+            }
         }
         if out.is_empty() && self.rows != old.rows {
             out += "  The order of the inputs changes.\n";
         }
         out
     }
+}
+
+struct Entry {
+    label: String,
+    whole: String,
+}
+
+/// The rows that name a contract file by its folder. Their value is a digest of
+/// the Kit. No field, module or setting has a name with a folder in front.
+fn is_file(name: &str) -> bool {
+    name.starts_with("outbound/")
 }
 
 fn listed(sample: &Sample) -> String {
@@ -348,4 +393,63 @@ fn listed(sample: &Sample) -> String {
         "written"
     };
     format!("{origin} {}", sample.digest)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn seal(program: &str, sample: &str, form: &str) -> Seal {
+        let mut seal = Seal {
+            rows: vec![
+                ("outbound/shop.form".into(), form.into()),
+                ("host".into(), "a.example".into()),
+            ],
+            samples: BTreeMap::from([("find.one".into(), format!("written {sample}"))]),
+            ..Seal::default()
+        };
+        seal.program.insert("src/main.aivl".into(), program.into());
+        seal
+    }
+
+    /// An approver signs what the review shows. Digests that start alike are
+    /// cheap to make, so the whole one decides, and a label that both sides
+    /// have is written out.
+    #[test]
+    fn a_review_compares_whole_digests() {
+        let digest = |end: char| format!("a8cab066{}", end.to_string().repeat(56));
+        let (one, two) = (digest('1'), digest('2'));
+        let base = seal(&one, &one, &one);
+        assert_eq!(base.changes(&base), "");
+        for (changed, name) in [
+            (seal(&two, &one, &one), "program src/main.aivl"),
+            (seal(&one, &two, &one), "sample find.one written"),
+            (seal(&one, &one, &two), "outbound/shop.form"),
+        ] {
+            let shown = format!("  - {name} {one}\n  + {name} {two}\n");
+            assert_eq!(changed.changes(&base), shown);
+            assert!(changed.review("shop", Some(&base)).contains(&shown));
+        }
+        // Otherwise eight digits are enough to tell them apart by eye.
+        let other = seal(&"b".repeat(64), &one, &one);
+        let shown = "  - program src/main.aivl a8cab066\n  + program src/main.aivl bbbbbbbb\n";
+        assert_eq!(other.changes(&base), shown);
+        // A value of the author is never shortened, whatever it looks like.
+        let mut key = base.clone();
+        key.rows[1].1 = one.clone();
+        assert!(key.changes(&base).ends_with(&format!("  + host {one}\n")));
+    }
+
+    /// A seal that somebody wrote by hand reaches the approver too.
+    #[test]
+    fn a_seal_holds_nothing_but_plain_lines() {
+        let base = seal(&"1".repeat(64), &"2".repeat(64), &"3".repeat(64));
+        for odd in ["a\u{1b}[2J", "a\rb", "a\u{9b}", "a\u{b7}b"] {
+            let mut forged = base.clone();
+            forged.signatures.insert("alice".into(), "0".into());
+            forged.rows[1].1 = odd.into();
+            forged.digest = forged.identity("shop");
+            assert!(Seal::read("shop", &forged.text()).is_none(), "{odd:?}");
+        }
+    }
 }

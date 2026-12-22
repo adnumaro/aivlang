@@ -9,7 +9,7 @@ const HOLDS: &str = "A shape holds newtype Name String, set Name with one text a
 
 /// The version of this closed list, as a seal names it.
 pub fn mark() -> String {
-    crate::runtime::shape_id("aiv/shape/v2")[..8].into()
+    crate::runtime::shape_id("aiv/shape/v2")
 }
 
 /// Where a value travels. Only an input of a call uses a header or the path.

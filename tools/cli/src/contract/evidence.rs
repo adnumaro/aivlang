@@ -6,8 +6,11 @@
 //!
 //! Only the Kit makes a recording. A sample that somebody wrote is a claim
 //! itself: `samples` still decodes it, and here it proves nothing.
-use super::{FORM, Lowered, Problem, Row, SHAPE, UNSAID, place, problem, report, shape::Decl};
-use crate::{Diagnostic, runtime::shape_id};
+use super::{
+    FORM, Lowered, Problem, Row, SHAPE, UNSAID, place, problem, report, shape::Decl, show,
+    show::short as shown,
+};
+use crate::{Diagnostic, infra::identifier, runtime::shape_id};
 use aiv_transition::{Destination, Field, Kind, Shape};
 use serde::Deserialize;
 use serde_json::Value;
@@ -82,6 +85,16 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
     let mut issues = Vec::new();
     for (call, samples) in calls {
         for (sample, value) in samples {
+            // A name goes on to every reader, and to the seal.
+            if let Some(odd) = [&call, &sample].into_iter().find(|name| !identifier(name)) {
+                return Err(Diagnostic::project(
+                    "N104",
+                    format!(
+                        "{file} · {} · Name a sample with two lowercase identifiers, as [charge.paid].",
+                        shown(odd)
+                    ),
+                ));
+            }
             let name = format!("{call}.{sample}");
             let digest = shape_id(&value.to_string());
             let entry: Entry = serde_json::from_value(value.clone()).map_err(|_| invalid())?;
@@ -92,7 +105,10 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
             let (recorded, proves) = match words[..] {
                 ["written"] | [""] => (false, false),
                 ["recorded", at, time, seen, ref by @ ..]
-                    if seen == mark(at, time, &call, &value) && matches!(by.len(), 0 | 2) =>
+                    if seen == mark(at, time, &call, &value)
+                        && matches!(by.len(), 0 | 2)
+                        && by.first().is_none_or(|by| identifier(by))
+                        && [at, time].into_iter().all(show::plain) =>
                 {
                     given = seen.into();
                     signed = by
@@ -716,12 +732,6 @@ pub fn lost(lowered: &Lowered, samples: &[Sample]) -> Vec<String> {
     .collect()
 }
 
-/// A text of a reply, for a reader. It never reaches a terminal as it came.
-pub fn shown(text: &str) -> String {
-    let short: String = text.chars().take(64).collect();
-    Value::String(short).to_string()
-}
-
 /// Every line of a shape that a recording contradicts. What else has no basis
 /// follows from these, so they come first and alone.
 pub fn misfits(name: &str, lowered: &Lowered, samples: &[Sample]) -> Vec<(String, Problem)> {
@@ -870,7 +880,11 @@ pub fn judge(
         let extra = seen.extra.iter().filter(|((d, _), _)| *d == decl.name);
         let keys: Vec<_> = extra.map(|((_, key), at)| (key.as_str(), at)).collect();
         if let Some((_, at)) = keys.first() {
-            let list: Vec<_> = keys.iter().take(8).map(|(key, _)| *key).collect();
+            let list: Vec<_> = keys
+                .iter()
+                .take(8)
+                .map(|(key, _)| show::name(key))
+                .collect();
             let why = format!(
                 "{at} has keys that nothing mentions: {}. Run aivk contract fill {name}.",
                 list.join(", ")

@@ -3,7 +3,7 @@
 //! the outcome that the product expects for each. The verdict comes from the
 //! generated host module, the same source that the Kit packages. This file
 //! reads the samples and reports. It never decodes a reply itself.
-use crate::{Diagnostic, contract::May, outbound, project::Checked, runtime};
+use crate::{Diagnostic, contract::{May, show::line}, outbound, project::Checked, runtime};
 use aiv_transition::{Kind, Shape};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -83,7 +83,7 @@ pub fn check(root: &Path, app: &Checked) -> Result<(usize, BTreeSet<String>), Di
         .collect();
     let dir = root.join(DIR);
     let invalid =
-        |at: &str, message: &str| Diagnostic::project("N104", format!("{at} · {message}"));
+        |at: &str, message: &str| Diagnostic::project("N104", format!("{} · {message}", line(at)));
     for (name, destination) in &app.outbound {
         if destination.samples.is_some() && !dir.join(format!("{name}.toml")).is_file() {
             return Err(invalid(
@@ -260,13 +260,13 @@ pub fn check(root: &Path, app: &Checked) -> Result<(usize, BTreeSet<String>), Di
         let outcome = result["outcome"].as_str().unwrap_or_default();
         // The cause in brackets belongs to the report. Only the outcome is expected.
         if outcome.split('(').next() != Some(expect) {
-            issues.push(format!(
+            issues.push(line(&format!(
                 "{at} · expected {expect}, the host decodes {outcome}. {}",
                 result["why"].as_str().unwrap_or_default()
-            ));
+            )));
         }
         if let Some(difference) = result["request"].as_str() {
-            issues.push(format!("{at} · request · {difference}"));
+            issues.push(line(&format!("{at} · request · {difference}")));
         }
     }
     if issues.is_empty() {

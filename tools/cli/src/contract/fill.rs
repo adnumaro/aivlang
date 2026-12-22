@@ -6,9 +6,10 @@
 //! seal does not list it until an operator decides.
 use super::{
     Basis, FORM, SHAPE, UNSEEN,
-    evidence::{self, Survey, misfits, shown},
+    evidence::{self, Survey, misfits},
     named, place, report,
     shape::Decl,
+    show,
 };
 use crate::Diagnostic;
 use aiv_core::{parse::lexer::string_to_keyword, strings::to_snake_case};
@@ -27,6 +28,12 @@ fn writable(text: &str) -> bool {
         && text
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+}
+
+/// Whether a line of a shape can name a key. A text that cannot would write
+/// lines of its own.
+fn holds(key: &str) -> bool {
+    show::plain(key) && !key.contains([' ', ','])
 }
 
 /// `a, b unread`, in as many lines as it takes.
@@ -104,8 +111,9 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
     let seen = Survey::of(d, decls, &basis.samples, false);
     let source = parts.shape.as_deref().unwrap_or("");
     let mut lines: Vec<Vec<String>> = source.lines().map(|line| vec![line.into()]).collect();
+    // A key of the provider becomes a line of the shape only if one can hold it.
     let left = |decl: &str| -> Vec<&str> {
-        let keys = seen.extra.keys().filter(|(d, _)| d == decl);
+        let keys = seen.extra.keys().filter(|(d, key)| d == decl && holds(key));
         keys.map(|(_, key)| key.as_str()).collect()
     };
     let mark = |line: &mut String, claimed: bool| {
@@ -268,7 +276,14 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
     for (choice, text) in strange {
         println!(
             "A recording has a text that no line can hold, in {choice}: {}. Name a constructor for any other text, as choice {choice} by place or Other.",
-            shown(text)
+            show::short(text)
+        );
+    }
+    let odd = seen.extra.keys().filter(|(_, key)| !holds(key));
+    for (decl, key) in odd.take(8) {
+        println!(
+            "A recording has a key that no line can hold, in {decl}: {}.",
+            show::short(key)
         );
     }
     let own = declared(root);
@@ -292,6 +307,7 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         let types: Vec<_> = types
             .into_iter()
             .filter(|(path, _)| asked && open || !known(path))
+            .filter(|(path, _)| holds(path))
             .collect();
         if types.is_empty() {
             continue;
@@ -311,12 +327,15 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         for line in choices(&types, decl, &own) {
             println!("{step}{line}");
         }
-        for path in seen.keyed(name) {
+        for path in seen.keyed(name).into_iter().filter(|path| holds(path)) {
             println!(
                 "The keys of {path} look like data. If they are, start the record of that List with a line for them, as id String key."
             );
         }
-        let chooser = seen.choosers.get(name).filter(|_| open && step.is_empty());
+        let chooser = seen
+            .choosers
+            .get(name)
+            .filter(|by| open && step.is_empty() && holds(by));
         if let Some(by) = chooser {
             println!(
                 "{by} seems to say which form {name} has. If it does, write choice {name} by {by} in place of record {name}, without lines, then aivk contract fill."

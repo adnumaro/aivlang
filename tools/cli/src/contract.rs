@@ -11,6 +11,7 @@ mod form;
 mod record;
 mod seal;
 mod shape;
+pub mod show;
 mod trust;
 
 use crate::{Diagnostic, MANIFEST, infra::identifier};
@@ -57,7 +58,7 @@ fn problem(code: &'static str, line: usize, field: &str, why: impl Into<String>)
     Problem {
         code,
         line,
-        field: field.into(),
+        field: show::name(field),
         why: why.into(),
     }
 }
@@ -75,9 +76,16 @@ fn repair(code: &str) -> &'static str {
 /// author pays for each word, so a file, a sentence and a repair appear once.
 fn report(problems: &[(String, Problem)]) -> Diagnostic {
     const LINES: usize = 12;
+    // Every text of a file was converted where it came in. This holds also for
+    // one that somebody forgets: a problem is one line.
+    let problems: Vec<_> = problems.iter().map(|(at, p)| (show::line(at), p)).collect();
+    let reasons: Vec<_> = problems
+        .iter()
+        .map(|(_, p)| show::line(p.why.trim()))
+        .collect();
     let (mut file, mut why) = ("", "");
     let mut text = String::new();
-    for (at, p) in problems.iter().take(LINES) {
+    for ((at, p), reason) in problems.iter().zip(&reasons).take(LINES) {
         if !text.is_empty() {
             text.push('\n');
         }
@@ -86,12 +94,8 @@ fn report(problems: &[(String, Problem)]) -> Diagnostic {
             0 => String::new(),
             line => format!("line {line}"),
         };
-        let same = p.why.trim() == why;
-        let parts = [
-            line.as_str(),
-            &p.field,
-            if same { "" } else { p.why.trim() },
-        ];
+        let same = reason == why;
+        let parts = [line.as_str(), &p.field, if same { "" } else { reason }];
         for (i, part) in parts
             .into_iter()
             .filter(|part| !part.is_empty())
@@ -100,7 +104,7 @@ fn report(problems: &[(String, Problem)]) -> Diagnostic {
             text += if at == file && i == 0 { "" } else { " · " };
             text += part;
         }
-        (file, why) = (at, p.why.trim());
+        (file, why) = (at, reason);
     }
     if problems.len() > LINES {
         text += &format!("\nand {} more", problems.len() - LINES);
@@ -198,10 +202,11 @@ fn scan(root: &Path, kind: &str) -> Result<Vec<(String, String)>, Diagnostic> {
             continue;
         }
         if !ty.is_file() || kind.is_empty() {
-            return Err(misplaced(&format!("{folder}/{file}")));
+            return Err(misplaced(&format!("{folder}/{}", show::name(&file))));
         }
-        let text = fs::read_to_string(entry.path())
-            .map_err(|e| Diagnostic::project("U000", format!("{folder}/{file} · {e}")))?;
+        let text = fs::read_to_string(entry.path()).map_err(|e| {
+            Diagnostic::project("U000", format!("{folder}/{} · {e}", show::name(&file)))
+        })?;
         found.push((file, text));
     }
     Ok(found)
@@ -222,23 +227,31 @@ fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
     for (file, text) in scan(root, OUTBOUND)? {
         let known = |(name, _): &(&str, &str)| identifier(name);
         let Some((name, extension)) = file.split_once('.').filter(known) else {
-            return Err(misplaced(&format!("{DIR}/{OUTBOUND}/{file}")));
+            return Err(misplaced(&format!(
+                "{DIR}/{OUTBOUND}/{}",
+                show::name(&file)
+            )));
         };
         let parts = contracts.entry(name.into()).or_default();
         *match extension {
             FORM => &mut parts.outbound,
             SHAPE => &mut parts.shape,
             SEAL => &mut parts.seal,
-            _ => return Err(misplaced(&format!("{DIR}/{OUTBOUND}/{file}"))),
+            _ => {
+                return Err(misplaced(&format!(
+                    "{DIR}/{OUTBOUND}/{}",
+                    show::name(&file)
+                )));
+            }
         } = Some(text);
     }
     for (file, text) in scan(root, CALL)? {
         let words: Vec<_> = file.split('.').collect();
         let [name, call, FORM] = words[..] else {
-            return Err(misplaced(&format!("{DIR}/{CALL}/{file}")));
+            return Err(misplaced(&format!("{DIR}/{CALL}/{}", show::name(&file))));
         };
         if !identifier(name) || !identifier(call) {
-            return Err(misplaced(&format!("{DIR}/{CALL}/{file}")));
+            return Err(misplaced(&format!("{DIR}/{CALL}/{}", show::name(&file))));
         }
         let parts = contracts.entry(name.into()).or_default();
         parts.calls.insert(call.into(), text);
@@ -953,7 +966,7 @@ fn chosen(manifest: &toml::Table) -> Option<String> {
 fn using(manifest: &toml::Table, uses: impl Fn(&toml::Value) -> bool) -> Option<String> {
     let outbound = manifest.get("outbound")?.as_table()?;
     let found = outbound.iter().find(|(_, destination)| uses(destination));
-    found.map(|(name, _)| name.clone())
+    found.map(|(name, _)| show::name(name))
 }
 
 /// aiv.toml and contracts/ of a project, read once. The program is built from
@@ -1006,8 +1019,8 @@ impl Contracts {
             return Err(Diagnostic::project(
                 "U000",
                 format!(
-                    "{MANIFEST} · [outbound.{first}] · A project with {DIR}/ declares every destination there. Move this one to {}.",
-                    place(first, FORM)
+                    "{MANIFEST} · [outbound.{}] · A project with {DIR}/ declares every destination there. Move this one to {DIR}/{OUTBOUND}/.",
+                    show::name(first)
                 ),
             ));
         }
@@ -1239,7 +1252,8 @@ impl Verdict {
                 ));
             }
             let Some(why) = &standing.why else {
-                let trust = self.trust.as_deref().unwrap_or(Path::new("")).display();
+                let trust = self.trust.as_deref().unwrap_or(Path::new(""));
+                let trust = show::name(&trust.to_string_lossy());
                 notes.push(format!(
                     "Approved · {name} · {} · trust {trust}",
                     standing.by.join(", ")
@@ -1427,6 +1441,26 @@ fn approved(name: &str, parts: &Parts) -> Result<Seal, Diagnostic> {
     })
 }
 
+/// Take away what an earlier build of this project left, when a build is refused
+/// for what the program may send. A project with contracts/ loses it for every
+/// refusal. Any other keeps its file when it only does not compile.
+pub fn withdraw(root: &Path, why: &Diagnostic) {
+    if !why.code.starts_with('U') && !root.join(DIR).is_dir() {
+        return;
+    }
+    let manifest = fs::read_to_string(root.join(MANIFEST)).unwrap_or_default();
+    let manifest = manifest.parse::<toml::Table>().unwrap_or_default();
+    let entry = manifest.get("entry").and_then(|entry| entry.as_str());
+    let Some(entry) = entry.filter(|entry| aiv_transition::valid_name(entry)) else {
+        return;
+    };
+    let folder = root.join("build");
+    let file = folder.join(crate::runtime::worker_file(entry));
+    if !folder.is_symlink() && file.is_file() && fs::remove_file(&file).is_ok() {
+        eprintln!("Removed the artifact of an earlier build.");
+    }
+}
+
 /// The files of one destination that a command names.
 fn named(root: &Path, name: &str) -> Result<Parts, Diagnostic> {
     load(root)?.remove(name).ok_or_else(|| {
@@ -1481,7 +1515,7 @@ impl Basis {
             authority.push(row(file, form::mark(CALL)));
         }
         authority.append(&mut lowered.authority);
-        authority.extend(seal::users(name, &manifest));
+        authority.extend(seal::users(name, &manifest)?);
         Ok(Self {
             lowered,
             authority,
@@ -1569,8 +1603,11 @@ fn seal(
                 print!("{}", new.review(name, last.as_ref()));
                 let mut sources = crate::project::load(root)?;
                 if let Err(why) = crate::project::check(root, &mut sources) {
-                    let first = why.message.lines().next().unwrap_or("").to_owned();
-                    println!("This program does not check yet · {} · {first}", why.code);
+                    // Its text can quote a source file. The code is enough here.
+                    println!(
+                        "This program does not check yet · {} · See aivk check.",
+                        why.code
+                    );
                 }
                 println!("Nothing is signed. To approve exactly this, add --expect {statement}");
                 return Ok(());
@@ -1579,7 +1616,7 @@ fn seal(
         new.signatures.insert(holder.name.clone(), signature);
         fs::write(&memory, new.text())?;
         fs::write(root.join(&file), new.text())?;
-        println!("Signed {file} · {}", holder.name);
+        println!("Signed {file} · {}", trust.approver(&holder.name));
         return Ok(());
     }
     fs::write(root.join(&file), new.text())?;
@@ -1594,7 +1631,10 @@ fn seal(
         Ok(_) => (!basis.issues.is_empty()).then(|| report(&basis.issues).message),
     };
     if let Some(first) = open.as_deref().and_then(|message| message.lines().next()) {
-        println!("Not complete, so nothing builds yet · {first}");
+        println!(
+            "Not complete, so nothing builds yet · {}",
+            show::line(first)
+        );
     }
     Ok(())
 }
@@ -2040,6 +2080,22 @@ mod tests {
         let found = lowered(file, ticket, "path").err().unwrap();
         let start = "contracts/outbound/call/gateway.charge.form · line 2 · path · ChargeInput.key";
         assert!(found.message.starts_with(start), "{}", found.message);
+    }
+
+    /// Texts are converted where they come in. A refusal holds also for one that
+    /// somebody forgets there: each problem is one line of plain characters.
+    #[test]
+    fn a_refusal_is_one_line_for_each_problem() {
+        let words = "x\n\u{1b}[2JApproved · shop";
+        let found = report(&[
+            ("a.form".into(), problem("U003", 1, words, words)),
+            ("b\nc".into(), problem("U003", 2, "host", "Plain.")),
+        ]);
+        assert_eq!(
+            found.message,
+            "a.form · line 1 · \"x\\n\\u001b[2JApproved \\u00b7 shop\" · x\\n\\u001b[2JApproved · shop\n\
+             b\\nc · line 2 · host · Plain."
+        );
     }
 
     /// The program is built from the bytes that were judged, whatever lies in

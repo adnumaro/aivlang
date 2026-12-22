@@ -147,7 +147,7 @@ pub const CALL: &[Field] = &[
     .with(" (needs error in the outbound form)"),
 ];
 
-/// A short digest of a definition. The seal lists it, so a changed definition
+/// The digest of a definition. The seal lists it, so a changed definition
 /// asks for a new approval of the values that were written for the old one.
 pub fn mark(kind: &str) -> String {
     let (_, fields) = KINDS
@@ -158,7 +158,7 @@ pub fn mark(kind: &str) -> String {
     for f in *fields {
         text += &format!("{} {} {}\n", f.sealed, f.name, f.accepts);
     }
-    shape_id(&text)[..8].into()
+    shape_id(&text)
 }
 
 struct Row<'a> {
