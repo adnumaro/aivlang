@@ -732,7 +732,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Write one function made of condition -> result rows. Compare inputs directly with inputs or literals so that every situation can be derived."
         }
         "RD06" => {
-            "Compare two or more replies with distinct file names. Check Erlang/OTP. Split a request that needs too many situations."
+            "Compare two or more replies with distinct file names. Check Erlang/OTP. Compare fewer replies or split a request that needs too many situations."
         }
         "RD07" => {
             "Fix the reported condition, move its row up or remove the row. Then cite each sentence from a row that decides."

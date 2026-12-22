@@ -399,6 +399,129 @@ fn three_separate_points_stay_apart_however_the_rule_is_written() {
 }
 
 #[test]
+fn two_spellings_of_one_rule_give_the_same_decisions() {
+    let desk = Desk::new();
+    let two = desk.file(
+        "two.toml",
+        trial("request.toml").replace(
+            "  \"Quiero que la gente del equipo pueda aprobar gastos sin depender de mí.\",\n",
+            "",
+        ),
+    );
+    let reply = |name: &str, rows: &[(&str, &str)]| desk.file(name, rule(HEADER, rows));
+    let allow = reply(
+        "allow.json",
+        &[
+            ("who.manager && !expense.approved -> True", "1"),
+            ("_ -> False", "2"),
+        ],
+    );
+    let deny = reply(
+        "deny.json",
+        &[
+            ("!who.manager -> False", "1"),
+            ("expense.approved -> False", "2"),
+            ("_ -> True", "assumed"),
+        ],
+    );
+    let limit = reply(
+        "limit.json",
+        &[("expense.amount <= 500 -> True", "1"), ("_ -> False", "2")],
+    );
+    let same = compare(&two, &[allow.clone(), deny.clone()]);
+    assert_eq!(same["open_decisions"], json!([]));
+    // By hand: may a person who is no manager approve a small expense, may a
+    // small approved expense be approved again, may a manager pass the limit.
+    let small = "..500";
+    let expected = json!([
+        [{"expense.amount":small,"who.manager":"false"}, {"who.manager":"false"}, "limit"],
+        [{"expense.amount":small,"expense.approved":"true","who.manager":"true"}, {"expense.approved":"true"}, "limit"],
+        [{"expense.amount":"501..","expense.approved":"false","who.manager":"true"}, {"expense.amount":"501.."}, "other"],
+    ]);
+    for other in [allow, deny] {
+        let report = compare(&two, &[other, limit.clone()]);
+        let found: Vec<_> = report["open_decisions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| {
+                assert_eq!(d["where_also_covers"], 0);
+                assert_eq!(d["refuse"]["because"].as_array().unwrap().len(), 1);
+                let allows = &d["allow"]["replies"][0];
+                let allows = if allows == "limit" { "limit" } else { "other" };
+                json!([d["where"], d["refuse"]["because"][0], allows])
+            })
+            .collect();
+        assert_eq!(json!(found), expected);
+    }
+}
+
+#[test]
+fn ordered_limits_give_one_decision_for_each_band() {
+    let desk = Desk::new();
+    let header = "main price:Int budget:Int spent:Int =";
+    let request = desk.file(
+        "order.toml",
+        "decision = \"may we buy it?\"\nsentences = [\"Watch the money.\"]\ninputs = [\"price:Int\", \"budget:Int\", \"spent:Int\"]\n",
+    );
+    let replies = [(100, 10), (500, 20), (1000, 30)].map(|(price, spent)| {
+        let rows = [
+            format!("price > {price} -> False"),
+            format!("spent > {spent} -> False"),
+        ];
+        let rows = [(rows[0].as_str(), "1"), (&rows[1], "1"), ("_ -> True", "1")];
+        desk.file(&format!("up_to_{price}.json"), rule(header, &rows))
+    });
+    let report = compare(&request, &replies);
+    // By hand: 101 to 500 and 501 to 1000 for the price, 11 to 20 and 21 to 30
+    // for what was spent.
+    let mut found: Vec<_> = report["open_decisions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            let because = &d["refuse"]["because"][0];
+            (
+                because.to_string(),
+                d["refuse"]["replies"].as_array().unwrap().len(),
+            )
+        })
+        .collect();
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            (r#"{"price":"101.."}"#.to_string(), 1),
+            (r#"{"price":"101.."}"#.to_string(), 2),
+            (r#"{"spent":"11.."}"#.to_string(), 1),
+            (r#"{"spent":"11.."}"#.to_string(), 2),
+        ]
+    );
+
+    let linked = [100, 500, 1000, 5000, 9000].map(|over| {
+        let limit = format!("price > {over} -> False");
+        let rows = [
+            ("price > budget -> False", "1"),
+            ("spent > budget -> False", "1"),
+            (limit.as_str(), "1"),
+            ("_ -> True", "1"),
+        ];
+        desk.file(&format!("over_{over}.json"), rule(header, &rows))
+    });
+    let mut args = vec!["compare", &request];
+    args.extend(linked.iter().map(String::as_str));
+    let error = refused(&args, "RD06");
+    let message = error["message"].as_str().unwrap();
+    for part in [
+        "Compare fewer replies",
+        "price, budget, spent",
+        "literals 100, 500, 1000, 5000, 9000",
+    ] {
+        assert!(message.contains(part), "{message}");
+    }
+}
+
+#[test]
 fn a_literal_is_tried_only_on_the_fields_it_meets() {
     let desk = Desk::new();
     let unread: Vec<_> = (0..12).map(|i| format!("other{i}:Bool")).collect();
@@ -613,6 +736,20 @@ fn a_rule_must_pass_the_normal_check_and_stay_comparable() {
         "expense.approved -> \"no\"\n  _ -> \"yes\"",
     ] {
         check(format!("{HEADER}\n  {rows}"), "RD05");
+    }
+    for (rows, message) in [
+        (
+            "_ -> !expense.approved && who.manager",
+            "at least one condition",
+        ),
+        (
+            "expense.amount > 9223372036854775807 -> False\n  _ -> True",
+            "Use integers between",
+        ),
+    ] {
+        let error = check(format!("{HEADER}\n  {rows}"), "RD05");
+        let found = error["message"].as_str().unwrap();
+        assert!(found.contains(message), "{found}");
     }
 }
 
