@@ -35,7 +35,7 @@ reply = "Order"
 refuse = [409]
 ```
 
-The Kit generates `shop.place(key, sku, units)`. No function accepts a host, a method or a header name. A declaration approves nothing by itself. The calling module needs the `Http<shop>` grant, and every public operation on the path declares the effect. Review the table with `aivk inspect PROJECT --json`. Use `aivk teach --outbound` for a short card.
+The Kit generates `shop.place(key, sku, units)`. No function accepts a host, a method or a header name. A declaration approves nothing by itself. The calling module needs the `Http<shop>` grant, and every public operation on the path declares the effect. Review the table with `aivk inspect PROJECT --json`. Use `aivk teach --outbound` for a short card. The declaration can also live in [contract files](contracts.md), where somebody else approves it.
 
 ## Declare what you expect
 

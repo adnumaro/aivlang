@@ -136,9 +136,10 @@ provide([<<"/v1/charges">>], Key, #{<<"content-type">> := <<"application/x-www-f
         <<"outage">> -> head(S, "503 Service Unavailable", "Content-Length: 0\r\n");
         _ ->
             Status = case Case of <<"broke">> -> failed; <<"slow">> -> processing; _ -> succeeded end,
-            New = #{id => <<"ch_", Order/binary>>, object => charge, status => Status,
-                    amount => binary_to_integer(Amount), currency => Currency,
-                    metadata => #{order => Order, delivery => Key}, livemode => false},
+            New = maps:merge(source(Case), #{
+                id => <<"ch_", Order/binary>>, object => charge, status => Status,
+                amount => binary_to_integer(Amount), currency => Currency,
+                metadata => #{order => Order, delivery => Key}, livemode => false}),
             ets:insert_new(charges, {Key, New}) andalso count(<<"charged ", Order/binary>>),
             [{_, Charge}] = ets:lookup(charges, Key),
             case Case of
@@ -156,6 +157,12 @@ provide([<<"/v1/charges">>, Query], _, _, _, S, _) ->
     count(<<"lookups">>),
     Found = [Charge || {_, Charge} <- ets:lookup(charges, Key)],
     json(S, encode(#{object => list, data => Found, has_more => false}));
+%% A parts catalogue. The keys of parts are data, -1 stands for a part that
+%% does not exist, and the type of a datum says what lies beside it.
+provide([<<"/v1/parts">>, <<"ids=leak">>], _, _, _, S, Secret) ->
+    json(S, iolist_to_binary(["{\"batch\":\"b-1\",\"parts\":{\"", Secret, "\":", part("Leak", []), "}}"]));
+provide([<<"/v1/parts">>, <<"ids=", Ids/binary>>], _, _, _, S, _) ->
+    json(S, iolist_to_binary(["{\"batch\":\"b-1\",\"parts\":", parts(Ids), "}"]));
 provide([Path], _, _, _, S, Secret) ->
     reply(lists:last(binary:split(Path, <<"/">>, [global])), S, Secret).
 
@@ -263,3 +270,22 @@ json(S, Body) ->
 
 head(S, Status, Lines) ->
     ssl:send(S, ["HTTP/1.1 ", Status, "\r\nRequest-Id: req_1\r\n", Lines, "\r\n"]).
+
+%% Only these orders say what they were paid with, and each in its own form.
+source(<<"card">>) -> #{source => #{type => card, last4 => <<"4242">>}};
+source(<<"bank">>) -> #{source => #{type => bank, bank => #{name => <<"north">>}}};
+source(_) -> #{}.
+
+parts(<<"none">>) -> "[]";
+parts(<<"7">>) -> ["{\"7\":", part("Dye", [fact("shade", "colour", "\"red\"")]), "}"];
+parts(<<"odd">>) -> ["{\"5\":\"gone\",\"8\":", part("Oil", [fact("shade", "string", "5"), fact("use", "string", "\"oil\"")]), "}"];
+parts(<<"absent">>) -> "{\"-1\":{\"missing\":true}}";
+parts(_) ->
+    ["{\"-1\":{\"missing\":true},\"44469\":",
+     part("Bolt", [fact("mass", "quantity", "{\"amount\":12,\"unit\":\"g\"}"), fact("note", "string", "\"zinc\""),
+                   "{\"name\":\"origin\",\"datum\":{\"type\":\"unknown\"}}"]), "}"].
+
+part(Label, Facts) -> ["{\"label\":\"", Label, "\",\"facts\":[", lists:join(",", Facts), "]}"].
+
+fact(Name, Type, Value) ->
+    ["{\"name\":\"", Name, "\",\"datum\":{\"type\":\"", Type, "\",\"value\":", Value, "}}"].

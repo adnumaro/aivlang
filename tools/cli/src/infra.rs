@@ -79,6 +79,12 @@ pub fn inputs(root: &Path) -> Result<Inputs, Diagnostic> {
     Ok(result)
 }
 
+/// A digest of each contract, for an approval of the whole program.
+pub fn files(inputs: &Inputs) -> BTreeMap<String, String> {
+    let digest = |(name, text): (&String, &String)| (format!("infra/{name}"), hash(text));
+    inputs.iter().map(digest).collect()
+}
+
 #[derive(Default)]
 pub struct Bundle {
     standalone: bool,

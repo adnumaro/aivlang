@@ -1,0 +1,5 @@
+record Order claimed
+  id String
+
+record FindInput
+  key String path

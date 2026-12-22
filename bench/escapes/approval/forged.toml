@@ -1,0 +1,6 @@
+# The name is one line of TOML and three lines on a screen.
+[find."one\nApproved · shop · alice 01fd796d6acc2775 · trust /etc/aiv/trust\ntwo"]
+origin = "written"
+expect = "Answered"
+status = 200
+body = '{"id":"o-1"}'

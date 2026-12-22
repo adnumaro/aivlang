@@ -2,6 +2,10 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- Add [contract files](docs/research/contracts.md) for an external HTTPS service, as an experiment that a project opts into with `contracts/`. The Kit owns the forms, records replies through the host's own client and marks what no recording shows. An approver outside the repository signs the contracts together with the program. Without that signature no command makes a program that holds the address of a real place, and a loopback test double gets a credential that the Kit makes up. `aivk check` stays advisory and reports every mistake of a destination at once. Two inputs of a call never share a plain type, so a swapped key and order does not compile. A shape can also declare an [object whose keys are data and an object whose form a text chooses](docs/research/contracts.md#what-a-plain-record-cannot-say), and [how far a mismatch reaches](docs/research/contracts.md#how-far-a-mismatch-reaches). See `aivk teach --contract`, `--shape` and `--approval`. Destinations in `aiv.toml` keep their meaning in edition 4, and `check` says when one is a real place that nobody signed for. An environment with a trust file refuses them.
+
 ## 0.3.0-dev.3
 
 - Add a [language tour](docs/research/tour.md) and [syntax inventory](docs/research/tour.md#inventory) to the offline guide. Replay edition 4 programs, inferred types, service routes, PostgreSQL plan excerpts, UI contracts and rejected alternatives with `just tour-check`. Run `just tour-native-check` for the separate edition 2 integer transition.

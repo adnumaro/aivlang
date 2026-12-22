@@ -178,7 +178,8 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     )?;
     let mut inputs = vec![seal.key_env.as_str(), "AIV_DISPATCH_KEY"];
     if let Some(delivery) = external {
-        let secrets: Vec<_> = outbound::secrets(&app.outbound).into_iter().collect();
+        app.contracts.release()?;
+        let secrets = outbound::credentials(app);
         outbound::present(&secrets)?;
         inputs.extend(secrets);
         inputs.push(outbound::CA_FILE);

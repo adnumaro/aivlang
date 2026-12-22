@@ -1,0 +1,6 @@
+method: GET
+path: /v1/orders/{key}
+inputs: FindInput
+reply: Order
+accept: 200 claimed
+refuse: none

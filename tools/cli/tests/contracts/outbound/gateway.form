@@ -1,0 +1,10 @@
+host: localhost
+port: 8443
+timeout_ms: 3000
+max_bytes: 16384
+secret_env: GATEWAY_KEY
+test_loopback: true
+body: form
+fixed: gateway-version "2026-11-01"
+keep: request-id claimed
+error: ApiError

@@ -179,6 +179,8 @@ Test typed clients separately from the [inbound HTTP server](web.md) and [local 
 
 `aivk check` now compares the declaration with [recorded provider replies](outbound.md#compare-the-declaration-with-recorded-replies) before anything is deployed. [Every command that reads the project](outbound.md#one-verdict-for-every-command) refuses a tree whose samples fail, and a declared field needs a sample that fills it. The manifest states each approved sample file, and the report names the calls without a sample. Still open: require a sample for every declared call and status, and try N104 with a fresh author.
 
+[Contracts](contracts.md) test a stricter form of the same item. The Kit records the replies, and a signature from outside the repository covers the declaration and the program. Exit test: a fresh author reaches a first accepted destination in at most two checks, an approver finds a planted change from the review alone, and no tree without an approval sends. Next: remember the newest approval in the queue's database and let a contract state a bound on an `Int` input. Replies whose keys are data or whose form a field chooses [have a notation now](contracts.md#what-a-plain-record-cannot-say). A list [says how far a mismatch reaches](contracts.md#how-far-a-mismatch-reaches). Next there: request bodies by shape, optional inputs, and waiting and repeating as a policy of the contract.
+
 **Combined trial.** Find a project by text, commit the move and payment intent together, then lose the payment reply. Restart and reconcile through the test double. Check one reservation, one receipt and one charge in the [0.5 recovery](#0-5-concurrency-and-recovery) and [0.6 adapter](#0-6-adapters-and-deployment) trials.
 
 ### Existing evidence and open experiments

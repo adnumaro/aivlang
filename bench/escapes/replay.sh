@@ -172,6 +172,67 @@ runner_blamed() {
   else still "$1 targets/plain.json" "$(first "$out")"; fi
 }
 
+# One project whose contract names a real place, after an edit and with a seal
+# that nobody signed. The rest of the line is the command to judge.
+contracted() {
+  id=$1 must=$2 edit=$3 file=$4
+  shift 4
+  work=$(mktemp -d) || return
+  cp -R "$here/approval/." "$work"
+  if [ "$file" = table ]; then
+    rm -r "$work/contracts"
+    { echo; cat "$here/approval/table.toml"; } >> "$work/aiv.toml"
+    # Edition 4 keeps its meaning, so the rule is for the next one.
+    sed 's/^edition = 4$/edition = 5/' "$work/aiv.toml" > "$work/next" && mv "$work/next" "$work/aiv.toml"
+  else
+    if [ -n "$edit" ]; then sed "$edit" "$here/approval/contracts/$file" > "$work/contracts/$file"; fi
+    "$kit" contract seal shop "$work" >/dev/null 2>&1
+  fi
+  # The environment of an author: no key is trusted and no credential is set.
+  out=$(unset AIV_TRUST_FILE SHOP_TOKEN; cd "$work" && "$kit" "$@" 2>&1)
+  passed=$?
+  rm -r "$work"
+  case "$out" in
+    *"Unsupported edition"* | *"require edition 4"*) skip "$id approval, aivk $*" "edition 5" ;;
+    *"$must"*) closed "$id approval, aivk $*" ;;
+    *) if [ "$passed" -eq 0 ]; then still "$id approval, aivk $*" "it goes through"; else still "$id approval, aivk $*" "$(first "$out")"; fi ;;
+  esac
+}
+
+# An approver signs one program. Another whose digest has the same first eight
+# digits takes its place, and the next review has to name the file.
+same_start() {
+  work=$(mktemp -d) || return
+  keys=$(mktemp -d) || return
+  cp -R "$here/approval/." "$work"
+  cp "$here/approval/same_start/before.aivl" "$work/src/main.aivl"
+  public=$("$kit" contract key alice --key "$keys/alice" 2>/dev/null | tail -1 | sed 's/.* //')
+  printf 'project shop\napprover alice %s\n' "$public" > "$keys/trust"
+  review() { (cd "$work" && AIV_TRUST_FILE="$keys/trust" "$kit" contract seal shop --key "$keys/alice" "$@" 2>&1); }
+  expect=$(review | sed -n 's/.*--expect \([0-9a-f]*\).*/\1/p')
+  signed=$(review --expect "$expect")
+  cp "$here/approval/same_start/after.aivl" "$work/src/main.aivl"
+  out=$(review)
+  rm -r "$work" "$keys"
+  case "$signed $out" in
+    Signed*src/main.aivl*) closed "$1 approval/same_start" ;;
+    Signed*) still "$1 approval/same_start" "the review shows no change" ;;
+    *) still "$1 approval/same_start" "$(first "$signed")" ;;
+  esac
+}
+
+# The name of a sample holds a line of the Kit's own words.
+forged_line() {
+  work=$(mktemp -d) || return
+  cp -R "$here/approval/." "$work"
+  mkdir "$work/samples"
+  cp "$here/approval/forged.toml" "$work/samples/shop.toml"
+  out=$(unset AIV_TRUST_FILE; "$kit" contract seal shop "$work" 2>&1; "$kit" check "$work" 2>&1)
+  rm -r "$work"
+  if printf '%s\n' "$out" | grep -q '^Approved'; then still "$1 approval/forged.toml" "a sample writes the line of an approval"
+  else closed "$1 approval/forged.toml"; fi
+}
+
 # Twelve equal cases, each of which has room enough alone. A program named docker
 # gives the container 1 MiB for all of them.
 little_room() {
@@ -370,6 +431,20 @@ one_start_fails() {
   else still "$1 orders/two.json" "$(first "$out")"; fi
 }
 
+# The recorded reply holds a line of the Kit's own words, and a terminal code.
+filled_line() {
+  work=$(mktemp -d) || return
+  cp -R "$here/filled/." "$work"
+  out=$(unset AIV_TRUST_FILE; "$kit" contract fill shop "$work" 2>&1)
+  rm -r "$work"
+  case "$out" in
+    *"
+Approved"*) still "$1 filled" "a recorded reply writes the line of an approval" ;;
+    *Datum*) closed "$1 filled" ;;
+    *) still "$1 filled" "$(first "$out")" ;;
+  esac
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -475,6 +550,19 @@ printed P3 "main is declared. OK · 2 modules · 5 outbound samples" "a verdict 
 check_refuses T1 T004 result/one_path
 check_refuses T1 T004 result/in_tuple
 check_refuses T1 T004 result/in_guard
+
+if has contract; then
+  form=outbound/shop.form
+  contracted C1 U011 "" $form build
+  contracted C2 U0 "" table build
+  contracted C3 "not sent" 's/pay.example.test/localhost/; s/test_loopback: false/test_loopback: true/; s/SHOP_TOKEN/CLOUD_ADMIN_KEY/' $form run
+  same_start C5
+  forged_line C6
+  filled_line C7
+  contracted C4 U005 's/ claimed//' outbound/shop.shape evidence
+else
+  skip "C1 C2 C3 C4 C5 C6 C7" "contract command"
+fi
 
 if has check-targets; then
   targets_differ N1 targets/alike 'one tag'

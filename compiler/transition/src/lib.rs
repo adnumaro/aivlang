@@ -3,9 +3,9 @@
 
 //! One closed, pure stock transition per module. The manifest fixes the ABI.
 //! User text never enters the generated module without parsing and type checks.
-pub mod show;
 mod delivery;
 mod expression;
+pub mod show;
 
 mod lexer;
 mod manifest;
@@ -20,7 +20,8 @@ pub use manifest::{
     Web, manifest, valid_name,
 };
 pub use outbound::{
-    Approval, Call, Destination, Field, Kind, Piece, Samples, Shape, Template, input_type, pascal,
+    Approval, Call, Case, Choice, Destination, Field, Kind, Piece, Samples, Shape, Template, Text,
+    dns_name, header_name, input_type, pascal, path_fault, request_header,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};

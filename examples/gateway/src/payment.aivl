@@ -1,0 +1,15 @@
+main key next:domain.Payment prior:Result(domain.Payment,Nil) =
+  let allowed = case prior
+    Error(Nil) -> opens(next)
+    Ok(old) -> follows(old.stage,next.stage) && next == domain.Payment(..old, stage: next.stage, reference: next.reference, reason: next.reason)
+  key == "" || !allowed -> tx.Reject("bad_transition")
+  next.stage == domain.Confirmed && next.reference == "" -> tx.Reject("unproven")
+  _ -> tx.Commit
+
+opens p:domain.Payment =
+  let empty = p.reference == "" && p.reason == ""
+  p.stage == domain.Pending && empty && p.order != "" && p.amount > 0 && p.currency != ""
+
+follows old:domain.Stage next:domain.Stage =
+  old == domain.Confirmed || old == domain.Failed -> False
+  _ -> next != old && next != domain.Pending

@@ -24,6 +24,7 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 | Can I run a complete example locally? | [Typed HTTP services](web.md), [task operations](../../examples/tasks/src/task.aivl) |
 | Who controls the result? | [Local handles](protocol.md), [identity](access.md), [storage](storage.md), [delivery](dispatch.md) |
 | How can a program call an external service and survive an unexpected answer? | [Outbound calls](outbound.md), [adapter example](../../examples/payments/src/adapter.aivl) |
+| Who approves what a program may send? | [Contracts](contracts.md), [gateway example](../../examples/gateway/contracts/outbound/gateway.form) |
 | Does it work on real tasks? | [Applications](evidence.md), [authors](../../bench/cold/README.md), [earlier measurements](measurements.md), [verification](changelog.md) |
 
 Use `just chapters` to list the live chapters and `just chapter changelog 0.3.0-dev.3` to read one version. Run `just docs-check` after editing. The interactive page embeds the Markdown, project sources, tests, results and historical exhibits. Its source inventory excludes build output, credentials and private applications.

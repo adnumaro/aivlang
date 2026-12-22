@@ -5,6 +5,7 @@
 //! reads the samples and reports. It never decodes a reply itself.
 use crate::{
     Diagnostic,
+    contract::May,
     outbound::{self, Destinations},
     project::Checked,
     runtime,
@@ -39,6 +40,9 @@ struct Sample {
     #[serde(default)]
     body: String,
     request: Option<Request>,
+    /// Where the reply came from. `contract` reads it for contract files.
+    #[serde(default, rename = "origin")]
+    _origin: Option<String>,
 }
 
 /// What the provider's documentation shows for the given inputs.
@@ -119,6 +123,13 @@ pub fn inputs(root: &Path) -> Result<Inputs, Diagnostic> {
 
 const NAMED: &str =
     "Name each file after a destination declared in [outbound.name], as samples/name.toml.";
+
+/// How many replies a file records. The comparison reports a file that does not
+/// parse.
+pub fn count(text: &str) -> usize {
+    let calls: Option<BTreeMap<String, BTreeMap<String, toml::Value>>> = toml::from_str(text).ok();
+    calls.map_or(0, |calls| calls.values().map(BTreeMap::len).sum())
+}
 
 /// `samples/shop.toml`, or a quoted name that says no more than it has to.
 fn file(name: &str) -> Shown {
@@ -205,6 +216,15 @@ pub fn review(root: &Path, app: &Checked) -> Result<(), Diagnostic> {
             list.line(shown!["  ", Name(answer), " · no recorded reply"]);
         }
         if !issues.is_empty() {
+            continue;
+        }
+        if destination.prefixed {
+            // A contract file declares it, and nobody states anything by hand.
+            list.line(shown![
+                "An operator approves these replies with aivk contract seal ",
+                Name(name),
+                " --key FILE."
+            ]);
             continue;
         }
         let digest = runtime::shape_id(content);
@@ -499,7 +519,7 @@ fn compare(
                         | (Kind::Bool, Some(Value::Bool(_))) => true,
                         (Kind::Int, Some(value)) => value.is_i64(),
                         (Kind::Named(set), Some(Value::String(text))) => {
-                            matches!(&shapes[set], Shape::Set(values) if values.contains(text))
+                            matches!(&shapes[set], Shape::Set(texts) if texts.iter().any(|t| t.text == *text))
                         }
                         _ => false,
                     };
@@ -584,6 +604,11 @@ fn compare(
     for claim in observed["unseen"].as_array().into_iter().flatten() {
         let text = |name: &str| claim[name].as_str().unwrap_or_default();
         let (destination, tag) = (text("destination"), text("type"));
+        // In a contract such a field is marked as a claim, and an approver
+        // decides on it.
+        if declared[destination].prefixed {
+            continue;
+        }
         let mut types = declared[destination].types.keys();
         let name = types.find(|name| to_snake_case(name) == tag);
         issues.push(shown![
@@ -608,7 +633,8 @@ fn compare(
 fn observe(declared: &Destinations, requests: &Value) -> Result<Value, Diagnostic> {
     static LAST: Mutex<Option<(String, String, Value)>> = Mutex::new(None);
     let mut last = LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let (host, requests) = (outbound::host(declared), requests.to_string());
+    let host = outbound::host(declared, &|_| May::Send);
+    let requests = requests.to_string();
     if let Some((module, asked, answer)) = &*last
         && (module, asked) == (&host, &requests)
     {

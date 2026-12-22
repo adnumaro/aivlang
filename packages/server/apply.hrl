@@ -72,11 +72,14 @@ delivery_checked(Fun) ->
     end.
 
 %% The input of a call is one record of text, integers, truth values and
-%% declared tags. Anything else is not an input.
+%% declared tags. Anything else is not an input. A value that has its own type
+%% in the program leaves its wrapper here.
 delivery_input(Tag,Kinds,Input) when element(1,Input) =:= Tag, tuple_size(Input) =:= length(Kinds)+1 ->
     [_|Values] = tuple_to_list(Input),
-    true = lists:all(fun({Kind,Value}) -> delivery_kind(Kind,Value) end,lists:zip(Kinds,Values)),
-    Input.
+    list_to_tuple([Tag|[delivery_value(Kind,Value) || {Kind,Value} <- lists:zip(Kinds,Values)]]).
+
+delivery_value({own,Name,Kind},{Name,Value}) -> delivery_value(Kind,Value);
+delivery_value(Kind,Value) -> true = delivery_kind(Kind,Value), Value.
 
 delivery_kind(string,Value) -> is_binary(Value) andalso unicode:characters_to_binary(Value) =:= Value;
 delivery_kind(int,Value) -> is_integer(Value);

@@ -30,6 +30,9 @@ pub enum Entry {
 pub struct Beside {
     pub infra: crate::infra::Inputs,
     pub samples: crate::samples::Inputs,
+    /// contracts/ with the aiv.toml that it was read with. They say what the
+    /// program may send. Without them it may send nothing.
+    pub contracts: crate::contract::Contracts,
 }
 
 impl Beside {
@@ -37,6 +40,7 @@ impl Beside {
         Ok(Self {
             infra: crate::infra::inputs(root)?,
             samples: crate::samples::inputs(root)?,
+            contracts: read(root)?,
         })
     }
 }
@@ -44,6 +48,8 @@ impl Beside {
 pub struct Checked {
     /// The compiled infra/ plans.
     pub bundle: crate::infra::Bundle,
+    /// What the program may send, and on whose word.
+    pub contracts: crate::contract::Verdict,
     /// What the recorded provider replies showed.
     pub replies: crate::samples::Replies,
     pub external: Vec<serde_json::Value>,
@@ -57,6 +63,8 @@ pub struct Checked {
     pub outbound: crate::outbound::Destinations,
     pub dispatch: Option<aiv_transition::Delivery>,
     pub manifest_hash: String,
+    /// A digest of each file that this program was built from, as it was read.
+    pub files: BTreeMap<String, String>,
     pub modules: BTreeMap<String, TypedModule>,
     pub effects: Effects,
     pub reachable: Effects,
@@ -225,22 +233,41 @@ fn order(
 }
 
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Checked, Diagnostic> {
-    check_config(&config(root)?, sources, &Beside::read(root)?)
+    let beside = Beside::read(root)?;
+    let config = beside.contracts.config(true)?;
+    check_config(&config, sources, &beside)
 }
 
 /// For an operator who looks at or stops what is already deployed, or reviews
-/// new samples. A failing sample must not take that away. Never call the
-/// project fine after this.
+/// new samples. A failing sample, or a reply that contradicts a contract, must
+/// not take that away. The program may send nothing. Never call the project
+/// fine after this.
 pub fn check_without_samples(
     root: &Path,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
-    let mut app = check_target(&config(root)?, sources, Target::Erlang)?;
-    app.bundle = crate::infra::compile(&crate::infra::inputs(root)?, &app)?;
+    let files = files(sources);
+    let mut app = check_target(&read(root)?.config(false)?, sources, Target::Erlang)?;
+    let infra = crate::infra::inputs(root)?;
+    app.files = files;
+    app.files.extend(crate::infra::files(&infra));
+    app.bundle = crate::infra::compile(&infra, &app)?;
     Ok(app)
 }
 
+/// Before the compiler lowers anything, so the digests are of the files.
+pub fn files(sources: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let digest =
+        |(name, text): (&String, &String)| (format!("src/{name}.{EXT}"), runtime::shape_id(text));
+    sources.iter().map(digest).collect()
+}
+
+/// Every command reads the manifest here, so each sees the same contracts.
 pub fn config(root: &Path) -> Result<String, Diagnostic> {
+    read(root)?.config(true)
+}
+
+fn read(root: &Path) -> Result<crate::contract::Contracts, Diagnostic> {
     let file = root.join(MANIFEST);
     if file.is_symlink() || !file.is_file() {
         return Err(Diagnostic::project(
@@ -248,8 +275,9 @@ pub fn config(root: &Path) -> Result<String, Diagnostic> {
             "Expected a regular aiv.toml file.",
         ));
     }
-    fs::read_to_string(&file)
-        .map_err(|e| Diagnostic::project("A000", format!("{} · {e}", file.display())))
+    let config = fs::read_to_string(&file)
+        .map_err(|e| Diagnostic::project("A000", format!("{} · {e}", file.display())))?;
+    crate::contract::Contracts::read(root, config)
 }
 
 /// A transition has a complete contract even before its first implementation.
@@ -271,12 +299,17 @@ pub fn check_config(
     sources: &mut BTreeMap<String, String>,
     beside: &Beside,
 ) -> Result<Checked, Diagnostic> {
-    whole(check_target(config, sources, Target::Erlang)?, beside)
+    let files = files(sources);
+    let mut app = check_target(config, sources, Target::Erlang)?;
+    app.files = files;
+    whole(app, beside)
 }
 
 pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagnostic> {
+    app.files.extend(crate::infra::files(&beside.infra));
     app.bundle = crate::infra::compile(&beside.infra, &app)?;
     app.replies = crate::samples::check(&beside.samples, &app.outbound)?;
+    app.contracts = beside.contracts.verdict(&app)?;
     Ok(app)
 }
 
@@ -793,7 +826,9 @@ pub(crate) fn check_modules_inner(
         storage: None,
         outbound: destinations.clone(),
         dispatch: dispatch.cloned(),
+        contracts: Default::default(),
         manifest_hash: String::new(),
+        files: BTreeMap::new(),
         modules,
         effects,
         reachable,

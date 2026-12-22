@@ -4,6 +4,10 @@
 
 The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.3.0-dev.2` before comparing a local binary to a published one.
 
+## Unreleased work
+
+[Contracts](contracts.md) are an experiment that a project opts into. The tests cover the forms, the recordings, forged and stale approvals and every command that makes or starts a program. One live test on PostgreSQL 19 delivers under an approval. A second review found [two ways to deceive an approver](escapes.md#what-the-approver-saw), both closed. A first review found [four ways past the first version](escapes.md#a-contract-that-nobody-approved). Three are closed. The fourth is a real place in `aiv.toml` where no key is trusted. Edition 4 keeps that and `check` says so. The rule asks from edition 5 on, which this Kit does not have yet. [One fresh author](contracts.md#one-fresh-author) completed the path in a pilot. No audited trial has run, and nobody has decided who holds the keys.
+
 ## New in 0.3.0-dev.3
 
 [Entity projections](storage.md#entity-projections) accept `PII` on a data field and reject plaintext exposure or indexing of that field. The PostgreSQL adapter checks the classification against the installed contract. The projection omits the value entirely. [Operation consent and a history of access](roadmap.md#protect-confidential-fields-and-audit-access) remain service requirements under investigation.
@@ -125,6 +129,7 @@ Run `just publication-check` for the [issuer cutoff](issuer.md), [publication ra
 | [Repair](reference.md#repair-a-failing-project) | One prechecked source edit, refused without writes if the project changed | The intent behind a missing name, names inside text |
 | [Rule check](records.md#check-the-rule-with-independent-cases) | Supplied cases on the compiled rule, removed and inverted actor comparisons, settings against an approved copy | Conditions that no case reaches, whether the cases match what the operator meant |
 | [Request reading](ideas.md#read-a-request-before-implementing-it) | A reason for every row, no row that never decides, the same decisions for equivalent spellings of one rule | Whether a cited sentence supports its row, whether the replies were written independently |
+| [Contracts](contracts.md) | No address of a real place in a program without a trusted signature over its contracts and sources, one basis for each statement about the provider | Rollback to an older approval, limits on values, a process of the same account, a real provider |
 | [Outbound calls](outbound.md) | Approved destination and request template, bounded time and size, `Unknown` visible on every path, one send per delivery, recorded replies compared with the declaration | Provider behavior beyond the recorded samples, inbound events, schedules and escalation notices |
 
 ## Still unproven

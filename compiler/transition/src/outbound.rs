@@ -40,7 +40,37 @@ pub struct Destination {
     pub error: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub types: BTreeMap<String, Vec<String>>,
+    /// A text of the provider becomes a constructor. In a contract file it
+    /// carries the name of its type, so that no text can take a name of the
+    /// project or of the language. aiv.toml keeps the text alone.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prefixed: bool,
+    /// Alternatives by name. Only a contract file declares them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub choices: BTreeMap<String, Choice>,
     pub calls: BTreeMap<String, Call>,
+}
+
+/// An object that has one of several forms. A text in it says which.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Choice {
+    /// The place of that text.
+    pub by: String,
+    /// The constructor that carries a text without a case of its own. Without
+    /// one such a text is an error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other: Option<String>,
+    pub cases: Vec<Case>,
+}
+
+/// One text of the provider, and the fields that an object with it has.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Case {
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rows: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -70,6 +100,10 @@ pub struct Call {
     pub headers: BTreeMap<String, String>,
     #[serde(default)]
     pub inputs: Vec<String>,
+    /// Inputs that the program wraps in a type of their own, by type name. The
+    /// provider still receives the plain value.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub distinct: BTreeMap<String, String>,
     pub reply: String,
     #[serde(default = "ok")]
     pub accept: Vec<u16>,
@@ -87,19 +121,61 @@ pub enum Kind {
     Optional(Box<Kind>),
 }
 
-/// `name:Type` or `name:Type@outer.inner` for another place in the body.
+/// `name:Type` or `name:Type@outer.inner` for another place in the body. In an
+/// object whose keys are data, `@{key}` is the key of an entry and `@{value}`
+/// the whole value beside it. No path has braces.
 #[derive(Debug)]
 pub struct Field {
     pub name: String,
     pub kind: Kind,
+    /// Empty for a whole value.
     pub path: Vec<String>,
+}
+
+impl Field {
+    pub fn is_key(&self) -> bool {
+        self.path.first().is_some_and(|key| key == KEY)
+    }
+}
+
+const KEY: &str = "{key}";
+const VALUE: &str = "{value}";
+
+/// What the provider writes and the constructor that the program sees.
+#[derive(Debug)]
+pub struct Text {
+    pub text: String,
+    pub name: String,
 }
 
 #[derive(Debug)]
 pub enum Shape {
     /// Every text value that the operator expects.
-    Set(Vec<String>),
+    Set(Vec<Text>),
     Record(Vec<Field>),
+    Choice {
+        by: Vec<String>,
+        /// The text of the provider and the fields that come with it.
+        cases: Vec<(Text, Vec<Field>)>,
+        /// The constructor that carries any other text.
+        other: Option<String>,
+    },
+}
+
+impl Shape {
+    /// Every field, of each case.
+    fn fields(&self) -> Vec<&Field> {
+        match self {
+            Self::Set(_) => Vec::new(),
+            Self::Record(fields) => fields.iter().collect(),
+            Self::Choice { cases, .. } => cases.iter().flat_map(|(_, fields)| fields).collect(),
+        }
+    }
+
+    /// An entry of an object whose keys are data.
+    pub fn is_entry(&self) -> bool {
+        matches!(self, Self::Record(fields) if fields.iter().any(Field::is_key))
+    }
 }
 
 pub enum Piece {
@@ -138,9 +214,14 @@ impl Kind {
 
     fn required(text: &str) -> Option<Self> {
         if let Some(inner) = text.strip_prefix("List(") {
-            return Some(Self::List(Box::new(Self::required(
-                inner.strip_suffix(')')?,
-            )?)));
+            // `List(T~)` comes from a contract file. An item that does not fit is
+            // lost alone, and the program receives an error in its place.
+            let inner = inner.strip_suffix(')')?;
+            let item = match inner.strip_suffix('~') {
+                Some(item) => Self::Optional(Box::new(Self::required(item)?)),
+                None => Self::required(inner)?,
+            };
+            return Some(Self::List(Box::new(item)));
         }
         Some(match text {
             "String" => Self::String,
@@ -149,6 +230,29 @@ impl Kind {
             name if type_name(name) => Self::Named(name.into()),
             _ => return None,
         })
+    }
+
+    /// What a list holds, and whether an item that does not fit is lost alone.
+    pub fn item(&self) -> Option<(&Self, bool)> {
+        match self {
+            Self::List(inner) => Some(match &**inner {
+                Self::Optional(item) => (item, true),
+                item => (item, false),
+            }),
+            _ => None,
+        }
+    }
+
+    /// A name that stands directly in a list, where an entry belongs.
+    fn listed(&self) -> bool {
+        match self {
+            Self::List(_) => {
+                let (item, _) = self.item().expect("a list");
+                matches!(item, Self::Named(_)) || item.listed()
+            }
+            Self::Optional(inner) => inner.listed(),
+            _ => false,
+        }
     }
 
     fn reference(&self) -> Option<&str> {
@@ -178,26 +282,49 @@ fn type_name(name: &str) -> bool {
         )
 }
 
-fn fields(rows: &[String]) -> Option<Vec<Field>> {
+/// The keys of `outer.inner`.
+fn place(path: &str) -> Option<Vec<String>> {
+    let path: Vec<_> = path.split('.').map(str::to_owned).collect();
+    let valid = |key: &String| {
+        (1..=64).contains(&key.len())
+            && key
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    };
+    (path.len() <= 8 && path.iter().all(valid)).then_some(path)
+}
+
+/// A text of the provider that becomes a constructor.
+fn text_name(text: &str) -> bool {
+    text.len() <= 64
+        && text.starts_with(|c: char| c.is_ascii_alphabetic())
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+}
+
+/// The rows of a record, or the index of the first that is not accepted.
+fn fields(rows: &[String]) -> Result<Vec<Field>, usize> {
     let mut seen = BTreeSet::new();
     rows.iter()
-        .map(|row| {
-            let (name, rest) = row.split_once(':')?;
-            let (kind, path) = rest.split_once('@').unwrap_or((rest, name));
-            let path: Vec<_> = path.split('.').map(str::to_owned).collect();
-            let place = path.len() <= 8
-                && path.iter().all(|key| {
-                    (1..=64).contains(&key.len())
-                        && key
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-                });
-            (place && service_name(name) && seen.insert(name)).then_some(())?;
-            Some(Field {
-                name: name.into(),
-                kind: Kind::parse(kind)?,
-                path,
-            })
+        .enumerate()
+        .map(|(i, row)| {
+            let mut field = || {
+                let (name, rest) = row.split_once(':')?;
+                let (kind, path) = rest.split_once('@').unwrap_or((rest, name));
+                let path = match path {
+                    KEY => vec![KEY.into()],
+                    VALUE => Vec::new(),
+                    path => place(path)?,
+                };
+                (service_name(name) && seen.insert(name)).then_some(())?;
+                Some(Field {
+                    name: name.into(),
+                    kind: Kind::parse(kind)?,
+                    path,
+                })
+            };
+            field().ok_or(i)
         })
         .collect()
 }
@@ -218,7 +345,7 @@ pub fn input_type(call: &str) -> String {
     pascal(call) + "Input"
 }
 
-fn dns_name(host: &str) -> bool {
+pub fn dns_name(host: &str) -> bool {
     host.len() <= 253
         && host.split('.').all(|label| {
             (1..=63).contains(&label.len())
@@ -235,15 +362,60 @@ fn dns_name(host: &str) -> bool {
             .is_some_and(|last| last.starts_with(|c: char| c.is_ascii_lowercase()))
 }
 
-fn header_name(name: &str) -> bool {
+pub fn header_name(name: &str) -> bool {
     (1..=64).contains(&name.len())
         && name
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
+/// Where a path template breaks its rule, by character from one, and the rest of
+/// that sentence.
+pub fn path_fault(path: &str) -> Option<(usize, String)> {
+    let at = |byte: usize| path[..byte].chars().count() + 1;
+    if !path.starts_with('/') || path.starts_with("//") {
+        return Some((1, ". Start with one /. The host has its own field.".into()));
+    }
+    if path.len() > 512 {
+        return Some((513, ". A path has at most 512 characters.".into()));
+    }
+    let (mut start, mut rest) = (0, path);
+    loop {
+        let (text, input) = match rest.split_once('{') {
+            Some((text, input)) => (text, Some(input)),
+            None => (rest, None),
+        };
+        let odd = |c: char| !c.is_ascii_alphanumeric() && !"/-._~?&=".contains(c);
+        if let Some((i, c)) = text.char_indices().find(|(_, c)| odd(*c)) {
+            let why = format!(
+                " is {c:?}. A path holds letters, digits and / - . _ ~, and its query ? & = too."
+            );
+            return Some((at(start + i), why));
+        }
+        let Some(input) = input else { break };
+        let open = start + text.len();
+        // A value fills a whole segment or query value. It is percent-encoded.
+        let whole = input.split_once('}').filter(|(_, after)| {
+            text.ends_with(['/', '=']) && (after.is_empty() || after.starts_with(['/', '?', '&']))
+        });
+        let Some((name, after)) = whole else {
+            let why = ". An input fills a whole segment or query value, as /{id} or ?page={page}.";
+            return Some((at(open), why.into()));
+        };
+        (start, rest) = (open + name.len() + 2, after);
+    }
+    let mut start = 0;
+    for segment in path.split(['/', '?']) {
+        if matches!(segment, "." | "..") {
+            return Some((at(start), ". A segment is not . or ..".into()));
+        }
+        start += segment.len() + 1;
+    }
+    None
+}
+
 /// The host owns framing, identity and authentication.
-fn request_header(name: &str) -> bool {
+pub fn request_header(name: &str) -> bool {
     header_name(name)
         && !name.starts_with("proxy-")
         && !matches!(
@@ -269,86 +441,160 @@ fn request_header(name: &str) -> bool {
 impl Destination {
     /// Named types with resolved references. None for any invalid declaration.
     pub fn shapes(&self) -> Option<BTreeMap<String, Shape>> {
+        self.shaped().ok()
+    }
+
+    /// The one place that spells a constructor for a text of a type.
+    fn constructor(&self, of: &str, text: &str) -> String {
+        match self.prefixed {
+            true => format!("{of}{}", pascal(text)),
+            false => pascal(text),
+        }
+    }
+
+    /// The same, or the key of the first declaration that is not accepted:
+    /// `types.Charge`, or `types.Charge.2` for its third row.
+    fn shaped(&self) -> Result<BTreeMap<String, Shape>, String> {
         let mut shapes = BTreeMap::new();
         // All constructors share the namespace of one generated module.
         let mut constructors: BTreeSet<_> = self.calls.keys().map(|c| input_type(c)).collect();
+        let distinct = self.calls.values().flat_map(|c| c.distinct.values());
+        for name in distinct.collect::<BTreeSet<_>>() {
+            if !type_name(name) || !constructors.insert(name.clone()) {
+                return Err(format!("types.{name}"));
+            }
+        }
         for (name, rows) in &self.types {
+            let whole = || format!("types.{name}");
+            let row = |i: usize| format!("types.{name}.{i}");
             if !type_name(name) || !(1..=64).contains(&rows.len()) {
-                return None;
+                return Err(whole());
             }
             let shape = if rows.iter().any(|row| row.contains(':')) {
-                constructors.insert(name.clone()).then_some(())?;
-                Shape::Record(fields(rows)?)
-            } else {
-                for value in rows {
-                    let valid = value.len() <= 64
-                        && value.starts_with(|c: char| c.is_ascii_alphabetic())
-                        && value
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b));
-                    (valid && constructors.insert(pascal(value))).then_some(())?;
+                if !constructors.insert(name.clone()) {
+                    return Err(whole());
                 }
-                Shape::Set(rows.clone())
+                Shape::Record(fields(rows).map_err(row)?)
+            } else {
+                let mut texts = Vec::new();
+                for (i, text) in rows.iter().enumerate() {
+                    let constructor = self.constructor(name, text);
+                    if !text_name(text) || !constructors.insert(constructor.clone()) {
+                        return Err(row(i));
+                    }
+                    let (text, name) = (text.clone(), constructor);
+                    texts.push(Text { text, name });
+                }
+                Shape::Set(texts)
             };
             shapes.insert(name.clone(), shape);
         }
+        for (name, choice) in &self.choices {
+            let whole = || format!("choices.{name}");
+            let other = choice.other.as_ref();
+            let valid = other.is_none_or(|other| type_name(other));
+            let other = other.map(|other| self.constructor(name, other));
+            let free = valid && other.iter().all(|o| constructors.insert(o.clone()));
+            let by = place(&choice.by).filter(|_| {
+                free && type_name(name)
+                    && !shapes.contains_key(name)
+                    && (1..=64).contains(&choice.cases.len())
+            });
+            let by = by.ok_or_else(whole)?;
+            let mut cases = Vec::new();
+            for (i, case) in choice.cases.iter().enumerate() {
+                let at = format!("choices.{name}.{i}");
+                let constructor = self.constructor(name, &case.text);
+                if !text_name(&case.text) || !constructors.insert(constructor.clone()) {
+                    return Err(at);
+                }
+                let rows = fields(&case.rows).map_err(|row| format!("{at}.{row}"))?;
+                // A case is an object with keys of its own.
+                if let Some(row) = rows.iter().position(|f| f.is_key() || f.path.is_empty()) {
+                    return Err(format!("{at}.{row}"));
+                }
+                let (text, name) = (case.text.clone(), constructor);
+                cases.push((Text { text, name }, rows));
+            }
+            shapes.insert(name.clone(), Shape::Choice { by, cases, other });
+        }
+        self.entries(&shapes)?;
         // References resolve and cannot form a cycle.
         fn depth(name: &str, shapes: &BTreeMap<String, Shape>, left: usize) -> Option<()> {
             let left = left.checked_sub(1)?;
-            if let Shape::Record(fields) = shapes.get(name)? {
-                for field in fields {
-                    if let Some(next) = field.kind.reference() {
-                        depth(next, shapes, left)?;
-                    }
+            for field in shapes.get(name)?.fields() {
+                if let Some(next) = field.kind.reference() {
+                    depth(next, shapes, left)?;
                 }
             }
             Some(())
         }
         for name in shapes.keys() {
-            depth(name, &shapes, 6)?;
+            depth(name, &shapes, 6).ok_or_else(|| self.named(name))?;
         }
-        Some(shapes)
+        Ok(shapes)
+    }
+
+    fn named(&self, name: &str) -> String {
+        let kind = match self.choices.contains_key(name) {
+            true => "choices",
+            false => "types",
+        };
+        format!("{kind}.{name}")
+    }
+
+    /// A record with a key is an entry of an object. It has one key, a String,
+    /// and stands in a list. Only an entry reads a whole value.
+    fn entries(&self, shapes: &BTreeMap<String, Shape>) -> Result<(), String> {
+        for (name, shape) in shapes {
+            let entry = shape.is_entry();
+            let mut keys = 0;
+            for (i, field) in shape.fields().into_iter().enumerate() {
+                keys += usize::from(field.is_key());
+                let inner = field.kind.reference().and_then(|name| shapes.get(name));
+                let alone = inner.is_some_and(Shape::is_entry) && !field.kind.listed();
+                let wrong = field.is_key() && (keys > 1 || field.kind != Kind::String)
+                    || field.path.is_empty() && !entry
+                    || alone;
+                if wrong {
+                    // The row of a record. A case is named as a whole.
+                    return Err(match shape {
+                        Shape::Record(_) => format!("types.{name}.{i}"),
+                        _ => self.named(name),
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 }
 
 impl Call {
     fn pieces(&self, find: impl Fn(&str) -> Option<usize>) -> Option<Vec<Piece>> {
-        let plain = |text: &str| {
-            text.bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"/-._~?&=".contains(&b))
-        };
+        if path_fault(&self.path).is_some() {
+            return None;
+        }
         let mut pieces = Vec::new();
         let mut rest = self.path.as_str();
         while let Some((text, tail)) = rest.split_once('{') {
             let (name, after) = tail.split_once('}')?;
-            // A value fills a whole segment or query value. It is percent-encoded.
-            if !plain(text)
-                || !text.ends_with(['/', '='])
-                || !(after.is_empty() || after.starts_with(['/', '?', '&']))
-            {
-                return None;
-            }
             pieces.extend([Piece::Text(text.into()), Piece::Input(find(name)?)]);
             rest = after;
-        }
-        if !self.path.starts_with('/')
-            || self.path.starts_with("//")
-            || self.path.len() > 512
-            || !plain(rest)
-            || self.path.split(['/', '?']).any(|s| s == "." || s == "..")
-        {
-            return None;
         }
         pieces.push(Piece::Text(rest.into()));
         Some(pieces)
     }
 
     pub fn template(&self, shapes: &BTreeMap<String, Shape>) -> Option<Template> {
-        let inputs = fields(&self.inputs)?;
-        let sendable = |field: &Field| match &field.kind {
-            Kind::String | Kind::Int | Kind::Bool => true,
-            Kind::Named(name) => matches!(shapes.get(name), Some(Shape::Set(_))),
-            Kind::List(_) | Kind::Optional(_) => false,
+        let inputs = fields(&self.inputs).ok()?;
+        let sendable = |field: &Field| {
+            !field.is_key()
+                && !field.path.is_empty()
+                && match &field.kind {
+                    Kind::String | Kind::Int | Kind::Bool => true,
+                    Kind::Named(name) => matches!(shapes.get(name), Some(Shape::Set(_))),
+                    Kind::List(_) | Kind::Optional(_) => false,
+                }
         };
         let text = |name: &str| {
             inputs
@@ -389,7 +635,13 @@ impl Call {
             && method
             && inputs.len() <= 32
             && inputs.iter().all(sendable)
-            && matches!(shapes.get(&self.reply), Some(Shape::Record(_))))
+            && self.distinct.keys().all(|name| {
+                inputs.iter().any(|input| {
+                    input.name == *name
+                        && matches!(input.kind, Kind::String | Kind::Int | Kind::Bool)
+                })
+            })
+            && matches!(shapes.get(&self.reply), Some(s @ Shape::Record(_)) if !s.is_entry()))
         .then_some(Template {
             inputs,
             path,
@@ -407,28 +659,29 @@ impl Call {
     }
 }
 
-pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(), Diagnostic> {
-    for (name, d) in destinations {
-        if !service_name(name) {
-            return Err(Diagnostic::project(
-                "N101",
-                "Name each [outbound.name] with one lowercase identifier.",
-            ));
-        }
-        let invalid =
-            |message: &str| Diagnostic::project("N101", format!("outbound.{name} · {message}"));
+impl Destination {
+    /// The first rule that this destination breaks: the key at fault and the
+    /// advice of the manifest. A contract file maps the key to its own line.
+    pub fn fault(&self) -> Option<(String, String)> {
+        let d = self;
+        let at = |key: &str, message: &str| Some((key.to_owned(), message.to_owned()));
         if !dns_name(&d.host) {
-            return Err(invalid(
+            return at(
+                "host",
                 "Set host to one lowercase DNS name. Omit the scheme, port, path, credentials, wildcards and numeric addresses.",
-            ));
+            );
         }
-        if d.port == 0
-            || !(1..=60_000).contains(&d.timeout_ms)
-            || !(1..=1_048_576).contains(&d.max_bytes)
-        {
-            return Err(invalid(
-                "Set timeout_ms from 1 to 60000 and max_bytes from 1 to 1048576. Omit port for 443.",
-            ));
+        for (key, valid) in [
+            ("port", d.port != 0),
+            ("timeout_ms", (1..=60_000).contains(&d.timeout_ms)),
+            ("max_bytes", (1..=1_048_576).contains(&d.max_bytes)),
+        ] {
+            if !valid {
+                return at(
+                    key,
+                    "Set timeout_ms from 1 to 60000 and max_bytes from 1 to 1048576. Omit port for 443.",
+                );
+            }
         }
         let text = |value: &str| {
             (1..=256).contains(&value.len())
@@ -438,15 +691,25 @@ pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(
                     .all(|b| (b' '..=b'~').contains(&b) && b != b'"' && b != b'\\')
         };
         let kept: BTreeSet<_> = d.keep.iter().collect();
-        if !matches!(d.body.as_str(), "json" | "form")
-            || !d.fixed.iter().all(|(k, v)| request_header(k) && text(v))
-            || kept.len() != d.keep.len()
-            || kept.len() > 8
-            || !d.keep.iter().all(|k| header_name(k) && k != "set-cookie")
-        {
-            return Err(invalid(
-                "Use body = \"json\" or \"form\". In fixed and keep use lowercase header names. The host owns framing, cookies and authorization.",
-            ));
+        for (key, valid) in [
+            ("body", matches!(d.body.as_str(), "json" | "form")),
+            (
+                "fixed",
+                d.fixed.iter().all(|(k, v)| request_header(k) && text(v)),
+            ),
+            (
+                "keep",
+                kept.len() == d.keep.len()
+                    && kept.len() <= 8
+                    && d.keep.iter().all(|k| header_name(k) && k != "set-cookie"),
+            ),
+        ] {
+            if !valid {
+                return at(
+                    key,
+                    "Use body = \"json\" or \"form\". In fixed and keep use lowercase header names. The host owns framing, cookies and authorization.",
+                );
+            }
         }
         let mut names = BTreeSet::new();
         if !(1..=32).contains(&d.calls.len())
@@ -455,22 +718,28 @@ pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(
                 .keys()
                 .all(|call| service_name(call) && names.insert(input_type(call)))
         {
-            return Err(invalid(
+            return at(
+                "calls",
                 "Declare 1 to 32 calls with distinct lowercase names in [outbound.name.calls.name].",
-            ));
+            );
         }
-        let shapes = d.shapes().ok_or_else(|| {
-            invalid(
-                "Invalid [outbound.name.types]. Declare a record as Charge = ['id:String', 'code:String?@error.code'] or a closed set as Status = ['paid', 'failed']. Use String, Int, Bool, List(T) and other declared types. Keep constructors distinct and references acyclic.",
-            )
-        })?;
+        let shapes = match d.shaped() {
+            Ok(shapes) => shapes,
+            Err(key) => {
+                return at(
+                    &key,
+                    "Invalid [outbound.name.types]. Declare a record as Charge = ['id:String', 'code:String?@error.code'] or a closed set as Status = ['paid', 'failed']. Use String, Int, Bool, List(T) and other declared types. Keep constructors distinct and references acyclic.",
+                );
+            }
+        };
         if d.error
             .as_ref()
-            .is_some_and(|e| !matches!(shapes.get(e), Some(Shape::Record(_))))
+            .is_some_and(|e| !matches!(shapes.get(e), Some(s @ Shape::Record(_)) if !s.is_entry()))
         {
-            return Err(invalid(
+            return at(
+                "error",
                 "Set error to a record declared in [outbound.name.types].",
-            ));
+            );
         }
         for (call, spec) in &d.calls {
             if spec.template(&shapes).is_none()
@@ -479,15 +748,39 @@ pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(
                     .keys()
                     .any(|header| d.fixed.contains_key(header))
             {
-                return Err(invalid(&format!(
-                    "Invalid template for {call}. Use GET, POST, PUT, PATCH or DELETE and an absolute path. Declare inputs as ['name:String'] with String, Int, Bool or a closed set, and reply as a declared record. Place each input once, as a String in {{name}} or a header, or in the body of a POST, PUT or PATCH."
-                )));
+                return at(
+                    &format!("calls.{call}"),
+                    &format!(
+                        "Invalid template for {call}. Use GET, POST, PUT, PATCH or DELETE and an absolute path. Declare inputs as ['name:String'] with String, Int, Bool or a closed set, and reply as a declared record. Place each input once, as a String in {{name}} or a header, or in the body of a POST, PUT or PATCH."
+                    ),
+                );
             }
             if !spec.statuses() || !spec.refuse.is_empty() && d.error.is_none() {
-                return Err(invalid(&format!(
-                    "Invalid statuses for {call}. List accept from 200 to 299 (default 200) and refuse from 400 to 599, each once. Declare error for the body of a refusal."
-                )));
+                return at(
+                    &format!("calls.{call}.accept"),
+                    &format!(
+                        "Invalid statuses for {call}. List accept from 200 to 299 (default 200) and refuse from 400 to 599, each once. Declare error for the body of a refusal."
+                    ),
+                );
             }
+        }
+        None
+    }
+}
+
+pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(), Diagnostic> {
+    for (name, d) in destinations {
+        if !service_name(name) {
+            return Err(Diagnostic::project(
+                "N101",
+                "Name each [outbound.name] with one lowercase identifier.",
+            ));
+        }
+        if let Some((_, message)) = d.fault() {
+            return Err(Diagnostic::project(
+                "N101",
+                format!("outbound.{name} · {message}"),
+            ));
         }
     }
     Ok(())
@@ -617,5 +910,94 @@ mod tests {
         let source =
             format!("edition = 3\nentry = 'main'\n[modules.main]\nexports = ['main']\n{PAYMENTS}");
         assert_eq!(manifest(&source).err().unwrap().code, "N101");
+    }
+
+    /// Entries and choices come from a contract file, never from aiv.toml. This
+    /// is the one check of what such a file may combine.
+    #[test]
+    fn an_entry_and_a_choice_have_one_meaning() {
+        let base: Destination = toml::from_str(
+            "host = 'parts.example.test'\ntimeout_ms = 1\nmax_bytes = 1\n\
+             [types]\nFound = ['parts:List(Part)']\nPart = ['id:String@{key}', 'datum:Datum']\nTag = ['text:String@{key}', 'names:List(String)@{value}']\n\
+             [choices.Datum]\nby = 'type'\nother = 'Other'\n[[choices.Datum.cases]]\ntext = 'quantity'\nrows = ['amount:Int@value.amount']\n[[choices.Datum.cases]]\ntext = 'novalue'\n\
+             [calls.find]\nmethod = 'GET'\npath = '/v1/parts'\nreply = 'Found'\n",
+        )
+        .expect("a destination");
+        assert_eq!(base.fault(), None);
+        type Change = fn(&mut Destination);
+        let changes: [(&str, Change); 12] = [
+            // An entry has one key, a String, and stands in a list.
+            ("types.Part.0", |d| {
+                d.types.get_mut("Part").unwrap()[0] = "id:Int@{key}".into()
+            }),
+            ("types.Part.1", |d| {
+                d.types.get_mut("Part").unwrap()[1] = "two:String@{key}".into()
+            }),
+            ("types.Found.0", |d| {
+                d.types.get_mut("Found").unwrap()[0] = "parts:Part".into()
+            }),
+            ("types.Found.0", |d| {
+                d.types.get_mut("Found").unwrap()[0] = "parts:Part?".into()
+            }),
+            // A whole value stands beside a key.
+            ("types.Found.0", |d| {
+                d.types.get_mut("Found").unwrap()[0] = "all:Int@{value}".into()
+            }),
+            ("calls.find", |d| {
+                d.calls.get_mut("find").unwrap().reply = "Part".into()
+            }),
+            ("error", |d| d.error = Some("Part".into())),
+            // Every text is a constructor of the one module.
+            ("choices.Datum.1", |d| {
+                d.choices.get_mut("Datum").unwrap().cases[1].text = "part".into()
+            }),
+            ("choices.Datum.0", |d| {
+                d.choices.get_mut("Datum").unwrap().other = Some("Quantity".into())
+            }),
+            ("choices.Datum", |d| {
+                d.choices.get_mut("Datum").unwrap().cases.clear()
+            }),
+            ("choices.Datum", |d| {
+                d.choices.get_mut("Datum").unwrap().by = "a b".into()
+            }),
+            ("choices.Datum.0.0", |d| {
+                d.choices.get_mut("Datum").unwrap().cases[0].rows[0] = "id:String@{key}".into();
+            }),
+        ];
+        for (at, change) in changes {
+            let mut d = base.clone();
+            change(&mut d);
+            assert_eq!(d.fault().map(|(key, _)| key).as_deref(), Some(at));
+        }
+        // A contract file puts the name of the type first, so a text can be the
+        // name of a record, of another set or of the language.
+        let mut d = base.clone();
+        d.prefixed = true;
+        let choice = d.choices.get_mut("Datum").unwrap();
+        choice.other = Some("Quantity2".into());
+        for text in ["part", "ok", "unknown"] {
+            choice.cases.push(Case {
+                text: text.into(),
+                rows: Vec::new(),
+            });
+        }
+        d.types
+            .insert("State".into(), vec!["unknown".into(), "part".into()]);
+        assert_eq!(d.fault(), None);
+        assert_eq!(d.constructor("State", "in-review"), "StateInReview");
+        let choice = d.choices.get_mut("Datum").unwrap();
+        choice.other = Some("Quantity".into());
+        assert_eq!(
+            d.fault().map(|(key, _)| key).as_deref(),
+            Some("choices.Datum.0")
+        );
+        // An alternative can hold others, and no declaration holds itself.
+        let mut d = base.clone();
+        d.choices.get_mut("Datum").unwrap().cases[0].rows[0] = "again:List(Part)".into();
+        assert!(d.fault().is_some());
+        // An input reads no reply.
+        let mut d = base;
+        d.calls.get_mut("find").unwrap().inputs = vec!["id:String@{key}".into()];
+        assert_eq!(d.fault().map(|(key, _)| key).as_deref(), Some("calls.find"));
     }
 }

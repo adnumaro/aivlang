@@ -10,6 +10,7 @@ mod case_layout;
 mod check_rule;
 mod compose;
 mod context;
+mod contract;
 mod database;
 use aiv_transition::show::{self, Message, Name, Shown};
 use aiv_transition::shown;
@@ -361,6 +362,24 @@ enum Action {
         ui: bool,
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
         edition: u8,
+    },
+    /// Write a form in contracts/, approve a destination, record one live exchange, fill a shape from the recordings, or make a key.
+    Contract {
+        /// outbound and call write a form. seal approves a destination, for an operator. record sends one request. fill lists what the recordings show. key makes the key pair of an approver or a recorder.
+        kind: String,
+        /// A destination, as gateway, one of its calls, as gateway.charge, or a new sample, as gateway.charge.paid. For key, its holder.
+        name: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// One input of the call to record. Repeat it for each input.
+        #[arg(long = "input", value_name = "NAME=VALUE")]
+        inputs: Vec<String>,
+        /// The private file of an approver for seal, of a recorder for record, or the new file for key. Outside every project.
+        #[arg(long, value_name = "FILE")]
+        key: Option<PathBuf>,
+        /// Sign exactly what a review of seal --key showed.
+        #[arg(long, value_name = "DIGEST")]
+        expect: Option<String>,
     },
     /// Run a local web project on a fresh disposable PostgreSQL database.
     #[cfg(feature = "server")]
@@ -727,6 +746,16 @@ fn execute(
                 create(path, *edition)
             };
         }
+        Contract {
+            kind,
+            name,
+            path,
+            inputs,
+            key,
+            expect,
+        } => {
+            return contract::create(path, kind, name, inputs, key.as_deref(), expect.as_deref());
+        }
         #[cfg(feature = "server")]
         Dev { path } => return dev::run(path, sources),
         #[cfg(feature = "server")]
@@ -783,7 +812,8 @@ fn execute(
         show::whole(shown!["Built JavaScript · ", at(&dest)]);
         return Ok(());
     }
-    // The only commands that go on without an approved comparison.
+    // The only commands that go on without an approved comparison, or when a
+    // recording contradicts a contract.
     let unsampled = match cmd {
         Audit { .. } | Grants { disable: true, .. } => true,
         // It compares the samples itself, before anybody has approved them.
@@ -800,6 +830,19 @@ fn execute(
     let bundle = &app.bundle;
     hex_policy::announce(&app.external);
     let n = app.policies.len();
+    if matches!(cmd, Build { .. } | Bundle { .. } | Run { .. }) {
+        app.contracts.release()?;
+    }
+    if matches!(
+        cmd,
+        Check { json: false, .. } | Build { .. } | Bundle { .. } | Run { .. }
+    ) {
+        let advice = app.contracts.advice();
+        let advice = advice.filter(|_| matches!(cmd, Check { .. }));
+        for note in app.contracts.notes().into_iter().chain(advice) {
+            show::warn(note);
+        }
+    }
     #[cfg(feature = "server")]
     if matches!(
         cmd,
@@ -868,6 +911,7 @@ fn execute(
         | Protocol { .. }
         | Single { .. }
         | New { .. }
+        | Contract { .. }
         | Teach { .. }
         | Suggest { .. }
         | Repair { .. }
@@ -892,6 +936,7 @@ fn execute(
             let mut info = json!({"ok":true,"entry":app.entry,"modules":n});
             external::report(&app, &mut info);
             app.replies.report(&app, &mut info);
+            app.contracts.report(&mut info);
             show::json(&info)
         }
         Check { .. } => {
@@ -1038,6 +1083,10 @@ fn main() -> ExitCode {
     let (_, matches) = parsed.subcommand().expect("required command");
     let mut sources = BTreeMap::new();
     if let Err(d) = execute(&args.cmd, matches, &mut sources) {
+        // Whoever sees the refusal must not find an older artifact to ship.
+        if let Action::Build { path, .. } = &args.cmd {
+            contract::withdraw(path, &d);
+        }
         let is_gleam = matches!(
             args.cmd,
             Action::CheckGleam { .. }
@@ -1056,34 +1105,34 @@ fn main() -> ExitCode {
             &sources,
             targets
                 || matches!(
-                args.cmd,
-                Action::Impact { json: true, .. }
-                    | Action::Witness { .. }
-                    | Action::CheckRule(_)
-                    | Action::Derive(_)
-                    | Action::Decide(_)
-                    | Action::Advise(advice::Args { json: true, .. })
-                    | Action::Protocol { json: true, .. }
-                    | Action::Audit { json: true, .. }
-                    | Action::Single { json: true, .. }
-                    | Action::Describe { json: true, .. }
-                    | Action::Discover { json: true, .. }
-                    | Action::Suggest { .. }
-                    | Action::Repair { .. }
-                    | Action::Generate { .. }
-                    | Action::Ticket { .. }
-                    | Action::Reading(_)
-                    | Action::Compose { .. }
-                    | Action::Teach { json: true, .. }
-                    | Action::CheckGleam { .. }
-                    | Action::Fill { .. }
-                    | Action::Focus { .. }
-                    | Action::Check { json: true, .. }
-                    | Action::Prepare { .. }
-                    | Action::Inspect { json: true, .. }
-                    | Action::Inspect { crypto: true, .. }
-                    | Action::Context { json: true, .. }
-            ),
+                    args.cmd,
+                    Action::Impact { json: true, .. }
+                        | Action::Witness { .. }
+                        | Action::CheckRule(_)
+                        | Action::Derive(_)
+                        | Action::Decide(_)
+                        | Action::Advise(advice::Args { json: true, .. })
+                        | Action::Protocol { json: true, .. }
+                        | Action::Audit { json: true, .. }
+                        | Action::Single { json: true, .. }
+                        | Action::Describe { json: true, .. }
+                        | Action::Discover { json: true, .. }
+                        | Action::Suggest { .. }
+                        | Action::Repair { .. }
+                        | Action::Generate { .. }
+                        | Action::Ticket { .. }
+                        | Action::Reading(_)
+                        | Action::Compose { .. }
+                        | Action::Teach { json: true, .. }
+                        | Action::CheckGleam { .. }
+                        | Action::Fill { .. }
+                        | Action::Focus { .. }
+                        | Action::Check { json: true, .. }
+                        | Action::Prepare { .. }
+                        | Action::Inspect { json: true, .. }
+                        | Action::Inspect { crypto: true, .. }
+                        | Action::Context { json: true, .. }
+                ),
             if is_gleam { gleam::EXT } else { EXT },
             matches!(args.cmd, Action::Single { .. }),
         );

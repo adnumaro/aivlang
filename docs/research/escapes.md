@@ -283,6 +283,45 @@ The same review read two promises that nothing kept. A container went on after t
 
 **N12 was found by writing a test that was missing.** The review removed three lines of the check one at a time and no test failed. The test for one of them failed with the line in place. A failed write on OTP has `io:put_chars` on top of its stack, and the line expected the function of the runtime there. The comment above it said what the code did not do. A line that can be removed without a failing test is a claim, like a declared limit without a run.
 
+## A contract that nobody approved
+
+[Contract files](contracts.md) let an approver outside the project sign what a program may send. The branch arrived with 23 passing contract tests and a live delivery on PostgreSQL. A reviewer who had not written it then tried to send without an approval. Every forged signature, changed host and foreign key was refused. These went through:
+
+| Id | Command | What was accepted | Pattern | State |
+|---|---|---|---|---|
+| C1 | `aivk build` | A console program for a real place without a signature. `run` refused the same project, and the built file sent | Boundary | Fixed |
+| C2 | `aivk run`, `build`, `bundle` | The same place declared in `aiv.toml`, where nobody can approve it and no command asks | Another shape | Decided, waits for edition 5 |
+| C3 | `aivk run` | An unapproved contract named any variable of the environment, and the host sent its value to a loopback listener | Unlisted event | Fixed |
+| C4 | `deploy --dry-run`, `evidence`, `repair`, `ticket`, `discover` | A contract that its recordings contradict, which `check` refused | Another shape | Fixed |
+
+**C1.** The rule was a list of commands: `check` and `build` advise, `run` asks for a real place, `bundle` always asks. The list described what each command is for and not what its output can do. `bundle`, which asked, ships no sender for a console program. The permission is now part of the checked program, and the client is generated from it. A command that forgets to ask produces a program without an address.
+
+**C2** stays as it is in edition 4. An edition means the same for a project that already exists, and where no key is trusted no operator is there to protect. `aivk check` now says that nobody signed. The rule reads the edition in one place and asks from 5 on. A Kit with edition 5 is not merged here, so only a unit test has asked it.
+
+**C4** is the third time that commands disagreed about what a checked project is. The author fixed `check`, `build`, `bundle`, `run` and `dispatch` one by one, and the reviewer tried the sixth. The judgment moved to the function through which every command reads the manifest.
+
+The author had written C1 down as intended behavior: "nothing in the author's own work waits for an approval". The sentence was right about the author and wrong about the artifact.
+
+The reviewer also disabled 20 checks one at a time. No test noticed the guard against a file that changes between the judgment and the build, nor the one against a symbolic link to a key. The first guard is gone, because nothing is read twice now. After the fix 30 switches were built into one Kit and thrown one at a time. Three of them passed unnoticed again, two behind a test that had been written for them the same day: it set `ERL_FLAGS` to something that took effect only after the signature was checked. The test now puts a module that always answers yes in the place of OTP's own. All 30 are noticed.
+
+### What the approver saw
+
+A second reviewer tried 60 ways to send without a signature and found none. Then the reviewer looked at the screen of the person who signs, and that was the weaker half.
+
+| Id | Command | What was accepted | Pattern | State |
+|---|---|---|---|---|
+| C5 | `aivk contract seal --key` | The review said `none` for a changed program. It compared the eight digits that it printed | Yes without looking | Fixed |
+| C6 | `aivk contract seal --key`, `check` | The name of a sample erased `+ host pay.example.test` from the review, or wrote a line `Approved · shop · alice …` | Boundary | Fixed |
+| C7 | `aivk contract fill`, `record` | A text of a recorded reply wrote a line `Approved · shop · alice …` | Boundary | Fixed |
+
+**C5.** The digests were cut short for the reader, and the comparison ran over the cut text. The reviewer needed 225 seconds for a program that sends 3,000 units in place of 3. An author who may choose both versions needs 0.2. The signature itself was always over the whole digest, so the approver signed the changed program and did not know it.
+
+**C6** is the fourth time in this project that a text of a file wrote the words of the Kit, and the first time that it forged an approval. After the report the author planted text at 19 places of a project, six forms each, and ran seven commands. 199 of 798 outputs were raw, and 32 had a forged line: names of files and folders, a value of a seal, a module and a destination of `aiv.toml`, `dispatch`, a deadline and a text of a reply. The reviewer had shown three places. None of the 798 is raw now, and a test keeps 17 of the places. The author then wrote in the book that no text of a project can write such a line, and tried that sentence at 24 places that other parts of the Kit read. 65 of 432 outputs broke it: `entry`, imports, exports and the names of files. Only the Kit starts a line at the margin now.
+
+**A list of places is never complete.** Names are refused at the boundary, every other text is converted where it enters, and a refusal converts once more what it prints. 18 switches turned one of these guards off at a time. The first run noticed 15. One test had planted a text that was escaped twice and never arrived.
+
+**C7** is the same escape once more, one review later. The conversion covered every refusal, and `aivk contract fill` printed its suggestions by itself. The author plants text in the project's files, so 10,800 outputs were clean. A recorded reply is a text of the provider, and nobody had planted one: 2 of 112 outputs were raw. The line came with exit code 0. The cure is a type and no list. Since the merge with [the one way out](#three-more-in-what-the-kit-prints), nothing in the contract module can print a plain string, and a test searches the sources for any other way.
+
 ## Where the defects lived
 
 All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.

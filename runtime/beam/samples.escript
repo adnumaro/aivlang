@@ -126,10 +126,22 @@ reads(M, {record, _, Fields}, Object, Path) ->
     lists:append([case M:out_at(Keys, Object) of
                       none -> [{Path ++ Keys, absent}];
                       {ok, Value} -> reads(M, Type, Value, Path ++ Keys)
-                  end || {Keys, Type} <- Fields]);
+                  end || {Keys, Type} <- Fields, Keys =/= key]);
 reads(M, {optional, Type}, Value, Path) -> reads(M, Type, Value, Path);
 reads(M, {list, Type}, [_ | _] = Values, Path) ->
     lists:append([reads(M, Type, Value, Path ++ [I - 1]) || {I, Value} <- lists:enumerate(Values)]);
+%% The key of an entry is data and stands in the place of its value.
+reads(M, {entries, Type}, Object, Path) when is_map(Object) ->
+    lists:append([reads(M, Type, Value, Path ++ [Key]) || Key := Value <- maps:iterator(Object, ordered)]);
+reads(M, {item, Type}, Value, Path) ->
+    %% The program gets nothing of an item that is lost.
+    try reads(M, Type, Value, Path) catch _:_ -> [] end;
+reads(M, {choice, By, Cases, _}, Object, Path) ->
+    {ok, Text} = M:out_at(By, Object),
+    [{Path ++ By, read} | case lists:keyfind(Text, 1, Cases) of
+        {_, _, Fields} -> reads(M, {record, none, Fields}, Object, Path);
+        false -> []
+    end];
 reads(_, _, _, Path) -> [{Path, read}].
 
 %% A key that a declaration can name. A recorded key can also be an address or
@@ -246,6 +258,21 @@ place(M, Type, Value, Path) ->
 inside(M, {record, _, Fields}, Object, Path) when is_map(Object) ->
     Read = [Key || {[Key | _], _} <- Fields],
     first([field(M, Keys, Type, Object, Path, Read) || {Keys, Type} <- Fields]);
+%% An entry has a number and not its key, which is data.
+inside(M, {entries, {record, _, Fields}}, Object, Path) when is_map(Object) ->
+    first([first([field(M, Keys, Type, Value, Path ++ [I - 1], [])
+                  || {Keys, Type} <- Fields, Keys =/= key])
+           || {I, {_, Value}} <- lists:enumerate(lists:sort(maps:to_list(Object)))]);
+inside(M, {choice, By, Cases, Other}, Object, Path) when is_map(Object) ->
+    Text = try M:out_at(By, Object) of {ok, Found} -> Found; none -> null catch _:_ -> null end,
+    case lists:keyfind(Text, 1, Cases) of
+        {_, _, Fields} -> inside(M, {record, none, Fields}, Object, Path);
+        false when is_binary(Text), Other =:= none ->
+            [name(Path ++ By), " chooses one of ", lists:join(", ", [Wire || {Wire, _, _} <- Cases]),
+             " and the sample has ", string:slice(Text, 0, 64), "."];
+        false when is_binary(Text) -> none;
+        false -> [name(Path ++ By), " chooses the form of the object and the sample has no text there."]
+    end;
 inside(M, {list, Type}, Values, Path) when is_list(Values) ->
     first([place(M, Type, Value, Path ++ [I - 1])
            || {I, Value} <- lists:enumerate(Values)]);
@@ -286,6 +313,8 @@ declared(int) -> "Int";
 declared(bool) -> "Bool";
 declared({set, _}) -> "a text of a closed set";
 declared({list, _}) -> "a list";
+declared({entries, _}) -> "an object whose keys are data";
+declared({choice, _, _, _}) -> "an object with one of several forms";
 declared({record, _, _}) -> "an object".
 
 %% Only the kind of a value. A recorded text may be personal data.

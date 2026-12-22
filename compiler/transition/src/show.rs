@@ -117,6 +117,30 @@ pub struct Foreign<'a>(pub &'a str);
 #[derive(Clone, Copy)]
 pub struct Name<'a>(pub &'a str);
 
+/// Both conversions also hold inside a text that `format!` puts together.
+impl fmt::Display for Foreign<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&quoted(self.0))
+    }
+}
+impl fmt::Display for Name<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(Shown::from(*self).as_str())
+    }
+}
+
+impl Name<'_> {
+    /// Whether it appears as itself.
+    pub fn plain(self) -> bool {
+        let text = self.0;
+        text.bytes()
+            .all(|b| matches!(b, b' '..=b'~') && b != b'"' && b != b'\\')
+            && !text.contains("  ")
+            && text.trim() == text
+            && !text.is_empty()
+    }
+}
+
 impl From<&'static str> for Shown {
     fn from(words: &'static str) -> Self {
         Self(words.into())
@@ -128,14 +152,12 @@ impl From<Foreign<'_>> for Shown {
     }
 }
 impl From<Name<'_>> for Shown {
-    fn from(Name(text): Name<'_>) -> Self {
-        let plain = text
-            .bytes()
-            .all(|b| matches!(b, b' '..=b'~') && b != b'"' && b != b'\\')
-            && !text.contains("  ")
-            && text.trim() == text
-            && !text.is_empty();
-        Self(if plain { text.into() } else { quoted(text) })
+    fn from(name: Name<'_>) -> Self {
+        Self(if name.plain() {
+            name.0.into()
+        } else {
+            quoted(name.0)
+        })
     }
 }
 macro_rules! number {
@@ -256,6 +278,12 @@ impl From<Shown> for Message {
 impl From<String> for Message {
     fn from(text: String) -> Self {
         Self(one_line(&text))
+    }
+}
+/// A message was converted when it was made.
+impl From<&Message> for Shown {
+    fn from(text: &Message) -> Self {
+        Self(text.0.clone())
     }
 }
 impl Deref for Message {

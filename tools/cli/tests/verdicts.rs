@@ -84,6 +84,10 @@ const OUTSIDE: &[(&str, &str)] = &[
         "check-gleam",
         "Gleam sources, which declare no outbound call",
     ),
+    (
+        "contract",
+        "contract files before anybody approved them. contracts.rs says which of its commands refuses what",
+    ),
     ("help", "nothing"),
 ];
 

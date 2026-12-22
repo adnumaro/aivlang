@@ -1,0 +1,27 @@
+edition = 4
+entry = "payment"
+
+[modules.domain]
+exports = []
+
+[modules.payment]
+imports = ["aiv/tx", "domain"]
+exports = ["main"]
+
+[modules.adapter]
+imports = ["aiv/outbound/gateway", "domain"]
+exports = ["charge", "charged", "search", "found"]
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_PAYMENTS_KEY"
+
+[postgres]
+role = "aiv_payments"
+
+[dispatch]
+on = "stage=Pending"
+send = { call = "gateway.charge", key = "key", request = "adapter.charge", settle = "adapter.charged" }
+lookup = { call = "gateway.search", key = "delivery", request = "adapter.search", settle = "adapter.found" }
+deadline_seconds = 86400

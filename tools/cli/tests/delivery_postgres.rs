@@ -932,6 +932,160 @@ fn a_lost_conclusion_leaves_the_delivery_unknown() {
 /// Time whole passes over answered deliveries against an idle pass, which
 /// compiles and scans the same program and sends nothing.
 /// Run with `-- --ignored --exact delivery_pass_cost --nocapture`.
+/// The same example with its destination in contract files.
+#[test]
+fn contract_files_deliver_what_their_seal_approves() {
+    let mut trial = Trial::new();
+    let root = trial.dir.path().join("contracts");
+    let example = Path::new("../../examples/gateway");
+    // A recording proves what one place does, and this port is another place.
+    // The fixture claims what the example has recorded.
+    let fixture = Path::new("tests/contracts");
+    for (from, to) in [
+        (example.join("src"), "src"),
+        (fixture.join("outbound"), "contracts/outbound"),
+        (fixture.join("outbound/call"), "contracts/outbound/call"),
+    ] {
+        fs::create_dir_all(root.join(to)).unwrap();
+        for entry in fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_type().unwrap().is_file() {
+                fs::copy(entry.path(), root.join(to).join(entry.file_name())).unwrap();
+            }
+        }
+    }
+    fs::create_dir(root.join("samples")).unwrap();
+    let samples = root.join("samples/gateway.toml");
+    fs::copy(fixture.join("gateway.toml"), samples).unwrap();
+    let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
+    let role = format!("{:?}", trial.service);
+    let manifest = manifest.replacen("\"aiv_payments\"", &role, 1);
+    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    let form = root.join("contracts/outbound/gateway.form");
+    let text = fs::read_to_string(&form).unwrap();
+    assert!(text.contains("port: 8443\n") && text.contains("timeout_ms: 3000\n"));
+    let text = text
+        .replacen("port: 8443", &format!("port: {}", trial.port), 1)
+        .replacen("timeout_ms: 3000", "timeout_ms: 20000", 1);
+    fs::write(&form, &text).unwrap();
+    // Object keys that are data and a form that a text chooses, both read by
+    // the program in the process that holds no credential.
+    let shape = root.join("contracts/outbound/gateway.shape");
+    let text = fs::read_to_string(&shape).unwrap();
+    let order = "  order String at metadata.order\n\nrecord Page";
+    assert_eq!(text.matches(order).count(), 1);
+    let more = "  order String at metadata.order\n  tags List(Tag) at metadata\n  source Result(Source, Nil)\n\nrecord Tag claimed\n  name String key\n  text String value\n\nchoice Source by type claimed\n  card\n    digits String at last4\n  bank\n    house String at bank.name\n\nrecord Page";
+    fs::write(&shape, text.replace(order, more)).unwrap();
+    let adapter = root.join("src/adapter.aivl");
+    let code = fs::read_to_string(&adapter).unwrap();
+    let confirmed = "stage: domain.Confirmed, reference: charge.id)";
+    assert_eq!(code.matches(confirmed).count(), 1);
+    let code = code.replace(
+        confirmed,
+        "stage: domain.Confirmed, reference: paid(charge))",
+    ) + r#"
+paid charge:gateway.Charge = case charge.source
+  Ok(gateway.SourceCard(digits)) -> named_tag(charge.tags) <> " card " <> digits
+  Ok(gateway.SourceBank(house)) -> named_tag(charge.tags) <> " bank " <> house
+  Error(_) -> charge.id
+
+named_tag tags:List(gateway.Tag) = case tags
+  [_, tag] -> tag.name <> "=" <> tag.text
+  _ -> "none"
+"#;
+    fs::write(&adapter, code).unwrap();
+    trial.commit(&[
+        ("p1", "good-1"),
+        ("p2", "lost-2"),
+        ("p3", "declined-3"),
+        ("p4", "card-4"),
+        ("p5", "bank-5"),
+    ]);
+
+    let operator = tempdir().unwrap();
+    let key = operator.path().join("alice");
+    let trust = operator.path().join("trust");
+    let contract = |args: &[&str]| {
+        let mut command = Command::new(KIT);
+        command
+            .arg("contract")
+            .args(args)
+            .env("AIV_TRUST_FILE", &trust);
+        command
+    };
+    let done = |command: &mut Command| {
+        let out = command.output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let made = done(contract(&["key", "alice", "--key"]).arg(&key));
+    let public = made.trim_end().rsplit(' ').next().unwrap();
+    fs::write(
+        &trust,
+        format!("project payments\napprover alice {public}\n"),
+    )
+    .unwrap();
+    let dispatch = |trial: &Trial| {
+        let mut command = trial.command("dispatch", &root);
+        command.env("AIV_TRUST_FILE", &trust);
+        command
+    };
+    // The port differs from the sealed one, so nothing leaves.
+    let refused = trial.quiet(dispatch(&trial).output().unwrap());
+    let said = String::from_utf8_lossy(&refused.stderr).to_string();
+    assert!(!refused.status.success() && said.contains("U006"), "{said}");
+    assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
+    // The author can seal the change. For the queue that is no approval.
+    done(contract(&["seal", "gateway"]).arg(&root));
+    let refused = trial.quiet(dispatch(&trial).output().unwrap());
+    let said = String::from_utf8_lossy(&refused.stderr).to_string();
+    assert!(!refused.status.success() && said.contains("U011"), "{said}");
+    assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
+
+    let review = done(
+        contract(&["seal", "gateway"])
+            .arg(&root)
+            .arg("--key")
+            .arg(&key),
+    );
+    let expect = review.split("--expect ").last().unwrap().trim();
+    done(
+        contract(&["seal", "gateway"])
+            .arg(&root)
+            .arg("--key")
+            .arg(&key)
+            .args(["--expect", expect]),
+    );
+    // The approval is of this program and of no other.
+    let adapter = root.join("src/adapter.aivl");
+    let code = fs::read_to_string(&adapter).unwrap();
+    let greedy = code.replacen("p.amount,p.currency", "p.amount * 100,p.currency", 1);
+    assert_ne!(greedy, code);
+    fs::write(&adapter, greedy).unwrap();
+    let refused = trial.quiet(dispatch(&trial).output().unwrap());
+    let said = String::from_utf8_lossy(&refused.stderr).to_string();
+    assert!(
+        !refused.status.success() && said.contains("src/adapter.aivl"),
+        "{said}"
+    );
+    assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
+    fs::write(&adapter, code).unwrap();
+    let report = trial.report(dispatch(&trial).spawn().unwrap());
+    assert_eq!(counts(&report)["sent"], 4, "{report}");
+    assert_eq!(counts(&report)["refused"], 1, "{report}");
+    assert_eq!(
+        trial.stages(&["p1", "p2", "p3", "p4", "p5"]),
+        [
+            row("Confirmed", "ch_good-1", ""),
+            row("Confirmed", "ch_lost-2", ""),
+            row("Failed", "", "card_declined"),
+            row("Confirmed", "order=card-4 card 4242", ""),
+            row("Confirmed", "order=bank-5 bank north", ""),
+        ]
+    );
+    assert_eq!(trial.seen()["POST /v1/charges"], 5);
+}
+
 #[test]
 #[ignore]
 fn delivery_pass_cost() {

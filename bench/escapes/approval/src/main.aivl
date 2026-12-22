@@ -1,0 +1,3 @@
+main!Http<shop>,Print =
+  let found = orders.find("key-1")
+  ~p"$found"

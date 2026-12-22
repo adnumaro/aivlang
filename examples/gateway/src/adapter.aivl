@@ -1,0 +1,30 @@
+charge key p:domain.Payment = gateway.ChargeInput(gateway.Ticket(key),p.amount,p.currency,gateway.Order(p.order),gateway.Ticket(key))
+
+charged p:domain.Payment result = case result
+  outbound.Answered(charge, _) -> settle(p,charge)
+  outbound.Refused(_, gateway.ApiError(kind, code), _) -> failed(p,named(code,kind))
+  outbound.Unsent(_) -> failed(p,"not_sent")
+  outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)
+
+search key _p:domain.Payment = gateway.SearchInput(gateway.Ticket(key))
+
+found p:domain.Payment result = case result
+  outbound.Answered(gateway.Page([charge]), _) -> settle(p,charge)
+  outbound.Answered(_, _) -> p
+  outbound.Refused(_, gateway.ApiError(_, _), _) -> p
+  outbound.Unsent(_) -> p
+  outbound.Unknown(_, _) -> p
+
+settle p:domain.Payment charge:gateway.Charge =
+  charge.order != p.order || charge.amount != p.amount || charge.currency != p.currency -> domain.Payment(..p, stage: domain.Unknown)
+  _ -> decide(p,charge)
+
+decide p:domain.Payment charge:gateway.Charge = case charge.status
+  gateway.StatusSucceeded -> domain.Payment(..p, stage: domain.Confirmed, reference: charge.id)
+  gateway.StatusFailed -> domain.Payment(..p, stage: domain.Failed, reference: charge.id, reason: "charge_failed")
+
+failed p:domain.Payment reason = domain.Payment(..p, stage: domain.Failed, reason: reason)
+
+named code kind = case code
+  Ok(text) -> text
+  Error(Nil) -> kind

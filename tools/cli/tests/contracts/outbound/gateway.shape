@@ -1,0 +1,30 @@
+newtype Ticket String
+newtype Order String
+
+set Status claimed
+  succeeded
+  failed
+
+record Charge claimed
+  id String
+  status Status
+  amount Int
+  currency String
+  order String at metadata.order
+
+record Page claimed
+  charges List(Charge) at data
+
+record ApiError claimed
+  kind String at error.type
+  code Result(String, Nil) at error.code
+
+record ChargeInput
+  key Ticket header idempotency-key
+  amount Int
+  currency String
+  order Order at metadata.order
+  delivery Ticket at metadata.delivery
+
+record SearchInput
+  delivery Ticket path
