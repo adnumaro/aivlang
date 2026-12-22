@@ -1,0 +1,71 @@
+tools/cli/tests/contracts.rs
+  s_9fe5af6fc45430::t_7492578168a147 591-612,614-618
+  s_9fe5af6fc45430::t_4c34dbb353b1c4 619-640,724-732
+  s_9fe5af6fc45430::t_a0e745f3d65492 613
+  s_9fe5af6fc45430::t_068fff6719c344 438-590,641-723,733-828
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_7492578168a147 23-56,125-126,129
+tools/cli/src/contract.rs
+  s_9fe5af6fc45430::t_1c116dc2cd1c55 17,437,448,458-470,475,486-487,497,577-591,602,725,828-830,916,919-936,971-975,979
+  s_9fe5af6fc45430::t_d1ffadb2c27c92 476-485
+  s_9fe5af6fc45430::t_8e35d03d2c5696 976-978
+tools/cli/src/outbound.rs
+  s_9fe5af6fc45430::t_22b21f0520aa1f 170-178,217-220,232-240,242-251,256-264,266-273
+  s_9fe5af6fc45430::t_231d90dbcf963c 116
+packages/outbound/client.hrl
+  s_9fe5af6fc45430::t_22b21f0520aa1f 330-344,346-349,355-356
+  s_9fe5af6fc45430::t_8288f4be58037a 357
+tools/cli/src/contract/fill.rs
+  s_9fe5af6fc45430::t_1d5e9f5a1d94c4 9-10,81-90
+  s_9fe5af6fc45430::t_d1ffadb2c27c92 7-8,11-12,23-31,33,38,46,110-115,127-153,157,170,252-257,282-286,289,292,295-306
+tools/cli/src/teach.rs
+  s_9fe5af6fc45430::t_46e96fda9bb3e1 207,219-236
+  s_9fe5af6fc45430::t_7492578168a147 756,759
+compiler/transition/src/lib.rs
+  s_9fe5af6fc45430::t_22b21f0520aa1f 22-23
+compiler/transition/src/outbound.rs
+  s_9fe5af6fc45430::t_22b21f0520aa1f 43-45,49-70,102-104,109,113-121,127-148,200-208,236-256,266-271,423,431-457,461-463,469,473-505,526-533,580,673,850
+  s_9fe5af6fc45430::t_51ff9e93fff226 851-916
+tools/cli/src/contract/shape.rs
+  s_9fe5af6fc45430::t_1c116dc2cd1c55 8,12,16-17,23-24,45-51,75-76,97-98,114-117,124-137,185-186,205-206,208-209,212-224,246-319,322-328,333,354-359,366-374,390,393,399-400,413,443
+tools/cli/tests/outbound_tls/double.escript
+  s_9fe5af6fc45430::t_004a8767b8bd04 159-163
+  s_9fe5af6fc45430::t_2e12d2d04617f6 164
+  s_9fe5af6fc45430::t_76fb7a98722526 272-284
+tools/cli/tests/outbound_tls.rs
+  s_9fe5af6fc45430::t_e8a90071026d92 1092-1187
+tools/cli/src/contract/evidence.rs
+  s_9fe5af6fc45430::t_4c34dbb353b1c4 295-302,315-318,344-346,350-352
+  s_9fe5af6fc45430::t_1c116dc2cd1c55 11,143-144,156-157,167-174,185,217-224,233-240,242-249,251-252,319-322,331-332,334-339,355-366,390-403,426,494,527,548-556,576-581,664-677,695,724-731
+  s_9fe5af6fc45430::t_1d5e9f5a1d94c4 147-148,158,160-166,260-294,303-314,340-343,347-349,353-354,429-430,496,528,582-603,617-620,732
+  s_9fe5af6fc45430::t_d1ffadb2c27c92 145-146,204,210,323-330,333,427-428,432-470,495,498-501,504-508,516-517,529-533
+  s_9fe5af6fc45430::t_16c1c7e1b16909 159,431
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_a0e745f3d65492 1
+runtime/beam/samples.escript
+  s_9fe5af6fc45430::t_d1ffadb2c27c92 111-125,171-172
+CHANGELOG.md
+  s_9fe5af6fc45430::t_7492578168a147 45
+docs/research/roadmap.md
+  s_9fe5af6fc45430::t_a0e745f3d65492 182
+examples/gateway/contracts/outbound/gateway.seal
+  s_9fe5af6fc45430::t_ac563d7f5c0389 1,5
+tools/cli/tests/contracts/outbound/gateway.seal
+  s_9fe5af6fc45430::t_74cde59d2ed72e 1,5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e6702e6b704d80c2581ba90bf890cd3414564a8",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
