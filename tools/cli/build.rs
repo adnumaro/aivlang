@@ -107,7 +107,9 @@ pub(crate) fn fingerprint_for(
             sources(root, dir, &mut paths)?;
         }
     } else {
-        paths.retain(|p| !p.starts_with("tools/cli/src/arm64/"));
+        paths.retain(|p| {
+            !p.starts_with("tools/cli/src/arm64/") && p != "tools/cli/src/check_rule/targets.rs"
+        });
     }
     if javascript {
         watch("compiler/LICENCE");

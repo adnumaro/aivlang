@@ -35,6 +35,16 @@ arm64-check: console-kit native-kit
     bash bench/arm64/check.sh
     bash bench/qwen/numeric.sh
 
+# Run a rule's cases on OTP and Linux ARM64 and report each different answer.
+targets project cases: native-kit
+    bin/native/aivk check-targets {{ project }} --cases {{ cases }}
+
+# Replay the target comparison. Needs OTP, jq and the cached Linux ARM64 image.
+targets-check: native-kit
+    {{ CARGO }} test --locked --offline -p aivlang --no-default-features --features native --bin aivk check_rule::targets
+    {{ CARGO }} test --locked --offline -p aivlang --no-default-features --features native --test check_targets --test kit_sources
+    bash bench/arm64/targets/check.sh
+
 # Compare portable Aiv strings on OTP and Linux ARM64. NFC stays opt-in.
 arm64-strings: native-kit
     bash bench/arm64/strings.sh

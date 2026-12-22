@@ -1,0 +1,1 @@
+worded order:domain.Order = json.matches(order.code, "^\\w+$")

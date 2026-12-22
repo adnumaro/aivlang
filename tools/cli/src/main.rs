@@ -220,6 +220,9 @@ enum Action {
     },
     /// Check a rule against independent cases and require them to notice a missing actor check.
     CheckRule(check_rule::Args),
+    /// Run the cases of a pure rule on OTP and on Linux ARM64 and report each different answer.
+    #[cfg(feature = "native")]
+    CheckTargets(check_rule::targets::Args),
     /// List calls affected by a change without skipping whole-project verification.
     Impact {
         #[arg(default_value = ".")]
@@ -589,6 +592,8 @@ fn execute(
             expect,
         } => return witness::run(operation, path, against, expect.as_deref()),
         CheckRule(opts) => return check_rule::run(opts, sources),
+        #[cfg(feature = "native")]
+        CheckTargets(opts) => return check_rule::targets::run(opts, sources),
         Impact {
             path,
             baseline,
@@ -868,6 +873,8 @@ fn execute(
         | CheckGleam { .. } => {
             unreachable!()
         }
+        #[cfg(feature = "native")]
+        CheckTargets(_) => unreachable!(),
         Context {
             module,
             types,
@@ -1032,9 +1039,14 @@ fn main() -> ExitCode {
                 | Action::Fill { gleam: true, .. }
                 | Action::Teach { gleam: true, .. }
         );
+        #[cfg(feature = "native")]
+        let targets = matches!(args.cmd, Action::CheckTargets(_));
+        #[cfg(not(feature = "native"))]
+        let targets = false;
         d.report(
             &sources,
-            matches!(
+            targets
+                || matches!(
                 args.cmd,
                 Action::Impact { json: true, .. }
                     | Action::Witness { .. }
