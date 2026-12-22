@@ -973,17 +973,18 @@ fn using(manifest: &toml::Table, uses: impl Fn(&toml::Value) -> bool) -> Option<
 
 /// aiv.toml and contracts/ of a project, read once. The program is built from
 /// these bytes and judged by them, so no file can change in between.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Contracts {
     root: PathBuf,
     manifest: String,
     parts: BTreeMap<String, Parts>,
 }
 
-/// Two copies of one project hold the same contracts, wherever they are.
+/// Two copies of one project hold the same files, wherever they are. Whoever
+/// compares projects compares aiv.toml too.
 impl PartialEq for Contracts {
     fn eq(&self, other: &Self) -> bool {
-        (&self.manifest, &self.parts) == (&other.manifest, &other.parts)
+        self.parts == other.parts
     }
 }
 
@@ -2148,7 +2149,7 @@ mod tests {
         let manifest = fs::read_to_string(root.join(MANIFEST)).unwrap();
         let contracts = Contracts::read(root, manifest).ok().unwrap();
         let beside = crate::project::Beside {
-            contracts: Some(contracts.clone()),
+            contracts: contracts.clone(),
             ..Default::default()
         };
         // Everything that was judged changes before the program is made.

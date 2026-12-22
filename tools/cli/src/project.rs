@@ -30,9 +30,9 @@ pub enum Entry {
 pub struct Beside {
     pub infra: crate::infra::Inputs,
     pub samples: crate::samples::Inputs,
-    /// aiv.toml and contracts/, which say what the program may send. Without
-    /// them it may send nothing.
-    pub contracts: Option<crate::contract::Contracts>,
+    /// contracts/ with the aiv.toml that it was read with. They say what the
+    /// program may send. Without them it may send nothing.
+    pub contracts: crate::contract::Contracts,
 }
 
 impl Beside {
@@ -40,7 +40,7 @@ impl Beside {
         Ok(Self {
             infra: crate::infra::inputs(root)?,
             samples: crate::samples::inputs(root)?,
-            contracts: Some(read(root)?),
+            contracts: read(root)?,
         })
     }
 }
@@ -234,7 +234,7 @@ fn order(
 
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Checked, Diagnostic> {
     let beside = Beside::read(root)?;
-    let config = beside.contracts.as_ref().expect("a project").config(true)?;
+    let config = beside.contracts.config(true)?;
     check_config(&config, sources, &beside)
 }
 
@@ -309,9 +309,7 @@ pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagno
     app.files.extend(crate::infra::files(&beside.infra));
     app.bundle = crate::infra::compile(&beside.infra, &app)?;
     app.replies = crate::samples::check(&beside.samples, &app.outbound)?;
-    if let Some(contracts) = &beside.contracts {
-        app.contracts = contracts.verdict(&app)?;
-    }
+    app.contracts = beside.contracts.verdict(&app)?;
     Ok(app)
 }
 
