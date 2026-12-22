@@ -1,0 +1,61 @@
+docs/research/status.md
+  s_d7e74acac0c60d::t_bdb4db81ff603d 19
+tools/cli/tests/outbound_tls.rs
+  s_d7e74acac0c60d::t_eca556867be3d7 15-16,24,29-32,37,50,71-72,422-442
+  s_d7e74acac0c60d::t_aa157eadcd1396 443-444
+packages/server/delivery.hrl
+  s_d7e74acac0c60d::t_eca556867be3d7 400
+  s_d7e74acac0c60d::t_f042e330a9a163 173,199,201,203-204,212-217,219-220,234-235,275-277,280-281,283,309-310,314-329,332,335-339,341-344,395-396,399,401-403
+tools/cli/tests/delivery/count.escript
+  s_d7e74acac0c60d::t_eca556867be3d7 1-31
+tools/cli/tests/delivery_postgres.rs
+  s_d7e74acac0c60d::t_a919ea56886c97 181,190-203,392-396,408-426,689-690,692-709,715,725,999
+  s_d7e74acac0c60d::t_9a4f83465b11ff 263-273,930,966-998
+  s_d7e74acac0c60d::t_7205c4da9ecc26 1000
+CHANGELOG.md
+  s_d7e74acac0c60d::t_a7136520dd1ee1 23,37
+tools/cli/tests/delivery_postgres/sequence.rs
+  s_d7e74acac0c60d::t_a919ea56886c97 373-466
+  s_d7e74acac0c60d::t_c67e7e426bce17 467-499
+tools/cli/tests/delivery.rs
+  s_d7e74acac0c60d::t_eca556867be3d7 418-458,987-1003
+  s_d7e74acac0c60d::t_08056e91d65a1c 1004-1005
+tools/cli/tests/outbound_tls/double.escript
+  s_d7e74acac0c60d::t_a919ea56886c97 8-9,43,166-167,182,198-200,298-300,308
+tools/cli/tests/delivery_postgres/routes.rs
+  s_d7e74acac0c60d::t_eca556867be3d7 186-229
+docs/research/Aiv.sha256
+  s_d7e74acac0c60d::t_bdb4db81ff603d 1
+bench/escapes/README.md
+  s_d7e74acac0c60d::t_a7136520dd1ee1 66
+  s_d7e74acac0c60d::t_9a4f83465b11ff 67
+docs/research/escapes.md
+  s_d7e74acac0c60d::t_a7136520dd1ee1 242-253
+docs/research/outbound.md
+  s_d7e74acac0c60d::t_19a00b8ebf617d 124-126
+  s_d7e74acac0c60d::t_bdb4db81ff603d 369,617
+  s_d7e74acac0c60d::t_a7136520dd1ee1 380,395-399,420,452
+packages/outbound/client.hrl
+  s_d7e74acac0c60d::t_eca556867be3d7 245-246,327
+tools/cli/tests/infra_support.rs
+  s_d7e74acac0c60d::t_c158d865224e19 16-18,22,24
+  s_d7e74acac0c60d::t_2e714036e9d132 4-7
+tools/cli/tests/delivery_postgres/served.rs
+  s_d7e74acac0c60d::t_a919ea56886c97 377-398
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "65ac893048f06c3da32fc4917e43b2f6afda1a8e",
+  "prompts": {},
+  "sessions": {
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
