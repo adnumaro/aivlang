@@ -1,0 +1,50 @@
+tools/cli/tests/fixtures/rule_expenses.json
+  s_99de0b69f91ee2::t_62811c7daabbba 1-9
+tools/cli/src/check_rule.rs
+  s_99de0b69f91ee2::t_62811c7daabbba 1-1151
+runtime/beam/src/lib.rs
+  s_99de0b69f91ee2::t_62811c7daabbba 37
+docs/research/records.md
+  s_99de0b69f91ee2::t_62811c7daabbba 95-159
+tools/cli/src/check_rule/identity.rs
+  s_99de0b69f91ee2::t_62811c7daabbba 1-697
+tools/cli/src/main.rs
+  s_99de0b69f91ee2::t_62811c7daabbba 8,197-198,553,776,936
+tools/cli/src/typed_vote.rs
+  s_99de0b69f91ee2::t_62811c7daabbba 48-55
+tools/cli/src/witness.rs
+  s_99de0b69f91ee2::t_62811c7daabbba 231-249,255,264-265
+tools/cli/src/advice/comparison.rs
+  s_99de0b69f91ee2::t_62811c7daabbba 3,151-164,166-174,176-179,181-195,200-201,212-214
+tools/cli/tests/fixtures/rule_records.json
+  s_99de0b69f91ee2::t_62811c7daabbba 1-16
+tools/cli/tests/check_rule.rs
+  s_99de0b69f91ee2::t_62811c7daabbba 1-1035
+tools/cli/src/web.rs
+  s_99de0b69f91ee2::t_62811c7daabbba 41-45,55,77-148
+  s_99de0b69f91ee2::t_7a06dc03522be0 149
+tools/cli/src/advice.rs
+  s_99de0b69f91ee2::t_62811c7daabbba 8
+tools/cli/src/teach.rs
+  s_99de0b69f91ee2::t_62811c7daabbba 91-94,858-881
+runtime/beam/cases.escript
+  s_99de0b69f91ee2::t_62811c7daabbba 1-81
+justfile
+  s_99de0b69f91ee2::t_62811c7daabbba 141-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2a3c145e9d19fea313e434001065fdd4fbdbdf4b",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
