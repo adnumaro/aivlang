@@ -1,0 +1,75 @@
+tools/cli/src/check_rule/targets.escript
+  s_d6e4b6bb587f68::t_659b6846c1f124 1-77
+docs/research/arm64.md
+  s_d6e4b6bb587f68::t_659b6846c1f124 208,210-214,222-224,228-243,292-294,299,301
+bench/arm64/targets/count.sh
+  s_d6e4b6bb587f68::t_659b6846c1f124 44
+tools/cli/src/check_rule/targets.rs
+  s_d6e4b6bb587f68::t_18c5bde1bb4655 928
+  s_d6e4b6bb587f68::t_b6e5345900930a 1034-1035
+  s_d6e4b6bb587f68::t_659b6846c1f124 7-16,24,49-54,86,88-101,103-109,135,138-158,162-172,175-266,272-273,276-281,308-315,318-319,321-322,324-326,329-331,336,339,343-344,346-354,358,362-368,372-377,383-384,386-387,390-407,410-411,413-415,417-425,432-435,440-445,448-468,476-480,482-497,499-502,504,532-543,545-548,550-571,573-578,580-590,592-611,619,622-626,640-642,693-723,725,727-734,737-739,742-745,749-752,755,762-763,771-777,782,785-787,789-804,806-809,811,814,819,822-868,870-885,888-891,893-900,904,906,908-909,911-917,920-927,929-947,956,965,974-1008,1010-1026,1038-1039,1041-1042,1046-1058,1060-1068,1073-1077,1081-1082,1084-1089,1092-1113,1119-1124,1128-1130,1141-1142,1154-1162,1164-1165,1170-1190,1193-1195,1197-1198,1203,1205-1237,1271-1273,1275-1280,1284,1286-1289
+bench/arm64/targets/check.sh
+  s_d6e4b6bb587f68::t_659b6846c1f124 53-65
+bench/escapes/replay.sh
+  s_d6e4b6bb587f68::t_659b6846c1f124 145-149,154-158,262-275,378-379,381-384,386
+bench/escapes/shop/aiv.toml
+  s_d6e4b6bb587f68::t_659b6846c1f124 1-14
+bench/escapes/orders/many.json
+  s_d6e4b6bb587f68::t_659b6846c1f124 1-4
+bench/escapes/shop/src/app.aivl
+  s_d6e4b6bb587f68::t_659b6846c1f124 1
+CHANGELOG.md
+  s_d6e4b6bb587f68::t_659b6846c1f124 43
+tools/cli/tests/check_targets.rs
+  s_d6e4b6bb587f68::t_659b6846c1f124 71-75,77,90-91,101-102,106,112-118,126-127,135,140-217,220,222,228
+bench/escapes/shop/one.json
+  s_d6e4b6bb587f68::t_659b6846c1f124 1-3
+bench/escapes/orders/two.json
+  s_d6e4b6bb587f68::t_659b6846c1f124 1-4
+bench/escapes/README.md
+  s_d6e4b6bb587f68::t_659b6846c1f124 25-33,81-83,98
+bench/escapes/shop/src/shop/project.aivl
+  s_d6e4b6bb587f68::t_659b6846c1f124 1
+bench/escapes/orders/src/rule.aivl
+  s_d6e4b6bb587f68::t_659b6846c1f124 1-7
+bench/escapes/orders/aiv.toml
+  s_d6e4b6bb587f68::t_659b6846c1f124 1-14
+bench/escapes/orders/src/domain.aivl
+  s_d6e4b6bb587f68::t_659b6846c1f124 1
+bench/escapes/shop/src/lib/project.aivl
+  s_d6e4b6bb587f68::t_659b6846c1f124 1
+docs/research/escapes.md
+  s_d6e4b6bb587f68::t_659b6846c1f124 231-233,247-251
+tools/cli/tests/kit_sources.rs
+  s_d6e4b6bb587f68::t_659b6846c1f124 60
+docs/research/Aiv.sha256
+  s_d6e4b6bb587f68::t_659b6846c1f124 1
+tools/cli/src/teach.rs
+  s_d6e4b6bb587f68::t_659b6846c1f124 815
+bench/escapes/orders/src/app.aivl
+  s_d6e4b6bb587f68::t_659b6846c1f124 1
+tools/cli/build.rs
+  s_d6e4b6bb587f68::t_659b6846c1f124 111-112
+docs/research/status.md
+  s_d6e4b6bb587f68::t_659b6846c1f124 31
+docs/research/Aiv-tour.sha256
+  s_d6e4b6bb587f68::t_0454a249f00148 1
+docs/research/tour/evidence.json
+  s_d6e4b6bb587f68::t_8f720a0367471a 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d8ccb6ceaf56d06d5f4739cf3d2de4ba27ef7e5e",
+  "prompts": {},
+  "sessions": {
+    "s_d6e4b6bb587f68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5a29b8b-3e6d-4796-a10c-aad09a3376f0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
