@@ -1,0 +1,27 @@
+tools/cli/tests/delivery_postgres.rs
+  s_9fe5af6fc45430::t_1879c262427bd4 968-988,990-1000,1071,1074,1079-1080,1083
+  s_9fe5af6fc45430::t_828aaebd5557ca 989
+tools/cli/tests/outbound_tls/double.escript
+  s_9fe5af6fc45430::t_1879c262427bd4 139-142,274-277
+  s_9fe5af6fc45430::t_49fccd0cfbf710 278
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_e6504aa27f1633 55
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_e6504aa27f1633 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "42a9db706fce9cad47cc20d34891716c6c0b61ae",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
