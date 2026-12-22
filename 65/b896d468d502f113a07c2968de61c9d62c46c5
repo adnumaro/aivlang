@@ -1,0 +1,23 @@
+tools/cli/src/teach.rs
+  s_4f3f8cbc966a2a::t_0182ec7c1f38d3 180,659
+docs/research/dispatch.md
+  s_4f3f8cbc966a2a::t_0182ec7c1f38d3 30
+docs/research/outbound.md
+  s_4f3f8cbc966a2a::t_0182ec7c1f38d3 3,88,90-92,94-103,133-134,146,154-156,160-168,184,188,206,210,212,220
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "65b896d468d502f113a07c2968de61c9d62c46c5",
+  "prompts": {},
+  "sessions": {
+    "s_4f3f8cbc966a2a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d8ba0ca-ad76-4a1d-9a31-b53c50ef1cc4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
