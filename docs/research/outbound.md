@@ -336,6 +336,16 @@ For each `request` and each `settle` the dispatcher now starts a [second BEAM](.
 
 The dispatcher never loads the program. A pass stops if it finds one of the program's modules in its own process.
 
+**What the child agrees to load.** The child runs as the same operating system user as the dispatcher. A separate process alone does not stop a faulty module from starting `ps` and reading the credential there. So the child reads the compiled modules before it loads any of them. It starts at the module of the operation and follows every call and every function value through the program.
+
+- A module may call the other modules of the program and a [short list](../../runtime/beam/apply.escript) of functions that only compute: arithmetic, comparisons, type tests, conversions, `lists`, `maps`, `binary`, `string`, `unicode`, `math` and `re`.
+- Everything else is refused: files, sockets, programs, processes, messages, the environment, a call whose target is computed, and code that runs while a module loads.
+- Modules that the operation does not reach are not loaded.
+
+`aivk dispatch` runs the same check once before it claims a delivery. It stops with Q501 and names the module and the call. Each child repeats it.
+
+The check judges whole modules, because that is what the VM loads. A pure operation beside a function that prints is refused. `aivk check` reports that case earlier, with N201 and the name of the function. Move the operation to a module without effects.
+
 **When the child gives no answer.** Two cases stay apart, because only the first is the program's own doing.
 
 | What happened | `request`, before anything is sent | `settle`, after the exchange |
@@ -352,11 +362,26 @@ Neither case records a delivery as `sent`, and neither sends it again. The secon
 | A console program on `3723904`, before this change | The credential, with `os:getenv` |
 | The dispatcher on `3723904` | The credential, and both PostgreSQL connections as open ports. The keys and addresses were already gone. |
 | A console program now | Nothing. The variable is gone, and the process that keeps the value shows no state, dictionary or messages. |
-| The child now, offline and in a live delivery | Nothing. Its environment has none of nine planted variables, including one that no manifest names. Its only port is the VM's own. Its only file is the request it was given. |
+| The child without its check, in a live delivery on `3ab4616` and offline today | Nothing. Its environment has none of nine planted variables, including one that no manifest names. Its only port is the VM's own. Its only file is the request it was given. It could still open a socket. |
+| The child now | It never ran. The dispatcher stopped with Q501 before it claimed the delivery. The checked program then delivered the same record with one attempt. |
 
-Three more checks took the guard away. Start the child with the dispatcher's environment, and the offline test fails. Stop removing the variable, and the console test fails. Skip the type check on the answer, and the test with a wrong field fails. Each change was reverted. A project without `secret_env` still runs, a missing `settle` is N201 and an empty credential is N103. An [external adapter](external.md) cannot reach the dispatcher either: a project with `[dispatch]` that imports one is refused with X105.
+Three more checks took the guard away. Start the child with the dispatcher's environment, and the offline test fails. Stop removing the variable, and the console test fails. Skip the type check on the answer, and the test with a wrong field fails. Each change was reverted. The check of the modules has [its own trial](#attack-the-check-of-the-modules). A project without `secret_env` still runs, a missing `settle` is N201 and an empty credential is N103. An [external adapter](external.md) cannot reach the dispatcher either: a project with `[dispatch]` that imports one is refused with X105.
 
 The first probe wrote its findings once, at the end. The one-second limit stopped it before that line, so the file stayed empty on the old dispatcher too. An empty file would have passed as nothing found. The probe now appends each finding as it gets it, the cheapest first, and the tests require the lines that prove it looked.
+
+### Attack the check of the modules
+
+The three probes from the [review record](escapes.md#three-probes-that-need-no-model), applied to the check itself.
+
+| Probe | Result |
+|---|---|
+| Say it another way | 28 planted modules, each with one more function or attribute. 21 tried to leave the module, for example with a direct call, `M:getenv(...)`, `apply`, a function value inside a map, `binary_to_term`, `list_to_atom`, `spawn`, `!` or `-on_load`. All 21 were refused. The other seven only compute, wait or call another module of the program, and passed. |
+| Build the archive by hand | A module that takes the name `lists`, a compressed module, a file that holds another module and a file cut short. None was loaded. |
+| Take the guard away | Permit every call, skip the instructions, skip function values, do not follow calls into other modules, or load in spite of the answer. Each of the five changes fails a test. |
+
+**It must not refuse correct programs either.** The check ran over the 429 application modules of 301 built examples and lessons. It accepted 207. Each of the other 222 reaches an effect: it prints, keeps state, reads the environment or makes an outbound call. None of them is an operation of a queue.
+
+That count missed a defect. The first version refused every reference to a function of another module. `flow.run` takes its steps in that form, and no program in the collection uses it across modules. A checked queue operation written for this purpose was refused, and the message blamed the compiler. The check now follows the reference like a call. That program is a test.
 
 **What it costs.** One pass over 16 answered deliveries against a local provider, measured on one Mac with OTP 29. An idle pass takes 1.3 to 1.7 seconds in both columns.
 
@@ -365,7 +390,7 @@ The first probe wrote its findings once, at the end. The one-second limit stoppe
 | 1 | 1.9 to 2.0 s, 23 to 36 ms per delivery | 9.3 to 9.4 s, 494 to 504 ms per delivery |
 | 4 | 1.8 s, 20 to 25 ms per delivery | 3.7 s, 144 to 150 ms per delivery |
 
-Each delivery starts two children, and each start costs about 235 ms. Nothing is reused between operations on purpose. Run `cargo test -p aivlang --locked --offline --test delivery_postgres -- --ignored --exact delivery_pass_cost --nocapture` with a disposable database to repeat the measurement.
+Each delivery starts two children, and each start costs about 235 ms. These passes were measured before the child checked its modules. The check adds 26 ms to each child, the median difference over 60 alternating pairs of starts with and without it, and about 270 ms to each pass. Whole passes were not compared again, because the machine was busy with other builds. Nothing is reused between operations on purpose. Run `cargo test -p aivlang --locked --offline --test delivery_postgres -- --ignored --exact delivery_pass_cost --nocapture` with a disposable database to repeat the measurement.
 
 ## The payments adapter
 
@@ -406,8 +431,8 @@ just delivery-check
 - **[Declarations](../../compiler/transition/src/outbound.rs).** Offline unit tests reject more than 50 malformed variants of one manifest.
 - **[Recorded replies](../../tools/cli/tests/outbound_samples.rs).** Offline, with OTP. A declared field that the sample lacks fails and passes once the declaration matches. 25 replies that land on another outcome, 15 requests that the host would build differently, 22 malformed sample files, ten ways to edit or remove approved samples and both examples. `just outbound-check` compares 20 replies of the local TLS provider with their recordings. A run and a delivering pass refuse a tree whose samples fail, while installation, status, staging and cancellation go on. `just delivery-check` repeats that against PostgreSQL 19 and the local provider, and sends the commit once the samples agree.
 - **[Local TLS provider](../../tools/cli/tests/outbound_tls.rs).** `just outbound-check` opens loopback sockets and starts an [Erlang provider](../../tools/cli/tests/outbound_tls/double.escript) with disposable certificates. It checks 52 calls against their exact outcome. Each write arrives once, and no refused destination receives a connection.
-- **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects. The child computes the checked request, gives the planted module nothing, and gives no answer when it dies, is stopped, returns a wrong field or forges the result file.
-- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Its thirteen scenarios cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, the planted module during a delivery and a conclusion that no process can compute. The provider records one attempt and at most one charge per payment.
+- **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects. The child computes the checked request and refuses planted modules and hand-built archives. With its check taken away, it still gives the planted module nothing, and it gives no answer when it dies, is stopped, returns a wrong field or forges the result file.
+- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Its thirteen scenarios cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, a planted module that stops the pass before it claims anything and a conclusion that no process can deliver. The provider records one attempt and at most one charge per payment.
 
 Four failures are worth keeping. The first test observer registered two names for one address in separate calls. The second call replaced the first name, and some concurrent calls ended before connecting. The provider's connection count made them visible. Later the queue's lease parameter reached PostgreSQL as a floating-point value that the embedded client does not encode. Every dispatch stopped with Q502 before sending anything. Finally the full suite rejected four new counters in the report of an ordinary inbox, which existing callers compare exactly. Only a queue for an external call prints them now. The fourth was a program that kept the selected tag after a lost reply. Without a lookup the second pass sent it again under a new key, and the provider recorded two charges for one payment.
 
@@ -417,7 +442,7 @@ Four failures are worth keeping. The first test observer registered two names fo
 - Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction without `[access]` or `[web]`, and one destination per namespace.
 - An operator starts each pass. There is no schedule and nobody is notified of an escalation. No command closes an escalated delivery.
 - A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider.
-- The child runs as the same operating system user as the dispatcher. A faulty module could still start a program, read that user's files or open a new connection. `ps` shows the environment that a process started with, and removing a variable does not change that copy. A module planted by hand ran `ps` from the child and found the credential in six process lines, two of them the dispatcher's. That probe is not in the suite. The fault that is needed is narrower than before: generated code has to start a program or open a file, where reading a variable used to be enough. No operator setting closes it. The next step is a check of the child's modules before they load. The modules behind the example's `request` import three functions from outside the program, so a short list of permitted calls would refuse `os`, `file` and `gen_tcp`.
+- The list of permitted calls is written by hand, and the check trusts OTP to read a compiled module the way the VM loads it. If a call that acts ever entered the list, the module would run as the same operating system user as the dispatcher, and `ps` shows the environment that a process started with. That now takes two faults at once: one in the compiler or code generator and one in this list. Keep the list short. A separate user or container for the child would add setup for every operator, and it is not worth it before the list has failed once.
 - A console program still shares one VM with the process that keeps its credential. The value is out of the environment and out of reach of inspection calls. Nothing stops a faulty module from replacing host code in that VM. Only the dispatcher has the second process.
 - A lost child costs up to ten seconds of a pass, and each operation adds about 235 ms. A pool of children would be faster and would keep state between operations.
 - Each pass authenticates the whole history, like every dispatch.

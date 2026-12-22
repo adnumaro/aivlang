@@ -259,6 +259,26 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
     ] {
         refused(&swap(MANIFEST, from, to), ADAPTER, "N201");
     }
+    // The queue loads the whole module, so nothing in it may act.
+    let printing = swap(
+        MANIFEST,
+        "exports = [\"charge\", \"charged\", \"search\", \"found\"]",
+        "exports = [\"charge\", \"charged\", \"search\", \"found\"]\ngrants = [\"Print\"]",
+    )
+    .replacen(
+        "imports = [\"aiv/outbound/gateway\", \"domain\"]",
+        "imports = [\"aiv/console\", \"aiv/outbound/gateway\", \"domain\"]",
+        1,
+    );
+    let message = refused(
+        &printing,
+        &format!("{ADAPTER}\nshow name!Print = ~p\"Hello $name\"\n"),
+        "N201",
+    );
+    assert!(
+        message.contains("adapter.show in the same module has effects"),
+        "{message}"
+    );
     // A program that ignores the outcome does not have the required type.
     let blind = swap(
         ADAPTER,
@@ -317,8 +337,10 @@ const HELD: [(&str, &str); 9] = [
 ];
 
 /// A directory laid out like the dispatcher's own, around the packaged program.
+/// Without the gate the child loads a module that it would refuse. Only a test
+/// can take it away, to see what the separate process still holds back.
 #[cfg(unix)]
-fn staged(planted: Option<&str>) -> (TempDir, std::path::PathBuf) {
+fn staged(planted: Option<&str>, gate: bool) -> (TempDir, std::path::PathBuf) {
     let dir = project(
         MANIFEST,
         &[
@@ -327,6 +349,11 @@ fn staged(planted: Option<&str>) -> (TempDir, std::path::PathBuf) {
             ("adapter", ADAPTER),
         ],
     );
+    packaged(dir, planted, gate)
+}
+
+#[cfg(unix)]
+fn packaged(dir: TempDir, planted: Option<&str>, gate: bool) -> (TempDir, std::path::PathBuf) {
     let (path, seen) = match planted {
         Some(body) => fault::plant(dir.path(), "aivapp@@adapter", body),
         None => (std::env::var("PATH").unwrap(), dir.path().join("seen")),
@@ -344,9 +371,12 @@ fn staged(planted: Option<&str>) -> (TempDir, std::path::PathBuf) {
         root.join("program.escript"),
     )
     .unwrap();
+    let runner = include_str!("../../../runtime/beam/apply.escript");
+    let open = runner.replace("{Loads, []} ->", "{Loads, _} ->");
+    assert_ne!(runner, open);
     fs::write(
         root.join("apply.escript"),
-        include_str!("../../../runtime/beam/apply.escript"),
+        if gate { runner } else { &open },
     )
     .unwrap();
     fs::write(
@@ -406,20 +436,202 @@ forged(_, _) -> ok = file:write_file("result", <<"not a term">>), erlang:halt(0)
 #[cfg(unix)]
 #[test]
 fn the_child_computes_the_request_of_the_checked_program() {
-    let (dir, _) = staged(None);
+    let (dir, _) = staged(None, true);
+    assert_eq!(
+        applied(dir.path(), "charge"),
+        "{ok,{charge_input,<<\"t-1\">>,1200,<<\"eur\">>,<<\"o-1\">>,<<\"t-1\">>}}\n"
+    );
+    assert_eq!(gated(dir.path()), (true, String::new()));
+}
+
+/// The gate must not refuse what the compiler accepts as pure. A step of
+/// flow.run is a reference to a function of another module. The first version
+/// of the gate took every such reference for a way out.
+#[cfg(unix)]
+#[test]
+fn a_pure_operation_may_use_the_library_and_other_modules() {
+    let charge = "gateway.ChargeInput(key,p.amount,p.currency,p.order,key)";
+    let imports = "imports = [\"aiv/outbound/gateway\", \"domain\"]";
+    assert!(ADAPTER.contains(charge) && MANIFEST.contains(imports));
+    let adapter = ADAPTER.replace(
+        charge,
+        "gateway.ChargeInput(key,total(p.amount),text.trim(p.currency),p.order,key)\n\ntotal n:Int = case flow.run([n],0,sums.part,sums.gate,sums.add,sums.show,flow.Codes(0,11,12))\n  [sum] -> sum\n  _ -> 0",
+    );
+    let manifest = MANIFEST.replace(
+        imports,
+        "imports = [\"aiv/flow\", \"aiv/outbound/gateway\", \"aiv/text\", \"domain\", \"sums\"]",
+    ) + "\n[modules.sums]\nimports = [\"aiv/flow\"]\nexports = [\"add\", \"gate\", \"part\", \"show\"]\n";
+    let sums = "part _n:Int = \"all\"\n\ngate _sum:Int n:Int = flow.Change(n,0)\n\nadd sum:Int n:Int _revision:Int = Ok(sum + n)\n\nshow sum:Int _revision:Int _status:Int = sum\n";
+    let dir = project(
+        &manifest,
+        &[
+            ("domain", DOMAIN),
+            ("payment", PAYMENT),
+            ("adapter", &adapter),
+            ("sums", sums),
+        ],
+    );
+    let (dir, _) = packaged(dir, None, true);
+    assert_eq!(gated(dir.path()), (true, String::new()));
     assert_eq!(
         applied(dir.path(), "charge"),
         "{ok,{charge_input,<<\"t-1\">>,1200,<<\"eur\">>,<<\"o-1\">>,<<\"t-1\">>}}\n"
     );
 }
 
+/// What the child's gate says about the module of the operations.
+#[cfg(unix)]
+fn gated(root: &Path) -> (bool, String) {
+    let out = Command::new("escript")
+        .arg(root.join("apply.escript"))
+        .arg(root.join("program.escript"))
+        .arg("aivapp@@adapter")
+        .output()
+        .unwrap();
+    assert!(out.stderr.is_empty(), "{out:?}");
+    (out.status.success(), String::from_utf8(out.stdout).unwrap())
+}
+
+/// One function for each way out of a module that the import table or the
+/// instructions show. The probe below it adds the calls that it makes.
+#[cfg(unix)]
+const WAYS_OUT: &str = r#"-export([charge/2, charged/2, search/2, found/2]).
+-export([named/1, computed/1, listed/1, value/0, built/1, decoded/1, told/1, started/0, client/0]).
+-on_load(loaded/0).
+loaded() -> ok.
+charge(_, _) -> probe(), error(probed).
+charged(P, _) -> P.
+search(_, _) -> error(probed).
+found(P, _) -> P.
+named(X) -> os:getenv(X).
+computed(M) -> M:getenv("HOME").
+listed(A) -> erlang:apply(os, getenv, A).
+value() -> [#{here => fun os:cmd/1}].
+built(M) -> fun M:getenv/1.
+decoded(B) -> binary_to_term(B).
+told(X) -> file_server_2 ! X.
+started() -> spawn(fun() -> ok end).
+client() -> aiv_outbound:start().
+"#;
+
+/// The compiler's purity check reads the source. The child reads the compiled
+/// module again before it loads it, and a module that could reach anything
+/// outside a short list never runs. Each line is one way out, found on its own
+/// when it was the module's only one.
+#[cfg(unix)]
+#[test]
+fn a_faulty_module_is_refused_before_it_loads() {
+    let (dir, seen) = staged(Some(WAYS_OUT), true);
+    assert_eq!(applied(dir.path(), "charge"), "failed\n");
+    assert_eq!(left(dir.path()), 0);
+    assert!(!seen.exists(), "The probe ran");
+    let (accepted, why) = gated(dir.path());
+    assert!(!accepted, "{why}");
+    for reason in [
+        "calls os:getenv/1",
+        "calls a function that it computes",
+        "calls erlang:apply/3",
+        "calls os:cmd/1",
+        "calls erlang:make_fun/3",
+        "calls erlang:binary_to_term/1",
+        "sends a message",
+        "calls erlang:spawn/1",
+        "calls aiv_outbound:start/0",
+        "runs code while it loads",
+        "calls gen_tcp:listen/2",
+        "calls file:write_file/3",
+    ] {
+        let line = format!("aivapp@@adapter aivapp@@adapter {reason}\n");
+        assert!(why.contains(&line), "{reason}\n{why}");
+    }
+    // The Kit says so before the dispatcher starts. No database is needed to learn it.
+    let plain = std::env::var("PATH").unwrap();
+    let dispatch = |path: &str| {
+        let out = Command::new(KIT)
+            .args([
+                "dispatch",
+                dir.path().to_str().unwrap(),
+                "--postgres",
+                "pay",
+            ])
+            .envs(HELD)
+            .env("PATH", path)
+            .output()
+            .unwrap();
+        assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+        String::from_utf8(out.stderr).unwrap()
+    };
+    let stopped = dispatch(&format!("{}:{plain}", dir.path().join("planted").display()));
+    assert!(
+        stopped.starts_with(
+            "Q501 · Module adapter cannot run in the queue: adapter calls a function that it computes. "
+        ),
+        "{stopped}"
+    );
+    // The checked program passes and only then needs the database.
+    let passed = dispatch(&plain);
+    assert!(passed.starts_with("Q502 "), "{passed}");
+}
+
+/// The gate reads the bytes that the child would load. An archive built by
+/// hand cannot make it read anything else: not with a module that takes the
+/// name of a permitted library, not with a compressed module, and not with a
+/// file that names another module or is cut short.
+#[cfg(unix)]
+#[test]
+fn a_hand_built_archive_cannot_pass_the_gate() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(
+        root.join("archives.escript"),
+        include_str!("delivery/archives.escript"),
+    )
+    .unwrap();
+    fs::write(
+        root.join("apply.escript"),
+        include_str!("../../../runtime/beam/apply.escript"),
+    )
+    .unwrap();
+    let escript = |args: &[&str]| {
+        Command::new("escript")
+            .args(args)
+            .current_dir(root)
+            .output()
+            .unwrap()
+    };
+    let built = escript(&["archives.escript"]);
+    assert!(built.status.success(), "{built:?}");
+    for (archive, why) in [
+        ("shadow", "aivapp@@adapter lists calls os:getenv/1\n"),
+        (
+            "compressed",
+            "aivapp@@adapter aivapp@@adapter calls os:getenv/1\n",
+        ),
+        ("renamed", ""),
+        ("cut", ""),
+    ] {
+        let file = format!("{archive}.escript");
+        let checked = escript(&["apply.escript", &file, "aivapp@@adapter"]);
+        assert!(!checked.status.success(), "{archive}");
+        assert_eq!(String::from_utf8(checked.stdout).unwrap(), why, "{archive}");
+    }
+    // The same archive as an operation: the module never loads.
+    for archive in ["shadow", "compressed", "renamed", "cut"] {
+        let ran = escript(&["apply.escript", &format!("{archive}.escript")]);
+        assert_eq!(ran.status.code(), Some(70), "{archive}");
+        assert!(!root.join("result").exists(), "{archive}");
+    }
+}
+
 /// A module that no checked program could be stands in for a compiler fault.
 /// On 3723904 the same module ran inside the dispatcher and read GATEWAY_KEY
 /// with os:getenv, and it saw both PostgreSQL connections as ports.
+/// The gate is taken away here. The separate process alone must hold all of
+/// it back, in case the gate ever lets a module through.
 #[cfg(unix)]
 #[test]
 fn a_faulty_module_finds_nothing_that_the_dispatcher_holds() {
-    let (dir, seen) = staged(Some(PLANTED));
+    let (dir, seen) = staged(Some(PLANTED), false);
     assert_eq!(applied(dir.path(), "charge"), "failed\n");
     assert_eq!(left(dir.path()), 0);
     let seen = fault::read(&seen);
@@ -451,7 +663,8 @@ fn a_faulty_module_finds_nothing_that_the_dispatcher_holds() {
         assert!(seen.contains(found), "{found}");
     }
     assert!(seen.contains("{ports,[{name,\"forker\"}]}"), "{seen}");
-    // shortcut: the child runs as the same user, so a new socket still opens. Change this line when its modules are checked before loading.
+    // Without the gate a new socket still opens, because the child runs as the
+    // same user. The gate is what keeps a module from asking for one.
     assert!(seen.contains("{listen,{ok,"), "{seen}");
     // The only file beside it is the request that it was given.
     assert!(seen.contains("{files,[{\"request\",{ok,<<"), "{seen}");
@@ -460,10 +673,11 @@ fn a_faulty_module_finds_nothing_that_the_dispatcher_holds() {
 /// A child that dies, is stopped or answers with the wrong shape gives no
 /// answer. `failed` is the program's own answer. `lost` is a process that gave
 /// none, after a second try. The dispatcher sends nothing for either one.
+/// No module that passes the gate can stop the process, so the gate is away.
 #[cfg(unix)]
 #[test]
 fn a_child_that_fails_gives_no_answer() {
-    let (dir, _) = staged(Some(PLANTED));
+    let (dir, _) = staged(Some(PLANTED), false);
     std::thread::scope(|scope| {
         for (function, answer) in [
             ("dies", "lost\n"),

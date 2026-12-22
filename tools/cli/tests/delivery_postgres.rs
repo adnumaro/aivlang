@@ -834,11 +834,13 @@ fn a_dispatcher_that_dies_on_its_last_attempt_still_settles_the_record() {
     assert_eq!(trial.seen()["attempts good-1"], Value::Null);
 }
 
-/// A module that no checked program could be looks for every credential of
-/// the dispatcher while it builds a request. On 3723904 it ran inside the
-/// dispatcher and read the provider's token with os:getenv.
+/// A module that no checked program could be stands where the adapter belongs.
+/// On 3723904 it ran inside the dispatcher and read the provider's token with
+/// os:getenv. At 3ab4616 it ran in the child during a delivery and found no
+/// credential, key or connection. Now the pass stops before it claims
+/// anything, and the module never runs.
 #[test]
-fn a_faulty_module_finds_no_credential_during_a_delivery() {
+fn a_faulty_module_stops_the_pass_before_it_claims() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "good-1")]);
     let app = trial.dir.path().join("app");
@@ -847,41 +849,35 @@ fn a_faulty_module_finds_no_credential_during_a_delivery() {
         "aivapp@@adapter",
         "-export([charge/2, charged/2, search/2, found/2]).\ncharge(_, _) -> probe(), error(probed).\ncharged(P, _) -> P.\nsearch(_, _) -> error(probed).\nfound(P, _) -> P.\n",
     );
-    let report = trial.report(
+    let stopped = trial.quiet(
         trial
             .command("dispatch", &app)
             .env("PATH", path)
-            .spawn()
+            .output()
             .unwrap(),
     );
-    // The request failed, so nothing left the host.
-    assert_eq!(
-        counts(&report),
-        BTreeMap::from([("claims", 1), ("pending", 1)])
+    assert!(!stopped.status.success() && stopped.stdout.is_empty());
+    let why = String::from_utf8(stopped.stderr).unwrap();
+    assert!(
+        why.starts_with("Q501 · Module adapter cannot run in the queue: adapter calls "),
+        "{why}"
     );
+    assert!(!seen.exists(), "The probe ran");
     assert_eq!(trial.seen()["attempts good-1"], Value::Null);
-    let seen = fault::read(&seen);
-    assert!(seen.contains("{\"GATEWAY_KEY\",false}"), "{seen}");
-    let password = |url: &str| url.split([':', '@']).nth(2).unwrap().to_owned();
-    for (name, secret) in [
-        ("token", TOKEN.to_owned()),
-        ("storage key", trial.key.clone()),
-        ("storage key bytes", fault::printed(&trial.key)),
-        ("dispatch key", trial.dispatch_key.clone()),
-        ("dispatch key bytes", fault::printed(&trial.dispatch_key)),
-        ("service password", password(&trial.service_url)),
-        ("sender password", password(&trial.sender_url)),
-        ("owner password", password(&trial.owner_url)),
-    ] {
-        assert!(!seen.contains(&secret), "The probe reached the {name}");
-    }
-    // No connection of the dispatcher exists in the process that ran it.
-    assert!(!seen.contains("tcp_inet"), "{seen}");
+    // The refused pass used up no attempt. The checked program delivers.
+    assert_eq!(
+        counts(&trial.dispatch(&app)),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+    assert_eq!(trial.seen()["attempts good-1"], 1);
 }
 
-/// The provider charged, and the process that should compute the conclusion
-/// dies every time. The delivery follows a sender that died after its mark. It
-/// is never sent again, and nothing records it as sent or as failed.
+/// The provider charged, and no usable conclusion arrives, every time. No
+/// module that passes the gate can stop its process, so this one only
+/// computes: it answers with more bytes than the dispatcher reads. The
+/// dispatcher treats that like a process that gave no answer. The delivery
+/// follows a sender that died after its mark. It is never sent again, and
+/// nothing records it as sent or as failed.
 #[test]
 fn a_lost_conclusion_leaves_the_delivery_unknown() {
     let mut trial = Trial::new();
@@ -890,7 +886,7 @@ fn a_lost_conclusion_leaves_the_delivery_unknown() {
     let (path, _) = fault::plant(
         trial.dir.path(),
         "aivapp@@adapter",
-        "-export([charge/2, charged/2, search/2, found/2]).\ncharge(K, P) -> {charge_input, K, element(4, P), element(5, P), element(3, P), K}.\ncharged(_, _) -> erlang:halt(3).\nsearch(K, _) -> {search_input, K}.\nfound(_, _) -> erlang:halt(3).\n",
+        "-export([charge/2, charged/2, search/2, found/2]).\ncharge(K, P) -> {charge_input, K, element(4, P), element(5, P), element(3, P), K}.\ncharged(_, _) -> binary:copy(<<0>>, 3000000).\nsearch(K, _) -> {search_input, K}.\nfound(_, _) -> binary:copy(<<0>>, 3000000).\n",
     );
     let pass = |trial: &Trial| {
         trial.report(

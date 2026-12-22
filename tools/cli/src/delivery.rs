@@ -148,6 +148,17 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
             app.entry
         )));
     }
+    // The queue loads a whole module and refuses one that can act.
+    for key in [&exchange.request, &exchange.settle] {
+        let (module, _) = key.split_once('.').expect("checked operation");
+        if let Some((beside, _)) = app.effects.iter().find(|(name, effects)| {
+            !effects.is_empty() && name.rsplit_once('.').is_some_and(|(m, _)| m == module)
+        }) {
+            return Err(invalid(format!(
+                "dispatch.{role} names {key}, but {beside} in the same module has effects. Move the operation to a module without effects."
+            )));
+        }
+    }
     Ok(())
 }
 
@@ -174,6 +185,17 @@ pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic
         exchange(app, "lookup", lookup, &state)?;
     }
     Ok(())
+}
+
+/// The compiled modules that hold the operations of the queue.
+#[cfg(feature = "server")]
+pub(crate) fn roots(delivery: &Delivery) -> std::collections::BTreeSet<String> {
+    [Some(&delivery.send), delivery.lookup.as_ref()]
+        .into_iter()
+        .flatten()
+        .flat_map(|exchange| [&exchange.request, &exchange.settle])
+        .map(|key| crate::backend::beam_name(key.split_once('.').expect("checked operation").0))
+        .collect()
 }
 
 /// Dispatcher code that names the two operations of each exchange.

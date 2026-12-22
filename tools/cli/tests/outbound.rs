@@ -311,7 +311,6 @@ fn a_faulty_module_finds_no_credential_in_a_console_program() {
         // The vault is there, and it does not answer.
         assert!(seen.contains("{states,[{aiv_outbound,{'EXIT',"), "{seen}");
     }
-    assert_eq!(fault::printed("0a10ff"), "10,16,255");
 }
 
 /// The address rules are pure. Check them without a resolver or a socket.

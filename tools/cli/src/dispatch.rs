@@ -184,6 +184,38 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             &crate::delivery::host(app, delivery),
         )?;
         fs::write(temporary.path().join("apply.escript"), aiv_runtime::APPLY)?;
+        // Each child repeats this check before it loads anything. Here the
+        // operator learns the reason before a delivery is claimed.
+        let checked = crate::runtime::service_command(&[])
+            .arg(temporary.path().join("apply.escript"))
+            .arg(temporary.path().join("program.escript"))
+            .args(crate::delivery::roots(delivery))
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()?;
+        if !checked.status.success() {
+            let found = String::from_utf8_lossy(&checked.stdout);
+            let name = |module: &str| module.trim_start_matches("aivapp@@").replace('@', "/");
+            let reason = match found
+                .lines()
+                .next()
+                .map(|line| line.splitn(3, ' ').collect::<Vec<_>>())
+            {
+                Some(parts) if parts.len() == 3 => format!(
+                    "Module {} cannot run in the queue: {} {}.",
+                    name(parts[0]),
+                    name(parts[1]),
+                    parts[2]
+                ),
+                _ => "The compiled program could not be read.".into(),
+            };
+            return Err(Diagnostic::project(
+                "Q501",
+                format!(
+                    "{reason} The operations of [dispatch] and every function beside them may only compute. Move the operations to a module without effects. If its source has none, the compiler is at fault."
+                ),
+            ));
+        }
     }
     let destination = app
         .dispatch
