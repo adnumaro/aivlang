@@ -97,6 +97,8 @@ pub(super) fn hidden_stage(input: &[Spanned], edition5: bool) -> Option<u32> {
     let mut depth = 1;
     for (i, (_, token, _)) in args.by_ref().enumerate() {
         match token {
+            // Named fields stay in their call.
+            Colon if depth == 1 => return None,
             LeftParen => depth += 1,
             RightParen => depth -= 1,
             _ => continue,

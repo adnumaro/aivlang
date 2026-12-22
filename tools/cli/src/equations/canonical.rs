@@ -417,24 +417,9 @@ impl<'ast> Visit<'ast> for Forms<'_> {
             {
                 self.issue.get_or_insert((location.start,"Construct a failure with ~e\"code\" or ~e(payload). Match with Error(payload)."));
             }
-            TypedExpr::Call {
-                fun,
-                arguments,
-                open_parenthesis,
-                ..
-            } => {
+            TypedExpr::Call { fun, arguments, .. } => {
                 let at = fun.location();
                 if at.start != at.end {
-                    if self.edition5
-                        && arguments.is_empty()
-                        && let Some(open) = open_parenthesis
-                        && crate::effects::function_name(fun).is_some()
-                    {
-                        self.issue.get_or_insert((
-                            *open,
-                            "Call a zero-parameter function by name. Omit ().",
-                        ));
-                    }
                     match crate::effects::function_name(fun).as_deref() {
                         Some("aiv/console.println") if self.edition5 => {
                             self.issue

@@ -254,9 +254,9 @@ pub(crate) fn show(
             .filter(declares)
             .collect();
         if owners.len() > 1 {
-            let words = owners
-                .iter()
-                .map(|path| crate::equations::names::written(&Default::default(), caller, path, name));
+            let words = owners.iter().map(|path| {
+                crate::equations::names::written(&Default::default(), caller, path, name)
+            });
             return Err(invalid(format!(
                 "Several authorised modules declare {name}. Ask for {}.",
                 words.collect::<Vec<_>>().join(" or ")
@@ -312,7 +312,7 @@ pub(crate) fn show(
             let mut text = if app.edition == 5 && spelling == "~p" {
                 "~p String->Nil".to_string()
             } else {
-                let sig = if app.edition == 5 {
+                let sig = if app.edition == 5 && info.effects.is_empty() {
                     sig.strip_prefix("()").unwrap_or(sig)
                 } else {
                     sig

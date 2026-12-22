@@ -644,11 +644,21 @@ fn infer(
     Ok((effects, reachable))
 }
 
+/// Edition 5 rules that need the checked effects of each call.
+///
 /// Named arguments run in the order of the declaration. Free order is safe while at
 /// most one of them has an effect, so refuse the calls where the text misleads.
-struct ArgumentOrder<'a> {
+///
+/// A declaration without parameters is a value while it has no effects, so its name
+/// is its only spelling. With effects each use acts again, and `()` says so.
+struct Uses<'a> {
     effects: &'a Summary,
-    issue: Option<(u32, Vec<String>)>,
+    issue: Option<(&'static str, u32, String)>,
+}
+
+fn acts(effects: &Summary, name: &str) -> bool {
+    matches!(primitive(name), Some(Primitive::Effect(_)))
+        || effects.get(name).is_some_and(|row| !row.is_empty())
 }
 
 /// Whether evaluating this expression can perform an effect.
@@ -657,10 +667,9 @@ struct Performs<'a>(&'a Summary, bool);
 impl<'ast> Visit<'ast> for Performs<'_> {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
         self.1 |= match expr {
-            TypedExpr::Call { fun, .. } => function_name(fun).is_some_and(|name| {
-                matches!(primitive(&name), Some(Primitive::Effect(_)))
-                    || self.0.get(&name).is_some_and(|row| !row.is_empty())
-            }),
+            TypedExpr::Call { fun, .. } => {
+                function_name(fun).is_some_and(|name| acts(self.0, &name))
+            }
             TypedExpr::Echo { .. } | TypedExpr::Panic { .. } | TypedExpr::Todo { .. } => true,
             TypedExpr::PositionalAccess { record, .. } => {
                 return self.visit_typed_expr(record);
@@ -671,16 +680,48 @@ impl<'ast> Visit<'ast> for Performs<'_> {
     }
 }
 
-impl<'ast> Visit<'ast> for ArgumentOrder<'_> {
+impl<'ast> Visit<'ast> for Uses<'_> {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
-        let arguments = match expr {
+        let mut arguments: &[_] = &[];
+        match expr {
             TypedExpr::PositionalAccess { record, .. } => {
                 return self.visit_typed_expr(record);
             }
-            TypedExpr::Call { fun, arguments, .. } if is_constructor(fun) => arguments.as_slice(),
-            TypedExpr::RecordUpdate { arguments, .. } => arguments,
-            _ => &[],
-        };
+            TypedExpr::Call {
+                fun,
+                arguments: given,
+                open_parenthesis,
+                ..
+            } => {
+                if is_constructor(fun) {
+                    arguments = given;
+                } else if given.is_empty()
+                    && let Some(name) = function_name(fun)
+                {
+                    let word = name.rsplit(['.', '/']).next().unwrap_or(&name);
+                    match (open_parenthesis, acts(self.effects, &name)) {
+                        (Some(open), false) => {
+                            let why = format!(
+                                "Write {word} without (). It has no effects, so it is a value."
+                            );
+                            self.issue.get_or_insert(("P007", *open, why));
+                        }
+                        (None, true) => {
+                            let why = format!(
+                                "Write {word}(). It has effects, and each use runs them again."
+                            );
+                            self.issue
+                                .get_or_insert(("P007", fun.location().start, why));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            TypedExpr::RecordUpdate {
+                arguments: given, ..
+            } => arguments = given,
+            _ => {}
+        }
         // The typed tree already holds them in the order in which they run.
         let run: Vec<_> = arguments
             .iter()
@@ -695,35 +736,30 @@ impl<'ast> Visit<'ast> for ArgumentOrder<'_> {
             .windows(2)
             .find(|pair| pair[0].location.start > pair[1].location.start)
         {
-            let label =
-                |arg: &aiv_core::type_::TypedCallArg| arg.label.as_ref()?.to_string().into();
-            let labels = run.iter().filter_map(|arg| label(arg)).collect();
-            self.issue.get_or_insert((pair[1].location.start, labels));
+            let labels: Vec<_> = run.iter().filter_map(|arg| arg.label.as_deref()).collect();
+            let why = format!(
+                "These arguments have effects and run in the declared order: {}. Write them in that order, or bind each one with let first.",
+                labels.join(", ")
+            );
+            self.issue
+                .get_or_insert(("P009", pair[1].location.start, why));
         }
         visit::visit_typed_expr(self, expr);
     }
 }
 
-pub fn argument_order(
+pub fn edition5(
     modules: &BTreeMap<String, TypedModule>,
     effects: &Summary,
 ) -> Result<(), Diagnostic> {
     for (module, ast) in modules {
-        let mut order = ArgumentOrder {
+        let mut uses = Uses {
             effects,
             issue: None,
         };
-        order.visit_typed_module(ast);
-        if let Some((at, labels)) = order.issue {
-            return Err(Diagnostic::at(
-                "P009",
-                module,
-                at,
-                format!(
-                    "These arguments have effects and run in the declared order: {}. Write them in that order, or bind each one with let first.",
-                    labels.join(", ")
-                ),
-            ));
+        uses.visit_typed_module(ast);
+        if let Some((code, at, why)) = uses.issue {
+            return Err(Diagnostic::at(code, module, at, why));
         }
     }
     Ok(())

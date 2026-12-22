@@ -3,7 +3,7 @@
 use super::{Diagnostic, Spanned, Token, canonical, canonical::error, chain, grouped, positions};
 use aiv_core::{
     ast::{Statement, TypedExpr, TypedModule, TypedStatement},
-    type_::{ModuleValueConstructor, TypedCallArg},
+    type_::TypedCallArg,
 };
 
 const PRINT: &str = "Use ~p value, ~p\"text\" or inputs |> function ~p. Escape a literal dollar in ~p\"...\" as $$.";
@@ -291,14 +291,8 @@ fn stage<'a>(source: &str, expr: &'a TypedExpr) -> Option<&'a [TypedCallArg]> {
     {
         return None;
     }
-    let constructor = match fun.as_ref() {
-        TypedExpr::Var { constructor, .. } => constructor.variant.is_record(),
-        TypedExpr::ModuleSelect {
-            constructor: ModuleValueConstructor::Record { .. },
-            ..
-        } => true,
-        _ => false,
-    };
+    // Several fields are written by name, so a pipe cannot supply them.
+    let constructor = arguments.len() == 1 && crate::effects::is_constructor(fun);
     (constructor || crate::effects::function_name(fun).is_some()).then_some(arguments)
 }
 

@@ -71,12 +71,12 @@ owner seat = case seat
 }
 
 #[test]
-fn a_qualified_constructor_keeps_its_module() {
+fn an_imported_constructor_is_a_stage_without_its_module() {
     let dir = project(
-        r#"main!Print = "Ada" |> domain.Held owner ~p
+        r#"main!Print = "Ada" |> Held owner ~p
 owner seat = case seat
-  domain.Free -> "available"
-  domain.Held(name) -> name"#,
+  Free -> "available"
+  Held(name) -> name"#,
         "imports=['domain','aiv/console']\ngrants=['Print']\n[modules.domain]\nexports=[]",
     );
     fs::write(
@@ -92,7 +92,7 @@ owner seat = case seat
 #[test]
 fn each_input_and_stage_runs_once_from_left_to_right() {
     run(
-        r#"main!Print = left,right |> board add("!") ~p
+        r#"main!Print = left(),right() |> board add("!") ~p
 left!Print =
   let _ = ~p"first"
   "Lima"
@@ -205,7 +205,7 @@ fn bind_then_print_returns_nil_and_evaluates_the_producer_once() {
         "P007"
     );
     run(
-        r#"main!Print = case announce
+        r#"main!Print = case announce()
   Nil -> ~p"done"
 announce!Print =
   let s = make("Aiv") |> ~p
@@ -219,7 +219,7 @@ make value!Print =
 #[test]
 fn the_printed_name_keeps_its_string_in_later_bindings_and_branches() {
     let program = r#"main!Print =
-  let s = produce <> "iv" |> ~p
+  let s = produce() <> "iv" |> ~p
   let board = f"[$s]" |> ~p
   s == "Aiv" -> ~p board <> "!"
   _ -> ~p"wrong"

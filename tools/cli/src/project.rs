@@ -661,11 +661,16 @@ pub(crate) fn check_modules_inner(
         error
     };
     // The loader reserves aiv/ for the compiler, including generated stores.
-    let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) =
-        backend::infer(&order, parsed, sources, target, (edition == 5).then_some(&bare))
-            .map_err(explain_vote)?
-            .into_iter()
-            .partition(|(name, _)| name.starts_with("aiv/"));
+    let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) = backend::infer(
+        &order,
+        parsed,
+        sources,
+        target,
+        (edition == 5).then_some(&bare),
+    )
+    .map_err(explain_vote)?
+    .into_iter()
+    .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
     if canonical {
         for (name, ast) in &modules {
@@ -675,7 +680,7 @@ pub(crate) fn check_modules_inner(
     let (effects, reachable) =
         effects::analyze(&modules, &policies, &contracts, &stores, canonical)?;
     if edition == 5 {
-        effects::argument_order(&modules, &effects)?;
+        effects::edition5(&modules, &effects)?;
     }
     if !clients.is_empty() {
         crate::outcome::check(&modules)?;

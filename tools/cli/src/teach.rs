@@ -36,7 +36,7 @@ macro_rules! topics {
         pub struct Topic {
             /// Show the candidate syntax or render the selected lessons for edition 5.
             #[arg(long)]
-            edition5: bool,
+            pub edition5: bool,
             $(#[arg(long, num_args = 0, default_missing_value = "true", action = clap::ArgAction::Append)]
               $name: Vec<bool>,)+
             $(#[arg(long, value_parser = [$(stringify!($choice)),+], num_args = 0..=1, require_equals = true,
@@ -61,33 +61,30 @@ macro_rules! topics {
                 let mut card = String::new();
                 for (_, sample) in selected {
                     if seen.insert(sample) {
-                        if self.edition5 {
-                            edition5_lesson(&mut card, sample);
-                        } else {
-                            writeln!(card, "{sample}").unwrap();
-                        }
+                        writeln!(card, "{sample}").unwrap();
                     }
                 }
                 Some(card)
             }
         }
         pub fn intro() -> String {
-            concat!("--edition5 ", $("--", stringify!($name), " ",)+
+            concat!($("--", stringify!($name), " ",)+
                 $("--", stringify!($group), "[=", stringify!($($choice),+), "] ",)+
                 "MODULE.FUNCTION --error CODE\n").replace(", ",",")
         }
     };
 }
 
-const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Call a zero-parameter declaration by name. Use f(x) for a direct call and x,y |> first second ~p for a chain. Print with ~p value or ~p\"text\". In let s = \"Aiv\" |> ~p, s keeps the String. Printing returns Nil. Write name::Type only on equation parameters. Keep [inputs] and record fields unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Use name,n |> ~p\"$0 ($1:d)\" to print it. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. A named print binding keeps its input. Use $name for String and $$ for a dollar.\n";
+const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Name two or more fields, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for a direct call and x,y |> first second ~p for a chain. Print with ~p value or ~p\"text\". In let s = \"Aiv\" |> ~p, s keeps the String. Printing returns Nil. Write name::Type only on equation parameters. Keep [inputs] and record fields unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Use name,n |> ~p\"$0 ($1:d)\" to print it. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. A named print binding keeps its input. Use $name for String and $$ for a dollar.\n";
 
-// Only compiler-owned, static lesson lines reach this formatter. The edition
-// flag applies to every selected topic regardless of its position in argv.
-fn edition5_lesson(card: &mut String, sample: &'static str) {
-    if sample.starts_with("twice x =\n") {
-        card.push_str("main!Print =\n  let s = \"Aiv\" |> ~p\n");
-    }
+// Only compiler-owned, static lesson lines reach this formatter.
+fn edition5_lesson(sample: &str) -> String {
+    let mut lesson = String::new();
+    let card = &mut lesson;
     for line in sample.lines() {
+        if line == "twice x =" {
+            card.push_str("main!Print =\n  let s = \"Aiv\" |> ~p\n");
+        }
         let line = match line {
             "edition=4" => "edition=5",
             "[access] # edition 4" => "[access] # edition 5",
@@ -134,6 +131,7 @@ fn edition5_lesson(card: &mut String, sample: &'static str) {
             writeln!(card, "{line}").unwrap();
         }
     }
+    lesson
 }
 
 topics! {
@@ -444,7 +442,7 @@ fn scoped(
     text.push_str(if is_gleam {
         "\nGleam body only.\n"
     } else if app.edition == 5 {
-        "\nEdition 5 body only. Call zero-parameter functions by name.\n"
+        "\nEdition 5 body only. A declaration without parameters is a value. With effects write ().\n"
     } else {
         "\nBody only.\n"
     });
@@ -533,7 +531,7 @@ fn scoped(
             && info.effects.is_subset(row)
         {
             let sig = info.signature.strip_prefix("fn").unwrap_or(&info.signature);
-            let sig = if app.edition == 5 {
+            let sig = if app.edition == 5 && info.effects.is_empty() {
                 sig.strip_prefix("()").unwrap_or(sig)
             } else {
                 sig
@@ -607,7 +605,7 @@ pub(crate) fn checked_card(
     let row = &app.effects[op];
     let mut text = format!("# {language} · Kit {VERSION} · {op}\n");
     if app.edition == 5 {
-        text.push_str("Call zero-parameter functions by name. Write f(x) for one call or x |> Constructor f ~p for a whole chain.\n");
+        text.push_str("Use a declaration without parameters by name. With effects write (). Write f(x) for one call or x |> Constructor f ~p for a whole chain.\n");
     }
     let equation = matches!(&signature, operation::Signature::Equation(_));
     let fields = if app.edition == 5 {
@@ -741,7 +739,16 @@ const BY_NAME: &[(&str, &str)] = &[
         r#"domain.Error("Username","reserved")"#,
         r#"domain.Error(field: "Username", reason: "reserved")"#,
     ),
-    ("positional constructors", "constructor fields by name"),
+    (
+        "positional constructors, True/False",
+        "constructor fields by name, declarations without parameters by name unless they have effects, True/False",
+    ),
+    ("variables with ~p(s)", "variables with ~p s"),
+    ("as in n:Int", "as in n::Int"),
+    (
+        "or $$ for a dollar.",
+        "or $$ for a dollar. In a pipe template use $0 for String and $0:d for Int.",
+    ),
     ("edition=4", "edition=5"),
     ("dition 4", "dition 5"),
 ];
@@ -752,6 +759,7 @@ pub fn spelled(card: &str, edition: Option<u8>) -> String {
     if edition != Some(5) {
         return card.into();
     }
+    let card = edition5_lesson(card);
     let mut out = String::with_capacity(card.len());
     for (i, piece) in card.split('.').enumerate() {
         if i > 0 {
@@ -852,7 +860,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A pinned dependency is retired or has a published advisory. Update the Kit or remove the affected import."
         }
         "X105" => {
-            "Use aivk teach --beam. Only edition 4 or 5 console programs with approved imports and External grants can link these adapters."
+            "Use aivk teach --beam. Only edition 4 console programs with approved imports and External grants can link these adapters."
         }
         "X106" => {
             "Run aivk prepare PROJECT to install missing adapters in the trusted Kit. Never load a project-supplied BEAM."
@@ -1127,7 +1135,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Check both layouts, votes, disabled grant epochs and keys. Rollback requires the exact original copy. Audit both namespaces before retrying. See aivk teach --repartition."
         }
         "P427" => {
-            "Restore approved member, editor and owner lists in edition 4 or 5. Each field occurs once. Check sql_plaintext separately. Do not mix with access.read."
+            "Restore approved member, editor and owner lists in edition 4. Each field occurs once. Check sql_plaintext separately. Do not mix with access.read."
         }
         "P420" => {
             "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."
@@ -1179,7 +1187,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Indent pattern -> result rows two spaces under case and align them. Keep each pattern on one line. Move complex arms to helpers."
         }
         "P007" => {
-            "Edition 4 and 5 equations start in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, positional constructors, True/False and ~p, ~t, ~e. For edition 5 changes see aivk teach --edition5."
+            "Edition 4 starts equations in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, positional constructors, True/False and ~p, ~t, ~e."
         }
         "P008" => {
             "Edition 5 writes a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. aivk repair rewrites every use in a module at once. Functions always keep their module."
@@ -1188,16 +1196,16 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Edition 5 writes two or more fields by name, in any order, as in Order(id, amount: total). A variable with the field's name stands alone. A pattern skips fields with a final .. and one field stays positional, as in Ok(x). Declare the names too, as in Range(low: Int, high: Int)."
         }
         "P005" => {
-            r#"Print literals with ~p"Hello $name!" and variables with ~p(s) in edition 4 or ~p s in edition 5. Trace with ~t(value). Use ~e"missing" for a code and ~e(domain.Missing) for a typed payload."#
+            r#"Print literals with ~p"Hello $name!" and variables with ~p(s). Trace with ~t(value). Use ~e"missing" for a code and ~e(domain.Missing) for a typed payload."#
         }
         "P004" => {
-            "Write r@id or r@qty(0) without spaces. Use one literal fallback on the last field. Separate unique object keys with commas, as in #{id:r@id,ok:True}. In f\"$name\", use a String variable or $$ for a dollar. In an edition 5 pipe template use $0 for String and $0:d for Int."
+            "Write r@id or r@qty(0) without spaces. Use one literal fallback on the last field. Separate unique object keys with commas, as in #{id:r@id,ok:True}. In f\"$name\", use a String variable or $$ for a dollar."
         }
         "T004" => {
             "Make the Result the last expression or match both outcomes with case. ~e(reason) constructs Error(reason) and never exits early."
         }
         "T003" => {
-            "Object fields accept String, Int, Bool or json.Value. Type unresolved parameters as n:Int through edition 4 or n::Int in edition 5. Wrap a List(json.Value) with json.array(xs)."
+            "Object fields accept String, Int, Bool or json.Value. Type unresolved parameters, as in n:Int. Wrap a List(json.Value) with json.array(xs)."
         }
         "P003" => {
             "Write name x y = expression on one line. Indent continuation lines for case arms, leading let bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm."

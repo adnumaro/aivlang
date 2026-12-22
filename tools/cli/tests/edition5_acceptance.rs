@@ -185,7 +185,7 @@ fn a_named_binding_prints_the_string_and_a_terminal_print_returns_nil() {
         App::new(edition, "main!Print =\n  let s = \"Aiv\"", CONSOLE).reject("P003", 2);
     }
     console(
-        r#"main!Print = case emit
+        r#"main!Print = case emit()
   Nil -> ~p"finished"
 emit!Print =
   let s = "Aiv" |> ~p"#,
@@ -196,8 +196,8 @@ emit!Print =
 #[test]
 fn direct_print_binds_once_after_evaluating_the_outer_name() {
     for binding in [
-        "let s = s <> \"iv\" |> ~p",
-        "let s = s <> \"iv\"\n  let _ = ~p s",
+        "let s = s() <> \"iv\" |> ~p",
+        "let s = s() <> \"iv\"\n  let _ = ~p s",
     ] {
         let source = format!(
             r#"main!Print =
@@ -260,12 +260,17 @@ fn only_resolved_nullaries_in_value_position_are_called() {
     ] {
         console(&format!("{source}\nready = \"global\"")).run("local");
     }
-    console("main!Print = ~p ready <> \"!\"\nready!Print =\n  let _ = ~p\"first\"\n  \"second\"")
+    console("main!Print = ~p ready() <> \"!\"\nready!Print =\n  let _ = ~p\"first\"\n  \"second\"")
         .run("first\nsecond!");
     console("main!Print = ~p ready\nready value = value").reject("T001", 1);
     console("main!Print = \"input\" |> ready ~p\nready = \"value\"").reject("T001", 1);
     console("main = ready\nready name = name").reject("E203", 1);
     console("main = ready()\nready = True").reject("P007", 1);
+    // Every use of a declaration with effects acts again, so it keeps ().
+    let act = "act!Print = ~p\"act\"";
+    console(&format!("main!Print =\n  let _ = act()\n  act()\n{act}")).run("act\nact");
+    console(&format!("main!Print = act\n{act}")).reject("P007", 1);
+    console(&format!("main!Print =\n  let _ = act\n  act()\n{act}")).reject("P007", 2);
 }
 
 #[test]
@@ -276,7 +281,10 @@ fn each_source_runs_once_in_order_before_the_pipe() {
 to!Print =
   let _ = ~p"two"
   "A""#;
-    for (edition, call) in [(4, "~p(board(from(),to()))"), (5, "from,to |> board ~p")] {
+    for (edition, call) in [
+        (4, "~p(board(from(),to()))"),
+        (5, "from(),to() |> board ~p"),
+    ] {
         let src = format!("main!Print = {call}\n{order}\n{BOARD}");
         App::new(edition, &src, CONSOLE).run("one\ntwo\nLima at A");
     }
@@ -286,12 +294,13 @@ to!Print =
 fn a_field_projection_keeps_the_private_producer_in_the_emitted_module() {
     let policy = "exports=['main']\nimports=['aiv/console','domain']\ngrants=['Print']\n[modules.domain]\nexports=[]";
     for (edition, call) in [(4, "~p(ready().name)"), (5, "~p ready.name")] {
-        let src = format!("main!Print = {call}\nready = domain.Seat(\"local\")");
+        let seat = if edition == 5 { "Seat" } else { "domain.Seat" };
+        let src = format!("main!Print = {call}\nready = {seat}(\"local\")");
         App::new(edition, &src, policy)
             .module("domain", DOMAIN)
             .run("local");
     }
-    let src = "main = ready.name\nready!Print =\n  let _ = ~p\"effect\"\n  domain.Seat(\"local\")";
+    let src = "main = ready().name\nready!Print =\n  let _ = ~p\"effect\"\n  Seat(\"local\")";
     App::new(5, src, policy)
         .module("domain", DOMAIN)
         .reject("E201", 1);
@@ -320,17 +329,18 @@ fn annotations_resolve_records_without_weakening_nominal_types() {
     let policy = "exports=['main','label']\nimports=['aiv/console','domain']\ngrants=['Print']\n[modules.domain]\nexports=[]";
     let program = |ty: &str| {
         format!(
-            "main!Print =\n  let seat = domain.Seat(\"A\")\n  seat |> label ~p\nlabel seat{ty} = seat.name\nname = \"other\""
+            "main!Print =\n  let seat = Seat(\"A\")\n  seat |> label ~p\nlabel seat{ty} = seat.name\nname = \"other\""
         )
     };
     let app =
         |ty: &str, manifest: &str| App::new(5, &program(ty), manifest).module("domain", DOMAIN);
-    app("::domain.Seat", policy).run("A");
-    app("::domain.Gate", policy).reject("T001", 3);
-    app(":domain.Seat", policy).reject("P007", 4);
+    app("::Seat", policy).run("A");
+    app("::Gate", policy).reject("T001", 3);
+    app(":Seat", policy).reject("P007", 4);
+    app("::domain.Seat", policy).reject("P008", 4);
     let inputs = format!("{policy}\n[inputs]\n\"main.label\"=['seat:domain.Seat']");
     app("", &inputs).run("A");
-    app("::domain.Seat", &inputs).reject("P007", 4);
+    app("::Seat", &inputs).reject("P007", 4);
     let explicit = BOARD.replace("town gate", "town::String gate::String");
     console(&format!(
         "main!Print = \"Lima\",\"B2\" |> board ~p\n{explicit}"
@@ -345,10 +355,20 @@ fn callbacks_cannot_import_authority_from_the_caller() {
         "key _x = \"a\"",
         "key _x!Print =\n  let _ = ~p\"side effect\"\n  \"a\"",
     );
-    for edition in [4, 5] {
-        App::new(edition, FLOW, &policy).run("expected");
-        App::new(edition, &FLOW.replace("key _x =", "key ="), &policy).reject("T001", 2);
-        App::new(edition, &impure, &policy).reject("E207", 2);
+    // Edition 5 names the three codes and drops the module of each constructor.
+    let named = |source: &str| {
+        source
+            .replace(
+                "flow.Codes(0,11,12)",
+                "Codes(success: 0, conflict: 11, stale: 12)",
+            )
+            .replace("flow.Change", "Change")
+    };
+    let (flow, five) = (named(FLOW), named(&impure));
+    for (edition, source, impure) in [(4, FLOW, &impure), (5, &flow, &five)] {
+        App::new(edition, source, &policy).run("expected");
+        App::new(edition, &source.replace("key _x =", "key ="), &policy).reject("T001", 2);
+        App::new(edition, impure, &policy).reject("E207", 2);
         App::new(
             edition,
             "main = invoke(inc,1)\ninvoke f x = f(x)\ninc x = x+1",
@@ -356,16 +376,16 @@ fn callbacks_cannot_import_authority_from_the_caller() {
         )
         .reject("E203", 2);
     }
-    let proxy = FLOW.replace(
+    let proxy = flow.replace(
         "key _x = \"a\"",
-        "key _x!Print = ready\nready!Print =\n  let _ = ~p\"effect\"\n  \"a\"",
+        "key _x!Print = ready()\nready!Print =\n  let _ = ~p\"effect\"\n  \"a\"",
     );
     App::new(5, &proxy, &policy).reject("E207", 2);
     App::new(5, &proxy.replace("key _x!Print", "key _x"), &policy).reject("E201", 4);
     let missing = CONSOLE.replace("grants=['Print']", "grants=[]");
     App::new(5, "main!Print = ~p ready\nready = \"ok\"", &missing).reject("E301", 1);
     console("main = ~p ready\nready = \"ok\"").reject("E201", 1);
-    console("main = ready\nready!Print = ~p\"side effect\"").reject("E201", 1);
+    console("main = ready()\nready!Print = ~p\"side effect\"").reject("E201", 1);
 }
 
 #[test]

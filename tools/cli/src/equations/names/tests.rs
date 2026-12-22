@@ -1,5 +1,5 @@
 //! Every Edition 4 example, rewritten by a mechanical rule, must compile to the
-//! same Erlang under Edition 5.
+//! same BEAM instructions under Edition 5.
 use super::*;
 use std::{fs, path::Path};
 use tiktoken_rs::o200k_base_singleton;
@@ -21,6 +21,28 @@ fn convert(module: &str, source: &str, index: &Index, policy: &Policy, fields: b
         false => variants(module, source, &lines).unwrap(),
     };
     let mut edits: Vec<(usize, usize, std::string::String)> = Vec::new();
+    for (i, window) in tokens.windows(3).enumerate() {
+        match window {
+            // A header writes name::Type.
+            [
+                (_, Name { .. } | DiscardName { .. }, _),
+                (at, Colon, end),
+                _,
+            ] if !types_only && places[i] == Place::Type => {
+                edits.push((*at as usize, *end as usize, "::".into()));
+            }
+            // A print takes the rest of its row.
+            [(_, Tilde, _), (_, Name { name }, _), (open, LeftParen, _)] if name == "p" => {
+                let args = arguments(&tokens, i + 2).expect("a print");
+                let close = &tokens[args[0].end];
+                let text = matches!(tokens[i + 3].1, String { .. });
+                let space = if text { "" } else { " " };
+                edits.push((*open as usize, *open as usize + 1, space.into()));
+                edits.push((close.0 as usize, close.2 as usize, "".into()));
+            }
+            _ => {}
+        }
+    }
     for (i, (at, token, _)) in tokens.iter().enumerate() {
         let UpName { name } = token else { continue };
         if places[i] == Place::Effect {
@@ -93,11 +115,119 @@ fn convert(module: &str, source: &str, index: &Index, policy: &Policy, fields: b
     text
 }
 
-fn erlang(app: &project::Checked) -> BTreeMap<&str, std::string::String> {
-    let modules = app.modules.iter();
-    modules
-        .map(|(name, ast)| (name.as_str(), backend::generate(ast)))
-        .collect()
+/// Name and arguments of a call that starts the text, and where it ends.
+fn call(text: &str) -> Option<(&str, Vec<&str>, usize)> {
+    let tokens = scan("call", text).ok()?;
+    let open = tokens.iter().position(|t| t.1 == Token::LeftParen)?;
+    let name = &text[..tokens[open].0 as usize];
+    if !name
+        .chars()
+        .all(|c| c.is_alphanumeric() || "_.".contains(c))
+        || name.is_empty()
+    {
+        return None;
+    }
+    let args = arguments(&tokens, open)?;
+    let close = args.last().map_or(open + 1, |arg| arg.end);
+    let slice =
+        |arg: &Range<usize>| &text[tokens[arg.start].0 as usize..tokens[arg.end - 1].2 as usize];
+    Some((
+        name,
+        args.iter().map(slice).collect(),
+        tokens[close].2 as usize,
+    ))
+}
+
+/// `f(g(x),2)` as `x |> g f(2)`.
+fn stages(text: &str) -> (std::string::String, Vec<std::string::String>) {
+    let whole = call(text).filter(|(_, args, end)| *end == text.len() && !args.is_empty());
+    let Some((name, args, _)) = whole else {
+        return (text.into(), vec![]);
+    };
+    let (inputs, mut found) = match call(args[0]) {
+        Some((_, inner, end)) if end == args[0].len() && !inner.is_empty() => stages(args[0]),
+        _ => return (args.join(","), vec![name.into()]),
+    };
+    let rest = args[1..].join(",");
+    found.push(if rest.is_empty() {
+        name.into()
+    } else {
+        format!("{name}({rest})")
+    });
+    (inputs, found)
+}
+
+/// Apply what a refusal of the merged grammar asks for.
+fn repair(source: &mut std::string::String, error: &Diagnostic) -> bool {
+    let at = error.offset as usize;
+    let row = source[at..].find('\n').map_or(source.len(), |n| at + n);
+    if error.message.contains("without ()") {
+        source.replace_range(at..at + 2, "");
+    } else if error.message.contains("directly with ~p") {
+        let name = source[at + 4..row].trim_end_matches('"').to_owned();
+        source.replace_range(at..row, &format!("~p {name}"));
+    } else if error.message.contains("|>") {
+        let printed = source[at..row].starts_with("~p ") || source[..at].ends_with("~p ");
+        let start = if source[..at].ends_with("~p ") {
+            at - 3
+        } else {
+            at
+        };
+        let from = if printed { start + 3 } else { start };
+        let end = from + call(&source[from..row]).expect("a call").2;
+        let (inputs, found) = stages(&source[from..end]);
+        let print = if printed { " ~p" } else { "" };
+        let chain = format!("{inputs} |> {}{print}", found.join(" "));
+        source.replace_range(start..end, &chain);
+    } else {
+        return false;
+    }
+    true
+}
+
+/// The BEAM instructions of every function. A chain names its intermediate value and
+/// moves functions in the generated Erlang, so compare what OTP makes of both.
+fn beam(app: &project::Checked) -> BTreeMap<std::string::String, std::string::String> {
+    let dir = tempfile::tempdir().unwrap();
+    let mut erlc = std::process::Command::new("erlc");
+    erlc.current_dir(dir.path()).arg("-S");
+    for (name, ast) in &app.modules {
+        let file = format!("{}.erl", backend::beam_name(name));
+        fs::write(dir.path().join(&file), backend::generate(ast)).unwrap();
+        erlc.arg(file);
+    }
+    let out = erlc.output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let mut found = BTreeMap::new();
+    for name in app.modules.keys() {
+        let file = dir.path().join(format!("{}.S", backend::beam_name(name)));
+        let text = fs::read_to_string(file).unwrap();
+        for body in text.split("\n\n\n").filter(|b| b.contains("{function, ")) {
+            let start = body.find("{function, ").unwrap();
+            let (head, lines) = body[start..].split_once('\n').unwrap();
+            // Positions in the generated file and label numbers carry no meaning.
+            let lines: Vec<_> = lines.lines().filter(|l| !l.contains("{line,")).collect();
+            let text = lines.join("\n").replace("{label,", "{f,");
+            let mut labels: Vec<&str> = Vec::new();
+            let mut code = std::string::String::new();
+            for (i, part) in text.split("{f,").enumerate() {
+                let digits =
+                    part.len() - part.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+                let (number, rest) = part.split_at(if i == 0 { 0 } else { digits });
+                if i > 0 {
+                    let known = labels.iter().position(|label| *label == number);
+                    code += &format!("L{}", known.unwrap_or(labels.len()));
+                    if known.is_none() {
+                        labels.push(number);
+                    }
+                }
+                code += rest;
+            }
+            let head = head.rsplit_once(", ").unwrap().0;
+            found.insert(format!("{name} {head}"), code);
+        }
+    }
+    found
 }
 
 #[test]
@@ -151,10 +281,22 @@ fn every_edition_4_example_compiles_to_the_same_program() {
             };
             sources.iter().map(convert).collect()
         };
-        let (bare, after) = (rewrite(false), rewrite(true));
-        let app = project::check_config(&config, &mut after.clone())
-            .unwrap_or_else(|error| panic!("{root:?} {error:?}\n{after:#?}"));
-        assert_eq!(erlang(&before), erlang(&app), "{root:?}");
+        let (bare, mut after) = (rewrite(false), rewrite(true));
+        let app = loop {
+            match project::check_config(&config, &mut after.clone()) {
+                Ok(app) => break app,
+                Err(error) => {
+                    let source = after.get_mut(&error.module);
+                    let fixed = source.is_some_and(|source| repair(source, &error));
+                    assert!(fixed, "{root:?} {error:?}\n{after:#?}");
+                }
+            }
+        };
+        let (old, new) = (beam(&before), beam(&app));
+        assert!(old.keys().eq(new.keys()), "{root:?}");
+        for (function, code) in &old {
+            assert_eq!(code, &new[function], "{root:?} {function}");
+        }
         assert_eq!(before.effects, app.effects, "{root:?}");
         let counts = [count(&sources), count(&bare), count(&after)];
         println!("{:?} {counts:?}", root.file_name().unwrap());
@@ -163,7 +305,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
         }
         compared += 1;
     }
-    println!("edition 4, without modules, with field names: {totals:?} in {compared} projects");
+    println!("edition 4, names without modules, edition 5: {totals:?} in {compared} projects");
     let native = cfg!(feature = "native");
     let expected: &[&str] = if native {
         &["prisma", "selector"]

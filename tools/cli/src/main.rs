@@ -667,9 +667,10 @@ fn execute(
                     "--branch selects case only. Omit it for Boolean guards or a guarded tail call.\n").exit();
             }
             // A lesson shows the spelling of the project that asks for it.
-            let edition = project::config(path)
-                .ok()
-                .and_then(|config| project::edition(&config));
+            let edition = topic.edition5.then_some(5).or_else(|| {
+                let config = project::config(path).ok()?;
+                project::edition(&config)
+            });
             let card = if let Some(sample) = topic.samples(matches) {
                 teach::spelled(&sample, edition)
             } else if let Some(op) = operation {

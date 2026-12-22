@@ -119,7 +119,7 @@ fn a_pure_template_yields_a_reusable_string_without_a_console() {
 
 #[test]
 fn a_reordered_template_evaluates_each_producer_once_in_source_order() {
-    let src = r#"main!Print = first,second |> ~p"$1:d $0 $1:d $0"
+    let src = r#"main!Print = first(),second() |> ~p"$1:d $0 $1:d $0"
 first!Print =
   let _ = ~p"first"
   "A"
@@ -129,8 +129,8 @@ second!Print =
     let expected = "first\nsecond\n8 A 8 A\n";
     assert_eq!(console(src).run(""), expected);
     let pure = src.replace(
-        r#"main!Print = first,second |> ~p"$1:d $0 $1:d $0""#,
-        "main!Print =\n  let s = first,second |> f\"$1:d $0 $1:d $0\"\n  ~p s",
+        r#"main!Print = first(),second() |> ~p"$1:d $0 $1:d $0""#,
+        "main!Print =\n  let s = first(),second() |> f\"$1:d $0 $1:d $0\"\n  ~p s",
     );
     assert_eq!(console(&pure).run(""), expected);
 }
@@ -139,7 +139,7 @@ second!Print =
 fn the_binding_keeps_its_input_after_print_and_lexical_names_shadow_globals() {
     let src = r#"main!Print =
   let owner = "local"
-  let title = title <> "!" |> ~p"$owner [$0] $0"
+  let title = title() <> "!" |> ~p"$owner [$0] $0"
   ~p title <> "?"
 owner = "global"
 title!Print =
