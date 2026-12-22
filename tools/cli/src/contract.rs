@@ -1,9 +1,10 @@
 //! Contract files, in contracts/. The extension says which grammar and which
 //! judge apply. A .form holds values for a definition that the Kit owns. A
-//! .shape declares data that only the provider can name, and the recorded
-//! samples judge it. Neither accepts what the other holds. Together they lower
-//! to the manifest's outbound table, which keeps one checker and one host plan.
-//! A .seal is the Kit's record of the authority that an operator approved.
+//! .shape declares data that only the provider can name, and recordings judge
+//! it. Neither accepts what the other holds. Together they lower to the
+//! manifest's outbound table, which keeps one checker and one host plan. A .seal
+//! is the Kit's record of what an operator approved: all authority, and each
+//! claim about the provider that no recording shows.
 mod evidence;
 mod form;
 mod seal;
@@ -11,9 +12,15 @@ mod shape;
 
 use crate::{Diagnostic, MANIFEST, infra::identifier};
 use aiv_transition::{Call, Destination, input_type, request_header};
+use evidence::Stated;
 use seal::{Row, Seal};
 use shape::{Decl, Place};
-use std::{collections::BTreeMap, fs, io::Write, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    io::Write,
+    path::Path,
+};
 
 const DIR: &str = "contracts";
 const FORM: &str = "form";
@@ -157,8 +164,7 @@ fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
             continue;
         }
         let kind = if call.is_some() { "call" } else { "outbound" };
-        let mut header = text.lines().next().unwrap_or("").split(' ');
-        if (header.next(), header.next()) != (Some("form"), Some(kind)) {
+        if text.lines().next() != Some(&format!("form {kind}")) {
             return Err(Diagnostic::project(
                 "U000",
                 format!(
@@ -176,12 +182,17 @@ fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
     Ok(contracts)
 }
 
-/// A destination as an outbound table declares it, the provider's data with its
-/// lines, and each value that grants authority.
+/// A destination as an outbound table declares it, and every statement of its
+/// contracts by what it rests on.
 struct Lowered {
     destination: Destination,
-    decls: Vec<Decl>,
+    /// An approval covers these: what the program can send and where.
     authority: Vec<Row>,
+    /// The provider's data. A recording or a claim covers the judged names.
+    decls: Vec<Decl>,
+    judged: BTreeSet<String>,
+    /// What the forms state about the provider, under the same rule.
+    stated: Vec<Stated>,
 }
 
 /// Lower the files of one destination.
@@ -318,6 +329,39 @@ fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
         }
     }
 
+    // What only leaves the program rests on the seal, which lists it. A set that
+    // also comes back is a statement about the provider.
+    let used = |set: &Decl, sent: bool| {
+        let users = decls
+            .iter()
+            .filter(|decl| inputs.contains(&&decl.name) == sent);
+        users
+            .flat_map(|decl| &decl.items)
+            .any(|item| item.base == set.name)
+    };
+    let sent_only =
+        |decl: &Decl| !replies(&decl) || decl.set && used(decl, true) && !used(decl, false);
+    let judged: BTreeSet<_> = decls
+        .iter()
+        .filter(|decl| !sent_only(decl))
+        .map(|decl| decl.name.clone())
+        .collect();
+    for decl in decls.iter().filter(|decl| sent_only(decl)) {
+        let line = decl
+            .items
+            .iter()
+            .find(|item| item.claimed)
+            .map(|item| item.line);
+        if let Some(line) = line.or(decl.claimed.then_some(decl.line)) {
+            return Err(in_shape(problem(
+                "U004",
+                line,
+                &decl.name,
+                "Only what the provider sends can be claimed. The program sends this, and the seal lists it.",
+            )));
+        }
+    }
+
     // The manifest's advice is written for TOML. Say it in the contract's terms.
     let Some((key, _)) = d.fault() else {
         let mut authority = granted("", &file, &slots);
@@ -325,10 +369,16 @@ fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
             authority.extend(granted(&format!("{call}."), at, slots));
         }
         authority.extend(sent(&data, &decls, &d));
+        let mut stated = statements(None, &file, &slots).map_err(in_form)?;
+        for (call, (at, slots)) in &forms {
+            stated.extend(statements(Some(call), at, slots).map_err(|p| located(at, p))?);
+        }
         return Ok(Lowered {
             destination: d,
-            decls,
             authority,
+            decls,
+            judged,
+            stated,
         });
     };
     let keys: Vec<_> = key.split('.').collect();
@@ -367,6 +417,31 @@ fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
     })
 }
 
+/// What a form states about the provider: the headers that it sends, and what
+/// a status means.
+fn statements(call: Option<&String>, file: &str, slots: &[form::Slot]) -> Res<Vec<Stated>> {
+    let mut found = Vec::new();
+    for slot in slots
+        .iter()
+        .filter(|s| s.field.accepts.contains("[claimed]"))
+    {
+        for (text, claimed) in slot.stated()? {
+            let owner = call.map_or(String::new(), |call| format!("{call}."));
+            found.push(Stated {
+                row: Row {
+                    name: format!("{owner}{}", slot.field.name),
+                    value: text.into(),
+                    file: file.into(),
+                    line: slot.line,
+                },
+                claimed,
+                call: call.cloned(),
+            });
+        }
+    }
+    Ok(found)
+}
+
 /// The values of a form that its definition seals.
 fn granted(owner: &str, file: &str, slots: &[form::Slot]) -> Vec<Row> {
     let sealed = slots.iter().filter(|slot| slot.field.sealed);
@@ -395,8 +470,12 @@ fn sent(file: &str, decls: &[Decl], d: &Destination) -> Vec<Row> {
     for record in d.calls.keys().filter_map(|call| find(&input_type(call))) {
         for item in &record.items {
             let name = format!("{}.{}", record.name, item.name);
-            let plain = under(decls, &item.base);
-            rows.push(row(name, item.travels(plain), item.line));
+            // A shared newtype says that two inputs hold the same kind of value.
+            let kind = match under(decls, &item.base) {
+                plain if plain == item.base => plain.to_owned(),
+                plain => format!("{}({plain})", item.base),
+            };
+            rows.push(row(name, item.travels(&kind), item.line));
             let set = find(&item.base).filter(|decl| decl.set);
             sets.extend(set.map(|set| (&set.name, set)));
         }
@@ -439,7 +518,7 @@ fn destination<'a, 's>(slots: &'s [form::Slot<'a>]) -> Res<(Destination, &'s for
         test_loopback: loopback.choice()? == "true",
         body: body.choice()?.into(),
         fixed: fixed.texts()?,
-        keep: keep.items()?.into_iter().map(Into::into).collect(),
+        keep: keep.stated()?.into_iter().map(|(h, _)| h.into()).collect(),
         error: error.optional()?,
         types: BTreeMap::new(),
         calls: BTreeMap::new(),
@@ -629,21 +708,21 @@ pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
             ),
         ));
     }
+    // Two spellings of one thing would need two sets of rules.
+    let tables = declared
+        .as_ref()
+        .and_then(|table| table.get("outbound")?.as_table());
+    if let (Some(first), false) = (tables.and_then(|t| t.keys().next()), contracts.is_empty()) {
+        return Err(Diagnostic::project(
+            "U000",
+            format!(
+                "{MANIFEST} · [outbound.{first}] · A project with {DIR}/ declares every destination there. Move this one to {}.",
+                place(first, FORM)
+            ),
+        ));
+    }
     let mut destinations = BTreeMap::new();
     for (name, parts) in &contracts {
-        if declared
-            .as_ref()
-            .and_then(|table| table.get("outbound")?.get(name))
-            .is_some()
-        {
-            return Err(Diagnostic::project(
-                "U000",
-                format!(
-                    "{} · {MANIFEST} also declares [outbound.{name}]. Keep one of them.",
-                    place(name, FORM)
-                ),
-            ));
-        }
         destinations.insert(name, lower(name, parts)?.destination);
     }
     if !destinations.is_empty() {
@@ -655,37 +734,30 @@ pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
     Ok(config)
 }
 
-/// What the judges found, when they refuse nothing.
+/// What the judges found, when they refuse nothing. All by destination.
 #[derive(Default)]
 pub struct Verdict {
-    /// Declarations that no sample reaches, by shape file: claims that nobody
-    /// has checked.
-    pub unproven: BTreeMap<String, Vec<String>>,
-    /// Recordings that are newer than the seal, by sample file.
+    /// Statements about the provider that rest on approval alone.
+    pub claims: BTreeMap<String, Vec<String>>,
+    /// Recordings that are newer than the seal.
     pub unsealed: BTreeMap<String, Vec<String>>,
-    /// The digest of the approved authority of each destination.
-    pub authority: BTreeMap<String, String>,
+    /// The digest of the seal.
+    pub approved: BTreeMap<String, String>,
 }
 
-/// Judge every shape by the recorded samples, and then all authority by the
-/// seal. A program that can send comes this way before it is built or run.
+/// Judge what the contracts say about the provider by the recordings, and then
+/// the rest by the seal. A program that can send comes this way before it is
+/// built or run.
 pub fn judge(root: &Path) -> Result<Verdict, Diagnostic> {
-    let contracts = load(root)?;
     let mut verdict = Verdict::default();
-    if contracts.is_empty() {
-        return Ok(verdict);
-    }
-    for (file, names) in evidence::judge(root, &contracts)? {
-        verdict.unproven.insert(file, names);
-    }
-    for (name, parts) in &contracts {
+    for (name, parts) in &load(root)? {
+        let basis = Basis::of(root, name, parts)?;
         let file = place(name, SEAL);
-        let rows = authority(root, name, parts)?;
         let Some(text) = &parts.seal else {
             return Err(Diagnostic::project(
                 "U006",
                 format!(
-                    "{file} · This file is missing, so nobody has approved what {name} may do. An operator reads the contracts and runs aivk contract seal {name}."
+                    "{file} · This file is missing, so nobody has approved what {name} may do and claims. An operator reads the contracts and runs aivk contract seal {name}."
                 ),
             ));
         };
@@ -695,14 +767,19 @@ pub fn judge(root: &Path) -> Result<Verdict, Diagnostic> {
                 format!("{file} · Only the Kit writes this file, and it was edited. Restore it, or an operator runs aivk contract seal {name} again."),
             )
         })?;
-        let differences = seal.differences(&file, &rows);
+        let recorded = format!("samples/{name}.toml");
+        let differences = seal.differences(
+            &file,
+            &basis.authority,
+            &basis.claims,
+            (&recorded, &basis.samples),
+        );
         if !differences.is_empty() {
             return Err(report(&differences));
         }
-        let recorded = format!("samples/{name}.toml");
-        let (lost, new) = seal.evidence(&seal::samples(root, name)?);
+        let (lost, new) = seal.evidence(&basis.samples);
         if !lost.is_empty() {
-            let why = "This recording was sealed, and it is gone or changed. Restore it. A shape is only as good as its samples.";
+            let why = "This sample was sealed, and it is gone or changed. Restore it.";
             let lost: Vec<_> = lost
                 .iter()
                 .map(|sample| (recorded.clone(), problem("U007", 0, sample, why)))
@@ -710,25 +787,53 @@ pub fn judge(root: &Path) -> Result<Verdict, Diagnostic> {
             return Err(report(&lost));
         }
         if !new.is_empty() {
-            verdict.unsealed.insert(recorded, new);
+            verdict.unsealed.insert(name.clone(), new);
         }
-        verdict.authority.insert(name.clone(), seal.digest);
+        if !basis.claims.is_empty() {
+            let claims = basis.claims.iter().map(Row::text).collect();
+            verdict.claims.insert(name.clone(), claims);
+        }
+        verdict.approved.insert(name.clone(), seal.digest);
     }
     Ok(verdict)
 }
 
-/// Every value that decides what a destination lets out: its contracts, and
-/// who may use it.
-fn authority(root: &Path, name: &str, parts: &Parts) -> Result<Vec<Row>, Diagnostic> {
-    let mut rows = lower(name, parts)?.authority;
-    let manifest: toml::Table = fs::read_to_string(root.join(MANIFEST))?
-        .parse()
-        .map_err(|_| Diagnostic::project("A001", format!("{MANIFEST} · Invalid TOML.")))?;
-    rows.extend(seal::users(name, &manifest));
-    Ok(rows)
+/// What a destination needs an approval for, and its samples.
+struct Basis {
+    authority: Vec<Row>,
+    claims: Vec<Row>,
+    samples: Vec<evidence::Sample>,
 }
 
-/// Write down the authority that the contracts of a destination state now, and
+impl Basis {
+    fn of(root: &Path, name: &str, parts: &Parts) -> Result<Self, Diagnostic> {
+        let mut lowered = lower(name, parts)?;
+        let samples = evidence::samples(root, name, &lowered.destination)?;
+        let claims = evidence::judge(name, &lowered, &samples)?;
+        let manifest: toml::Table = fs::read_to_string(root.join(MANIFEST))?
+            .parse()
+            .map_err(|_| Diagnostic::project("A001", format!("{MANIFEST} · Invalid TOML.")))?;
+        // The definitions that these values were written for.
+        let mut authority: Vec<_> = form::KINDS
+            .iter()
+            .map(|(kind, _)| Row {
+                name: format!("definition.{kind}"),
+                value: form::mark(kind),
+                file: place(name, FORM),
+                line: 1,
+            })
+            .collect();
+        authority.append(&mut lowered.authority);
+        authority.extend(seal::users(name, &manifest));
+        Ok(Self {
+            authority,
+            claims,
+            samples,
+        })
+    }
+}
+
+/// Write down what the contracts of a destination need an approval for, and
 /// show what that changes.
 fn seal(root: &Path, name: &str) -> Result<(), Diagnostic> {
     let contracts = load(root)?;
@@ -738,17 +843,17 @@ fn seal(root: &Path, name: &str) -> Result<(), Diagnostic> {
             "No contract of that name. Name one destination, as aivk contract seal gateway.",
         ));
     };
-    let rows = authority(root, name, parts)?;
-    let new = Seal::new(name, &rows, seal::samples(root, name)?);
+    let basis = Basis::of(root, name, parts)?;
+    let new = Seal::new(name, &basis.authority, &basis.claims, &basis.samples);
     let old = parts.seal.as_ref().and_then(|text| Seal::read(name, text));
     let file = place(name, SEAL);
     let changes = new.changes(&old.unwrap_or_default());
     fs::write(root.join(&file), new.text())?;
     let digest = &new.digest;
     if changes.is_empty() {
-        println!("Unchanged {file} · authority {digest}");
+        println!("Unchanged {file} · approved {digest}");
     } else {
-        print!("Sealed {file} · authority {digest}\n{changes}");
+        print!("Sealed {file} · approved {digest}\n{changes}");
     }
     Ok(())
 }
@@ -906,64 +1011,33 @@ mod tests {
     fn a_form_takes_only_the_fields_of_its_definition() {
         let form = "gateway.form";
         let call = "gateway.charge.form";
-        let why = refused(form, "host:", "hostname:", "U002", 4, "hostname");
+        let why = refused(form, "host:", "hostname:", "U002", 3, "hostname");
         assert!(why.contains("The field on this line is host"), "{why}");
-        let why = refused(
-            form,
-            "port:",
-            "retries: 0..5 = 3\nport:",
-            "U002",
-            5,
-            "retries",
-        );
+        let why = refused(form, "port:", "retries: 3\nport:", "U002", 4, "retries");
         assert!(why.contains("Remove this line"), "{why}");
-        let line = "max_bytes: 1..1048576 = 16384\n";
-        let why = refused(form, line, "", "U002", 7, "max_bytes");
-        assert!(
-            why.contains("Insert this line: max_bytes: 1..1048576 = VALUE"),
-            "{why}"
-        );
+        let why = refused(form, "max_bytes: 16384\n", "", "U002", 6, "max_bytes");
+        let line = "Insert this line: max_bytes: ? 1..1048576 (sealed)";
+        assert!(why.contains(line), "{why}");
+        refused(form, "error: ApiError\n", "", "U002", 12, "error");
+        let order = "port: 8443\ntimeout_ms: 3000\n";
+        let moved = "timeout_ms: 3000\nport: 8443\n";
+        refused(form, order, moved, "U002", 4, "timeout_ms");
+        refused(form, "body:", "port: 1\nbody:", "U002", 9, "port");
+        refused(form, "port: 8443", "port = 8443", "U002", 4, "port");
+        // A hole keeps its hint or not. It is a hole either way.
+        refused(form, "port: 8443", "port: ?", "U001", 4, "port");
         refused(
             form,
-            "error: Record | none = ApiError\n",
-            "",
-            "U002",
-            15,
-            "error",
-        );
-        let port = "port: 1..65535 = 8443\n";
-        let timeout = "timeout_ms: 1..60000 = 3000\n";
-        let (order, moved) = (format!("{port}{timeout}"), format!("{timeout}{port}"));
-        refused(form, &order, &moved, "U002", 5, "timeout_ms");
-        refused(
-            form,
-            "body:",
-            "port: 1..65535 = 1\nbody:",
-            "U002",
-            10,
+            "port: 8443",
+            "port: ? 1..65535 (sealed)",
+            "U001",
+            4,
             "port",
         );
-        // What a field accepts is the definition's text too.
-        refused(form, "1..60000", "1..90000", "U002", 6, "timeout_ms");
-        refused(form, "= 3000", "= ?", "U001", 6, "timeout_ms");
         // A call is a form under the same rule.
-        refused(call, "method:", "verb:", "U002", 4, "verb");
-        refused(
-            call,
-            "accept: 200..299, .. = 200\n",
-            "",
-            "U002",
-            10,
-            "accept",
-        );
-        refused(
-            call,
-            "reply: Record = Charge",
-            "reply: Record = ?",
-            "U001",
-            9,
-            "reply",
-        );
+        refused(call, "method:", "verb:", "U002", 3, "verb");
+        refused(call, "accept: 200 claimed\n", "", "U002", 7, "accept");
+        refused(call, "reply: Charge", "reply: ? Record", "U001", 6, "reply");
         // A form declares nothing, neither data nor a place for it.
         for declaration in [
             "record Charge\n",
@@ -972,46 +1046,62 @@ mod tests {
         ] {
             let word = declaration.split(' ').next().unwrap();
             let text = format!("{declaration}reply:");
-            let why = refused(call, "reply:", &text, "U002", 9, word);
+            let why = refused(call, "reply:", &text, "U002", 6, word);
             assert!(why.contains("never a declaration"), "{why}");
         }
-        refused(call, "reply:", "  reply:", "U002", 9, "reply");
+        refused(call, "reply:", "  reply:", "U002", 6, "reply");
+    }
+
+    /// Whoever grants or withholds authority says so. The Kit never does.
+    #[test]
+    fn a_new_form_leaves_every_grant_open() {
+        for (kind, fields) in form::KINDS {
+            let blank = form::blank(kind, None).unwrap();
+            for (line, field) in blank.lines().skip(2).zip(*fields) {
+                let open = line.starts_with(&format!("{}: ? ", field.name));
+                assert_eq!(open, field.start == "?", "{line}");
+                assert!(open || !field.sealed, "{line}");
+                assert_eq!(line.ends_with(" (sealed)"), field.sealed, "{line}");
+            }
+        }
     }
 
     #[test]
     fn a_refused_value_names_its_field_and_line_and_never_the_value() {
         let (form, charge, search) = ("gateway.form", "gateway.charge.form", "gateway.search.form");
         for (file, from, to, line, field) in [
-            (form, "= localhost", "= https://pay.example.test", 4, "host"),
-            (form, "= 8443", "= 0", 5, "port"),
-            (form, "= 3000", "= 60001", 6, "timeout_ms"),
-            (form, "= 3000", "= none", 6, "timeout_ms"),
-            (form, "= 16384", "= 16 384", 7, "max_bytes"),
+            (form, ": localhost", ": https://pay.example.test", 3, "host"),
+            (form, ": 8443", ": 0", 4, "port"),
+            (form, ": 8443", ": 8443 claimed", 4, "port"),
+            (form, ": 3000", ": 60001", 5, "timeout_ms"),
+            (form, ": 3000", ": none", 5, "timeout_ms"),
+            (form, ": 16384", ": 16 384", 6, "max_bytes"),
             (
                 form,
-                "= GATEWAY_KEY",
-                "= synthetic credential",
-                8,
+                ": GATEWAY_KEY",
+                ": synthetic credential",
+                7,
                 "secret_env",
             ),
-            (form, "= GATEWAY_KEY", "= AIV_DATABASE_URL", 8, "secret_env"),
-            (form, "= GATEWAY_KEY", "= PATH", 8, "secret_env"),
-            (form, "= true", "= yes", 9, "test_loopback"),
-            (form, "= form", "= multipart", 10, "body"),
-            (form, "\"2026-11-01\"", "2026-11-01", 11, "fixed"),
-            (form, "= gateway-version", "= authorization", 11, "fixed"),
-            (form, "= request-id", "= set-cookie", 14, "keep"),
+            (form, ": GATEWAY_KEY", ": AIV_DATABASE_URL", 7, "secret_env"),
+            (form, ": GATEWAY_KEY", ": PATH", 7, "secret_env"),
+            (form, ": true", ": yes", 8, "test_loopback"),
+            (form, ": form", ": multipart", 9, "body"),
+            (form, "\"2026-11-01\"", "2026-11-01", 10, "fixed"),
+            (form, ": gateway-version", ": authorization", 10, "fixed"),
+            (form, ": request-id", ": set-cookie", 11, "keep"),
             // A reference names a declared record, and an input is not a reply.
-            (form, "= ApiError", "= Status", 15, "error"),
-            (form, "= ApiError", "= SyntheticKey", 15, "error"),
-            (charge, "= Charge\n", "= ChargeInput\n", 9, "reply"),
-            (charge, "= ChargeInput", "= SearchInput", 8, "inputs"),
-            (charge, "= POST", "= CONNECT", 4, "method"),
-            (charge, "= /v1/charges", "= v1/charges", 5, "path"),
-            (charge, "= 400, 402", "= 400, 400", 11, "refuse"),
-            (charge, "= 400, 402", "= 302", 11, "refuse"),
-            (search, "={delivery}", "=all", 5, "path"),
-            (search, "={delivery}", "={delivery}&page={page}", 5, "path"),
+            (form, ": ApiError", ": Status", 12, "error"),
+            (form, ": ApiError", ": SyntheticKey", 12, "error"),
+            (charge, ": Charge\n", ": ChargeInput\n", 6, "reply"),
+            (charge, ": ChargeInput", ": SearchInput", 5, "inputs"),
+            (charge, ": POST", ": CONNECT", 3, "method"),
+            (charge, ": /v1/charges", ": v1/charges", 4, "path"),
+            (charge, ", 402 claimed", ", 400 claimed", 8, "refuse"),
+            (charge, ": 400 claimed", ": 302 claimed", 8, "refuse"),
+            (charge, ": 400 claimed", ": 400 proven", 8, "refuse"),
+            (search, "={delivery}", "=all", 4, "path"),
+            (search, "={delivery}", "={delivery}&page={page}", 4, "path"),
         ] {
             let why = refused(file, from, to, "U003", line, field);
             let pasted = ["synthetic", "https", "AIV_DATABASE_URL", "SyntheticKey"];
@@ -1022,19 +1112,21 @@ mod tests {
     #[test]
     fn a_shape_holds_data_and_nothing_else() {
         let file = "gateway.shape";
+        let id = "  id String\n";
+        let ticket = "header idempotency-key";
         for (from, to, line, field) in [
             // Values, settings, policy, defaults and code have no place here.
             ("set Status", "host: localhost\nset Status", 4, "host"),
             ("set Status", "form outbound\nset Status", 4, "form"),
             ("set Status", "entity Status", 4, "entity"),
             ("set Status", "// texts\nset Status", 4, "this line"),
-            ("  id String\n", "  id String PII\n", 9, "Charge.id"),
-            ("  id String\n", "  id String = \"x\"\n", 9, "Charge.id"),
-            ("  id String\n", "  id String(64)\n", 9, "Charge.id"),
-            ("  id String\n", "  id Float\n", 9, "Charge.id"),
-            ("  id String\n", "  id: String\n", 9, "Charge.id"),
-            ("  id String\n", "    id String\n", 9, "id"),
-            ("  id String\n", "  type String\n", 9, "Charge.type"),
+            (id, "  id String PII\n", 9, "Charge.id"),
+            (id, "  id String = \"x\"\n", 9, "Charge.id"),
+            (id, "  id String(64)\n", 9, "Charge.id"),
+            (id, "  id Float\n", 9, "Charge.id"),
+            (id, "  id: String\n", 9, "Charge.id"),
+            (id, "    id String\n", 9, "id"),
+            (id, "  type String\n", 9, "Charge.type"),
             (
                 "  succeeded\n",
                 "  Paid at \"succeeded\"\n",
@@ -1045,50 +1137,40 @@ mod tests {
             // References resolve and each declaration is one.
             ("status Status", "status Missing", 10, "Charge.status"),
             ("status Status", "status ChargeInput", 10, "Charge.status"),
-            ("record Page", "record Charge", 16, "Charge"),
-            ("charges List(Charge)", "charges List(Page)", 16, "Page"),
+            ("record Page", "record Charge", 15, "Charge"),
+            ("charges List(Charge)", "charges List(Page)", 15, "Page"),
             // Only an input travels in a header or the path, and in one place.
-            ("  id String\n", "  id String path\n", 9, "Charge.id"),
-            (
-                "header idempotency-key",
-                "header authorization",
-                24,
-                "ChargeInput.key",
-            ),
-            (
-                "header idempotency-key",
-                "header gateway-version",
-                24,
-                "ChargeInput.key",
-            ),
+            (id, "  id String path\n", 9, "Charge.id"),
+            (ticket, "header authorization", 23, "ChargeInput.key"),
+            (ticket, "header gateway-version", 23, "ChargeInput.key"),
             (
                 "at metadata.delivery",
                 "at metadata",
-                28,
+                27,
                 "ChargeInput.delivery",
             ),
             (
-                "  amount Int\n  currency String\n  order Order at metadata.order\n  delivery",
-                "  amount Int header x-amount\n  delivery",
-                25,
+                "  amount Int\n  currency String\n  order Order",
+                "  amount Int header x-amount\n  currency String\n  order Order",
+                24,
                 "ChargeInput.amount",
             ),
             (
                 "delivery Ticket path",
-                "delivery String",
-                31,
+                "delivery Ticket",
+                30,
                 "SearchInput.delivery",
             ),
             (
                 "delivery Ticket path",
                 "delivery Result(String, Nil) path",
-                31,
+                30,
                 "SearchInput.delivery",
             ),
             (
                 "delivery Ticket path",
                 "delivery Ticket path\n  page unread",
-                32,
+                31,
                 "SearchInput",
             ),
             // A newtype wraps plain data, stands alone and serves an input.
@@ -1106,51 +1188,60 @@ mod tests {
                 3,
                 "Spare",
             ),
-            ("  id String\n", "  id Order\n", 9, "Charge.id"),
+            (id, "  id Order\n", 9, "Charge.id"),
             (
                 "order Order at",
                 "order List(Order) at",
-                27,
+                26,
                 "ChargeInput.order",
             ),
             (
                 "newtype Ticket String",
                 "newtype Ticket Int",
-                24,
+                23,
                 "ChargeInput.key",
             ),
             // An unread key says something that no field already says.
+            (id, "  id String\n  object, metadata unread\n", 10, "Charge"),
+            (id, "  id String\n  object, object unread\n", 10, "Charge"),
+            // A claim is about what comes back, and it is made once.
+            (id, "  id String claimed\n", 9, "Charge.id"),
             (
-                "object, metadata.delivery unread",
-                "object, metadata unread",
-                14,
-                "Charge",
+                id,
+                "  id String\n  object unread claimed\n",
+                10,
+                "Charge.object",
             ),
             (
-                "object, metadata.delivery unread",
-                "object, object unread",
-                14,
-                "Charge",
+                "record ChargeInput",
+                "record ChargeInput claimed",
+                22,
+                "ChargeInput",
+            ),
+            (
+                "  amount Int\n  currency String\n  order Order",
+                "  amount Int claimed\n  currency String\n  order Order",
+                24,
+                "ChargeInput",
+            ),
+            (
+                "newtype Order String",
+                "newtype Order String claimed",
+                2,
+                "newtype",
             ),
         ] {
             refused(file, from, to, "U004", line, field);
         }
         refused(file, "  succeeded\n", "  ?\n", "U001", 5, "shape");
         // Two inputs of one plain type could change places unseen.
-        let why = refused(
-            file,
-            "order Order at",
-            "order String at",
-            "U008",
-            27,
-            "ChargeInput.order",
-        );
+        let to = "order String at metadata.order\n  delivery";
+        let from = "order Order at metadata.order\n  delivery";
+        let why = refused(file, from, to, "U008", 26, "ChargeInput.order");
         assert!(why.contains("Declare newtype Order String"), "{why}");
         // The shape marks an input path and the call's own path does not use it.
-        let found = lowered(file, "header idempotency-key", "path")
-            .err()
-            .unwrap();
-        let start = "contracts/gateway.charge.form · line 5 · path · ChargeInput.key";
+        let found = lowered(file, ticket, "path").err().unwrap();
+        let start = "contracts/gateway.charge.form · line 4 · path · ChargeInput.key";
         assert!(found.message.starts_with(start), "{}", found.message);
     }
 }

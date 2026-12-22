@@ -1,4 +1,8 @@
-authority 93f1083921769a77b2d9cf43e34cd6548e30596cc3f8ecc42fc23c88c7abd3fd
+approved 74b41d8a89a520ee79d0cc327dc12ef81e8a3f089208f6aafbbc5cce39ceddf9
+
+authority
+  definition.outbound 3f427c2c
+  definition.call b030b292
   host localhost
   port 8443
   timeout_ms 3000
@@ -11,22 +15,39 @@ authority 93f1083921769a77b2d9cf43e34cd6548e30596cc3f8ecc42fc23c88c7abd3fd
   charge.path /v1/charges
   search.method GET
   search.path /v1/charges?delivery={delivery}
-  ChargeInput.key String header idempotency-key
+  ChargeInput.key Ticket(String) header idempotency-key
   ChargeInput.amount Int
   ChargeInput.currency String
-  ChargeInput.order String at metadata.order
-  ChargeInput.delivery String at metadata.delivery
-  SearchInput.delivery String path
+  ChargeInput.order Order(String) at metadata.order
+  ChargeInput.delivery Ticket(String) at metadata.delivery
+  SearchInput.delivery Ticket(String) path
   dispatch.on stage=Pending
   dispatch.send gateway.charge key key request adapter.charge
   dispatch.lookup gateway.search key delivery request adapter.search
 
+claims
+  Status.succeeded
+  Status.failed
+  Charge.id String
+  Charge.status Status
+  Charge.amount Int
+  Charge.currency String
+  Charge.order String at metadata.order
+  Page.charges List(Charge) at data
+  ApiError.kind String at error.type
+  ApiError.code Result(String, Nil) at error.code
+  keep request-id
+  charge.accept 200
+  charge.refuse 400
+  charge.refuse 402
+  search.accept 200
+
 samples
-  charge.declined 0e1148d18d7e9c51f637a5ea855fee293b0da9507a44d8133aba2ea72d8c0480
-  charge.failed 59ec58cab741b1dde107a9e097590b1b7a6780730841c8d516a79edda992d83e
-  charge.invalid baf36fa90b69d90e99ec6f0f241681f5731cdb6c011d9b49323cf17e2c6db435
-  charge.processing 2923d6cabcc175ec518568d49bfd2dc5133730c4fe75bfdbb9f903e1a6c10036
-  charge.proxy e5f9eb15adcd8402e3f85de323bb135c45eb08d3470702233e94d01c9979521a
-  charge.succeeded a62d502bc4300373cf7cacfc28e44cac1a3da7bd911df648197d6bfb2cc1822f
-  search.none 5f3b14e12a298b3b4ff9d4f12c4f9e8bf0438237335a457a7d20a898df816737
-  search.one 14f7761d56a64c6c779efab54e0072e26fc3961b6eb753b871b0191080638e33
+  charge.declined written fabf602e12855366cdf90d3376265ec52b1a91a96b28314817df57f4138b5b11
+  charge.failed written 1b954f1b1ec243d22b0008ea4b2e68a7c1f02f864989ba82cfa6430bb76e9f4e
+  charge.invalid written 158fc3d63f8c039122f1b793b88257b938768f1fbca6fca22fc8aa5e1e7c566e
+  charge.processing written 2f1aa5534532c0ca8da628f930ede974084cd041542cacca622f9d34cec9e58e
+  charge.proxy written ed34c0af4f465bea2b1cccab52ca7f59e19da9776f3ec201d5febeb53404cd14
+  charge.succeeded written d2aafe3c62d6ea185899e30eea1921880a46e070e6625bc2400f16e1315b4e75
+  search.none written 5b1a09358388ae13bc7b5e69da8b31ae338702d5b73eae65bce012656a930a77
+  search.one written 8b7451a6ad6cf81baf24fd3658c16f5ae5c07aaf475c08cf6106769908c156e7

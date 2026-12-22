@@ -923,9 +923,10 @@ fn contract_files_deliver_what_their_seal_approves() {
     fs::write(root.join("aiv.toml"), manifest).unwrap();
     let form = root.join("contracts/gateway.form");
     let text = fs::read_to_string(&form).unwrap();
+    assert!(text.contains("port: 8443\n") && text.contains("timeout_ms: 3000\n"));
     let text = text
-        .replacen("= 8443", &format!("= {}", trial.port), 1)
-        .replacen("= 3000", "= 20000", 1);
+        .replacen("port: 8443", &format!("port: {}", trial.port), 1)
+        .replacen("timeout_ms: 3000", "timeout_ms: 20000", 1);
     fs::write(&form, &text).unwrap();
     trial.commit(&[("p1", "good-1"), ("p2", "lost-2"), ("p3", "declined-3")]);
 

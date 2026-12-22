@@ -1,17 +1,19 @@
 //! A seal is the Kit's record of what an operator approved for one
-//! destination: every value that decides what may leave the program, and the
-//! recordings that its shape was judged by. It is no contract. Nobody fills it
-//! in. The build compares it with the contracts and never repairs it.
+//! destination: every value that decides what may leave the program, every
+//! claim about the provider that no recording shows, and the samples. It is no
+//! contract. Nobody fills it in. The build compares it with the contracts and
+//! never repairs it.
 //!
-//! The digest names the approved authority. It has no key, so it stops a
-//! change that nobody sealed and not a person or agent who may write both the
-//! contract and the seal. A signature over this file, checked against a key
-//! that lives outside the project, would close that. `read` is its place.
-use super::{Problem, problem};
-use crate::{Diagnostic, MANIFEST, runtime::shape_id};
-use std::{collections::BTreeMap, fmt::Write, fs, path::Path};
+//! The digest covers the whole record. It has no key, so it stops a change that
+//! nobody sealed and not a person or agent who may write both the contract and
+//! the seal. A signature over this file, checked against a key that lives
+//! outside the project, would close that. `read` is its place.
+use super::{Problem, evidence::Sample, problem};
+use crate::{MANIFEST, runtime::shape_id};
+use std::{collections::BTreeMap, fmt::Write};
 
-/// One value that grants authority, and where the project states it.
+/// One value or claim that rests on an approval, and where the project states it.
+#[derive(Clone)]
 pub struct Row {
     pub name: String,
     pub value: String,
@@ -20,10 +22,18 @@ pub struct Row {
     pub line: usize,
 }
 
+impl Row {
+    pub fn text(&self) -> String {
+        format!("{} {}", self.name, self.value).trim_end().into()
+    }
+}
+
 #[derive(Default, PartialEq)]
 pub struct Seal {
     pub digest: String,
     rows: Vec<(String, String)>,
+    claims: Vec<String>,
+    /// `written DIGEST` or `recorded DIGEST` by name.
     samples: BTreeMap<String, String>,
 }
 
@@ -77,100 +87,118 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Vec<Row> {
     rows
 }
 
-/// A digest for each recording, by call and name. Comments and spacing in the
-/// file do not count.
-pub fn samples(root: &Path, destination: &str) -> Result<BTreeMap<String, String>, Diagnostic> {
-    let file = format!("samples/{destination}.toml");
-    let text = match fs::read_to_string(root.join(&file)) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
-        Err(e) => return Err(e.into()),
-    };
-    let calls: BTreeMap<String, BTreeMap<String, serde_json::Value>> = toml::from_str(&text)
-        .map_err(|_| Diagnostic::project("N104", format!("{file} · Invalid sample.")))?;
-    Ok(calls
-        .into_iter()
-        .flat_map(|(call, samples)| {
-            samples.into_iter().map(move |(name, sample)| {
-                (format!("{call}.{name}"), shape_id(&sample.to_string()))
-            })
-        })
-        .collect())
-}
+/// Authority rows start after the digest, a blank line and their heading.
+const FIRST: usize = 4;
 
 impl Seal {
-    pub fn new(destination: &str, rows: &[Row], samples: BTreeMap<String, String>) -> Self {
-        let rows: Vec<_> = rows
-            .iter()
-            .map(|row| (row.name.clone(), row.value.clone()))
-            .collect();
-        Self {
-            digest: digest(destination, &rows),
-            rows,
-            samples,
-        }
+    pub fn new(destination: &str, rows: &[Row], claims: &[Row], samples: &[Sample]) -> Self {
+        let mut seal = Self {
+            digest: String::new(),
+            rows: rows
+                .iter()
+                .map(|row| (row.name.clone(), row.value.clone()))
+                .collect(),
+            claims: claims.iter().map(Row::text).collect(),
+            samples: samples
+                .iter()
+                .map(|sample| (sample.name.clone(), listed(sample)))
+                .collect(),
+        };
+        seal.digest = seal.identity(destination);
+        seal
     }
 
-    pub fn text(&self) -> String {
-        let mut out = format!("authority {}\n", self.digest);
+    fn identity(&self, destination: &str) -> String {
+        shape_id(&format!("aiv/seal/v2 {destination}\n{}", self.body()))
+    }
+
+    fn body(&self) -> String {
+        let mut out = String::from("authority\n");
         for (name, value) in &self.rows {
             writeln!(out, "  {name} {value}").unwrap();
         }
+        out += "\nclaims\n";
+        for claim in &self.claims {
+            writeln!(out, "  {claim}").unwrap();
+        }
         out += "\nsamples\n";
-        for (name, digest) in &self.samples {
-            writeln!(out, "  {name} {digest}").unwrap();
+        for (name, sample) in &self.samples {
+            writeln!(out, "  {name} {sample}").unwrap();
         }
         out
     }
 
+    pub fn text(&self) -> String {
+        format!("approved {}\n\n{}", self.digest, self.body())
+    }
+
     /// Only the text that the Kit writes. None after an edit by hand.
     pub fn read(destination: &str, text: &str) -> Option<Self> {
-        let (rows, samples) = text.split_once("\n\nsamples\n")?;
-        let pairs = |text: &str| {
-            text.lines()
-                .map(|line| {
-                    let (name, value) = line.strip_prefix("  ")?.split_once(' ')?;
-                    Some((name.to_owned(), value.to_owned()))
-                })
-                .collect::<Option<Vec<_>>>()
+        let mut parts = text.split("\n\n").skip(1).map(|part| {
+            let lines = part.lines().skip(1).map(|line| line.strip_prefix("  "));
+            lines.collect::<Option<Vec<_>>>()
+        });
+        let mut part = || parts.next()?;
+        let pairs = |lines: Vec<&str>| {
+            let pair = |line: &str| {
+                let (name, value) = line.split_once(' ')?;
+                Some((name.to_owned(), value.to_owned()))
+            };
+            lines.into_iter().map(pair).collect::<Option<Vec<_>>>()
         };
-        let (_, rows) = rows.split_once('\n')?;
-        let rows = pairs(rows)?;
-        let seal = Self {
-            digest: digest(destination, &rows),
-            rows,
-            samples: pairs(samples)?.into_iter().collect(),
+        let mut seal = Self {
+            digest: String::new(),
+            rows: pairs(part()?)?,
+            claims: part()?.into_iter().map(str::to_owned).collect(),
+            samples: pairs(part()?)?.into_iter().collect(),
         };
+        seal.digest = seal.identity(destination);
         (seal.text() == text).then_some(seal)
     }
 
-    /// Every value that differs from the approved one, at its own place.
-    pub fn differences(&self, file: &str, rows: &[Row]) -> Vec<(String, Problem)> {
+    /// Every value that differs from the approved one and every claim that the
+    /// seal does not list, each at its own place.
+    pub fn differences(
+        &self,
+        file: &str,
+        rows: &[Row],
+        claims: &[Row],
+        samples: (&str, &[Sample]),
+    ) -> Vec<(String, Problem)> {
         let old: BTreeMap<_, _> = self.rows.iter().map(|(n, v)| (n, v)).collect();
         let mut found = Vec::new();
-        let mut differ = |row: &Row, why: String| {
+        let mut differ = |file: &str, line: usize, name: &str, why: String| {
             let why = format!("{why} Restore it, or an operator approves the change.");
-            found.push((row.file.clone(), problem("U006", row.line, &row.name, why)));
+            found.push((file.to_owned(), problem("U006", line, name, why)));
         };
         for row in rows {
-            match old.get(&row.name) {
-                Some(value) if **value == row.value => {}
-                Some(value) => differ(row, format!("Sealed as {value} and now {}.", row.value)),
-                None => differ(row, format!("Not in the seal and now {}.", row.value)),
-            }
+            let now = &row.value;
+            let why = match old.get(&row.name) {
+                Some(value) if *value == now => continue,
+                Some(value) => format!("Sealed as {value} and now {now}."),
+                None => format!("Not in the seal and now {now}."),
+            };
+            differ(&row.file, row.line, &row.name, why);
         }
         for (i, (name, value)) in self.rows.iter().enumerate() {
             if !rows.iter().any(|row| row.name == *name) {
-                let gone = Row {
-                    name: name.clone(),
-                    value: String::new(),
-                    file: file.into(),
-                    line: i + 2,
-                };
-                differ(
-                    &gone,
-                    format!("Sealed as {value} and gone from the project."),
-                );
+                let why = format!("Sealed as {value} and gone from the project.");
+                differ(file, i + FIRST, name, why);
+            }
+        }
+        // A claim that a recording proved or that nobody makes any more needs
+        // no approval. A new one does.
+        for claim in claims {
+            if !self.claims.contains(&claim.text()) {
+                let why = format!("A claim that the seal does not list: {}.", claim.text());
+                differ(&claim.file, claim.line, &claim.name, why);
+            }
+        }
+        for sample in samples.1 {
+            if !sample.recorded && !self.samples.contains_key(&sample.name) {
+                let why =
+                    "Somebody wrote this reply, so it is a claim, and the seal does not list it.";
+                differ(samples.0, 0, &sample.name, why.into());
             }
         }
         if found.is_empty()
@@ -186,32 +214,42 @@ impl Seal {
         found
     }
 
-    /// Sealed recordings that are gone or changed, and recordings that are
-    /// newer than the seal. More evidence needs no approval. Less does.
-    pub fn evidence(&self, now: &BTreeMap<String, String>) -> (Vec<String>, Vec<String>) {
+    /// Sealed samples that are gone or changed, and recordings that are newer
+    /// than the seal. More evidence needs no approval. Less does.
+    pub fn evidence(&self, now: &[Sample]) -> (Vec<String>, Vec<String>) {
+        let kept = |name: &str, sealed: &str| {
+            now.iter().any(|sample| {
+                sample.name == name
+                    && (listed(sample) == *sealed
+                        || sample.recorded && sealed.starts_with("written "))
+            })
+        };
         let lost = self
             .samples
             .iter()
-            .filter(|(name, digest)| now.get(*name) != Some(digest));
-        let new = now.keys().filter(|name| !self.samples.contains_key(*name));
+            .filter(|(name, sealed)| !kept(name, sealed));
+        let new = now
+            .iter()
+            .filter(|sample| !self.samples.contains_key(&sample.name));
         (
             lost.map(|(name, _)| name.clone()).collect(),
-            new.cloned().collect(),
+            new.map(|sample| sample.name.clone()).collect(),
         )
     }
 
     /// What a new seal changes, for the operator who writes it.
     pub fn changes(&self, old: &Self) -> String {
         let lines = |seal: &Self| -> Vec<String> {
-            let samples = seal
-                .samples
-                .iter()
-                .map(|(name, digest)| format!("sample {name} {}", &digest[..8]));
             let rows = seal
                 .rows
                 .iter()
                 .map(|(name, value)| format!("{name} {value}"));
-            rows.chain(samples).collect()
+            let claims = seal.claims.iter().map(|claim| format!("claimed {claim}"));
+            let samples = seal.samples.iter().map(|(name, sample)| {
+                let short = sample.len() - 56;
+                format!("sample {name} {}", &sample[..short])
+            });
+            rows.chain(claims).chain(samples).collect()
         };
         let (before, after) = (lines(old), lines(self));
         let mut out = String::new();
@@ -228,10 +266,11 @@ impl Seal {
     }
 }
 
-fn digest(destination: &str, rows: &[(String, String)]) -> String {
-    let mut text = format!("aiv/seal/v1 {destination}\n");
-    for (name, value) in rows {
-        writeln!(text, "{name} {value}").unwrap();
-    }
-    shape_id(&text)
+fn listed(sample: &Sample) -> String {
+    let origin = if sample.recorded {
+        "recorded"
+    } else {
+        "written"
+    };
+    format!("{origin} {}", sample.digest)
 }

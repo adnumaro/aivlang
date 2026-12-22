@@ -5,7 +5,7 @@ use super::{Res, label, problem, split};
 use crate::infra::identifier;
 
 /// The closed list of what a shape file may contain, as every refusal says it.
-const HOLDS: &str = "A shape file holds data only. Write set Name and under it one text of the provider on each line. Write newtype Name String, or Int or Bool, for an input that must not be mistaken for another. Write record Name and under it one field on each line: name Type, then at body.place, header request-header or path when the value is not in the body under its own name. Type is String, Int, Bool, List(T), Result(T, Nil) or a name declared here. List the keys that the program does not read as key, key unread.";
+const HOLDS: &str = "A shape file holds data only. Write set Name and under it one text of the provider on each line. Write newtype Name String, or Int or Bool, for an input that must not be mistaken for another. Write record Name and under it one field on each line: name Type, then at body.place, header request-header or path when the value is not in the body under its own name. Type is String, Int, Bool, List(T), Result(T, Nil) or a name declared here. List the keys that the program does not read as key, key unread. End a set, a record or one of its lines with claimed when no recording shows it.";
 
 /// Where a value travels. Only an input of a call uses a header or the path.
 #[derive(Debug, PartialEq)]
@@ -19,6 +19,7 @@ pub enum Place {
 pub struct Item {
     pub line: usize,
     pub name: String,
+    pub claimed: bool,
     /// The type as the manifest writes it, and the innermost name in it.
     kind: String,
     pub base: String,
@@ -31,6 +32,8 @@ pub struct Decl {
     pub set: bool,
     /// The plain type under a newtype. It has no lines of its own.
     pub wraps: Option<String>,
+    /// No recording reaches any of it.
+    pub claimed: bool,
     pub items: Vec<Item>,
     /// Keys that the provider sends and the program does not receive.
     pub unread: Vec<(usize, String)>,
@@ -49,6 +52,15 @@ impl Item {
         match &self.place {
             Place::Body(Some(place)) => format!("{}:{kind}@{place}", self.name),
             _ => format!("{}:{kind}", self.name),
+        }
+    }
+
+    /// What this line states about the provider's data, for a seal.
+    pub fn states(&self) -> String {
+        match self.kind.strip_suffix('?') {
+            _ if self.kind.is_empty() => String::new(),
+            Some(kind) => self.travels(&format!("Result({kind}, Nil)")),
+            None => self.travels(&self.kind),
         }
     }
 
@@ -118,7 +130,7 @@ fn nominal(name: &str) -> bool {
 }
 
 /// `name Type`, `name Type at a.b`, `name Type header h` or `name Type path`.
-fn item(line: usize, text: &str) -> Option<Item> {
+fn item(line: usize, text: &str, claimed: bool) -> Option<Item> {
     let words = split(text, ' ')?;
     let (name, ty, place) = match words[..] {
         [name, ty] => (name, ty, Place::Body(None)),
@@ -133,6 +145,7 @@ fn item(line: usize, text: &str) -> Option<Item> {
     identifier(name).then(|| Item {
         line,
         name: name.into(),
+        claimed,
         kind,
         base,
         place,
@@ -161,7 +174,9 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
             return Err(refuse(label(text.trim())));
         }
         if raw == text {
-            let words: Vec<_> = text.split(' ').collect();
+            let mut words: Vec<_> = text.split(' ').collect();
+            let claimed = words.len() == 3 && words[2] == "claimed" && words[0] != "newtype";
+            words.truncate(if claimed { 2 } else { words.len() });
             let (set, name, wraps) = match words[..] {
                 ["set", name] if nominal(name) => (true, name, None),
                 ["record", name] if nominal(name) => (false, name, None),
@@ -183,6 +198,7 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
                 name: name.into(),
                 set,
                 wraps,
+                claimed,
                 items: Vec::new(),
                 unread: Vec::new(),
             });
@@ -193,6 +209,18 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
             .filter(|decl| decl.wraps.is_none())
             .ok_or_else(|| refuse(label(text)))?;
         let refuse = || refuse(&format!("{}.{}", decl.name, label(text)));
+        let (text, claimed) = match text.strip_suffix(" claimed") {
+            Some(text) => (text, true),
+            None => (text, false),
+        };
+        if claimed && (decl.claimed || text.ends_with(" unread")) {
+            return Err(problem(
+                "U004",
+                line,
+                &format!("{}.{}", decl.name, label(text)),
+                "Claim a whole set or record on its first line, or single lines of one that a recording reaches. Only a recording shows an unread key.",
+            ));
+        }
         if decl.set {
             // The provider's own text. The program sees it in PascalCase.
             if text.contains([' ', ':', '@']) {
@@ -201,6 +229,7 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
             decl.items.push(Item {
                 line,
                 name: text.into(),
+                claimed,
                 kind: String::new(),
                 base: String::new(),
                 place: Place::Body(None),
@@ -215,7 +244,8 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
                 decl.unread.push((line, key.into()));
             }
         } else {
-            decl.items.push(item(line, text).ok_or_else(refuse)?);
+            decl.items
+                .push(item(line, text, claimed).ok_or_else(refuse)?);
         }
     }
     for decl in &decls {

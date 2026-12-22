@@ -804,7 +804,7 @@ fn execute(
     } else {
         0
     };
-    // The same recordings judge a provider's shape, and a seal its authority.
+    // Recordings judge what a contract says about a provider. A seal has the rest.
     let verdict = if matches!(
         cmd,
         Check { .. } | Build { .. } | Bundle { .. } | Run { .. }
@@ -814,16 +814,16 @@ fn execute(
         Default::default()
     };
     if !matches!(cmd, Check { json: true, .. }) {
-        for (file, names) in &verdict.unproven {
+        for (name, claims) in &verdict.claims {
             eprintln!(
-                "Unproven · {file} · {} · No recorded sample shows this data.",
-                names.join(", ")
+                "Claimed · {name} · {} statements about the provider rest on an approval. No recording shows them. See contracts/{name}.seal.",
+                claims.len()
             );
         }
-        for (file, names) in &verdict.unsealed {
+        for (name, samples) in &verdict.unsealed {
             eprintln!(
-                "Unsealed · {file} · {} · Recorded after the seal, so nothing protects it yet.",
-                names.join(", ")
+                "Unsealed · {name} · {} · Recorded after the seal, so nothing protects it yet.",
+                samples.join(", ")
             );
         }
     }
@@ -922,9 +922,9 @@ fn execute(
             if recorded > 0 {
                 info["samples"] = json!(recorded);
             }
-            if !verdict.authority.is_empty() {
-                info["authority"] = json!(verdict.authority);
-                info["unproven"] = json!(verdict.unproven);
+            if !verdict.approved.is_empty() {
+                info["approved"] = json!(verdict.approved);
+                info["claims"] = json!(verdict.claims);
                 info["unsealed"] = json!(verdict.unsealed);
             }
             println!("{info}")

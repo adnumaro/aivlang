@@ -1,11 +1,8 @@
-form call 5fbcc972
+form call
 
-sealed
-method: GET | POST | PUT | PATCH | DELETE = GET
-path: /segment/{input}?name={input} = /v1/charges?delivery={delivery}
-
-open
-inputs: Record | none = SearchInput
-reply: Record = Page
-accept: 200..299, .. = 200
-refuse: 400..599, .. | none = none
+method: GET
+path: /v1/charges?delivery={delivery}
+inputs: SearchInput
+reply: Page
+accept: 200 claimed
+refuse: none

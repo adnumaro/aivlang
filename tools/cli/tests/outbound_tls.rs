@@ -78,51 +78,42 @@ impl Drop for Provider {
 const CONTRACTS: [(&str, &str); 4] = [
     (
         ".form",
-        r#"form outbound b6513cd9
+        r#"form outbound
 
-sealed
-host: lowercase.dns.name = $host
-port: 1..65535 = $port
-timeout_ms: 1..60000 = $timeout
-max_bytes: 1..1048576 = 4096
-secret_env: TOKEN_ENV_NAME | none = PAYMENTS_TOKEN
-test_loopback: true | false = $loopback
-body: json | form = json
-fixed: request-header "text", .. | none = none
-
-open
-keep: response-header, .. | none = request-id, x-echo
-error: Record | none = Problem
+host: $host
+port: $port
+timeout_ms: $timeout
+max_bytes: 4096
+secret_env: PAYMENTS_TOKEN
+test_loopback: $loopback
+body: json
+fixed: none
+keep: request-id claimed, x-echo claimed
+error: Problem
 "#,
     ),
     (
         ".probe.form",
-        r#"form call 5fbcc972
+        r#"form call
 
-sealed
-method: GET | POST | PUT | PATCH | DELETE = GET
-path: /segment/{input}?name={input} = /v1/{target}
-
-open
-inputs: Record | none = ProbeInput
-reply: Record = Charge
-accept: 200..299, .. = 200
-refuse: 400..599, .. | none = 402
+method: GET
+path: /v1/{target}
+inputs: ProbeInput
+reply: Charge
+accept: 200 claimed
+refuse: 402 claimed
 "#,
     ),
     (
         ".send.form",
-        r#"form call 5fbcc972
+        r#"form call
 
-sealed
-method: GET | POST | PUT | PATCH | DELETE = POST
-path: /segment/{input}?name={input} = /v1/{target}
-
-open
-inputs: Record | none = SendInput
-reply: Record = Short
-accept: 200..299, .. = 200
-refuse: 400..599, .. | none = none
+method: POST
+path: /v1/{target}
+inputs: SendInput
+reply: Short
+accept: 200 claimed
+refuse: none
 "#,
     ),
     (
@@ -130,20 +121,20 @@ refuse: 400..599, .. | none = none
         r#"newtype Key String
 newtype Order String
 
-set Status
+set Status claimed
   paid
 
-record Line
+record Line claimed
   n Int
 
-record Short
+record Short claimed
   id String
   amount Int
 
-record Problem
+record Problem claimed
   code String at error.code
 
-record Charge
+record Charge claimed
   id String
   status Status
   amount Int

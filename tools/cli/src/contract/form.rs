@@ -6,28 +6,24 @@ use super::{Problem, Res, label, problem, split};
 use crate::runtime::shape_id;
 use std::collections::BTreeMap;
 
-/// One field of a definition. `accepts` is printed in every file and compared
-/// verbatim, so the file itself says what to write. `start` is what the Kit
-/// writes: a hole when a value is required, else the default or `none`.
+/// One field of a definition. A hole shows `accepts`, so a new file says what to
+/// write. A filled line holds the value alone, and a refusal says the rest.
 pub struct Field {
     pub name: &'static str,
     pub accepts: &'static str,
     pub start: &'static str,
     rule: &'static str,
-    /// It grants authority, so a change of its value needs a new seal.
+    /// It grants authority, so its value rests on an approval.
     pub sealed: bool,
 }
 
-const fn field(
-    name: &'static str,
-    accepts: &'static str,
-    start: &'static str,
-    rule: &'static str,
-) -> Field {
+/// A field that grants or withholds authority. It always starts as a hole:
+/// also `none` and a usual port are somebody's decision and never the Kit's.
+const fn sealed(name: &'static str, accepts: &'static str, rule: &'static str) -> Field {
     Field {
         name,
         accepts,
-        start,
+        start: "?",
         rule,
         sealed: true,
     }
@@ -40,57 +36,58 @@ const fn open(
     start: &'static str,
     rule: &'static str,
 ) -> Field {
-    let mut field = field(name, accepts, start, rule);
-    field.sealed = false;
-    field
+    Field {
+        name,
+        accepts,
+        start,
+        rule,
+        sealed: false,
+    }
 }
 
-/// Every kind of form that the Kit defines, as its header names it. The sealed
-/// fields of a definition come first.
+/// Every kind of form that the Kit defines, as its header names it.
 pub const KINDS: &[(&str, &[Field])] = &[("outbound", OUTBOUND), ("call", CALL)];
 
 pub const OUTBOUND: &[Field] = &[
-    field(
+    sealed(
         "host",
         "lowercase.dns.name",
-        "?",
         "Write the name alone, without a scheme, port, path, credential, wildcard or numeric address.",
     ),
-    field("port", "1..65535", "443", ""),
-    field(
+    sealed("port", "1..65535", "HTTPS uses 443."),
+    sealed(
         "timeout_ms",
         "1..60000",
-        "?",
         "It is the whole budget for resolution, handshake, request and reply.",
     ),
-    field(
+    sealed(
         "max_bytes",
         "1..1048576",
-        "?",
         "It is the largest reply that the host reads.",
     ),
-    field(
+    sealed(
         "secret_env",
         "TOKEN_ENV_NAME | none",
-        "none",
         "Name the environment variable that holds a bearer credential, in uppercase and outside AIV_ and ERL_. Never write the credential.",
     ),
-    field(
+    sealed(
         "test_loopback",
         "true | false",
-        "false",
         "true reaches a local test double, and only a loopback address.",
     ),
-    field("body", "json | form", "json", ""),
-    field(
+    sealed(
+        "body",
+        "json | form",
+        "It is the encoding of request bodies.",
+    ),
+    sealed(
         "fixed",
         "request-header \"text\", .. | none",
-        "none",
         "Use lowercase header names. The host owns framing, cookies and authorization.",
     ),
     open(
         "keep",
-        "response-header, .. | none",
+        "response-header [claimed], .. | none",
         "none",
         "Name up to 8 lowercase headers, each once. set-cookie is never kept.",
     ),
@@ -103,11 +100,10 @@ pub const OUTBOUND: &[Field] = &[
 ];
 
 pub const CALL: &[Field] = &[
-    field("method", "GET | POST | PUT | PATCH | DELETE", "?", ""),
-    field(
+    sealed("method", "GET | POST | PUT | PATCH | DELETE", ""),
+    sealed(
         "path",
         "/segment/{input}?name={input}",
-        "?",
         "Write an absolute path. {input} fills a whole segment or query value with an input that the shape marks path.",
     ),
     open(
@@ -122,28 +118,30 @@ pub const CALL: &[Field] = &[
         "?",
         "Name a record of the destination's shape file.",
     ),
-    open("accept", "200..299, ..", "200", "List each status once."),
+    open(
+        "accept",
+        "200..299 [claimed], ..",
+        "?",
+        "List each status that means the call was answered, once.",
+    ),
     open(
         "refuse",
-        "400..599, .. | none",
+        "400..599 [claimed], .. | none",
         "none",
-        "List each status once. A refusal carries the record that the outbound form names in error.",
+        "List each status that means nothing happened, once. A refusal carries the record that the outbound form names in error.",
     ),
 ];
 
-const SEALED: &str = "sealed";
-const OPEN: &str = "open";
-
-fn heading(field: &Field) -> &'static str {
-    if field.sealed { SEALED } else { OPEN }
-}
-
-/// A short digest of a definition. It ties a file to the definition that the
-/// Kit wrote it from, also when a change shows in no printed text.
-fn mark(kind: &str, fields: &[Field]) -> String {
-    let mut text = format!("aiv/form/v1 {kind}\n");
-    for f in fields {
-        text += &format!("{} {}: {} = {}\n", heading(f), f.name, f.accepts, f.start);
+/// A short digest of a definition. The seal lists it, so a changed definition
+/// asks for a new approval of the values that were written for the old one.
+pub fn mark(kind: &str) -> String {
+    let (_, fields) = KINDS
+        .iter()
+        .find(|(name, _)| *name == kind)
+        .expect("a kind");
+    let mut text = format!("aiv/form/v2 {kind}\n");
+    for f in *fields {
+        text += &format!("{} {} {}\n", f.sealed, f.name, f.accepts);
     }
     shape_id(&text)[..8].into()
 }
@@ -151,14 +149,12 @@ fn mark(kind: &str, fields: &[Field]) -> String {
 struct Row<'a> {
     line: usize,
     text: &'a str,
-    heading: &'a str,
 }
 
 /// The lines after the header. A form has one level and no comment: every line
-/// is a heading, or the definition's text and one value.
+/// is a name of the definition and one value.
 fn rows(source: &str) -> Res<Vec<Row<'_>>> {
     let mut rows = Vec::new();
-    let mut heading = "";
     for (i, text) in source.lines().enumerate().skip(1) {
         if text.is_empty() {
             continue;
@@ -171,28 +167,15 @@ fn rows(source: &str) -> Res<Vec<Row<'_>>> {
                 "A form has one field on each line. Use printable ASCII without indentation or a trailing space.",
             ));
         }
-        match (heading, text) {
-            ("", SEALED) | (SEALED, OPEN) => heading = text,
-            (_, SEALED | OPEN) => {
-                return Err(problem(
-                    "U002",
-                    i + 1,
-                    text,
-                    "A form has the heading sealed once, then open once. They belong to the definition.",
-                ));
-            }
-            _ => rows.push(Row {
-                line: i + 1,
-                text,
-                heading,
-            }),
-        }
+        rows.push(Row { line: i + 1, text });
     }
     Ok(rows)
 }
 
+/// The line that the Kit writes for a field that nobody has filled.
 fn written(field: &Field) -> String {
-    format!("{}: {} = VALUE", field.name, field.accepts)
+    let seal = if field.sealed { " (sealed)" } else { "" };
+    format!("{}: ? {}{seal}", field.name, field.accepts)
 }
 
 /// Require exactly the fields of the definition, in its order.
@@ -266,30 +249,6 @@ pub struct Slot<'a> {
 pub fn read<'a>(source: &'a str, kind: &str, fields: &'static [Field]) -> Res<Vec<Slot<'a>>> {
     let rows = rows(source)?;
     align(&rows, fields, kind, source.lines().count() + 1)?;
-    for (row, field) in rows.iter().zip(fields) {
-        if row.heading != heading(field) {
-            return Err(problem(
-                "U002",
-                row.line,
-                field.name,
-                format!(
-                    "This field belongs under the heading {}. The definition says which values the seal covers.",
-                    heading(field)
-                ),
-            ));
-        }
-    }
-    let header = format!("form {kind} {}", mark(kind, fields));
-    if source.lines().next() != Some(&header) {
-        return Err(problem(
-            "U002",
-            1,
-            "form",
-            format!(
-                "This file does not carry the mark of this Kit's definition. The definition may have changed since. Compare the file with a new one from aivk contract {kind} NAME, then write: {header}"
-            ),
-        ));
-    }
     rows.iter()
         .zip(fields)
         .map(|(row, field)| Slot::new(row, field))
@@ -301,7 +260,6 @@ impl<'a> Slot<'a> {
         let Field {
             name,
             accepts,
-            start,
             rule,
             ..
         } = field;
@@ -309,34 +267,29 @@ impl<'a> Slot<'a> {
             .text
             .strip_prefix(name)
             .and_then(|t| t.strip_prefix(": "))
-            .and_then(|t| t.strip_prefix(accepts))
-            .and_then(|t| t.strip_prefix(" = "))
             .ok_or_else(|| {
-                problem(
-                    "U002",
-                    row.line,
-                    name,
-                    format!(
-                        "The text before the value belongs to the definition. Write this line as: {}",
-                        written(field)
-                    ),
-                )
+                let why = format!("Write this line as {name}: VALUE. {name} takes {accepts}.");
+                problem("U002", row.line, name, why)
             })?;
+        if value.split(' ').next() == Some("?") {
+            return Err(problem(
+                "U001",
+                row.line,
+                name,
+                format!(
+                    "{name} is still a hole. Replace ? and what follows it with {accepts}. {rule}"
+                ),
+            ));
+        }
         let slot = Self {
             line: row.line,
             field,
             value,
         };
-        match value {
-            "?" => Err(problem(
-                "U001",
-                row.line,
-                name,
-                format!("{name} is still a hole. Replace ? with {accepts}. {rule}"),
-            )),
-            "none" if *start != "none" => Err(slot.refuse()),
-            _ => Ok(slot),
+        if value == "none" && !accepts.ends_with(" | none") {
+            return Err(slot.refuse());
         }
+        Ok(slot)
     }
 
     pub fn wrong(&self, why: impl Into<String>) -> Problem {
@@ -385,14 +338,25 @@ impl<'a> Slot<'a> {
             .ok_or_else(|| self.refuse())
     }
 
+    /// Statements about the provider, each with its marker for a claim.
+    pub fn stated(&self) -> Res<Vec<(&'a str, bool)>> {
+        let split = |item: &'a str| match item.strip_suffix(" claimed") {
+            Some(text) => (text, true),
+            None => (item, false),
+        };
+        let items = self.items()?.into_iter().map(split).collect::<Vec<_>>();
+        let words = items.iter().all(|(text, _)| !text.contains(' '));
+        words.then_some(items).ok_or_else(|| self.refuse())
+    }
+
     /// Whole numbers inside the range that the definition prints.
     pub fn numbers<T: TryFrom<u32>>(&self) -> Res<Vec<T>> {
         let range = self.field.accepts.split([',', ' ']).next().unwrap_or("");
         let (low, high) = range.split_once("..").expect("a printed range");
         let (low, high): (u32, u32) = (low.parse().unwrap(), high.parse().unwrap());
-        self.items()?
+        self.stated()?
             .into_iter()
-            .map(|item| {
+            .map(|(item, _)| {
                 let digits = !item.starts_with('0') && item.bytes().all(|b| b.is_ascii_digit());
                 item.parse()
                     .ok()
@@ -404,6 +368,9 @@ impl<'a> Slot<'a> {
     }
 
     pub fn number<T: TryFrom<u32>>(&self) -> Res<T> {
+        if self.value.contains(' ') {
+            return Err(self.refuse());
+        }
         let mut found = self.numbers()?;
         match found.pop() {
             Some(n) if found.is_empty() => Ok(n),
@@ -431,17 +398,14 @@ impl<'a> Slot<'a> {
 /// The form that the Kit writes. `inputs` is the only value it can fill in.
 pub fn blank(kind: &str, inputs: Option<&str>) -> Option<String> {
     let (_, fields) = KINDS.iter().find(|(name, _)| *name == kind)?;
-    let mut out = format!("form {kind} {}\n", mark(kind, fields));
-    let mut under = "";
+    let mut out = format!("form {kind}\n\n");
     for field in *fields {
-        if under != heading(field) {
-            under = heading(field);
-            out += &format!("\n{under}\n");
-        }
-        let value = inputs
-            .filter(|_| field.name == "inputs")
-            .unwrap_or(field.start);
-        out += &format!("{}: {} = {value}\n", field.name, field.accepts);
+        out += &match inputs.filter(|_| field.name == "inputs") {
+            Some(inputs) => format!("inputs: {inputs}"),
+            None if field.start == "?" => written(field),
+            None => format!("{}: {}", field.name, field.start),
+        };
+        out.push('\n');
     }
     Some(out)
 }

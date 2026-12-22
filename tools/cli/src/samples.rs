@@ -22,6 +22,9 @@ struct Sample {
     #[serde(default)]
     body: String,
     request: Option<Request>,
+    /// Where the reply came from. `contract` reads it for contract files.
+    #[serde(default, rename = "origin")]
+    _origin: Option<String>,
 }
 
 /// What the provider's documentation shows for the given inputs.

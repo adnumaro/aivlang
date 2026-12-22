@@ -1,22 +1,21 @@
 newtype Ticket String
 newtype Order String
 
-set Status
+set Status claimed
   succeeded
   failed
 
-record Charge
+record Charge claimed
   id String
   status Status
   amount Int
   currency String
   order String at metadata.order
-  object, metadata.delivery unread
 
-record Page
+record Page claimed
   charges List(Charge) at data
 
-record ApiError
+record ApiError claimed
   kind String at error.type
   code Result(String, Nil) at error.code
 

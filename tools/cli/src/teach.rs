@@ -679,28 +679,31 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "contracts/ holds DESTINATION.form, DESTINATION.CALL.form, DESTINATION.shape and the Kit's DESTINATION.seal, and nothing else. Create a form with aivk contract outbound NAME or aivk contract call NAME.CALL. Declare each destination once, there or in aiv.toml."
         }
         "U001" => {
-            "Replace ? on the named line. A form takes a value that the text before = accepts. A shape takes the provider's records and sets. Only an operator approves a destination, credential name or call. Ask for a value you do not know. Never guess one."
+            "Replace ? and its hint on the named line with a value. A shape takes the provider's records and sets. Only an operator approves a field marked sealed, also when it is none. Ask for a value you do not know. Never guess one."
         }
         "U002" => {
-            "The Kit owns the names, their order and the text before =. Restore the named line as the message shows and change only values. An optional field stays, with the value none. A form never declares a type."
+            "The Kit owns the names and their order. Restore the named line as name: VALUE and change only values. An optional field stays, with the value none. A form never declares a type."
         }
         "U003" => {
-            "Write a value that the text before = accepts. A reference names a record of the destination's shape file. Do not widen a destination, path or status to satisfy a call. An operator approves it."
+            "Write a value that the message lists. A reference names a record of the destination's shape file. Do not widen a destination, path or status to satisfy a call. An operator approves it."
         }
         "U004" => {
-            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, newtype Name String for an input, and key unread. Move any setting to a form."
+            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, newtype Name String for an input, key unread, and claimed. Move any setting to a form."
         }
         "U005" => {
-            "A sample is what the provider sent, so keep it. Make the shape equal to the samples: read a sent key as a field or list it as key unread, and remove what no sample shows. Never invent a sample to keep a line."
+            "A recording shows a statement about the provider, or it says claimed and the seal lists it. Never both. Add or remove claimed as the message says. Read a key that the provider sends, or list it as key unread."
         }
         "U006" => {
-            "The seal records what an operator approved: where the program connects, with which credential, its calls, what it sends and who may send. Restore each named value. If the change is intended, stop and ask. Only an operator runs aivk contract seal."
+            "The seal records what an operator approved: where the program connects and what it sends, and each claim about the provider that no recording shows. Restore each named value or drop the claim. If you need the change, stop and ask. Only an operator runs aivk contract seal."
         }
         "U007" => {
-            "Restore the sealed recording as it was. New recordings need no approval, so add one beside it. Only an operator removes evidence, with aivk contract seal."
+            "Restore the sealed sample as it was. A new recording needs no approval, so it can stand beside it. Only an operator removes one, with aivk contract seal."
         }
         "U008" => {
             "Aiv passes inputs by position. Give each named input its own type: newtype Order String in the shape, order Order in the record, module.Order(text) in the program. Share one newtype only between inputs that hold the same kind of value."
+        }
+        "U009" => {
+            "Write origin = \"written\" on a reply that you or a document supplied. It proves nothing and the seal lists it as a claim. Only the Kit writes a recorded origin. Never copy or compute one."
         }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."
