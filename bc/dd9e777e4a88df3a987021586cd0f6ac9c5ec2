@@ -1,0 +1,61 @@
+examples/gateway/src/domain.aivl
+  s_9fe5af6fc45430::t_0554a7cc3282ec 1-2
+examples/gateway/samples/gateway.toml
+  s_9fe5af6fc45430::t_0554a7cc3282ec 1-56
+examples/gateway/src/payment.aivl
+  s_9fe5af6fc45430::t_0554a7cc3282ec 1-15
+examples/gateway/src/adapter.aivl
+  s_9fe5af6fc45430::t_0554a7cc3282ec 1-30
+compiler/transition/src/outbound.rs
+  s_9fe5af6fc45430::t_ee52b581920533 390-395,397-398,400,402-412,422-440,449-450,452,454-456,458-459,464-465,467,476-481,484-489,492-509
+tools/cli/src/teach.rs
+  s_9fe5af6fc45430::t_15800de1dadb9f 678-689
+examples/gateway/aiv.toml
+  s_9fe5af6fc45430::t_0554a7cc3282ec 1-27
+tools/cli/src/main.rs
+  s_9fe5af6fc45430::t_ca7df874474422 13,367-378,743-748,883
+tools/cli/src/project.rs
+  s_9fe5af6fc45430::t_ca7df874474422 219-222
+tools/cli/tests/contracts.rs
+  s_9fe5af6fc45430::t_0ad35bdaed9e74 1-52,54-57,64-65,67-70,73-74,80-114,116-128,131-171,173-178,180-196,198-208,210-218,220-223,225-227,229-238
+  s_9fe5af6fc45430::t_63f99e9cc4007a 53,58-61,63,66,71-72,75-79
+  s_9fe5af6fc45430::t_624c9578ecb0dd 62,115,219,224,228
+  s_9fe5af6fc45430::t_8e2f9a2d7b1dc5 129-130
+  s_9fe5af6fc45430::t_835dca1c634f6e 172,179,197,209
+tools/cli/tests/outbound_tls.rs
+  s_9fe5af6fc45430::t_0a739692449aed 77-110,112-113,154-156,158-169,203-212,215
+examples/gateway/contracts/gateway.contract
+  s_9fe5af6fc45430::t_0554a7cc3282ec 1-30
+tools/cli/src/outbound.rs
+  s_9fe5af6fc45430::t_8ac7ebcafe6a9c 83,97-107
+  s_9fe5af6fc45430::t_b08339fa64160b 108-109
+tools/cli/src/contract.rs
+  s_9fe5af6fc45430::t_6dc2de329640bc 915,950
+  s_9fe5af6fc45430::t_cdc076e0047db6 1031-1032
+  s_9fe5af6fc45430::t_35d2ec8b9470e8 786,789-793
+  s_9fe5af6fc45430::t_086a9fe844c23c 640-644
+  s_9fe5af6fc45430::t_547089d359bc80 64,590-597,984-985
+  s_9fe5af6fc45430::t_bc84890957c45b 13,155-161,164,181
+  s_9fe5af6fc45430::t_ca7df874474422 636
+  s_9fe5af6fc45430::t_3617562d3a6403 175
+  s_9fe5af6fc45430::t_13e22d9495dd10 1-12,14-63,65-154,162-163,165-174,176-180,182-589,598-635,637-639,645-696,700-785,787-788,794-848,856-914,916-949,951-959,961-965,973-983,986-996,998-1002,1004-1008,1010-1018,1020-1026,1028-1030,1033-1035
+  s_9fe5af6fc45430::t_8e2f9a2d7b1dc5 849-855
+  s_9fe5af6fc45430::t_37e75e0b65784e 699,966-970,972
+  s_9fe5af6fc45430::t_58d95e39e69528 697-698,960,971,997,1003,1009,1019,1027
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bcdd9e777e4a88df3a987021586cd0f6ac9c5ec2",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
