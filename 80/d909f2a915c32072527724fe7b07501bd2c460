@@ -1,0 +1,37 @@
+tools/cli/src/contract.rs
+  s_9fe5af6fc45430::t_41a09004b0cb71 219-223,238-266,270-279
+tools/cli/src/contract/form.rs
+  s_9fe5af6fc45430::t_a8fce6c52bdcc0 22-24,37-42,55-56,74-75,88-96,102-103,105,111-114,120-123,129-132,138-141,147-150,157-160,168-171,176-180,185-188,195-198,205-208,215-218,226-229
+  s_9fe5af6fc45430::t_41a09004b0cb71 104
+tools/cli/src/contract/sheet.rs
+  s_9fe5af6fc45430::t_41a09004b0cb71 2-7,9-13,16,20-23,25-27,29-30,35-78,82-86,98-101,105-112,116-125,127-132,135-136,140-144,148-159,161,163,167,177-180,186-192,200-203
+  s_9fe5af6fc45430::t_d36402bd5dd92f 194-199
+tools/cli/src/contract/file.rs
+  s_9fe5af6fc45430::t_a8fce6c52bdcc0 1-7,11-12,14-16,20-22,25-31,34-35,38-50,52-53,57-77,79-87,89,92-93,97-98,102,106-107,111,118-132,135,138-139,141-143,145-146,148,152-153,155-163
+.gitattributes
+  s_9fe5af6fc45430::t_41a09004b0cb71 1-2
+tools/cli/tests/contracts.rs
+  s_9fe5af6fc45430::t_d36402bd5dd92f 1350-1351,1353,1371-1378,1397,1404,1433,1445-1446,1449,1458,1462,1464-1468,2862
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_1436cc1d69fbe1 1
+tools/cli/src/contract/fill.rs
+  s_9fe5af6fc45430::t_41a09004b0cb71 12,245-260,263-265
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_963944d1195e89 21-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "80d909f2a915c32072527724fe7b07501bd2c460",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
