@@ -808,7 +808,7 @@ mod tests {
         let name = "app".to_owned();
         let parsed = BTreeMap::from([(name.clone(), backend::parse(&name, source)?)]);
         let sources = BTreeMap::from([(name.clone(), source.to_owned())]);
-        let modules = backend::infer(
+        let (modules, _) = backend::infer(
             std::slice::from_ref(&name),
             parsed,
             &sources,

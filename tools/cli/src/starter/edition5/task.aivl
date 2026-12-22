@@ -1,4 +1,4 @@
-main key next::Task prior =
+main key next Task prior =
   let allowed = case prior
     Error(Nil) -> next.status == Open
     Ok(old) -> old.status == Open && next == Task(..old, status: Done)
@@ -6,7 +6,7 @@ main key next::Task prior =
   !allowed -> Reject("bad_transition")
   _ -> Commit
 
-estimate task::Summary request::Estimate =
+estimate task Summary request Estimate =
   let hours = request.hours_per_day
   hours <= 0 -> Error(InvalidCapacity("hours_per_day"))
   task.status == Done -> Ok(Plan(days: 0, completed: True))

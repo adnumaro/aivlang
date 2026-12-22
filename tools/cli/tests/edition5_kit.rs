@@ -27,10 +27,18 @@ fn every_starter_preserves_its_authority_and_domain_across_editions() {
             fs::read_to_string(candidate.join("aiv.toml")).unwrap(),
             config.replacen("edition = 4", "edition = 5", 1)
         );
-        assert_eq!(
-            fs::read(original.join("src/domain.aivl")).unwrap(),
-            fs::read(candidate.join("src/domain.aivl")).unwrap()
-        );
+        // The spelling differs. The types, their fields and their order do not.
+        let domain = |root: &std::path::Path| {
+            let source = fs::read_to_string(root.join("src/domain.aivl")).unwrap();
+            let words = source.split(|c: char| !c.is_alphanumeric() && c != '_');
+            let mut words: Vec<_> = words
+                .filter(|word| !matches!(*word, "" | "pub" | "type"))
+                .map(str::to_owned)
+                .collect();
+            words.dedup();
+            words
+        };
+        assert_eq!(domain(&original), domain(&candidate));
         assert_eq!(
             kit(&original, &["check", "--json"]),
             kit(&candidate, &["check", "--json"])
@@ -61,7 +69,7 @@ fn topic_examples_remain_complete_worker_modules_in_each_edition() {
 fn lessons_and_discovery_use_the_checked_edition() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    assert!(kit(root, &["teach", "--edition5"]).contains("name::Type"));
+    assert!(kit(root, &["teach", "--edition5"]).contains("size n Int"));
     assert!(kit(root, &["single", "--help"]).contains("teach --edition5"));
     assert!(kit(root, &["teach", "--edition5", "--bind"]).contains("let s = \"Aiv\" |> print"));
     assert!(kit(root, &["teach", "--edition5", "--pipe"]).contains("sum label print"));
@@ -80,7 +88,7 @@ fn lessons_and_discovery_use_the_checked_edition() {
         ],
     );
     for expected in [
-        "x::String",
+        "x String",
         "print(s)",
         "privacy.deny refuses",
         "edition=5",
@@ -102,7 +110,7 @@ fn lessons_and_discovery_use_the_checked_edition() {
     let app = root.join("app");
     fs::write(
         app.join("src/main.aivl"),
-        "main!Print = print(ready)\nready = greet(\"Ana\")\ngreet name::String = name\n",
+        "main!Print = print(ready)\nready = greet(\"Ana\")\ngreet name String = name\n",
     )
     .unwrap();
     let card = kit(&app, &["teach", "main.main"]);
@@ -129,6 +137,6 @@ fn lessons_and_discovery_use_the_checked_edition() {
         .replace("[\"main\"]", "[\"main\", \"greet\"]");
     fs::write(config, manifest).unwrap();
     let card = kit(&app, &["teach", "main.greet"]);
-    assert!(card.contains("greet name::String->String"), "{card}");
+    assert!(card.contains("greet name String->String"), "{card}");
     assert!(card.contains("f\"$0 $1:d\""), "{card}");
 }

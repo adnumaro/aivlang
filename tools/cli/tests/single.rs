@@ -85,7 +85,7 @@ fn edition_five_requires_a_flag_and_keeps_the_console_ceiling() {
         ("main = ready()\nready = 7", "P007"),
         ("main = True\nf x: :String = x", "P007"),
         ("main = True\nf x:: = x", "P003"),
-        ("main = True\nf x:::String = x", "P003"),
+        ("main = True\nf x:::String = x", "P007"),
     ] {
         let out = single(&dir, &flags, source.as_bytes());
         assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");

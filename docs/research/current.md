@@ -12,7 +12,7 @@ In an [entity projection](storage.md#entity-projections), write `contact_email S
 
 Read the [language tour](tour.md), browse [types and calls](Aiv-tour.html#tour-reference) or filter the [syntax inventory](tour.md#inventory). Of 147 sampled Aiv source operations, 33 have several counted spellings. Four of 21 manifest rows and none of four infrastructure rows have several. Run `just tour-check` to replay the examples and `just docs` to build the book and `docs/research/Aiv-tour.html`.
 
-**Unreleased work** · This checkout also supports [edition 5](reference.md#edition-5-candidate). Try `bin/aivk single --edition 5` or `bin/aivk new demo --edition 5`. It has no sigils. `print(text)` and `trace(value)` are functions that give their argument back, and a failure is `Error(reason)`. A named binding such as `let s = "Aiv" |> print` stores the String and prints it. Edition 4 remains the default. Published binaries and earlier project grammars are unchanged.
+**Unreleased work** · This checkout also supports [edition 5](reference.md#edition-5-candidate). Try `bin/aivk single --edition 5` or `bin/aivk new demo --edition 5`. It declares a record as `Order(id String, total Int)` and alternatives as `Stage = Paid | Held(String)`. It has no sigils. `print(text)` and `trace(value)` are functions that give their argument back, and a failure is `Error(reason)`. A named binding such as `let s = "Aiv" |> print` stores the String and prints it. Edition 4 remains the default. Published binaries and earlier project grammars are unchanged.
 
 An edition 5 pipe can build a String with `label,n |> f"$0 ($1:d)"` and pass it on, as in `label,n |> f"$0 ($1:d)" print`. Number inputs and tuple elements from zero. The `:d` suffix is mandatory for Int.
 

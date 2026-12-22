@@ -119,6 +119,7 @@ pub(crate) fn surface(
         }
         return match code.as_slice() {
             [] | [(_, Pub, _), (_, Type, _), ..] | [(_, Import, _), ..] => Ok(()),
+            [(_, UpName { .. }, _), ..] if edition5 => Ok(()),
             [(at, _, _), ..] => Err(error(
                 module,
                 *at,
@@ -126,6 +127,10 @@ pub(crate) fn surface(
             )),
         };
     }
+    // Edition 5 reads types in their own pass, on one line or more.
+    let equations = edition5.then(|| super::types::split(source, tokens).1);
+    let tokens = equations.as_deref().unwrap_or(tokens);
+    let code: Vec<_> = tokens.iter().filter(|t| t.1 != NewLine).collect();
     layout(module, source, tokens)?;
     for (i, &(at, ref token, _)) in code.iter().copied().enumerate() {
         let prev = i.checked_sub(1).map(|p| &code[p].1);
@@ -225,11 +230,7 @@ pub(super) fn types(module: &str, source: &str) -> Result<UntypedModule, Diagnos
     backend::parse_aiv(module, &lowered)
 }
 
-pub(crate) fn data_module(
-    module: &str,
-    source: &str,
-    names: Option<(&names::Index, &Policy)>,
-) -> Result<UntypedModule, Diagnostic> {
+pub(crate) fn data_module(module: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
     let ast = self::types(module, source)?;
     let mut types = false;
     for item in &ast.definitions {
@@ -260,30 +261,22 @@ pub(crate) fn data_module(
             "Declare a public domain type or write equations without explicit imports.",
         ));
     }
-    let Some((index, policy)) = names else {
-        return Ok(ast);
-    };
-    for item in &ast.definitions {
-        if let Definition::CustomType(t) = &item.definition
-            && let Some(c) = t.constructors.iter().find(|c| {
-                c.arguments.len() > 1 && c.arguments.iter().any(|field| field.label.is_none())
-            })
-        {
-            return Err(Diagnostic::at(
-                "P009",
-                module,
-                c.location.start,
-                format!(
-                    "{} has {} fields. Name each one in its declaration, as in {}(low: Int, high: Int).",
-                    c.name,
-                    c.arguments.len(),
-                    c.name
-                ),
-            ));
-        }
-    }
+    Ok(ast)
+}
+
+/// The public types of an Edition 5 module that holds no equation.
+pub(crate) fn declared_types(
+    module: &str,
+    source: &str,
+    index: &names::Index,
+    policy: &Policy,
+) -> Result<UntypedModule, Diagnostic> {
     let tokens = super::scan(module, source)?;
-    let lowered = names::lower(module, source, &tokens, index, policy, true)?;
+    let typed = super::types::lower(module, source, &tokens)?;
+    if typed.tokens.iter().all(|t| t.1 == Token::NewLine) {
+        return Err(error(module, 0, "Declare a type or write an equation."));
+    }
+    let lowered = names::lower(module, source, &typed.tokens, index, policy, true)?;
     let mut paths = super::imports(module, &lowered.tokens, policy)?;
     for (path, (_, at)) in &lowered.aliases {
         paths.entry(path).or_insert((*at, *at));

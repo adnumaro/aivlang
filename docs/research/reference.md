@@ -63,12 +63,25 @@ printf '%s\n' 'main!Print = print(ready)' 'ready = "All aboard"' | bin/aivk sing
 
 A declaration without parameters and without effects is a value. Its bare name is the only spelling, also for `port.ready`. A declaration with effects acts at each use, so it keeps `()`, as in `publish.run()`. Parameters, pattern variables and local bindings shadow declarations. Constructors such as `Free` retain their value semantics. A function with parameters still takes arguments in parentheses or through a pipe. Named callbacks retain the existing checks on signature and effects.
 
+##### Types
+
+One form declares every type. A record is its name with its fields. Alternatives follow `=`. A name followed by its type means "has this type", in a declaration, in a header and in an `entity`. A colon gives a value to a field.
+
 ```aiv
-main!Print = "Lima","B2" |> board print
-board town::String gate::String = town <> " at " <> gate
+Order(id String, stage Stage)
+Stage = Paid | Held(String) | Span(low Int, high Int)
+main!Print = Order(id: "a7", stage: Span(low: 1, high: 3)) |> label print
+label o Order = o.id <> size(o.stage)
+size s = case s
+  Span(low, high) -> high - low |> f" $0:d"
+  _ -> ""
 ```
 
-The example shows the annotation syntax. Both types can be inferred here, so prefer `board town gate = town <> " at " <> gate`. Use `seat::Seat` when field selection needs a nominal type. Keep a single colon in data declarations and manifest contracts. If `[inputs]` supplies the type, write just the name in the equation.
+Name every field if a value has two or more. A type stands on one row or more. There is no `pub`. The types of a module that holds nothing else are public to the modules that may import it. Types beside equations are private. List type variables after the name, as in `Tree(a) = Leaf | Node(left Tree(a), value a)`. A record with type variables writes its name twice, as in `Box(a) = Box(value a)`. A type has no second name, so wrap a String as `Ticket(String)` instead of writing `Ticket = String`.
+
+Write the type of a parameter only where its equation needs it. Reading a field does, as in `label` above. The checker removes one annotation at a time and compares the inferred signature. If nothing changes, P010 refuses the annotation and prints the shorter line. In a scoped edit the author writes the body and the Kit keeps the header right, in both directions. If `[inputs]` supplies the type, write just the name in the equation.
+
+##### Chains
 
 ```aiv
 Seat = Free | Held(String)
@@ -103,7 +116,7 @@ A refused spelling prints the finished line, with every rule applied to it. `aiv
 
 ##### Names and fields
 
-Write a type or constructor without its module when one authorised module declares it, as in `seat::Seat`. When two declare it, write the module at each use. Names of the language and private names of the module itself are always bare. Functions keep their module. Type modules need no import lines.
+Write a type or constructor without its module when one authorised module declares it, as in `label o Order`. When two declare it, write the module at each use. Names of the language and private names of the module itself are always bare. Functions keep their module. Type modules need no import lines.
 
 Build and match a value with two or more fields by field name, in any order, as in `Order(id, amount: total)`. A variable with the field's name stands alone. End a pattern with `..` to skip fields. One field stays positional, as in `Ok(x)`. Arguments with effects follow the declared order. `aivk teach --error P008` and `P009` explain the refusals, and `aivk repair` rewrites every use of a name in a module at once.
 
@@ -134,7 +147,7 @@ This prints `8 | 3 | text`. Every input runs once in source order. The template 
 
 Use unsigned decimal indices from zero, without padding. A position supports up to 16 tuple projections. The checker rejects an invalid index or unknown format with P004, an unused input with P007 and a wrong type or tuple projection with T001. Only a colon before an ASCII letter immediately after a position starts a format. `$0: text`, `$0:3` and `$0.` preserve the punctuation. Write `\u{3a}` for a literal colon before a letter or `\u{2e}` for a literal period before a digit. Text supplied as input is never parsed as source. Ordinary interpolation, `<>` and the integer remainder operator `%` keep their previous meanings.
 
-**Migration** · Keep an edition 4 baseline. Change the manifest in a copy, then update only equation parameter types, calls and prints. Replace the sigils with `print`, `trace` and `Error`. `~p"$name"` interpolates and becomes `print(f"$name")`, while `~p("$5")` keeps its dollar and becomes `print("$5")`. A `case` that matches the `Nil` of a print now receives the text. Write `via = "print"` in an intent. An immediate `print(s)` after a binding can become the suffix `|> print` on that binding. Preserve the order of any intervening effects. Recheck all modules and run the same behavior tests under both editions. The [paired controls](../../tools/cli/tests/edition5_acceptance.rs) cover small programs. The [token counts](../../bench/edition5/printpipe.md) belong to an earlier candidate that still had sigils. Neither measures total authoring cost.
+**Migration** · Keep an edition 4 baseline. Change the manifest in a copy, then let `aivk repair` rewrite declarations, annotations, calls and prints. Name the fields of values with two or more yourself, because only the author knows which value is which. Replace the sigils with `print`, `trace` and `Error`. `~p"$name"` interpolates and becomes `print(f"$name")`, while `~p("$5")` keeps its dollar and becomes `print("$5")`. A `case` that matches the `Nil` of a print now receives the text. Write `via = "print"` in an intent. An immediate `print(s)` after a binding can become the suffix `|> print` on that binding. Preserve the order of any intervening effects. Recheck all modules and run the same behavior tests under both editions. The [paired controls](../../tools/cli/tests/edition5_acceptance.rs) cover small programs. The [token counts](../../bench/edition5/printpipe.md) belong to an earlier candidate that still had sigils. Neither measures total authoring cost.
 
 Keep existing named placeholders unchanged. Numbered positions are optional and only available in pipe templates. When replacing explicit integer rendering, add `:d` to each integer position. Check both the output and producer order. The [offline template suite](../../tools/cli/tests/edition5_templates_acceptance.rs) exercises these checks with a local worker.
 

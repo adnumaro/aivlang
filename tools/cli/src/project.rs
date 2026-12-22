@@ -310,7 +310,7 @@ fn check_target(
 }
 
 /// The one rewrite of a refusal that leaves nothing to decide.
-fn mechanical(error: &Diagnostic) -> Option<&[Edit]> {
+pub(crate) fn mechanical(error: &Diagnostic) -> Option<&[Edit]> {
     match error.cause.as_ref()?.evidence.as_ref()? {
         Evidence::Edits { options, .. } if options.len() == 1 => Some(&options[0].1),
         _ => None,
@@ -331,52 +331,79 @@ fn settle(
     };
     let mut after = before.clone();
     let mut edits = mechanical(&first).map(<[Edit]>::to_vec);
-    let (row, _) = crate::position(before, first.offset as usize);
+    // Where the refused place is after each round.
+    let mut at = first.offset as usize;
     // shortcut: 16 checks. A module that needs more gets the rest in the next refusal.
     for _ in 0..16 {
         let Some(rewrites) = edits.take() else { break };
-        rewrites.iter().for_each(|edit| edit.apply(&mut after));
+        let place = at;
+        for edit in &rewrites {
+            edit.apply(&mut after);
+            if edit.start >= place {
+                continue;
+            }
+            // Text before the place moves it. Text around it starts where the edit does.
+            at = match edit.start + edit.from.len() <= place {
+                true => at + edit.to.len() - edit.from.len(),
+                false => at - (place - edit.start),
+            };
+        }
         let mut next = written.clone();
         next.insert(module.clone(), after.clone());
         if let Err(error) = check_once(config, &mut next, target)
             && error.module == module
         {
             // The line has another fault that no rewrite settles. Do not suggest it.
-            if error.code == "P003" && crate::position(&after, error.offset as usize).0 == row {
+            let row = |offset| crate::position(&after, offset).0;
+            if error.code == "P003" && row(error.offset as usize) == row(at) {
                 first.cause = None;
                 return first;
             }
             edits = mechanical(&error).map(<[Edit]>::to_vec);
         }
     }
-    if &after == before || after.lines().count() != before.lines().count() {
+    if &after == before {
         return first;
     }
+    let (row, _) = crate::position(&after, at);
     let line = after.lines().nth(row - 1).unwrap_or_default().trim();
     first.message = format!("{} Write {line}", first.message);
+    first.because(Evidence::Edits {
+        contract: json!({"line":line}),
+        options: vec![(String::new(), rows(&module, before, &after))],
+    })
+}
+
+/// The rows that differ, from the last one. If a rewrite joined rows, the edit covers
+/// everything between the first and the last difference.
+fn rows(module: &str, before: &str, after: &str) -> Vec<Edit> {
+    let old: Vec<_> = before.split_inclusive('\n').collect();
+    let new: Vec<_> = after.split_inclusive('\n').collect();
+    let edit = |start, from: String, to: String| Edit {
+        module: module.into(),
+        start,
+        from,
+        to,
+    };
+    if old.len() != new.len() {
+        let same = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+        let rest = (&old[same..], &new[same..]);
+        let tail = rest.0.iter().rev().zip(rest.1.iter().rev());
+        let tail = tail.take_while(|(a, b)| a == b).count();
+        let start = old[..same].concat().len();
+        let from = old[same..old.len() - tail].concat();
+        return vec![edit(start, from, new[same..new.len() - tail].concat())];
+    }
     let mut start = 0;
-    let mut lines = Vec::new();
-    for (old, new) in before
-        .split_inclusive('\n')
-        .zip(after.split_inclusive('\n'))
-    {
+    let mut edits = Vec::new();
+    for (old, new) in old.into_iter().zip(new) {
         if old != new {
-            let module = module.clone();
-            let (from, to) = (old.into(), new.into());
-            lines.push(Edit {
-                module,
-                start,
-                from,
-                to,
-            });
+            edits.push(edit(start, old.into(), new.into()));
         }
         start += old.len();
     }
-    lines.reverse();
-    first.because(Evidence::Edits {
-        contract: json!({"line":line}),
-        options: vec![(String::new(), lines)],
-    })
+    edits.reverse();
+    edits
 }
 
 fn check_once(
@@ -587,8 +614,10 @@ pub(crate) fn check_modules_inner(
             contracts.extend(rows);
             ast
         } else if canonical {
-            let names = (edition == 5).then_some((&names, policy));
-            crate::equations::canonical::data_module(name, src, names)?
+            match edition {
+                5 => crate::equations::canonical::declared_types(name, src, &names, policy)?,
+                _ => crate::equations::canonical::data_module(name, src)?,
+            }
         } else {
             let (lowered, rows) = syntax::lower(name, src)?;
             contracts.extend(rows);
@@ -749,16 +778,17 @@ pub(crate) fn check_modules_inner(
         error
     };
     // The loader reserves aiv/ for the compiler, including generated stores.
-    let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) = backend::infer(
+    let (inferred, needless) = backend::infer(
         &order,
         parsed,
         sources,
         target,
         (edition == 5).then_some(&bare),
     )
-    .map_err(explain_vote)?
-    .into_iter()
-    .partition(|(name, _)| name.starts_with("aiv/"));
+    .map_err(explain_vote)?;
+    let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred
+        .into_iter()
+        .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
     if canonical {
         for (name, ast) in &modules {
@@ -850,6 +880,9 @@ pub(crate) fn check_modules_inner(
     }
     if builtins.contains_key(crate::protocol::MODULE) {
         crate::protocol::verify(&entry, &modules, &effects)?;
+    }
+    if let Some(needless) = needless {
+        return Err(needless);
     }
     Ok(Checked {
         external: Vec::new(),

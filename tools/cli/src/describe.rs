@@ -161,14 +161,17 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
         .iter()
         .map(|arg| {
             let name = arg.get_variable_name().map_or("_", |n| n.as_str());
-            format!("{name}:{}", printer.print_type(&arg.type_))
+            let ty = printer.print_type(&arg.type_);
+            // Edition 5 writes a type after its name in every place.
+            format!("{name}{}{ty}", if app.edition == 5 { ' ' } else { ':' })
         })
         .collect();
     let result = printer.print_type(&fun.return_type).to_string();
     let effects = &app.effects[key];
     let list = |items: &BTreeSet<String>| items.iter().cloned().collect::<Vec<_>>().join(",");
     if signature {
-        let mut line = format!("{key}({})->{result}", params.join(",")).replace(' ', "");
+        let line = format!("{key}({})->{result}", params.join(","));
+        let mut line = line.replace(", ", ",").replace(" -> ", "->");
         if !effects.is_empty() {
             line.push('!');
             line.push_str(&list(effects));

@@ -65,6 +65,7 @@ fn constructor_signature(variant: &TypedRecordConstructor) -> String {
 fn collect_types(
     ast: &TypedModule,
     bare: Option<&BTreeMap<String, String>>,
+    edition: u8,
     types: &mut BTreeMap<String, PublicType>,
 ) {
     for data in &ast.definitions.custom_types {
@@ -81,6 +82,11 @@ fn collect_types(
                     .map(|text| match bare {
                         Some(bare) => names::respell(&text, bare),
                         None => text,
+                    })
+                    // Edition 5 declares a field as `name Type`.
+                    .map(|text| match edition {
+                        5 => text.replace(": ", " "),
+                        _ => text,
                     })
                     .collect(),
             )
@@ -161,7 +167,7 @@ pub(crate) fn interface(
             .expect("import already validated");
         if include_types {
             let bare = app.bare.get(dep);
-            collect_types(ast, bare, &mut types);
+            collect_types(ast, bare, app.edition, &mut types);
         }
         for fun in &ast.definitions.functions {
             let Some((_, name)) = &fun.name else {
@@ -264,6 +270,17 @@ pub fn show(
                 match info.definition {
                     Definition::Opaque(_) => println!("  opaque {name}"),
                     Definition::Alias(target) => println!("  {name} = {target}"),
+                    Definition::Constructors(variants) if app.edition == 5 => {
+                        let own = name.rsplit('.').next().unwrap_or(&name);
+                        match variants.as_slice() {
+                            [only]
+                                if only.strip_prefix(own).is_some_and(|f| f.starts_with('(')) =>
+                            {
+                                println!("  {name}{}", &only[own.len()..]);
+                            }
+                            _ => println!("  {name} = {}", variants.join(" | ")),
+                        }
+                    }
                     Definition::Constructors(variants) => {
                         println!("  {name} {{ {} }}", variants.join(" "));
                     }

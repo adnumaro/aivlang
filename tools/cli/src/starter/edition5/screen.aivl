@@ -1,4 +1,4 @@
-view page::Summary =
+view page Summary =
   let title = Field(style: "field", name: "title", label: "Page title", value: page.title, hint: "")
   let body = Area(style: "area", name: "body", label: "Page text", value: page.body, hint: "Up to 4,096 UTF-8 bytes")
   let options = [Option(value: "draft", label: "Draft"), Option(value: "review", label: "In review"), Option(value: "ready", label: "Ready")]
@@ -12,4 +12,4 @@ view page::Summary =
   let save = Action(style: "primary", label: "Save changes", name: "save", key: 0, value: "", pressed: False, children: [])
   Box(style: "panel", children: [Text(style: "eyebrow", value: "Shared notebook"), Text(style: "heading", value: page.title), title, body, stage, Meter(completed: progress, total: 3), help, save])
 
-update page::Summary edit::Edit = Summary(title: edit.title, body: edit.body, stage: edit.stage)
+update page Summary edit Edit = Summary(title: edit.title, body: edit.body, stage: edit.stage)

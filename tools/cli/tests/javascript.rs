@@ -303,6 +303,7 @@ fn a_decimal_slot_of_a_template_needs_no_module() {
         CLIENT.replace("edition=4", "edition=5"),
     )
     .unwrap();
+    fs::write(root.join("src/shared/domain.aivl"), "Model(title String)\n").unwrap();
     let source = "main = \"n\",3 |> f\"$0 ($1:d)\"\n";
     fs::write(root.join("src/app.aivl"), source).unwrap();
     success(root);

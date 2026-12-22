@@ -44,35 +44,6 @@ pub(crate) fn respelled(
     })
 }
 
-/// One colon gives a field its value. Two give a parameter its type.
-pub(super) fn annotations(
-    module: &str,
-    source: &str,
-    tokens: &[Spanned],
-) -> Result<(), Diagnostic> {
-    use Token::*;
-    let mut changes = Vec::new();
-    for line in declarations(source, tokens) {
-        let header = line.iter().take_while(|t| t.1 != Equal && t.1 != Bang);
-        let header: Vec<_> = header.collect();
-        if !matches!(line[0].1, Name { .. }) {
-            continue;
-        }
-        let single = header.windows(3).filter(|w| {
-            let parameter = matches!(w[0].1, Name { .. } | DiscardName { .. });
-            parameter && w[1].1 == Colon && w[2].1 != Colon
-        });
-        changes.extend(single.map(|w| (w[1].0 as usize..w[1].2 as usize, "::".to_owned())));
-    }
-    match changes.first() {
-        Some((first, _)) => {
-            let why = "A parameter takes its type after two colons.";
-            Err(respelled("P007", module, source, first.start, why, changes))
-        }
-        None => Ok(()),
-    }
-}
-
 /// The word that replaces a sigil. When the module uses the same name for something
 /// else, the word needs its module. A later pass drops the module where it can.
 fn spelled(tokens: &[Spanned], word: &str) -> String {

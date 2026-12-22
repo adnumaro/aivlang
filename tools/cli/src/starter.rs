@@ -89,23 +89,26 @@ pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diag
             "The web starter requires edition 4 or 5. Omit --edition to use 4.",
         ));
     }
-    let (files, message) = match profile {
+    let (files, domain, message) = match profile {
         Profile::Tasks => (
             FILES,
+            include_str!("starter/edition5/domain/tasks.aivl"),
             "Created a task service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API.",
         ),
         Profile::Records => (
             RECORDS,
+            include_str!("starter/edition5/domain/records.aivl"),
             "Created a record service. Inside the project, run aivk prepare then aivk dev. For the rules, use aivk teach --records=context or aivk inspect --web.",
         ),
         Profile::Ui => (
             EDITOR,
+            include_str!("starter/edition5/domain/editor.aivl"),
             "Created a server-rendered Aiv UI editor. Inside the project, run aivk prepare --plan to confirm the server Kit needs no optional components. Review the routes with aivk inspect --web. Serving requires HTTPS, PostgreSQL and active grants.",
         ),
     };
     if edition == 5 {
         // Keep distinct, compilable source templates for each grammar.
-        // Share domain declarations, policy and the checked installation path.
+        // Share the policy and the checked installation path.
         let manifest = files
             .iter()
             .find(|(name, _)| *name == MANIFEST)
@@ -116,6 +119,7 @@ pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diag
         for (name, source) in &mut candidate {
             *source = match *name {
                 MANIFEST => &manifest,
+                "src/domain.aivl" => domain,
                 "src/task.aivl" => include_str!("starter/edition5/task.aivl"),
                 "src/project.aivl" => include_str!("starter/edition5/project.aivl"),
                 "src/page.aivl" => include_str!("starter/edition5/page.aivl"),

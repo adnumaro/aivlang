@@ -1,4 +1,4 @@
-main key next::Page prior =
+main key next Page prior =
   let preserves_notes = case prior
     Error(Nil) -> True
     Ok(old) -> old.notes == next.notes

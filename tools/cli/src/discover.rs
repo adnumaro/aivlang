@@ -162,10 +162,9 @@ impl<'a> Scope<'a> {
                     let ty = printer.print_type(ty);
                     match &f.label {
                         // Edition 4 builds by position. Edition 5 names two or more fields.
-                        Some((_, label))
-                            if !self.app.canonical || self.app.edition == 5 && args.len() > 1 =>
-                        {
-                            format!("{label}:{ty}")
+                        Some((_, label)) if !self.app.canonical => format!("{label}:{ty}"),
+                        Some((_, label)) if self.app.edition == 5 && args.len() > 1 => {
+                            format!("{label} {ty}")
                         }
                         _ => ty.to_string(),
                     }
@@ -182,7 +181,8 @@ impl<'a> Scope<'a> {
             }
             signature.push_str(&format!("->{}", printer.print_type(ty)));
         }
-        Some((signature.replace(' ', ""), format!("{path}.{member}")))
+        let signature = signature.replace(", ", ",").replace(" -> ", "->");
+        Some((signature, format!("{path}.{member}")))
     }
 
     fn spelling(&self, key: &str, path: &str, member: &str) -> Option<String> {
@@ -323,7 +323,9 @@ pub(crate) fn show(
             } else {
                 sig
             };
-            let mut text = format!("{spelling}{sig}").replace(' ', "");
+            let mut text = format!("{spelling}{sig}")
+                .replace(", ", ",")
+                .replace(" -> ", "->");
             if !info.effects.is_empty() {
                 text.push('!');
                 text.push_str(&info.effects.iter().cloned().collect::<Vec<_>>().join(","));

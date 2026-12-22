@@ -2,7 +2,7 @@
 //! exactly one authorised module declares it. A value with two or more fields is
 //! built and matched by field name. Both rules insert zero-width tokens only, so
 //! every later pass sees the tree of the explicit Edition 4 program.
-use super::{Diagnostic, Policy, Spanned, Token, canonical, declarations, ordinary, scan};
+use super::{Diagnostic, Policy, Spanned, Token, canonical, declarations, scan, types};
 use crate::{
     backend, inputs, once,
     outbound::{self, Destinations},
@@ -48,9 +48,10 @@ type Names = BTreeMap<String, Fields>;
 /// For each application module, the names it writes bare and who declares them.
 pub(crate) type Bare = BTreeMap<String, BTreeMap<String, String>>;
 
-/// Public types and constructors of every module that a project authorises.
+/// Public types and constructors of every module that a project authorises, and the
+/// private ones of the modules that hold equations.
 #[derive(Default)]
-pub(crate) struct Index(BTreeMap<String, Names>);
+pub(crate) struct Index(BTreeMap<String, Names>, BTreeMap<String, Names>);
 
 enum Found<'a> {
     /// This module or the language. There is no module to write.
@@ -136,10 +137,14 @@ impl Index {
         for (name, source) in sources {
             let tokens = scan(name, source)?;
             no_imports(name, &tokens)?;
-            if ordinary(&tokens) {
+            let lowered = types::lower(name, source, &tokens)?;
+            let lines = declarations(source, &lowered.tokens);
+            let own = variants(source, &lines);
+            if lowered.data {
                 canonical::surface(name, source, &tokens, true, true)?;
-                let types = declared(&canonical::types(name, source)?, false);
-                index.0.insert(name.clone(), types);
+                index.0.insert(name.clone(), own);
+            } else {
+                index.1.insert(name.clone(), own);
             }
         }
         for path in policies.values().flat_map(|p| &p.imports) {
@@ -357,68 +362,47 @@ fn ungroup(mut tokens: &[Spanned]) -> &[Spanned] {
 }
 
 fn form(name: &str, fields: &Fields) -> String {
-    let fields: Vec<_> = fields.iter().map(|(n, ty)| format!("{n}: {ty}")).collect();
+    let fields: Vec<_> = fields.iter().map(|(n, ty)| format!("{n} {ty}")).collect();
     format!("{name}({})", fields.join(", "))
 }
 
-fn error(module: &str, at: u32, message: impl Into<String>) -> Diagnostic {
-    Diagnostic::at("P009", module, at, message)
-}
-
-/// Private variants of an equation module, read from their declaration lines.
-fn variants(module: &str, source: &str, lines: &[&[Spanned]]) -> Result<Names, Diagnostic> {
+/// The types that these lines declare, after the pass that reads declarations.
+fn variants(source: &str, lines: &[&[Spanned]]) -> Names {
     use Token::*;
     let mut own = Names::new();
-    for line in lines {
-        let UpName { name } = &line[0].1 else {
+    for whole in lines {
+        let line = match whole {
+            [(_, Pub, _), line @ ..] => line,
+            line => line,
+        };
+        let [(_, Type, _), (_, UpName { name }, _), rest @ ..] = line else {
             continue;
         };
         own.entry(name.to_string()).or_default();
-        let mut i = 1;
-        while i < line.len() {
-            let UpName { name } = &line[i].1 else {
+        let mut i = 0;
+        while i < rest.len() {
+            let UpName { name } = &rest[i].1 else {
                 i += 1;
                 continue;
             };
-            let args = arguments(line, i + 1).unwrap_or_default();
+            let args = arguments(rest, i + 1).unwrap_or_default();
             i = args.last().map_or(i + 1, |arg| arg.end);
-            let mut fields = Fields::new();
-            for arg in &args {
-                let written = |tokens: &[Spanned]| {
-                    let (first, last) = (tokens.first()?, tokens.last()?);
-                    source.get(first.0 as usize..last.2 as usize)
-                };
-                match &line[arg.clone()] {
-                    [(at, Name { .. }, _), (_, Colon, _), ..] if args.len() == 1 => {
-                        return Err(error(
-                            module,
-                            *at,
-                            format!(
-                                "The only field of {name} takes no name. Write its type alone."
-                            ),
-                        ));
-                    }
-                    [(_, Name { name: field }, _), (_, Colon, _), ty @ ..] => {
-                        let ty = written(ty).unwrap_or("_");
-                        fields.push((field.to_string(), ty.into()));
-                    }
-                    [(at, ..), ..] if args.len() > 1 => {
-                        return Err(error(
-                            module,
-                            *at,
-                            format!(
-                                "{name} has {} fields. Name each one in its declaration, as in {name}(low: Int, high: Int).",
-                                args.len()
-                            ),
-                        ));
-                    }
-                    _ => {}
+            let fields = args.iter().filter_map(|arg| match &rest[arg.clone()] {
+                [(_, Name { name }, _), (_, Colon, _), first, ..] => {
+                    let ty = &source[first.0 as usize..rest[arg.end - 1].2 as usize];
+                    Some((name.to_string(), ty.to_owned()))
                 }
-            }
+                _ => None,
+            });
+            let fields = if args.len() < 2 {
+                vec![]
+            } else {
+                fields.collect()
+            };
             own.insert(name.to_string(), fields);
         }
     }
-    Ok(own)
+    own
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -437,7 +421,7 @@ fn places(tokens: &[Spanned], lines: &[&[Spanned]]) -> Vec<Place> {
         while !std::ptr::eq(&tokens[i], &line[0]) {
             i += 1;
         }
-        let end = if matches!(line[0].1, Token::UpName { .. }) {
+        let end = if matches!(line[0].1, Token::Pub | Token::Type) {
             line.len()
         } else {
             let equal = line.iter().position(|t| t.1 == Token::Equal);
@@ -486,7 +470,7 @@ pub(super) fn lower(
     } else {
         let lines = declarations(source, tokens);
         places = self::places(tokens, &lines);
-        variants(module, source, &lines)?
+        variants(source, &lines)
     };
     let shared = |path: &str| {
         let same = |other: &&String| last(other) == last(path);
@@ -569,7 +553,24 @@ pub(super) fn lower(
                 });
                 continue;
             }
-            (None, Found::Nowhere) => continue,
+            (None, Found::Nowhere) => {
+                let declares = |p: &&String| {
+                    let own = index.1.get(*p);
+                    own.is_some_and(|names| names.contains_key(name.as_str()))
+                };
+                if let Some(path) = policy.imports.iter().find(declares) {
+                    issues.push(Issue {
+                        code: "P008",
+                        at: *at,
+                        message: format!(
+                            "{name} is private to {path}, because {path} also holds equations. Declare it in a module that holds only types."
+                        ),
+                        edit: None,
+                        owners: vec![],
+                    });
+                }
+                continue;
+            }
         };
         let fields = match owner {
             Some(path) => index.0[path].get(name.as_str()),

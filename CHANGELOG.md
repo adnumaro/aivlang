@@ -44,7 +44,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Opt in to the [edition 5 candidate](docs/research/reference.md#edition-5-candidate) with `edition = 5` or the Kit's `new --edition 5` and `single --edition 5`. New projects still default to edition 4.
 - In edition 5, write a type or constructor without its module when one authorised module declares it, and build and match two or more fields by name. P008 and P009 name the repair.
-- In edition 5, use a declaration without parameters and effects by name. With effects it keeps `()`. Use `name::Type` to annotate an equation parameter. Allow constructors to count as stages in a whole chain. Preserve project editions in checked edits and generated decision changes.
+- In edition 5, use a declaration without parameters and effects by name. With effects it keeps `()`. Allow constructors to count as stages in a whole chain. Preserve project editions in checked edits and generated decision changes.
+- In edition 5, declare a record as `Order(id String, total Int)` and alternatives as `Stage = Paid | Held(String)`, without `pub`. A type follows its name after a space, also on an equation parameter. P010 refuses an annotation that changes no signature. `fill` and `compose` keep the header right for a new body.
 - Edition 5 has no sigils. Write `print(text)`, `trace(value)` and `Error(reason)`. `print` and `trace` give their argument back, also as a stage in any position. Write `let s = "Aiv" |> print` to bind a String once and print it.
 - In edition 5, a refused spelling prints the finished line with every rule applied, and `aivk repair` rewrites the whole module in one step.
 - In edition 5, build a String with `name,count |> f"$0 ($1:d)"` and let other stages follow, as in `name,count |> f"$0 ($1:d)" print`. Number inputs and tuple elements from zero. Each input runs once in order. Only `:d` formats Int.

@@ -142,8 +142,13 @@ pub(crate) fn signature(
                     | ArgNames::Discard { name, .. }
                     | ArgNames::LabelledDiscard { name, .. } => name,
                 };
-                let separator = if app.edition == 5 { "::" } else { ": " };
-                format!("{name}{separator}{}", printer.print_type(&arg.type_))
+                let ty = printer.print_type(&arg.type_);
+                match app.edition {
+                    // A lone type variable would read as another parameter.
+                    5 if ty.bytes().all(|b| b.is_ascii_lowercase()) => name.to_string(),
+                    5 => format!("{name} {ty}"),
+                    _ => format!("{name}: {ty}"),
+                }
             })
             .collect::<Vec<_>>();
         let result = printer.print_type(&fun.return_type);
@@ -442,6 +447,68 @@ pub(crate) fn select<'a>(
     target(app, module, name, source)
 }
 
+/// An edited operation and the range of its new body.
+type Spliced<'a> = (&'a Selection<'a>, std::ops::Range<usize>);
+
+/// Check the new bodies. The author owns the body and the Kit owns the header, so a
+/// type that the new body already gives leaves the header here.
+fn headed(
+    config: &str,
+    is_gleam: bool,
+    sources: &mut Sources,
+    expected: &mut [Spliced],
+) -> Result<project::Checked, Diagnostic> {
+    loop {
+        let error = match check(config, is_gleam, sources) {
+            Ok(revised) => return Ok(revised),
+            Err(error) => error,
+        };
+        let rows = project::mechanical(&error).filter(|_| error.code == "P010");
+        let (Some(rows), Some(source)) = (rows, sources.get_mut(&error.module)) else {
+            return Err(error);
+        };
+        for row in rows {
+            row.apply(source);
+            for (edit, span) in &mut *expected {
+                if edit.module == error.module && row.start < span.start {
+                    let cut = row.from.len() - row.to.len();
+                    *span = span.start - cut..span.end - cut;
+                }
+            }
+        }
+    }
+}
+
+/// Write the checked type of every parameter that an edited header leaves out.
+fn annotate(original: &project::Checked, sources: &mut Sources, expected: &mut [Spliced]) {
+    for i in 0..expected.len() {
+        let (edit, span) = expected[i].clone();
+        let (Some(fun), Some(source)) = (edit.equation, sources.get_mut(edit.module)) else {
+            continue;
+        };
+        let mut printer = Printer::new(&original.modules[edit.module].names);
+        let types = fun.arguments.iter().map(|arg| {
+            let ty = printer.print_type(&arg.type_).to_string();
+            let known = arg.annotation.is_some() || ty.bytes().all(|b| b.is_ascii_lowercase());
+            (arg.location.end as usize, (!known).then_some(ty))
+        });
+        // The header did not change, so count from its '='.
+        let old = fun.body_start.map_or(0, |at| at as usize);
+        let Some(equal) = source[..span.start].rfind('=') else {
+            continue;
+        };
+        for (at, ty) in types.collect::<Vec<_>>().into_iter().rev() {
+            let Some(ty) = ty else { continue };
+            source.insert_str(equal - (old - at), &format!(" {ty}"));
+            for (other, span) in &mut expected[i..] {
+                if other.module == edit.module {
+                    *span = span.start + ty.len() + 1..span.end + ty.len() + 1;
+                }
+            }
+        }
+    }
+}
+
 /// Splice only spans selected from the checked baseline. Record the *new*
 /// byte ranges so the reparse must agree even after earlier bodies grew.
 pub(crate) fn apply(
@@ -452,7 +519,7 @@ pub(crate) fn apply(
     edits: &mut [(Selection<'_>, String)],
 ) -> Result<(), Diagnostic> {
     edits.sort_unstable_by_key(|(e, _)| (e.module, e.body.start));
-    let mut expected = Vec::with_capacity(edits.len());
+    let mut expected: Vec<Spliced> = Vec::with_capacity(edits.len());
     for group in edits.chunk_by(|(a, _), (b, _)| a.module == b.module) {
         let (first, _) = &group[0];
         let source = sources.get_mut(first.module).expect("selected module");
@@ -487,7 +554,18 @@ pub(crate) fn apply(
         next.push_str(&source[cursor..]);
         *source = next;
     }
-    let revised = check(config, is_gleam, sources)?;
+    let revised = match headed(config, is_gleam, sources, &mut expected) {
+        Err(error) if original.edition == 5 => {
+            // The body can need a type that the header left to inference. The Kit knows
+            // it from the checked signature.
+            let (mut typed, mut spans) = (sources.clone(), expected.clone());
+            annotate(original, &mut typed, &mut spans);
+            let revised = headed(config, is_gleam, &mut typed, &mut spans).map_err(|_| error)?;
+            (*sources, expected) = (typed, spans);
+            revised
+        }
+        revised => revised?,
+    };
     for (edit, span) in &expected {
         let actual = target(&revised, edit.module, edit.name, &sources[edit.module])?;
         if actual.body != *span || actual.equation.is_some() != edit.equation.is_some() {

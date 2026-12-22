@@ -75,7 +75,7 @@ macro_rules! topics {
     };
 }
 
-const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Name two or more fields, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). Write name::Type only on equation parameters. Keep [inputs] and record fields unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Use $name for String and $$ for a dollar.\n";
+const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). They are public in a module without equations and private beside them. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Use $name for String and $$ for a dollar.\n";
 
 // Only compiler-owned, static lesson lines reach this formatter.
 fn edition5_lesson(sample: &str) -> String {
@@ -89,34 +89,35 @@ fn edition5_lesson(sample: &str) -> String {
             "edition=4" => "edition=5",
             "[access] # edition 4" => "[access] # edition 5",
             "main key next:domain.Item prior = tx.Commit" => {
-                "main key next::domain.Item prior = tx.Commit"
+                "main key next domain.Item prior = tx.Commit"
             }
             "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)" => {
-                "main viewer::privacy.Principal email::privacy.Email = privacy.reply(viewer,email)"
+                "main viewer privacy.Principal email privacy.Email = privacy.reply(viewer,email)"
             }
             "Requires aiv/privacy in the manifest. Owner only. privacy.deny() refuses. No effects." => {
                 "Requires aiv/privacy in the manifest. Owner only. privacy.deny refuses. No effects."
             }
-            "main key next:domain.Item prior =" => "main key next::domain.Item prior =",
-            "add view:domain.View body:domain.View =" => {
-                "add view::domain.View body::domain.View ="
-            }
+            "main key next:domain.Item prior =" => "main key next domain.Item prior =",
+            "add view:domain.View body:domain.View =" => "add view domain.View body domain.View =",
             "Last expression sets return type. Ending in ~p(s) returns Nil." => {
                 "Last expression sets return type. print(s) returns s, also at the end of a chain."
             }
             "Whole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p." => {
                 "Whole result. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. print and constructors with one field are stages too."
             }
-            "identity x:String = x" => "identity x::String = x",
+            "identity x:String = x" => "identity x String = x",
             r#"show name!Print = ~p"Hello $name!""# => {
                 "show name!Print = print(f\"Hello $name!\")\ncount n!Print = n |> f\"$0:d items\" print"
             }
             "result n:Int s:String = #{ok:True,count:n,label:s}" => {
-                "result n::Int s::String = #{ok:True,count:n,label:s}"
+                "result n Int s String = #{ok:True,count:n,label:s}"
             }
-            "main r:json.Value = r" => "main r::json.Value = r",
-            "sum xs n:Int = case xs" => "sum xs n::Int = case xs",
-            "total xs n:Int = case xs" => "total xs n::Int = case xs",
+            "Signal = Idle | Sample(Int)" => {
+                "Signal = Idle | Sample(Int) | Span(low Int, high Int)\nOrder(id String, total Int)"
+            }
+            "main r:json.Value = r" => "main r json.Value = r",
+            "sum xs n:Int = case xs" => "sum xs n = case xs",
+            "total xs n:Int = case xs" => "total xs n = case xs",
             r#"  json.kind(raw) == "array" && json.size(raw) > 0 -> sum(json.items(raw),0)"# => {
                 r#"  json.kind(raw) == "array" && json.size(raw) > 0 -> raw |> json.items sum(0)"#
             }
@@ -465,7 +466,8 @@ fn scoped(
             }
             let _ = printer.print_type(&fun.return_type);
             for (field, ty) in fields.0 {
-                writeln!(text, "{field}:{}", compact(&printer.print_type(ty))).unwrap();
+                let mark = if app.edition == 5 { ' ' } else { ':' };
+                writeln!(text, "{field}{mark}{}", compact(&printer.print_type(ty))).unwrap();
             }
         }
     }
@@ -762,10 +764,31 @@ const BY_NAME: &[(&str, &str)] = &[
     ("~p(", "print("),
     ("~t(", "trace("),
     ("~e(", "Error("),
-    ("as in n:Int", "as in n::Int"),
+    ("as in n:Int", "as in n Int"),
     (
         "or $$ for a dollar.",
         "or $$ for a dollar. In a pipe template use $0 for String and $0:d for Int.",
+    ),
+    (
+        "pub type Item { Item(n: Int, note: String) }",
+        "Item(n Int, note String)",
+    ),
+    (
+        "pub type Issue { Issue(field: String) }",
+        "Issue(field String)",
+    ),
+    (
+        "pub type Review { Review(now: Int, actor: String, author: String) }",
+        "Review(now Int, actor String, author String)",
+    ),
+    ("id: String", "id String"),
+    (
+        "Add note: Result(String, Nil) and priority: Int to Task.",
+        "Add note Result(String, Nil) and priority Int to Task.",
+    ),
+    (
+        "speaker: Result(String, Nil)",
+        "speaker Result(String, Nil)",
     ),
     ("edition=4", "edition=5"),
     ("dition 4", "dition 5"),
@@ -821,6 +844,7 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
         "P009" => Some(
             "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         ),
+        "P010" => Some("aivk repair PROJECT removes every one. See aivk teach --error P010."),
         "D002" => {
             Some("Match the ordered input contract in aiv.toml. See aivk teach --error D002.")
         }
@@ -1210,8 +1234,11 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "P008" => {
             "Edition 5 writes a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. aivk repair rewrites every use in a module at once. Functions always keep their module."
         }
+        "P010" => {
+            "Edition 5 writes the type of a parameter only where its equation needs it. Reading a field does, as in across p Point = p.x. Arithmetic does not, as in twice n = n * 2. A new body can change that. fill and compose adjust the header by themselves."
+        }
         "P009" => {
-            "Edition 5 writes two or more fields by name, in any order, as in Order(id, amount: total). A variable with the field's name stands alone. A pattern skips fields with a final .. and one field stays positional, as in Ok(x). Declare the names too, as in Range(low: Int, high: Int)."
+            "Edition 5 writes two or more fields by name, in any order, as in Order(id, amount: total). A variable with the field's name stands alone. A pattern skips fields with a final .. and one field stays positional, as in Ok(x). Declare the names too, as in Range(low Int, high Int)."
         }
         "P005" => {
             r#"Print literals with ~p"Hello $name!" and variables with ~p(s). Trace with ~t(value). Use ~e"missing" for a code and ~e(domain.Missing) for a typed payload."#

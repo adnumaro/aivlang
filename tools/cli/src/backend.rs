@@ -1,6 +1,9 @@
 //! Aiv core integration. Separate analysis from code emission
 //! so Aiv can verify the typed tree before generating code.
-use crate::{Diagnostic, equations::names};
+use crate::{
+    Diagnostic,
+    equations::{annotations, names},
+};
 use aiv_core::{
     Error,
     analyse::{ModuleAnalyzerConstructor, TargetSupport},
@@ -8,7 +11,7 @@ use aiv_core::{
     build::{Origin, Outcome, Target},
     config::PackageConfig,
     error::FailedModule,
-    type_::{PRELUDE_MODULE_NAME, build_prelude},
+    type_::{PRELUDE_MODULE_NAME, build_prelude, error::Error as TypeError, printer::Names},
     uid::UniqueIdGenerator,
     warning::{TypeWarningEmitter, WarningEmitter},
 };
@@ -19,6 +22,23 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 fn path(name: &str) -> Utf8PathBuf {
     format!("src/{name}.{}", crate::EXT).into()
+}
+
+fn report(name: &str, source: &str, names: &Names, error: TypeError) -> Diagnostic {
+    let failed = FailedModule {
+        names: Box::new(names.clone()),
+        path: path(name),
+        src: source.into(),
+        errors: vec![error].try_into().expect("one error"),
+    };
+    diagnostic(
+        "T001",
+        name,
+        Error::Type {
+            skipped_modules: Vec::new(),
+            failed_modules: HashMap::from([(name.into(), failed)]),
+        },
+    )
 }
 
 // Preserve Gleam's diagnostic text and byte offset.
@@ -84,13 +104,17 @@ pub(crate) fn finish_parse(
 }
 
 /// `bare` selects Edition 5: names without a module and declarations without ().
+/// The typed modules, and the first annotation that Edition 5 does without. Report it
+/// after every other rule, so that the rest of the program is known to be right.
+pub type Inferred = (BTreeMap<String, TypedModule>, Option<Diagnostic>);
+
 pub fn infer(
     order: &[String],
     mut parsed: BTreeMap<String, UntypedModule>,
     sources: &BTreeMap<String, String>,
     target: Target,
     bare: Option<&names::Bare>,
-) -> Result<BTreeMap<String, TypedModule>, Diagnostic> {
+) -> Result<Inferred, Diagnostic> {
     // Types across modules must share the same ID space.
     let ids = UniqueIdGenerator::new();
     let mut imports = imbl::HashMap::new();
@@ -100,6 +124,7 @@ pub fn infer(
         ..PackageConfig::default()
     };
     let mut modules = BTreeMap::new();
+    let mut needless = None;
     for name in order {
         let ast = parsed.remove(name).ok_or_else(|| {
             Diagnostic::at(
@@ -112,23 +137,36 @@ pub fn infer(
         let source = sources
             .get(name)
             .ok_or_else(|| Diagnostic::at("T002", name, 0, "Missing module source"))?;
-        let analyzer = ModuleAnalyzerConstructor::<()> {
-            target,
-            ids: &ids,
-            origin: Origin::Src,
-            importable_modules: &imports,
-            warnings: &TypeWarningEmitter::null(),
-            direct_dependencies: &HashMap::new(),
-            dev_dependencies: &HashSet::new(),
-            target_support: TargetSupport::Enforced,
-            package_config: &config,
+        let edition5 = bare.is_some() && !name.starts_with("aiv/");
+        let analyse = |ast| {
+            let analyzer = ModuleAnalyzerConstructor::<()> {
+                target,
+                ids: &ids,
+                origin: Origin::Src,
+                importable_modules: &imports,
+                warnings: &TypeWarningEmitter::null(),
+                direct_dependencies: &HashMap::new(),
+                dev_dependencies: &HashSet::new(),
+                target_support: TargetSupport::Enforced,
+                package_config: &config,
+            };
+            let lines = LineNumbers::new(source);
+            analyzer.infer_module_with_implicit_nullaries(ast, lines, path(name), edition5)
         };
-        let outcome = analyzer.infer_module_with_implicit_nullaries(
-            ast,
-            LineNumbers::new(source),
-            path(name),
-            bare.is_some() && !name.starts_with("aiv/"),
-        );
+        let written = edition5.then(|| ast.clone());
+        let outcome = analyse(ast);
+        if let (Some(written), Outcome::Ok(module)) = (&written, &outcome) {
+            // The place of an error tells which equation needs its annotation.
+            let offset = |error: TypeError| report(name, source, &Default::default(), error).offset;
+            let places = annotations::redundant(written, module, |ast| match analyse(ast) {
+                Outcome::Ok(module) => Some((module, vec![])),
+                Outcome::PartialFailure(module, errors) => {
+                    Some((module, errors.into_iter().map(offset).collect()))
+                }
+                Outcome::TotalFailure(_) => None,
+            });
+            needless = needless.or_else(|| annotations::refuse(name, source, written, &places));
+        }
         let bare = bare.and_then(|bare| bare.get(name));
         let (mut names, errors) = match outcome {
             Outcome::Ok(mut module) => {
@@ -154,20 +192,7 @@ pub fn infer(
                 evidence: crate::repair::evidence(&error, &names, bare),
                 others: Vec::new(),
             };
-            let failed = FailedModule {
-                names: Box::new(names.clone()),
-                path: path(name),
-                src: source.as_str().into(),
-                errors: vec![error].try_into().expect("one error"),
-            };
-            let mut report = diagnostic(
-                "T001",
-                name,
-                Error::Type {
-                    skipped_modules: Vec::new(),
-                    failed_modules: HashMap::from([(name.as_str().into(), failed)]),
-                },
-            );
+            let mut report = report(name, source, &names, error);
             report.cause = Some(Box::new(cause));
             report
         });
@@ -181,7 +206,7 @@ pub fn infer(
     if let Some(name) = parsed.keys().next() {
         return Err(Diagnostic::at("T002", name, 0, "Module was not analyzed"));
     }
-    Ok(modules)
+    Ok((modules, needless))
 }
 
 /// Application modules occupy a namespace distinct from OTP and compiler-owned
@@ -231,7 +256,7 @@ mod tests {
             .iter()
             .map(|(name, code)| (name.clone(), parse(name, code).unwrap()))
             .collect();
-        let modules = infer(&names, parsed, &sources, Target::Erlang, None).unwrap();
+        let (modules, _) = infer(&names, parsed, &sources, Target::Erlang, None).unwrap();
         assert!(generate(&modules["domain/item"]).contains("-module(aivapp@@domain@item)."));
         assert!(generate(&modules["app"]).contains("-export([main/0])."));
         assert!(generate(&modules["app"]).contains("aivapp@@domain@item:item()"));

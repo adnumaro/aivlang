@@ -406,12 +406,21 @@ fn no_op_preserves_bytes_and_simplification_keeps_inferred_types() {
 
 #[test]
 fn match_returning_bare_parameters_keeps_their_inferred_boolean_type() {
-    for (edition, annotation) in [(4, ":domain."), (5, "::")] {
-        check_boolean_match(edition, annotation);
+    // The generated case gives role its type, so Edition 5 leaves the header short.
+    for (edition, domain, role, generated) in [
+        (
+            4,
+            "pub type Role { Guest Editor }",
+            "role:domain.Role",
+            "role:domain.Role",
+        ),
+        (5, "Role = Guest | Editor", "role Role", "role"),
+    ] {
+        check_boolean_match(edition, domain, role, generated);
     }
 }
 
-fn check_boolean_match(edition: u8, annotation: &str) {
+fn check_boolean_match(edition: u8, domain: &str, role: &str, generated: &str) {
     let dir = tempdir().unwrap();
     let root = dir.path().join("baseline");
     let out = dir.path().join("candidate");
@@ -423,14 +432,10 @@ fn check_boolean_match(edition: u8, annotation: &str) {
         format!("edition={edition}\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n"),
     )
     .unwrap();
-    fs::write(
-        root.join("src/domain.aivl"),
-        "pub type Role { Guest Editor }\n",
-    )
-    .unwrap();
+    fs::write(root.join("src/domain.aivl"), format!("{domain}\n")).unwrap();
     fs::write(
         root.join("src/main.aivl"),
-        format!("main = Nil\nvisible role{annotation}Role left right = left && right\n"),
+        format!("main = Nil\nvisible {role} left right = left && right\n"),
     )
     .unwrap();
     review(
@@ -454,7 +459,7 @@ fn check_boolean_match(edition: u8, annotation: &str) {
         fs::read(root.join("aiv.toml")).unwrap()
     );
     let source = fs::read_to_string(out.join("src/main.aivl")).unwrap();
-    assert!(source.contains(&format!("visible role{annotation}Role left right =")));
+    assert!(source.contains(&format!("visible {generated} left right =")));
     let module = if edition == 5 { "" } else { "domain." };
     assert!(
         source.contains(&format!("case role\n  {module}Guest")),

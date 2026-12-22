@@ -117,7 +117,7 @@ Run `just publication-check` for the [issuer cutoff](issuer.md), [publication ra
 
 | Selected feature | Enforced here | Outside that guarantee |
 |---|---|---|
-| [Edition 5 candidate](reference.md#edition-5-candidate) | Explicit selection, bare unique names, fields by name, declarations without parameters as values unless they act, `print`, `trace` and `Error` instead of sigils, chains with constructors, refusals that print the finished line, checked equation annotations, String and explicit decimal slots in pipe templates | Automatic migration, default selection, publication, generic formatting or lower total authoring cost |
+| [Edition 5 candidate](reference.md#edition-5-candidate) | Explicit selection, bare unique names, fields by name, declarations without parameters as values unless they act, `print`, `trace` and `Error` instead of sigils, chains with constructors, refusals that print the finished line, one form for every type, annotations only where the signature needs them, String and explicit decimal slots in pipe templates | Automatic migration, default selection, publication, generic formatting or lower total authoring cost |
 | [Guarded records](access.md) | Top-level field access, author per revision, current actor on retries, SQL-ordered grant activation, deliberate SQL exposure | Identity proof, non-reassigned subjects, instantaneous revocation across providers |
 | [Protected email](storage.md#owner-only-email-replies) | One opaque reply to the verified owner on a private pipe | Arbitrary decrypted values in generic programs |
 | [Local handles](protocol.md) | Single-use votes and view-bound requests | Freshness across arbitrary processes and remote sessions |

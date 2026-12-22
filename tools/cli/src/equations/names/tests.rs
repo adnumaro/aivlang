@@ -9,8 +9,8 @@ type Sources = BTreeMap<String, String>;
 /// Drop each module that a unique name does not need and name each field.
 fn convert(module: &str, source: &str, index: &Index, policy: &Policy, fields: bool) -> String {
     use Token::*;
-    let tokens = scan(module, source).unwrap();
-    let types_only = ordinary(&tokens);
+    let lowered = types::lower(module, source, &scan(module, source).unwrap()).unwrap();
+    let (tokens, types_only) = (lowered.tokens, lowered.data);
     let lines = declarations(source, &tokens);
     let places = match types_only {
         true => vec![Place::Type; tokens.len()],
@@ -18,7 +18,7 @@ fn convert(module: &str, source: &str, index: &Index, policy: &Policy, fields: b
     };
     let own = match types_only {
         true => index.0[module].clone(),
-        false => variants(module, source, &lines).unwrap(),
+        false => variants(source, &lines),
     };
     let mut edits: Vec<(usize, usize, std::string::String)> = Vec::new();
     for (i, (at, token, _)) in tokens.iter().enumerate() {
@@ -91,6 +91,15 @@ fn convert(module: &str, source: &str, index: &Index, policy: &Policy, fields: b
         text.replace_range(start..end, &to);
     }
     text
+}
+
+/// Declare every type, and annotate every parameter, as Edition 5 does.
+fn declare(module: &str, source: &str) -> std::string::String {
+    let mut source = source.to_owned();
+    while let Err(error) = types::lower(module, &source, &scan(module, &source).unwrap()) {
+        assert!(repair(&mut source, &error), "{error:?}\n{source}");
+    }
+    source
 }
 
 /// Apply the repair that a refusal of the merged grammar carries.
@@ -167,7 +176,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
         .map(|e| e.unwrap().path())
         .collect();
     roots.sort();
-    let mut totals = [0; 3];
+    let mut totals = [0; 4];
     let mut compared = 0;
     let mut skipped = Vec::new();
     for root in roots {
@@ -192,12 +201,16 @@ fn every_edition_4_example_compiles_to_the_same_program() {
             .replace("via = \"~p\"", "via = \"print\"");
         let manifest = aiv_transition::manifest(&config).unwrap();
         let destinations = manifest.outbound;
-        let mut index = Index::build(&sources, &before.policies, &destinations).unwrap();
+        let typed: Sources = sources
+            .iter()
+            .map(|(name, source)| (name.clone(), declare(name, source)))
+            .collect();
+        let mut index = Index::build(&typed, &before.policies, &destinations).unwrap();
         if let Some(web) = &manifest.web {
             let inputs = inputs::parse(manifest.inputs, &before.policies).unwrap();
             let entry = &manifest.entry;
             index
-                .views(entry, &sources[entry], &web.projections, inputs.get(entry))
+                .views(entry, &typed[entry], &web.projections, inputs.get(entry))
                 .unwrap();
         }
         let rewrite = |fields| -> Sources {
@@ -205,7 +218,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
                 let policy = &before.policies[name];
                 (name.clone(), convert(name, source, &index, policy, fields))
             };
-            sources.iter().map(convert).collect()
+            typed.iter().map(convert).collect()
         };
         let (bare, mut after) = (rewrite(false), rewrite(true));
         let app = loop {
@@ -235,14 +248,16 @@ fn every_edition_4_example_compiles_to_the_same_program() {
             assert_eq!(code, &new[function], "{root:?} {function}");
         }
         assert_eq!(before.effects, app.effects, "{root:?}");
-        let counts = [count(&sources), count(&bare), count(&after)];
+        let counts = [&sources, &typed, &bare, &after].map(count);
         println!("{:?} {counts:?}", root.file_name().unwrap());
         for (total, n) in totals.iter_mut().zip(counts) {
             *total += n;
         }
         compared += 1;
     }
-    println!("edition 4, names without modules, edition 5: {totals:?} in {compared} projects");
+    println!(
+        "edition 4, types, names without modules, edition 5: {totals:?} in {compared} projects"
+    );
     let native = cfg!(feature = "native");
     let expected: &[&str] = if native {
         &["prisma", "selector"]

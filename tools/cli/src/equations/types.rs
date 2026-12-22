@@ -1,0 +1,619 @@
+//! Edition 5 declares a type by its name. `Order(id String, total Int)` is a record
+//! and `Stage = Paid | Held(String)` lists alternatives. A name followed by its type
+//! means "has this type", here and in the header of an equation. This pass reads
+//! every older spelling too. It refuses each one with the line that replaces it, and
+//! turns the accepted form into the tokens of the core.
+use super::{Diagnostic, Spanned, Token, declarations, ordinary, words::respelled};
+use std::collections::BTreeSet;
+
+const DECLARED: &str = "A type is declared by its name alone.";
+const TYPED: &str = "A type follows its name after a space.";
+const HEADER: &str = "Parameters follow the name, separated by spaces.";
+
+// Words that introduce a type elsewhere. No equation can have a type as its first
+// parameter, so they stay free as names.
+const HEADS: [&str; 8] = [
+    "record", "struct", "data", "enum", "newtype", "set", "class", "union",
+];
+
+const BUILT_IN: [&str; 9] = [
+    "Int",
+    "Float",
+    "String",
+    "Bool",
+    "List",
+    "Result",
+    "Nil",
+    "BitArray",
+    "UtfCodepoint",
+];
+
+struct Field<'a> {
+    label: Option<&'a Spanned>,
+    ty: &'a [&'a Spanned],
+}
+
+struct Constructor<'a> {
+    name: &'a Spanned,
+    fields: Vec<Field<'a>>,
+}
+
+struct Declared<'a> {
+    name: &'a Spanned,
+    parameters: Vec<&'a Spanned>,
+    constructors: Vec<Constructor<'a>>,
+}
+
+struct Reader<'a> {
+    module: &'a str,
+    source: &'a str,
+    tokens: &'a [&'a Spanned],
+    i: usize,
+    /// The first part that is spelled another way.
+    slip: Option<(u32, &'static str)>,
+}
+
+fn word(token: &Spanned) -> &str {
+    match &token.1 {
+        Token::Name { name } | Token::UpName { name } | Token::DiscardName { name } => name,
+        _ => "",
+    }
+}
+
+fn typed(tokens: &[&Spanned]) -> bool {
+    use Token::*;
+    match tokens {
+        [(_, UpName { .. } | Hash | Fn | LeftSquare, _), ..] => true,
+        [(_, Name { .. }, _), (_, Dot, _), ..] => true,
+        _ => false,
+    }
+}
+
+impl<'a> Reader<'a> {
+    fn rest(&self) -> &'a [&'a Spanned] {
+        &self.tokens[self.i..]
+    }
+
+    fn at(&self) -> u32 {
+        let end = self.tokens.last().map_or(0, |t| t.2);
+        self.rest().first().map_or(end, |t| t.0)
+    }
+
+    fn error(&self, code: &str, at: u32, message: impl Into<String>) -> Diagnostic {
+        Diagnostic::at(code, self.module, at, message)
+    }
+
+    fn slip(&mut self, why: &'static str) {
+        let at = self.at();
+        self.slip.get_or_insert((at, why));
+    }
+
+    fn eat(&mut self, token: &Token) -> bool {
+        let found = self.rest().first().is_some_and(|t| t.1 == *token);
+        self.i += usize::from(found);
+        found
+    }
+
+    /// Skip a token that the canonical form does not have.
+    fn drop(&mut self, token: &Token, why: &'static str) -> bool {
+        let found = self.rest().first().is_some_and(|t| t.1 == *token);
+        if found {
+            self.slip(why);
+            self.i += 1;
+        }
+        found
+    }
+
+    fn text(&self, tokens: &[&Spanned]) -> String {
+        let (Some(first), Some(last)) = (tokens.first(), tokens.last()) else {
+            return String::new();
+        };
+        let text = &self.source[first.0 as usize..last.2 as usize];
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    fn ty(&mut self) -> Result<&'a [&'a Spanned], Diagnostic> {
+        use Token::*;
+        let start = self.i;
+        let mut arguments = false;
+        match self.rest() {
+            [(_, Name { .. }, _), (_, Dot, _), (_, UpName { .. }, _), ..] => {
+                self.i += 3;
+                arguments = matches!(self.rest(), [(_, LeftParen, _), ..]);
+            }
+            [(_, UpName { .. }, _), ..] => {
+                self.i += 1;
+                arguments = matches!(self.rest(), [(_, LeftParen, _), ..]);
+            }
+            [(_, Name { .. }, _), ..] => self.i += 1,
+            [(_, Hash | Fn, _), (_, LeftParen, _), ..] => {
+                self.i += 1;
+                arguments = true;
+            }
+            [(_, LeftSquare, _), ..] => {}
+            _ => {
+                let message = "Expected a type, such as String, List(Order) or #(Int, String).";
+                return Err(self.error("P003", self.at(), message));
+            }
+        }
+        if let [(at, Less | LeftSquare, _), ..] = self.rest() {
+            let message = "Write the arguments of a type in parentheses, as in List(String).";
+            return Err(self.error("P003", *at, message));
+        }
+        if arguments {
+            self.i += 1;
+            while !self.eat(&RightParen) {
+                self.ty()?;
+                let closes = matches!(self.rest(), [(_, RightParen, _), ..]);
+                if !closes && !self.eat(&Comma) {
+                    let message = "Expected ',' or ')' after a type.";
+                    return Err(self.error("P003", self.at(), message));
+                }
+            }
+        }
+        if self.tokens[start].1 == Fn {
+            if !self.eat(&RArrow) {
+                let message = "A function type ends in its result, as in fn(Int) -> Bool.";
+                return Err(self.error("P003", self.at(), message));
+            }
+            self.ty()?;
+        }
+        Ok(&self.tokens[start..self.i])
+    }
+
+    /// One field: `name Type`, or only a type.
+    fn field(&mut self) -> Result<Field<'a>, Diagnostic> {
+        use Token::*;
+        let label = match self.rest() {
+            [label @ (_, Name { .. }, _), (_, Colon, _), ..] => Some(*label),
+            [label @ (_, Name { .. }, _), next @ ..]
+                if typed(next) || matches!(next, [(_, Name { .. }, _), ..]) =>
+            {
+                Some(*label)
+            }
+            _ => None,
+        };
+        if label.is_some() {
+            self.i += 1;
+            while self.drop(&Colon, TYPED) {}
+        }
+        let ty = self.ty()?;
+        Ok(Field { label, ty })
+    }
+
+    /// Fields after an opening parenthesis, or after the brace of another language.
+    fn fields(&mut self) -> Result<Vec<Field<'a>>, Diagnostic> {
+        use Token::*;
+        let mut fields = Vec::new();
+        if matches!(self.rest(), [(_, RightParen, _), ..]) {
+            self.slip("An alternative without fields has no parentheses.");
+        }
+        while !self.eat(&RightParen) && !self.eat(&RightBrace) {
+            fields.push(self.field()?);
+            match self.rest() {
+                [(_, RightParen | RightBrace, _), ..] => {}
+                [(_, Comma, _), (_, RightParen | RightBrace, _), ..] => {
+                    self.drop(&Comma, "Omit the trailing comma.");
+                }
+                [(_, Comma, _), ..] => self.i += 1,
+                [(_, Name { .. } | UpName { .. } | Hash | Fn, _), ..] => {
+                    self.slip("Separate fields with commas.");
+                }
+                _ => {
+                    let message = "Expected ',' or ')' after a type.";
+                    return Err(self.error("P003", self.at(), message));
+                }
+            }
+        }
+        Ok(fields)
+    }
+
+    fn declaration(&mut self) -> Result<Declared<'a>, Diagnostic> {
+        use Token::*;
+        while let Some(token) = self.rest().first()
+            && !matches!(token.1, UpName { .. })
+        {
+            if token.1 == Opaque {
+                let message =
+                    "There is no opaque type. A type is private when it stands beside equations.";
+                return Err(self.error("P007", token.0, message));
+            }
+            self.slip(DECLARED);
+            self.i += 1;
+        }
+        let name = self.rest()[0];
+        self.i += 1;
+        let mut parameters = Vec::new();
+        if let [(_, LeftParen, _), ..] = self.rest() {
+            let close = self.rest().iter().position(|t| t.1 == RightParen);
+            let inside = close.map_or(&[][..], |close| &self.rest()[1..close]);
+            let after = close.and_then(|close| self.rest().get(close + 1));
+            let names = inside.split(|t| t.1 == Comma);
+            let variables = !inside.is_empty()
+                && names.clone().all(|v| matches!(v, [(_, Name { .. }, _)]))
+                && matches!(after, Some((_, Equal | LeftBrace, _)));
+            if variables {
+                parameters = names.map(|v| v[0]).collect();
+                self.i += inside.len() + 2;
+            } else {
+                self.i += 1;
+                let fields = self.fields()?;
+                if !self.rest().is_empty() {
+                    let message = format!(
+                        "A record ends after its fields. List alternatives after =, as in {} = Paid | Held(String).",
+                        word(name)
+                    );
+                    return Err(self.error("P003", self.at(), message));
+                }
+                let constructors = vec![Constructor { name, fields }];
+                return Ok(Declared {
+                    name,
+                    parameters,
+                    constructors,
+                });
+            }
+        }
+        let equal = self.eat(&Equal);
+        if !equal {
+            self.slip(DECLARED);
+        }
+        while self.drop(&LeftBrace, DECLARED) || self.drop(&Vbar, "Omit the first |.") {}
+        let mut constructors = Vec::new();
+        let mut fields = Vec::new();
+        while let Some(token) = self.rest().first() {
+            match token.1 {
+                RightBrace if self.i + 1 == self.tokens.len() => self.i += 1,
+                UpName { .. } if fields.is_empty() => {
+                    self.i += 1;
+                    let fields = match self.eat(&LeftParen) || self.drop(&LeftBrace, DECLARED) {
+                        true => self.fields()?,
+                        false => vec![],
+                    };
+                    constructors.push(Constructor {
+                        name: *token,
+                        fields,
+                    });
+                    match self.rest() {
+                        [] | [(_, RightBrace, _)] => {}
+                        [(_, Vbar, _), _, ..] => self.i += 1,
+                        [(_, Comma | Vbar, _), ..] | [(_, UpName { .. }, _), ..] => {
+                            self.slip("Separate alternatives with |.");
+                            self.i += usize::from(!matches!(self.rest()[0].1, UpName { .. }));
+                        }
+                        _ => {}
+                    }
+                }
+                LeftParen if constructors.is_empty() && fields.is_empty() => {
+                    self.slip(DECLARED);
+                    self.i += 1;
+                    fields = self.fields()?;
+                }
+                Name { .. } if constructors.is_empty() => {
+                    self.slip(DECLARED);
+                    fields.push(self.field()?);
+                    self.eat(&Comma);
+                }
+                _ => {
+                    let message = format!(
+                        "Declare a record as {0}(id String, total Int) and alternatives as {0} = Paid | Held(String).",
+                        word(name)
+                    );
+                    return Err(self.error("P003", token.0, message));
+                }
+            }
+        }
+        if constructors.is_empty() {
+            if equal && fields.is_empty() {
+                let message = format!(
+                    "List the alternatives, as in {} = Paid | Held(String).",
+                    word(name)
+                );
+                return Err(self.error("P003", self.at(), message));
+            }
+            constructors.push(Constructor { name, fields });
+        } else if let [only] = constructors.as_slice()
+            && parameters.is_empty()
+            && !only.fields.is_empty()
+            && word(only.name) == word(name)
+        {
+            self.slip
+                .get_or_insert((only.name.0, "A record writes its name once."));
+        }
+        Ok(Declared {
+            name,
+            parameters,
+            constructors,
+        })
+    }
+
+    fn render(&self, declared: &Declared) -> String {
+        let constructor = |c: &Constructor| {
+            let fields: Vec<_> = c
+                .fields
+                .iter()
+                .map(|field| match field.label {
+                    Some(label) => format!("{} {}", word(label), self.text(field.ty)),
+                    None => self.text(field.ty),
+                })
+                .collect();
+            match fields.as_slice() {
+                [] => word(c.name).to_owned(),
+                fields => format!("{}({})", word(c.name), fields.join(", ")),
+            }
+        };
+        let parts: Vec<_> = declared.constructors.iter().map(constructor).collect();
+        let parts = parts.join(" | ");
+        let name = word(declared.name);
+        let parameters: Vec<_> = declared.parameters.iter().map(|p| word(p)).collect();
+        let record = matches!(declared.constructors.as_slice(), [only]
+            if word(only.name) == name && !only.fields.is_empty());
+        match parameters.as_slice() {
+            [] if record => parts,
+            [] => format!("{name} = {parts}"),
+            parameters => format!("{name}({}) = {parts}", parameters.join(", ")),
+        }
+    }
+
+    /// Rules that only the author can settle.
+    fn check(&mut self, declared: &mut Declared<'a>, public: bool) -> Result<(), Diagnostic> {
+        for c in &declared.constructors {
+            let (at, name) = (c.name.0, word(c.name));
+            if matches!(name, "True" | "False") {
+                return Err(self.error("P003", at, "Boolean constructors are reserved."));
+            }
+            if BUILT_IN.contains(&name) && word(declared.name) != name {
+                let mut wrapped = name.to_owned();
+                if !c.fields.is_empty() {
+                    let types: Vec<_> = c.fields.iter().map(|f| self.text(f.ty)).collect();
+                    wrapped += &format!("({})", types.join(", "));
+                }
+                let message = format!(
+                    "A type has no second name. Use {wrapped} itself, or wrap it as {}({wrapped}).",
+                    word(declared.name)
+                );
+                return Err(self.error("P003", at, message));
+            }
+            if !public && matches!(name, "Ok" | "Error") {
+                let message = "A private Ok or Error would hide the outcome of a Result. Choose another name.";
+                return Err(self.error("P003", at, message));
+            }
+            if c.fields.len() > 1 && c.fields.iter().any(|field| field.label.is_none()) {
+                let message = format!(
+                    "{name} has {} fields. Name each one in its declaration, as in {name}(low Int, high Int).",
+                    c.fields.len()
+                );
+                return Err(self.error("P009", at, message));
+            }
+        }
+        // A lower-case type stands for any type. The declaration lists it.
+        let known: BTreeSet<_> = declared.parameters.iter().map(|p| word(p)).collect();
+        let types = declared.constructors.iter().flat_map(|c| &c.fields);
+        let mut missing: Vec<&Spanned> = Vec::new();
+        for ty in types.map(|field| field.ty) {
+            for (i, token) in ty.iter().enumerate() {
+                let variable = matches!(token.1, Token::Name { .. })
+                    && !matches!(ty.get(i + 1), Some((_, Token::Dot, _)));
+                let seen = known.contains(word(token)) || missing.iter().any(|t| t.1 == token.1);
+                if variable && !seen {
+                    missing.push(token);
+                }
+            }
+        }
+        if let Some(name) = missing.iter().find(|t| word(t).len() > 1) {
+            let message = format!(
+                "{} is no type. A type starts with a capital letter, as in total Int.",
+                word(name)
+            );
+            return Err(self.error("P003", name.0, message));
+        }
+        if let Some(first) = missing.first() {
+            let why = "List each type variable after the name of the type.";
+            self.slip.get_or_insert((first.0, why));
+            declared.parameters.extend(missing);
+        }
+        Ok(())
+    }
+
+    /// The names and types of an equation header.
+    fn header(&mut self) -> Result<Vec<Field<'a>>, Diagnostic> {
+        use Token::*;
+        let mut fields = Vec::new();
+        while let Some(token) = self.rest().first() {
+            match token.1 {
+                LeftParen | RightParen | Comma => {
+                    self.slip(HEADER);
+                    self.i += 1;
+                }
+                RArrow => {
+                    self.slip("The type of the result is inferred.");
+                    self.i += 1;
+                    self.ty()?;
+                }
+                Name { .. } | DiscardName { .. } => {
+                    self.i += 1;
+                    let mut colon = false;
+                    while self.drop(&Colon, TYPED) {
+                        colon = true;
+                    }
+                    let mut ty: &[&Spanned] = &[];
+                    if colon || typed(self.rest()) {
+                        if self.at() == token.2 {
+                            self.slip(TYPED);
+                        }
+                        ty = self.ty()?;
+                    }
+                    // A lone type variable says nothing about the parameter.
+                    if let [(_, Name { .. }, _)] = ty {
+                        ty = &[];
+                    }
+                    let label = Some(*token);
+                    fields.push(Field { label, ty });
+                }
+                UpName { .. } | Hash | Fn | LeftSquare => {
+                    let message = "A type follows the name of its parameter, as in total n Int.";
+                    return Err(self.error("P003", token.0, message));
+                }
+                _ => {
+                    let message = "Expected the name of a parameter.";
+                    return Err(self.error("P003", token.0, message));
+                }
+            }
+        }
+        Ok(fields)
+    }
+}
+
+fn declares(line: &[Spanned]) -> bool {
+    let mut words = line.iter().map(|t| &t.1).skip_while(|t| match t {
+        Token::Pub | Token::Opaque | Token::Type => true,
+        Token::Name { name } => HEADS.contains(&name.as_str()),
+        _ => false,
+    });
+    matches!(words.next(), Some(Token::UpName { .. }))
+}
+
+pub(super) struct Lowered {
+    pub tokens: Vec<Spanned>,
+    /// A module that holds only types publishes all of them.
+    pub data: bool,
+}
+
+pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lowered, Diagnostic> {
+    use Token::*;
+    let lines = declarations(source, tokens);
+    let data = match lines.first() {
+        Some(first) if declares(first) => lines.iter().all(|line| declares(line)),
+        _ => ordinary(tokens),
+    };
+    let mut out = Vec::with_capacity(tokens.len());
+    let mut changes = Vec::new();
+    let mut first = None;
+    let mut copied = 0;
+    let mut i = 0;
+    for line in lines {
+        while !std::ptr::eq(&tokens[i], &line[0]) {
+            i += 1;
+        }
+        let code = |t: &&Spanned| !matches!(t.1, NewLine | CommentNormal | CommentDoc { .. });
+        let written: Vec<_> = line.iter().filter(code).collect();
+        let mut reader = Reader {
+            module,
+            source,
+            tokens: &written,
+            i: 0,
+            slip: None,
+        };
+        let (start, end) = (line[0].0, line[line.len() - 1].2);
+        if declares(line) {
+            let mut declared = reader.declaration()?;
+            reader.check(&mut declared, data)?;
+            if let Some(slip) = reader.slip {
+                first.get_or_insert(slip);
+                changes.push((start as usize..end as usize, reader.render(&declared)));
+            }
+            out.extend_from_slice(&tokens[copied..i]);
+            emit(&declared, data, (start, end), &mut out);
+            copied = i + line.len();
+            continue;
+        }
+        let from = written
+            .iter()
+            .position(|t| !matches!(t.1, Pub | Fn | Let | Const));
+        let stop = written.iter().position(|t| matches!(t.1, Equal | Bang));
+        if let (Some(from), Some(stop)) = (from, stop)
+            && let Name { name } = &written[from].1
+        {
+            if from > 0 {
+                reader.slip("An equation starts with its name.");
+            }
+            reader.tokens = &written[from + 1..stop];
+            let fields = reader.header()?;
+            if let Some(slip) = reader.slip {
+                let mut text = name.to_string();
+                for Field { label, ty } in &fields {
+                    text += &format!(" {}", label.map_or("", word));
+                    if !ty.is_empty() {
+                        text += &format!(" {}", reader.text(ty));
+                    }
+                }
+                first.get_or_insert(slip);
+                changes.push((start as usize..written[stop - 1].2 as usize, text));
+            }
+            for ty in fields.iter().filter_map(|field| field.ty.first()) {
+                let next = line.iter().position(|t| std::ptr::eq(t, *ty));
+                let next = i + next.expect("a token of this line");
+                out.extend_from_slice(&tokens[copied..next]);
+                out.push((ty.0, Colon, ty.0));
+                copied = next;
+            }
+        }
+    }
+    if let Some((at, why)) = first {
+        return Err(respelled("P007", module, source, at as usize, why, changes));
+    }
+    out.extend_from_slice(&tokens[copied..]);
+    Ok(Lowered { tokens: out, data })
+}
+
+/// The type declarations of a module, and every other token.
+pub(super) fn split(source: &str, tokens: &[Spanned]) -> (Vec<Vec<Spanned>>, Vec<Spanned>) {
+    let mut types = Vec::new();
+    let mut rest = Vec::with_capacity(tokens.len());
+    let mut copied = 0;
+    let mut i = 0;
+    for line in declarations(source, tokens)
+        .into_iter()
+        .filter(|line| declares(line))
+    {
+        while !std::ptr::eq(&tokens[i], &line[0]) {
+            i += 1;
+        }
+        rest.extend_from_slice(&tokens[copied..i]);
+        copied = i + line.len();
+        types.push(line.to_vec());
+    }
+    rest.extend_from_slice(&tokens[copied..]);
+    (types, rest)
+}
+
+/// The declaration in the tokens of the core. What the author did not write has no width.
+fn emit(declared: &Declared, public: bool, (start, end): (u32, u32), out: &mut Vec<Spanned>) {
+    use Token::*;
+    let after = declared.name.2;
+    if public {
+        out.push((start, Pub, start));
+    }
+    out.extend([(start, Type, start), declared.name.clone()]);
+    if !declared.parameters.is_empty() {
+        out.push((after, LeftParen, after));
+        for parameter in &declared.parameters {
+            out.extend([(*parameter).clone(), (parameter.2, Comma, parameter.2)]);
+        }
+        out.push((after, RightParen, after));
+    }
+    out.push((after, LeftBrace, after));
+    for constructor in &declared.constructors {
+        out.push(constructor.name.clone());
+        let at = constructor.name.2;
+        if constructor.fields.is_empty() {
+            continue;
+        }
+        out.push((at, LeftParen, at));
+        for (i, field) in constructor.fields.iter().enumerate() {
+            let at = field.ty[0].0;
+            if i > 0 {
+                out.push((at, Comma, at));
+            }
+            if let Some(label) = field.label {
+                out.extend([label.clone(), (at, Colon, at)]);
+            }
+            out.extend(field.ty.iter().map(|t| (*t).clone()));
+        }
+        let at = constructor
+            .fields
+            .last()
+            .map_or(at, |f| f.ty[f.ty.len() - 1].2);
+        out.push((at, RightParen, at));
+    }
+    out.push((end, RightBrace, end));
+}

@@ -1,9 +1,11 @@
 //! Equation headers. The ordinary parser still owns every expression.
 //! Inserted punctuation occupies zero bytes, except the opening brace at '='.
+pub(crate) mod annotations;
 pub(crate) mod canonical;
 mod chain;
 pub(crate) mod names;
 mod pipes;
+mod types;
 pub(crate) mod words;
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
 use aiv_core::{
@@ -115,7 +117,6 @@ fn parameter_end(
     module: &str,
     header: &[Spanned],
     start: usize,
-    edition: u8,
 ) -> Result<usize, Diagnostic> {
     use Token::*;
     let mut i = start + 1;
@@ -123,16 +124,6 @@ fn parameter_end(
         return Ok(i);
     }
     i += 1;
-    if edition == 5 {
-        if !matches!(header.get(i), Some((at, Colon, _)) if *at == header[i-1].2) {
-            return Err(canonical::error(
-                module,
-                header[i - 1].0,
-                "Annotate an equation parameter with name::Type, or omit its type for inference.",
-            ));
-        }
-        i += 1;
-    }
     let annotation = i;
     let mut depth = 0usize;
     while let Some((at, token, _)) = header.get(i) {
@@ -501,18 +492,11 @@ fn lower<'a>(
         if arity > 0 {
             out.push((at, Comma, at));
         }
-        let next = parameter_end(module, header, i, edition)?;
+        let next = parameter_end(module, header, i)?;
         if let Some(name) = boolean(&header[i].1) {
             bound.insert(name);
         }
-        if edition == 5 && next > i + 1 {
-            // Fold only the annotation separator, retaining both source bytes.
-            out.push(header[i].clone());
-            out.push((header[i + 1].0, Colon, header[i + 2].2));
-            out.extend_from_slice(&header[i + 3..next]);
-        } else {
-            out.extend_from_slice(&header[i..next]);
-        }
+        out.extend_from_slice(&header[i..next]);
         i = next;
         arity += 1;
     }
@@ -607,10 +591,13 @@ pub fn parse(
 ) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
     let canonical = edition >= 4;
     let tokens = scan(module, source)?;
+    let mut data = ordinary(&tokens);
+    let mut typed = Vec::new();
     if edition == 5 {
         names::no_imports(module, &tokens)?;
+        let lowered = types::lower(module, source, &tokens)?;
+        (typed, data) = (lowered.tokens, lowered.data);
     }
-    let data = ordinary(&tokens);
     if canonical {
         canonical::surface(module, source, &tokens, data, edition == 5)?;
     }
@@ -645,11 +632,13 @@ pub fn parse(
     }
     let mut aliases = BTreeMap::new();
     let mut sites = words::Sites::new();
+    let mut kinds = Vec::new();
     let tokens = if edition == 5 {
-        let lowered = names::lower(module, source, &tokens, names, policy, false)?;
+        let lowered = names::lower(module, source, &typed, names, policy, false)?;
         aliases = lowered.aliases;
-        words::annotations(module, source, &tokens)?;
-        let (tokens, found) = words::lower(module, source, lowered.tokens, policy)?;
+        let (found, tokens) = types::split(source, &lowered.tokens);
+        kinds = found;
+        let (tokens, found) = words::lower(module, source, tokens, policy)?;
         sites = found;
         tokens
     } else {
@@ -668,6 +657,11 @@ pub fn parse(
         error_sigil,
     } = lower_expressions(module, source, tokens, &policy.imports)?;
     let mut paths = imports(module, &tokens, policy)?;
+    for kind in &kinds {
+        for (path, span) in imports(module, kind, policy)? {
+            paths.entry(path).or_insert(span);
+        }
+    }
     for (path, (_, at)) in &aliases {
         paths.entry(path).or_insert((*at, *at));
     }
@@ -684,6 +678,20 @@ pub fn parse(
     }
     let mut effects = Effects::new();
     let mut expected = Vec::new();
+    for kind in &kinds {
+        let [.., (_, _, end)] = kind.as_slice() else {
+            continue;
+        };
+        if let Some((start, Token::UpName { name }, name_end)) = kind.get(1) {
+            let span = src_span::SrcSpan::new(*start, *name_end);
+            expected.push(Expected::Variant {
+                name,
+                span,
+                end: *end,
+            });
+        }
+        out.extend_from_slice(kind);
+    }
     let lines = declarations(source, &tokens);
     // A named function can also appear without parentheses in a pipeline.
     let functions: BTreeSet<_> = lines
@@ -692,7 +700,7 @@ pub fn parse(
         .collect();
     for line in lines {
         if let (start, Token::UpName { name }, name_end) = &line[0] {
-            crate::variants::lower(module, line, &mut out, error_sigil, edition == 5)?;
+            crate::variants::lower(module, line, &mut out, error_sigil)?;
             expected.push(Expected::Variant {
                 name,
                 span: src_span::SrcSpan::new(*start, *name_end),
@@ -752,7 +760,7 @@ pub fn parse(
                         && t.end_position == end
                         && matches!(t.publicity, Publicity::Private)
                         && !t.opaque
-                        && t.parameters.is_empty()
+                        && (edition == 5 || t.parameters.is_empty())
                         && !t.constructors.is_empty()
                         && t.external_erlang.is_none()
                         && t.external_javascript.is_none()

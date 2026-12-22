@@ -8,7 +8,7 @@ use std::{
 use tempfile::TempDir;
 
 const CONSOLE: &str = "exports=['main']\nimports=['aiv/console']\ngrants=['Print']";
-const DOMAIN: &str = "pub type Seat { Seat(name: String) }\npub type Gate { Gate(name: String) }\n";
+const DOMAIN: &str = "Seat(name String)\nGate(name String)\n";
 const BOARD: &str = r#"board town gate = town <> " at " <> gate"#;
 const OWNER: &str = r#"owner seat = case seat
   Free -> "available"
@@ -295,8 +295,12 @@ fn a_field_projection_keeps_the_private_producer_in_the_emitted_module() {
     for (edition, call) in [(4, "~p(ready().name)"), (5, "print(ready.name)")] {
         let seat = if edition == 5 { "Seat" } else { "domain.Seat" };
         let src = format!("main!Print = {call}\nready = {seat}(\"local\")");
+        let domain = match edition {
+            4 => "pub type Seat { Seat(name: String) }\n",
+            _ => DOMAIN,
+        };
         App::new(edition, &src, policy)
-            .module("domain", DOMAIN)
+            .module("domain", domain)
             .run("local");
     }
     let src = "main = ready().name\nready!Print =\n  let _ = print(\"effect\")\n  Seat(\"local\")";
@@ -337,18 +341,20 @@ fn annotations_resolve_records_without_weakening_nominal_types() {
     };
     let app =
         |ty: &str, manifest: &str| App::new(5, &program(ty), manifest).module("domain", DOMAIN);
-    app("::Seat", policy).run("A");
-    app("::Gate", policy).reject("T001", 3);
+    app(" Seat", policy).run("A");
+    app(" Gate", policy).reject("T001", 3);
     app(":Seat", policy).reject("P007", 4);
-    app("::domain.Seat", policy).reject("P008", 4);
+    app("::Seat", policy).reject("P007", 4);
+    app(" domain.Seat", policy).reject("P008", 4);
     let inputs = format!("{policy}\n[inputs]\n\"main.label\"=['seat:domain.Seat']");
     app("", &inputs).run("A");
-    app("::Seat", &inputs).reject("P007", 4);
-    let explicit = BOARD.replace("town gate", "town::String gate::String");
+    app(" Seat", &inputs).reject("P007", 4);
+    let explicit = BOARD.replace("town gate", "town String gate String");
+    // <> already says that both are String.
     console(&format!(
         "main!Print = \"Lima\",\"B2\" |> board print\n{explicit}"
     ))
-    .run("Lima at B2");
+    .reject("P010", 2);
 }
 
 #[test]

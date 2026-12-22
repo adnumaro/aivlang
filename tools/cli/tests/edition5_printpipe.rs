@@ -81,7 +81,7 @@ owner seat = case seat
     );
     fs::write(
         dir.path().join("src/domain.aivl"),
-        "pub type Seat { Free Held(String) }\n",
+        "Seat = Free | Held(String)\n",
     )
     .unwrap();
     let out = kit(&dir).arg("run").output().unwrap();

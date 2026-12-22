@@ -17,7 +17,11 @@ grants = ['Print']
 [modules.domain]
 exports = []
 ";
-const DOMAIN: &str = "pub type Point { Point(x: Int, y: Int) }
+const DOMAIN: &str = "Point(x Int, y Int)
+Shape = Empty | Circle(center Point, radius Int) | Named(label String)
+Problem = Missing | Error(field String, reason String)
+";
+const DOMAIN4: &str = "pub type Point { Point(x: Int, y: Int) }
 pub type Shape { Empty Circle(center: Point, radius: Int) Named(label: String) }
 pub type Problem { Missing Error(field: String, reason: String) }
 ";
@@ -37,7 +41,8 @@ fn files(edition: u8, policy: &str, sources: &[(&str, &str)]) -> TempDir {
 }
 
 fn project(edition: u8, main: &str) -> TempDir {
-    files(edition, POLICY, &[("domain", DOMAIN), ("main", main)])
+    let domain = if edition == 5 { DOMAIN } else { DOMAIN4 };
+    files(edition, POLICY, &[("domain", domain), ("main", main)])
 }
 
 fn kit(root: &Path, args: &[&str], input: &str) -> Output {
@@ -88,7 +93,7 @@ fn the_new_spelling_runs() {
     // A local name that equals the module does not capture a bare type.
     let dir = project(
         5,
-        r#"Range = Range(low: Int, high: Int)
+        r#"Range(low Int, high Int)
 State = Idle | Busy(Point)
 main!Print =
   let y = 2
@@ -119,7 +124,7 @@ state s = case s
 fn a_swap_of_two_values_changes_nothing_or_does_not_compile() {
     let program = |value: &str| {
         format!(
-            "main!Print = 1,2 |> make show print\nmake x y = {value}\nshow p::Point = case p\n  Point(x: 1, y: 2) -> \"kept\"\n  _ -> \"swapped\"\n"
+            "main!Print = 1,2 |> make show print\nmake x y = {value}\nshow p = case p\n  Point(x: 1, y: 2) -> \"kept\"\n  _ -> \"swapped\"\n"
         )
     };
     for value in [
@@ -136,11 +141,7 @@ fn a_swap_of_two_values_changes_nothing_or_does_not_compile() {
         "Point(x: 1, 2)",
         "Point(1, y: 2)",
     ] {
-        refused(
-            &project(5, &program(value)),
-            "P009",
-            "Point(x: Int, y: Int)",
-        );
+        refused(&project(5, &program(value)), "P009", "Point(x Int, y Int)");
     }
 }
 
@@ -161,12 +162,12 @@ const REFUSED: &[(&str, &str, &str)] = &[
     (
         "P008",
         "Point needs no module",
-        "main = f(Point(x: 1, y: 2))\nf p::domain.Point = p.x",
+        "main = f(Point(x: 1, y: 2))\nf p domain.Point = p.x",
     ),
     (
         "P008",
         "Point needs no module",
-        "main = f([Point(x: 1, y: 2)])\nf p::List(domain.Point) = p",
+        "main = f([Point(x: 1, y: 2)])\nf p List(domain.Point) = p",
     ),
     (
         "P008",
@@ -356,9 +357,8 @@ const REFUSED: &[(&str, &str, &str)] = &[
     (
         "P009",
         "Name each one",
-        "R = A | Range(low: Int, Int)\nmain = 1",
+        "R = A | Range(low Int, Int)\nmain = 1",
     ),
-    ("P009", "takes no name", "R = A | Range(low: Int)\nmain = 1"),
     ("P007", "Omit import lines", "import domain\nmain = 1"),
 ];
 
@@ -499,8 +499,8 @@ loud s = s <> "!"
 fn one_repair_covers_every_old_habit_of_a_module() {
     let old = "main!Print =\n  let p = ready()\n  ~p(show(name(domain.Circle(center: p, radius: 1))))\nready = domain.Point(x: 1, y: 2)\nname s:domain.Shape = case s\n  domain.Circle(center: domain.Point(x: x, ..), ..) -> size(x)\n  _ -> \"none\"\nsize n:Int = n |> f\"$0:d\"\nshow s = s <> \"!\"\n";
     let dir = project(5, old);
-    let d = refused(&dir, "P008", "needs no module");
-    let line = "Write Circle(center: p, radius: 1) |> name show print";
+    let d = refused(&dir, "P007", "A type follows its name after a space.");
+    let line = "Write name s = case s";
     assert!(d["message"].as_str().unwrap().ends_with(line), "{d}");
     let read = |args: &[&str]| -> Value {
         serde_json::from_slice(&kit(dir.path(), args, "").stdout).unwrap()
@@ -537,7 +537,7 @@ fn edition_4_keeps_its_own_spelling() {
 /// A command that decides on its own what is checked accepts what `check` refuses.
 #[test]
 fn every_command_refuses_the_same_program() {
-    let good = "main!Print = Point(x: 1, y: 2) |> show print\nshow p::Point = \"ok\"\n";
+    let good = "main!Print = Point(x: 1, y: 2) |> show print\nshow p Point = \"ok\"\n";
     let commands: &[&[&str]] = &[
         &["check", "--json"],
         &["build"],
@@ -565,7 +565,7 @@ fn every_command_refuses_the_same_program() {
         }
     }
     for (code, from, to) in [
-        ("P008", "p::Point", "p::domain.Point"),
+        ("P008", "p Point", "p domain.Point"),
         ("P009", "Point(x: 1, y: 2)", "Point(1, 2)"),
         ("P009", "Point(x: 1, y: 2)", "Point(x: 1)"),
         ("P007", "= \"ok\"", "= word()\nword = \"ok\""),
@@ -613,20 +613,20 @@ fn every_command_refuses_the_same_program() {
 
 #[test]
 fn single_input_and_new_projects_select_the_edition() {
-    let source = "R = A | Range(low: Int, high: Int)\nmain!Print = Range(high: 3, low: 1) |> f print\nf r = case r\n  Range(low, high) if low < high -> \"ok\"\n  _ -> \"no\"\n";
+    let source = "R = A | Range(low Int, high Int)\nmain!Print = Range(high: 3, low: 1) |> f print\nf r = case r\n  Range(low, high) if low < high -> \"ok\"\n  _ -> \"no\"\n";
     let dir = tempdir().unwrap();
     let root = dir.path();
     assert_eq!(
         success(kit(root, &["single", "--edition", "5"], source)),
         "ok\n"
     );
-    let named = "R = A | Range(low: Int, high: Int)\nmain = 1";
+    let named = "R = A | Range(low Int, high Int)\nmain = 1";
     let out = kit(root, &["single", "--check"], named);
     assert!(
         String::from_utf8_lossy(&out.stderr).contains("P003"),
         "{out:?}"
     );
-    let positional = "R = Range(low: Int, high: Int)\nmain = Range(1,3)";
+    let positional = "Range(low Int, high Int)\nmain = Range(1,3)";
     let out = kit(root, &["single", "--check", "--edition", "5"], positional);
     assert!(
         String::from_utf8_lossy(&out.stderr).contains("P009"),
@@ -646,7 +646,7 @@ fn arguments_with_effects_run_as_written() {
         project(
             5,
             &format!(
-                "Pair = Pair(a: Int, b: Int)\nmain!Print = show(Pair(a: 1, b: 2))\nshow p::Pair!Print = done({value})\ndone p::Pair!Print = print(\"done\")\nsay s n!Print =\n  let _ = print(s)\n  n\ntwice n = n * 2\n"
+                "Pair(a Int, b Int)\nmain!Print = show(Pair(a: 1, b: 2))\nshow p Pair!Print = done({value})\ndone _p Pair!Print = print(\"done\")\nsay s n!Print =\n  let _ = print(s)\n  n\ntwice n = n * 2\n"
             ),
         )
     };
@@ -676,9 +676,9 @@ exports = []
 
 #[test]
 fn a_second_declaration_is_one_repair() {
-    let main = "main = total([Point(x: 1, y: 2)],0)\ntotal ps n::Int = case ps\n  [Point(x, ..), ..rest] -> total(rest,n + x)\n  [] -> n\nfirst p::Point = p.x + p.y\n";
-    let one = "pub type Other { Other }\n";
-    let two = "pub type Point { Point(x: String, z: Int) }\n";
+    let main = "main = total([Point(x: 1, y: 2)],0)\ntotal ps n = case ps\n  [Point(x, ..), ..rest] -> total(rest,n + x)\n  [] -> n\nfirst p Point = p.x + p.y\n";
+    let one = "Other = Other\n";
+    let two = "Point(x String, z Int)\n";
     let dir = files(
         5,
         TWO,
@@ -728,8 +728,8 @@ fn a_second_declaration_is_one_repair() {
 
 #[test]
 fn repair_asks_when_the_types_do_not_choose() {
-    let same = "pub type Point { Point(x: Int, y: Int) }\n";
-    let main = "main = 1\nfirst p::Point = p.x\n";
+    let same = "Point(x Int, y Int)\n";
+    let main = "main = 1\nfirst p Point = p.x\n";
     let dir = files(
         5,
         TWO,
@@ -762,9 +762,9 @@ grants = ['Print']
 imports = ['orders/types']
 [modules.'orders/types']
 ";
-    let orders = "pub type Order { Order(id: String, units: Int) }\n";
-    let billing = "pub type Invoice { Invoice(order: Order, total: Int) }\n";
-    let main = "main!Print = Invoice(total: 3, order: Order(units: 2, id: \"a\")) |> show print\nshow i::Invoice = name(i.order)\nname o::Order = o.id\n";
+    let orders = "Order(id String, units Int)\n";
+    let billing = "Invoice(order Order, total Int)\n";
+    let main = "main!Print = Invoice(total: 3, order: Order(units: 2, id: \"a\")) |> show print\nshow i Invoice = name(i.order)\nname o Order = o.id\n";
     let sources = [
         ("billing/types", billing),
         ("orders/types", orders),
@@ -782,14 +782,14 @@ imports = ['orders/types']
     }
     fs::write(
         dir.path().join("src/billing/types.aivl"),
-        "pub type Invoice { Invoice(Order, Int) }\n",
+        "Invoice(Order, Int)\n",
     )
     .unwrap();
     refused(&dir, "P009", "Name each one");
     // Two declarations that no spelling can tell apart.
     fs::write(
         dir.path().join("src/billing/types.aivl"),
-        format!("{orders}pub type Invoice {{ Paid }}\n"),
+        format!("{orders}Invoice = Paid\n"),
     )
     .unwrap();
     refused(&dir, "P008", "Rename one module");
@@ -810,10 +810,10 @@ queries.add = ['n', 'step']
 [access]
 member = ['n', 'step']
 ";
-    let domain = "pub type Item { Item(n: Int, step: Int, note: String) }\n";
+    let domain = "Item(n Int, step Int, note String)\n";
     let item = |view: &str| {
         format!(
-            "main key next::Item prior = Commit\nadd view::{view} body::View = View(step: body.step, n: view.n + body.n)\n"
+            "main key next Item prior = Commit\nadd view {view} body View = View(step: body.step, n: view.n + body.n)\n"
         )
     };
     let check = |source: &str| {
@@ -829,22 +829,22 @@ member = ['n', 'step']
     let out =
         check(&item("View").replace("step: body.step, n: view.n + body.n", "view.n, body.step"));
     assert!(
-        String::from_utf8_lossy(&out.stderr).contains("View(n: Int, step: Int)"),
+        String::from_utf8_lossy(&out.stderr).contains("View(n Int, step Int)"),
         "{out:?}"
     );
 }
 
 #[test]
 fn cards_discovery_and_messages_use_the_project_spelling() {
-    let source = "main!Print = Empty |> show print\nshow s::Shape = case s\n  Empty -> \"\"\n  _ -> \"other\"\n";
+    let source = "main!Print = Empty |> show print\nshow s = case s\n  Empty -> \"\"\n  _ -> \"other\"\n";
     let dir = project(5, source);
     let root = dir.path();
     let ask = |args: &[&str]| success(kit(root, args, ""));
     assert_eq!(
         ask(&["describe", "main.show", "--signature"]),
-        "main.show(s:Shape)->String\n"
+        "main.show(s Shape)->String\n"
     );
-    let point = "Point(x:Int,y:Int)->Point\n";
+    let point = "Point(x Int,y Int)->Point\n";
     assert_eq!(ask(&["discover", "main.show", "--name", "Point"]), point);
     assert_eq!(
         ask(&["discover", "main.show", "--name", "Named"]),
@@ -866,7 +866,10 @@ fn cards_discovery_and_messages_use_the_project_spelling() {
             "{out:?}"
         );
     }
-    assert!(ask(&["context", "main", "--types"]).contains("Circle(center: Point, radius: Int)"));
+    assert!(
+        ask(&["context", "main", "--types"])
+            .contains("domain.Shape = Empty | Circle(center Point, radius Int)")
+    );
     assert!(ask(&["teach", "main.main", "--reference"]).contains("Name constructor fields"));
 
     let missing = project(5, "main = show(Empty)\nshow s = case s\n  Empty -> 1\n");
@@ -876,7 +879,7 @@ fn cards_discovery_and_messages_use_the_project_spelling() {
     let filled = "main = show(Empty)\nshow s = case s\n  Empty -> 1\n  Circle(center, radius) -> center.x + radius\n  Named(label) -> 2\n";
     success(kit(project(5, filled).path(), &["check"], ""));
     refused(
-        &project(5, "main = show(Empty)\nshow s::Point = s.x\n"),
+        &project(5, "main = show(Empty)\nshow s Point = s.x\n"),
         "T001",
         "    Point\n\nFound type:\n\n    Shape",
     );

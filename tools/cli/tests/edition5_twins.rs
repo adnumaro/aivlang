@@ -97,7 +97,7 @@ fn a_transaction_with_dispatch_has_an_equal_twin() {
         let config = config.replacen("edition = 4", edition, 1);
         fs::write(root.join("aiv.toml"), config).unwrap();
         for (from, to) in [
-            (example.join("src/domain.aivl"), "src/domain.aivl"),
+            (sources.join("domain.aivl"), "src/domain.aivl"),
             (example.join("samples/gateway.toml"), "samples/gateway.toml"),
             (sources.join("adapter.aivl"), "src/adapter.aivl"),
             (sources.join("payment.aivl"), "src/payment.aivl"),
