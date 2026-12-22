@@ -20,7 +20,15 @@ AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3 and N5 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. With N5 fixed the server Kit prints `38 closed, 4 open, 1 groups skipped` and the native Kit `35 closed, 3 open, 1 groups skipped`. The native Kit of `3c9445d` prints `18 closed, 8 open, 2 groups skipped`, with N1, N2, N3 and N5 open. That of `c6eecb1` leaves N5 open.
+N1 to N3 and N5 to N8 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `38 closed, 4 open, 1 groups skipped` and the native Kit `38 closed, 3 open, 1 groups skipped`. Older native Kits leave these open:
+
+| Kit | Open among N1 to N8 |
+|---|---|
+| `3c9445d` | N1, N2, N3, N5, N6, N7 |
+| `c6eecb1` | N5, N6, N7 |
+| `c8bda64` | N6, N7, N8 |
+
+N8 is closed on the first two, because they started a second container only after a stop.
 
 Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It printed them as open, although that Kit had answered `X107` and judged nothing.
 
@@ -58,6 +66,9 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | N3 | `targets/plain.json` with a program named `docker` that exits 255 | `aivk check-targets` | `3c9445d` | N006 with the rule stopped on every case | N007 |
 | N4 | none, see below | `aivk check-targets` | `3c9445d` | Two different invalid UTF-8 answers compare equal | A difference |
 | N5 | `targets/long.json` | `aivk check-targets` | `3c9445d`, still open on `c6eecb1` | N006 with the rule stopped on ARM64 for the third of three equal cases and for one long answer | `ok: true` |
+| N6 | `shop/one.json` | `aivk check-targets` | `3c9445d`, still open on `c8bda64` | P003, an ambiguous qualifier, for a project that `aivk check` accepts | `ok: true` |
+| N7 | `orders/many.json` | `aivk check-targets` | `3c9445d`, still open on `c8bda64` | N003, a stack frame too large, and nothing about the second case | N006 naming the second case, with a verdict for the first |
+| N8 | `orders/two.json` with a program named `docker` that refuses its second start | `aivk check-targets` | `c8bda64` | N007 and nothing about the difference | N006 naming the difference |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
@@ -70,5 +81,5 @@ Cases K1 to K7 use the base and approved projects under `rule/`. The case files 
 - K5 did not escape its author, who reported it as a limit. It is here so that the limit replays.
 - K6 and K7 did not escape either. The author of the K5 fix found them by attacking it before review. Two of the K6 inputs passed versions of that fix that were never committed. The other three were written with the last version. Only that version and `3723904` can be replayed.
 - O4 is no checker escape. It stands in for one that nobody has found: a module that the compiler would never emit, linked where a generated module belongs. The script replays the console half. The half inside the dispatcher needs PostgreSQL. The live test `a_faulty_module_finds_no_credential_during_a_delivery` and the offline test `a_faulty_module_finds_nothing_that_the_dispatcher_holds` in `tools/cli/tests` cover it. The probe does not ask the operating system about other processes. A program that did would still find the credential, see the [limits](../../docs/research/outbound.md#limits).
-- N4 has no input here. No rule is known that prints invalid UTF-8. The unit test `two_different_invalid_bytes_are_two_answers` in `tools/cli/src/check_rule/targets.rs` runs a program that does. It failed on the code of `3c9445d`.
+- N4 has no input here. No rule is known that prints invalid UTF-8. The unit test `two_different_invalid_bytes_are_two_answers` in `tools/cli/src/check_rule/targets.rs` holds such an output. An earlier form of it failed on the code of `3c9445d`.
 - The sorting into patterns is one reviewer's judgement.

@@ -205,9 +205,13 @@ bin/native/aivk check-targets examples/records --cases tools/cli/tests/fixtures/
 just targets examples/records tools/cli/tests/fixtures/rule_records.json
 ```
 
-The [command](../../tools/cli/src/check_rule/targets.rs) copies the modules that the operation's module imports and writes two modules beside them, a console entry and a writer. Their names are chosen so that no module of the project has them. Each case becomes a program of its own that calls the operation with the case values as Aiv literals and prints the answer. Both targets compile that same source. The project stays untouched and its `[web]`, `[postgres]` and `[access]` settings are left out. Off Linux ARM64 the ELF runs in the pinned image of [check.sh](../../bench/arm64/check.sh) with `--pull=never`, no network, a read-only filesystem and 60 seconds of CPU. No two cases share a process, so a verdict depends on its own case only. Four cases run at once.
+The [command](../../tools/cli/src/check_rule/targets.rs) copies the modules that the operation's module imports and writes a program for each case beside them. The program calls the operation with the case values as Aiv literals and prints the answer. Both targets compile that same source. The project stays untouched and its `[web]`, `[postgres]` and `[access]` settings are left out.
 
-Agreement means that both targets printed the same bytes for a case. Two different values of one type never print alike. A String is written as its UTF-8 byte count, a colon and its bytes, so `["a", "b"]` prints `[1:a,1:b,]` and the single text `a","b` prints `[5:a","b,]`. The answer is written piece by piece and never built as one text, so a long answer does not fill the memory of the ARM64 program. One case with 150,000 texts agrees.
+A generated module imports at most one module of the project, and every name it adds starts with a prefix that no project module has. So a rule in `shop/project` can take its types from `lib/project`, and the check never puts two names of the project into a scope where the project did not.
+
+**A verdict depends on its own case only.** Each case is generated, checked, built and run by itself. One container runs the ARM64 programs and one Erlang VM runs the OTP modules, with a process for each case and four at once. Each process leaves its output and its status in files of its own. If a runner ends early, the cases that it had not finished run again alone. The container uses the pinned image of [check.sh](../../bench/arm64/check.sh) with `--pull=never`, no network and a read-only filesystem. On Linux ARM64 the programs run directly.
+
+Agreement means that both targets printed the same bytes for a case. Two different values of one type never print alike. A String is written as its UTF-8 byte count, a colon and its bytes, so `["a", "b"]` prints `[1:a,1:b,]` and the single text `a","b` prints `[5:a","b,]`. The answer is written piece by piece and never built as one text. Texts cost the ARM64 program no memory, and one case with 150,000 of them agrees. A number is built digit by digit and nothing is freed. An answer with 900,000 numbers of seven digits agrees. One with 300,000 numbers of nineteen digits fills the arena while it is printed, with status 120, and is unfinished.
 
 The program prints one fixed line when it starts and another when the rule has answered. They separate the rule from what runs it:
 
@@ -215,13 +219,28 @@ The program prints one fixed line when it starts and another when the rule has a
 | --- | --- |
 | Nothing before its whole answer | An answer |
 | An Erlang exception, or a halt or fault of the ARM64 code, before the rule answered | A stop of the rule on that target |
-| Anything else before the rule answered, such as a kill or the time limit | Unfinished, without a verdict |
-| Anything at all after the rule answered | Unfinished, without a verdict |
-| The program never started | `N007` for ARM64, `B001` for OTP. The whole check ends |
+| Anything else before the rule answered, such as a kill or a limit | Unfinished, without a verdict |
+| Anything at all after the rule answered | Unfinished, with what is missing: the end of the answer, or only a clean exit |
+| The program never started, or could not be built | Unfinished, with the diagnostic of that case |
 
 **A rule that is meant to stop on both targets always fails this check.** A stop is no answer, so there is nothing to compare. Leave such a case out of the file and test the stop on each target by itself.
 
-Agreement prints a JSON report with `ok`, `cases` and `stopped`. A difference exits 1 with `N006` and lists each case in `details.differences` with what each target did. Cases that the check could not finish are listed in `details.unfinished`. When there is no difference beside them the code is `N008`. A construct that the native emitter refuses ends the check with its own diagnostic. The emitter and the native subset are unchanged.
+The JSON report has a row for every case in `results`, with `agree`, `differ` or `unfinished`. A difference exits 1 with `N006` and shows in `details.differences` what each target did. Cases without a verdict are in `details.unfinished` and never hide a difference. When there is no difference beside them the code is `N008`. When every case fails for one reason, that reason is the code: `N001`, `N003` or `N005` for a construct that the native emitter refuses, `N007` without a Linux ARM64 to run on. The emitter and the native subset are unchanged.
+
+An input has no size limit of its own. A case file can hold 256 KiB, and a list of 128,000 numbers fills it and agrees.
+
+### What it costs
+
+Seconds on one Mac with other work, at a load between 50 and 90 on ten cores. The runs followed each other, old and new in turn.
+
+| Run | `c8bda64` | Now |
+| --- | ---: | ---: |
+| 32 small cases | 33.4 and 52.7 | 2.4 and 1.4 |
+| 80 cases with 1,001 texts each | 49.5 | 1.8 and 1.9 |
+| [check.sh](../../bench/arm64/targets/check.sh) as it was in `c8bda64` | 28.8 | 6.4 |
+| [count.sh](../../bench/arm64/targets/count.sh) | 72.2 | 17.7 |
+
+A build for ARM64 takes about 20 milliseconds, so each case can have its own. The time went into starting a container and three Erlang VMs for each case. `docker exec` was no way out. Ten of them took 2.6 seconds against 2.9 for ten `docker run`.
 
 ### Projects the backend accepts
 
@@ -270,14 +289,16 @@ Seven of the ten are silent on ARM64. The process exits 0 and prints the other a
 - **No Float in a case or an answer.** The case format has no Float, so `check-rule` and `check-targets` both refuse it with `D004`. The Float rows above use constants inside the rule.
 - **A failed `machine.parse`.** It needs the `Machine` grant and `check-rule` accepts pure operations only. A rule that tries is refused with `E301`. This difference was not tried.
 - **The record host.** The rule runs under a generated console entry on both targets. Decoding, actor binding and time stay with OTP and are not compared.
-- **A rule that never ends.** The container stops after 60 seconds of CPU and OTP after 120 seconds. The case is unfinished on both, the same as a rule that is only slow.
+- **A rule that never ends, or is only slow.** An ARM64 program has 60 seconds of CPU. On OTP a case has 4,000 million reductions and 512 MiB. These count work, so the load of the machine does not change them. The case is unfinished. `c8bda64` gave OTP 120 seconds by the clock, and at a load near 80 a case with 150,000 texts reached them once.
+- **A runner that hangs.** The check waits five minutes, and five more for each four cases. A very busy machine can reach this limit. The cases left are then unfinished.
+- **The packaged program.** OTP runs the compiled modules in one VM and not the escript that `aivk build` writes.
 - **The arena of the target.** A freestanding program has 128 MiB and never frees. A rule that needs more stops on ARM64 with status 120 and is reported as a difference, because the same rule stops in any freestanding program.
 - **A fault that looks like the program's own.** A runner can die before the rule has answered and leave a status that the ARM64 runtime also uses. That is taken for a stop of the rule. It is reported as a difference and never as agreement.
 - **A fault shared by both targets.** Both answers are written by the same Aiv source. An error in the rule that both targets repeat agrees. `check-rule` compares with the expected answer and this command does not.
 
-The first version, `3c9445d`, printed text without its length and separated cases with a mark. It accepted two targets that disagreed in two ways and blamed the rule for a container that never started. A reviewer found this, not its author. The second, `c6eecb1`, still ran every case in one process and built each answer in memory. It blamed the rule when its own writer filled the arena: with 80 cases that each return 1,001 short texts it reported two stops, and one case with 5,778 texts was enough for one. The inputs are kept as [N1 to N5](escapes.md#comparing-two-targets). The count above was run again after each fix and every row is the same.
+The first version, `3c9445d`, printed text without its length and separated cases with a mark. It accepted two targets that disagreed in two ways and blamed the rule for a container that never started. A reviewer found this, not its author. The second, `c6eecb1`, still ran every case in one process and built each answer in memory. It blamed the rule when its own writer filled the arena: with 80 cases that each return 1,001 short texts it reported two stops, and one case with 5,778 texts was enough for one. The third, `c8bda64`, let one case erase the others and refused a valid project. The inputs are kept as [N1 to N8](escapes.md#comparing-two-targets). The count above was run again after each fix and every row is the same.
 
-The first harness called every case from one body. Edition 4 refused it with `P003` at nine bindings, so each case called the next until each became its own program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
+The first harness called every case from one body. Edition 4 refused it with `P003` at nine bindings, so each case called the next until each became its own program. The first long input built the list in one function and passed the 4,080 bytes of an ARM64 frame. Split into parts, 32,000 items gave `N004`, because the code that builds them put the rule more than 1 MiB away from its overflow handler. That code now comes first in the program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
 
 ## Local Qwen inference
 
