@@ -24,6 +24,8 @@ const aim = (n,mode) => {
   const item = views.get(n+'/'+mode).toArray().find(({kind}) => kind instanceof design.Control && kind.key === key)
   return item && item.kind.open.toArray().length ? 'live' : item ? 'retired' : 'refused'
 }
+// Red over gray keeps green and blue equal. An emoji does not.
+const pure = (data,r,g,b) => data[r] > data[g]+16 && Math.abs(data[g]-data[b]) <= 4
 const problems = [], count = {}
 const tally = name => { count[name] = (count[name] || 0)+1 }
 const complain = text => { problems.push(text) }
@@ -35,7 +37,7 @@ function ask(name,{red,flat,mixed,without},at,color,skip = () => false) {
   const shown = new Map()
   for (const n of tiles) {
     if (skip(n)) { tally(name+' skipped'); continue }
-    const reds = some(n,p => red[p+r] > red[p+g]+16), state = aim(n,RED)
+    const reds = some(n,p => pure(red,p+r,p+g,p+b)), state = aim(n,RED)
     tally(name+' '+(state === 'retired' && !reds ? 'hidden' : state))
     if (state === 'live' && !reds) complain('view '+n+' '+name+': a control takes a press and shows nothing')
     if (state === 'retired' && reds) shown.set(n,reds)
@@ -122,7 +124,7 @@ try {
   for (const [n,reds] of shown) {
     const solo = await picture(app.alone,app.solo,'alone',() => 400,() => 250,[n],small)
     let whole = 0
-    for (let p=0; p<solo.length; p+=4) if (solo[p] > solo[p+1]+16) whole++
+    for (let p=0; p<solo.length; p+=4) if (pure(solo,p,p+1,p+2)) whole++
     share[reds >= whole*.98 ? 3 : reds >= whole*.5 ? 2 : reds >= whole*.1 ? 1 : 0]++
   }
   if (streams.length) {
