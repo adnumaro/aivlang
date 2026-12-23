@@ -41,7 +41,8 @@ pub struct Sheet {
 #[derive(Clone, PartialEq, Debug)]
 pub struct Given {
     pub at: String,
-    /// The recording from which the Kit took it. Otherwise the author gave it.
+    /// The mark of the recording from which the Kit took it. A name could go to
+    /// another reply. Without a mark the author gave it.
     pub from: Option<String>,
 }
 
@@ -113,7 +114,7 @@ pub fn decode(bytes: &[u8]) -> Option<(String, Sheet)> {
         form::judge(form::about(name), at).ok()?;
         let from = match &given["from"] {
             Value::Null => None,
-            from => Some(from.as_str().filter(|from| sampled(from))?.to_owned()),
+            from => Some(from.as_str().filter(|from| marked(from))?.to_owned()),
         };
         let at = at.to_owned();
         sheet.places.insert(name.into(), Given { at, from });
@@ -132,9 +133,9 @@ pub fn titled(name: &str) -> bool {
             .all(|p| identifier(p) || types::nominal(p))
 }
 
-/// The name of a recording, as charge.paid.
-fn sampled(name: &str) -> bool {
-    name.split('.').count() == 2 && name.split('.').all(identifier)
+/// The mark of a recording, a whole SHA-256.
+fn marked(mark: &str) -> bool {
+    mark.len() == 64 && mark.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 fn plain(value: &str) -> bool {
@@ -179,12 +180,15 @@ mod tests {
             calls: BTreeMap::from([("charge".into(), filled(form::CALL.len(), "POST"))]),
             places: BTreeMap::from([
                 ("Charge.order".into(), given("metadata.order", None)),
-                ("Status.Failed".into(), given("failed", Some("charge.no"))),
+                (
+                    "Status.Failed".into(),
+                    given("failed", Some(&"0a".repeat(32))),
+                ),
             ]),
         }
     }
 
-    fn marked(text: &str) -> Vec<u8> {
+    fn signed(text: &str) -> Vec<u8> {
         let body = [&MAGIC[..], text.as_bytes()].concat();
         [&body[..], &digest(&body)].concat()
     }
@@ -215,10 +219,10 @@ mod tests {
         let fields = whole["fields"].as_array_mut().unwrap();
         fields.remove(1);
         fields.swap(3, 4);
-        assert_eq!(decode(&marked(&whole.to_string())).unwrap().1, sample());
+        assert_eq!(decode(&signed(&whole.to_string())).unwrap().1, sample());
         let good = whole.clone();
         whole["fields"][0]["name"] = json!("title");
-        assert_eq!(decode(&marked(&whole.to_string())), None);
+        assert_eq!(decode(&signed(&whole.to_string())), None);
         // The same for a place, by its name, its value and its recording.
         for (key, value) in [
             ("name", "charge.order"),
@@ -226,15 +230,16 @@ mod tests {
             ("value", "a..b"),
             ("value", "header Content-Type"),
             ("from", "x\ny"),
+            ("from", "charge.paid"),
         ] {
             let mut whole = good.clone();
             whole["places"][0][key] = json!(value);
-            assert_eq!(decode(&marked(&whole.to_string())), None, "{value}");
+            assert_eq!(decode(&signed(&whole.to_string())), None, "{value}");
         }
         let mut old = good;
         old.as_object_mut().unwrap().remove("places");
         let places = BTreeMap::new();
         let sheet = Sheet { places, ..sample() };
-        assert_eq!(decode(&marked(&old.to_string())).unwrap().1, sheet);
+        assert_eq!(decode(&signed(&old.to_string())).unwrap().1, sheet);
     }
 }

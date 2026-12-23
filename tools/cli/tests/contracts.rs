@@ -733,7 +733,17 @@ fn a_recording_fills_the_places_that_it_shows() {
     ];
     set(root, &given);
     set(root, &["Part.id={key}"]);
-    let shown = listed(root);
+    // A file alone knows the mark of a recording. The project has its name.
+    let digests = listed(root);
+    let digest = digests
+        .lines()
+        .find_map(|line| line.strip_prefix("Datum.by=type · from recording "));
+    assert!(digest.is_some_and(|mark| mark.len() == 8 && !digests.contains("find.two")));
+    let places = || {
+        let out = kit(&["form", "gateway", "--project"], root);
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let shown = places();
     for line in [
         "\nDatum.Quantity.amount=value.amount · from find.two\n",
         "\nDatum.UnKnown=un-known · from find.two\n",
@@ -749,7 +759,25 @@ fn a_recording_fills_the_places_that_it_shows() {
     set(root, &["Datum.UnKnown=other"]);
     assert!(listed(root).contains("\nDatum.UnKnown=other\n"));
     set(root, &["Datum.UnKnown=un_known"]);
-    assert!(listed(root).contains("\nDatum.UnKnown=un-known · from find.two\n"));
+    assert!(places().contains("\nDatum.UnKnown=un-known · from find.two\n"));
+    // Another reply under the same name is another recording.
+    let replies = fs::read_to_string(root.join(SAMPLES)).unwrap();
+    fs::write(
+        root.join(SAMPLES),
+        replies.replace("[find.two]", "[find.three]"),
+    )
+    .unwrap();
+    assert!(
+        places().contains("\nDatum.by=type · from find.three\n"),
+        "{}",
+        places()
+    );
+    fs::write(root.join(SAMPLES), "").unwrap();
+    assert!(places().contains(&format!(
+        "\nDatum.by=type · from recording {}, which is gone\n",
+        digest.unwrap()
+    )));
+    fs::write(root.join(SAMPLES), replies).unwrap();
     // A type that is gone leaves nothing behind.
     edit(root, TYPES, "UnKnown }", "}");
     set(root, &["Datum.Note=note"]);
@@ -1007,6 +1035,137 @@ fn a_type_says_how_far_a_mismatch_reaches() {
         let dir = catalogue(&odd, false);
         assert!(self::said(dir.path(), "N104").contains("the host decodes Unknown(Unexpected)"));
     }
+}
+
+/// The provider adds a form, and somebody declares it. Every place that decides
+/// by the type has to ask what it means, so no row answers for it in advance.
+#[test]
+fn no_row_answers_for_a_form_that_the_provider_adds() {
+    let old = "  gateway.Quantity(amount) -> size(amount)\n  gateway.Note(text) -> text\n  gateway.Unknown -> \"?\"\n";
+    let body =
+        "  [fact, ..rest] -> fact.name <> \"=\" <> datum(fact.datum) <> \",\" <> each(rest)\n";
+    let try_ = |from: &str, to: &str| {
+        let dir = catalogue(PARTS, true);
+        let named = "\nnamed _value:gateway.Datum = \"?\"\n\nsize amount =\n";
+        edit(dir.path(), "src/main.aivl", "\nsize amount =\n", named);
+        edit(dir.path(), "src/main.aivl", from, to);
+        let (ok, said) = environment(dir.path(), &["check", "--json"], None);
+        let report: Value = serde_json::from_str(&said).unwrap();
+        let code = report["code"].as_str().unwrap_or("").to_owned();
+        assert_eq!(ok, code.is_empty(), "{said}");
+        (code, said)
+    };
+    // What a row takes today is named, whatever stands around it.
+    let quantity = "gateway.Quantity(_)";
+    let unknown = "gateway.Unknown";
+    let both = "gateway.Quantity(_), gateway.Unknown";
+    for (from, to, open) in [
+        (old, "  gateway.Note(text) -> text\n  _ -> \"?\"\n", both),
+        (
+            old,
+            "  gateway.Note(text) -> text\n  other -> named(other)\n",
+            both,
+        ),
+        (
+            old,
+            "  gateway.Note(text) | gateway.Note(text) -> text\n  _ -> \"?\"\n",
+            both,
+        ),
+        (
+            old,
+            "  gateway.Note(\"zinc\") -> \"zinc\"\n  _ -> \"?\"\n",
+            "gateway.Quantity(_), gateway.Note(_), gateway.Unknown",
+        ),
+        // Each one is named, and the row still takes the next one.
+        (
+            old,
+            "  gateway.Quantity(12) -> \"twelve\"\n  gateway.Note(text) -> text\n  gateway.Unknown -> \"?\"\n  _ -> \"other\"\n",
+            quantity,
+        ),
+        // Inside a list and a record, also where the row takes the whole.
+        (
+            body,
+            "  [gateway.Fact(_, gateway.Note(text)), ..rest] -> text <> each(rest)\n  [gateway.Fact(_, _), ..rest] -> each(rest)\n",
+            both,
+        ),
+        (
+            body,
+            "  [gateway.Fact(_, gateway.Note(text)), ..rest] -> text <> each(rest)\n  [_, ..rest] -> each(rest)\n",
+            both,
+        ),
+        (
+            body,
+            "  [gateway.Fact(_, gateway.Note(text))] -> text\n  [gateway.Fact(_, gateway.Quantity(_))] -> \"q\"\n  _ -> \"many\"\n",
+            unknown,
+        ),
+        (
+            body,
+            "  [gateway.Fact(\"mass\", gateway.Note(text)), ..rest] -> text <> each(rest)\n  [_, ..rest] -> each(rest)\n",
+            both,
+        ),
+    ] {
+        let (code, said) = try_(from, to);
+        assert_eq!(code, "T007", "{to}\n{said}");
+        assert!(
+            said.contains(&format!("no row of its own: {open}.")),
+            "{to}\n{said}"
+        );
+    }
+    // Free: nothing decides by the type, or a new form would not compile.
+    for (from, to) in [
+        (old, "  _ -> \"any\"\n"),
+        (old, "  other -> named(other)\n"),
+        (
+            old,
+            "  gateway.Quantity(12) -> \"twelve\"\n  gateway.Quantity(_) -> \"other\"\n  gateway.Note(_) -> \"note\"\n  gateway.Unknown -> \"?\"\n",
+        ),
+        (
+            body,
+            "  [gateway.Fact(name, _), ..rest] -> name <> each(rest)\n",
+        ),
+        (
+            body,
+            "  [gateway.Fact(_, gateway.Note(text)), ..rest] -> text <> each(rest)\n  [gateway.Fact(_, gateway.Quantity(_)), ..rest] -> each(rest)\n  [gateway.Fact(_, gateway.Unknown), ..rest] -> each(rest)\n",
+        ),
+        // One fact is decided by its form, and two are no such question.
+        (
+            body,
+            "  [gateway.Fact(_, gateway.Note(text))] -> text\n  [gateway.Fact(_, gateway.Quantity(_))] -> \"q\"\n  [gateway.Fact(_, gateway.Unknown)] -> \"?\"\n  [_, _, ..] -> \"many\"\n",
+        ),
+    ] {
+        let (code, said) = try_(from, to);
+        assert_eq!(code, "", "{to}\n{said}");
+    }
+    // A closed set is such a type too, and what only the program sends is none.
+    let dir = project();
+    let root = dir.path();
+    edit(root, "src/adapter.aivl", "  gateway.Failed ->", "  _ ->");
+    let status = said(root, "T007");
+    assert!(
+        status.contains("no row of its own: gateway.Failed."),
+        "{status}"
+    );
+    let dir = project();
+    let root = dir.path();
+    edit(
+        root,
+        TYPES,
+        "currency: String, order: Order",
+        "currency: Currency, order: Order",
+    );
+    let own = "pub type Currency { Eur Usd }\npub type SearchInput";
+    edit(root, TYPES, "pub type SearchInput", own);
+    edit(
+        root,
+        "src/adapter.aivl",
+        "p.amount,p.currency,",
+        "p.amount,currency(p.currency),",
+    );
+    let code = fs::read_to_string(root.join("src/adapter.aivl")).unwrap();
+    let more = "\ncurrency text = case text\n  \"usd\" -> gateway.Usd\n  _ -> gateway.Eur\n\neuro value:gateway.Currency = case value\n  gateway.Eur -> True\n  _ -> False\n";
+    fs::write(root.join("src/adapter.aivl"), code + more).unwrap();
+    let (ok, told) = environment(root, &["check"], None);
+    assert!(ok, "{told}");
 }
 
 /// What a type and its places may combine.

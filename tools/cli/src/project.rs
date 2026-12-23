@@ -734,6 +734,7 @@ pub(crate) fn check_modules_inner(
         effects::analyze(&modules, &policies, &contracts, &stores, canonical)?;
     if !clients.is_empty() {
         crate::outcome::check(&modules)?;
+        crate::forms::check(&modules, &builtins, destinations)?;
     }
     let main = modules[&entry]
         .definitions

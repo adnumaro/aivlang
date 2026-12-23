@@ -64,7 +64,7 @@ A type cannot say where a value is. The Kit looks under the name of the field, a
 
 An input that the path of its call names is in the path and nowhere else.
 
-**The Kit fills a place that a recording shows.** After a recording it prints a declaration of what arrived, and the author keeps what the program reads. What no type can hold, such as a number with a fraction, is named beside it. If the reply has no `order` and one key called `order` further in, the Kit writes that place into the form with the name of the recording:
+**The Kit fills a place that a recording shows.** After a recording it prints a declaration of what arrived, and the author keeps what the program reads. What no type can hold, such as a number with a fraction, is named beside it. If the reply has no `order` and one key called `order` further in, the Kit writes that place into the form with the mark of the recording. A listing shows its name, and `git diff` the start of the mark:
 
 ```text
 $ aivk contract fill gateway
@@ -89,7 +89,7 @@ aivk form parts.Datum by=type Quantity.amount=value.amount Note=string Note.text
 ```
 
 - **Object keys that are data.** `"parts": {"-1": {…}, "44469": {…}}` is a `List(Part)`. The field with the place `{key}` reads the key. `{value}` reads the whole value beside it, if that is no object. JSON gives entries no order, so the host sorts them by key. It reads `[]` as an object without entries, because some providers write that.
-- **A form that a text chooses.** A `case` that leaves out a constructor of `Datum` does not compile, unless it has a row `_`. That row also hides a form that the contract gets later. A text without a constructor makes the whole reply `Unknown`. One more constructor, `Other(String)`, gives the program that text instead.
+- **A form that a text chooses.** A `case` that leaves out a constructor of `Datum` does not compile, and [no row `_` may stand in for it](#a-form-that-the-provider-adds). A text without a constructor makes the whole reply `Unknown`. One more constructor, `Other(String)`, gives the program that text instead.
 
 **The author names every constructor.** The provider can send `unknown`, `ok` or `string`, and a new recording can bring a text that some module already uses as a name. In `aiv.toml` such a text becomes the constructor itself. In a contract the author picks a free name and gives the text.
 
@@ -100,6 +100,20 @@ A field that a recording contradicts is refused with what the reply has there. `
 ```text
 U005 · contracts/outbound/parts.aivl · line 1 · Found.parts · find.two has an object and no list. If its keys are data, give the field of Part that holds one the place {key}.
 ```
+
+### A form that the provider adds
+
+A new text of the provider makes the whole reply `Unknown`, until somebody declares a constructor for it. Then the compiler asks each `case` that decides by the type. A row `_` would answer in its place, and a disputed charge could count as a paid one. So `T007` refuses such a row where another row names a constructor of the type:
+
+```text
+T007 · This row would also take a form that the provider adds later, and nobody would decide about it. Name each one that has no row of its own: gateway.Quantity(_), gateway.Unknown.
+```
+
+- The question is whether the rows would still cover everything with one more constructor. So it also finds `[_, ..rest]` after `[gateway.Fact(_, gateway.Note(text)), ..rest]`, and it accepts `[_, _, ..]`, which is about the length of the list.
+- A `case` that only passes the value on is free, and so is a type that only the program sends.
+- It holds for the types of a contract, closed sets too, and not for a table in `aiv.toml`.
+- **It does not see a comparison.** `charge.status == gateway.Failed -> ..` with a row `_` after it hides a new form in the same way.
+- `Other(String)` stays the way to go on with a text that nobody declared. The program asks for that by name.
 
 ### How far a mismatch reaches
 

@@ -205,7 +205,7 @@ If the value beside the key is no object, the field that reads it whole gets {va
 A text that says which form an object has:
 pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
 aivk form shop.Datum by=type Quantity.amount=value.amount Note=string Note.text=value
-by is the place of that text. aivk contract fill finds it and the other places if a recording shows them and the names agree. Write no row _ in the program: it hides a form that comes later.
+by is the place of that text. aivk contract fill finds it and the other places if a recording shows them and the names agree. No row _ stands in for a constructor: it would hide a form that comes later (T007).
 A text without a constructor makes the whole reply Unknown. With one more, Other(String), the program gets the text.
 One item that does not fit refuses the whole reply. With List(Result(Fact, Nil)) it arrives alone as Error(Nil), and aivk check counts what the recordings lose. A lost entry loses its key too."#,
     approval => r#"For an operator, person or agent, where the author can neither write nor read keys.
@@ -707,6 +707,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
     let help = match code {
         "T005" => {
             "Match the outcome with case and a row outbound.Unknown(_, _), pass it to a parameter declared as outbound.Outcome(reply, refusal), or return it, on every path. A timeout or an unexpected reply can follow a request that worked. Never treat it as a failure and never send it again. Bind the outcome after the decisions that do not need it."
+        }
+        "T007" => {
+            "The provider can add a form to a type of its reply. Where one row names a constructor of that type, write a row for each other one in place of _ or a name, also inside a list or a record. Then the compiler asks for the new one. A name that only passes the value on is fine."
         }
         "N101" | "N102" | "N103" => {
             "See aivk teach --outbound. Only an operator approves a destination, template or grant. Do not add one to satisfy a call. Supply the named credential in the host environment."

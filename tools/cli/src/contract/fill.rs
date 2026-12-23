@@ -94,7 +94,13 @@ pub fn take(
             break;
         };
         let samples = evidence::samples(name, parts.samples.as_deref(), &lowered.destination)?;
-        let new = shown(&lowered, &Survey::of(&lowered.destination, &samples));
+        let mut new = shown(&lowered, &Survey::of(&lowered.destination, &samples));
+        for given in new.values_mut() {
+            let from = samples
+                .iter()
+                .find(|s| Some(&s.name) == given.from.as_ref());
+            given.from = from.map(|sample| sample.mark.clone());
+        }
         if new.is_empty() {
             break;
         }
@@ -108,13 +114,24 @@ pub fn take(
     Ok(taken)
 }
 
-/// One line for each place, in the spelling that gives it.
-pub fn tell(places: &BTreeMap<String, Given>) {
+/// One line for each place, in the spelling that gives it. `marks` has the names
+/// of the recordings. Without it nobody knows them, as for a file of git.
+pub fn tell(places: &BTreeMap<String, Given>, marks: Option<&BTreeMap<String, String>>) {
     for (name, given) in places {
-        say(match &given.from {
-            Some(from) => format!("{name}={} · from {from}", given.at),
-            None => format!("{name}={}", given.at),
-        });
+        say(format!("{name}={}{}", given.at, origin(given, marks)));
+    }
+}
+
+/// Where the Kit took a place from. An author who gave it says nothing.
+pub fn origin(given: &Given, marks: Option<&BTreeMap<String, String>>) -> String {
+    let Some(mark) = &given.from else {
+        return String::new();
+    };
+    let short = &mark[..8];
+    match marks.map(|marks| marks.get(mark)) {
+        Some(Some(name)) => format!(" · from {name}"),
+        Some(None) => format!(" · from recording {short}, which is gone"),
+        None => format!(" · from recording {short}"),
     }
 }
 
@@ -248,7 +265,7 @@ pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic
     };
     if !taken.is_empty() {
         say(format!("Filled {} from {from}:", place(name, FORM)));
-        tell(&taken);
+        tell(&taken, Some(&evidence::marks(&basis.samples)));
     } else if new.is_none() {
         say(format!("Unchanged · {name} has what {from} can show."));
     }

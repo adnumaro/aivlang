@@ -854,6 +854,14 @@ pub fn judge(
     (claims, Vec::new())
 }
 
+/// The name of each recording by its mark.
+pub fn marks(samples: &[Sample]) -> BTreeMap<String, String> {
+    let recorded = samples.iter().filter(|sample| sample.recorded);
+    recorded
+        .map(|sample| (sample.mark.clone(), sample.name.clone()))
+        .collect()
+}
+
 /// The place of the recordings, if the contract names another one.
 pub fn elsewhere(samples: &[Sample]) -> Option<&str> {
     let recorded = samples.iter().find(|sample| sample.recorded)?;

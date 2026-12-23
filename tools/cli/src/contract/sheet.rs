@@ -6,8 +6,9 @@
 use super::file::{self, Given, Sheet, Values};
 use super::types::{self, About, Decl, Item, Named};
 use super::{
-    Basis, CALL, FORM, OUTBOUND, Problem, TYPES, evidence::Survey, fill, form, load, place,
-    problem, report, say,
+    Basis, CALL, FORM, OUTBOUND, Problem, TYPES,
+    evidence::{self, Survey},
+    fill, form, load, place, problem, report, say,
 };
 use crate::{Diagnostic, infra::identifier};
 use aiv_transition::{
@@ -15,7 +16,7 @@ use aiv_transition::{
     show::{Message, Name},
 };
 use serde_json::Value;
-use std::{fs, path::Path};
+use std::{collections::BTreeMap, fs, path::Path};
 
 fn wrong(why: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("U000", why)
@@ -85,7 +86,7 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
         for (call, values) in &sheet.calls {
             list(CALL, values, &format!("{call}."), |_| true);
         }
-        fill::tell(&sheet.places);
+        fill::tell(&sheet.places, None);
         return Ok(());
     }
     let (destination, call) = match name.split_once('.') {
@@ -150,7 +151,7 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
     if given.is_empty() {
         list(kind, &values, "", |_| true);
         if call.is_none() {
-            fill::tell(&sheet.places);
+            fill::tell(&sheet.places, Some(&marks(root, destination)));
         }
         let calls: Vec<_> = sheet
             .calls
@@ -350,9 +351,18 @@ fn states(
 /// What the recordings show now that the form says more.
 fn taken(root: &Path, name: &str) -> Result<(), Diagnostic> {
     if let Some(mut parts) = load(root)?.remove(name) {
-        fill::tell(&fill::take(root, name, &mut parts)?);
+        let taken = fill::take(root, name, &mut parts)?;
+        fill::tell(&taken, Some(&marks(root, name)));
     }
     Ok(())
+}
+
+/// The recordings of a destination by their marks. A form that is not filled yet
+/// has none that count.
+fn marks(root: &Path, name: &str) -> BTreeMap<String, String> {
+    let parts = load(root).ok().and_then(|mut all| all.remove(name));
+    let basis = parts.and_then(|parts| Basis::draft(root, name, &parts).ok());
+    basis.map_or(BTreeMap::new(), |basis| evidence::marks(&basis.samples))
 }
 
 /// The names of one type: where the provider has each field, and its text for
@@ -392,19 +402,17 @@ fn typed(
         return Err(wrong(why));
     }
     if given.is_empty() {
+        let recorded = marks(root, name);
         for Named {
             name, about, now, ..
         } in &names
         {
-            let from = sheet.places.get(&format!("{ty}.{name}"));
-            let from = from.and_then(|given| given.from.as_ref());
+            let given = sheet.places.get(&format!("{ty}.{name}"));
+            let from = given.map_or(String::new(), |given| fill::origin(given, Some(&recorded)));
             say(match (about, now) {
                 (About::Path, _) => format!("{name} · in the path of its call"),
                 (About::Field(field), None) => format!("{name}=? {}", field.takes()),
-                (About::Field(_), Some(now)) => match from {
-                    Some(from) => format!("{name}={now} · from {from}"),
-                    None => format!("{name}={now}"),
-                },
+                (About::Field(_), Some(now)) => format!("{name}={now}{from}"),
             });
         }
         let cases = decls.iter().filter(|d| d.of.as_deref() == Some(ty));
@@ -487,7 +495,8 @@ fn typed(
         say(format!("{name}.{ty} · accepted: {}", good.join(", ")));
     }
     parts.sheet = Some(sheet);
-    fill::tell(&fill::take(root, name, &mut parts)?);
+    let taken = fill::take(root, name, &mut parts)?;
+    fill::tell(&taken, Some(&marks(root, name)));
     if found.is_empty() {
         Ok(())
     } else {
