@@ -1,0 +1,151 @@
+docs/research/ssr.md
+  s_99de0b69f91ee2::t_4b5f8432af4aad 42
+docs/research/transport.md
+  s_99de0b69f91ee2::t_e3371f12d5a46f 3,11,15,54
+  s_99de0b69f91ee2::t_dbe30d754e663e 70
+docs/research/external.md
+  s_99de0b69f91ee2::t_a19fc89c34edde 31
+docs/research/impact.md
+  s_99de0b69f91ee2::t_b544b6a843f2a7 3
+docs/research/savia.md
+  s_99de0b69f91ee2::t_4b5f8432af4aad 75
+  s_99de0b69f91ee2::t_883c370478a7f4 100
+tools/cli/src/main.rs
+  s_99de0b69f91ee2::t_fba0ac020278c6 441
+compiler/README.md
+  s_99de0b69f91ee2::t_a19fc89c34edde 40,48
+  s_99de0b69f91ee2::t_5bc8d97f76929f 21
+docs/research/ui.md
+  s_99de0b69f91ee2::t_4b5f8432af4aad 26,44,46,48,101,121,125,127,131,305,362
+  s_99de0b69f91ee2::t_883c370478a7f4 366-368
+docs/research/related.md
+  s_99de0b69f91ee2::t_6eac4a381ca43a 80
+docs/research/web.md
+  s_99de0b69f91ee2::t_6eac4a381ca43a 119,141,143
+  s_99de0b69f91ee2::t_3b5846c94ba85c 125
+docs/research/advice.md
+  s_99de0b69f91ee2::t_072e0ae86f9842 16,113
+README.md
+  s_99de0b69f91ee2::t_5bc8d97f76929f 234,284,286
+  s_99de0b69f91ee2::t_a19fc89c34edde 85,466
+docs/research/repartition.md
+  s_99de0b69f91ee2::t_dbe30d754e663e 83
+docs/research/observability.md
+  s_99de0b69f91ee2::t_b544b6a843f2a7 3
+docs/research/records.md
+  s_99de0b69f91ee2::t_3b5846c94ba85c 121,222
+  s_99de0b69f91ee2::t_6eac4a381ca43a 171-172
+docs/research/bundle.md
+  s_99de0b69f91ee2::t_e3371f12d5a46f 3,45
+docs/research/protocol.md
+  s_99de0b69f91ee2::t_a19fc89c34edde 80
+packages/adapters/README.md
+  s_99de0b69f91ee2::t_a19fc89c34edde 17
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_f9917d782c889b 1
+docs/research/release.md
+  s_99de0b69f91ee2::t_072e0ae86f9842 49,51,55
+docs/research/arm64.md
+  s_99de0b69f91ee2::t_072e0ae86f9842 103
+  s_99de0b69f91ee2::t_4b5f8432af4aad 62,109,111,117,119-123,129,175,270-274,288,298,300,308,435
+  s_99de0b69f91ee2::t_883c370478a7f4 58,206,316,381,383-387,389,423,427,442,456
+docs/research/owned.md
+  s_99de0b69f91ee2::t_6eac4a381ca43a 14
+pages/services.json
+  s_99de0b69f91ee2::t_dfc47894d1fb9d 670
+docs/research/linux.md
+  s_99de0b69f91ee2::t_a19fc89c34edde 3,64,76,84
+  s_99de0b69f91ee2::t_fcc51e90cd5f05 28,80
+docs/research/issuer.md
+  s_99de0b69f91ee2::t_3b5846c94ba85c 96,121-137
+docs/research/current.md
+  s_99de0b69f91ee2::t_f9917d782c889b 5
+  s_99de0b69f91ee2::t_883c370478a7f4 7,9,11,13-19,21,23-27,30,32,34,36-37,39,77
+  s_99de0b69f91ee2::t_5b86fa63caa317 28
+pages/experiments.json
+  s_99de0b69f91ee2::t_dfc47894d1fb9d 170,180
+pages/history.json
+  s_99de0b69f91ee2::t_dfc47894d1fb9d 90,130
+docs/research/principles.md
+  s_99de0b69f91ee2::t_072e0ae86f9842 23
+  s_99de0b69f91ee2::t_533b2ddafb1900 95
+docs/research/documents.md
+  s_99de0b69f91ee2::t_6eac4a381ca43a 32
+docs/architecture-by-goal.md
+  s_99de0b69f91ee2::t_a19fc89c34edde 13
+docs/research/workspace.md
+  s_99de0b69f91ee2::t_072e0ae86f9842 89
+  s_99de0b69f91ee2::t_883c370478a7f4 69-72,79
+docs/research/starter.md
+  s_99de0b69f91ee2::t_a19fc89c34edde 7
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_567de88ba7ba64 7,28
+  s_99de0b69f91ee2::t_072e0ae86f9842 26,90,145,149,155
+  s_99de0b69f91ee2::t_883c370478a7f4 30,32,34,36,38,42,64,66,165,171,173,220,222,226,232,234,244,246
+docs/research/evidence.md
+  s_99de0b69f91ee2::t_d63ca796d2ab78 24,28,131
+  s_99de0b69f91ee2::t_675c3e1ff1b4c0 3,75,105,129,275,705,739,761
+docs/research/choices.md
+  s_99de0b69f91ee2::t_072e0ae86f9842 7
+docs/research/reference.md
+  s_99de0b69f91ee2::t_a19fc89c34edde 119,139
+  s_99de0b69f91ee2::t_5bc8d97f76929f 305,322
+packages/postgres/README.md
+  s_99de0b69f91ee2::t_a19fc89c34edde 5-7,18-20
+docs/research/handoff.md
+  s_99de0b69f91ee2::t_072e0ae86f9842 49
+docs/research/status.md
+  s_99de0b69f91ee2::t_f9917d782c889b 9,132
+  s_99de0b69f91ee2::t_883c370478a7f4 11,31,37,85,87,89,91
+  s_99de0b69f91ee2::t_794c2e536066e3 23,136
+  s_99de0b69f91ee2::t_072e0ae86f9842 5,49,55,100
+  s_99de0b69f91ee2::t_699afb6b208f40 133,137
+docs/research/outbound.md
+  s_99de0b69f91ee2::t_ab7e27a8551ea7 476,487,561
+  s_99de0b69f91ee2::t_e3371f12d5a46f 406-407,467,482,560
+  s_99de0b69f91ee2::t_dbe30d754e663e 458,460-466,471,473-474
+  s_99de0b69f91ee2::t_b544b6a843f2a7 3
+docs/research/access.md
+  s_99de0b69f91ee2::t_28e0b782289dfe 11
+  s_99de0b69f91ee2::t_3b5846c94ba85c 123
+docs/research/storage.md
+  s_99de0b69f91ee2::t_dbe30d754e663e 130,248,250
+  s_99de0b69f91ee2::t_e3371f12d5a46f 30,179,185
+  s_99de0b69f91ee2::t_7bd15f71a93905 49
+  s_99de0b69f91ee2::t_ab7e27a8551ea7 147
+docs/research/dispatch.md
+  s_99de0b69f91ee2::t_e3371f12d5a46f 39
+  s_99de0b69f91ee2::t_dbe30d754e663e 30,45,47,51
+docs/research/followers.md
+  s_99de0b69f91ee2::t_dbe30d754e663e 63,95
+docs/research/operations.md
+  s_99de0b69f91ee2::t_a19fc89c34edde 27,85,94
+docs/research/tour.md
+  s_99de0b69f91ee2::t_fcc51e90cd5f05 63
+docs/research/publication.md
+  s_99de0b69f91ee2::t_3b5846c94ba85c 52-54,121-123
+docs/research/collaboration.md
+  s_99de0b69f91ee2::t_6eac4a381ca43a 3,11
+docs/research/indexes.md
+  s_99de0b69f91ee2::t_6eac4a381ca43a 32,39,45-46
+docs/research/ideas.md
+  s_99de0b69f91ee2::t_072e0ae86f9842 136
+docs/research/measurements.md
+  s_99de0b69f91ee2::t_80b425472c8522 29,43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a69aa11610c1a6c17a996c195b5fbec92b64bc0f",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
