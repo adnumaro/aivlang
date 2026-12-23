@@ -485,3 +485,144 @@ fn the_kit_never_builds_an_owned_value() {
         "{message}"
     );
 }
+
+/// Every place where an expression or a pattern can stand, times the three acts that
+/// belong to the module of the type. Each program is refused outside that module, and the
+/// same program inside it checks, so no refusal comes from the shape of the program.
+#[test]
+fn an_owned_type_is_closed_in_every_position() {
+    const TYPES: &str = "Reviewed(key String, title String)\nStage = Open(Int) | Gone\n";
+    const OWNER: &str = "sample = Reviewed(key: \"c1\", title: \"One\")\nstage = Open(1)\nkey item Reviewed = item.key\ncount stage = case stage\n  Open(n) -> n\n  Gone -> 0\n";
+    const EXPRESSIONS: [&str; 17] = [
+        "  E == E -> 1\n  _ -> 0",
+        "  !(E == E) -> 1\n  _ -> 0",
+        "  1 > 2 || E == E -> 1\n  _ -> 0",
+        "  1 > 2 -> keep([E])\n  _ -> 0",
+        "  1 > 2 -> 1\n  _ -> keep([E])",
+        "  let x = E\n  keep(x)",
+        " keep(#(E,1))",
+        " keep([E])",
+        " keep([#(1,[E])])",
+        " keep([Box(E)])",
+        " keep([item == item, E == E])",
+        " case E\n  _ -> 1",
+        " case 1\n  1 -> keep([E])\n  _ -> 0",
+        " case 1\n  n if E == E -> n\n  _ -> 0",
+        " case 1\n  n if n > 2 || !(E == E) -> n\n  _ -> 0",
+        " case 1\n  n if #(E,1) == #(E,1) -> n\n  _ -> 0",
+        " case 1\n  n if [E] == [E] -> n\n  _ -> 0",
+    ];
+    // Each pattern takes the value `V` in the same shape.
+    const PATTERNS: [(&str, &str); 8] = [
+        ("V", "P -> 1"),
+        ("V", "P if 1 > 0 -> 1"),
+        ("V", "P as all -> keep(all)"),
+        ("#(V,1)", "#(P,1) -> 1"),
+        ("[V]", "[P, ..] -> 1"),
+        ("[#(1,V)]", "[#(1,P)] -> 1"),
+        ("Box(V)", "Box(P) -> 1"),
+        ("Ok(V)", "Ok(P) -> 1"),
+    ];
+    const HELP: &str = "Box(x) = Box(x)\nkeep _x = 1\n";
+    let check = |main: &str, outside: bool| {
+        let dir = tempdir().unwrap();
+        fs::create_dir(dir.path().join("src")).unwrap();
+        let (policy, source) = match outside {
+            true => (
+                "entry='main'\n[modules.main]\nexports=['main']\nimports=['chapter']\n[modules.chapter]\nexports=['sample','stage','key','count']\n",
+                format!("{HELP}{main}"),
+            ),
+            false => (
+                "entry='main'\n[modules.main]\nexports=['main']\n",
+                format!("{TYPES}{HELP}{OWNER}{main}"),
+            ),
+        };
+        fs::write(dir.path().join("aiv.toml"), policy).unwrap();
+        fs::write(dir.path().join("src/main.aivl"), source).unwrap();
+        if outside {
+            fs::write(
+                dir.path().join("src/chapter.aivl"),
+                format!("{TYPES}{OWNER}"),
+            )
+            .unwrap();
+        }
+        let out = kit(dir.path(), &["check", "--json"], "");
+        match out.status.success() {
+            true => "OK".to_owned(),
+            false => {
+                let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+                format!("{} {}", error["code"].as_str().unwrap(), error["message"])
+            }
+        }
+    };
+    let mut programs = Vec::new();
+    for (act, code) in [
+        ("Reviewed(key: \"c1\", title: \"One\")", "T008"),
+        ("Reviewed(..item, title: \"Two\")", "T008"),
+        ("Open(1)", "T008"),
+        ("Gone", "T008"),
+        ("item.title", "T009"),
+    ] {
+        for shape in EXPRESSIONS {
+            // A guard has no record update in any module, and it reads a field alone.
+            let whole = shape.contains(" if #(") || shape.contains(" if [");
+            if shape.contains(" if ") && act.contains("..") || whole && act.contains('.') {
+                continue;
+            }
+            let body = shape.replace('E', act);
+            let lines = if body.starts_with("  ") { "\n" } else { "" };
+            programs.push((format!("probe item Reviewed ={lines}{body}\n"), code));
+        }
+    }
+    programs.push(("probe item Reviewed = 1 |> Open keep\n".into(), "T008"));
+    programs.push((
+        "probe item Reviewed = 1 |> Open keep_all(2)\nkeep_all _x n = n\n".into(),
+        "T008",
+    ));
+    programs.push((
+        "probe item Reviewed = item.title |> keep keep\n".into(),
+        "T009",
+    ));
+    for (value, pattern) in [
+        ("item", "Reviewed(key, ..)"),
+        ("item", "Reviewed(..)"),
+        ("OWNERstage", "Open(_)"),
+        ("OWNERstage", "Gone"),
+    ] {
+        for (subject, row) in PATTERNS {
+            let subject = subject.replace('V', value);
+            let row = row
+                .replace('P', pattern)
+                .replace("key, ..) -> 1", "key, ..) -> keep(key)");
+            programs.push((
+                format!("probe item Reviewed = case {subject}\n  {row}\n  _ -> 0\n"),
+                "T009",
+            ));
+        }
+    }
+    let count = programs.len();
+    std::thread::scope(|scope| {
+        let mut parts: Vec<Vec<_>> = (0..6).map(|_| Vec::new()).collect();
+        for (i, program) in programs.into_iter().enumerate() {
+            parts[i % 6].push(program);
+        }
+        for part in parts {
+            scope.spawn(|| {
+                for (probe, code) in part {
+                    let probe = probe.as_str();
+                    let inside = format!("main = probe(sample)\n{}", probe.replace("OWNER", ""));
+                    let said = check(&inside, false);
+                    // P010 is the last rule, so a program that gets there passed the others.
+                    assert!(said == "OK" || said.starts_with("P010"), "{inside}\n{said}");
+                    let outside = format!(
+                        "main = probe(chapter.sample)\n{}",
+                        probe.replace("OWNER", "chapter.")
+                    );
+                    let said = check(&outside, true);
+                    assert!(said.starts_with(code), "{outside}\n{said}");
+                }
+            });
+        }
+    });
+    assert!(count > 100, "{count}");
+}

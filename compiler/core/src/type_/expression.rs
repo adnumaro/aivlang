@@ -3394,18 +3394,28 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
                     .references
                     .register_module_reference_by_alias(module_name.clone());
 
-                module
-                    .values
-                    .get(name)
-                    .cloned()
-                    .ok_or_else(|| Error::UnknownModuleValue {
-                        location: *location,
-                        module_name: module_name.clone(),
-                        name: name.clone(),
-                        value_constructors: module.public_value_names(),
-                        type_with_same_name: module.get_importable_type(name).is_some(),
-                        context: ModuleValueUsageContext::ModuleAccess,
-                    })?
+                match module.values.get(name) {
+                    Some(value) if value.publicity.is_importable() => value.clone(),
+                    // Guards and constants come this way. A private value is as
+                    // private there as in any other expression.
+                    Some(_) if self.environment.current_package == module.package => {
+                        return Err(Error::PrivateValueUse {
+                            location: *location,
+                            name: name.clone(),
+                            module_name: module.name.clone(),
+                        });
+                    }
+                    Some(_) | None => {
+                        return Err(Error::UnknownModuleValue {
+                            location: *location,
+                            module_name: module.name.clone(),
+                            name: name.clone(),
+                            value_constructors: module.public_value_names(),
+                            type_with_same_name: module.get_importable_type(name).is_some(),
+                            context: ModuleValueUsageContext::ModuleAccess,
+                        });
+                    }
+                }
             }
         };
 

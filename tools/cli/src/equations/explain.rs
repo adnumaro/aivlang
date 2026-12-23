@@ -309,6 +309,17 @@ pub(crate) fn explain(
         && !error.message.starts_with("Unknown module ")
         && let Some((_, Token::Name { name }, _)) = tokens.iter().find(|t| t.0 as usize == at)
     {
+        // Inside a list or a tuple of a guard, the core takes any qualifier for a module.
+        let lines = declarations(source, &tokens);
+        let own = |line: &&&[Spanned]| (line[0].0..line[line.len() - 1].2).contains(&(at as u32));
+        let line = lines.iter().find(own);
+        if line.is_some_and(|line| super::words::bindings(line).1.contains(name.as_str())) {
+            error.message = format!(
+                "A guard reads a field of {name} alone. Inside a list, a tuple or a constructor, bind it with let above the case."
+            )
+            .into();
+            return error;
+        }
         let known: Vec<_> = policy
             .imports
             .iter()
