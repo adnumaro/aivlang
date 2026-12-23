@@ -737,7 +737,7 @@ impl World {
     fn answers(&self, verb: &str, whom: &str) {
         let (ns, sender) = (&self.served.trial.ns, &self.served.trial.sender);
         self.owner(&format!(
-            "{verb} INSERT(ticket,result,answer,definite,source,revision) ON aiv_events_{ns}.answers {whom} {sender}"
+            "{verb} INSERT(ticket,result,answer,definite,outcome,source,revision) ON aiv_events_{ns}.answers {whom} {sender}"
         ));
     }
 

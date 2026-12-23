@@ -402,7 +402,7 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
         };
         let end = if i + 1 < roles.len() { ";" } else { "." };
         writeln!(bindings[0], "delivery_target({role}) -> {target}{end}").unwrap();
-        writeln!(bindings[1], "delivery_request({role}) -> {request}{end}").unwrap();
+        writeln!(bindings[1], "delivery_asks({role}) -> {request}{end}").unwrap();
         writeln!(bindings[2], "delivery_settle({role}) -> {settle}{end}").unwrap();
     }
     // The lease outlives the slowest call and one conclusion. That is up to 30

@@ -489,6 +489,22 @@ The first version of this fix had the old mistake in a new place. It took all an
 
 **The oracle had an excuse.** The test said that an answer to a settled record is no news. The book said in one place that the review shows two different charges, and in another that a late answer adds nothing. The author wrote the test from the second sentence. An exemption in an oracle is a claim about the product, and nobody had checked this one.
 
+**One more number, O32 and O33.** The program of a delivery runs in a process of its own, and that process has five seconds, with its start. No test had crossed them, because every test ran on an idle machine. The number was in the table above, and the table was wrong about what is beyond it. A test of that process failed when four copies of the suite ran at once, and that raised the question what a real delivery does then. An `erl` that needs six seconds for one chosen process gave the answer.
+
+| Id | What was accepted | Pattern | State | What would have caught it |
+|---|---|---|---|---|
+| O32 | Three busy passes ended a decision with `Failed` and `not_sent`, and nobody had asked the provider. The request was built after the attempt had been counted | Wrong model | Fixed | A slow process, once |
+| O33 | A clear answer of the provider ended as `Unknown` until a person acted. The queue kept what a person should read and not what the program should conclude from | Wrong model | Fixed | The same, for the next process |
+
+Nothing was sent twice and nothing was concluded wrongly. Both states were true, and neither was right. A test that fails on a busy machine is a question about the product before it is one about the test.
+
+**The class and not the case.** Fixed numbers were found here one at a time: 32 places, 60 seconds of a lease, 65,536 rows, five seconds. Each had been written by somebody who knew that it was a limit and did not say what comes after it. Two things now ask when the number is written.
+
+- A [test without a database](../../tools/cli/tests/delivery.rs) collects the numbers in the queue's code. A new one fails it until the [table in the book](outbound.md#what-is-beyond-each-number) has a row for it, with what is beyond and the name of a test that goes there. It cannot tell whether the sentence is true or the test is good. It makes sure that somebody was asked.
+- A number of time needs a machine that is slow on purpose. `slowly(trial, name, &["charged"])` in the [live tests](../../tools/cli/tests/delivery_postgres/review.rs) makes any process of the program miss its time, by name. The next step would be the same switch for each wait of the host, such as a statement, a lease or a handshake, so that the made-up stories can choose one.
+
+*What Aiv could do.* In Aiv a wait could be a call with two rows and no default, `within(5s, work)` with `Done(value)` and `Late`, checked like `Unknown` in [T005](outbound.md#unknown-needs-its-own-row). The author of O32 would have had to write what a late request means, in the line where the five seconds are.
+
 **The dice were loaded.** 54 of the new stories passed, and not one had a second charge. So one in three was made to begin with it, 30 more passed, and the count was still zero. The random stream multiplied the seed, and the first draws of neighbouring seeds were alike: none of 60 was divisible by three. With a mixed seed, the first 20 stories reached a second charge and found a defect in the fix of O27. The host that brings the second charge can wake after an installation under another dispatch key. The review then had an entry without a record and with `"answer":null`. The host prints such an answer now, and the review names its record. Four times in this work a green run meant that the test had not been there. Each time the count said it and the colour did not.
 
 *What Aiv could have refused.* O25 is a `case` over nine states with a row for each, and a type for "a person can close it" that the review requires. O26 is a value that has to be used: an answer that is neither stored nor printed when the function returns. A linear type says that. T004 says it for a `Result` and for nothing else. O30 is two functions that ask whether a revision is the queue's own, in Erlang, where one of them compared an id and the other one an author.

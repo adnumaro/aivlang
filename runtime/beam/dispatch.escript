@@ -285,7 +285,8 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,Mode,[Selector,Calls],Selection,[Ke
                 <<"CREATE TABLE ",S/binary,".answers("
                   "ticket bytea NOT NULL,result bytea NOT NULL,answer bytea NOT NULL,"
                   "shown boolean NOT NULL DEFAULT false,closed boolean NOT NULL DEFAULT false,"
-                  "definite boolean NOT NULL,source bytea NOT NULL,revision bigint NOT NULL,PRIMARY KEY(ticket,result))">>]]
+                  "definite boolean NOT NULL,source bytea NOT NULL,revision bigint NOT NULL,outcome bytea,"
+                  "PRIMARY KEY(ticket,result))">>]]
         ]),
         lists:foreach(fun(SQL) -> pg_query(Conn,SQL,[]) end, [
             <<"REVOKE ALL ON ALL TABLES IN SCHEMA ",S/binary," FROM PUBLIC">>,
@@ -297,7 +298,7 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,Mode,[Selector,Calls],Selection,[Ke
             <<"GRANT INSERT(ticket,owner) ON ",S/binary,".inbox TO ",Role/binary>> |
             [SQL || Calls =/= <<"inbox">>, SQL <- [
                 <<"GRANT INSERT(ticket,root,commit,source,revision), UPDATE(state) ON ",S/binary,".closed TO ",Role/binary>>,
-                <<"GRANT INSERT(ticket,result,answer,definite,source,revision), UPDATE(shown,closed) ON ",S/binary,".answers TO ",Role/binary>>]]
+                <<"GRANT INSERT(ticket,result,answer,definite,outcome,source,revision), UPDATE(shown,closed,definite,outcome) ON ",S/binary,".answers TO ",Role/binary>>]]
         ]),
         pg_query(Conn,<<"INSERT INTO ",S/binary,".binding VALUES(true,$1,$2,$3,$4,$5)">>,
                  [Sender,Proof,Selector,mark(Ns,Key),crypto:strong_rand_bytes(16)]),
@@ -307,7 +308,7 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,Mode,[Selector,Calls],Selection,[Ke
         _ = [pg_query(Conn,<<"INSERT INTO ",S/binary,".closed(ticket,root,commit,source,revision,state) "
                              "SELECT * FROM unnest($1::bytea[],$2::bytea[],$3::bytea[],$4::bytea[],$5::bigint[],$6::text[])">>,
                       columns(6,Part)) || Part <- parts(4096,Closed)],
-        _ = [pg_query(Conn,<<"INSERT INTO ",S/binary,".answers SELECT * FROM "
+        _ = [pg_query(Conn,<<"INSERT INTO ",S/binary,".answers(ticket,result,answer,shown,closed,definite,source,revision) SELECT * FROM "
                              "unnest($1::bytea[],$2::bytea[],$3::bytea[],$4::boolean[],$5::boolean[],$6::boolean[],$7::bytea[],$8::bigint[])">>,
                       columns(8,Part)) || Part <- parts(512,Answers)],
         case {Calls,Unread} of

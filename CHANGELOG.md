@@ -20,9 +20,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A reply that repeats the credential [as a number](docs/research/outbound.md#what-the-host-checks) no longer reaches the program. 0.3.0-dev.3 checked texts only, so a credential made only of digits could arrive in a field declared as `Int`. The filter catches the exact value and nothing else.
 
-- [Every answer of a provider has a place](docs/research/outbound.md#an-answer-belongs-to-its-decision). If the ledger refuses it, the queue keeps it, and if both refuse, `aivk dispatch` stops with Q505 and prints it. Two different charges for one decision stay in the review until a person closes them. The review puts answers first, says with `more` what it leaves out, and every entry in it can be closed, also a call that never left.
+- [Every answer of a provider has a place](docs/research/outbound.md#an-answer-belongs-to-its-decision). If the ledger refuses it, or the machine is too busy to run the program, the queue keeps it and the next pass concludes from it. If the queue refuses it too, `aivk dispatch` stops with Q505 and prints it. Two different charges for one decision stay in the review until a person closes them. The review puts answers first, says with `more` what it leaves out, and every entry in it can be closed, also a call that never left.
 
-- The [review record](docs/research/escapes.md) adds O5 to O31 and W1, which review, measurement and a test with made-up orders found in this work. W1 is open: a page whose action is not called `save` passes `aivk check` and answers 503.
+- The [review record](docs/research/escapes.md) adds O5 to O33 and W1, which review, measurement and a test with made-up orders found in this work. W1 is open: a page whose action is not called `save` passes `aivk check` and answers 503.
 
 ## 0.3.0-dev.5
 

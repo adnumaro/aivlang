@@ -2,6 +2,7 @@
 //! the dispatcher. No socket or database.
 use serde_json::Value;
 use std::{
+    collections::BTreeSet,
     fs,
     path::Path,
     process::{Command, Output},
@@ -1135,4 +1136,110 @@ fn every_state_that_needs_a_person_has_an_end() {
     ] {
         assert_eq!(text.matches(use_).count(), 1, "{use_}");
     }
+}
+
+/// Every number of the queue's code, and the row of the book that says what is
+/// beyond it. `None` is a number that bounds nothing.
+const NUMBERS: [(u64, Option<&str>); 24] = [
+    (32, Some("32 places in a review")),
+    (131, None), // The first byte of an external term.
+    (200, None), // Milliseconds between two tries to get a lock.
+    (256, Some("256 bytes for one field")),
+    (500, Some("7 seconds of asking the ledger again")),
+    (512, Some("65,536 rows in one result")),
+    (1000, Some("7 seconds of asking the ledger again")),
+    (1024, Some("65,536 rows in one result")),
+    (2000, Some("7 seconds of asking the ledger again")),
+    (4000, Some("7 seconds of asking the ledger again")),
+    (4095, Some("4,096 rows in one statement")),
+    (4096, Some("4,096 rows in one statement")),
+    (5000, Some("5 seconds for each operation")),
+    (6000, None), // An inbox of its own, see dispatch.md.
+    (8000, Some("7 seconds of asking the ledger again")),
+    (8192, Some("8,192 bits for one number")),
+    (16000, Some("7 seconds of asking the ledger again")),
+    (35000, Some("35 seconds for one conclusion")),
+    (60000, Some("5 seconds for one statement")),
+    (600_000, Some("10 minutes for a walk")),
+    (1_048_576, Some("1 MiB for a record")),
+    (2_097_152, Some("50 million steps")),
+    (4_000_000, Some("50 million steps")),
+    (50_000_000, Some("50 million steps")),
+];
+
+/// The numbers from 100 on, and the places of a list. A name such as sha256 is
+/// not one, and neither is the class of an advisory lock.
+fn numbers(source: &str) -> BTreeSet<u64> {
+    let code = source
+        .lines()
+        .map(|line| line.split("%%").next().unwrap_or(""));
+    let mut found = BTreeSet::new();
+    for line in code {
+        let word = |c: char| c.is_alphanumeric() || c == '_';
+        for part in line.split(|c| !word(c)) {
+            if let Ok(number) = part.parse::<u64>() {
+                if number >= 100 && number != 1_095_325_204 {
+                    found.insert(number);
+                }
+            }
+        }
+        if line.contains("LIMIT 32") {
+            found.insert(32);
+        }
+    }
+    found
+}
+
+/// Fixed numbers were found one at a time, by reviewers and by busy machines.
+/// So a number cannot join the queue without a sentence about what is beyond
+/// it and the name of a test that goes there.
+#[test]
+fn every_number_of_the_queue_has_a_row_in_the_book() {
+    let found: BTreeSet<u64> = [
+        include_str!("../../../runtime/beam/dispatch.escript"),
+        include_str!("../../../runtime/beam/apply.erl"),
+        include_str!("../../../packages/server/delivery.hrl"),
+        include_str!("../../../packages/server/apply.hrl"),
+        include_str!("../../../packages/server/dispatch_pool.hrl"),
+    ]
+    .iter()
+    .flat_map(|source| numbers(source))
+    .collect();
+    let known: BTreeSet<u64> = NUMBERS.iter().map(|(number, _)| *number).collect();
+    assert_eq!(found, known, "A number has no row, or a row no number");
+    let book = include_str!("../../../docs/research/outbound.md");
+    let (_, table) = book.split_once("### What is beyond each number").unwrap();
+    let (table, _) = table.split_once("\n### ").unwrap();
+    let rows: Vec<Vec<&str>> = table
+        .lines()
+        .filter(|line| line.starts_with("| ") && !line.starts_with("| Number "))
+        .map(|line| line.trim_matches('|').split(" | ").map(str::trim).collect())
+        .collect();
+    for (number, row) in NUMBERS {
+        let Some(row) = row else { continue };
+        let says = rows.iter().any(|r| r[0].contains(row));
+        assert!(says, "{number} has no row \"{row}\"");
+    }
+    let tests = [
+        include_str!("delivery.rs"),
+        include_str!("delivery_postgres.rs"),
+        include_str!("delivery_postgres/review.rs"),
+        include_str!("delivery_postgres/sequence.rs"),
+        include_str!("delivery_postgres/served.rs"),
+    ]
+    .concat();
+    let mut open = Vec::new();
+    for row in &rows {
+        assert_eq!(row.len(), 3, "{row:?}");
+        let names: Vec<_> = row[2].split('`').skip(1).step_by(2).collect();
+        for name in &names {
+            let name = name.rsplit("::").next().unwrap();
+            assert!(tests.contains(&format!("fn {name}(")), "No test {name}");
+        }
+        if names.is_empty() {
+            open.push(row[0]);
+        }
+    }
+    // Add to this list only with a reason in the row.
+    assert_eq!(open.len(), 3, "Nothing crosses these: {open:?}");
 }

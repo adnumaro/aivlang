@@ -285,7 +285,7 @@ fn answers(served: &Served, verb: &str, whom: &str) {
     owner(
         served,
         &format!(
-            "{verb} INSERT(ticket,result,answer,definite,source,revision) ON aiv_events_{ns}.answers {whom} {sender}"
+            "{verb} INSERT(ticket,result,answer,definite,outcome,source,revision) ON aiv_events_{ns}.answers {whom} {sender}"
         ),
     );
 }
@@ -462,10 +462,16 @@ fn a_host_that_fails_while_it_concludes_keeps_the_answer() {
             BTreeMap::from([("claims", 1), ("worker_failures", 1), ("unknown", 1)])
         );
         assert!(report["review"].to_string().contains(proof), "{report}");
-        // It stays until a person closes it.
+        // A host without that fault concludes from what the queue has kept. A
+        // reply that nobody can read stays until a person closes it.
         let later = served.pass();
-        assert!(later["review"].to_string().contains(proof), "{later}");
-        close_all(&served.trial, &served.app, &tickets(&later));
+        let record = served.get("p1")["value"].to_string();
+        if order == "garbled-1" {
+            assert!(later["review"].to_string().contains(proof), "{later}");
+            close_all(&served.trial, &served.app, &tickets(&later));
+        } else {
+            assert!(record.contains(proof), "{record}");
+        }
         assert_eq!(rows(&served.pass()).len(), 0);
     }
 }
@@ -643,33 +649,45 @@ fn a_charge_behind_a_refusal_is_shown() {
     );
 }
 
-/// The ledger refused the answer, so the queue has it. Then the lookup settles
-/// the record. If it names the same charge, nobody has to look. If it names
-/// another one, both are in the review.
+/// The ledger refused the answer to the call, so the queue has it. Another host
+/// already holds what a lookup said, and it settles the record first. If both
+/// name one charge, nobody has to look. If not, both are in the review.
 #[test]
 fn a_kept_answer_is_compared_with_the_later_conclusion() {
     for (case, entries) in [("good", 0), ("twin", 2)] {
         let order = format!("{case}-1");
         let mut served = Served::start("checkout", "/payments", |text| text, None);
         served.decide("p1", &order);
-        let (path, pause) = served.trial.paused_host(ANSWER);
-        let mut host = served.trial.command("dispatch", &served.app);
-        let host = host.env("PATH", path).spawn().unwrap();
-        pause.wait();
+        let pass = |served: &Served, name: &str, line: &str| {
+            let (path, pause) = served.trial.paused_host_in(name, line);
+            let mut host = served.trial.command("dispatch", &served.app);
+            let host = host.env("PATH", path).spawn().unwrap();
+            pause.wait();
+            (host, pause)
+        };
+        let (call, first) = pass(&served, "call", ANSWER);
+        served.trial.expire();
+        let (lookup, second) = pass(&served, "lookup", "case delivery_retold(Tell) of");
         grant(&served.trial, &served.app, &["--expect", "1", "--disable"]);
-        pause.open();
-        served.trial.quiet(host.wait_with_output().unwrap());
+        first.open();
+        served.trial.quiet(call.wait_with_output().unwrap());
         grant(&served.trial, &served.app, &["--expect", "2"]);
+        second.open();
+        served.trial.report(lookup);
         for _ in 0..2 {
             let report = served.pass();
             assert_eq!(rows(&report).len(), entries, "{report}");
             assert_eq!(report["escalated"], u64::from(entries > 0), "{report}");
             let text = report["review"].to_string();
-            assert!(
-                entries == 0 || text.contains("\"ch_twin-1\"") && text.contains("\"ch_twin-1b\"")
-            );
+            let both = text.contains("\"ch_twin-1\"") && text.contains("\"ch_twin-1b\"");
+            assert!(entries == 0 || both, "{report}");
         }
-        assert_eq!(served.get("p1")["value"]["stage"], "Confirmed");
+        let kept = if entries == 0 {
+            "ch_good-1"
+        } else {
+            "ch_twin-1b"
+        };
+        assert_eq!(served.get("p1")["value"]["reference"], kept);
         assert_eq!(served.trial.seen()[format!("attempts {order}")], 1);
     }
 }
@@ -1111,4 +1129,173 @@ fn seventy_thousand_closed_deliveries_do_not_stop_a_pass() {
     trial.close(&blind, &report["review"][0]["ticket"]);
     assert_eq!(rows(&trial.dispatch(&blind)).len(), 0);
     assert_eq!(trial.seen()["attempts garbled-1"], 1);
+}
+
+// ---- A child that needs more than its five seconds ----
+
+/// The processes of the program in one delivery, by what they compute. The
+/// first is the check before the pass, `main` is the entry's vote.
+const CHILDREN: [&str; 6] = ["check", "charge", "charged", "search", "found", "main"];
+
+/// A PATH in which these processes take six seconds to start, on every try.
+/// Each one has five, with its start. This is what a busy machine does, and no
+/// test meets it on an idle one.
+fn slowly(trial: &Trial, name: &str, slow: &[&str]) -> String {
+    assert!(slow.iter().all(|child| CHILDREN.contains(child)));
+    let path = std::env::var("PATH").unwrap();
+    let erl = std::env::split_paths(&path)
+        .map(|folder| folder.join("erl"))
+        .find(|file| file.is_file())
+        .unwrap();
+    let home = trial.dir.path().join(name);
+    fs::create_dir(&home).unwrap();
+    for child in CHILDREN {
+        let sleep = if slow.contains(&child) {
+            "sleep 6\n"
+        } else {
+            ""
+        };
+        let file = home.join(child);
+        fs::write(
+            &file,
+            format!("#!/bin/sh\n{sleep}exec '{}' \"$@\"\n", erl.display()),
+        )
+        .unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    trial.changed_host(
+        &format!("{name}-host"),
+        &path,
+        "os:find_executable(\"erl\")",
+        &format!(
+            "lists:concat([{:?},\"/\",case binary_to_term(Question) of {{check,_}} -> check; {{_,Child,_}} -> Child end])",
+            home
+        ),
+    )
+}
+
+fn slow_pass(trial: &Trial, root: &Path, name: &str, slow: &[&str]) -> Output {
+    let path = slowly(trial, name, slow);
+    let mut pass = trial.command("dispatch", root);
+    trial.quiet(pass.env("PATH", path).output().unwrap())
+}
+
+fn slow_report(trial: &Trial, root: &Path, name: &str, slow: &[&str]) -> Value {
+    let out = slow_pass(trial, root, name, slow);
+    assert!(out.status.success(), "{out:?}");
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+/// The machine is too busy to build the request, four passes in a row. That
+/// says nothing about the delivery, so it costs none of its three attempts.
+#[test]
+fn a_busy_machine_does_not_end_a_decision() {
+    let mut trial = Trial::new();
+    let blind = trial.blind();
+    trial.commit(&[("p1", "good-1")]);
+    for n in 0..4 {
+        let report = slow_report(&trial, &blind, &format!("busy{n}"), &["charge"]);
+        // The effect first: the fourth pass still has something to send.
+        assert_eq!(
+            (&report["pending"], &report["dead"]),
+            (&json!(1), &json!(0)),
+            "pass {n}"
+        );
+        assert_eq!(report["worker_failures"], 1, "{report}");
+    }
+    assert_eq!(trial.stages(&["p1"]), [row("Pending", "", "")]);
+    assert_eq!(trial.seen()["attempts good-1"], Value::Null);
+    let report = trial.dispatch(&blind);
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+    assert_eq!(trial.seen()["attempts good-1"], 1);
+}
+
+/// The provider gave a clear answer, and the program got no time to read it or
+/// its entry none to vote. The queue keeps what the answer was. The next pass
+/// concludes from it. It asks nobody, and this project has no lookup.
+#[test]
+fn a_clear_answer_is_concluded_by_a_later_pass() {
+    for (child, order, end) in [
+        ("charged", "good-1", row("Confirmed", "ch_good-1", "")),
+        ("main", "good-1", row("Confirmed", "ch_good-1", "")),
+        ("charged", "declined-1", row("Failed", "", "card_declined")),
+    ] {
+        let mut trial = Trial::new();
+        let blind = trial.blind();
+        trial.commit(&[("p1", order)]);
+        let report = slow_report(&trial, &blind, "busy", &[child]);
+        assert_eq!(
+            counts(&report),
+            BTreeMap::from([("claims", 1), ("worker_failures", 1), ("unknown", 1)])
+        );
+        assert_eq!(rows(&report).len(), 1, "{report}");
+        let report = trial.dispatch(&blind);
+        assert_eq!(rows(&report).len(), 0, "{report}");
+        assert_eq!(trial.stages(&["p1"]), [end]);
+        assert_eq!(trial.seen()[format!("attempts {order}")], 1);
+    }
+}
+
+/// The check of the modules gets no time. Nothing is claimed, and the next pass
+/// begins again.
+#[test]
+fn a_pass_without_its_check_claims_nothing() {
+    let mut trial = Trial::new();
+    let blind = trial.blind();
+    trial.commit(&[("p1", "good-1")]);
+    let out = slow_pass(&trial, &blind, "busy", &["check"]);
+    assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+    assert!(out.stderr.starts_with(b"Q502 "), "{out:?}");
+    let mut status = trial.command("dispatch", &blind);
+    let status = trial.report(status.arg("--status").spawn().unwrap());
+    assert_eq!(
+        (&status["backlog"], &status["pending"]),
+        (&json!(1), &json!(0))
+    );
+    assert_eq!(trial.seen()["attempts good-1"], Value::Null);
+    let report = trial.dispatch(&blind);
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+}
+
+/// The story that matters most. The machine is busy for eight passes and past
+/// the deadline: first it cannot build the request, then it cannot read the
+/// answer. The deadline calls a person, with the answer. When there is time at
+/// last, the delivery ends with what the provider said.
+#[test]
+fn a_host_that_was_busy_for_days_ends_with_the_answer() {
+    let mut trial = Trial::new();
+    let blind = trial.blind();
+    trial.commit(&[("p1", "good-1")]);
+    for n in 0..4 {
+        let report = slow_report(&trial, &blind, &format!("before{n}"), &["charge"]);
+        assert_eq!(report["pending"], 1, "{report}");
+    }
+    for n in 0..2 {
+        let report = slow_report(&trial, &blind, &format!("after{n}"), &["charged"]);
+        assert_eq!(report["unknown"], 1, "{report}");
+    }
+    trial
+        .queue()
+        .batch_execute("UPDATE ownership SET started=started-interval '2 days'")
+        .unwrap();
+    for n in 0..2 {
+        let report = slow_report(&trial, &blind, &format!("late{n}"), &["charged"]);
+        assert_eq!(counts(&report), BTreeMap::from([("escalated", 1)]));
+        let text = report["review"].to_string();
+        assert!(
+            rows(&report).len() == 1 && text.contains("ch_good-1"),
+            "{report}"
+        );
+    }
+    let report = trial.dispatch(&blind);
+    assert_eq!(counts(&report), BTreeMap::from([("sent", 1)]));
+    assert_eq!(rows(&report).len(), 0, "{report}");
+    assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_good-1", "")]);
+    assert_eq!(trial.seen()["attempts good-1"], 1);
 }
