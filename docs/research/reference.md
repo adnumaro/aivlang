@@ -112,7 +112,7 @@ loud s = s <> "!"
 
 This prints `Aiv!` and then `Aiv!!`. Build a failure with `Error("missing")` for a code or `Error(Missing)` for a typed payload. Only `f"..."` interpolates names. `$name` takes a String and `$name:d` an Int, as in `print(f"$name owes $total:d.")`. Any other text after the colon is text, as in `$host:port`. Write `$$` for a dollar inside `f"..."`. An ordinary String keeps its dollars. If one of them names a value in scope, P007 shows the row for the value and the row for the characters.
 
-`print` and `trace` mean the same in every module, so no equation, parameter or binding can take their name. Both need their approved import, a grant and a declared effect. They cannot be passed as values.
+`print` and `trace` mean the same thing in every module, so no equation, parameter or binding can take their name. Both need their approved import, a grant and a declared effect. They cannot be passed as values.
 
 ```aiv
 main!Print =

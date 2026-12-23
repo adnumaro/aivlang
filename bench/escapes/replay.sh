@@ -630,7 +630,7 @@ if printf 'main!Print = print("a")\n' | "$kit" single --check >/dev/null 2>&1; t
     *) still "E8 syntax/dollar" "$(printf '%s' "$out" | grep -m1 'For the value')" ;;
   esac
 else
-  skip "E1 E2 E3 E4 E5 E6 E7 E8" "the one syntax"
+  skip "E1 E2 E3 E4 E5 E6 E7 E8" "the current syntax"
 fi
 
 if has check-targets; then

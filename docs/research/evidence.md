@@ -296,7 +296,7 @@ Two live HTTPS lookups dominated this small check. Warn still performs both. A d
 
 ## Checking one syntax per project
 
-The [refused spellings](../../tools/cli/tests/syntax.rs) and the [forms of other languages](../../tools/cli/tests/refusals.rs) hold the one syntax of Aiv. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tools/cli/tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
+The [refused spellings](../../tools/cli/tests/syntax.rs) and the [forms of other languages](../../tools/cli/tests/refusals.rs) hold Aiv to a single syntax. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tools/cli/tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
 
 ### First use of a parameterized chain
 

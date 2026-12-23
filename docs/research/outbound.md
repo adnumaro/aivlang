@@ -46,7 +46,7 @@ The operator describes the answers that the product understands. Everything else
 | `Status = ["accepted", "shipped"]` | A closed set. The program receives constructors such as `Accepted`. Write `shop.Accepted` only if another module declares the same name. Another text makes the reply unknown. |
 | `Order = ["id:String", ...]` | A record. Fields use `String`, `Int`, `Bool`, `List(T)` and other declared types. |
 | `"order:String@metadata.order"` | A field at another place in the body. It also places an input there. |
-| `"code:String?@error.code"` | An optional field. It arrives as `Result(String, Nil)`. JSON null and an absent key mean the same. |
+| `"code:String?@error.code"` | An optional field. It arrives as `Result(String, Nil)`. JSON null and an absent key mean the same thing. |
 | `accept = [200]` | Statuses that carry the reply. 200 is the default. |
 | `refuse = [402]` | Statuses that carry the record named by `error`. |
 | `keep = ["request-id"]` | Response headers that accompany every outcome with a response. |

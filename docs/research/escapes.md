@@ -466,7 +466,7 @@ The same review read two promises that nothing kept. A container went on after t
 
 ## The Edition 5 candidate
 
-Edition 5, which became [the one syntax of Aiv](reference.md#functions-and-decisions), was reviewed at `f23b6ecc`, before any release, with 4,584 passing offline tests. The reviewer had not written it and used it as an author would. The verdict was "sound with fixes".
+Edition 5, which became [the only syntax of Aiv](reference.md#functions-and-decisions), was reviewed at `f23b6ecc`, before any release, with 4,584 passing offline tests. The reviewer had not written it and used it as an author would. The verdict was "sound with fixes".
 
 | Id | What was accepted | Pattern | State |
 |---|---|---|---|
@@ -484,7 +484,7 @@ Two more defects of the same review stopped a command and hid nothing. `fill` an
 
 ## The syntax before it landed
 
-The tree of the one syntax was reviewed again at `83a3b5aa`, with 4,578 passing offline tests and dev.5 as the reference for the old meaning. The verdict was "do not publish". 99 old programs had no different answer when both Kits accepted them. What failed was the way from one Kit to the other, and three rules that did not reach every place.
+The tree with the single syntax was reviewed again at `83a3b5aa`, with 4,578 passing offline tests and dev.5 as the reference for the old meaning. The verdict was "do not publish". 99 old programs had no different answer when both Kits accepted them. What failed was the way from one Kit to the other, and three rules that did not reach every place.
 
 | Id | What was accepted | Pattern | State |
 |---|---|---|---|
