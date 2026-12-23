@@ -1,6 +1,6 @@
 # Plan for the new Aiv documentation
 
-Working file for the branch `claude/docs-rewrite`, cut from 0.3.0-dev.11. The last phase deletes it.
+Working file for the branch `claude/docs-rewrite`, based on 0.3.0-dev.12. The last phase deletes it.
 
 ## Goal
 
@@ -58,7 +58,7 @@ The sidebar has two tabs, as in Elixir. An entry opens to show the sections of i
 | Modules and permissions | `module-boundaries`, `required-call`, `contract-inputs`, `policy-module` |
 | JSON and workers | `json-objects`, `json-paths`, `json-numbers`, `json-worker`, `pure-flow` |
 
-**The Kit** · 6 pages
+**The Kit** · 7 pages
 
 - Introduction to the Kit: `new`, `check`, `run`, `build`
 - Learning the language on demand: `teach`, `discover`, `context`, `describe`
@@ -66,8 +66,7 @@ The sidebar has two tabs, as in Elixir. An entry opens to show the sections of i
 - Editing one operation: `ticket`, `fill`, `compose`
 - Generating and comparing decisions: `decide`, `witness`, `check-rule`
 - Reviewing a requirement: `advise`, `impact`, `reading`
-
-Contracts join this group when 0.3.0-dev.12 lands.
+- Contracts: `form`, `contract`
 
 **Services on PostgreSQL** · 10 pages
 
@@ -102,8 +101,8 @@ Contracts join this group when 0.3.0-dev.12 lands.
 - Operators
 - Patterns and guards
 - `aiv.toml`
-- `aivk` commands, 41 in dev.11
-- Diagnostics, 204 codes in dev.11
+- `aivk` commands, 43 in dev.12
+- Diagnostics, 217 codes in dev.12
 - What you trust and known limits
 
 ### Modules
@@ -202,35 +201,41 @@ This is the tone, taken from a program that runs today.
 ## Files and checks
 
 ```text
-docs/guide/pages/GROUP/PAGE.md   guides, assumptions and references
-docs/guide/modules/MODULE.md     module pages
-docs/guide/menu.json             order of both tabs
-docs/guide/build.mjs             one HTML file per page, in pages/build/aivlang/docs/
-docs/guide/check.mjs             the checks below
+docs/guide/pages/PAGE.md      guides, assumptions and references
+docs/guide/modules/MODULE.md  module pages
+docs/guide/menu.json          titles and order of both tabs
+docs/guide/build.mjs          runs the checks, then writes pages/build/aivlang/docs/
+docs/guide/guide.css, .js     look and menu
 ```
 
-The builder imports the Markdown renderer of the book, `docs/research/portal/current.mjs`, without changing it. It uses Node and nothing else. `just guide` builds and `just guide-check` checks. The check fails in these cases.
+`just guide` checks and builds. `just guide-check` only checks. Both need `just build` and Erlang. The builder imports the Markdown renderer of the book, `docs/research/portal/current.mjs`, without changing it.
+
+A page has four kinds of block. `aiv` is a whole program and needs an `output` block after it. If that block starts with a code such as `T001 ·`, Aiv has to refuse the program. In a `values` block each line has to be `True`. An `sh` block is a command for the reader, and nothing runs it.
+
+The check fails in these cases.
 
 - A program on a page does not give the output shown under it.
-- A module page lacks a function that the Kit exports, has one that does not exist, or shows another signature.
-- The command or diagnostic pages differ from what the Kit prints.
-- A page about services names no check, or names one that does not exist.
+- A module page lacks a function that the Kit exports, has one that does not exist, or shows another signature. (Phase 2)
+- The command or diagnostic pages differ from what the Kit prints. (Phase 3)
+- A page about services names no check, or names one that does not exist. (Phase 4)
 - A page outside Assumptions uses words such as "unproven", "we expect" or "probably".
 - A link or an anchor leads nowhere.
 
-The site build already searches everything it publishes for private terms. The new folder joins that search.
+The menu shows a page that nobody has written yet in gray. In phase 5 a missing page becomes an error.
+
+The site build already searches everything it publishes for private terms. The new folder joins that search in phase 5. Until then `node pages/build.mjs` refuses the folder `docs` in its output.
 
 ## Phases
 
 | Phase | Work | Finished when |
 |---|---|---|
-| 1. Sample | The builder, both tabs and four real pages: Introduction, Pattern matching, Kernel and What counts as an assumption | The lead has read them in a browser and approved the tone and the look |
+| 1. Sample | The builder, both tabs and four real pages: Introduction, Pattern matching, Kernel and What counts as an assumption | The owner of the project has read them in a browser and approved the tone and the look |
 | 2. Language | The other 12 pages of Getting started, Kernel forms, the module pages, the changelog page and the references for syntax, operators and patterns | Every program and signature passes `just guide-check` |
-| 3. Kit | The six Kit pages, `aiv.toml`, commands and diagnostics | The three references match the Kit |
+| 3. Kit | The seven Kit pages, `aiv.toml`, commands and diagnostics | The three references match the Kit |
 | 4. Services and targets | The 14 pages on services and targets, the known limits and the three remaining pages of assumptions | Each page names a check, and that check has passed on this branch |
 | 5. Change over | New header with Home, Docs and Research, a new home page, a shorter README and updated project instructions | The site builds, the old links work and this file is gone |
 
-Phases 2 to 4 only add files under `docs/guide`, so they do not collide with the work on 0.3.0-dev.12. Merge that version into this branch before phase 3, because it adds commands and diagnostics.
+Phases 2 to 4 only add files under `docs/guide`, so they do not collide with the work on the next version. Move the branch onto each new version before a phase starts, because it can add commands and diagnostics.
 
 ## What the change over touches
 
@@ -241,7 +246,7 @@ Phases 2 to 4 only add files under `docs/guide`, so they do not collide with the
 
 ## Recommendation for the book
 
-After the change over, stop updating the 35 chapters of the book that explain how to build and run something, and mark the version they describe. Keep the chapters on evidence, ideas, decisions and the roadmap alive. Two descriptions of the same feature will drift apart, and each release would pay for both. This branch does not do it, because it changes `docs/research`.
+After the change over, stop updating the 36 chapters of the book that explain how to build and run something, and mark the version they describe. Keep the chapters on evidence, ideas, decisions and the roadmap alive. Two descriptions of the same feature will drift apart, and each release would pay for both. This branch does not do it, because it changes `docs/research`.
 
 ## Left out
 

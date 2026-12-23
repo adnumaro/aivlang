@@ -1,0 +1,72 @@
+{
+  "pages": [
+    ["", [["changelog", "Changelog for Aiv 0.3"]]],
+    ["Getting started", [
+      ["introduction", "Introduction"],
+      ["basic-types", "Basic types"],
+      ["functions", "Functions"],
+      ["strings-and-templates", "Strings and templates"],
+      ["chains", "Chains"],
+      ["decision-rows-and-case", "Decision rows and case"],
+      ["pattern-matching", "Pattern matching"],
+      ["declaring-types", "Declaring types"],
+      ["lists-and-recursion", "Lists and recursion"],
+      ["tuples-and-dictionaries", "Tuples and dictionaries"],
+      ["results-and-errors", "Results and errors"],
+      ["effects", "Effects"],
+      ["modules-and-permissions", "Modules and permissions"],
+      ["json-and-workers", "JSON and workers"]
+    ]],
+    ["The Kit", [
+      ["introduction-to-the-kit", "Introduction to the Kit"],
+      ["learning-on-demand", "Learning the language on demand"],
+      ["repairing-a-project", "Repairing a project"],
+      ["editing-one-operation", "Editing one operation"],
+      ["decisions", "Generating and comparing decisions"],
+      ["reviewing-a-requirement", "Reviewing a requirement"],
+      ["contracts", "Contracts"]
+    ]],
+    ["Services on PostgreSQL", [
+      ["first-web-service", "Your first web service"],
+      ["transactions-and-votes", "Transactions and votes"],
+      ["records", "Records under a project"],
+      ["access-and-roles", "Access and roles"],
+      ["lists-and-documents", "Related lists and documents"],
+      ["server-rendered-pages", "Server-rendered pages"],
+      ["outside-services", "Calling an outside service"],
+      ["delivery-and-recovery", "Delivery and recovery"],
+      ["storage-keys-and-audit", "Storage, keys and audit"],
+      ["deployment", "Deployment"]
+    ]],
+    ["Experimental targets", [
+      ["browser-clients", "Browser clients"],
+      ["linux-arm64", "Linux ARM64"],
+      ["aiv-ui-library", "Aiv UI"],
+      ["gleam-and-elixir-packages", "Gleam and Elixir packages"]
+    ]],
+    ["Assumptions", [
+      ["what-counts-as-an-assumption", "What counts as an assumption"],
+      ["cost-and-authorship", "Cost and authorship"],
+      ["trust-and-verification", "Trust and verification"],
+      ["operation", "Operation"]
+    ]],
+    ["References", [
+      ["syntax-reference", "Syntax reference"],
+      ["operators", "Operators"],
+      ["patterns-and-guards", "Patterns and guards"],
+      ["aiv-toml", "aiv.toml"],
+      ["aivk-commands", "aivk commands"],
+      ["diagnostics", "Diagnostics"],
+      ["trust-and-known-limits", "What you trust and known limits"]
+    ]]
+  ],
+  "modules": [
+    ["", [["kernel", "Kernel"], ["kernel-forms", "Kernel forms"]]],
+    ["Data", [["aiv-text", "aiv/text"], ["aiv-list", "aiv/list"], ["aiv-dict", "aiv/dict"], ["aiv-json", "aiv/json"]]],
+    ["Effects", [["aiv-console", "aiv/console"], ["aiv-observe", "aiv/observe"], ["aiv-clock", "aiv/clock"], ["aiv-store", "aiv/store"], ["aiv-store-name", "aiv/store/NAME"]]],
+    ["Streams and protocols", [["aiv-flow", "aiv/flow"], ["aiv-protocol", "aiv/protocol"], ["aiv-once-name", "aiv/once/NAME"]]],
+    ["Services", [["aiv-tx", "aiv/tx"], ["aiv-privacy", "aiv/privacy"], ["aiv-outbound", "aiv/outbound"]]],
+    ["Interface", [["aiv-ui", "aiv/ui"]]],
+    ["Experimental", [["aiv-machine", "aiv/machine"], ["aiv-external-decimal", "aiv/external/decimal"], ["aiv-external-gleam-string", "aiv/external/gleam_string"]]]
+  ]
+}

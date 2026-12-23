@@ -1,0 +1,337 @@
+# Kernel
+
+The types, values and operators that every Aiv module has without an import.
+
+Aiv has no module called `kernel`. This page gathers what belongs to the language itself, and you always write it without a module name. The syntax around it, such as `case` and `let`, has its own page, Kernel forms.
+
+The functions `print` and `trace` are not here. You also write them without a module name, but a module needs permission to use them. They belong to `aiv/console` and `aiv/observe`.
+
+Examples come in two kinds. A complete program has its output under it. In a block marked *All true*, each line is an expression with the value `True`.
+
+## Summary
+
+| Types | Description |
+|---|---|
+| [`Int`](#int) | Whole numbers of any size |
+| [`Float`](#float) | Numbers with a fractional part |
+| [`Bool`](#bool) | `True` or `False` |
+| [`String`](#string) | Text |
+| [`Nil`](#nil) | The type with a single value, `Nil` |
+| [`List(a)`](#list-a) | Any number of elements of one type |
+| [`#(a, b)`](#tuple) | A tuple, with a fixed number of elements |
+| [`Result(a, b)`](#result-a-b) | A success or a failure |
+| [`BitArray`](#bitarray) | Raw binary data |
+| [`UtfCodepoint`](#utfcodepoint) | One Unicode code point |
+
+| Operators | Description |
+|---|---|
+| [`+` `-` `*` `/` `%`](#arithmetic-with-int) | Arithmetic with `Int` |
+| [`+.` `-.` `*.` `/.`](#arithmetic-with-float) | Arithmetic with `Float` |
+| [`==` `!=`](#equality) | Equality of two values of the same type |
+| [`<` `<=` `>` `>=`](#order) | Order of two `Int` values |
+| [`<.` `<=.` `>.` `>=.`](#order) | Order of two `Float` values |
+| [`&&` `||` `!`](#logic) | Logic with `Bool` |
+| [`<>`](#joining-text) | Joins two `String` values |
+
+## Types
+
+### Int
+
+Whole numbers, positive or negative. They have no maximum size.
+
+An underscore can separate digits. The prefixes `0x`, `0o` and `0b` write a number in base 16, 8 and 2.
+
+```values
+1_000 == 1000
+0xff == 255
+0b101 == 5
+2 * 9_999_999_999_999_999_999 == 19_999_999_999_999_999_998
+```
+
+### Float
+
+Numbers with a fractional part. The point is required, so `2` is an `Int` and `2.0` is a `Float`.
+
+Aiv never converts one into the other by itself:
+
+```aiv
+main!Print =
+  2 + 1.5 == 3.5 -> print("yes")
+  _ -> print("no")
+```
+
+```output
+T001 · Expected Int and found Float.
+```
+
+Like floats in other languages, they are not exact:
+
+```values
+0.1 +. 0.2 != 0.3
+```
+
+### Bool
+
+`True` or `False`, with a capital letter. Comparisons return a `Bool`, and the conditions of a function need one. Other types never count as true or false:
+
+```aiv
+main!Print =
+  1 && True -> print("yes")
+  _ -> print("no")
+```
+
+```output
+T001 · Expected Bool and found Int.
+```
+
+### String
+
+Text between double quotes. Write `\"` for a quote, `\n` for a new line and `\u{41}` for a code point by its number.
+
+```values
+"\u{41}iv" == "Aiv"
+```
+
+An `f` before the quotes makes a template. `$name` inserts a `String` and `$name:d` inserts an `Int`:
+
+```aiv
+main!Print = "Ada",3 |> label print
+label name seats = f"$name has $seats:d seats"
+```
+
+```output
+Ada has 3 seats
+```
+
+Two texts are equal when they have the same code points. The same letter can be written with different ones, and then the texts differ. Here the first text is `é` as one code point, and the second is `e` followed by an accent:
+
+```values
+"\u{e9}" != "e\u{301}"
+```
+
+The module `aiv/text` measures and trims texts.
+
+### Nil
+
+The type with a single value, also written `Nil`. It says that there is nothing to tell, as in a failure without a reason. Aiv has no `null`, and a value of another type is never `Nil`.
+
+```aiv
+main!Print = "" |> find print
+lookup name =
+  name == "" -> Error(Nil)
+  _ -> Ok(name)
+find name = case lookup(name)
+  Ok(found) -> found
+  Error(Nil) -> "nothing"
+```
+
+```output
+nothing
+```
+
+### List(a)
+
+Any number of elements of one type, in order. The `a` stands for that type, as in `List(Int)`. Two dots put elements in front of a list that already exists:
+
+```values
+[1, ..[2, 3]] == [1, 2, 3]
+[1, 2] != [2, 1]
+```
+
+All elements have the same type:
+
+```aiv
+main!Print = [1, "two"] |> first print
+first items = case items
+  [item, ..] -> item
+  _ -> "none"
+```
+
+```output
+T001 · Expected Int and found String.
+```
+
+Read a list with [a pattern](pattern-matching.md#lists-and-tuples). Aiv has no loops, so a function goes through a list by calling itself.
+
+### Tuple
+
+A fixed number of elements, each with its own type, after a `#`. The type of `#("C", 7)` is `#(String, Int)`. A dot and a position read one element, and positions start at zero:
+
+```values
+#("C", 7).0 == "C"
+#("C", 7).1 == 7
+```
+
+A function that reads a position has to say what the tuple holds:
+
+```aiv
+main!Print = #("C", 7) |> row print
+row seat = seat.0
+```
+
+```output
+T001 · Reading a part of seat needs the type of seat.
+```
+
+### Result(a, b)
+
+A success, `Ok`, with a value of type `a`, or a failure, `Error`, with a value of type `b`. A function that can fail returns one, and its caller handles both cases:
+
+```aiv
+main!Print = print(show(half(8)) <> ", " <> show(half(7)))
+half n =
+  n % 2 == 0 -> Ok(n / 2)
+  _ -> Error("odd")
+show result = case result
+  Ok(n) -> f"$n:d"
+  Error(reason) -> reason
+```
+
+```output
+4, odd
+```
+
+`Error` is an ordinary value. It does not stop the program and it does not write to a log.
+
+### BitArray
+
+Raw binary data between `<<` and `>>`, one byte for each number. The suffix `:utf8` turns a text into its bytes:
+
+```values
+<<"A":utf8>> == <<65>>
+<<"\u{e9}":utf8>> == <<195, 169>>
+```
+
+### UtfCodepoint
+
+One Unicode code point. You get one from a pattern over a `BitArray`:
+
+```aiv
+main!Print = <<"A":utf8>> |> code print
+code bytes = case bytes
+  <<c:utf8_codepoint>> -> describe(c)
+  _ -> "unknown"
+describe c =
+  <<c:utf8_codepoint>> == <<"A":utf8>> -> "letter A"
+  _ -> "other"
+```
+
+```output
+letter A
+```
+
+## Operators
+
+An operator higher in this table binds more tightly. Parentheses change the order.
+
+| Order | Operators |
+|---|---|
+| 1 | `*` `/` `%` `*.` `/.` |
+| 2 | `+` `-` `+.` `-.` |
+| 3 | `<>` |
+| 4 | `<` `<=` `>` `>=` `<.` `<=.` `>.` `>=.` |
+| 5 | `==` `!=` |
+| 6 | `&&` |
+| 7 | `||` |
+
+```values
+2 + 3 * 4 == 14
+(2 + 3) * 4 == 20
+True || False && False
+```
+
+### Arithmetic with Int
+
+`/` divides and drops the fraction. `%` gives the remainder, with the sign of the first number.
+
+```values
+7 - 10 == -3
+7 / 3 == 2
+7 % 3 == 1
+-7 / 3 == -2
+-7 % 3 == -1
+```
+
+Dividing by zero does not fail. It gives zero, and so does the remainder. Check the divisor first if zero is a mistake in your program.
+
+```values
+7 / 0 == 0
+7 % 0 == 0
+```
+
+### Arithmetic with Float
+
+These operators end in a point. Dividing by zero gives zero here too.
+
+```values
+2.5 +. 0.5 == 3.0
+2.5 -. 1.0 == 1.5
+2.5 *. 2.0 == 5.0
+5.0 /. 2.0 == 2.5
+5.0 /. 0.0 == 0.0
+```
+
+### Equality
+
+`==` and `!=` compare two values of the same type, whatever that type is. They look at the whole value, not at where it is stored.
+
+```values
+"ada" == "ada"
+"Ada" != "ada"
+[1, 2] == [1, 2]
+#("C", 7) == #("C", 7)
+Ok(1) != Error("missing")
+```
+
+Two values of different types are not different: comparing them is a mistake.
+
+```aiv
+main!Print =
+  1 == "1" -> print("same")
+  _ -> print("not the same")
+```
+
+```output
+T001 · Expected Int and found String.
+```
+
+### Order
+
+`<`, `<=`, `>` and `>=` compare two `Int` values. With a point at the end they compare two `Float` values.
+
+```values
+2 < 3
+3 >= 3
+2.0 <. 2.5
+2.5 >=. 2.5
+```
+
+No operator puts two texts in order:
+
+```aiv
+main!Print =
+  "a" < "b" -> print("first")
+  _ -> print("second")
+```
+
+```output
+T001 · Expected Int and found String.
+```
+
+### Logic
+
+`&&` needs both sides to be `True`. `||` needs one of them. `!` turns a `Bool` into its opposite.
+
+```values
+True && !False
+False || True
+!(1 == 2)
+```
+
+### Joining text
+
+`<>` joins two texts. In a pattern it [splits one](pattern-matching.md#numbers-and-texts).
+
+```values
+"Aiv" <> "lang" == "Aivlang"
+```
