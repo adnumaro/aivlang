@@ -1,4 +1,4 @@
-map path:String bytes:Int!Machine =
+map path bytes!Machine =
   let fd = machine.sys(56,0-100,machine.ptr(path)+8,524288,0,0,0)
   fd < 0 -> 0
   _ -> attach(fd,bytes)
@@ -12,7 +12,7 @@ attach fd bytes!Machine =
   p <= 0 -> 0
   _ -> p
 
-load path:String!Machine =
+load path!Machine =
   let file = map(path,988097824)
   file == 0 -> 0
   _ -> header(file,machine.load(file))

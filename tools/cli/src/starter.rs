@@ -1,11 +1,9 @@
 //! A checked web service without local credentials or generated host code.
-use aiv_transition::show;
 use crate::{Diagnostic, MANIFEST, project, teach};
+use aiv_transition::show;
 use std::{fs, io::Write, path::Path};
 
-const WEB: &str = r#"edition = 4
-
-[encryption]
+const WEB: &str = r#"[encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
 key_env = "AIV_TASKS_KEY"
@@ -23,12 +21,12 @@ service = "task"
 queries.estimate = ["effort", "status"]
 "#;
 
-const DOMAIN: &str = r#"pub type Status { Open Done }
-pub type Task { Task(title: String, status: Status, effort: Int, notes: String) }
-pub type Estimate { Estimate(hours_per_day: Int) }
-pub type Plan { Plan(days: Int, completed: Bool) }
-pub type InvalidCapacity { InvalidCapacity(field: String) }
-"#;
+const DOMAIN: &str = "Status = Open | Done
+Task(title String, status Status, effort Int, notes String)
+Estimate(hours_per_day Int)
+Plan(days Int, completed Bool)
+InvalidCapacity(field String)
+";
 
 pub(crate) enum Profile {
     Tasks,
@@ -83,55 +81,22 @@ const COMMON: &[(&str, &str)] = &[
     ("GEMINI.md", "@AGENTS.md\n"),
 ];
 
-pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diagnostic> {
-    if !matches!(edition, 4 | 5) {
-        return Err(Diagnostic::project(
-            "A000",
-            "The web starter requires edition 4 or 5. Omit --edition to use 4.",
-        ));
-    }
-    let (files, domain, message) = match profile {
+pub(crate) fn web(path: &Path, profile: Profile) -> Result<(), Diagnostic> {
+    let (files, message) = match profile {
         Profile::Tasks => (
             FILES,
-            include_str!("starter/edition5/domain/tasks.aivl"),
             "Created a task service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API.",
         ),
         Profile::Records => (
             RECORDS,
-            include_str!("starter/edition5/domain/records.aivl"),
             "Created a record service. Inside the project, run aivk prepare then aivk dev. For the rules, use aivk teach --records=context or aivk inspect --web.",
         ),
         Profile::Ui => (
             EDITOR,
-            include_str!("starter/edition5/domain/editor.aivl"),
             "Created a server-rendered Aiv UI editor. Inside the project, run aivk prepare --plan to confirm the server Kit needs no optional components. Review the routes with aivk inspect --web. Serving requires HTTPS, PostgreSQL and active grants.",
         ),
     };
-    if edition == 5 {
-        // Keep distinct, compilable source templates for each grammar.
-        // Share the policy and the checked installation path.
-        let manifest = files
-            .iter()
-            .find(|(name, _)| *name == MANIFEST)
-            .expect("starter manifest")
-            .1
-            .replacen("edition = 4", "edition = 5", 1);
-        let mut candidate = files.to_vec();
-        for (name, source) in &mut candidate {
-            *source = match *name {
-                MANIFEST => &manifest,
-                "src/domain.aivl" => domain,
-                "src/task.aivl" => include_str!("starter/edition5/task.aivl"),
-                "src/project.aivl" => include_str!("starter/edition5/project.aivl"),
-                "src/page.aivl" => include_str!("starter/edition5/page.aivl"),
-                "src/screen.aivl" => include_str!("starter/edition5/screen.aivl"),
-                _ => *source,
-            };
-        }
-        install(path, &candidate)?;
-    } else {
-        install(path, files)?;
-    }
+    install(path, files)?;
     show::say(message.into());
     Ok(())
 }

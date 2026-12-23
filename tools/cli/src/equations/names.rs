@@ -4,7 +4,7 @@
 //! every later pass sees the tree of the explicit Edition 4 program.
 use super::{Diagnostic, Policy, Spanned, Token, canonical, declarations, reserved, scan, types};
 use crate::{
-    backend, inputs, once,
+    inputs, once,
     outbound::{self, Destinations},
     project,
     repair::Evidence,
@@ -201,7 +201,7 @@ impl Index {
                 && !index.0.contains_key(path)
                 && let Some(source) = library(path, destinations)
             {
-                let ast = backend::parse(path, &source)?;
+                let ast = canonical::library(path, &source)?;
                 let types = declared(&ast, false);
                 for item in &ast.definitions {
                     if let Definition::CustomType(t) = &item.definition

@@ -1,7 +1,7 @@
 //! A bounded, stdin-only equation module under a fixed console policy.
 use crate::{Diagnostic, equations, project, runtime};
 use aiv_core::ast::Definition;
-use aiv_transition::{show, shown};
+use aiv_transition::show;
 use serde_json::json;
 use std::{
     collections::BTreeMap,
@@ -10,8 +10,7 @@ use std::{
 };
 
 const LIMIT: usize = 64 * 1024;
-const CONFIG: &str = r#"
-entry = "main"
+const CONFIG: &str = r#"entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/console"]
@@ -21,13 +20,12 @@ calls = []
 
 // A project may use ordinary syntax and publish an upper bound larger than
 // the effects it actually uses. The single-source profile restricts both.
-fn require_profile(source: &str, config: &str, edition: u8) -> Result<(), Diagnostic> {
-    let manifest = aiv_transition::manifest(config)?;
+fn require_profile(source: &str) -> Result<(), Diagnostic> {
+    let manifest = aiv_transition::manifest(CONFIG)?;
     let policy = &manifest.modules["main"];
     // The only approved import declares no types.
     let names = equations::names::Index::default();
-    let Some((module, rows)) = equations::parse("main", source, policy, None, edition, &names)?
-    else {
+    let Some((module, rows)) = equations::parse("main", source, policy, None, 5, &names)? else {
         return Err(Diagnostic::at(
             if source.trim().is_empty() {
                 "P003"
@@ -36,7 +34,7 @@ fn require_profile(source: &str, config: &str, edition: u8) -> Result<(), Diagno
             },
             "main",
             0,
-            format!("Single input requires edition {edition} equations. Start with main = 1."),
+            "Single input holds equations. Start with main = 1.",
         ));
     };
     for def in &module.definitions {
@@ -61,7 +59,6 @@ pub fn run(
     sources: &mut BTreeMap<String, String>,
     check: bool,
     json: bool,
-    edition: u8,
 ) -> Result<(), Diagnostic> {
     sources.clear();
     let mut bytes = Vec::new();
@@ -78,28 +75,21 @@ pub fn run(
     let source = String::from_utf8(bytes)
         .map_err(|_| Diagnostic::project("P003", "Single input must be UTF-8."))?;
     sources.insert("main".into(), source);
-    let config = format!("edition = {edition}{CONFIG}");
-    if let Err(error) = require_profile(&sources["main"], &config, edition) {
+    if let Err(error) = require_profile(&sources["main"]) {
         // The project check knows the finished line of a refused spelling.
-        let finished = project::check_config(&config, &mut sources.clone(), &Default::default());
+        let finished = project::check_config(CONFIG, &mut sources.clone(), &Default::default());
         return Err(match finished {
             Err(finished) if finished.code == error.code => finished,
             _ => error,
         });
     }
-    let app = project::check_config(&config, sources, &Default::default())?;
+    let app = project::check_config(CONFIG, sources, &Default::default())?;
     if check {
         if json {
-            show::json(
-                &json!({"ok":true,"profile":"single","edition":edition,"entry":app.entry,
-                                 "modules":app.modules.len(),"effects":app.effects}),
-            );
+            show::json(&json!({"ok":true,"profile":"single","entry":app.entry,
+                                 "modules":app.modules.len(),"effects":app.effects}));
         } else {
-            show::say(shown![
-                "OK · single · edition ",
-                edition,
-                " · main · Print ceiling"
-            ]);
+            show::say("OK · single · main · Print ceiling".into());
         }
         return Ok(());
     }

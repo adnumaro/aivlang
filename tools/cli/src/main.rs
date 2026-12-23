@@ -132,13 +132,13 @@ impl Diagnostic {
     fn project(code: &str, message: impl Into<Message>) -> Self {
         Self::at(code, "", 0, message)
     }
-    fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str, single: Option<u8>) {
+    fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str, single: bool) {
         let mut file = None;
         let mut line = None;
         let mut col = None;
         let mut excerpt = None;
         if let Some(source) = src.get(&self.module) {
-            file = Some(if single.is_some() {
+            file = Some(if single {
                 "<stdin>".into()
             } else {
                 format!("src/{}.{extension}", self.module)
@@ -155,11 +155,6 @@ impl Diagnostic {
         let hint = match project::finished(self) {
             true => None,
             false => teach::hint(&self.code, &self.message),
-        };
-        // Outside a project a lesson shows Edition 4 unless it is asked for another.
-        let hint = match single {
-            Some(5) => hint.map(|_| "aivk teach --edition5 --error CODE explains this code."),
-            _ => hint,
         };
         if as_json {
             let mut value = json!({"ok":false,"code":self.code,"file":file,"line":line,"column":col,"message":self.message});
@@ -257,9 +252,6 @@ enum Action {
     Dispatch(dispatch::Args),
     /// Check or run a closed console program from stdin.
     Single {
-        /// Select the edition of the program. aivk teach --edition5 prints the rules of 5.
-        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(4..=5))]
-        edition: u8,
         #[arg(long)]
         check: bool,
         #[arg(long, requires = "check")]
@@ -387,9 +379,6 @@ enum Action {
         /// Start a server-rendered Aiv UI editor with HTTPS and PostgreSQL on edition 4 or 5.
         #[arg(long, conflicts_with_all = ["web", "records"])]
         ui: bool,
-        /// Select the project edition. Edition 5 is experimental.
-        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=5))]
-        edition: u8,
     },
     /// Run a local web project on a fresh disposable PostgreSQL database.
     #[cfg(feature = "server")]
@@ -579,28 +568,18 @@ fn at(path: &Path) -> Shown {
     Name(&path.display().to_string()).into()
 }
 
-fn create(path: &Path, edition: u8) -> Result<(), Diagnostic> {
+fn create(path: &Path) -> Result<(), Diagnostic> {
     fs::create_dir(path).map_err(|e| {
         Diagnostic::project("IO02", shown!["Could not create ", at(path), " · ", Name(&e.to_string())])
     })?;
     fs::create_dir(path.join("src"))?;
     fs::write(
         path.join(MANIFEST),
-        include_str!("../../../examples/hello/aiv.toml").replacen(
-            "edition = 1",
-            &format!("edition = {edition}"),
-            1,
-        ),
+        include_str!("../../../examples/hello/aiv.toml"),
     )?;
     fs::write(
         path.join("src/main.aivl"),
-        if edition == 5 {
-            "main!Print = \"Aiv\" |> greeting print\ngreeting name = f\"Hello, $name!\"\n"
-        } else if edition >= 3 {
-            include_str!("../../../examples/equations/src/main.aivl")
-        } else {
-            include_str!("../../../examples/hello/src/main.aivl")
-        },
+        include_str!("../../../examples/hello/src/main.aivl"),
     )?;
     fs::write(path.join(".gitignore"), "/build/\n")?;
     fs::write(path.join("AGENTS.md"), teach::BOOTSTRAP)?;
@@ -694,10 +673,8 @@ fn execute(
                     "--branch selects case only. Omit it for Boolean guards or a guarded tail call.\n").exit();
             }
             // A lesson shows the spelling of the project that asks for it.
-            let edition = topic.edition5.then_some(5).or_else(|| {
-                let config = project::config(path).ok()?;
-                project::edition(&config)
-            });
+            let edition = project::config(path)
+                .map_or(Some(5), |config| project::edition(&config));
             let lessons = topic.samples(matches);
             if error.is_some() && lessons.as_ref().is_some_and(|text| text != teach::EDITION5) {
                 clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
@@ -758,30 +735,25 @@ fn execute(
         }
         New {
             path,
-            edition,
             web,
             records,
             ui,
         } => {
             return if *ui {
-                starter::web(path, *edition, starter::Profile::Ui)
+                starter::web(path, starter::Profile::Ui)
             } else if *records {
-                starter::web(path, *edition, starter::Profile::Records)
+                starter::web(path, starter::Profile::Records)
             } else if *web {
-                starter::web(path, *edition, starter::Profile::Tasks)
+                starter::web(path, starter::Profile::Tasks)
             } else {
-                create(path, *edition)
+                create(path)
             };
         }
         #[cfg(feature = "server")]
         Dev { path } => return dev::run(path, sources),
         #[cfg(feature = "server")]
         Repartition(args) => return args.run(),
-        Single {
-            check,
-            json,
-            edition,
-        } => return single::run(sources, *check, *json, *edition),
+        Single { check, json } => return single::run(sources, *check, *json),
         Deploy { db, .. }
         | Rebalance { db, .. }
         | Placement { db, .. }
@@ -1139,10 +1111,7 @@ fn main() -> ExitCode {
                     | Action::Context { json: true, .. }
             ),
             if is_gleam { gleam::EXT } else { EXT },
-            match args.cmd {
-                Action::Single { edition, .. } => Some(edition),
-                _ => None,
-            },
+            matches!(args.cmd, Action::Single { .. }),
         );
         return ExitCode::FAILURE;
     }

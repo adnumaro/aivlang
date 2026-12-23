@@ -268,13 +268,16 @@ pub fn config(root: &Path) -> Result<String, Diagnostic> {
 /// The declared edition, even when another part of the manifest is invalid.
 pub(crate) fn edition(config: &str) -> Option<u8> {
     let table: toml::Table = config.parse().ok()?;
-    table.get("edition")?.as_integer()?.try_into().ok()
+    match table.get("edition") {
+        Some(edition) => edition.as_integer()?.try_into().ok(),
+        None => Some(5),
+    }
 }
 
 /// A transition has a complete contract even before its first implementation.
 pub fn contract(config: &str, operation: &str) -> Result<(u8, Option<Schema>), Diagnostic> {
     let mut m = manifest(config)?;
-    Ok((m.edition.unwrap_or(1), m.transitions.remove(operation)))
+    Ok((m.edition.unwrap_or(5), m.transitions.remove(operation)))
 }
 
 /// The declared destinations of a manifest that parses, whatever src/ holds.
@@ -898,7 +901,7 @@ fn check_once(
         Ok(())
     };
     let profile = Profile::Aiv(
-        edition.unwrap_or(1),
+        edition.unwrap_or(5),
         crate::inputs::parse(inputs, &modules)?,
         guarded,
         web.as_ref(),
@@ -1160,7 +1163,7 @@ fn infer_modules(
             _ => src,
         };
         sources.insert(name.to_string(), src.to_string());
-        parsed.insert(name.to_string(), backend::parse(name, src)?);
+        parsed.insert(name.to_string(), crate::equations::canonical::library(name, src)?);
     }
     for resource in &stores {
         let name = format!("{}{resource}", resources::PREFIX);

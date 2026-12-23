@@ -221,6 +221,11 @@ pub fn valid_name(name: &str) -> bool {
     })
 }
 
+/// A manifest without the key is written in the one syntax.
+fn current() -> Option<u8> {
+    Some(5)
+}
+
 // Preserve the distinction between absent and empty tables until the two
 // mutually exclusive wiring forms have been checked.
 #[derive(Deserialize)]
@@ -234,6 +239,7 @@ struct Source {
     web: Option<WebSource>,
     encryption: Option<Encryption>,
     postgres: Option<Postgres>,
+    #[serde(default = "current")]
     edition: Option<u8>,
     entry: Option<String>,
     modules: Option<BTreeMap<String, Policy>>,

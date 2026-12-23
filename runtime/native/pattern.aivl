@@ -1,4 +1,4 @@
-matches text:String regex:String =
+matches text regex =
   let input = machine.ptr(text)
   let source = machine.ptr(regex)
   let size = machine.load(source)
@@ -10,7 +10,7 @@ check_input length =
   length > 4096 -> unsupported("ARM64 R118 · matches() supports at most 4096 input bytes.\n")
   _ -> 0
 
-unsupported message:String =
+unsupported message =
   let p = machine.ptr(message)
   report(p+8,machine.load(p))
 
@@ -26,7 +26,7 @@ fold c enabled =
   !enabled -> c
   c >= 65 && c <= 90 -> c+32
   c < 128 -> c
-  _ -> unicode_fold(c,machine.ptr(casefold.ranges()))
+  _ -> unicode_fold(c,machine.ptr(casefold.ranges))
 
 unicode_fold c table = search_fold(c,table+8,0,machine.load(table)/12)
 
@@ -136,7 +136,7 @@ escaped builder p chain =
   b == 98 -> assertion(builder,p,chain,6)
   b == 100 -> single(builder,p+1,chain,8,digits(0))
   b == 122 -> assertion(builder,p,chain,5)
-  escape(b) < 0 -> unsupported_escape()
+  escape(b) < 0 -> unsupported_escape
   _ -> single(builder,p+1,chain,16+escape(b),0)
 
 group_start p stop =
@@ -168,8 +168,8 @@ members builder p stop chain ignore op items =
 
 escaped_scalar p stop =
   p == stop || machine.byte(p) == 100 -> 0-1
-  escape(machine.byte(p)) < 0 -> unsupported_escape()
-  _ -> escape(machine.byte(p))
+  escape(machine.byte(p)) < 0 -> unsupported_escape
+  _ -> p |> machine.byte escape
 
 range_follows p stop = p+1 < stop && machine.byte(p) == 45 && machine.byte(p+1) != 93
 
@@ -254,7 +254,7 @@ word c = digit(c) || c == 95 || c >= 65 && c <= 90 || c >= 97 && c <= 122
 contains items c =
   items == 0 -> False
   machine.load(items) == c -> True
-  _ -> contains(machine.load(items+8),c)
+  _ -> items+8 |> machine.load contains(c)
 
 consumes op arg c =
   c < 0 -> False
@@ -309,7 +309,7 @@ drain top out p start finish left right folded =
   op == 0 -> out
   op == 1 -> 0
   visited == p -> drain(top-8,out,p,start,finish,left,right,folded)
-  op == 2 && arg != 0 -> drain(push(push(top-8,dest),arg),out,p,start,finish,left,right,folded)
-  op == 2 || op <= 6 && asserted(op,p,start,finish,left,right) -> drain(push(top-8,dest),out,p,start,finish,left,right,folded)
+  op == 2 && arg != 0 -> top-8,dest |> push push(arg) drain(out,p,start,finish,left,right,folded)
+  op == 2 || op <= 6 && asserted(op,p,start,finish,left,right) -> top-8,dest |> push drain(out,p,start,finish,left,right,folded)
   op >= 7 && consumes(op,arg,folded) -> drain(top-8,push(out,dest),p,start,finish,left,right,folded)
   _ -> drain(top-8,out,p,start,finish,left,right,folded)

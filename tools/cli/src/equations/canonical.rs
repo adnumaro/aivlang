@@ -328,6 +328,14 @@ pub(crate) fn data_module(module: &str, source: &str) -> Result<UntypedModule, D
 }
 
 /// The public types of an Edition 5 module that holds no equation.
+/// A module of the Kit. The types of Aiv UI are Aiv, and the others are core source.
+pub(crate) fn library(path: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
+    match path {
+        "aiv/ui" => declared_types(path, source, &Default::default(), &Policy::default()),
+        _ => backend::parse(path, source),
+    }
+}
+
 pub(crate) fn declared_types(
     module: &str,
     source: &str,

@@ -1,6 +1,0 @@
-Project(archived Bool, quota Int, closes_at Int)
-Task(title String, approved Bool)
-Time(now Int)
-Review(now Int, actor String, author String)
-Title(title String)
-Approval(confirm Bool)
