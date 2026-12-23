@@ -593,7 +593,9 @@ fn execute(
     use Action::*;
     // First, because every later diagnostic can print a name or a line of source.
     match cmd {
-        Check { path, .. } | Build { path, .. } => terms::project(path, false)?,
+        Check { path, .. } | Build { path, .. } | Generate { path, .. } => {
+            terms::project(path, false)?
+        }
         Bundle { path, .. } => terms::project(path, true)?,
         Deploy { db, .. } => terms::project(&db.path, true)?,
         _ => {}

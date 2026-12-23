@@ -389,6 +389,8 @@ deadline_seconds = 86400
 
 `request` builds the input record from the committed value. `settle` reads the outcome and returns the next value. Both are pure. The checked entry votes on that value like on any other write. No module needs an `Http` grant, because the operator names the call and the host sends it. N201 reports the exact type that an operation needs. Use `aivk teach --queue` for a card.
 
+`aivk deploy` needs a [declaration of private terms](terms.md#declare-the-terms) on the command.
+
 ```sh
 aivk deploy examples/payments --postgres pay
 aivk dispatch examples/payments --postgres pay --install aiv_sender

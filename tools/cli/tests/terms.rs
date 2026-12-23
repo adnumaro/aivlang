@@ -11,7 +11,7 @@ use tempfile::{TempDir, tempdir};
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 /// In two pieces, because the book holds this file too.
 const TERM: &str = concat!("zor", "blat");
-const NONE: &str = "set AIV_PRIVATE_TERMS=none.";
+const NONE: &str = "Stop and ask the operator for the list.";
 
 /// A list whose second line holds the term.
 fn list(term: &str) -> (TempDir, PathBuf) {
@@ -107,7 +107,7 @@ fn each_place_of_a_project_is_searched() {
                 place.into()
             }
         };
-        for args in [&["check"][..], &["check", "--json"], &["build"], &["bundle", "--out", "out"],
+        for args in [&["check"][..], &["check", "--json"], &["build"], &["generate"], &["bundle", "--out", "out"],
             &["deploy", "--postgres", "app", "--dry-run"], &["evidence"]] {
             refused(&kit(Some(&terms), root, args), &["P428", &place]);
         }
@@ -165,7 +165,10 @@ fn a_term_that_only_the_output_holds_is_refused() {
     // Generated infrastructure.
     let (_keep, terms) = list("\"generator\"");
     let dir = example("entities");
-    refused(&kit(Some(&terms), dir.path(), &["build"]), &["P428", "build/manifest.json"]);
+    refused(&kit(Some(&terms), dir.path(), &["build"]), &["P428", "build/aiv_infra/manifest.json"]);
+    // The name of the directory and of the file make one path.
+    let (_keep, terms) = list("infra/manifest");
+    refused(&kit(Some(&terms), dir.path(), &["build"]), &["P428", "build/[hidden]/[hidden] · part 2"]);
     assert!(!dir.path().join("build/aiv_infra").exists());
 }
 
@@ -204,6 +207,8 @@ fn a_list_that_protects_nothing_is_an_error() {
         (&b"# short\nabc\n"[..], "Line 2 of the list of private terms has fewer than 4 characters"),
         (b"# nothing\n\n", "holds no term"),
         (b"\xff\xfe\n", "not UTF-8"),
+        (b"first\rsecond\r", "Line 1 of the list of private terms holds a carriage return"),
+        (b"# first\rsecond", "Line 1 of the list of private terms holds a carriage return"),
     ] {
         fs::write(&terms, bytes).unwrap();
         for args in [&["check"][..], &["check-private", "."]] {
@@ -214,6 +219,8 @@ fn a_list_that_protects_nothing_is_an_error() {
     }
     let missing = keep.path().join(TERM);
     refused(&kit(Some(&missing), root, &["check"]), &["P429", "cannot read the file"]);
+    #[cfg(unix)]
+    refused(&kit(Some(Path::new("/dev/null")), root, &["check"]), &["P429", "not name a regular file"]);
     // An editor's mark, blanks and CRLF belong to no term.
     fs::write(&terms, format!("\u{feff}  {TERM}  \r\n")).unwrap();
     append(&root.join("aiv.toml"), &format!("# {TERM}"));
@@ -266,7 +273,94 @@ fn check_private_searches_any_file_and_directory() {
         std::os::unix::fs::symlink("b", root.join("a/link")).unwrap();
         fs::write(root.join("a/b/c.bin"), "").unwrap();
         refused(&search(&["a"]), &["P429", "a/link", "symbolic link"]);
+        fs::remove_file(root.join("a/link")).unwrap();
+        // The refusals that searched nothing hide a name too.
+        std::os::unix::fs::symlink("b", root.join(format!("a/{TERM}"))).unwrap();
+        refused(&search(&["a"]), &["P429", "Could not search a/[hidden] · Only"]);
+        fs::remove_file(root.join(format!("a/{TERM}"))).unwrap();
+        refused(&search(&[&format!("a/{TERM}/x")]), &["P429", "Could not search a/[hidden]/x · "]);
+
+        // What cannot be read is not empty.
+        use std::os::unix::fs::PermissionsExt;
+        for name in ["a/b/c.bin", "a/b"] {
+            let path = root.join(name);
+            let before = fs::metadata(&path).unwrap().permissions();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0)).unwrap();
+            let readable = fs::read(&path).is_ok() || fs::read_dir(&path).is_ok();
+            let out = search(&["a"]);
+            fs::set_permissions(&path, before).unwrap();
+            // Root reads everything.
+            if !readable {
+                refused(&out, &["P429", &format!("Could not search {name} · permission denied")]);
+            }
+        }
     }
+    let (_keep, terms) = list("one/two");
+    fs::create_dir_all(root.join("d/zone/twofold")).unwrap();
+    fs::write(root.join("d/zone/twofold/x"), "").unwrap();
+    let out = kit(Some(&terms), root, &["check-private", "d"]);
+    refused(&out, &["P428", "in 1 place", "d/[hidden]/[hidden] · part 2"]);
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("zone"));
+    // A file in place of a project is no project without files.
+    refused(&kit(Some(&terms), root, &["check", "a/b/c.bin"]), &["P429", "Could not search aiv.toml"]);
+}
+
+/// A page escapes these characters, and some generators leave the quotes.
+#[test]
+fn a_term_is_found_in_its_escaped_form() {
+    let (_keep, terms) = list("Zor & \"Blat\" <it's>");
+    let dir = tempdir().unwrap();
+    for text in ["Zor & \"Blat\" <it's>", "zor &amp; &quot;blat&quot; &lt;it&#39;s&gt;", "\nZOR &amp; \"Blat\" &lt;it's&gt;",
+        // Both forms on one line are one place.
+        "Zor & \"Blat\" <it's> zor &amp; \"blat\" &lt;it's&gt;"] {
+        fs::write(dir.path().join("page"), text).unwrap();
+        let out = kit(Some(&terms), dir.path(), &["check-private", "."]);
+        refused(&out, &["P428", "in 1 place", "page:"]);
+    }
+    fs::write(dir.path().join("page"), "zor &amp;amp; blat").unwrap();
+    accepted(&kit(Some(&terms), dir.path(), &["check-private", "."]));
+}
+
+/// The list may be in no checkout of the repository, whichever one is searched.
+#[test]
+fn a_list_in_any_checkout_of_the_repository_is_refused() {
+    let dir = tempdir().unwrap();
+    let at = |name: &str| dir.path().join(name);
+    let git = |cwd: &Path, args: &[&str]| {
+        accepted(&Command::new("git").args(["-c", "user.name=a", "-c", "user.email=a@example.org"])
+            .args(args).current_dir(cwd).output().unwrap());
+    };
+    for name in ["main", "main/nested", "other"] {
+        fs::create_dir(at(name)).unwrap();
+        fs::write(at(name).join("file"), "").unwrap();
+        git(&at(name), &["init", "-q"]);
+        git(&at(name), &["add", "file"]);
+        git(&at(name), &["commit", "-qm", "one"]);
+    }
+    for name in ["linked", "main/inner"] {
+        git(&at("main"), &["worktree", "add", "-q", "--detach", at(name).to_str().unwrap()]);
+    }
+    let checkouts = ["main", "linked", "main/inner"];
+    for place in ["main", "main/.git", "linked", "main/inner"] {
+        let terms = at(place).join("list.txt");
+        fs::write(&terms, TERM).unwrap();
+        for tree in checkouts {
+            refused(&kit(Some(&terms), &at(tree), &["check-private", "file"]), &["P429", "a checkout of its repository"]);
+        }
+        fs::remove_file(terms).unwrap();
+    }
+    // A repository inside another one is protected by both.
+    fs::write(at("main/list.txt"), TERM).unwrap();
+    refused(&kit(Some(&at("main/list.txt")), &at("main/nested"), &["check-private", "file"]), &["P429"]);
+    // A repository without a checkout of its own.
+    git(&at("main"), &["clone", "-q", "--bare", ".", at("bare").to_str().unwrap()]);
+    git(&at("bare"), &["worktree", "add", "-q", "--detach", at("only").to_str().unwrap()]);
+    fs::write(at("bare/list.txt"), TERM).unwrap();
+    refused(&kit(Some(&at("bare/list.txt")), &at("only"), &["check-private", "file"]), &["P429"]);
+    // Another repository is another place. A worktree that is gone is none.
+    fs::write(at("other/list.txt"), TERM).unwrap();
+    fs::remove_dir_all(at("linked")).unwrap();
+    accepted(&kit(Some(&at("other/list.txt")), &at("main"), &["check-private", "file"]));
 }
 
 /// Each sentence about a limit in the book was tried here.
@@ -290,6 +384,31 @@ fn an_encoded_term_is_not_found() {
         let out = kit(Some(&terms), dir.path(), &["check-private", "."]);
         assert!(out.status.success(), "{what} is found now. Correct the limits in terms.md.");
     }
+    // A term of two words, and what a person reads as the same two words.
+    let (_keep, terms) = list("Zor Blat");
+    for (what, text) in [
+        ("two halves that a program joins", "\"zor \" <> \"blat\""),
+        ("a soft hyphen", "zo\u{ad}r blat"),
+        ("a zero-width space", "zo\u{200b}r blat"),
+        ("a no-break space", "zor\u{a0}blat"),
+        ("two spaces", "zor  blat"),
+        ("a hyphen", "zor-blat"),
+    ] {
+        fs::write(dir.path().join("text"), text).unwrap();
+        let out = kit(Some(&terms), dir.path(), &["check-private", "."]);
+        assert!(out.status.success(), "{what} is found now. Correct the limits in terms.md.");
+    }
+    // Each line of the list is one term, with all that stands on it.
+    for line in [format!("{TERM} # a client"), format!("{TERM}, other")] {
+        let (_keep, terms) = list(&line);
+        fs::write(dir.path().join("text"), TERM).unwrap();
+        accepted(&kit(Some(&terms), dir.path(), &["check-private", "."]));
+    }
+    // The directory of a project is not part of it.
+    let (_keep, terms) = list(TERM);
+    let root = dir.path().join(TERM);
+    copy(Path::new("../../examples/hello"), &root);
+    accepted(&kit(Some(&terms), &root, &["check"]));
     let (_keep, terms) = list("caf\u{e9}s");
     for text in ["CAF\u{c9}S", "cafe\u{301}s"] {
         fs::write(dir.path().join("text"), text).unwrap();
@@ -335,22 +454,43 @@ fn the_book_and_the_site_ask_the_kit() {
     // Neither generator writes before the operator has declared the terms.
     refused(&node(None, &docs), &["P429", NONE]);
     assert!(!book.exists());
-    accepted(&node(Some(&terms), &docs));
+    // A declaration without a list is no search. The book says so, and the site refuses it.
+    const LOUD: &str = "NOT SEARCHED for private terms";
+    let check = ["docs/research/portal/pack.mjs", "--check"];
+    assert!(accepted(&node(Some(Path::new("none")), &docs)).contains(LOUD));
+    assert!(accepted(&node(None, &check)).contains(LOUD));
+    refused(&node(Some(&terms), &site), &["This book was not searched"]);
+    assert!(!accepted(&node(Some(&terms), &docs)).contains(LOUD));
+    assert!(!accepted(&node(None, &check)).contains(LOUD));
     let written = fs::read(&book).unwrap();
-    accepted(&node(Some(Path::new("none")), &docs));
-    assert_eq!(fs::read(&book).unwrap(), written);
+    for args in [&site[..], &["pages/build.mjs", "--check"]] {
+        refused(&node(Some(Path::new("none")), args), &["cannot be none"]);
+    }
     refused(&node(None, &site), &["P429", NONE]);
     assert!(!index.exists());
     accepted(&node(Some(&terms), &site));
     accepted(&node(Some(&terms), &["pages/build.mjs", "--check"]));
     refused(&node(None, &["pages/build.mjs", "--check"]), &["P429", NONE]);
-    // It only compares digests, so it needs no declaration.
-    accepted(&node(None, &["docs/research/portal/pack.mjs", "--check"]));
+    // The Kit runs in other directories than the one where the caller wrote the path.
+    let beside = tempdir().unwrap();
+    fs::write(beside.path().join("list.txt"), TERM).unwrap();
+    let stage = tempdir().unwrap();
+    let relative = |term: &str| {
+        fs::write(beside.path().join("list.txt"), term).unwrap();
+        command("node", Some(Path::new("list.txt"))).arg(root.join(docs[0]))
+            .current_dir(beside.path()).env("TMPDIR", stage.path()).output().unwrap()
+    };
+    accepted(&relative(TERM));
+    // The copy that the Kit searched is gone, also after a refusal of a page.
+    assert_eq!(fs::read_dir(stage.path()).unwrap().count(), 0);
 
     // The recorded failure: the name of a file in the source inventory.
     let named = root.join(format!("docs/research/precursor/{TERM}.gleam"));
     fs::write(&named, "").unwrap();
     refused(&node(Some(&terms), &docs), &["P428", "docs/research/precursor/[hidden] · part 4 of the path itself"]);
+    // Another guard reads the text of the sources and names the file. It comes later.
+    fs::write(&named, ["pass", "word = 'not-a-real-one'"].concat()).unwrap();
+    refused(&node(Some(&terms), &docs), &["P428", "[hidden]"]);
     fs::remove_file(named).unwrap();
     // A chapter.
     let chapter = root.join("docs/research/access.md");
@@ -373,11 +513,16 @@ fn the_book_and_the_site_ask_the_kit() {
     // Text that a generator puts together exists in no source.
     let (_keep, anchor) = list(&["source", "tests", "terms", "rs"].join("-"));
     refused(&node(Some(&anchor), &docs), &["P428", "Aiv.html:"]);
+    refused(&relative(&["source", "tests", "terms", "rs"].join("-")), &["P428", "Aiv.html:"]);
+    assert_eq!(fs::read_dir(stage.path()).unwrap().count(), 0);
+    let style = fs::read_to_string(root.join("docs/research/portal/tour.css")).unwrap();
+    let (_keep, tour) = list(&format!("<style>body{{margin:0}}{}", style.lines().next().unwrap()));
+    refused(&node(Some(&tour), &docs), &["P428", "Aiv-tour.html:"]);
     refused(&node(Some(&anchor), &site), &["P428", "Aiv.html:"]);
 
     // Without the Kit nobody searched.
     fs::remove_file(root.join("bin/aivk")).unwrap();
     for args in [&docs[..], &site] {
-        refused(&node(Some(Path::new("none")), args), &["just build"]);
+        refused(&node(Some(&terms), args), &["just build"]);
     }
 }

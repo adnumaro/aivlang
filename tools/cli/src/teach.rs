@@ -975,7 +975,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Remove each private term at the named place, or rename the file. The number is a line of the operator's list. Never change the list to pass, and never publish what the search refused."
         }
         "P429" => {
-            "Ask the operator for AIV_PRIVATE_TERMS. It names a UTF-8 list outside every project, with one term of 4 or more characters on each line, or it is none. The search does not follow symbolic links."
+            "Stop and ask the operator. Never set AIV_PRIVATE_TERMS yourself. It names a regular UTF-8 file outside every checkout of the repository, with one term of 4 or more characters on each line. The search does not follow symbolic links."
         }
         "P420" => {
             "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."

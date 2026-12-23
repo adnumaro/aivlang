@@ -213,7 +213,7 @@ The [draft adapter](../../packages/ui/src/draft.mjs) stores the fields, original
 
 ## Deploy and verify
 
-Choose a new output directory under a trusted parent. The command refuses to overwrite an existing `build/editor`.
+Choose a new output directory under a trusted parent. The command refuses to overwrite an existing `build/editor`. `aivk bundle` needs a [declaration of private terms](terms.md#declare-the-terms) on the command.
 
 ```sh
 just build

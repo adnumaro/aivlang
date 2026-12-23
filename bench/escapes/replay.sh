@@ -531,7 +531,39 @@ name_published() {
   else still "V1 terms/book" "$(first "$out")"; fi
   rm -rf "$work"
 }
-if has check-private; then name_published; else skip V1 "check-private command"; fi
+# ID LIST WANTED COMMAND... with LIST as the text of the list, in a copy of the inputs.
+terms_refuse() {
+  id=$1 wanted=$3
+  work=$(mktemp -d) || return
+  cp -R "$here/terms/." "$work/"
+  printf "$2" > "$work/terms.txt"
+  mkdir "$work/tree" && mv "$work/generate" "$work/page" "$work/tree/"
+  [ "$id" != V6 ] || echo '# Quendrix' >> "$work/tree/generate/aiv.toml"
+  shift 3
+  out=$(cd "$work/tree" && AIV_PRIVATE_TERMS="$work/terms.txt" "$kit" "$@" 2>&1)
+  if printf '%s' "$out" | grep -q -F "$wanted"; then closed "$id aivk $1"; else still "$id aivk $1" "$(first "$out")"; fi
+  rm -rf "$work"
+}
+# The list lies in the main checkout and the search runs in a linked worktree.
+list_in_a_checkout() {
+  work=$(mktemp -d) || return
+  repo() { git -C "$work/main" -c user.name=a -c user.email=a@example.org "$@" >/dev/null 2>&1; }
+  mkdir "$work/main" && repo init && repo commit --allow-empty -m one && repo worktree add --detach ../linked
+  cp "$here/terms/list.txt" "$work/main/"
+  out=$(cd "$work/linked" && echo text > file && AIV_PRIVATE_TERMS="$work/main/list.txt" "$kit" check-private file 2>&1)
+  case "$out" in P429*) closed "V4 aivk check-private" ;; *) still "V4 aivk check-private" "$(first "$out")" ;; esac
+  rm -rf "$work"
+}
+if has check-private; then
+  name_published
+  list_in_a_checkout
+  terms_refuse V6 'Quendrix\n' 'aiv.toml:' generate generate
+  terms_refuse V7 'other\rQuendrix\r' P429 check-private page
+  terms_refuse V9 'Zor & Blat\n' page/index.html:1 check-private page
+  terms_refuse V10 '"generator"\n' build/aiv_infra/manifest.json generate generate
+else
+  skip "V1 V4 V6 V7 V9 V10" "check-private command"
+fi
 
 echo "$closed closed, $open open, $skipped groups skipped"
 [ "$open" -eq 0 ]

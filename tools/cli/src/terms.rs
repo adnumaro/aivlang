@@ -7,6 +7,7 @@ use crate::{Diagnostic, MANIFEST};
 use aiv_transition::show::{self, Message, Name, Shown};
 use aiv_transition::shown;
 use std::{
+    collections::BTreeSet,
     env, fs,
     io::ErrorKind,
     path::{Component, Path, PathBuf},
@@ -25,7 +26,7 @@ fn unsearched(message: impl Into<Message>) -> Diagnostic {
 
 fn undeclared() -> Diagnostic {
     unsearched(
-        "Declare the private terms first. Set AIV_PRIVATE_TERMS to a UTF-8 file with one term on each line, kept outside every project. If there are no private terms, set AIV_PRIVATE_TERMS=none. The operator decides which.",
+        "No private terms are declared. Stop and ask the operator for the list. The operator sets AIV_PRIVATE_TERMS to a UTF-8 file with one term on each line, outside every repository. Only an operator who has nothing private declares the word none.",
     )
 }
 
@@ -48,6 +49,10 @@ fn declared() -> Result<Option<Terms>, Diagnostic> {
     // The path of the list can hold a term too, so no message repeats it.
     let unreadable = |_| unsearched("The Kit cannot read the file that AIV_PRIVATE_TERMS names.");
     let list = Path::new(&value).canonicalize().map_err(unreadable)?;
+    // A pipe or a device can go on for ever.
+    if !fs::metadata(&list).map_err(unreadable)?.is_file() {
+        return Err(unsearched("AIV_PRIVATE_TERMS does not name a regular file."));
+    }
     let bytes = fs::read(&list).map_err(unreadable)?;
     let text = String::from_utf8(bytes)
         .map_err(|_| unsearched("The list of private terms is not UTF-8 text."))?;
@@ -59,6 +64,12 @@ fn rows(text: &str) -> Result<Vec<(usize, String)>, Diagnostic> {
     // A mark that an editor puts first would hide the first term.
     for (i, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
         let term = line.trim();
+        // Line ends of another kind make one long term that is never found.
+        if term.contains('\r') {
+            return Err(unsearched(shown![
+                "Line ", i + 1, " of the list of private terms holds a carriage return. End each line with a line feed."
+            ]));
+        }
         if term.is_empty() || term.starts_with('#') {
             continue;
         }
@@ -72,17 +83,66 @@ fn rows(text: &str) -> Result<Vec<(usize, String)>, Diagnostic> {
     }
     if rows.is_empty() {
         return Err(unsearched(
-            "The list of private terms holds no term. If there are none, set AIV_PRIVATE_TERMS=none.",
+            "The list of private terms holds no term. Ask the operator for the list.",
         ));
     }
     Ok(rows)
 }
 
-/// The repository that holds `path`, or the path itself.
-fn home(path: &Path) -> std::io::Result<PathBuf> {
+/// The path of a Git file such as `gitdir: ../x`, seen from the directory that holds it.
+fn pointer(file: &Path, mark: &str) -> std::io::Result<PathBuf> {
+    let text = fs::read_to_string(file)?;
+    let path = text.trim_end_matches(['\n', '\r']);
+    let dir = file.parent().unwrap_or(Path::new("."));
+    dir.join(path.strip_prefix(mark).unwrap_or(path)).canonicalize()
+}
+
+/// The tree itself and every place that belongs to a repository around it: the
+/// checkout, the common Git directory, the main checkout and each linked worktree.
+/// `seen` holds the directories that an earlier path has looked at.
+fn homes(path: &Path, seen: &mut BTreeSet<PathBuf>) -> std::io::Result<Vec<PathBuf>> {
     let path = path.canonicalize()?;
-    let repository = path.ancestors().find(|dir| dir.join(".git").exists());
-    Ok(repository.unwrap_or(&path).to_path_buf())
+    let mut homes = vec![path.clone()];
+    for dir in path.ancestors().filter(|dir| dir.is_dir()) {
+        if !seen.insert(dir.to_path_buf()) {
+            break;
+        }
+        let git = dir.join(".git");
+        if !git.try_exists()? {
+            continue;
+        }
+        homes.push(dir.to_path_buf());
+        let own = if git.is_dir() { git.canonicalize()? } else { pointer(&git, "gitdir: ")? };
+        let common = own.join("commondir");
+        let common = if common.try_exists()? { pointer(&common, "")? } else { own };
+        if common.file_name().is_some_and(|name| name == ".git") {
+            homes.extend(common.parent().map(Path::to_path_buf));
+        }
+        let linked = common.join("worktrees");
+        if linked.try_exists()? {
+            for item in fs::read_dir(linked)? {
+                // A worktree that was deleted holds no list.
+                match pointer(&item?.path().join("gitdir"), "") {
+                    Ok(git) => homes.extend(git.parent().map(Path::to_path_buf)),
+                    Err(e) if e.kind() == ErrorKind::NotFound => {}
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        homes.push(common);
+    }
+    Ok(homes)
+}
+
+/// The text of a page as a browser shows the characters that HTML escapes.
+fn unescaped(text: &str) -> String {
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&#x27;", "'")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
 }
 
 #[derive(Default)]
@@ -92,12 +152,12 @@ struct Search {
 }
 
 impl Terms {
-    fn outside(&self, tree: &Path) -> Result<(), Diagnostic> {
+    fn outside(&self, tree: &Path, seen: &mut BTreeSet<PathBuf>) -> Result<(), Diagnostic> {
         let Some(list) = &self.list else { return Ok(()) };
-        let home = home(tree).map_err(|e| self.unreadable(tree, &e))?;
-        if list.starts_with(home) {
+        let homes = homes(tree, seen).map_err(|e| self.unreadable(tree, &e))?;
+        if homes.iter().any(|home| list.starts_with(home)) {
             return Err(unsearched(
-                "The list of private terms lies inside the tree or the repository that it protects. Keep it outside every project.",
+                "The list of private terms lies inside the tree that it protects, or inside a checkout of its repository. Keep it outside every project.",
             ));
         }
         Ok(())
@@ -144,7 +204,22 @@ impl Terms {
         found.files += 1;
         // A replaced byte belongs to no term, and every line break stays.
         let text = String::from_utf8_lossy(bytes).to_ascii_lowercase();
-        for (row, term) in &self.rows {
+        let first = found.places.len();
+        self.lines(path, &text, |_| true, found);
+        // In a page these characters are written in another way. No escape holds
+        // a line break, so the lines stay. A text without one is not read twice.
+        let page = unescaped(&text);
+        if page != text {
+            self.lines(path, &page, |term| term.contains(['&', '<', '>', '"', '\'']), found);
+            // A line can hold both forms, and it is one place.
+            let mut seen = BTreeSet::new();
+            let places = found.places.split_off(first);
+            found.places.extend(places.into_iter().filter(|place| seen.insert(place.clone())));
+        }
+    }
+
+    fn lines(&self, path: &str, text: &str, of: impl Fn(&str) -> bool, found: &mut Search) {
+        for (row, term) in self.rows.iter().filter(|(_, term)| of(term)) {
             let (mut line, mut seen, mut last) = (1, 0, 0);
             for (at, _) in text.match_indices(term.as_str()) {
                 line += text[seen..at].matches('\n').count();
@@ -210,7 +285,7 @@ pub(crate) fn project(root: &Path, leaves: bool) -> Result<(), Diagnostic> {
     if terms.list.is_none() || !root.exists() {
         return Ok(());
     }
-    terms.outside(root)?;
+    terms.outside(root, &mut BTreeSet::new())?;
     let mut found = Search::default();
     for name in PROJECT {
         let file = root.join(name);
@@ -224,11 +299,21 @@ pub(crate) fn project(root: &Path, leaves: bool) -> Result<(), Diagnostic> {
 
 /// Search what a command is about to put at `dest`, while it is still in `stage`.
 pub(crate) fn output(stage: &Path, dest: &Path) -> Result<(), Diagnostic> {
+    let name = dest.file_name().unwrap_or_default().to_string_lossy();
+    written(stage, "build", &format!("build/{name}"))
+}
+
+/// The same for a stage that becomes the directory `dest`, such as `build/js`.
+pub(crate) fn directory(stage: &Path, dest: &str) -> Result<(), Diagnostic> {
+    written(stage, dest, dest)
+}
+
+/// A refusal names each file of the stage below `shown`.
+fn written(stage: &Path, shown: &str, dest: &str) -> Result<(), Diagnostic> {
     let Some(terms) = declared()? else { return Ok(()) };
     let mut found = Search::default();
-    let name = dest.file_name().unwrap_or_default().to_string_lossy();
-    terms.name(&format!("build/{name}"), "build/".len(), &mut found);
-    terms.generated(stage, Path::new("build"), &mut found)?;
+    terms.name(dest, "build/".len(), &mut found);
+    terms.generated(stage, Path::new(shown), &mut found)?;
     terms.finish(found).map(drop)
 }
 
@@ -254,12 +339,12 @@ impl Terms {
 pub(crate) fn run(paths: &[PathBuf]) -> Result<(), Diagnostic> {
     let terms = declared()?.ok_or_else(undeclared)?;
     if terms.list.is_none() {
-        show::say("OK · no private terms declared".into());
+        show::say("NOT SEARCHED for private terms · the operator declared none".into());
         return Ok(());
     }
-    let mut found = Search::default();
+    let (mut found, mut seen) = (Search::default(), BTreeSet::new());
     for path in paths {
-        terms.outside(path)?;
+        terms.outside(path, &mut seen)?;
         let shown: PathBuf = path.components().filter(|c| *c != Component::CurDir).collect();
         terms.tree(path, &shown, 0, &mut found)?;
     }

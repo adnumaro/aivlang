@@ -6,7 +6,7 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## Unreleased
 
-[Private terms](terms.md) are searched in the names and bytes of a project, in what `aivk build` and `aivk bundle` write, and in the book and the site of this repository. [Tests](../../tools/cli/tests/terms.rs) plant an invented term in each place and require a refusal without the term. Encoded text, images and Git history are [not found](terms.md#what-is-not-found). Private values at run time are [not covered](terms.md#values-at-run-time). The helpers of the live database tests declare `none`. Selected live tests of seven targets passed with it on PostgreSQL 19. The sharded targets and the packaged issuer were not run.
+[Private terms](terms.md) are searched in a project, in what it builds and in the book and the site of this repository. One table lists [every way out](terms.md#every-way-out) and whether it is searched. Encoded text, images and Git history are [not found](terms.md#what-is-not-found).
 
 ## New in 0.3.0-dev.3
 

@@ -7,7 +7,7 @@ case "$demo" in
     bench/web/stock|bench/web/stock-d) role=aiv_stock; binding=AIV_STOCK_KEY ;;
     *) exit 64 ;;
 esac
-export AIV_PRIVATE_TERMS=none
+export AIV_PRIVATE_TERMS="${AIV_PRIVATE_TERMS:-none}"
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_IDENTITY_FILE AIV_TASKS_KEY AIV_PARCELS_KEY AIV_STOCK_KEY AIV_TRACE
 unset ERL_LIBS ERL_FLAGS ERL_AFLAGS ERL_ZFLAGS
 kit=bin/aivk

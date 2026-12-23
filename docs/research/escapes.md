@@ -19,6 +19,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Found later, in the comparison with recorded replies | 13, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
 | Found by the owner after a publication | 1, [the name of a private project](#a-private-name-in-the-public-book), fixed |
+| Found in the review of that fix | 10. Nine are fixed, and one is corrected and still open |
 | Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 
 ## What happened
@@ -345,19 +346,40 @@ On 23 December 2026 the public book and the public site were published with the 
 
 | Id | What was accepted | Pattern | State |
 |---|---|---|---|
-| V1 | A source inventory that held the private name, in the book of `474529d3` and in earlier ones | Yes without looking | Fixed |
+| V1 | A source inventory that held the private name, in the book of `474529d3` and in earlier ones | An answer that its reader may overrule | Fixed |
 
 **The scan had found it.** The agent that published ran a search, read the result and judged it harmless, because the name was already in the repository. For three releases before that, the search read added lines only, so a name that was already there was never reported.
 
-**The cause is shared with K5, N1, U1 and U2.** An answer that its own author may overrule is advice. Those four printed a wrong result, or listed it as a limit, and went on. Here the one who wanted to publish was also the judge of the warning. The cause is not a careless reading. A better search with the same judge would have ended the same way.
+**This is not one of the five patterns.** The check looked, and its answer was right. The one who wanted to publish was also the judge of the warning. K5, N1, U1 and U2 share this: each printed a wrong result, or listed it as a limit, and went on. A better search with the same judge would have ended the same way. So the [refusal is now in the publication](terms.md#every-way-out). With a list, `just docs` and the site builder write nothing before the Kit has searched every source, its path and each page.
 
-What Aiv now refuses:
+### Ten more, around the search
 
-- **The publication, and not the wording of a report.** `just docs` and the site builder write nothing until the Kit has searched [every source, its path and each page](terms.md#what-is-searched). No flag skips it. The book, the site and every Aiv project use one search.
-- **Silence.** A command whose product leaves the machine refuses until the operator has declared the private terms, or that there are none.
-- **A second leak in the refusal.** It gives the place and hides the name.
+An independent review of `0d7ba142` gave the search 33 inputs that it had to refuse. It refused them all and printed no term. What failed was around it.
 
-**What is still open.** The agent that sets the variable can set `none`. The Kit cannot tell an agent from an operator, so the list must lie where the agent cannot write. Nothing runs the search before a `git push`. [The limits](terms.md#what-is-not-found) list what the search cannot see.
+| Id | What was accepted | State |
+|---|---|---|
+| V2 | `AIV_PRIVATE_TERMS=none` built the book and the site with the summary of a searched one. P429 and three chapters told the reader to set it, two of them with `export` | Fixed. The book says `NOT SEARCHED`, and the site refuses `none` |
+| V3 | Another guard of the book read the sources before the search and printed the path of a file | Fixed. The search is first |
+| V4 | A list inside the main checkout, or inside another worktree, when the search ran in a linked worktree or a nested repository | Fixed |
+| V5 | The command for a push read the files on disk and not the commits. With a tracked file named `--help` it printed a help text and exited 0 | The command is corrected and says what it reads. It still does not read a push |
+| V6 | `aivk generate` searched what it wrote and not what it read | Fixed |
+| V7 | A list with bare carriage returns, which is one long term. A list that is a pipe, which never ends | Fixed |
+| V8 | A relative path of the list, which passed the first search and then stopped the second | Fixed |
+| V9 | `Zor & Blat` on the site, because the page says `Zor &amp; Blat` | Fixed |
+| V10 | `build/manifest.json` as the place of `build/aiv_infra/manifest.json`, and a term across that directory name | Fixed |
+| V11 | Eight lines that hide a name or refuse what cannot be read. Without any of them every test passed | Each has a test now |
+
+**V2 is V1 again.** An empty declaration and a search gave one answer, so nobody could see that no search had run. It is [a verdict that does not say what it examined](#a-verdict-says-what-it-examined).
+
+**V3, V5 and V6 have one cause.** The gate was specified as a list of commands. Each way out that nobody had listed stayed open, and nothing pointed at it. V4 and V7 to V9 are the same for forms: a checkout, a line end, a path and an escape that nobody had listed.
+
+What Aiv could do about the class:
+
+- **A type for text that may leave.** The Kit already has one for text that it prints: an output takes `Shown` and nothing else, and a test forbids every other way to print. The same can hold for what the Kit writes. If the function that moves a stage to its place took a `Searched` value, and only the search could make one, `aivk generate` without a search of its inputs would not compile. This is not built.
+- **Three answers, and never two.** Searched, not searched, refused. The type above gives `none` its own value, and a caller has to handle it.
+- **The table as the source.** [Every way out](terms.md#every-way-out) is written by hand. A test that compares it with the subcommands of the Kit would fail when a new command has no row. This is not built.
+
+**What is still open.** The agent that sets the variable can set `none`. The Kit cannot tell an agent from an operator. Nothing runs the search before a `git push`. [The limits](terms.md#what-is-not-found) list what the search cannot see.
 
 ## Comparing two targets
 

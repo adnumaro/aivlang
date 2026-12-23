@@ -41,7 +41,7 @@ pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Resu
         fs::create_dir_all(path.parent().expect("module has an output directory"))?;
         fs::write(path, output)?;
     }
-    terms::output(&next, &dest)?;
+    terms::directory(&next, "build/js")?;
     fs::write(next.join(MARKER), inventory(&next)?)?;
     let replace = dest.try_exists()?;
     if replace {
