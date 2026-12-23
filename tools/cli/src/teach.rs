@@ -705,9 +705,15 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
                 "Each field in json.obj needs a JSON value. Use json.flag(b) to wrap a Bool. json.bool(v,False) reads one.",
             )
         }
-        "T001" if message.contains("    Value\n") && message.contains("    List(") => Some(
-            "json.size takes a JSON value. For a list use xs == [] to test emptiness or json.array(xs) to wrap it.",
-        ),
+        "T001"
+            if message.contains("Expected Value and found List(")
+                || message.contains("Expected fn(Value) ")
+                    && message.contains("found fn(List(Value)) ") =>
+        {
+            Some(
+                "json.size takes a JSON value. For a list use xs == [] to test emptiness or json.array(xs) to wrap it.",
+            )
+        }
         _ => None,
     }
 }
@@ -829,7 +835,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk discover MODULE.FUNCTION --from arg.field or --args arg,Int --to Bool. none means no authorized match."
         }
         "D004" => {
-            "main key next:Item prior = Commit or Reject(reason). Use a public labelled record. Key is String. Prior is Ok(old) or Error(Nil) when absent."
+            "main key next Item prior = Commit or Reject(reason). Use a public labelled record. Key is String. Prior is Ok(old) or Error(Nil) when absent."
         }
         "D005" => {
             "Validate each snapshot locally. Check product.toml and decision.json if present. A failed comparison requires full review."

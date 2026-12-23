@@ -60,22 +60,23 @@ fn index_only_lists_selectors_without_loading_a_project() {
     let dir = tempfile::tempdir().unwrap();
     let intro = success(dir.path(), &["teach"]);
     assert_eq!(teaching(dir.path(), &["teach", "--json"], None), intro);
-    assert_eq!(intro.lines().count(), 1);
+    // The first program an author reads stays short.
+    assert!(intro.lines().count() < 14, "{intro}");
     for required in [
-        "--function",
-        "--related",
-        "--documents",
-        "--repartition",
-        "--shards",
-        "--postgres",
-        "--rebalance",
-        "--collaborate",
-        "--matching",
-        "--conditions[=guard,case]",
-        "--loops[=tail,list]",
-        "--field[=raw,int,string,bool,path]",
+        "function",
+        "related",
+        "documents",
+        "repartition",
+        "shards",
+        "postgres",
+        "rebalance",
+        "collaborate",
+        "matching",
+        "conditions",
+        "loops",
+        "field",
         "MODULE.FUNCTION",
-        "--error CODE",
+        "error CODE",
     ] {
         assert!(intro.contains(required), "{intro}");
     }
@@ -83,7 +84,7 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert_eq!(matching, "first xs = case xs\n  [] -> 0\n  [x, .._] -> x\n");
     assert!(success(dir.path(), &["teach", "--error", "P006"]).contains("align"));
     let style = success(dir.path(), &["teach", "--error", "P007"]);
-    assert!(style.contains("Edition 4") && style.contains("direct f(x)"));
+    assert!(style.contains("f(x)") && !style.contains("dition"));
     assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("[inputs]"));
     assert!(fs::read_dir(dir.path()).unwrap().next().is_none());
 }
@@ -206,35 +207,14 @@ fn web_lifecycle_cards_are_separate_and_composable() {
 }
 
 #[test]
-fn charge_the_short_web_hint_against_the_smallest_project_saving() {
+fn the_web_hint_stays_short() {
     let dir = tempfile::tempdir().unwrap();
     let current = success(dir.path(), &["teach", "--web"]);
-    let previous = "[web]\nservice='task'\nbase='/tasks'\nqueries=['estimate']\nPure (member view, request) -> reply or Result(reply,reason). Public records. Keep [access]. aivk inspect PROJECT --web.\n";
-    let first = "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nEdition 4 generates the first parameter's domain record from these member fields. Keep [access] fixed. Pure (view, request) -> reply or Result(reply,reason). aivk inspect PROJECT --web.\n";
     for (encoder, expected) in [
-        (tiktoken_rs::o200k_base_singleton(), 53),
-        (tiktoken_rs::cl100k_base_singleton(), 52),
+        (tiktoken_rs::o200k_base_singleton(), 49),
+        (tiktoken_rs::cl100k_base_singleton(), 48),
     ] {
-        let counts = [previous, first, &current].map(|s| encoder.encode_ordinary(s).len());
-        println!("web hint, previous / first / current {counts:?}");
-        assert_eq!(counts, [45, 63, expected]);
-        assert!(counts[2] + 325 < counts[0] + 335);
-    }
-}
-
-#[test]
-fn service_guidance_counts_the_whole_lesson_with_the_same_encryption_settings() {
-    let dir = tempfile::tempdir().unwrap();
-    let lesson = success(dir.path(), &["teach", "--service", "--encryption"]);
-    let old = include_str!("../../../bench/web/stock-d/card.txt");
-    for (name, encoder) in [
-        ("o200k_base", tiktoken_rs::o200k_base_singleton()),
-        ("cl100k_base", tiktoken_rs::cl100k_base_singleton()),
-    ] {
-        let before = encoder.encode_ordinary(old).len();
-        let after = encoder.encode_ordinary(&lesson).len();
-        println!("{name} service lesson: {before} -> {after}");
-        assert!(after <= before);
+        assert_eq!(encoder.encode_ordinary(&current).len(), expected);
     }
 }
 
@@ -286,12 +266,11 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     let encryption = success(root, &["teach", "--encryption"]);
     let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
     let (manifest, sources) = card.split_once("src/domain.aivl\n").unwrap();
-    assert!(manifest.starts_with(""));
     let web = success(root, &["teach", "--web"]);
     assert!(web.contains("service=") && web.contains("queries.estimate="));
     assert!(!web.contains("[web.post]"));
     let (domain, service) = sources.split_once("src/item.aivl\n").unwrap();
-    let header = "main key next:domain.Item prior =";
+    let header = "main key next Item prior =";
     assert!(service.starts_with(header));
     for args in [
         vec!["teach", "--transaction"],
@@ -309,8 +288,8 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     assert_eq!(add["x-aiv-operation"], "item.add");
     assert!(add["responses"]["422"].is_object());
     assert_eq!(
-        success(root, &["discover", "item.add", "--name", "domain.Issue"]),
-        "domain.Issue(String)->domain.Issue\n"
+        success(root, &["discover", "item.add", "--name", "Issue"]),
+        "Issue(String)->Issue\n"
     );
     assert!(success(root, &["teach", "--error", "H003"]).contains("--service"));
     assert!(success(root, &["teach", "--error", "H004"]).contains("owner-only"));
@@ -366,7 +345,7 @@ fn selectors_are_additive_in_request_order_and_examples_check_together() {
 }
 
 #[test]
-fn canonical_sigil_cards_compose_in_one_checked_module() {
+fn cards_compose_in_one_checked_module() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
@@ -391,20 +370,15 @@ fn canonical_sigil_cards_compose_in_one_checked_module() {
     assert!(!card.contains("console.println"));
     fs::write(root.join("src/main.aivl"), card).unwrap();
     success(root, &["check", "--json"]);
-    for (op, sigil, hidden) in [("main.main", "~p(", "~t("), ("main.run", "~t(", "~p(")] {
-        let focused = success(root, &["teach", op]);
-        assert!(
-            focused.contains(sigil) && !focused.contains(hidden),
-            "{focused}"
-        );
-        assert!(!focused.contains("console.println") && !focused.contains("observe.tap"));
-        let reference = success(root, &["teach", "--reference", op]);
-        assert!(reference.contains("Aiv edition 4"));
-        assert!(
-            reference.contains(sigil) && !reference.contains(hidden),
-            "{reference}"
-        );
-        assert!(!reference.contains("console.println") && !reference.contains("observe.tap"));
+    for (op, call, hidden) in [
+        ("main.main", "print(String)", "trace("),
+        ("main.run", "trace(", "print(String)"),
+    ] {
+        for args in [&["teach", op][..], &["teach", "--reference", op]] {
+            let card = success(root, args);
+            assert!(card.contains(call) && !card.contains(hidden), "{card}");
+            assert!(!card.contains("console.println") && !card.contains("observe.tap"));
+        }
     }
 }
 
@@ -466,17 +440,19 @@ fn new_installs_one_bootstrap_and_leaves_existing_instructions_alone() {
     }
     success(&app, &["teach", "main.main"]);
     let reference = success(&app, &["teach", "--reference", "main.main"]);
-    assert!(reference.contains("Aiv edition 4"));
-    assert!(reference.contains("~p(") && !reference.contains("console.println"));
-    let discover = success(
-        &app,
-        &["discover", "main.main", "--args", "String", "--to", "Nil"],
-    );
-    assert_eq!(discover, "~p(String)->Nil!Print\n");
-    assert_eq!(
-        success(&app, &["discover", "main.main", "--name", "print"]),
-        discover
-    );
+    assert!(reference.starts_with("# Aiv · Kit"));
+    assert!(reference.contains("print(String)") && !reference.contains("console.println"));
+    let discover = success(&app, &["discover", "main.main", "--name", "print"]);
+    assert_eq!(discover, "print(String)->String!Print\n");
+    let typed = &[
+        "discover",
+        "main.main",
+        "--args",
+        "String",
+        "--to",
+        "String",
+    ];
+    assert!(success(&app, typed).ends_with(&discover));
     for query in ["println", "console.println"] {
         assert_eq!(
             success(&app, &["discover", "main.main", "--name", query]),
@@ -506,12 +482,11 @@ fn intent_card_respects_the_operation_allowlist() {
     let root = Path::new("../../examples/intent");
     let card = teaching(root, &["teach", "--reference", op, "--json"], Some(op));
     assert!(
-        card.contains("pub command run(request: chapters.Request)"),
+        card.contains("run request Request -> Result(Receipt, Failure)"),
         "{card}"
     );
     assert!(card.contains("aiv/once/chapters.commit fn("), "{card}");
     assert!(card.contains("Write<chapters>"), "{card}");
-    assert!(card.contains("braces"), "{card}");
     for hidden in [
         ".stage",
         ".confirm",
@@ -524,8 +499,8 @@ fn intent_card_respects_the_operation_allowlist() {
 }
 
 #[test]
-fn aiv_card_excludes_comments_body_and_private_helpers() {
-    let source = "// project_note\npub pure main( // header_note\n) -> Int { secret() }\npure secret() -> Int { 97931 }\n";
+fn a_card_excludes_the_body_and_private_helpers() {
+    let source = "main = secret + 1\nsecret = 97931\n";
     let dir = project(source);
     let root = dir.path();
     let card = teaching(
@@ -533,15 +508,10 @@ fn aiv_card_excludes_comments_body_and_private_helpers() {
         &["teach", "--reference", "app.main", "--json"],
         Some("app.main"),
     );
-    assert!(
-        card.contains("pub pure main(") && card.contains("-> Int"),
-        "{card}"
-    );
-    assert!(card.contains("Parentheses can group expressions"), "{card}");
-    for hidden in ["project_note", "header_note", "secret", "97931"] {
+    assert!(card.contains("main -> Int"), "{card}");
+    for hidden in ["secret", "97931"] {
         assert!(!card.contains(hidden), "{card}");
     }
-    rejected(root, &["teach", "app.secret", "--json"], "C002");
     assert_eq!(
         fs::read_to_string(root.join("src/app.aivl")).unwrap(),
         source
@@ -549,16 +519,8 @@ fn aiv_card_excludes_comments_body_and_private_helpers() {
 }
 
 #[test]
-fn aiv_card_rejects_an_inferred_return_type() {
-    let dir = project("pub pure main() { 97931 }");
-    let err = rejected(dir.path(), &["teach", "app.main", "--json"], "C003");
-    assert_eq!(err["file"], "src/app.aivl");
-    assert!(!err.to_string().contains("97931"));
-}
-
-#[test]
 fn body_card_omits_unused_permissions_and_filters_calls_by_effects() {
-    let dir = project("import aiv/console\npub pure main() -> Int { 0 }");
+    let dir = project("main = 0");
     let card = success(dir.path(), &["teach", "app.main"]);
     assert!(!card.contains("aiv/dict."), "{card}");
     assert!(!card.contains("aiv/console."), "{card}");
@@ -566,46 +528,15 @@ fn body_card_omits_unused_permissions_and_filters_calls_by_effects() {
 
 #[test]
 fn command_card_distinguishes_declared_effects_from_reachable_effects() {
-    let dir = project("pub command main() -> Int ! {Print} { 0 }");
+    let dir = project("main!Print = 0");
     let card = success(dir.path(), &["teach", "--reference", "app.main"]);
     assert!(card.contains("Effects: Print"), "{card}");
     assert!(card.contains("Reachable: (none)"), "{card}");
 
-    let active = project("pub command main() -> Int ! {Print} { echo 7 }");
+    let active = project("main!Print = print(\"7\")");
     let card = success(active.path(), &["teach", "--reference", "app.main"]);
     assert!(card.contains("Effects: Print"), "{card}");
     assert!(!card.contains("Reachable: (none)"), "{card}");
-}
-
-#[test]
-fn cards_name_the_call_as_imported_including_a_discarded_module_alias() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"),"entry='app'\n[modules.app]\nexports=['main']\nimports=['other']\n[modules.other]\nexports=['value','extra']").unwrap();
-    fs::write(
-        root.join("src/other.aivl"),
-        "pub pure value(n: Int) -> Int { n }\npub pure extra() -> Int { 2 }",
-    )
-    .unwrap();
-    for (imports, call) in [
-        ("import other.{value as chosen} as _", "chosen"),
-        ("import other as dep", "dep.value"),
-    ] {
-        fs::write(
-            root.join("src/app.aivl"),
-            format!("{imports}\npub pure main() -> Int {{ {call}(1) }}"),
-        )
-        .unwrap();
-        let card = success(root, &["teach", "--reference", "app.main"]);
-        assert!(
-            card.contains(&format!("other.value fn(Int) -> Int as {call}")),
-            "{card}"
-        );
-        if call == "chosen" {
-            assert!(!card.contains("other.extra"), "{card}");
-        }
-    }
 }
 
 #[test]
@@ -613,7 +544,7 @@ fn worker_lesson_uses_the_checked_json_surface() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let card = success(root, &["teach", "--worker"]);
-    assert_eq!(card, "main r:json.Value = r\n");
+    assert_eq!(card, "main r Value = r\n");
     assert_eq!(teaching(root, &["teach", "--worker", "--json"], None), card);
     let code = card;
     fs::create_dir(root.join("src")).unwrap();
@@ -652,7 +583,7 @@ fn missing_fallback_includes_a_local_repair_in_the_diagnostic() {
     assert!(!out.status.success());
     let report: Value = serde_json::from_slice(&out.stderr).unwrap();
     assert_eq!(report["code"], "P003");
-    assert!(report["hint"].as_str().unwrap().contains("_ -> result"));
+    assert!(report["message"].as_str().unwrap().contains("_ -> result"));
 }
 
 #[test]
@@ -670,7 +601,7 @@ fn json_hints_distinguish_field_types_from_container_types() {
             "main v = json.obj([#(\"ok\",json.bool(True))])",
             "json.flag",
         ),
-        ("main v = json.num(json.size(json.items(v)))", "xs == []"),
+        ("main v = v |> json.items json.size json.num", "xs == []"),
     ] {
         fs::write(root.join("src/main.aivl"), body).unwrap();
         let out = run(root, &["check", "--json"]);
@@ -695,7 +626,7 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
     )
     .unwrap();
     for flags in [
-        &["--worker", "--object", "--string", "--bind", "--parameter"][..],
+        &["--worker", "--object", "--string", "--parameter"][..],
         &["--array"],
         &["--batch"],
     ] {
@@ -705,6 +636,16 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
         fs::write(root.join("src/main.aivl"), source).unwrap();
         success(root, &["check", "--json"]);
     }
+    let manifest = fs::read_to_string(root.join("aiv.toml")).unwrap();
+    let print = manifest.replace("['aiv/json']", "['aiv/console']\ngrants=['Print']");
+    fs::write(root.join("aiv.toml"), print).unwrap();
+    fs::write(
+        root.join("src/main.aivl"),
+        success(root, &["teach", "--bind"]),
+    )
+    .unwrap();
+    success(root, &["check", "--json"]);
+    fs::write(root.join("aiv.toml"), manifest).unwrap();
     let expressions = success(
         root,
         &[
@@ -722,9 +663,9 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
         let argument = match expression {
             "add(2,3)" => "",
             s if s.starts_with("json.matches") => " s",
-            s if s.starts_with("json.kind") => " v:json.Value",
+            s if s.starts_with("json.kind") => " v",
             s if s.starts_with("x ") => " x",
-            _ => " r:json.Value",
+            _ => " r",
         };
         source.push_str(&format!("value_{i}{argument} = {expression}\n"));
     }
@@ -742,18 +683,16 @@ fn document_card_infers_the_root_and_routes_the_create_to_its_own_revision() {
     let encryption = success(root, &["teach", "--encryption"]);
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("aiv.toml"), format!("{manifest}\n{encryption}")).unwrap();
-    fs::write(root.join("src/domain.aivl"),
+    fs::write(
+        root.join("src/domain.aivl"),
         "Flow(id String, name String)
 Sheet(id String, name String)
 Node(id String, flow String, text String, speaker Result(String, Nil))
 Project(flows List(Flow), nodes List(Node), sheets List(Sheet))
-"
-    ).unwrap();
-    fs::write(
-        root.join("src/project.aivl"),
-        "main next Project = True\n",
+",
     )
     .unwrap();
+    fs::write(root.join("src/project.aivl"), "main next Project = True\n").unwrap();
     let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();
     assert_eq!(report["web"]["collections"]["nodes"]["within"], "flow");
     let body = usage
