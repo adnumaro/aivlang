@@ -1,0 +1,29 @@
+tools/cli/tests/delivery_postgres/promises.rs
+  s_9fe5af6fc45430::t_701e6bcd0f3844 791
+tools/cli/tests/delivery_postgres/sequence.rs
+  s_1917232f90adf5::t_8eca12a0a0d79f 379-381,402
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c5bd9515fb8c222ee0982d339967fe9c76a05d4a",
+  "prompts": {},
+  "sessions": {
+    "s_1917232f90adf5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8bf1707a-6c52-4c6b-bbf5-2fc8db46df3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
