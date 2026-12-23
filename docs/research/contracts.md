@@ -39,7 +39,7 @@ gateway · 16 of 16 filled.
 - `aivk form gateway.charge --use` prints the grant and the call with a row for each outcome. It asks for each state of the reply, also one inside another record. A state in a list, or in a record that may be missing, is not in it.
 - A text tool cannot edit the file. After a changed byte it is no form.
 
-**A command that fails has changed no file under `contracts/`.** A fill takes all of its values or none. When it exits 0, each value is in the form, and the answer says what is still open. When it exits 1, the form is as it was, and the answer names what is wrong, with the code and the place that `check` gives. A fill and a check ask one function, which also knows what lies beside the form: a key of `aiv.toml` that the credential would share, or a destination declared there. Samples and `src/` have their own refusals, and a fill does not answer for them.
+**A command that fails has changed no file under `contracts/`.** A fill takes all of its values or none. When it exits 0, each value is in the form, and the answer says what is still open. When it exits 1, the form is as it was, and the answer names what is wrong, with the code and the place that `check` gives. A place whose field the types do not declare goes with the next fill, which says what it was. A fill and a check ask one function, which also knows what lies beside the form: a key of `aiv.toml` that the credential would share, or a destination declared there. Samples and `src/` have their own refusals, and a fill does not answer for them.
 
 ```text
 $ aivk form gateway charge.path=/v1/{amount} port=8444
@@ -293,9 +293,9 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 | `aivk form gateway.charge --use`, the grant, the call and its states | 194 |
 | The details of one field | 56 to 111 |
 | The answer to a fill that leaves nothing open | 9 |
-| The answer to a fill that leaves three fields open | 55 |
-| One wrong value in a fill | 60 |
-| Three wrong values in a fill | 144 |
+| The answer to a fill that leaves three fields open | 47 |
+| One wrong value in a fill | 50 |
+| Three wrong values in a fill | 113 |
 | Four open fields, U001 | 92 |
 | A field that a recording contradicts, U005 | 28 to 58 |
 | No approval, U006 or U011 | 23 to 26 |

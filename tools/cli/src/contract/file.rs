@@ -103,9 +103,10 @@ impl Sheet {
         self.calls.len() < known
     }
 
-    /// Take a place out that the types do not have.
-    pub fn forget(&mut self, place: &str) {
-        self.places.remove(place);
+    /// Take a place out that the types do not have, and say what it was.
+    pub fn forget(&mut self, place: &str) -> Option<String> {
+        let at = self.places.remove(place)?;
+        Some(format!("{place}={at}"))
     }
 
     pub fn get(&self, name: &str) -> Option<&str> {

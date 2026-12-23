@@ -426,6 +426,8 @@ The new questions found two more on their first runs. A constructor whose own na
 
 **The simplest promise was the cheapest.** The code that kept the good values of a fill and took the wrong ones back is gone, and `sheet.rs` is 93 lines shorter with more promised. One exception is left: a recording that has something else than the types say does not stop a fill, because the fill that corrects it could not be written otherwise.
 
+**It had a price that no test asked for.** The author takes a field out of a type, and the same change makes the path of the call wrong. `aivk form` could correct the path, only `aivk contract fill` could drop the place of the lost field, and each refused because of the other. The author of the fix found it the same day by trying to get out of every state. A fill drops such a place and says what it was. The first version of the question passed without the fix, because nearly every random fill had a wrong value in it and so no form had a place. After every step the stories now ask that good types and one fill bring any form back.
+
 **What could Aiv have refused?** More than before, if the Kit were a [transaction service](service.md) in Aiv.
 
 | Id | In Aiv |

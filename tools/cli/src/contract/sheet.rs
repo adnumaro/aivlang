@@ -246,8 +246,19 @@ fn give(held: &Held, name: &str, mut parts: Parts, given: &[String]) -> Result<(
         }
     }
     parts.sheet = Some(sheet);
-    let judged = judge(name, &parts);
-    let sheet = parts.sheet.unwrap_or_default();
+    let mut judged = judge(name, &parts);
+    let mut sheet = parts.sheet.take().unwrap_or_default();
+    // The types say which names there are. A place that lost its name would refuse
+    // every fill, and nobody could correct two values at once.
+    let gone = judged.faults.iter().map(|fault| &fault.problem);
+    let gone = gone.filter(|p| p.code == "U002" && !seen.contains(p.field.as_str()));
+    let gone: Vec<_> = gone
+        .filter_map(|p| sheet.forget(p.field.as_str()))
+        .collect();
+    if !gone.is_empty() {
+        parts.sheet = Some(sheet.clone());
+        judged = judge(name, &parts);
+    }
     // A name that was refused is said once.
     let told: BTreeSet<_> = refused.iter().map(|f| f.problem.field.clone()).collect();
     let wrong = judged.faults.iter().filter(|fault| fault.is_wrong());
@@ -268,6 +279,7 @@ fn give(held: &Held, name: &str, mut parts: Parts, given: &[String]) -> Result<(
         held.put(&at, file::write(name, &sheet))?;
     }
     left(name, &sheet, true);
+    dropped(&gone);
     for own in usual {
         say(format!(
             "{own} · Its name says this already, so the form does not list it."
@@ -301,6 +313,13 @@ pub fn contradicted(faults: &[Fault]) {
 
 /// How many fields of the form have a value, as its listing has them, and which
 /// have none.
+/// The places that went with their names. Whoever misspelt a type has them back.
+pub fn dropped(gone: &[String]) {
+    for own in gone {
+        say(format!("{own} · dropped, the types have no such name."));
+    }
+}
+
 pub fn left(name: &str, sheet: &Sheet, tell: bool) {
     let rows = sheet.rows();
     let fields = rows

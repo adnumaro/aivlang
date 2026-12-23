@@ -12,6 +12,7 @@
 //! E. A text of a file appears inside quotes, cut to a length, or not at all.
 //! F. No command panics or hangs, whatever a file holds or is.
 //! G. A command that fails has changed no file under `contracts/`.
+//! H. Nobody is locked out: good values and good types bring any form back.
 //!
 //! D is about two signed states of a contract. Its test comes with the review.
 //!
@@ -642,6 +643,75 @@ fn filled(root: &Path, before: &Option<Vec<u8>>, given: &[&str], told: &str) -> 
     true
 }
 
+/// H. Whatever the types, the recordings or aiv.toml did to a form, one fill with good
+/// values and good types brings it back, once the calls of nobody are removed.
+#[track_caller]
+fn way_back(root: &Path, told: &str) {
+    let own = tempdir().unwrap();
+    let away = own.path();
+    for folder in ["src", "samples", "contracts/outbound"] {
+        fs::create_dir_all(away.join(folder)).unwrap();
+    }
+    for file in ["src/main.aivl", FORM] {
+        fs::copy(root.join(file), away.join(file)).unwrap();
+    }
+    // The good types lack a field that a story may have placed.
+    let less = GOOD
+        .replace("told: State, ", "")
+        .replace("text: String", "note: String");
+    for (file, text) in [(TYPES, less.as_str()), ("aiv.toml", MANIFEST)] {
+        fs::write(away.join(file), text).unwrap();
+    }
+    let listing = run(away, &["form", "shop"]);
+    if !listing.ok {
+        // No form of this Kit. U000 names another way back.
+        return;
+    }
+    let calls = listing
+        .out
+        .lines()
+        .filter_map(|line| line.split_once(".method="));
+    // A hint says how somebody gives the first call. It is no call.
+    let calls = calls.filter(|(call, _)| !call.contains(' '));
+    for (call, _) in calls.filter(|(call, _)| !["find", "move"].contains(call)) {
+        let said = run(away, &["form", &format!("shop.{call}"), "--remove"]);
+        assert!(said.ok, "{told} {}", said.all());
+    }
+    let mut good = FILLED.to_vec();
+    let named = |own: &str| {
+        FILLED
+            .iter()
+            .any(|value| value.split('=').next() == Some(own))
+    };
+    good.extend(
+        USUAL
+            .iter()
+            .filter(|value| !named(value.split('=').next().unwrap())),
+    );
+    let said = run(away, &[&["form", "shop"], &good[..]].concat());
+    assert!(said.ok, "{told} {}", said.all());
+}
+
+/// Every name of those types with what it says by itself.
+const USUAL: [&str; 16] = [
+    "MoveInput.from=from",
+    "MoveInput.to=to",
+    "MoveInput.units=units",
+    "State.Done=done",
+    "State.Failed=failed",
+    "Datum.Quantity=quantity",
+    "Datum.Quantity.amount=amount",
+    "Datum.Note=note",
+    "Datum.Note.note=note",
+    "Datum.Gone=gone",
+    "Step.id=id",
+    "Step.stage=stage",
+    "Moved.id=id",
+    "Moved.steps=steps",
+    "Moved.datum=datum",
+    "Problem.code=code",
+];
+
 /// A, for every listing of a form that nothing keeps from being written.
 #[track_caller]
 fn pasted(root: &Path, told: &str) {
@@ -795,7 +865,9 @@ fn stories(seed: u64) -> [usize; 3] {
             let before = fs::read(root.join(FORM)).ok();
             match dice.roll(18) {
                 0..=6 => {
-                    let given: Vec<_> = (0..=dice.roll(4)).map(|_| given(&mut dice)).collect();
+                    // One wrong value refuses them all, so most fills have only one.
+                    let many = [1, 1, 1, 1, 2, 4][dice.roll(6)];
+                    let given: Vec<_> = (0..many).map(|_| given(&mut dice)).collect();
                     let given: Vec<_> = given.iter().map(String::as_str).collect();
                     told += &format!("\nform {given:?}");
                     refused += usize::from(!filled(root, &before, &given, &told));
@@ -870,6 +942,9 @@ fn stories(seed: u64) -> [usize; 3] {
                 refilled(root, &told);
             }
             wrong += usize::from(!judged.wrong.is_empty());
+            if root.join(FORM).is_file() {
+                way_back(root, &told);
+            }
             pasted(root, &told);
             // Go on from a form, or from none.
             if check(root)

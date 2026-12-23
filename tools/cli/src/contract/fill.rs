@@ -118,8 +118,7 @@ fn take(name: &str, parts: &mut Parts) -> Taken {
         return taken;
     };
     for own in lost(name, parts) {
-        sheet.forget(&own);
-        taken.dropped.push(own);
+        taken.dropped.extend(sheet.forget(&own));
     }
     parts.sheet = Some(sheet.clone());
     // A type is at most six deep.
@@ -287,9 +286,7 @@ pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic
     }
     if writes {
         held.put(&place(name, FORM), file::write(name, sheet))?;
-        for own in &taken.dropped {
-            say(format!("{own} · dropped, the types have no such name."));
-        }
+        sheet::dropped(&taken.dropped);
     }
     let samples = judged.samples;
     let count = samples.iter().filter(|sample| sample.proves).count();

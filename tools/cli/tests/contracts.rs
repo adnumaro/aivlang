@@ -761,7 +761,7 @@ fn a_recording_fills_the_places_that_it_shows() {
     let (inputs, _) = CATALOGUE.split_once("\n\n").unwrap();
     fs::write(root.join(TYPES), inputs).unwrap();
     let said = fill(root);
-    assert!(said.starts_with("Datum.Note · dropped, the types have no such name.\n"));
+    assert!(said.starts_with("Datum.Note=string · dropped, the types have no such name.\n"));
     let found = "Found is not declared. Keep what the program reads of find.two, in contracts/outbound/gateway.aivl:\npub type Found { Found(batch: String, parts: List(Parts)) }\nThe keys of parts look like data.";
     assert!(said.contains(found), "{said}");
     assert!(form(&["gateway.Found"]).starts_with(found));
@@ -896,7 +896,7 @@ fn a_recording_fills_the_places_that_it_shows() {
     );
     let out = kit(&["contract", "fill", "gateway"], root);
     let said = String::from_utf8(out.stdout).unwrap();
-    assert!(said.contains("Datum.UnKnown · dropped"), "{said}");
+    assert!(said.contains("Datum.UnKnown=un-known · dropped"), "{said}");
     assert!(!listed(root).contains("UnKnown"), "{}", listed(root));
 }
 
@@ -4017,4 +4017,38 @@ fn an_empty_file_of_types_is_called_empty() {
         assert!(said.contains(why), "{said}");
         assert_eq!(said.contains("\n  and "), more.len() > 1, "{said}");
     }
+}
+
+/// The author takes a field out of a type, and the same change makes another value
+/// wrong. One fill corrects both, and says which place went.
+#[test]
+fn a_place_without_a_name_locks_nobody_out() {
+    let dir = project();
+    let root = dir.path();
+    set(root, &["charge.path=/v1/charges/{currency}"]);
+    let types = fs::read_to_string(root.join(TYPES)).unwrap();
+    let less = types.replace("currency: String, order: Order,", "currency: Currency,");
+    assert_ne!(less, types);
+    let less = less + "pub type Currency { Currency(Int) }\n";
+    fs::write(root.join(TYPES), less).unwrap();
+    // The path is wrong now, so nothing is written and nothing dropped.
+    let form = fs::read(root.join(FORM)).unwrap();
+    let out = kit(&["form", "gateway", "port=8444", "--project"], root);
+    assert!(!out.status.success(), "{out:?}");
+    let said = [&out.stdout[..], &out.stderr].concat();
+    assert!(!String::from_utf8(said).unwrap().contains("dropped"));
+    assert_eq!(fs::read(root.join(FORM)).unwrap(), form);
+    let out = kit(
+        &["form", "gateway", "charge.path=/v1/charges", "--project"],
+        root,
+    );
+    let said = String::from_utf8(out.stdout.clone()).unwrap();
+    let gone = "\nChargeInput.order=metadata.order · dropped, the types have no such name.\n";
+    assert!(out.status.success() && said.contains(gone), "{out:?}");
+    assert!(!listed(root).contains("ChargeInput.order"));
+    // Whoever gives a value of such a name now is told so.
+    let given = ["form", "gateway", "ChargeInput.order=a.b", "--project"];
+    let out = kit(&given, root);
+    let said = String::from_utf8(out.stderr.clone()).unwrap();
+    assert!(said.contains("There is no such name."), "{out:?}");
 }
