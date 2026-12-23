@@ -1,0 +1,27 @@
+docs/research/portal/history.html
+  s_99de0b69f91ee2::t_980e7fd89f96ce 7327,7526
+docs/research/precursor/EFFECTS.md
+  s_99de0b69f91ee2::t_78e788bd888240 111
+docs/research/precursor/README.md
+  s_99de0b69f91ee2::t_da6eb242c0bc5e 18
+docs/research/precursor/architecture.toml
+  s_99de0b69f91ee2::t_3d12dfb20309c2 2,4
+docs/research/precursor/gleam.toml
+  s_99de0b69f91ee2::t_fb53023a9cd0a9 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b11f5b0a406311646521bee754fedb6a0b68cb23",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
