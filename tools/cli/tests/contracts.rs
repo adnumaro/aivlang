@@ -2700,6 +2700,8 @@ fn environment(root: &Path, args: &[&str], trust: Option<&str>) -> (bool, String
         .args(args)
         .current_dir(root)
         .env_clear()
+        // A declaration, so that bundle, deploy and evidence reach the contract.
+        .env("AIV_PRIVATE_TERMS", "none")
         .env("PATH", std::env::var_os("PATH").unwrap());
     if let Some(trust) = trust {
         command.env("AIV_TRUST_FILE", trust);

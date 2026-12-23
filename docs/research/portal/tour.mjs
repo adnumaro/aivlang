@@ -37,7 +37,7 @@ function lessonBlock(l, i, proof) {
   const command = !l.manifest ? 'bin/aivk single < main.aivl' :
     out !== undefined ? 'bin/aivk run PROJECT'+(l.stdin?' < input.jsonl':'') :
     'bin/aivk check PROJECT\n'+(l.generate?'bin/aivk generate PROJECT':'bin/aivk inspect PROJECT --web')+
-      (l.sql?'\nbin/aivk deploy PROJECT --postgres tour --dry-run':'');
+      (l.sql?'\nAIV_PRIVATE_TERMS=none bin/aivk deploy PROJECT --postgres tour --dry-run':'');
   const more = Object.entries(files).filter(([file])=>file!==focus);
   const expanded = l.openFiles || l.generate;
   const artifact = row.generated ? source('build/aiv_infra/'+l.generate,row.generated) :

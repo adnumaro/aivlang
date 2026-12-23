@@ -1,6 +1,6 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.8.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.9.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
@@ -8,9 +8,9 @@ The Kit generates [finite decision functions](reference.md#generate-a-finite-dec
 
 [Contracts](contracts.md) are an experiment that a project opts into. The tests cover the forms, the recordings, forged and stale approvals and every command that makes or starts a program. One live test on PostgreSQL 19 delivers under an approval. A random test tells stories about a contract through the command line and compares what a fill, a check and a listing say. Another one changes one thing between two signatures and looks for its old and new text in [the review](contracts.md#the-approver). No fresh reviewer has tried that review yet. What five reviews found is in the [record of escapes](escapes.md#a-contract-that-nobody-approved). One case is open: `aiv.toml` can declare a real place where no key is trusted, and `check` says so. [Two fresh authors](evidence.md#two-fresh-authors-of-a-contract) completed the path in pilots, one with forms as text and one with the Kit's own file. The second needed half the rounds of `check` and read a fifth more output of the Kit. No audited trial has run, and nobody has decided who holds the keys.
 
-## New in 0.3.0-dev.8
+## New in 0.3.0-dev.9
 
-Aiv has [one syntax](reference.md#functions-and-decisions). Editions 1 to 4 and the `edition` key are gone, and a manifest with the key is refused. Every example, library, native program and test in the tree uses it. Of the examples, 19 compile to the same BEAM instructions as before and nine were written again. [The record](escapes.md#the-syntax-before-it-landed) lists them and what shows that they answer the same. No fresh author has tried it, so nothing here says that it costs less. The Kit has no migration. The sources of trials in older syntax are at the tag `v0.3.0-dev.3`, and their results stay in this book.
+[Private terms](terms.md) are searched in a project, in what it builds and in the book and the site of this repository. One table lists [every way out](terms.md#every-way-out) and whether it is searched. Encoded text, images and Git history are [not found](terms.md#what-is-not-found).
 
 ## What runs now
 

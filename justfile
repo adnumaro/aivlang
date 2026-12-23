@@ -339,6 +339,16 @@ docs:
 docs-check:
     node docs/research/portal/pack.mjs --check
 
+# Search what a push of this branch and its new tags would send. The remote already has UPSTREAM.
+push-check upstream:
+    sh tools/pre-push.sh --against {{quote(upstream)}}
+
+# Run the same search before every push from this repository and its worktrees. Repeat after an update.
+push-hook:
+    hook="$(git rev-parse --git-path hooks)/pre-push"; \
+    if [ -e "$hook" ] && ! grep -q 'aivk check-private' "$hook"; then echo 'Another pre-push hook is installed. Nothing was changed.' >&2; exit 1; fi; \
+    mkdir -p "$(dirname "$hook")" && install -m 755 tools/pre-push.sh "$hook"
+
 # Install only the locked build tool. The resulting page has no npm dependency.
 savia-tools:
     npm ci --prefix runtime/surface --ignore-scripts --include=dev --no-audit --no-fund --prefer-offline

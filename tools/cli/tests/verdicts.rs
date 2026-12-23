@@ -84,6 +84,7 @@ const OUTSIDE: &[(&str, &str)] = &[
         "check-gleam",
         "Gleam sources, which declare no outbound call",
     ),
+    ("check-private", "the paths it is given, which are no project"),
     (
         "contract",
         "contract files before anybody approved them. contracts.rs says which of its commands refuses what",
@@ -153,6 +154,8 @@ fn output(row: &str, project: &Path, other: &Path) -> (bool, String, String) {
     ] {
         command.env_remove(name);
     }
+    // A declaration, so that bundle and evidence reach the comparison.
+    command.env("AIV_PRIVATE_TERMS", "none");
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

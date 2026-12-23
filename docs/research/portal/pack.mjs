@@ -1,4 +1,5 @@
-// Build this standalone edition with Node and Git. No network, installed modules or compiler required.
+// Build this standalone edition with Node and Git. No network or installed modules.
+// A build also needs bin/aivk, which refuses a book that holds a private term.
 import {isUtf8} from 'node:buffer';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -8,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {Script} from 'node:vm';
 import {escape, renderCurrent, snippet} from './current.mjs';
 import {renderTour} from './tour.mjs';
+import {marker, refusePrivate, refusePrivateOutput} from './terms.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const docs = 'docs/research', portal = docs + '/portal';
@@ -66,6 +68,7 @@ const chapters = [
   ['Run', 'rebalance', 'Online project moves'],
   ['Run', 'bundle', 'Deploy a single executable'],
   ['Run', 'transport', 'HTTPS and PostgreSQL TLS'],
+  ['Run', 'terms', 'Private terms'],
   ['Run', 'outbound', 'Outbound calls and unknown outcomes'],
   ['Run', 'contracts', 'Contracts that somebody else approves'],
   ['Run', 'storage', 'Storage and audit'],
@@ -173,11 +176,16 @@ function inventory() {
   const paths = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
   }).split('\0');
-  const files = new Map();
-  for (const path of [...new Set(paths.filter(permitted))].sort()) {
+  return [...new Set(paths.filter(permitted))].sort().filter(path => {
     const absolute = join(root, path);
-    if (!lstatSync(absolute, {throwIfNoEntry: false})?.isFile() || realpathSync(absolute) !== absolute) continue;
-    const bytes = readFileSync(absolute);
+    return lstatSync(absolute, {throwIfNoEntry: false})?.isFile() && realpathSync(absolute) === absolute;
+  });
+}
+
+function contents(paths) {
+  const files = new Map();
+  for (const path of paths) {
+    const bytes = readFileSync(join(root, path));
     if (bytes.includes(0) || !isUtf8(bytes)) continue;
     const text = bytes.toString();
     const check = path === 'compiler/hexpm/src/tests.rs' ? text.replaceAll('access-token-abc', '')
@@ -192,7 +200,10 @@ function inventory() {
   return files;
 }
 
-const files = inventory();
+const sources = inventory();
+// First, because a later error can print a path or a line of a source.
+const searched = mode === '--build' && refusePrivate(root, sources);
+const files = contents(sources);
 function read(path) {
   if (!files.has(path)) throw Error(`Required guide input missing or excluded: ${path}`);
   return files.get(path);
@@ -331,6 +342,7 @@ for (const release of [...releases, ...data(docs + '/releases').entries.map(entr
 }
 const page = {
   version,
+  terms: '{{terms}}',
   summary: json({document: 'Aiv product guide', source_version: version, unreleased, start: '#current', briefing: intro, chapters, files: paths.length, archived_through: '0.2.0-dev.11'}),
   menu: navigation(archive),
   body: [...chapters.map(chapterPage), archive, sourceChapter()].join('\n'),
@@ -342,10 +354,18 @@ const page = {
     sizes: lab('context').results.map(r => [r.auxiliary_modules, r.authorized_functions, r.context_json, r.context_latency.median_ms]),
   }),
 };
-const html = asset('base.html').replace(/\{\{(\w+)\}\}/g, (_, key) => {
+const unmarked = asset('base.html').replace(/\{\{(\w+)\}\}/g, (_, key) => {
   if (!Object.hasOwn(page, key)) throw Error(`Unknown template field: ${key}`);
   return page[key];
 });
+// The digest covers the marker. A check accepts either book and says which one it is.
+const edition = searched => {
+  const html = unmarked.replace('{{terms}}', marker(searched));
+  return {searched, html, digest: `${sha(html)}  Aiv.html\n`};
+};
+const matches = (file, content) => existsSync(file) && readFileSync(file, 'utf8') === content;
+const {html, digest, ...book} = mode === '--check'
+  ? [true, false].map(edition).find(({digest}) => matches(checksum, digest)) ?? edition(true) : edition(searched);
 // Parse without executing the bundled client. Check the same entry points
 // used by a reader opening an old bookmark or selecting a single chapter.
 new Script(page.src, {filename: 'Aiv.html'});
@@ -371,18 +391,18 @@ checkLinks(html);
 checkLinks(tour.html);
 
 const tourDigest = `${sha(tour.html)}  Aiv-tour.html\n`;
-const digest = `${sha(html)}  Aiv.html\n`;
-const matches = (file, content) => existsSync(file) && readFileSync(file, 'utf8') === content;
 if (mode === '--check') {
   if (!matches(checksum, digest) || (existsSync(output) && !matches(output, html))
       || !matches(tourChecksum,tourDigest) || (existsSync(tourOutput) && !matches(tourOutput,tour.html))) {
     throw Error('Guide differs from the checkout. Run node docs/research/portal/pack.mjs and review the changes.');
   }
 } else {
+  refusePrivateOutput([['Aiv.html', html], ['Aiv-tour.html', tour.html]]);
   if (!matches(output, html)) writeFileSync(output, html);
   if (!matches(checksum, digest)) writeFileSync(checksum, digest);
   if (!matches(tourOutput, tour.html)) writeFileSync(tourOutput, tour.html);
   if (!matches(tourChecksum, tourDigest)) writeFileSync(tourChecksum, tourDigest);
 }
+if (!book.searched) console.log('NOT SEARCHED for private terms · do not publish this book');
 console.log(`Tour · ${tour.stats}\n${tourDigest.trim()}`);
 console.log(`Aiv ${version} · ${chapters.length} live chapters · ${releases.length} versions · ${paths.length} files · ${mode === '--check' ? 'verified' : 'built'}\n${digest.trim()}`);

@@ -25,7 +25,7 @@ For foreign calls, use `aivk teach --beam` and inspect the [release policy](exte
 ```sh
 just brief
 just chapters
-just chapter changelog 0.3.0-dev.8
+just chapter changelog 0.3.0-dev.9
 just chapter roadmap 0.2
 just chapter language
 ```

@@ -36,6 +36,8 @@ fn kit(root: &Path, args: &[&str], input: &str) -> Output {
         .current_dir(root)
         .args(args)
         .env("ERL_FLAGS", "+S 1")
+        // A declaration, so that bundle, deploy and evidence go on.
+        .env("AIV_PRIVATE_TERMS", "none")
         .env("PATH", format!("{}:{path}", bin.display()))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -68,6 +70,7 @@ type Step<'a> = (&'a str, &'a [&'a str], &'a str, &'a str);
 const CONSOLE: &[Step] = &[
     ("check", &[], "", "ok"),
     ("check-gleam", &[], "", "A004"),
+    ("check-private", &["src"], "", "ok"),
     ("context", &["main", "--types"], "", "ok"),
     ("describe", &["main.allow"], "", "ok"),
     ("discover", &["main.allow", "--all"], "", "ok"),
@@ -86,6 +89,9 @@ const CONSOLE: &[Step] = &[
     ("run", &[], "", "ok"),
     ("dev", &[], "", "P425"),
     ("evidence", &["."], "", "ok"),
+    // No project here has contracts, so one lists a new form and the other finds none.
+    ("form", &["shop"], "", "ok"),
+    ("contract", &["fill", "shop"], "", "U000"),
     ("witness", &["main.allow", "--against", "."], "", "ok"),
 ];
 

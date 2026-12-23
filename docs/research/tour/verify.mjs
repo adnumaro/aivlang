@@ -10,7 +10,7 @@ const read = file => readFileSync(file, 'utf8');
 const {lessons, fingerprint} = loadTour(read);
 const version = read('Cargo.toml').match(/\[workspace\.package\]\s+version\s*=\s*"([^"]+)"/)[1];
 const kit = resolve('bin/aivk');
-const env = {PATH:process.env.PATH, HOME:process.env.HOME, ERL_FLAGS:'+S 2:2', LANG:'en_US.UTF-8'};
+const env = {PATH:process.env.PATH, HOME:process.env.HOME, ERL_FLAGS:'+S 2:2', AIV_PRIVATE_TERMS:'none', LANG:'en_US.UTF-8'};
 const record = process.argv[2] === '--record';
 assert(process.argv.length === (record ? 3 : 2), 'Usage: node docs/research/tour/verify.mjs [--record]');
 const consolePolicy = 'entry="main"\n[modules.main]\nexports=["main"]\nimports=["aiv/console"]\ngrants=["Print"]\ncalls=[]\n';

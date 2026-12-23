@@ -330,6 +330,7 @@ impl Bundle {
         for (name, text) in &self.files {
             fs::write(next.join(name), text)?;
         }
+        crate::terms::directory(&next, "build/aiv_infra")?;
         let replace = dest.try_exists()?;
         if replace {
             check_owned(&dest)?;

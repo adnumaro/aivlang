@@ -101,6 +101,8 @@ bin/aivk inspect examples/tasks --web
 bin/aivk evidence examples/tasks
 ```
 
+`aivk evidence` needs a [declaration of private terms](terms.md#declare-the-terms) on the command.
+
 `--json` includes static routes and their permitted field sets. `--web` emits a local [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) document. It describes the accepted bodies, each role's read projection and the typed success and rejection responses. It is an operator artifact and includes field names across roles. The listener serves no documentation route. The evidence command records a digest of the compact JSON document without the trailing newline and a query count. Neither proves which binary is running.
 
 ## Authority and recovery

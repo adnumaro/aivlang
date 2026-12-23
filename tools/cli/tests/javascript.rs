@@ -294,3 +294,17 @@ fn a_decimal_slot_of_a_template_needs_no_module() {
     assert!(code.contains("BigInt(n).toString()"), "{code}");
     assert!(!code.contains("$template"), "{code}");
 }
+
+/// The file names exist only in the output, because the sources end in `.aivl`.
+#[cfg(feature = "javascript")]
+#[test]
+fn a_private_term_that_only_the_output_holds_is_refused() {
+    let dir = client();
+    let list = tempdir().unwrap();
+    let list = list.path().join("list.txt");
+    for term in ["app.mjs", "shared/domain.mjs"] {
+        fs::write(&list, term).unwrap();
+        refused(build(dir.path()).env("AIV_PRIVATE_TERMS", &list).output().unwrap(), "P428");
+        assert_eq!(fs::read_dir(dir.path().join("build")).unwrap().count(), 0);
+    }
+}

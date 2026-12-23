@@ -1,10 +1,10 @@
 # Aiv today
 
-**0.3.0-dev.8 · 23 December 2026**
+**0.3.0-dev.9 · 23 December 2026**
 
 **Unreleased work** · As an experiment, a project can declare its external services in [`contracts/`](contracts.md) instead of `aiv.toml`. `aivk form` lists and fills the fields of a destination, in one file that only the Kit writes. The Kit records replies and marks what no recording shows. An approver whose key lies outside the repository signs the contract together with the program. Without that signature the program holds no address of a real place, whichever command made it. Each value has one name in every command, as `aivk form shop place.path=/v1/orders Order.id=data.id`, and a fill takes all of its values or none. Before a key signs, [the review](contracts.md#the-approver) shows each change by its old and its new text, the lines of changed files among them, so that an agent can decide from one reading. `aivk teach --contract` is the lesson for an author and `aivk teach --approval` for an operator.
 
-**New in this build** · Aiv has [one syntax](reference.md#functions-and-decisions) and no editions. A record is `Order(id String, total Int)` and alternatives are `Stage = Paid | Held(String)`. `print(text)` and `trace(value)` are functions that give their argument back, and a failure is `Error(reason)`. `let s = "Aiv" |> print` stores the String and prints it. A `?` marks a missing expression, and `aivk skeleton` drafts an equation up to its decisions. Start with `bin/aivk teach`. A project from an earlier Kit has to be rewritten: remove its `edition` line and follow `bin/aivk check`, which prints the finished rows. Published binaries keep their own grammar.
+**New in this build** · The Kit refuses a [private name](terms.md) before it leaves the machine. The operator sets `AIV_PRIVATE_TERMS` to a list outside every checkout. `aivk bundle`, `aivk deploy`, `aivk evidence` and `just docs` refuse without a declaration. See [every way out](terms.md#every-way-out).
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

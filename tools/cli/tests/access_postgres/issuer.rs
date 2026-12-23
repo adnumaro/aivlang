@@ -133,6 +133,7 @@ fn revoke(mut command: Command, serial: u64) -> Duration {
 fn packaged(f: &Fixture, project: &Path) -> Host {
     let out = f.root.path().join("deployment");
     let build = aivlang::beam_command(KIT, &[])
+        .env("AIV_PRIVATE_TERMS", "none")
         .arg("bundle")
         .arg(project)
         .arg("--out")
