@@ -45,8 +45,13 @@ decimal(N, F) when is_number(N) ->
 decimal(_, F) -> F.
 bool(B, _) when is_boolean(B) -> B;
 bool(_, F) -> F.
+%% One search holds at most 16 MB. A level of the engine takes 144 bytes and 16
+%% for each group, and three times that while its block doubles.
 matches(Text, Regex) when byte_size(Regex) =< 1024 ->
-    try re:run(Text, Regex, [unicode, {capture, none}, {match_limit, 100000}]) =:= match
+    Groups = length(binary:matches(Regex, <<"(">>)),
+    Levels = 16777216 div (3 * (144 + 16 * Groups)),
+    try re:run(Text, Regex, [unicode, {capture, none}, {match_limit, 100000},
+                             {match_limit_recursion, Levels}]) =:= match
     catch error:badarg -> false end;
 matches(_, _) -> false.
 split(B, <<>>) -> [B];

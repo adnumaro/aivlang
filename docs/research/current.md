@@ -2,7 +2,7 @@
 
 **0.3.0-dev.3 · Edition 4 · 22 December 2026**
 
-**Unreleased work** · On ARM64 a pattern outside [one list of supported forms](arm64.md#supported-patterns) no longer answers. A literal is refused at build time and a computed one stops the program. A rule computes with [the same Float](arm64.md#the-float-of-a-rule) on OTP and on ARM64.
+**Unreleased work** · On ARM64 a pattern outside [one list of supported forms](arm64.md#supported-patterns) no longer answers. A literal is refused at build time and a computed one stops the program. A rule computes with [the same Float](arm64.md#the-float-of-a-rule) on OTP and on ARM64. On OTP `matches` accepts long texts that it used to refuse, within [16 MB for one match](arm64.md#where-otp-gives-up), and `!=` is the opposite of `==` for every number.
 
 **New in this build** · [Server-rendered forms](ssr.md#adapt-a-form-to-its-container) can place adjacent short controls side by side when space permits. The default `baseline` layout needs no manifest change. Choose `modern` for additional container queries.
 

@@ -147,8 +147,9 @@ tag s:String = case s
     assert_eq!(replies, expected);
 }
 
-/// `False` past a limit is the convention of re:run/3. Only a pattern that
-/// explodes may reach one, not a long text that fits.
+/// `False` past a limit is the convention of re:run/3. A pattern that explodes
+/// reaches the step limit. A long text reaches the level limit where the levels
+/// would take more than 16 MB, which depends on the groups of the pattern.
 #[test]
 fn a_long_text_fits_a_repeated_group_and_an_explosion_is_cut() {
     let dir = tempfile::tempdir().unwrap();
@@ -164,7 +165,18 @@ fn a_long_text_fits_a_repeated_group_and_an_explosion_is_cut() {
         "main row =\n  let s = row@text(\"\")\n  let pattern = row@pattern(\"\")\n  #{fits:text.matches(s,pattern)}\n",
     )
     .unwrap();
+    let groups = |count| format!("^(a)+$|{}", "()".repeat(count));
+    let (inside, outside) = (groups(30), groups(40));
+    // The engine raises if the levels take more than these KiB. So a level that
+    // grows in another version of OTP ends the program instead of passing 16 MB.
+    let measured = format!("(*LIMIT_HEAP=5430){}", groups(150));
     let cases = [
+        ("^(ab)+$", "ab".repeat(16 * 1024), true),
+        ("^(ab)+$", "ab".repeat(20 * 1024), false),
+        (inside.as_str(), "a".repeat(4096), true),
+        (outside.as_str(), "a".repeat(4096), false),
+        ("(*LIMIT_HEAP=4966)^(a)+$", "a".repeat(60_000), false),
+        (measured.as_str(), "a".repeat(60_000), false),
         ("^(ab)+$", "ab".repeat(2048), true),
         ("^(a|b)+$", "ab".repeat(2048), true),
         ("^([a-z]+ ?)+$", "ab ".repeat(1365), true),
@@ -187,7 +199,8 @@ fn a_long_text_fits_a_repeated_group_and_an_explosion_is_cut() {
         .unwrap();
     let mut input = child.stdin.take().unwrap();
     for (pattern, text, _) in &cases {
-        writeln!(input, "{}", json!({"pattern":pattern, "text":text})).unwrap();
+        // A program that died cannot read. Its status and output say why below.
+        let _ = writeln!(input, "{}", json!({"pattern":pattern, "text":text}));
     }
     drop(input);
     let output = child.wait_with_output().unwrap();
