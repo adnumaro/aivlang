@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**0.3.0-dev.8.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**0.3.0-dev.9.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 Start with the [language tour](tour.md) for executable examples, or compare the [spellings and diagnostics](tour.md#inventory) for one operation. Run `just tour-check` to reproduce them with the current Kit.
 

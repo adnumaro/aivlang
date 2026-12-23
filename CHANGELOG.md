@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.9
 
 - Refuse to publish a private name. The operator sets `AIV_PRIVATE_TERMS` to a [list of private terms](docs/research/terms.md) outside every checkout. `aivk check`, `aivk build` and `aivk generate` search the names and the bytes of the project and what they write. A refusal is P428. It names the file, the line and the line of the list, and never prints the term. No flag skips it.
 - **Behaviour change:** `aivk bundle`, `aivk deploy` and `aivk evidence` refuse with P429 until the variable is set. An operator who has nothing private sets it to `none`. That is a declaration and not a search.
