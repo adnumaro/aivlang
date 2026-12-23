@@ -37,15 +37,17 @@ overlay base:design.Rule =
   let top = design.Rule(..base, token: "top", width: 20, height: 12, dx: 0-2, dy: 7, pad: 1, radius: 6)
   let back = ui.Action("back","Back","pick",1,"a",False,[ui.Empty])
   let front = ui.Action("top","Next","pick",2,"b",True,[ui.Text("text","→")])
-  let rules = [root,compose.rule("back"),top,compose.rule("text")]
+  let rules = [root,design.Rule(..compose.rule("back"),fill: shade(3)),top,arrow()]
   layout.project(ui.Box("root",[back,ui.Empty,front]),rules,60,40)
+
+arrow = design.Rule(..compose.rule("text"),size: 8)
 
 layers base =
   let lower = design.Rect(5,5,50,30)
   let upper = design.Rect(3,12,20,12)
   let around = [design.Rect(5,5,50,7),design.Rect(23,12,32,12),design.Rect(5,24,50,11)]
   case overlay(base)
-    [panel,back,label,front,symbol] -> panel.kind == design.Panel && back.kind == design.Control("Back","pick",1,"a",False,around) && back.rect == lower && label == design.Item(design.Caption("Back"),lower,back.rule) && front.kind == design.Control("Next","pick",2,"b",True,[upper]) && front.rect == upper && symbol == design.Item(design.Caption("→"),design.Rect(4,13,18,10),compose.rule("text"))
+    [panel,back,label,front,symbol] -> panel.kind == design.Panel && back.kind == design.Control("Back","pick",1,"a",False,around) && back.rect == lower && label == design.Item(design.Caption("Back"),lower,back.rule) && front.kind == design.Control("Next","pick",2,"b",True,[upper]) && front.rect == upper && symbol == design.Item(design.Caption("→"),design.Rect(4,13,18,10),arrow())
     _ -> False
 
 hits base =
@@ -81,22 +83,34 @@ owners base =
   let nested = scene(base,[ui.Box("clear",[ui.Box("top",[])])],[area("top",0,0,8,6,7),area("clear",2,2,8,6,0-1)],2,0)
   filled && bare && words && note && nested
 
+shade color:Int =
+  color < 0 -> color
+  _ -> color*1973790
+
 area token x y w h color =
   let base = compose.rule(token)
-  design.Rule(..base,dx: x,dy: y,width: w,height: h,fill: color,size: 6)
+  design.Rule(..base,dx: x,dy: y,width: w,height: h,fill: shade(color),size: 5)
 
 scene base:design.Rule above rules x expected =
-  let root = design.Rule(..base,axis: design.Layer,fill: 1)
+  let items = drawn(base,above,rules,x)
+  presses(items,1,0,0) == expected && reachable(items) == (expected > 0)
+
+quiet base above rules x = scene(base,above,rules,x,0) && presses(drawn(base,above,rules,x),2,0,0) == 0
+
+drawn base:design.Rule above rules x =
+  let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
   let below = ui.Box("under",[])
   let action = ui.Action("btn","Delete","run",1,"",False,[ui.Box("own",[])])
   let sheet = [root,area("under",0,0,20,10,3),area("btn",x,2,8,6,5),area("own",0,0,8,6,6), ..rules]
-  let items = layout.project(ui.Box("root",[below,action, ..above]),sheet,20,10)
-  presses(items,0,0) == expected && reachable(items) == (expected > 0)
+  layout.project(ui.Box("root",[below,action, ..above]),sheet,20,10)
 
-presses items at:Int total =
+presses items key at:Int total =
   at == 200 -> total
-  layout.hit(items,at%20,at/20) == design.Press("run",1,"") -> presses(items,at+1,total+1)
-  _ -> presses(items,at+1,total)
+  _ -> presses(items,key,at+1,total+one(layout.hit(items,at%20,at/20),key))
+
+one hit:design.Hit key:Int = case hit
+  design.Press(_,k,_) if k == key -> 1
+  _ -> 0
 
 reachable items:List(design.Item) = case items
   [] -> False
@@ -137,7 +151,7 @@ cramped base =
   let none = scene(base,action,[design.Rule(..tight,pad: 3),dot],2,48)
   let some = scene(base,action,[design.Rule(..tight,pad: 2),dot],2,0)
   let away = scene(base,action,[design.Rule(..tight,axis: design.Layer),area("dot",9,0,3,3,7)],2,48)
-  none && some && away
+  none && some && away && clipped(base) && lone(base)
 
 hidden base =
   let button = ui.Action("top","Next","run",2,"",False,[ui.Text("word","Go")])
@@ -146,9 +160,66 @@ hidden base =
   let word = area("word",0,0,4,6,0-1)
   let lid = [button,ui.Box("lid",[])]
   let under = scene(base,lid,[layer,word,area("lid",2,2,4,6,7)],2,24)
-  let peeks = scene(base,lid,[layer,word,area("lid",2,2,3,6,7)],2,0)
+  let peeks = quiet(base,lid,[layer,word,area("lid",2,2,3,6,7)],2)
   let off = scene(base,[button],[design.Rule(..layer,dx: 0-4,width: 14),word],2,48)
-  under && peeks && off && twice(base,button,layer,word)
+  under && peeks && off && twice(base,button,layer,word) && labels(base) && corners(base) && camouflaged(base)
+
+labels base =
+  let go = [ui.Action("top","Go","run",2,"",False,[])]
+  let clear = area("top",0,2,20,7,0-1)
+  let left = scene(base,go,[design.Rule(..clear,dx: 0-9)],2,48)
+  let off = scene(base,go,[design.Rule(..clear,dx: 9,align: design.End)],2,48)
+  left && off && lidded(base,clear) && whole(clear) && !whole(design.Rule(..clear,height: 5))
+
+lidded base clear =
+  let lid = [ui.Action("top","Go","run",2,"",False,[]),ui.Box("lid",[])]
+  let other = [ui.Action("top","漢","run",2,"",False,[]),ui.Box("lid",[])]
+  let middle = design.Rule(..clear,align: design.Center)
+  let hidden = scene(base,lid,[clear,area("lid",0,2,8,7,7)],8,48)
+  let half = quiet(base,lid,[clear,area("lid",0,2,7,7,7)],8)
+  let center = quiet(base,lid,[middle,area("lid",0,2,7,7,7)],8)
+  hidden && half && center && faint(base) && quiet(base,other,[clear,area("lid",0,2,1,7,7)],8)
+
+faint base =
+  let lid = [ui.Action("top","Go","run",2,"",False,[]),ui.Box("lid",[])]
+  let same = area("top",0,0,20,10,1)
+  let words = area("top",8,2,8,6,0-1)
+  let ink = design.Rule(..words,ink: shade(6))
+  let plain = layout.project(ui.Box("root",lid),[design.Rule(..base,axis: design.Layer,fill: shade(1)),same,area("lid",0,0,10,10,7)],20,10)
+  let tinted = design.Rule(..same,fill: shade(1)+526344)
+  let tint = layout.project(ui.Box("root",lid),[design.Rule(..base,axis: design.Layer,fill: shade(1)),tinted,area("lid",0,0,10,10,7)],20,10)
+  let bare = layout.project(ui.Box("root",lid),[design.Rule(..base,axis: design.Layer),design.Rule(..same,fill: 16448250),area("lid",0,0,10,10,7)],20,10)
+  layout.hit(plain,15,5) == design.Miss && layout.hit(tint,15,5) == design.Miss && layout.hit(bare,15,5) == design.Miss && quiet(base,[ui.Action("top","Go","run",2,"",False,[])],[ink],8)
+
+whole rule:design.Rule =
+  let root = design.Rule(..compose.rule("root"),axis: design.Layer,fill: shade(1))
+  let items = layout.project(ui.Box("root",[ui.Action("top","Go","run",2,"",False,[])]),[root,rule],20,10)
+  layout.hit(items,19,3) == design.Press("run",2,"")
+
+corner root =
+  let pill = area("pill",0,0,20,10,7)
+  let view = ui.Box("root",[ui.Box("pill",[]),ui.Action("top","Go","run",2,"",False,[])])
+  let small = layout.project(view,[root,design.Rule(..pill,radius: 5),area("top",0,0,1,1,1)],20,10)
+  let large = layout.project(view,[root,design.Rule(..pill,radius: 5),area("top",6,0,4,1,1)],20,10)
+  layout.hit(small,0,0) == design.Miss && layout.hit(large,7,0) == design.Press("run",2,"")
+
+camouflaged base =
+  let same = area("top",2,2,16,7,1)
+  let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
+  let view = ui.Box("root",[ui.Action("top","Go","run",2,"",False,[]),ui.Box("lid",[])])
+  let read = layout.project(view,[root,design.Rule(..same,ink: shade(7)),area("lid",12,0,8,10,5)],20,10)
+  let pale = layout.project(view,[root,design.Rule(..same,ink: shade(1)),area("lid",12,0,8,10,5)],20,10)
+  let cut = layout.project(view,[root,design.Rule(..same,ink: shade(7)),area("lid",9,0,11,10,5)],20,10)
+  layout.hit(read,3,3) == design.Press("run",2,"") && layout.hit(pale,3,3) == design.Miss && layout.hit(cut,3,3) == design.Miss && corner(root)
+
+corners base =
+  let pill = ui.Action("top","Go","run",2,"",False,[])
+  let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
+  let clear = area("top",0,0,20,10,8)
+  let rules = [root,design.Rule(..clear,radius: 5),area("lid",3,0,17,10,7),area("rest",0,2,3,8,7)]
+  let strip = layout.project(ui.Box("root",[pill,ui.Box("lid",[])]),rules,20,10)
+  let corner = layout.project(ui.Box("root",[pill,ui.Box("lid",[]),ui.Box("rest",[])]),rules,20,10)
+  layout.hit(strip,0,5) == design.Press("run",2,"") && layout.hit(corner,0,0) == design.Miss && layout.hit(corner,1,1) == design.Miss
 
 twice base button layer word =
   let next = ui.Action("cap","Last","run",3,"",False,[ui.Text("note","Go")])
@@ -166,6 +237,24 @@ texts base =
 said rule:design.Rule w h = case layout.project(ui.Text("word","Go"),[rule],w,h)
   [item] -> item.kind == design.Caption("Go")
   _ -> False
+
+clipped base =
+  let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
+  let clear = area("top",2,2,8,6,5)
+  let view = ui.Box("root",[ui.Action("top","Next","run",2,"",False,[ui.Box("dot",[]),ui.Box("off",[])])])
+  case layout.project(view,[root,design.Rule(..clear,axis: design.Layer),area("dot",0-1,4,20,9,7),area("off",9,0,3,3,8)],20,10)
+    [_,_,dot,off] -> dot.rect == design.Rect(2,6,8,2) && off.rect.w == 0
+    _ -> False
+
+lone base =
+  let kids = [ui.Box("dot",[]),ui.Box("lid",[])]
+  let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
+  let clear = area("top",2,2,8,6,0-1)
+  let layer = design.Rule(..clear,axis: design.Layer)
+  let view = ui.Box("root",[ui.Action("top","Next","run",2,"",False,kids)])
+  let shown = layout.project(view,[root,layer,area("dot",0,0,8,6,7),area("lid",0,0,4,6,1)],20,10)
+  let covered = layout.project(view,[root,layer,area("dot",0,0,8,6,7),area("lid",0,0,8,6,1)],20,10)
+  layout.hit(shown,8,4) == design.Press("run",2,"") && layout.hit(covered,8,4) == design.Miss
 
 rejected tree rules = !layout.valid(tree,rules) && layout.project(tree,rules,80,40) == []
 

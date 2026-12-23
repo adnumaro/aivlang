@@ -22,23 +22,79 @@ supported node:ui.Node rules inside = case node
   ui.Empty -> True
   ui.Text(token,_) -> known(token,rules)
   ui.Box(token,children) -> known(token,rules) && supported_children(children,rules,inside)
-  ui.Action(token,label,name,_,_,_,children) -> !inside && !blank(label) && name != "" && known(token,rules) && supported_children(children,rules,True) && draws(children,label,lookup(token,rules),design.Rect(0,0,65535,65535),rules,[design.Rect(0,0,65535,65535)])
+  ui.Action(token,label,name,_,_,_,children) -> !inside && !blank(label) && name != "" && known(token,rules) && supported_children(children,rules,True) && paints(children,label,lookup(token,rules),design.Rect(0,0,65535,65535),rules)
   _ -> False
+
+paints children label rule rect rules =
+  let own = [#(design.Item(design.Panel,rect,rule),0), ..dress(button(children,label,rule,rect,rules,[]),rect,rule)]
+  shown(own,size(own),[],[rect])
+
+size own = case own
+  [] -> 0
+  [_, ..rest] -> 1+size(rest)
 
 blank text:String = case text
   "" -> True
-  " " <> rest | "\t" <> rest | "\n" <> rest | "\u{a0}" <> rest | "\u{200b}" <> rest -> blank(rest)
+  " " <> rest | "\t" <> rest | "\n" <> rest | "\r" <> rest | "\u{1}" <> rest | "\u{2}" <> rest | "\u{3}" <> rest | "\u{4}" <> rest | "\u{5}" <> rest | "\u{6}" <> rest | "\u{7}" <> rest | "\u{8}" <> rest | "\u{b}" <> rest | "\u{c}" <> rest | "\u{e}" <> rest | "\u{f}" <> rest | "\u{10}" <> rest | "\u{11}" <> rest | "\u{12}" <> rest | "\u{13}" <> rest | "\u{14}" <> rest | "\u{15}" <> rest | "\u{16}" <> rest | "\u{17}" <> rest | "\u{18}" <> rest | "\u{19}" <> rest | "\u{1a}" <> rest | "\u{1b}" <> rest | "\u{1c}" <> rest | "\u{1d}" <> rest | "\u{1e}" <> rest | "\u{1f}" <> rest | "\u{7f}" <> rest | "\u{80}" <> rest | "\u{81}" <> rest | "\u{82}" <> rest | "\u{83}" <> rest | "\u{84}" <> rest | "\u{85}" <> rest | "\u{86}" <> rest | "\u{87}" <> rest | "\u{88}" <> rest | "\u{89}" <> rest | "\u{8a}" <> rest | "\u{8b}" <> rest | "\u{8c}" <> rest | "\u{8d}" <> rest | "\u{8e}" <> rest | "\u{8f}" <> rest | "\u{90}" <> rest | "\u{91}" <> rest | "\u{92}" <> rest | "\u{93}" <> rest | "\u{94}" <> rest | "\u{95}" <> rest | "\u{96}" <> rest | "\u{97}" <> rest | "\u{98}" <> rest | "\u{99}" <> rest | "\u{9a}" <> rest | "\u{9b}" <> rest | "\u{9c}" <> rest | "\u{9d}" <> rest | "\u{9e}" <> rest | "\u{9f}" <> rest | "\u{a0}" <> rest | "\u{ad}" <> rest | "\u{34f}" <> rest | "\u{61c}" <> rest | "\u{115f}" <> rest | "\u{1160}" <> rest | "\u{1680}" <> rest | "\u{17b4}" <> rest | "\u{17b5}" <> rest | "\u{180b}" <> rest | "\u{180c}" <> rest | "\u{180d}" <> rest | "\u{180e}" <> rest | "\u{180f}" <> rest | "\u{2000}" <> rest | "\u{2001}" <> rest | "\u{2002}" <> rest | "\u{2003}" <> rest | "\u{2004}" <> rest | "\u{2005}" <> rest | "\u{2006}" <> rest | "\u{2007}" <> rest | "\u{2008}" <> rest | "\u{2009}" <> rest | "\u{200a}" <> rest | "\u{200b}" <> rest | "\u{200c}" <> rest | "\u{200d}" <> rest | "\u{200e}" <> rest | "\u{200f}" <> rest | "\u{2028}" <> rest | "\u{2029}" <> rest | "\u{202a}" <> rest | "\u{202b}" <> rest | "\u{202c}" <> rest | "\u{202d}" <> rest | "\u{202e}" <> rest | "\u{202f}" <> rest | "\u{205f}" <> rest | "\u{2060}" <> rest | "\u{2061}" <> rest | "\u{2062}" <> rest | "\u{2063}" <> rest | "\u{2064}" <> rest | "\u{2065}" <> rest | "\u{2066}" <> rest | "\u{2067}" <> rest | "\u{2068}" <> rest | "\u{2069}" <> rest | "\u{206a}" <> rest | "\u{206b}" <> rest | "\u{206c}" <> rest | "\u{206d}" <> rest | "\u{206e}" <> rest | "\u{206f}" <> rest | "\u{2800}" <> rest | "\u{3000}" <> rest | "\u{3164}" <> rest | "\u{fe00}" <> rest | "\u{fe01}" <> rest | "\u{fe02}" <> rest | "\u{fe03}" <> rest | "\u{fe04}" <> rest | "\u{fe05}" <> rest | "\u{fe06}" <> rest | "\u{fe07}" <> rest | "\u{fe08}" <> rest | "\u{fe09}" <> rest | "\u{fe0a}" <> rest | "\u{fe0b}" <> rest | "\u{fe0c}" <> rest | "\u{fe0d}" <> rest | "\u{fe0e}" <> rest | "\u{fe0f}" <> rest | "\u{feff}" <> rest | "\u{ffa0}" <> rest | "\u{fff9}" <> rest | "\u{fffa}" <> rest | "\u{fffb}" <> rest | "\u{fffc}" <> rest | "\u{1d173}" <> rest | "\u{1d174}" <> rest | "\u{1d175}" <> rest | "\u{1d176}" <> rest | "\u{1d177}" <> rest | "\u{1d178}" <> rest | "\u{1d179}" <> rest | "\u{1d17a}" <> rest -> blank(rest)
   _ -> False
 
-draws children label rule:design.Rule rect rules open = rule.fill >= 0 || visible(button(children,label,rule,rect,rules,[]),open)
+shown own:List(#(design.Item,Int)) left behind open = case own
+  [#(item,_), ..rest] if left > 0 -> certain(item,behind,under(open,rest,left-1)) || shown(rest,left-1,behind,open)
+  _ -> False
 
-visible own:List(design.Item) open = case own
+under open own:List(#(design.Item,Int)) left = case own
+  [#(item,_), ..rest] if left > 0 -> under(hide(open,item),rest,left-1)
+  _ -> open
+
+hide open item:design.Item =
+  item.rule.fill >= 0 -> uncover(open,item.rect)
+  _ -> open
+
+hinted own:List(#(design.Item,Int)) left open = case own
+  [#(item,_), ..rest] if left > 0 -> written(item.kind) && within(open,item.rect) != [] || hinted(rest,left-1,open)
+  _ -> False
+
+certain item:design.Item behind open = item.rule.fill >= 0 && stands(solid(item.rect,item.rule.radius),item.rule.fill,behind,open) || legible(tight(item,True),item.rule.fill,behind,open)
+
+legible item:design.Item fill behind open =
+  let whole = written(item.kind) && 5*item.rect.h >= 6*item.rule.size && missing([item.rect],open) == []
+  fill >= 0 -> whole && !near(item.rule.ink,fill)
+  _ -> whole && !blends(item.rect,item.rule.ink,behind)
+
+written kind = case kind
+  design.Caption(text) -> !blank(text)
+  _ -> False
+
+stands parts:List(design.Rect) color behind open = case parts
   [] -> False
-  [item, ..rest] -> marks(item) && within(open,item.rect) != [] || visible(rest,open)
+  [part, ..rest] -> clear(within(open,part),color,behind) || stands(rest,color,behind,open)
 
-marks item:design.Item = case item.kind
-  design.Caption(text) -> item.rule.fill >= 0 || !blank(text)
-  _ -> item.rule.fill >= 0
+clear parts:List(design.Rect) color behind = case parts
+  [] -> False
+  [part, ..rest] -> !blends(part,color,behind) || clear(rest,color,behind)
+
+blends part:design.Rect color behind:List(design.Item) = case behind
+  [] -> False
+  [item, ..rest] -> case item.rule.fill >= 0 && within([part],item.rect) != []
+    False -> blends(part,color,rest)
+    True -> near(color,item.rule.fill) || missing([part],solid(item.rect,item.rule.radius)) != [] && blends(part,color,rest)
+
+near a:Int b:Int = gap(a/65536,b/65536)+gap(a/256%256,b/256%256)+gap(a%256,b%256) <= 24
+
+gap a b =
+  a > b -> a-b
+  _ -> b-a
+
+missing parts open:List(design.Rect) = case open
+  [] -> parts
+  [part, ..rest] -> missing(uncover(parts,part),rest)
+
+solid rect:design.Rect radius =
+  let r = smaller(radius,smaller(rect.w,rect.h)/2)
+  let k = r*3/10+1
+  let across = design.Rect(rect.x,rect.y+r,rect.w,rect.h-2*r)
+  let down = design.Rect(rect.x+r,rect.y,rect.w-2*r,rect.h)
+  [across,down,design.Rect(rect.x+k,rect.y+k,positive(rect.w-2*k),positive(rect.h-2*k))]
 
 supported_children nodes rules inside = case nodes
   [] -> True
@@ -63,7 +119,29 @@ duplicate name:String key:Int ids = case ids
 
 project tree:ui.Node rules:List(design.Rule) width:Int height:Int =
   width <= 0 || height <= 0 || !extent(width) || !extent(height) || !valid(tree,rules) -> []
-  _ -> inner(emit(tree,style(tree,rules),design.Rect(0,0,width,height),rules,outside(width,height)))
+  _ -> inner(settle(emit(tree,style(tree,rules),design.Rect(0,0,width,height),rules,[]),[paper(width,height)],outside(width,height)))
+
+settle raw:List(#(design.Item,Int)) before edge = case raw
+  [] -> edge
+  [#(item,own), ..rest] -> judge(item,own,raw,before,settle(rest,[item, ..before],edge))
+
+judge item:design.Item own raw before after = case item.kind
+  design.Control(label,name,key,value,pressed,_) -> [offer(label,name,key,value,pressed,item,own+1,raw,before,seen(keep(item.rect,[]),skip(after,own))), ..after]
+  _ -> [item, ..after]
+
+offer label name key value pressed item:design.Item own raw before open =
+  let retired = design.Control(label,name,key,value,pressed,[])
+  shown(raw,own,before,open) -> design.Item(..item,kind: design.Control(label,name,key,value,pressed,open))
+  item.rule.fill >= 0 || hinted(raw,own,open) -> design.Item(..item,kind: retired)
+  _ -> design.Item(retired,design.Rect(item.rect.x,item.rect.y,0,0),item.rule)
+
+skip items n = case items
+  [_, ..rest] if n > 0 -> skip(rest,n-1)
+  _ -> items
+
+paper width height =
+  let base = compose.rule("")
+  design.Item(design.Panel,design.Rect(0,0,width,height),design.Rule(..base,fill: 16777215))
 
 outside width height =
   let far = 1000000000
@@ -88,14 +166,53 @@ lookup token rules:List(design.Rule) = case rules
   [_, ..rest] -> lookup(token,rest)
 
 emit node:ui.Node rule rect rules tail = case node
-  ui.Box(_,children) -> [design.Item(design.Panel,rect,rule), ..arrange(children,rule,rect,rules,tail)]
-  ui.Text(_,label) -> [caption(label,rect,rule), ..tail]
-  ui.Action(_,label,name,key,value,pressed,children) -> [control(label,name,key,value,pressed,children,rule,rect,rules,seen(keep(rect,[]),tail)), ..button(children,label,rule,rect,rules,tail)]
+  ui.Box(_,children) -> [#(design.Item(design.Panel,rect,rule),0), ..arrange(children,rule,rect,rules,tail)]
+  ui.Text(_,label) -> [#(caption(label,rect,rule),0), ..tail]
+  ui.Action(_,label,name,key,value,pressed,children) -> press(design.Item(design.Control(label,name,key,value,pressed,[]),rect,rule),dress(button(children,label,rule,rect,rules,[]),rect,rule),tail)
   _ -> tail
 
-control label name key value pressed children rule rect:design.Rect rules open =
-  draws(children,label,rule,rect,rules,open) -> design.Item(design.Control(label,name,key,value,pressed,open),rect,rule)
-  _ -> design.Item(design.Control(label,name,key,value,pressed,[]),design.Rect(rect.x,rect.y,0,0),rule)
+press control own tail = [#(control,size(own)), ..join(own,tail)]
+
+join own:List(#(design.Item,Int)) tail = case own
+  [] -> tail
+  [item, ..rest] -> [item, ..join(rest,tail)]
+
+dress own:List(#(design.Item,Int)) rect rule:design.Rule = case own
+  [] -> []
+  [#(item,_), ..rest] -> [#(wear(item.kind,overlap(item.rect,rect),item.rule,rule.fill < 0 && item.rule.fill < 0),0), ..dress(rest,rect,rule)]
+
+wear kind rect rule bare = case kind
+  design.Caption(text) -> tight(caption(text,rect,rule),bare)
+  _ -> design.Item(kind,rect,rule)
+
+tight item:design.Item bare = case item.kind
+  design.Caption(text) if bare -> letters(item,item.rect,item.rule,span(text,0))
+  _ -> item
+
+letters item:design.Item rect:design.Rect rule:design.Rule units =
+  let room = positive(rect.w-2*rule.pad)
+  let w = narrow(units,(units*rule.size+99)/100,room)
+  let h = narrow(1,(rule.size*7+4)/5,rect.h)
+  let x = rect.x+rule.pad+(room-w)*side(rule.align)/2
+  design.Item(..item,rect: design.Rect(x,rect.y+(rect.h-h)/2,w,h),rule: design.Rule(..rule,pad: 0))
+
+narrow units size room =
+  units < 0 || size >= room -> room
+  _ -> size+(room-size)%2
+
+side align = case align
+  design.Start -> 0
+  design.Center -> 1
+  design.End -> 2
+
+span text:String total:Int = case text
+  "" -> total
+  " " <> rest | "!" <> rest | "'" <> rest | "(" <> rest | ")" <> rest | "," <> rest | "." <> rest | ":" <> rest | ";" <> rest | "I" <> rest | "[" <> rest | "]" <> rest | "`" <> rest | "f" <> rest | "i" <> rest | "j" <> rest | "l" <> rest | "t" <> rest | "|" <> rest | "í" <> rest | "Í" <> rest | "¡" <> rest | "·" <> rest -> span(rest,total+36)
+  "\"" <> rest | "*" <> rest | "-" <> rest | "/" <> rest | "\\" <> rest | "r" <> rest | "{" <> rest | "}" <> rest -> span(rest,total+48)
+  "#" <> rest | "$" <> rest | "+" <> rest | "0" <> rest | "1" <> rest | "2" <> rest | "3" <> rest | "4" <> rest | "5" <> rest | "6" <> rest | "7" <> rest | "8" <> rest | "9" <> rest | "<" <> rest | "=" <> rest | ">" <> rest | "?" <> rest | "E" <> rest | "F" <> rest | "J" <> rest | "L" <> rest | "P" <> rest | "S" <> rest | "T" <> rest | "V" <> rest | "X" <> rest | "Y" <> rest | "Z" <> rest | "^" <> rest | "_" <> rest | "a" <> rest | "b" <> rest | "c" <> rest | "d" <> rest | "e" <> rest | "g" <> rest | "h" <> rest | "k" <> rest | "n" <> rest | "o" <> rest | "p" <> rest | "q" <> rest | "s" <> rest | "u" <> rest | "v" <> rest | "x" <> rest | "y" <> rest | "z" <> rest | "~" <> rest | "á" <> rest | "é" <> rest | "ó" <> rest | "ú" <> rest | "ü" <> rest | "ñ" <> rest | "É" <> rest | "¿" <> rest -> span(rest,total+68)
+  "&" <> rest | "A" <> rest | "B" <> rest | "C" <> rest | "D" <> rest | "G" <> rest | "H" <> rest | "K" <> rest | "N" <> rest | "O" <> rest | "Q" <> rest | "R" <> rest | "U" <> rest | "Á" <> rest | "Ó" <> rest | "Ú" <> rest | "Ü" <> rest | "Ñ" <> rest -> span(rest,total+80)
+  "%" <> rest | "@" <> rest | "M" <> rest | "W" <> rest | "m" <> rest | "w" <> rest | "—" <> rest | "…" <> rest -> span(rest,total+105)
+  _ -> 0-1
 
 caption label rect:design.Rect rule:design.Rule = design.Item(design.Caption(fit(label,rect.w-2*rule.pad,rect.h-2*rule.pad,rule.size)),rect,rule)
 
@@ -104,7 +221,7 @@ fit label w h size =
   _ -> label
 
 button children label rule rect rules tail = case children
-  [] -> [caption(label,rect,rule), ..tail]
+  [] -> [#(caption(label,rect,rule),0), ..tail]
   [ui.Empty, ..rest] -> button(rest,label,rule,rect,rules,tail)
   _ -> arrange(children,rule,rect,rules,tail)
 

@@ -45,7 +45,8 @@ export function project(design, ui, tree, items, {classes,commands,headings}) {
       (control ? '--aiv-radius:' : 'border-radius:')+px(Math.min(radius,Math.floor(w/2),Math.floor(h/2)))]
     if (caption) css.push('color:'+rgb(ink),'font-size:'+px(size),'font-weight:'+weight,
       'text-align:'+(align instanceof design.End ? 'right' : align instanceof design.Center ? 'center' : 'left'),
-      'padding-inline:'+px(rule.pad),'line-height:'+px(h))
+      // More padding than width would make the box wider than its rectangle.
+      'padding-inline:'+px(Math.min(rule.pad,Math.floor(w/2))),'line-height:'+px(h))
     const attrs = {'data-id':id,'data-token':token,style:css.join(';')}
     if (Object.hasOwn(classes,token)) attrs.class = classes[token]
     if (control) {
