@@ -107,7 +107,7 @@ pub(crate) fn finish_parse(
 /// The typed modules, and the annotations that their equations do without.
 pub(crate) type Inferred = (BTreeMap<String, TypedModule>, Vec<annotations::Needless>);
 
-/// `bare` selects Edition 5: names without a module and declarations without ().
+/// `bare` selects Aiv: names without a module and declarations without ().
 pub(crate) fn infer(
     order: &[String],
     mut parsed: BTreeMap<String, UntypedModule>,
@@ -137,7 +137,7 @@ pub(crate) fn infer(
         let source = sources
             .get(name)
             .ok_or_else(|| Diagnostic::at("T002", name, 0, "Missing module source"))?;
-        let edition5 = bare.is_some() && !name.starts_with("aiv/");
+        let aiv = bare.is_some() && !name.starts_with("aiv/");
         let analyse = |ast| {
             let analyzer = ModuleAnalyzerConstructor::<()> {
                 target,
@@ -151,9 +151,9 @@ pub(crate) fn infer(
                 package_config: &config,
             };
             let lines = LineNumbers::new(source);
-            analyzer.infer_module_with_implicit_nullaries(ast, lines, path(name), edition5)
+            analyzer.infer_module_with_implicit_nullaries(ast, lines, path(name), aiv)
         };
-        let written = edition5.then(|| ast.clone());
+        let written = aiv.then(|| ast.clone());
         let outcome = analyse(ast);
         if let (Some(written), Outcome::Ok(module)) = (&written, &outcome) {
             // The place of an error tells which equation needs its annotation.

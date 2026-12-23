@@ -3,15 +3,11 @@
 use crate::{Diagnostic, gleam, project};
 use aiv_core::{
     ast::{ArgNames, Statement, TypeAst, TypedFunction},
-    parse::{
-        Token,
-        lexer::{make_equation_tokenizer, make_open_equation_tokenizer},
-    },
+    parse::{Token, lexer::make_open_equation_tokenizer},
     type_::{Type, TypeVar, printer::Printer},
 };
 use aiv_transition::show::{self, Message};
 use serde_json::json;
-use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read};
 use std::ops::Range;
@@ -147,23 +143,18 @@ pub(crate) fn signature(
                     | ArgNames::LabelledDiscard { name, .. } => name,
                 };
                 let ty = printer.print_type(&arg.type_);
-                match app.edition {
-                    // A lone type variable would read as another parameter.
-                    5 if ty.bytes().all(|b| b.is_ascii_lowercase()) => name.to_string(),
-                    5 => format!("{name} {ty}"),
-                    _ => format!("{name}: {ty}"),
+                // A lone type variable would read as another parameter.
+                match ty.bytes().all(|b| b.is_ascii_lowercase()) {
+                    true => name.to_string(),
+                    false => format!("{name} {ty}"),
                 }
             })
             .collect::<Vec<_>>();
         let result = printer.print_type(&fun.return_type);
-        let head = if app.edition == 5 {
-            std::iter::once(name)
-                .chain(args.iter().map(String::as_str))
-                .collect::<Vec<_>>()
-                .join(" ")
-        } else {
-            format!("{name}({})", args.join(", "))
-        };
+        let head = std::iter::once(name)
+            .chain(args.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join(" ");
         return Ok(Signature::Equation(format!("{head} -> {result}")));
     }
     let brace = selection.body.start.checked_sub(1).ok_or_else(|| {
@@ -193,8 +184,7 @@ fn require_body(body: &str) -> Result<(), Diagnostic> {
     Ok(())
 }
 
-fn equation_body<'a>(text: &'a str, prefix: &str, edition: u8) -> Result<Cow<'a, str>, Diagnostic> {
-    let canonical = edition >= 4;
+fn equation_body(text: &str) -> Result<String, Diagnostic> {
     // Accept one newline from a pipe. Check before trimming so a blank
     // first or last line cannot silently become part of a valid submission.
     let text = text
@@ -219,19 +209,10 @@ fn equation_body<'a>(text: &'a str, prefix: &str, edition: u8) -> Result<Cow<'a,
     // Distinguish comments from '//' inside a string. An unmatched closing
     // brace must never reach the generated function wrapper.
     let mut depth = 0usize;
-    let lexer = match edition {
-        5 => make_open_equation_tokenizer(text),
-        _ => make_equation_tokenizer(text),
-    };
-    let tokens = lexer
+    let tokens = make_open_equation_tokenizer(text)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| invalid())?;
     let tokens = crate::case_layout::lower("<body>", text, tokens).map_err(|_| invalid())?;
-    let starts_match = matches!(tokens.first(), Some((_, Token::Case, _)))
-        && tokens
-            .iter()
-            .take_while(|t| t.1 != Token::NewLine)
-            .any(|t| t.1 == Token::LeftBrace && t.0 == t.2);
     let mut leading = true;
     let mut align = false;
     for line in tokens
@@ -239,7 +220,7 @@ fn equation_body<'a>(text: &'a str, prefix: &str, edition: u8) -> Result<Cow<'a,
         .filter(|line| !line.is_empty())
     {
         if depth == 0 {
-            leading = leading && crate::equations::binding_line(line, canonical);
+            leading = leading && crate::equations::binding_line(line);
             align |= leading;
         }
         for (i, (_, token, _)) in line.iter().enumerate() {
@@ -258,37 +239,12 @@ fn equation_body<'a>(text: &'a str, prefix: &str, edition: u8) -> Result<Cow<'a,
     if depth != 0 {
         return Err(invalid());
     }
-    if canonical {
-        // A scoped reply contains only the expression. The Kit owns the
-        // whitespace after '=' so an edit can change the body shape.
-        return Ok(if align {
-            Cow::Owned(format!("\n  {}", text.replace('\n', "\n  ")))
-        } else {
-            Cow::Owned(format!(" {text}"))
-        });
-    }
-    // A standalone layout match starts at column one in the reply. Restore
-    // the original base indentation when the body follows '=' on a new line.
-    let base = prefix.rsplit('\n').next().unwrap_or_default();
-    if starts_match && !base.is_empty() && base.bytes().all(|c| c == b' ') {
-        return Ok(Cow::Owned(text.replace('\n', &format!("\n{base}"))));
-    }
-    if text.lines().skip(1).any(|line| {
-        !line.is_empty() && !line.starts_with([' ', '\t', '}', ']', ')']) && !line.starts_with(">>")
-    }) {
-        if !align {
-            return Err(invalid());
-        }
-        // Standalone bindings and rows can start at column zero. Align continuations
-        // with the first row or indent them under an inline equation header.
-        let line = prefix.rsplit('\n').next().unwrap_or_default();
-        let spaces = line.len() - line.trim_start().len();
-        let indent = spaces + if spaces == line.len() { 0 } else { 2 };
-        return Ok(Cow::Owned(
-            text.replace('\n', &format!("\n{}", " ".repeat(indent))),
-        ));
-    }
-    Ok(Cow::Borrowed(text))
+    // A scoped reply contains only the expression. The Kit owns the whitespace after '='
+    // so an edit can change the body shape.
+    Ok(match align {
+        true => format!("\n  {}", text.replace('\n', "\n  ")),
+        false => format!(" {text}"),
+    })
 }
 
 // Adding a call can join a recursive inference group and specialize an
@@ -335,7 +291,7 @@ impl InterfaceType {
     }
 }
 
-/// What an edit does to the type of an equation, and what its author can do. Edition 5
+/// What an edit does to the type of an equation, and what its author can do. Aiv
 /// has no place for the type of a result, so only the body can state it.
 fn changed_type(
     before: &aiv_core::ast::TypedModule,
@@ -418,12 +374,10 @@ fn preserve_signatures(
                     .map(|value| InterfaceType::of(&value.type_, &mut BTreeMap::new()))
             };
             if signature(ast) != signature(&after.modules[module]) {
-                if before.edition == 5
-                    && let Some(message) = changed_type(ast, &after.modules[module], name, |name| {
-                        let mut edits = edits.iter().map(|(edit, _)| edit);
-                        edits.any(|edit| edit.module == module && edit.name == name)
-                    })
-                {
+                if let Some(message) = changed_type(ast, &after.modules[module], name, |name| {
+                    let mut edits = edits.iter().map(|(edit, _)| edit);
+                    edits.any(|edit| edit.module == module && edit.name == name)
+                }) {
                     return Err(Diagnostic::project("C008", message));
                 }
                 if !exports.contains(name) {
@@ -614,11 +568,9 @@ pub(crate) fn apply(
             next.push_str(&source[cursor..edit.body.start]);
             let mut start = next.len();
             if edit.equation.is_some() {
-                let body = equation_body(text, &next, original.edition)?;
-                if original.canonical {
-                    next.truncate(next.trim_end().len());
-                    start = next.len() + body.len() - body.trim_start().len();
-                }
+                let body = equation_body(text)?;
+                next.truncate(next.trim_end().len());
+                start = next.len() + body.len() - body.trim_start().len();
                 next.push_str(&body);
             } else if edit.body.start == 0 {
                 // A transition owns the entire module, without enclosing braces.
@@ -655,7 +607,7 @@ pub(crate) fn apply(
     let revised = match checked(sources, &mut expected) {
         // The body can need a type that the header left to inference, or say less about
         // a parameter than the old one. The Kit knows it from the checked signature.
-        Err(error) if original.edition == 5 && error.code != "C004" => {
+        Err(error) if error.code != "C004" => {
             annotate(original, &mut typed, &mut spans);
             let revised = checked(&mut typed, &mut spans);
             (*sources, expected) = (typed, spans);
@@ -695,7 +647,7 @@ pub fn run(
     // It supports a first submission even if no valid earlier body exists.
     if let Some(export) = emit
         && !is_gleam
-        && project::contract(&config, operation)?.1.is_some()
+        && project::contract(&config, operation)?.is_some()
     {
         let body = read_body()?;
         require_body(&body)?;

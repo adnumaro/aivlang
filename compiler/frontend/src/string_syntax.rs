@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Aiv contributors
 
-//! Shared interpolation scanner. Only explicitly opted-in Edition 5 pipes
-//! can additionally reference numbered inputs and their tuple elements.
+//! Shared interpolation scanner. Pipes can additionally reference numbered inputs
+//! and their tuple elements.
 use crate::Diagnostic;
 use aiv_core::parse::{
     Token,
@@ -13,7 +13,6 @@ pub(crate) fn lower(
     module: &str,
     source: &str,
     tokens: Vec<Spanned>,
-    decimals: bool,
 ) -> Result<Vec<Spanned>, Diagnostic> {
     let mut out = Vec::with_capacity(tokens.len());
     for token in tokens {
@@ -23,7 +22,7 @@ pub(crate) fn lower(
             && quote == token.0
         {
             out.pop();
-            interpolate(module, source, start, *end, None, decimals, &mut out)?;
+            interpolate(module, source, start, *end, None, &mut out)?;
         } else {
             out.push(token);
         }
@@ -49,7 +48,7 @@ pub fn lower_template(
     out: &mut Vec<Spanned>,
 ) -> Result<(), Diagnostic> {
     let mut used = vec![false; inputs];
-    interpolate(module, source, quote - 1, end, Some(&mut used), true, out)?;
+    interpolate(module, source, quote - 1, end, Some(&mut used), out)?;
     if let Some(index) = used.iter().position(|used| !used) {
         return Err(crate::diagnostic(
             "P007",
@@ -178,8 +177,6 @@ fn interpolate(
     start: u32,
     end: u32,
     mut slots: Option<&mut [bool]>,
-    // Whether `$n:d` writes an Int. Before, the colon was text.
-    decimals: bool,
     out: &mut Vec<Spanned>,
 ) -> Result<(), Diagnostic> {
     // The lexer already checked quoting and escapes. Split the raw bytes so that
@@ -225,10 +222,8 @@ fn interpolate(
                 dollar as u32,
                 if slots.is_some() {
                     "Use $name or $0 for a String, $name:d or $0:d for an Int and $$ for a dollar."
-                } else if decimals {
-                    "Use $name for a String, $name:d for an Int and $$ for a dollar."
                 } else {
-                    "Use $lower_name for a String variable or $$ for a literal dollar."
+                    "Use $name for a String, $name:d for an Int and $$ for a dollar."
                 },
             ));
         }
@@ -241,7 +236,7 @@ fn interpolate(
         // `$host:port` has text after its colon. Only `:d` alone is a format.
         let format = source[cursor..close].strip_prefix(":d");
         let ends = |rest: &str| !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_');
-        if decimals && format.is_some_and(ends) {
+        if format.is_some_and(ends) {
             cursor += 2;
             let at = dollar as u32;
             let decimal = Token::Name {

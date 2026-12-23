@@ -1,7 +1,5 @@
 //! Expose local contracts and available operations without sending function bodies to the agent.
 use crate::equations::names;
-use aiv_transition::show::{self, Foreign, Name, Shown};
-use aiv_transition::shown;
 use crate::{
     Diagnostic,
     effects::{Primitive, primitive},
@@ -14,6 +12,8 @@ use aiv_core::{
     parse::SpannedString,
     type_::printer::Printer,
 };
+use aiv_transition::show::{self, Foreign, Name, Shown};
+use aiv_transition::shown;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -41,7 +41,10 @@ enum Definition {
 
 /// The effects that a module may use directly, each in quotes.
 pub(crate) fn grants(policy: &crate::Policy) -> Shown {
-    Shown::list(policy.grants.iter().map(|effect| Foreign(effect).into()), ", ")
+    Shown::list(
+        policy.grants.iter().map(|effect| Foreign(effect).into()),
+        ", ",
+    )
 }
 
 fn parameters(names: &[SpannedString]) -> Vec<String> {
@@ -72,7 +75,7 @@ fn constructor_signature(variant: &TypedRecordConstructor) -> String {
 fn collect_types(
     ast: &TypedModule,
     bare: Option<&BTreeMap<String, String>>,
-    edition: u8,
+    canonical: bool,
     types: &mut BTreeMap<String, PublicType>,
 ) {
     for data in &ast.definitions.custom_types {
@@ -90,10 +93,10 @@ fn collect_types(
                         Some(bare) => names::respell(&text, bare),
                         None => text,
                     })
-                    // Edition 5 declares a field as `name Type`.
-                    .map(|text| match edition {
-                        5 => text.replace(": ", " "),
-                        _ => text,
+                    // Aiv declares a field as `name Type`.
+                    .map(|text| match canonical {
+                        true => text.replace(": ", " "),
+                        false => text,
                     })
                     .collect(),
             )
@@ -174,7 +177,7 @@ pub(crate) fn interface(
             .expect("import already validated");
         if include_types {
             let bare = app.bare.get(dep);
-            collect_types(ast, bare, app.edition, &mut types);
+            collect_types(ast, bare, app.canonical, &mut types);
         }
         for fun in &ast.definitions.functions {
             let Some((_, name)) = &fun.name else {
@@ -239,12 +242,7 @@ pub fn show(
     } = interface(app, module, include_types)?;
     let available: BTreeMap<_, _> = available
         .into_iter()
-        .map(|(key, value)| {
-            (
-                crate::effects::public_name(&key, app.canonical).to_owned(),
-                value,
-            )
-        })
+        .map(|(key, value)| (crate::effects::public_name(&key).to_owned(), value))
         .collect();
     let policy = &app.policies[module];
     if as_json {
@@ -257,7 +255,13 @@ pub fn show(
         }
         show::json(&report);
     } else {
-        show::say(shown![Name(module), " · direct grants ", "{", grants(policy), "}"]);
+        show::say(shown![
+            Name(module),
+            " · direct grants ",
+            "{",
+            grants(policy),
+            "}"
+        ]);
         for (title, functions) in [
             ("Local functions", local),
             ("Available operations", available),
@@ -265,7 +269,18 @@ pub fn show(
             show::say(title.into());
             for (name, info) in functions {
                 let row = info.effects.into_iter().collect::<Vec<_>>().join(", ");
-                show::say(shown!["  ", Name(&name), "  ", Name(&info.signature), " ! {", Shown::list([Name(&row).into()].into_iter().filter(|_| !row.is_empty()), ""), "}"]);
+                show::say(shown![
+                    "  ",
+                    Name(&name),
+                    "  ",
+                    Name(&info.signature),
+                    " ! {",
+                    Shown::list(
+                        [Name(&row).into()].into_iter().filter(|_| !row.is_empty()),
+                        ""
+                    ),
+                    "}"
+                ]);
             }
         }
         if include_types {
@@ -279,7 +294,7 @@ pub fn show(
                     Definition::Alias(target) => {
                         show::say(shown!["  ", Name(&name), " = ", Name(&target)])
                     }
-                    Definition::Constructors(variants) if app.edition == 5 => {
+                    Definition::Constructors(variants) if app.canonical => {
                         let own = name.rsplit('.').next().unwrap_or(&name);
                         match variants.as_slice() {
                             [only]
@@ -296,7 +311,13 @@ pub fn show(
                         }
                     }
                     Definition::Constructors(variants) => {
-                        show::say(shown!["  ", Name(&name), " { ", Name(&variants.join(" ")), " }"]);
+                        show::say(shown![
+                            "  ",
+                            Name(&name),
+                            " { ",
+                            Name(&variants.join(" ")),
+                            " }"
+                        ]);
                     }
                 }
             }

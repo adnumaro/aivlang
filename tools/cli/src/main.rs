@@ -59,7 +59,6 @@ mod suggestions;
 mod syntax;
 mod teach;
 mod typed_vote;
-mod variants;
 mod web;
 mod witness;
 pub use aiv_transition::Policy;
@@ -202,7 +201,7 @@ enum BuildTarget {
     #[cfg(feature = "native")]
     #[value(name = "aarch64-linux")]
     Aarch64Linux,
-    /// Emit the entire pure Edition 4 or 5 client. Keep service code separate.
+    /// Emit the entire pure client. Keep service code separate.
     #[cfg(feature = "javascript")]
     Javascript,
 }
@@ -370,13 +369,13 @@ enum Action {
     /// Create a project in a new directory.
     New {
         path: PathBuf,
-        /// Start a typed, guarded PostgreSQL service using edition 4 or 5.
+        /// Start a typed, guarded PostgreSQL service.
         #[arg(long)]
         web: bool,
         /// Start a project with typed child operations and host-assigned keys.
         #[arg(long, conflicts_with = "web")]
         records: bool,
-        /// Start a server-rendered Aiv UI editor with HTTPS and PostgreSQL on edition 4 or 5.
+        /// Start a server-rendered Aiv UI editor with HTTPS and PostgreSQL.
         #[arg(long, conflicts_with_all = ["web", "records"])]
         ui: bool,
     },
@@ -672,24 +671,21 @@ fn execute(
                 clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
                     "--branch selects case only. Omit it for Boolean guards or a guarded tail call.\n").exit();
             }
-            // A lesson shows the spelling of the project that asks for it.
-            let edition = project::config(path)
-                .map_or(Some(5), |config| project::edition(&config));
             let lessons = topic.samples(matches);
-            if error.is_some() && lessons.as_ref().is_some_and(|text| text != teach::EDITION5) {
+            if error.is_some() && lessons.as_ref().is_some_and(|text| text != teach::SYNTAX) {
                 clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
                     "--error explains one code. Ask for a topic in another call.\n").exit();
             }
             let card = if let Some(sample) = lessons.filter(|_| error.is_none()) {
-                teach::spelled(&sample, edition)
+                sample
             } else if let Some(op) = operation {
                 teach::card(path, op, *gleam, *reference, sources)?
             } else if let Some(code) = error {
-                teach::spelled(&teach::repair(code)?, edition)
+                teach::repair(code)?
             } else if *bootstrap {
                 teach::BOOTSTRAP.to_string()
             } else {
-                teach::intro(edition)
+                teach::intro()
             };
             if *json {
                 show::json(&json!({"ok":true,"version":env!("CARGO_PKG_VERSION"),"operation":operation,"markdown":card}));

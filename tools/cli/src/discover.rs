@@ -1,13 +1,13 @@
 //! Resolve small, read-only call inventories in the target operation's scope.
 mod typed;
 
-use aiv_transition::show::{self, Message, Name};
 use crate::{Diagnostic, context, describe, operation::InterfaceType as Ty, project::Checked};
 use aiv_core::{
     ast::{TypedFunction, TypedModule},
     parse::lexer::string_to_keyword,
     type_::{self, printer::Printer},
 };
+use aiv_transition::show::{self, Message, Name};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(clap::Args)]
@@ -162,9 +162,9 @@ impl<'a> Scope<'a> {
                 .map(|(f, ty)| {
                     let ty = printer.print_type(ty);
                     match &f.label {
-                        // Edition 4 builds by position. Edition 5 names two or more fields.
+                        // Gleam writes the type after a colon. Aiv names two or more fields.
                         Some((_, label)) if !self.app.canonical => format!("{label}:{ty}"),
-                        Some((_, label)) if self.app.edition == 5 && args.len() > 1 => {
+                        Some((_, label)) if args.len() > 1 => {
                             format!("{label} {ty}")
                         }
                         _ => ty.to_string(),
@@ -215,8 +215,7 @@ pub(crate) fn show(
         };
         constructor = member.starts_with(|c: char| c.is_ascii_uppercase())
             && member.bytes().all(|b| b.is_ascii_alphanumeric());
-        let sigil = app.canonical && app.edition < 5 && name == "~p";
-        if !constructor && !sigil && !plain(member) {
+        if !constructor && !plain(member) {
             return Err(invalid("Expected a callable name or qualifier.name."));
         }
     }
@@ -236,7 +235,7 @@ pub(crate) fn show(
         return Err(invalid("Closed transitions use their own instruction set."));
     }
     if let Some(name) = query.name.as_deref().filter(|_| constructor)
-        && app.edition == 5
+        && app.canonical
         && !name.contains('.')
         && !app.bare[caller].contains_key(name)
     {
@@ -293,11 +292,8 @@ pub(crate) fn show(
         let Some(mut spelling) = scope.spelling(&key, path, member) else {
             continue;
         };
-        if app.canonical && key == "aiv/console.println" {
-            spelling = "~p".into();
-        }
         // print and trace need no module unless this caller hides the word.
-        let word = crate::effects::public_name(&key, false);
+        let word = crate::effects::public_name(&key);
         let own = format!("{caller}.{word}");
         if !word.contains('.')
             && !scope.params.contains_key(word)
@@ -319,7 +315,7 @@ pub(crate) fn show(
             }
             let signature = Printer::new(&app.modules[caller].names).print_type(ty);
             let sig = signature.strip_prefix("fn").unwrap_or(&signature);
-            let sig = if app.edition == 5 && info.effects.is_empty() {
+            let sig = if app.canonical && info.effects.is_empty() {
                 sig.strip_prefix("()").unwrap_or(sig)
             } else {
                 sig
@@ -349,7 +345,7 @@ pub(crate) fn show(
             matches.insert(signature, key);
         }
     }
-    if app.edition == 5
+    if app.canonical
         && query.name.is_none()
         && let Some(template) = filter.template()
     {
@@ -358,7 +354,7 @@ pub(crate) fn show(
     if machine {
         let functions: Vec<_> = matches
             .iter()
-            .map(|(signature, key)| serde_json::json!({"operation":crate::effects::public_name(key,app.canonical),"signature":signature}))
+            .map(|(signature, key)| serde_json::json!({"operation":crate::effects::public_name(key),"signature":signature}))
             .collect();
         show::json(&serde_json::json!({"ok":true,"operation":operation,"functions":functions}));
     } else if matches.is_empty() {

@@ -1,4 +1,4 @@
-//! Generate a canonical project or change a predicate in its original edition.
+//! Generate a canonical project or change a predicate in place.
 //! Always compile and run the entire reviewed domain before publishing files.
 mod contract;
 mod emit;
@@ -90,10 +90,9 @@ impl Project {
             }
             header.push_str(&input.ty);
         }
-        let mut manifest = format!(
-            "edition = 5\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"{op}\"]\n"
-        );
-        let body = emit::body(plan, None, 5);
+        let mut manifest =
+            format!("entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"{op}\"]\n");
+        let body = emit::body(plan, None);
         let mut sources =
             BTreeMap::from([("main".into(), format!("main = Nil\n\n{header} = {body}\n"))]);
         if !types.is_empty() {
@@ -232,8 +231,7 @@ fn revised(
     if target.changed > 0 {
         let app = operation::check(&project.manifest, false, &project.sources, &project.beside)?;
         let edit = operation::select(&app, &project.sources, op)?;
-        let edition = project::contract(&project.manifest, op)?.0;
-        let body = emit::body(&plan, Some(&app.modules[edit.module]), edition);
+        let body = emit::body(&plan, Some(&app.modules[edit.module]));
         operation::apply(
             &app,
             &project.manifest,

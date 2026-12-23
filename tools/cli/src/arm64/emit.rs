@@ -180,8 +180,8 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
         .ok_or_else(|| error("Missing entry"))?;
     writeln!(assembly, "bl {}", symbol(false, &app.entry, "main")).unwrap();
     if !main.return_type.is_int() {
-        // An Edition 5 program can end with the text that it printed.
-        let text = app.edition == 5 && main.return_type.is_string();
+        // A program can end with the text that it printed.
+        let text = main.return_type.is_string();
         if !main.return_type.is_nil() && !text {
             return Err(error("Native main() returns Int (exit status) or Nil."));
         }

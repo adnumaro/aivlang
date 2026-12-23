@@ -188,7 +188,7 @@ impl<'ast> Visit<'ast> for Body {
                         {
                             self.reject(
                                 at,
-                                "Use ~t(expression) instead of calling observe.tap directly.",
+                                "Use trace(value) instead of calling observe.tap directly.",
                             );
                         }
                     }
@@ -279,7 +279,7 @@ impl<'ast> Visit<'ast> for Body {
                         at,
                         format!(
                             "Cannot pass {} as a value. Call the operation directly.",
-                            public_name(&name, false)
+                            public_name(&name)
                         ),
                     );
                 }
@@ -349,12 +349,10 @@ struct Function<'a> {
 
 // Use source-level identities for diagnostics and agent-facing contracts.
 // Keep resolved module identities inside the compiler and code generator.
-pub(crate) fn public_name(key: &str, canonical: bool) -> &str {
-    match (canonical, key) {
-        (true, "aiv/console.println") => "~p",
-        (true, "aiv/observe.tap") => "~t",
-        (_, "aiv/console.print") => "print",
-        (_, "aiv/observe.trace") => "trace",
+pub(crate) fn public_name(key: &str) -> &str {
+    match key {
+        "aiv/console.print" => "print",
+        "aiv/observe.trace" => "trace",
         _ => key,
     }
 }
@@ -364,7 +362,6 @@ pub fn analyze(
     policies: &BTreeMap<String, Policy>,
     annotations: &Summary,
     stores: &BTreeSet<String>,
-    canonical: bool,
 ) -> Result<(Summary, Summary), Diagnostic> {
     let mut functions = BTreeMap::new();
     // The compiler owns these library modules. Their public contracts propagate
@@ -505,7 +502,7 @@ pub fn analyze(
                         *at,
                         format!(
                             "{module} needs the {effect} capability to use {} in {key}.",
-                            public_name(origin, canonical)
+                            public_name(origin)
                         ),
                     )
                     .unapproved(&["modules", module, "grants", effect]));
@@ -530,7 +527,7 @@ pub fn analyze(
             .expects(serde_json::json!({"definition":format!("{module}.{name}")})));
         }
     }
-    let (summary, reachable) = infer(&functions, annotations, canonical)?;
+    let (summary, reachable) = infer(&functions, annotations)?;
     for function in functions.values() {
         for (callee, at) in &function.body.callbacks {
             let effects = &summary[callee];
@@ -572,7 +569,6 @@ pub fn analyze(
 fn infer(
     functions: &BTreeMap<String, Function<'_>>,
     annotations: &Summary,
-    canonical: bool,
 ) -> Result<(Summary, Summary), Diagnostic> {
     let mut callers = BTreeMap::<&str, Vec<(&str, u32)>>::new();
     let mut work = VecDeque::new();
@@ -635,7 +631,7 @@ fn infer(
                     format!(
                         "{effect} exceeds the contract of {name} ({}).",
                         path.into_iter()
-                            .map(|name| public_name(name, canonical))
+                            .map(|name| public_name(name))
                             .collect::<Vec<_>>()
                             .join(" → ")
                     ),
@@ -661,7 +657,7 @@ fn infer(
     Ok((effects, reachable))
 }
 
-/// Edition 5 rules that need the checked effects of each call.
+/// Rules that need the checked effects of each call.
 ///
 /// Named arguments run in the order of the declaration. Free order is safe while at
 /// most one of them has an effect, so refuse the calls where the text misleads.
@@ -764,7 +760,7 @@ impl<'ast> Visit<'ast> for Uses<'_> {
     }
 }
 
-pub fn edition5(
+pub fn uses(
     modules: &BTreeMap<String, TypedModule>,
     sources: &BTreeMap<String, String>,
     effects: &Summary,

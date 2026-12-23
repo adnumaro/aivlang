@@ -299,9 +299,6 @@ pub fn run(
     // A missing equation is the only fault that this command looks past.
     let beside = project::Beside::read(root)?;
     crate::samples::check(&beside.samples, &manifest.outbound)?;
-    if project::edition(&config) != Some(5) {
-        return Err(error("A skeleton needs an Edition 5 project."));
-    }
     *sources = project::load(root)?;
     let (module, name) = match target.split_once('.') {
         Some((module, name)) => (module, Some(name)),

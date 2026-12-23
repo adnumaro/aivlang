@@ -5,9 +5,9 @@ mod blocks;
 pub(crate) mod canonical;
 mod chain;
 mod endless;
-pub(crate) mod owned;
 pub(crate) mod explain;
 pub(crate) mod names;
+pub(crate) mod owned;
 mod patterns;
 mod pipes;
 mod reserved;
@@ -19,38 +19,16 @@ use aiv_core::{
     ast::{Definition, Publicity, Statement, UntypedModule},
     parse::{
         Token,
-        lexer::{
-            Lexer, Spanned, make_equation_tokenizer, make_open_equation_tokenizer,
-            string_to_keyword,
-        },
+        lexer::{Lexer, Spanned, make_open_equation_tokenizer, string_to_keyword},
         parse_aiv_tokens,
     },
 };
-use aiv_frontend::{Lowered, boolean, declarations, lower_expressions};
+use aiv_frontend::{declarations, lower_expressions};
 use aiv_transition::show::Message;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn error(module: &str, at: u32, message: impl Into<Message>) -> Diagnostic {
     Diagnostic::at("P003", module, at, message)
-}
-
-fn ordinary(tokens: &[Spanned]) -> bool {
-    use Token::*;
-    let mut code = tokens.iter().map(|t| &t.1).filter(|t| {
-        !matches!(
-            t,
-            NewLine | CommentNormal | CommentModule | CommentDoc { .. }
-        )
-    });
-    match code.next() {
-        Some(UpName { .. }) => false,
-        Some(Name { name }) => {
-            matches!(name.as_str(), "pure" | "query" | "command")
-                && matches!(code.next(), Some(Name { .. }))
-                && matches!(code.next(), Some(LeftParen))
-        }
-        _ => true,
-    }
 }
 
 /// Only a qualified use can select an existing grant. Unmatched names may
@@ -216,13 +194,12 @@ fn grouped(out: &mut Vec<Spanned>, expression: &[Spanned]) {
     out.push((end, Token::RightParen, end));
 }
 
-pub(crate) fn binding_line(line: &[Spanned], canonical: bool) -> bool {
+pub(crate) fn binding_line(line: &[Spanned]) -> bool {
     use Token::*;
     matches!(
         line,
         [(_, Let, _), (_, Name { .. }, _), (_, Equal, _), _, ..]
-    ) || canonical
-        && matches!(line, [(_, Let, _), (_, DiscardName{name}, _), (_, Equal, _), _, ..] if name == "_")
+    ) || matches!(line, [(_, Let, _), (_, DiscardName{name}, _), (_, Equal, _), _, ..] if name == "_")
 }
 
 // A single layout match can span physical lines. Only its synthetic brace
@@ -246,32 +223,22 @@ fn binding_end(rest: &[Spanned]) -> usize {
 // Keep the entire sequence inside one block expression. Group each value
 // separately so a second statement cannot hide on the same line, and keep
 // real newlines so the final group cannot become a call on the last value.
-fn equation_body(
-    module: &str,
-    body: &[Spanned],
-    out: &mut Vec<Spanned>,
-    edition: u8,
-) -> Result<(), Diagnostic> {
+fn equation_body(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<(), Diagnostic> {
     use Token::*;
-    let canonical = edition >= 4;
     let Some(first) = body.iter().position(|t| t.1 != NewLine) else {
         return Err(error(module, body[0].0, "Expected an expression."));
     };
     let mut rest = &body[first..];
     if rest[0].1 != Let {
-        return expression(module, body, out, edition);
+        return expression(module, body, out);
     }
     let start = rest[0].0;
     let end = body.last().unwrap().2;
     out.push((start, LeftBrace, start));
-    let mut count = 0;
     while rest[0].1 == Let {
-        if count == 8 && edition < 5 {
-            return Err(error(module, rest[0].0, "Use at most 8 leading bindings."));
-        }
         let split = binding_end(rest);
         let (line, after) = rest.split_at(split);
-        if !binding_line(line, canonical) || !arrows(module, &line[3..])?.is_empty() {
+        if !binding_line(line) || !arrows(module, &line[3..])?.is_empty() {
             return Err(error(
                 module,
                 line[0].0,
@@ -289,7 +256,6 @@ fn equation_body(
         };
         out.extend_from_slice(&after[..next]);
         rest = &after[next..];
-        count += 1;
     }
     // The value of a guard is bound at the place where the body starts. There a
     // parenthesis would call it, and a brace opens the next expression.
@@ -298,19 +264,14 @@ fn equation_body(
         false => (LeftParen, RightParen),
     };
     out.push((rest[0].0, open, rest[0].0));
-    expression(module, rest, out, edition)?;
+    expression(module, rest, out)?;
     out.extend([(end, close, end), (end, RightBrace, end)]);
     Ok(())
 }
 
 // A decision is one ordinary case per condition. Later conditions appear
 // only in the preceding False branch, preserving short-circuit evaluation.
-fn expression(
-    module: &str,
-    body: &[Spanned],
-    out: &mut Vec<Spanned>,
-    edition: u8,
-) -> Result<(), Diagnostic> {
+fn expression(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<(), Diagnostic> {
     use Token::*;
     let first = body.iter().find(|t| t.1 != NewLine);
     if arrows(module, body)?.is_empty() || matches!(first, Some((_, Fn, _))) {
@@ -326,7 +287,7 @@ fn expression(
                 _ => {}
             }
             // The rows of a case stay inside the result that holds them.
-            t.1 == NewLine && (depth == 0 || edition < 5)
+            t.1 == NewLine && depth == 0
         })
         .filter(|line| !line.is_empty())
         .peekable();
@@ -376,9 +337,6 @@ fn expression(
             }
             out.push((start, RArrow, start));
         }
-        if guards.len() == 16 && edition < 5 {
-            return Err(error(module, start, "Use at most 16 decision conditions."));
-        }
         let mut atom = guard;
         while let [(_, LeftParen, _), inner @ .., (_, RightParen, _)] = atom {
             atom = inner;
@@ -417,63 +375,16 @@ fn expression(
     ))
 }
 
-// Keep legacy identifiers intact. An argument, pattern alias or string
-// suffix can bind either name. If so, preserve it throughout the equation.
-// Let targets and types are not expressions.
-// Field and object keys have already become string literals at this point.
-fn normalize_booleans<'a>(
-    body: &'a [Spanned],
-    mut bound: BTreeSet<&'static str>,
-) -> std::borrow::Cow<'a, [Spanned]> {
-    use Token::*;
-    let mut result = std::borrow::Cow::Borrowed(body);
-    if !body.iter().any(|t| boolean(&t.1).is_some()) {
-        return result;
-    }
-    let code = || body.iter().enumerate().filter(|(_, t)| t.1 != NewLine);
-    for ((_, a), (_, b)) in code().zip(code().skip(1)) {
-        if matches!(a.1, As | Concatenate)
-            && let Some(name) = boolean(&b.1)
-        {
-            bound.insert(name);
-        }
-    }
-    let mut binding = false;
-    let mut previous: Option<&Token> = None;
-    let mut tokens = code().peekable();
-    while let Some((i, (_, token, _))) = tokens.next() {
-        match token {
-            Let => binding = true,
-            Equal => binding = false,
-            _ => (),
-        }
-        if !binding
-            && let Some(name) = boolean(token)
-            && !bound.contains(name)
-            && !matches!(previous, Some(Dot))
-            && !matches!(tokens.peek(), Some((_, (_, Dot | Colon, _))))
-            && !matches!(body.get(i + 1), Some((_, LeftParen, _)))
-        {
-            result.to_mut()[i].1 = UpName { name: name.into() };
-        }
-        previous = Some(token);
-    }
-    result
-}
-
 fn lower<'a>(
     module: &str,
     line: &'a [Spanned],
     policy: &Policy,
-    mut bound: BTreeSet<&'static str>,
     out: &mut Vec<Spanned>,
     effects: &mut Effects,
-    edition: u8,
-    // What a guard of Edition 5 can name besides local values.
-    scope: Option<&patterns::Scope>,
+    // What a guard can name besides local values.
+    scope: &patterns::Scope,
 ) -> Result<Equation<'a>, Diagnostic> {
     use Token::*;
-    let canonical = edition >= 4;
     let (start, Name { name }, name_end) = &line[0] else {
         return Err(error(
             module,
@@ -523,9 +434,6 @@ fn lower<'a>(
             out.push((at, Comma, at));
         }
         let next = parameter_end(module, header, i)?;
-        if let Some(name) = boolean(&header[i].1) {
-            bound.insert(name);
-        }
         out.extend_from_slice(&header[i..next]);
         i = next;
         arity += 1;
@@ -539,7 +447,7 @@ fn lower<'a>(
                 return Err(error(module, at, "Expected an effect name."));
             }
             let effect = syntax::parse_effect(module, &line[..split], &mut i)?;
-            if canonical && row.last().is_some_and(|prev| prev > &effect) {
+            if row.last().is_some_and(|prev| prev > &effect) {
                 return Err(canonical::error(
                     module,
                     at,
@@ -566,9 +474,9 @@ fn lower<'a>(
         ));
     }
     out.extend([(equal, RightParen, equal), (equal, LeftBrace, after)]);
-    let guarded = scope.and_then(|scope| patterns::guards(name, header, body, scope));
+    let guarded = patterns::guards(name, header, body, scope);
     let body = guarded.as_deref().unwrap_or(body);
-    equation_body(module, &normalize_booleans(body, bound), out, edition)?;
+    equation_body(module, body, out)?;
     out.push((end, RightBrace, end));
     Ok(Equation {
         name,
@@ -580,12 +488,11 @@ fn lower<'a>(
     })
 }
 
-/// The tokens of Edition 5, which has holes.
+/// The tokens of a source, which can have holes.
 fn scan(module: &str, source: &str) -> Result<Vec<Spanned>, Diagnostic> {
     read(module, make_open_equation_tokenizer(source)).map_err(|error| sign(error, source))
 }
 
-/// A sign of another language, with what Edition 5 writes instead.
 /// The opening quote of the first String that its row does not close. The lexer goes on to
 /// the next quote and blames a later row.
 fn unclosed(source: &str) -> Option<usize> {
@@ -610,6 +517,7 @@ fn unclosed(source: &str) -> Option<usize> {
     None
 }
 
+/// A sign of another language, with what Aiv writes instead.
 fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
     if let Some(at) = unclosed(source).filter(|at| *at <= error.offset as usize) {
         error.offset = at as u32;
@@ -953,36 +861,28 @@ fn said(mut error: Diagnostic, source: &str) -> Diagnostic {
     error
 }
 
-/// `names` holds the public names that Edition 5 writes without a module.
+/// `names` holds the public names that a source writes without a module.
 pub fn parse(
     module: &str,
     source: &str,
     policy: &Policy,
     inputs: Option<&crate::inputs::ModuleInputs>,
-    edition: u8,
     names: &names::Index,
 ) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
-    let canonical = edition >= 4;
-    let mut tokens = match edition {
-        5 => scan(module, source)?,
-        _ => read(module, make_equation_tokenizer(source))?,
-    };
-    let mut data = ordinary(&tokens);
-    let mut typed = Vec::new();
-    if edition == 5 {
-        reserved::free(source, &mut tokens);
-        names::no_imports(module, &tokens)?;
-        let lowered = types::lower(module, source, &tokens)?;
-        (typed, data) = (lowered.tokens, lowered.data);
-        // Types and headers drop it. In a body it can join a module or a type.
-        let joined = |pair: &[Spanned]| matches!(pair, [(_, Token::Colon, end), (at, Token::Colon, _)] if end == at);
-        if let Some(at) = tokens.windows(2).position(joined) {
-            return Err(error(module, tokens[at].0, PATHS));
-        }
+    let mut tokens = scan(module, source)?;
+    reserved::free(source, &mut tokens);
+    names::no_imports(module, &tokens)?;
+    let types::Lowered {
+        tokens: typed,
+        data,
+        ..
+    } = types::lower(module, source, &tokens)?;
+    // Types and headers drop it. In a body it can join a module or a type.
+    let joined = |pair: &[Spanned]| matches!(pair, [(_, Token::Colon, end), (at, Token::Colon, _)] if end == at);
+    if let Some(at) = tokens.windows(2).position(joined) {
+        return Err(error(module, tokens[at].0, PATHS));
     }
-    if canonical {
-        canonical::surface(module, source, &tokens, data, edition == 5)?;
-    }
+    canonical::surface(module, source, &tokens, data)?;
     if data {
         if inputs.is_some() {
             return Err(Diagnostic::project(
@@ -1012,36 +912,14 @@ pub fn parse(
             "Comments are forbidden in equation modules.",
         ));
     }
-    let mut aliases = BTreeMap::new();
-    let mut sites = words::Sites::new();
-    let mut kinds = Vec::new();
-    let tokens = if edition == 5 {
-        let lowered = names::lower(module, source, &typed, names, policy, false)?;
-        aliases = lowered.aliases;
-        let (found, tokens) = types::split(source, &lowered.tokens);
-        kinds = found;
-        let (tokens, found) = words::lower(module, source, tokens, policy)?;
-        sites = found;
-        tokens
-    } else {
-        tokens
-    };
-    let tokens = match edition {
-        5 => blocks::lower(source, tokens),
-        _ => tokens,
-    };
+    let names::Lowered { tokens, aliases } =
+        names::lower(module, source, &typed, names, policy, false)?;
+    let (kinds, tokens) = types::split(source, &tokens);
+    let (tokens, sites) = words::lower(module, source, tokens, policy)?;
+    let tokens = blocks::lower(source, tokens);
     let tokens = crate::case_layout::lower(module, source, tokens)?;
-    let tokens = if edition == 5 {
-        words::place(pipes::lower(module, source, tokens)?, &sites)
-    } else if canonical {
-        chain::lower(module, source, tokens)?
-    } else {
-        tokens
-    };
-    let Lowered {
-        tokens,
-        error_sigil,
-    } = lower_expressions(module, source, tokens, &policy.imports, edition == 5)?;
+    let tokens = words::place(pipes::lower(module, source, tokens)?, &sites);
+    let tokens = lower_expressions(module, source, tokens, &policy.imports)?;
     let mut paths = imports(module, &tokens, policy)?;
     for kind in &kinds {
         for (path, span) in imports(module, kind, policy)? {
@@ -1079,32 +957,10 @@ pub fn parse(
         out.extend_from_slice(kind);
     }
     let lines = declarations(source, &tokens);
-    // A named function can also appear without parentheses in a pipeline.
-    let functions: BTreeSet<_> = lines
-        .iter()
-        .filter_map(|line| boolean(&line[0].1))
-        .collect();
-    let scope = (edition == 5).then(|| patterns::Scope::new(&lines, &policy.imports));
+    let scope = patterns::Scope::new(&lines, &policy.imports);
     for line in lines {
-        if let (start, Token::UpName { name }, name_end) = &line[0] {
-            crate::variants::lower(module, line, &mut out, error_sigil)?;
-            expected.push(Expected::Variant {
-                name,
-                span: src_span::SrcSpan::new(*start, *name_end),
-                end: line.last().unwrap().2,
-            });
-        } else {
-            expected.push(Expected::Function(lower(
-                module,
-                line,
-                policy,
-                functions.clone(),
-                &mut out,
-                &mut effects,
-                edition,
-                scope.as_ref(),
-            )?));
-        }
+        let equation = lower(module, line, policy, &mut out, &mut effects, &scope)?;
+        expected.push(Expected::Function(equation));
     }
     let mut ast =
         backend::finish_parse(module, source, parse_aiv_tokens(out)).map_err(|mut d| {
@@ -1148,7 +1004,6 @@ pub fn parse(
                         && t.end_position == end
                         && matches!(t.publicity, Publicity::Private)
                         && !t.opaque
-                        && (edition == 5 || t.parameters.is_empty())
                         && !t.constructors.is_empty()
                         && t.external_erlang.is_none()
                         && t.external_javascript.is_none()
@@ -1200,17 +1055,13 @@ pub fn parse(
             "Unexpected extra declaration.",
         ));
     }
-    if edition == 5 {
-        for item in &mut ast.definitions {
-            if let Definition::CustomType(t) = &mut item.definition {
-                (t.publicity, t.opaque) = (Publicity::Public, true);
-            }
+    for item in &mut ast.definitions {
+        if let Definition::CustomType(t) = &mut item.definition {
+            (t.publicity, t.opaque) = (Publicity::Public, true);
         }
     }
     if let Some(inputs) = inputs {
-        if canonical {
-            canonical::contract_parameters(module, &ast, inputs)?;
-        }
+        canonical::contract_parameters(module, &ast, inputs)?;
         crate::inputs::bind(module, &mut ast, inputs)?;
     }
     Ok(Some((ast, effects)))

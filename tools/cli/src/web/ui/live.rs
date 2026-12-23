@@ -25,7 +25,7 @@ fn checked(source: &str) -> Result<TypedModule, Diagnostic> {
         ..Policy::default()
     };
     let names = equations::names::Index::default();
-    let (parsed, contracts) = equations::parse(MODULE, source, &policy, None, 5, &names)?
+    let (parsed, contracts) = equations::parse(MODULE, source, &policy, None, &names)?
         .ok_or_else(|| invalid("Expected Aiv UI policy equations."))?;
     let (mut modules, _) = backend::infer(
         &[MODULE.into()],
@@ -39,12 +39,11 @@ fn checked(source: &str) -> Result<TypedModule, Diagnostic> {
         &BTreeMap::from([(MODULE.into(), policy)]),
         &contracts,
         &BTreeSet::new(),
-        true,
     )?;
     let module = modules
         .remove(MODULE)
         .ok_or_else(|| invalid("Missing Aiv UI policy."))?;
-    equations::canonical::typed(MODULE, source, &module, false)?;
+    equations::canonical::typed(MODULE, source, &module)?;
     if module.definitions_len() != OPERATIONS.len()
         || module.definitions.functions.len() != OPERATIONS.len()
         || rows.values().any(|row| !row.is_empty())
@@ -211,8 +210,7 @@ expected_state connected dirty review restored writable =
   dirty -> "pending"
   _ -> "online"
 "#;
-        let config = r#"edition = 4
-entry = "main"
+        let config = r#"entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/console"]

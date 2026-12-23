@@ -1,6 +1,5 @@
 #!/bin/bash
-# Vendor checked Aiv sources into an existing Edition 4 project. The core types
-# also fit Edition 5. The components are written in Edition 4.
+# Vendor checked Aiv sources into an existing project.
 set -euo pipefail
 export LC_ALL=C
 unset CDPATH

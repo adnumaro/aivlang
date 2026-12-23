@@ -75,7 +75,7 @@ fn literal(e: &Expr) -> Option<i64> {
 }
 
 fn ungroup(mut e: &Expr) -> &Expr {
-    // Edition 3 groups each let initializer. Strip only transparent groups.
+    // The parser groups each let initializer. Strip only transparent groups.
     while let Expr::Block { statements, .. } = e
         && let [Statement::Expression(inner)] = statements.as_slice()
     {

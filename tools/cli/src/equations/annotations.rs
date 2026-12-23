@@ -1,4 +1,4 @@
-//! Edition 5 writes the type of a parameter only where it says something. An
+//! Aiv writes the type of a parameter only where it says something. An
 //! annotation stays if the signature of its equation needs it.
 use super::words::respelled;
 use crate::{Diagnostic, suggestions::Edit};

@@ -50,8 +50,8 @@ pub(crate) fn service_command(inputs: &[&str]) -> std::process::Command {
     cmd
 }
 
-/// Edition 5 prints and traces with functions that give their value back. Its
-/// modules replace the primitives that the sigils of Edition 4 name.
+/// Aiv prints and traces with functions that give their value back. A checked Gleam
+/// source sees the plain modules instead.
 pub const WORDS: &[(&str, &str)] = &[
     (
         "aiv/console",

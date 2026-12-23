@@ -1,4 +1,4 @@
-//! Edition 5 reserves only the words that its equations use. The other words of the
+//! Aiv reserves only the words that its equations use. The other words of the
 //! core are names like any other, and a refusal says which word is taken.
 use super::{Diagnostic, Spanned, Token, declarations, words::respelled};
 use aiv_core::parse::lexer::string_to_keyword;
@@ -103,7 +103,7 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
             let Some(name) = keyword(source, token) else {
                 continue;
             };
-            // Gleam writes todo where Edition 5 writes a hole.
+            // Gleam writes todo where Aiv writes a hole.
             if token.1 == Todo && i > equal && !matches!(line[i - 1].1, Let | Dot) {
                 first.get_or_insert_with(|| (token.0, "A missing expression is a hole.".into()));
                 changes.push((token.0 as usize..token.2 as usize, "?".into()));

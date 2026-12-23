@@ -1,4 +1,4 @@
-//! Edition 5 prints with print(text), traces with trace(value) and fails with
+//! Aiv prints with print(text), traces with trace(value) and fails with
 //! Error(reason). The first two are functions in scope like any other. This pass
 //! names the module behind each word, so a local name still shadows it, and refuses
 //! every sigil with the line that replaces it.
@@ -206,7 +206,7 @@ pub(super) fn lower(
             i = end;
         }
         let at = tokens[first].0 as usize;
-        let why = "Edition 5 has no sigils.";
+        let why = "Aiv has no sigils.";
         return Err(respelled("P005", module, source, at, why, changes));
     }
     let lines = declarations(source, &tokens);

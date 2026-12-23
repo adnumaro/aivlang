@@ -1,4 +1,4 @@
-//! Edition 5 chains occupy a complete expression row. A template can feed one.
+//! Chains occupy a complete expression row. A template can feed one.
 //! Reuse the checked string expansion, retaining all source spans.
 use super::{
     Diagnostic, Spanned, Token, canonical, canonical::error, chain, grouped, names::arguments,
@@ -106,7 +106,7 @@ pub(super) fn lower(
         }
         out.extend_from_slice(header);
         let single = templated || binding && lone;
-        chain::expand(module, source, &body, split, &mut out, Some(single))?;
+        chain::expand(module, source, &body, split, &mut out, single)?;
         out.extend_from_slice(&line[end..]);
     }
     Ok(out)

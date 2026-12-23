@@ -194,7 +194,6 @@ pub struct Manifest {
     pub web: Option<Web>,
     pub encryption: Option<Encryption>,
     pub postgres: Option<Postgres>,
-    pub edition: Option<u8>,
     pub entry: String,
     pub modules: BTreeMap<String, Policy>,
     #[serde(default)]
@@ -221,11 +220,6 @@ pub fn valid_name(name: &str) -> bool {
     })
 }
 
-/// A manifest without the key is written in the one syntax.
-fn current() -> Option<u8> {
-    Some(5)
-}
-
 // Preserve the distinction between absent and empty tables until the two
 // mutually exclusive wiring forms have been checked.
 #[derive(Deserialize)]
@@ -239,8 +233,6 @@ struct Source {
     web: Option<WebSource>,
     encryption: Option<Encryption>,
     postgres: Option<Postgres>,
-    #[serde(default = "current")]
-    edition: Option<u8>,
     entry: Option<String>,
     modules: Option<BTreeMap<String, Policy>>,
     #[serde(default)]
@@ -266,7 +258,7 @@ struct AccessSource {
 }
 
 impl AccessSource {
-    fn expand(self, edition: Option<u8>) -> Result<Access, Diagnostic> {
+    fn expand(self) -> Result<Access, Diagnostic> {
         fn invalid(message: impl Into<crate::show::Message>) -> Diagnostic {
             Diagnostic::project("P427", message)
         }
@@ -277,9 +269,9 @@ impl AccessSource {
         ];
         let grouped =
             groups.iter().any(|(_, fields)| fields.is_some()) || self.sql_plaintext.is_some();
-        if grouped && (!matches!(edition, Some(4 | 5)) || self.read.is_some()) {
+        if grouped && self.read.is_some() {
             return Err(invalid(
-                "Use edition 4 or 5 for role lists. Do not mix them or sql_plaintext with access.read.",
+                "Do not mix role lists or sql_plaintext with access.read.",
             ));
         }
         let mut access = Access {
@@ -413,8 +405,7 @@ fn select_collections(
 impl Source {
     fn expand_web(&mut self, web: WebSource) -> Result<Web, Diagnostic> {
         if web.ui.is_some()
-            && (!matches!(self.edition, Some(4 | 5))
-                || self.postgres.is_none()
+            && (self.postgres.is_none()
                 || self
                     .access
                     .as_ref()
@@ -430,12 +421,11 @@ impl Source {
         {
             return Err(Diagnostic::project(
                 "H001",
-                "Use [web.ui] with one guarded edition 4 or 5 PostgreSQL resource. Omit publication, collections, owned records and shards. Declare web.ui.row to list its records.",
+                "Use [web.ui] with one guarded PostgreSQL resource. Omit publication, collections, owned records and shards. Declare web.ui.row to list its records.",
             ));
         }
         if let Some(records) = &web.records
-            && (!matches!(self.edition, Some(4 | 5))
-                || records.len() != 1
+            && (records.len() != 1
                 || web.collection
                 || web.owned.is_some()
                 || web.collections.is_some()
@@ -449,7 +439,7 @@ impl Source {
         {
             return Err(Diagnostic::project(
                 "H001",
-                "Declare one [web.records.name] family with edition 4 or 5, explicit modules and a web base. Keep collections, queries and shards separate.",
+                "Declare one [web.records.name] family with explicit modules and a web base. Keep collections, queries and shards separate.",
             ));
         }
         if let Some(quota) = web.owned
@@ -552,10 +542,10 @@ impl Source {
             None => (vec![], BTreeMap::new()),
             Some(Queries::Named(names)) => (names, BTreeMap::new()),
             Some(Queries::Selected(routes)) => {
-                if !matches!(self.edition, Some(4 | 5)) || routes.is_empty() {
+                if routes.is_empty() {
                     return Err(Diagnostic::project(
                         "H005",
-                        "Use edition 4 or 5 and select fields for each generated query. Omit queries for no routes.",
+                        "Select fields for each generated query. Omit queries for no routes.",
                     ));
                 }
                 (routes.keys().cloned().collect(), routes)
@@ -656,11 +646,10 @@ impl Source {
             external: self.external,
             outbound: self.outbound,
             dispatch: self.dispatch,
-            access: self.access.map(|a| a.expand(self.edition)).transpose()?,
+            access: self.access.map(|a| a.expand()).transpose()?,
             web,
             encryption: self.encryption,
             postgres: self.postgres,
-            edition: self.edition,
             entry,
             modules,
             transitions: self.transitions,
@@ -675,6 +664,12 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
         .map_err(|error| {
             // Diagnose policy mistakes without quoting any user values.
             let table = config.parse::<toml::Table>().ok();
+            if table.as_ref().is_some_and(|t| t.contains_key("edition")) {
+                return Diagnostic::project(
+                    "A000",
+                    "Aiv has one syntax. Remove the edition line from aiv.toml.",
+                );
+            }
             if let Some(access) = table.as_ref().and_then(|t| t.get("access")) {
                 if access.get("write").is_some() {
                     return Diagnostic::project(
@@ -686,7 +681,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                 if parsed.is_err() {
                     return Diagnostic::project(
                         "A000",
-                        "Invalid [access]. Check publish and minimum. Use a read map or edition 4 or 5 arrays of field names under member, editor, owner and optional sql_plaintext.",
+                        "Invalid [access]. Check publish and minimum. Use a read map or arrays of field names under member, editor, owner and optional sql_plaintext.",
                     );
                 }
             }
@@ -802,30 +797,11 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             "Use strict, warn or skip for external.policy.",
         ));
     }
-    if !m.outbound.is_empty() && !matches!(m.edition, Some(4 | 5)) {
-        return Err(Diagnostic::project(
-            "N101",
-            "Outbound destinations require edition 4 or 5.",
-        ));
-    }
     super::outbound::validate(&m.outbound)?;
-    let equations = matches!(m.edition, Some(3..=5));
-    if m.web.is_some() && (!equations || m.access.is_none()) {
+    if m.web.is_some() && m.access.is_none() {
         return Err(Diagnostic::project(
             "H001",
-            "Web routes require edition 3, 4 or 5 and a guarded [access] contract.",
-        ));
-    }
-    if !m.inputs.is_empty() && !equations {
-        return Err(Diagnostic::project(
-            "D002",
-            "Input contracts require edition 3, 4 or 5.",
-        ));
-    }
-    if !m.intent.is_empty() && !equations {
-        return Err(Diagnostic::project(
-            "D001",
-            "Operation properties require edition 3, 4 or 5.",
+            "Web routes require a guarded [access] contract.",
         ));
     }
     for (operation, schema) in &m.transitions {
@@ -833,14 +809,13 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             Diagnostic::project(
                 "R010",
                 format!(
-                    "Transition {operation} requires edition 2 or 5 and a dedicated module with one matching export, no grants and no imports."
+                    "Transition {operation} requires a dedicated module with one matching export, no grants and no imports."
                 ),
             )
         };
         let (module, name) = operation.split_once('.').ok_or_else(invalid)?;
         let policy = m.modules.get(module).ok_or_else(invalid)?;
-        if !matches!(m.edition, Some(2 | 5))
-            || !valid_name(module)
+        if !valid_name(module)
             // erlc flattens the module name and needs room for its .bea# temporary.
             || module.len() > 250
             || module.split('/').any(super::lexer::reserved)

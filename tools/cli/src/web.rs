@@ -185,7 +185,7 @@ pub(crate) fn check(
 ) -> Result<Service, Diagnostic> {
     let Some(gate) = &app.gate else {
         return Err(invalid(
-            "Web routes require edition 3, 4 or 5, a typed transaction and [access].",
+            "Web routes require a typed transaction and [access].",
         ));
     };
     let base = &config.base;

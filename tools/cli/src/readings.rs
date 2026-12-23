@@ -66,9 +66,6 @@ fn invalid(code: &str, message: impl Into<Message>) -> Diagnostic {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
-    /// The stored trial of 21 December 2026 has no edition. It is written in edition 4.
-    #[serde(default = "stored")]
-    edition: u8,
     decision: String,
     sentences: Vec<String>,
     inputs: Vec<String>,
@@ -78,10 +75,6 @@ struct Request {
     header: String,
     #[serde(skip)]
     shape: Vec<Input>,
-}
-
-fn stored() -> u8 {
-    4
 }
 
 struct Input {
@@ -112,7 +105,6 @@ impl Request {
             || request.sentences.is_empty()
             || !request.sentences.iter().all(|s| line(s))
             || request.inputs.is_empty()
-            || !matches!(request.edition, 4 | 5)
         {
             return Err(invalid(
                 "RD01",
@@ -122,7 +114,7 @@ impl Request {
         request.header = "main".into();
         for input in &request.inputs {
             let (name, ty) = input
-                .split_once(request.between())
+                .split_once(' ')
                 .filter(|(name, ty)| {
                     infra::identifier(name)
                         && !matches!(*name, "main" | "domain")
@@ -130,33 +122,14 @@ impl Request {
                         && ty.bytes().all(|c| c.is_ascii_alphanumeric())
                 })
                 .ok_or_else(|| {
-                    let form = ["name", request.between(), "Type"].concat();
-                    invalid("RD01", format!("Expected a {form} input · {input:?}"))
+                    invalid("RD01", format!("Expected a name Type input · {input:?}"))
                 })?;
-            request.header += &request.typed(name, ty);
+            request.header += &format!(" {name} {ty}");
         }
         request.header += " =";
         let app = request.compile(&format!("{} False\n", request.header), sources)?;
         request.shape = shape(&app)?;
         Ok(request)
-    }
-
-    /// What stands between a name and its type.
-    fn between(&self) -> &'static str {
-        if self.edition == 5 { " " } else { ":" }
-    }
-
-    /// What names a type or a value of the request's own module.
-    fn domain_prefix(&self) -> &'static str {
-        if self.edition == 5 { "" } else { "domain." }
-    }
-
-    fn typed(&self, name: &str, ty: &str) -> String {
-        let module = match ty {
-            "Bool" | "Int" | "String" => "",
-            _ => self.domain_prefix(),
-        };
-        format!(" {name}{}{module}{ty}", self.between())
     }
 
     // The policy of a module that holds one candidate rule or its parts.
@@ -179,8 +152,7 @@ impl Request {
     /// The normal check of one rule beside the request's own types.
     fn compile(&self, code: &str, sources: &mut Sources) -> Result<project::Checked, Diagnostic> {
         let mut manifest = format!(
-            "edition = {}\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\n\n{}",
-            self.edition,
+            "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\n\n{}",
             self.policy("reply", &["main".into()])
         );
         *sources = BTreeMap::from([
@@ -922,10 +894,7 @@ impl<'a> Situations<'a> {
                         (format!("\"{}\"", escaped.collect::<String>()), json!(text))
                     })
                     .collect(),
-                Kind::Enum(names) => names
-                    .iter()
-                    .map(|n| (format!("{}{n}", request.domain_prefix()), json!(n)))
-                    .collect(),
+                Kind::Enum(names) => names.iter().map(|n| (n.clone(), json!(n))).collect(),
             };
             for i in members {
                 // No rule can tell the values of an unread field apart.
@@ -1010,17 +979,14 @@ impl<'a> Situations<'a> {
                     .map(String::as_str)
                     .collect();
                 match &input.constructor {
-                    Some(name) if self.request.edition == 5 && fields.len() > 1 => {
+                    Some(name) if fields.len() > 1 => {
                         let names = input.fields.iter().map(|(name, _)| name);
                         let fields = names
                             .zip(fields)
                             .map(|(name, value)| format!("{name}: {value}"));
                         format!("{name}({})", fields.collect::<Vec<_>>().join(", "))
                     }
-                    Some(name) => {
-                        let module = self.request.domain_prefix();
-                        format!("{module}{name}({})", fields.join(", "))
-                    }
+                    Some(name) => format!("{name}({})", fields.concat()),
                     None => fields.concat(),
                 }
             })
@@ -1416,17 +1382,13 @@ fn observe<'a>(
         imports += ", \"domain\"";
     }
     let mut manifest = format!(
-        "edition = {}\nentry = \"probe\"\n\n[modules.probe]\nexports = [\"main\"]\nimports = [{imports}]\ngrants = [\"Print\"]\n\n{rules}",
-        request.edition
+        "entry = \"probe\"\n\n[modules.probe]\nexports = [\"main\"]\nimports = [{imports}]\ngrants = [\"Print\"]\n\n{rules}"
     );
     request.domain(&mut manifest, &mut sources);
     let mut header = String::from("ask");
     for (name, input) in names.iter().zip(&request.inputs) {
-        let ty = input
-            .split_once(request.between())
-            .expect("validated input")
-            .1;
-        header += &request.typed(name, ty);
+        let ty = input.split_once(' ').expect("validated input").1;
+        header += &format!(" {name} {ty}");
     }
     let mut probe = format!(
         "bit ok = case ok\n  True -> \"1\"\n  False -> \"0\"\n\n{header} = {}\n",
@@ -1439,13 +1401,9 @@ fn observe<'a>(
             .map(|row| format!("ask({})", situations.call(row)))
             .collect();
         probe += &format!("\nsome_{i} = {}\n", chunk.join(" <> "));
-        calls.push(format!(
-            "some_{i}{}",
-            if request.edition == 5 { "" } else { "()" }
-        ));
+        calls.push(format!("some_{i}"));
     }
-    let print = if request.edition == 5 { "print" } else { "~p" };
-    probe += &format!("\nmain!Print = {print}({})\n", calls.join(" <> "));
+    probe += &format!("\nmain!Print = print({})\n", calls.join(" <> "));
     sources.insert("probe".into(), probe);
 
     let app = project::check_given(&manifest, &mut sources)?;

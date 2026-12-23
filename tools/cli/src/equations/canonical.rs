@@ -1,4 +1,4 @@
-//! Each canonical edition has one grammar per project. Check spellings before lowering,
+//! Aiv has one spelling for each form. Check spellings before lowering,
 //! and resolve overloaded names (notably Result.Error) after inference.
 use super::names;
 use crate::{Diagnostic, Policy, backend, inputs};
@@ -21,12 +21,7 @@ pub(super) fn error(module: &str, at: u32, message: &'static str) -> Diagnostic 
 
 const UNFINISHED: &str = "Below its bindings a row needs one more row with the value.";
 
-fn layout(
-    module: &str,
-    source: &str,
-    tokens: &[Spanned],
-    edition5: bool,
-) -> Result<(), Diagnostic> {
+fn layout(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
     let mut limit = 0;
     let mut after_case = false;
     let mut after_equal = false;
@@ -120,7 +115,7 @@ fn layout(
         }
         after_equal = width == 0 && line.last().unwrap().1 == Token::Equal;
         after_case = line.iter().any(|t| t.1 == Token::Case);
-        after_arrow = edition5 && line.len() > 1 && line[line.len() - 1].1 == Token::RArrow;
+        after_arrow = line.len() > 1 && line[line.len() - 1].1 == Token::RArrow;
         arrow_at = line[line.len() - 1].0;
         body_complete = !after_equal && !after_case && !arrows && !binding && !inside;
         limit = width
@@ -148,7 +143,6 @@ pub(crate) fn surface(
     source: &str,
     tokens: &[Spanned],
     data: bool,
-    edition5: bool,
 ) -> Result<(), Diagnostic> {
     use Token::*;
     let code: Vec<_> = tokens.iter().filter(|t| t.1 != NewLine).collect();
@@ -182,7 +176,7 @@ pub(crate) fn surface(
         }
         return match code.as_slice() {
             [] | [(_, Pub, _), (_, Type, _), ..] | [(_, Import, _), ..] => Ok(()),
-            [(_, UpName { .. }, _), ..] if edition5 => Ok(()),
+            [(_, UpName { .. }, _), ..] => Ok(()),
             [(at, _, _), ..] => Err(error(
                 module,
                 *at,
@@ -190,11 +184,10 @@ pub(crate) fn surface(
             )),
         };
     }
-    // Edition 5 reads types in their own pass, on one line or more.
-    let equations = edition5.then(|| super::types::split(source, tokens).1);
-    let tokens = equations.as_deref().unwrap_or(tokens);
+    // Types have their own pass, on one line or more.
+    let (_, tokens) = super::types::split(source, tokens);
     let code: Vec<_> = tokens.iter().filter(|t| t.1 != NewLine).collect();
-    layout(module, source, tokens, edition5)?;
+    layout(module, source, &tokens)?;
     for (i, &(at, ref token, _)) in code.iter().copied().enumerate() {
         let prev = i.checked_sub(1).map(|p| &code[p].1);
         let rest = &code[i + 1..];
@@ -209,19 +202,11 @@ pub(crate) fn surface(
             {
                 "Use a bare identifier for this object key."
             }
-            Name { name }
-                if !edition5
-                    && name == "console"
-                    && !matches!(prev, Some(Dot | At))
-                    && matches!(rest, [(_,Dot,_),(_,Name{name:member},_),(_,LeftParen,_),..] if member=="println") =>
-            {
-                "Print with ~p\"text\" or ~p(expression)."
-            }
             LeftBrace if prev != Some(&Hash) => {
                 "Use indented case arms or leading let bindings. Braces in equations are for #{...} only."
             }
-            Name { .. }
-                if super::boolean(token).is_some()
+            Name { name }
+                if matches!(name.as_str(), "true" | "false")
                     && !matches!(prev, Some(At | Dot))
                     && !matches!(rest, [(_, Colon, _), ..]) =>
             {
@@ -233,12 +218,6 @@ pub(crate) fn surface(
             {
                 "Omit f on a plain string."
             }
-            // Edition 5 refuses each one with the line that replaces it.
-            Tilde if edition5 => continue,
-            Tilde => match sigil_argument(rest) {
-                Some(message) => message,
-                None => continue,
-            },
             _ => continue,
         };
         return Err(error(module, at, message));
@@ -250,84 +229,6 @@ fn field(key: &str) -> bool {
     aiv_transition::valid_name(key) && !key.contains('/') && string_to_keyword(key).is_none()
 }
 
-// A parenthesized literal and a sigil literal are interchangeable only
-// when interpolation and error-code validation preserve their meaning.
-fn sigil_argument(tokens: &[&Spanned]) -> Option<&'static str> {
-    use Token::*;
-    let [(_, Name { name }, _), (_, LeftParen, _), rest @ ..] = tokens else {
-        return None;
-    };
-    let nested = rest.iter().take_while(|t| t.1 == LeftParen).count();
-    let (value, formatted, tail) = match &rest[nested..] {
-        [(_, String { value }, _), tail @ ..] => (value, false, tail),
-        [
-            (_, Name { name: f }, _),
-            (_, String { value }, _),
-            tail @ ..,
-        ] if f == "f" => (value, true, tail),
-        _ => return None,
-    };
-    if tail
-        .iter()
-        .take(nested + 1)
-        .filter(|t| t.1 == RightParen)
-        .count()
-        != nested + 1
-    {
-        return None;
-    }
-    match name.as_str() {
-        "p" if formatted || !value.contains('$') => {
-            Some("Use ~p\"text\" for a literal or ~p\"$name\" for interpolation.")
-        }
-        "e" if aiv_transition::valid_name(value) && !value.contains('/') => {
-            Some("Use ~e\"code\" for a literal error code.")
-        }
-        _ => None,
-    }
-}
-
-/// The declarations as written, before any name is resolved.
-pub(super) fn types(module: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
-    let (lowered, _) = crate::syntax::lower(module, source)?;
-    backend::parse_aiv(module, &lowered)
-}
-
-pub(crate) fn data_module(module: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
-    let ast = self::types(module, source)?;
-    let mut types = false;
-    for item in &ast.definitions {
-        let allowed = match &item.definition {
-            Definition::CustomType(t) => {
-                types = true;
-                t.publicity.is_public() && !t.opaque && !t.constructors.is_empty()
-            }
-            Definition::Import(import) => {
-                import.as_name.is_none()
-                    && import.unqualified_types.is_empty()
-                    && import.unqualified_values.is_empty()
-            }
-            _ => false,
-        };
-        if !allowed || item.target.is_some() {
-            return Err(error(
-                module,
-                item.definition.location().start,
-                "Data modules accept public type declarations and plain imports only. Move logic to equations.",
-            ));
-        }
-    }
-    if !types {
-        return Err(error(
-            module,
-            0,
-            "Declare a public domain type or write equations without explicit imports.",
-        ));
-    }
-    Ok(ast)
-}
-
-/// The public types of an Edition 5 module that holds no equation.
 /// A module of the Kit. The types of Aiv UI are Aiv, and the others are core source.
 pub(crate) fn library(path: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
     match path {
@@ -336,6 +237,7 @@ pub(crate) fn library(path: &str, source: &str) -> Result<UntypedModule, Diagnos
     }
 }
 
+/// The public types of a module that holds no equation.
 pub(crate) fn declared_types(
     module: &str,
     source: &str,
@@ -383,10 +285,7 @@ pub(crate) fn contract_parameters(
     Ok(())
 }
 
-struct Forms<'a> {
-    source: &'a str,
-    /// Name the fields of two or more, call a declaration without ().
-    edition5: bool,
+struct Forms {
     issue: Option<(u32, &'static str)>,
 }
 
@@ -399,21 +298,6 @@ pub(super) fn ungroup(mut e: &TypedExpr) -> &TypedExpr {
     }
     e
 }
-fn named_call(expr: &TypedExpr) -> Option<&[aiv_core::type_::TypedCallArg]> {
-    let TypedExpr::Call { fun, arguments, .. } = ungroup(expr) else {
-        return None;
-    };
-    if arguments.is_empty()
-        || fun.location().is_empty()
-        || crate::effects::function_name(fun).is_none()
-    {
-        return None;
-    }
-    Some(arguments)
-}
-
-// Use the very same argument grammar as the chain parser. Never suggest
-// a spelling for a call whose extra arguments cannot be moved into a stage.
 pub(super) fn stage_argument(source: &str, arg: &aiv_core::type_::TypedCallArg) -> bool {
     let span = arg.location;
     let Some(text) = source.get(span.start as usize..span.end as usize) else {
@@ -426,34 +310,16 @@ pub(super) fn stage_argument(source: &str, arg: &aiv_core::type_::TypedCallArg) 
 
 // Only a complete, linear RHS has a chain spelling. Constructors, branches
 // and calls with independently computed side inputs retain their own syntax.
-fn is_linear(source: &str, expr: &TypedExpr) -> bool {
-    let mut top = ungroup(expr);
-    if let TypedExpr::Call { fun, arguments, .. } = top
-        && fun.location().is_empty()
-        && crate::effects::function_name(fun).as_deref() == Some("aiv/console.println")
-        && let [value] = arguments.as_slice()
-    {
-        top = &value.value;
-    }
-    matches!(named_call(top),Some([value,extras @ ..]) if named_call(&value.value).is_some() && extras.iter().all(|arg|stage_argument(source,arg)))
-}
-
-impl<'ast> Visit<'ast> for Forms<'_> {
+impl<'ast> Visit<'ast> for Forms {
     fn visit_typed_pattern(&mut self, pattern: &'ast TypedPattern) {
         if let TypedPattern::Constructor { arguments, .. } = pattern
-            && !(self.edition5 && arguments.len() > 1)
+            && arguments.len() == 1
             && let Some(arg) = arguments
                 .iter()
                 .find(|arg| arg.label.is_some() && arg.implicit.is_none())
         {
-            self.issue.get_or_insert((
-                arg.location.start,
-                if self.edition5 {
-                    "Match the only field without its name."
-                } else {
-                    "Match arguments positionally in declaration order."
-                },
-            ));
+            self.issue
+                .get_or_insert((arg.location.start, "Match the only field without its name."));
         }
         visit::visit_typed_pattern(self, pattern);
     }
@@ -470,25 +336,12 @@ impl<'ast> Visit<'ast> for Forms<'_> {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
         match expr {
             TypedExpr::PositionalAccess { record, .. } => return self.visit_typed_expr(record),
-            TypedExpr::Var {
-                location,
-                name,
-                constructor,
-                ..
-            } if !self.edition5
-                && name == "Error"
-                && constructor.variant.is_record()
-                && self.source.as_bytes().get(location.start as usize) != Some(&b'~') =>
-            {
-                self.issue.get_or_insert((location.start,"Construct a failure with ~e\"code\" or ~e(payload). Match with Error(payload)."));
-            }
             TypedExpr::Call { fun, arguments, .. } => {
                 let at = fun.location();
                 if at.start != at.end {
                     match crate::effects::function_name(fun).as_deref() {
                         Some("aiv/console.println") => {
-                            self.issue
-                                .get_or_insert((at.start, "Use ~p\"text\" or ~p(expression)."));
+                            self.issue.get_or_insert((at.start, "Write print(text)."));
                         }
                         Some("aiv/json.get") if matches!(arguments.as_slice(), [row,key] if matches!(ungroup(&row.value),TypedExpr::Var{constructor,..} if constructor.variant.is_local_variable()) && matches!(ungroup(&key.value),TypedExpr::String{value,..} if field(value))) =>
                         {
@@ -497,14 +350,13 @@ impl<'ast> Visit<'ast> for Forms<'_> {
                         Some("aiv/observe.tap") => {
                             self.issue.get_or_insert((
                                 at.start,
-                                "Use ~t(expression). The compiler supplies the site.",
+                                "Write trace(value). The compiler supplies the site.",
                             ));
                         }
                         _ => {}
                     }
                 }
-                let named =
-                    self.edition5 && arguments.len() > 1 && crate::effects::is_constructor(fun);
+                let named = arguments.len() > 1 && crate::effects::is_constructor(fun);
                 if !named
                     && let Some(arg) = arguments
                         .iter()
@@ -513,7 +365,7 @@ impl<'ast> Visit<'ast> for Forms<'_> {
                     let constructor = crate::effects::is_constructor(fun);
                     self.issue.get_or_insert((
                         arg.location.start,
-                        if self.edition5 && constructor {
+                        if constructor {
                             "Write the only field without its name."
                         } else {
                             "Pass arguments positionally in declaration order."
@@ -527,37 +379,15 @@ impl<'ast> Visit<'ast> for Forms<'_> {
     }
 }
 
-pub(crate) fn typed(
-    module: &str,
-    source: &str,
-    ast: &TypedModule,
-    edition5: bool,
-) -> Result<(), Diagnostic> {
-    let mut forms = Forms {
-        source,
-        edition5,
-        issue: None,
-    };
+pub(crate) fn typed(module: &str, source: &str, ast: &TypedModule) -> Result<(), Diagnostic> {
+    let mut forms = Forms { issue: None };
     for fun in &ast.definitions.functions {
         forms.visit_typed_function(fun);
         if let Some((at, message)) = forms.issue {
             return Err(error(module, at, message));
         }
-        if let [Statement::Expression(expr)] = fun.body.as_slice()
-            && !edition5
-            && is_linear(source, expr)
-        {
-            return Err(error(
-                module,
-                expr.location().start,
-                "Write a chain of two or more functions as inputs |> first second, with optional final ~p.",
-            ));
-        }
     }
-    if edition5 {
-        super::patterns::check(module, source, ast)?;
-        super::endless::check(module, source, ast)?;
-        super::pipes::check_typed(module, source, ast)?;
-    }
-    Ok(())
+    super::patterns::check(module, source, ast)?;
+    super::endless::check(module, source, ast)?;
+    super::pipes::check_typed(module, source, ast)
 }

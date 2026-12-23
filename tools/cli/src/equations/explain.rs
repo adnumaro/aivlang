@@ -1,4 +1,4 @@
-//! The checker of the core says what is wrong in its own words. Edition 5 says what to
+//! The checker of the core says what is wrong in its own words. Aiv says what to
 //! write, and prints the line when only one is possible.
 use super::{Spanned, Token, declarations, names::Index, pipes, scan, words::respelled};
 use crate::{Diagnostic, Policy, repair::Evidence};

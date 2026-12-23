@@ -1,7 +1,7 @@
-//! Edition 5 names. A type or constructor is written without its module when
+//! Names. A type or constructor is written without its module when
 //! exactly one authorised module declares it. A value with two or more fields is
 //! built and matched by field name. Both rules insert zero-width tokens only, so
-//! every later pass sees the tree of the explicit Edition 4 program.
+//! every later pass sees the tree of a program with every module written out.
 use super::{Diagnostic, Policy, Spanned, Token, canonical, declarations, reserved, scan, types};
 use crate::{
     inputs, once,
@@ -174,7 +174,7 @@ impl Index {
                 .2
                 .extend(records(&lines).map(|record| (name.clone(), record)));
             if lowered.data {
-                canonical::surface(name, source, &tokens, true, true)?;
+                canonical::surface(name, source, &tokens, true)?;
                 index.0.insert(name.clone(), own);
             } else {
                 let equations = lines.iter().filter_map(|line| match &line[0].1 {
@@ -340,7 +340,7 @@ impl Index {
     }
 }
 
-/// A name in a command argument that Edition 5 source would write bare.
+/// A name in a command argument that a source would write bare.
 pub(crate) fn redundant(bare: &Bare, module: &str, text: &str) -> Option<String> {
     let bare = bare.get(module)?;
     let tokens: Vec<_> = make_equation_tokenizer(text).flatten().collect();
@@ -372,7 +372,7 @@ pub(crate) fn print(names: &mut printer::Names, bare: &BTreeMap<String, String>)
 }
 
 /// Rewrite text that the core printed, such as a missing pattern or a declared type,
-/// to the spelling that Edition 5 accepts.
+/// to the spelling that the parser accepts.
 pub(crate) fn respell(text: &str, bare: &BTreeMap<String, String>) -> String {
     use Token::{Colon, Comma, Dot, Name, RightParen, UpName};
     let Ok(tokens) = make_equation_tokenizer(text).collect::<Result<Vec<_>, _>>() else {

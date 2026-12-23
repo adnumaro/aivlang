@@ -81,8 +81,7 @@ fn manifest(minimum: u8, role: &str, doc: &advice::Document) -> String {
         status.push_str(" Exp");
     }
     format!(
-        r#"edition = 5
-entry = "review"
+        r#"entry = "review"
 
 [modules.review]
 exports = ["main"]

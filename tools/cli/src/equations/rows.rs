@@ -1,5 +1,5 @@
 //! Read the body of a refused equation the way its author meant it, and write it in the
-//! rows of Edition 5. This runs after a refusal only. The caller parses the result again
+//! rows of Aiv. This runs after a refusal only. The caller parses the result again
 //! and drops it if anything is still wrong.
 use super::{Spanned, Token, declarations, scan};
 use aiv_core::parse::lexer::string_to_keyword;
@@ -760,7 +760,7 @@ pub(super) fn fallback(source: &str, at: usize) -> Option<(Range<usize>, Text)> 
     Some((tokens[start].0 as usize..close as usize, text))
 }
 
-/// The equation that holds this offset, in the rows of Edition 5.
+/// The equation that holds this offset, in the rows of Aiv.
 pub(super) fn rewrite(source: &str, at: usize) -> Option<(Range<usize>, Text)> {
     use Token::*;
     let tokens = scan("", source).ok()?;

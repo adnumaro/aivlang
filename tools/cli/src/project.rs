@@ -4,7 +4,6 @@ use crate::equations::{
 };
 use crate::{
     Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, gleam, once, resources, runtime,
-    syntax,
 };
 use crate::{holes::Hole, repair::Evidence, suggestions::Edit};
 use aiv_core::{
@@ -52,14 +51,13 @@ pub struct Checked {
     /// What the recorded provider replies showed.
     pub replies: crate::samples::Replies,
     pub external: Vec<serde_json::Value>,
-    /// Application edition. Zero denotes the checked Gleam profile.
-    pub edition: u8,
+    /// An Aiv program. The other kind is stock Gleam under an Aiv policy.
     pub canonical: bool,
-    /// The annotations that the equations of Edition 5 do without.
+    /// The annotations that the equations do without.
     pub(crate) needless: Vec<Needless>,
-    /// Where an Edition 5 equation still lacks an expression.
+    /// Where an equation still lacks an expression.
     pub holes: Vec<Hole>,
-    /// Edition 5 writes these names without their module. Empty before it.
+    /// The names that a source writes without their module.
     pub bare: Bare,
     pub entry: String,
     pub mode: Entry,
@@ -102,7 +100,6 @@ impl Checked {
 
 pub enum Profile<'a> {
     Aiv(
-        u8,
         crate::inputs::Contracts,
         bool,
         Option<&'a aiv_transition::Web>,
@@ -265,19 +262,9 @@ pub fn config(root: &Path) -> Result<String, Diagnostic> {
         .map_err(|e| Diagnostic::project("A000", format!("{} · {e}", file.display())))
 }
 
-/// The declared edition, even when another part of the manifest is invalid.
-pub(crate) fn edition(config: &str) -> Option<u8> {
-    let table: toml::Table = config.parse().ok()?;
-    match table.get("edition") {
-        Some(edition) => edition.as_integer()?.try_into().ok(),
-        None => Some(5),
-    }
-}
-
 /// A transition has a complete contract even before its first implementation.
-pub fn contract(config: &str, operation: &str) -> Result<(u8, Option<Schema>), Diagnostic> {
-    let mut m = manifest(config)?;
-    Ok((m.edition.unwrap_or(5), m.transitions.remove(operation)))
+pub fn contract(config: &str, operation: &str) -> Result<Option<Schema>, Diagnostic> {
+    Ok(manifest(config)?.transitions.remove(operation))
 }
 
 /// The declared destinations of a manifest that parses, whatever src/ holds.
@@ -314,8 +301,7 @@ pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagno
 
 // Check the declared boundary before resolving any external dependency.
 fn validate_client(spec: &Manifest) -> Result<(), Diagnostic> {
-    if !matches!(spec.edition, Some(4 | 5))
-        || spec.access.is_some()
+    if spec.access.is_some()
         || spec.web.is_some()
         || spec.postgres.is_some()
         || spec.encryption.is_some()
@@ -324,7 +310,7 @@ fn validate_client(spec: &Manifest) -> Result<(), Diagnostic> {
     {
         return Err(Diagnostic::project(
             "J001",
-            "JavaScript requires a standalone edition 4 or 5 client. Keep services, transitions and external adapters in a separate project.",
+            "JavaScript requires a standalone client. Keep services, transitions and external adapters in a separate project.",
         ));
     }
     for (name, policy) in &spec.modules {
@@ -371,11 +357,8 @@ fn check_target(
     sources: &mut BTreeMap<String, String>,
     target: Target,
 ) -> Result<Checked, Diagnostic> {
-    let written = (edition(config) == Some(5)).then(|| sources.clone());
-    check_rules(config, sources, target).map_err(|error| match written {
-        Some(written) => settle(config, written, target, error),
-        None => error,
-    })
+    let written = sources.clone();
+    check_rules(config, sources, target).map_err(|error| settle(config, written, target, error))
 }
 
 /// Refuse the annotations that the project does without under every rule. This is the last
@@ -385,12 +368,12 @@ fn check_rules(
     sources: &mut BTreeMap<String, String>,
     target: Target,
 ) -> Result<Checked, Diagnostic> {
-    let written = (edition(config) == Some(5)).then(|| sources.clone());
+    let written = sources.clone();
     let mut app = check_once(config, sources, target)?;
     let needless = std::mem::take(&mut app.needless);
-    let Some(written) = written.filter(|_| app.holes.is_empty()) else {
+    if !app.holes.is_empty() {
         return Ok(app);
-    };
+    }
     let checks = |cuts: &[Needless]| {
         let mut next = written.clone();
         // The last one first, so that the others keep their place.
@@ -738,7 +721,7 @@ fn with_faults(
     first
 }
 
-/// A header can write the type of its result, which Edition 5 infers. If the two differ,
+/// A header can write the type of its result, which Aiv infers. If the two differ,
 /// the author expects something else than what the finished rows do.
 fn broken_promise(written: &BTreeMap<String, String>, app: &Checked) -> Vec<Message> {
     let mut out = Vec::new();
@@ -861,7 +844,6 @@ fn check_once(
         dispatch,
         access,
         web,
-        edition,
         entry,
         mut modules,
         transitions,
@@ -901,7 +883,6 @@ fn check_once(
         Ok(())
     };
     let profile = Profile::Aiv(
-        edition.unwrap_or(5),
         crate::inputs::parse(inputs, &modules)?,
         guarded,
         web.as_ref(),
@@ -997,11 +978,6 @@ fn infer_modules(
             "The protected reply entry requires the Aiv host.",
         ));
     }
-    let edition = match &profile {
-        Profile::Aiv(n, ..) => *n,
-        Profile::Gleam(_) => 0,
-    };
-    let canonical = matches!(edition, 4 | 5);
     let needs_machine = declares_machine(&policies);
     if !cfg!(feature = "native") && needs_machine {
         return Err(Diagnostic::project(
@@ -1018,40 +994,27 @@ fn infer_modules(
             "Machine programs cannot import BEAM adapters.",
         ));
     }
-    if !canonical && has_adapters {
+    if is_gleam && has_adapters {
         return Err(Diagnostic::project(
             "X105",
-            "External adapters require Aiv edition 4 or 5.",
+            "External adapters require an Aiv program.",
         ));
     }
-    let equations = matches!(edition, 3..=5);
-    let guarded = matches!(profile, Profile::Aiv(3..=5, _, true, ..));
+    let guarded = matches!(profile, Profile::Aiv(_, true, ..));
     let mut web = None;
     let mut inputs = crate::inputs::Contracts::new();
     let none = crate::outbound::Destinations::new();
     let mut destinations = &none;
     let mut dispatch = None;
-    let parse_application = match profile {
-        Profile::Gleam(sidecar) => {
-            contracts = sidecar;
-            gleam::parse
-        }
-        Profile::Aiv(1, ..) => backend::parse,
-        Profile::Aiv(2..=5, contracts, _, config, approved, queued) => {
+    match profile {
+        Profile::Gleam(sidecar) => contracts = sidecar,
+        Profile::Aiv(contracts, _, config, approved, queued) => {
             inputs = contracts;
             web = config;
             destinations = approved;
             dispatch = queued;
-            backend::parse_aiv
         }
-        Profile::Aiv(n, ..) => {
-            return Err(Diagnostic::project(
-                "A000",
-                format!("Unsupported edition {n}. Use 4 for new projects."),
-            )
-            .declared(&["edition"], json!({"edition":4})));
-        }
-    };
+    }
     if let Some(name) = policies.keys().find(|name| name.starts_with("aiv/")) {
         return Err(Diagnostic::project(
             "A005",
@@ -1061,7 +1024,7 @@ fn infer_modules(
     let clients = crate::outbound::install(&mut policies, destinations)?;
     let mut stores = resources::expand(&mut policies)?;
     let mut names = Index::default();
-    if edition == 5 {
+    if !is_gleam {
         names = Index::build(sources, &policies, destinations)?;
         if let (Some(config), Some(source)) = (web, sources.get(&entry)) {
             names.views(&entry, source, &config.projections, inputs.get(&entry))?;
@@ -1078,35 +1041,24 @@ fn infer_modules(
             )
             .unapproved(&["modules", name])
         })?;
-        let read = |source: &str| {
-            crate::equations::parse(name, source, policy, inputs.get(name), edition, &names)
-        };
+        let read =
+            |source: &str| crate::equations::parse(name, source, policy, inputs.get(name), &names);
         let ast = if is_gleam {
-            parse_application(name, src)?
+            gleam::parse(name, src)?
         } else if policy.generated {
             let pure = policy
                 .exports
                 .iter()
                 .map(|op| (format!("{name}.{op}"), BTreeSet::new()));
             contracts.extend(pure);
-            parse_application(name, src)?
-        } else if equations
-            && let Some((ast, rows)) = read(src).map_err(|error| match edition {
-                5 => crate::equations::laid_out(error, src, |next| read(next).err()),
-                _ => error,
-            })?
+            backend::parse_aiv(name, src)?
+        } else if let Some((ast, rows)) = read(src)
+            .map_err(|error| crate::equations::laid_out(error, src, |next| read(next).err()))?
         {
             contracts.extend(rows);
             ast
-        } else if canonical {
-            match edition {
-                5 => crate::equations::canonical::declared_types(name, src, &names, policy)?,
-                _ => crate::equations::canonical::data_module(name, src)?,
-            }
         } else {
-            let (lowered, rows) = syntax::lower(name, src)?;
-            contracts.extend(rows);
-            parse_application(name, &lowered)?
+            crate::equations::canonical::declared_types(name, src, &names, policy)?
         };
         for (dep, span) in ast.dependencies(target) {
             if !policy.imports.contains(dep.as_str()) {
@@ -1159,11 +1111,14 @@ fn infer_modules(
         }
         let words = runtime::WORDS.iter().find(|(word, _)| word == name);
         let src = match words {
-            Some((_, words)) if edition == 5 => words,
+            Some((_, words)) if !is_gleam => words,
             _ => src,
         };
         sources.insert(name.to_string(), src.to_string());
-        parsed.insert(name.to_string(), crate::equations::canonical::library(name, src)?);
+        parsed.insert(
+            name.to_string(),
+            crate::equations::canonical::library(name, src)?,
+        );
     }
     for resource in &stores {
         let name = format!("{}{resource}", resources::PREFIX);
@@ -1207,7 +1162,7 @@ fn infer_modules(
                     "A005",
                     match dep.strip_prefix("aiv/") {
                         // Nobody outside the Kit can add one of its modules.
-                        Some(_) if edition == 5 => {
+                        Some(_) if !is_gleam => {
                             let library = runtime::BUILTINS.iter().map(|(name, _)| *name);
                             let library: Vec<_> =
                                 library.filter(|n| !n.contains("internal")).collect();
@@ -1256,7 +1211,7 @@ fn infer_modules(
     }
     let order = order(&parsed, target)?;
     let bare = names.bare(&parsed, &policies);
-    let mixed = if canonical
+    let mixed = if !is_gleam
         && !private
         && contracts
             .get(&format!("{entry}.main"))
@@ -1286,12 +1241,12 @@ fn infer_modules(
         parsed,
         sources,
         target,
-        (edition == 5).then_some(&bare),
+        (!is_gleam).then_some(&bare),
     )
     .map_err(explain_vote)
     .map_err(
         |error| match (policies.get(&error.module), sources.get(&error.module)) {
-            (Some(policy), Some(source)) if edition == 5 => {
+            (Some(policy), Some(source)) if !is_gleam => {
                 crate::equations::explain::explain(error, source, &names, policy)
             }
             _ => error,
@@ -1301,18 +1256,18 @@ fn infer_modules(
         .into_iter()
         .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
-    if canonical {
+    if !is_gleam {
         for (name, ast) in modules
             .iter()
             .filter(|(name, _)| !policies[*name].generated)
         {
-            crate::equations::canonical::typed(name, &sources[name], ast, edition == 5)?;
+            crate::equations::canonical::typed(name, &sources[name], ast)?;
         }
     }
     let (effects, reachable) =
-        effects::analyze(&modules, &policies, &contracts, &stores, canonical)?;
-    if edition == 5 {
-        effects::edition5(&modules, sources, &effects)?;
+        effects::analyze(&modules, &policies, &contracts, &stores)?;
+    if !is_gleam {
+        effects::uses(&modules, sources, &effects)?;
         *holes = crate::holes::find(&modules);
     }
     if !clients.is_empty() {
@@ -1385,12 +1340,12 @@ fn infer_modules(
     };
     // Reject even unused declarations before prepare can select any service components.
     if !compiler_runtime
-        && (!canonical || mode != Entry::Console || guarded || web.is_some())
+        && (is_gleam || mode != Entry::Console || guarded || web.is_some())
         && needs_machine
     {
         return Err(Diagnostic::project(
             "N001",
-            "Machine imports and grants require a standalone Edition 4 or 5 console.",
+            "Machine imports and grants require a standalone console program.",
         ));
     }
     if builtins.contains_key(crate::protocol::MODULE) {
@@ -1402,8 +1357,7 @@ fn infer_modules(
         bundle: Default::default(),
         replies: Default::default(),
         external: Vec::new(),
-        edition,
-        canonical,
+        canonical: !is_gleam,
         bare,
         entry,
         mode,

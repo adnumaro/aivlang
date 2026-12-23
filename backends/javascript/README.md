@@ -2,7 +2,7 @@
 
 `aiv-javascript` emits one checked module at a time. The only direct dependencies are [aiv-core](../../compiler/core/Cargo.toml) and Camino. The library takes a typed module and its original source. It returns JavaScript text or the byte offset of an integer that would lose precision. It reads no project files and runs no subprocesses.
 
-The [Kit](../../tools/cli/src/javascript.rs) checks the Edition 4 client manifest, types, imports and effects before emission. It reports unsafe integers as J002 and replaces a managed `build/js` directory only after all modules succeed. Service code, grants, infrastructure plans and external adapters are rejected. Keep the whole client safe to distribute, including private helpers.
+The [Kit](../../tools/cli/src/javascript.rs) checks the client manifest, types, imports and effects before emission. It reports unsafe integers as J002 and replaces a managed `build/js` directory only after all modules succeed. Service code, grants, infrastructure plans and external adapters are rejected. Keep the whole client safe to distribute, including private helpers.
 
 The [emitter](src/lib.rs) uses the Gleam-derived generator. It links static imports of the root prelude at the depth of each module. Write `PRELUDE` to `aiv-runtime.mjs` (the `RUNTIME` constant) and include `LICENCE` with the generated modules. The prelude and [upstream license](../../compiler/LICENCE) retain their original bytes. See the [origin and modifications](../../compiler/README.md#origin-and-modifications).
 

@@ -166,7 +166,7 @@ pub(crate) fn project(
         .definitions
         .extend(generated);
     // The host reads these annotations. Like the types of [inputs], they take the place
-    // of their parameter, so Edition 5 never calls them needless.
+    // of their parameter, so P010 never calls them needless.
     for item in &mut parsed.get_mut(entry).unwrap().definitions {
         if let Definition::Function(fun) = &mut item.definition
             && let Some((_, name)) = &fun.name

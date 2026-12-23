@@ -54,41 +54,7 @@ const ANSWERED: &[u8] = b"answered\n";
 /// ARM64 program frees nothing. So 900,000 numbers of seven digits fit in its
 /// arena and 300,000 of nineteen do not. That ends as an unfinished case. Negative numbers keep their sign in
 /// every step, so the smallest 64-bit Int never has to become positive.
-const WRITER: &str = r#"line s:String!Print = ~p(s)
-
-bool v:Bool!Print =
-  v -> line(".true")
-  _ -> line(".false")
-
-int v:Int!Print = line("." <> number(v))
-
-string s:String!Print =
-  let _ = line(number(text.bytes(s)))
-  line(s)
-
-number v:Int =
-  v < 0 -> "-" <> digits(0 - v / 10, digit(0 - v % 10))
-  _ -> digits(v / 10, digit(v % 10))
-
-digits n:Int suffix:String =
-  n == 0 -> suffix
-  _ -> digits(n / 10, digit(n % 10) <> suffix)
-
-digit n:Int = case n
-  0 -> "0"
-  1 -> "1"
-  2 -> "2"
-  3 -> "3"
-  4 -> "4"
-  5 -> "5"
-  6 -> "6"
-  7 -> "7"
-  8 -> "8"
-  _ -> "9"
-
-"#;
-/// The same module in Edition 5. What the Kit writes follows the project's edition.
-const WRITER5: &str = r#"line s!Print = print(s)
+const WRITER: &str = r#"line s!Print = print(s)
 
 bool v!Print =
   v -> line(".true")
@@ -290,12 +256,7 @@ impl<'a> Harness<'a> {
         let name = self.home(&self.writes.clone(), None);
         let module = self.modules.get_mut(&name).unwrap();
         if module.code.is_empty() {
-            let writer = if self.app.edition == 5 {
-                WRITER5
-            } else {
-                WRITER
-            };
-            module.code = format!("{writer}\n");
+            module.code = format!("{WRITER}\n");
             module.uses = ["aiv/console".into(), "aiv/text".into()].into();
             module.exports = ["line", "bool", "int", "string"].map(String::from).into();
         }
@@ -316,8 +277,8 @@ impl<'a> Harness<'a> {
 
     /// A call from one generated module to a function of another or its own.
     fn call(&mut self, from: &str, to: &str, function: &str, given: &str) -> String {
-        // Edition 5 names a value without ().
-        let given = match self.app.edition == 5 && given.is_empty() {
+        // A value is named without ().
+        let given = match given.is_empty() {
             true => String::new(),
             false => format!("({given})"),
         };
@@ -329,12 +290,8 @@ impl<'a> Harness<'a> {
         format!("{to}.{function}{given}")
     }
 
-    /// A parameter with its type. Edition 5 writes the type only where the body reads a
-    /// field, and it refuses any other.
+    /// A parameter with its type where the body reads a field. P010 refuses any other.
     fn parameter(&self, name: &str, ty: &Ty) -> Result<String> {
-        if self.app.edition != 5 {
-            return Ok(format!("{name}:{}", spelled(ty, false)?));
-        }
         let custom = matches!(ty, Ty::Named(_, module, ..) if module != PRELUDE_MODULE_NAME);
         Ok(match custom && self.fields(ty)?.is_some() {
             true => format!("{name} {}", self.named(ty)?),
@@ -344,7 +301,7 @@ impl<'a> Harness<'a> {
 
     /// A type or constructor of the one project module that a generated module names.
     fn qualified(&self, module: &str, name: &str) -> String {
-        match self.app.edition == 5 && !names::prelude(name) {
+        match !names::prelude(name) {
             true => name.to_string(),
             false => format!("{}.{name}", alias(module)),
         }
@@ -357,12 +314,9 @@ impl<'a> Harness<'a> {
         }
     }
 
-    /// The expression as a value of its own. Edition 5 writes calls inside calls as a
+    /// The expression as a value of its own. Calls inside calls are written as a
     /// chain, so the generated text never holds any.
     fn value(&mut self, home: &str, expression: String) -> String {
-        if self.app.edition != 5 {
-            return expression;
-        }
         let function = self.function();
         self.define(home, &function, &format!(" = {expression}"));
         function
@@ -435,8 +389,8 @@ impl<'a> Harness<'a> {
         self.call(from, &base, "line", &format!("\".{structure}\""))
     }
 
-    /// A function that takes these steps in order. Edition 4 allows eight
-    /// leading bindings, so a long one goes on in the next function.
+    /// A function that takes these steps in order. A long one goes on in the
+    /// next function.
     fn steps(&mut self, home: &str, name: &str, parameters: &str, given: &str, steps: &[String]) {
         // One step alone belongs on the line of its equals sign.
         if let [only] = steps {
@@ -495,10 +449,7 @@ impl<'a> Harness<'a> {
             args.first().ok_or_else(|| unprintable(ty))?,
         );
         // Only a function that writes a record reads its fields.
-        let one = match self.app.edition {
-            5 => x.clone(),
-            _ => self.parameter(&x, item)?,
-        };
+        let one = x.clone();
         match name.as_str() {
             "Result" => {
                 let steps = [
@@ -560,7 +511,7 @@ impl<'a> Harness<'a> {
                     let Some(part) = self.literal(field, part, &home)? else {
                         return Ok(None);
                     };
-                    parts.push(match self.app.edition == 5 && fields.len() > 1 {
+                    parts.push(match fields.len() > 1 {
                         true => format!("{label}: {part}"),
                         false => part,
                     });
@@ -613,13 +564,8 @@ impl<'a> Harness<'a> {
                     before = Some(function);
                 }
                 let before = before.unwrap();
-                match self.app.edition {
-                    5 => {
-                        let whole = self.value(&home, format!("{before}([])"));
-                        Some(self.call(from, &home, &whole, ""))
-                    }
-                    _ => Some(self.call(from, &home, &before, "[]")),
-                }
+                let whole = self.value(&home, format!("{before}([])"));
+                Some(self.call(from, &home, &whole, ""))
             }
             ("Bool" | "Int" | "String" | "List", _, _) => None,
             _ => return Err(unprintable(ty)),

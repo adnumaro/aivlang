@@ -1,6 +1,4 @@
 //! Describe resolved calls without guessing product intent from source text.
-use aiv_transition::show::{self, Name, Shown};
-use aiv_transition::shown;
 use crate::{Diagnostic, effects::function_name, project::Checked};
 use aiv_core::{
     ast::{
@@ -9,6 +7,8 @@ use aiv_core::{
     },
     type_::{TypedCallArg, printer::Printer},
 };
+use aiv_transition::show::{self, Name, Shown};
+use aiv_transition::shown;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -63,7 +63,7 @@ pub(crate) fn written_calls(fun: &TypedFunction) -> BTreeMap<String, String> {
                 module_alias,
                 label,
                 ..
-            } => match crate::effects::public_name(&key, false) {
+            } => match crate::effects::public_name(&key) {
                 // The words print and trace need no module.
                 word if !word.contains('.') => word.to_owned(),
                 _ => format!("{module_alias}.{label}"),
@@ -104,10 +104,10 @@ pub(crate) fn find<'a>(app: &'a Checked, key: &str) -> Result<&'a TypedFunction,
     ))
 }
 
-fn source_calls(app: &Checked, fun: &TypedFunction) -> BTreeSet<String> {
+fn source_calls(fun: &TypedFunction) -> BTreeSet<String> {
     calls(fun)
         .into_iter()
-        .map(|key| crate::effects::public_name(&key, app.canonical).to_string())
+        .map(|key| crate::effects::public_name(&key).to_string())
         .collect()
 }
 
@@ -139,11 +139,11 @@ pub fn validate(app: &Checked) -> Result<(), Diagnostic> {
             }
         }
         if let Some(required) = &intent.via
-            && !source_calls(app, fun).contains(required)
+            && !source_calls(fun).contains(required)
         {
             let word = match required.as_str() {
-                "~p" if app.edition >= 5 => " Edition 5 has no sigils. Write via = \"print\".",
-                "~t" if app.edition >= 5 => " Edition 5 has no sigils. Write via = \"trace\".",
+                "~p" => " Write via = \"print\".",
+                "~t" => " Write via = \"trace\".",
                 _ => "",
             };
             return Err(error(format!(
@@ -164,8 +164,8 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
         .map(|arg| {
             let name = arg.get_variable_name().map_or("_", |n| n.as_str());
             let ty = printer.print_type(&arg.type_);
-            // Edition 5 writes a type after its name in every place.
-            format!("{name}{}{ty}", if app.edition == 5 { ' ' } else { ':' })
+            // Aiv writes a type after its name in every place, and Gleam after a colon.
+            format!("{name}{}{ty}", if app.canonical { ' ' } else { ':' })
         })
         .collect();
     let result = printer.print_type(&fun.return_type).to_string();
@@ -181,7 +181,7 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
         show::say(Name(&line).into());
         return Ok(());
     }
-    let direct = source_calls(app, fun);
+    let direct = source_calls(fun);
     let mut callers = BTreeSet::new();
     for (path, ast) in &app.modules {
         for f in &ast.definitions.functions {
@@ -195,17 +195,21 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
     let declared = app.intent.get(key);
     if machine {
         show::json(&json!({
-                "ok":true, "operation":key, "declared":declared,
-                "inferred":{"params":params,"returns":result,"public":fun.publicity.is_public(),
-                            "effects":effects,"calls":direct,"called_by":callers}
-            }));
+            "ok":true, "operation":key, "declared":declared,
+            "inferred":{"params":params,"returns":result,"public":fun.publicity.is_public(),
+                        "effects":effects,"calls":direct,"called_by":callers}
+        }));
     } else {
         let visibility = if fun.publicity.is_public() {
             "public"
         } else {
             "private"
         };
-        show::say(shown![visibility, " ", Name(&format!("{key}({}) -> {result}", params.join(",")))]);
+        show::say(shown![
+            visibility,
+            " ",
+            Name(&format!("{key}({}) -> {result}", params.join(",")))
+        ]);
         if effects.is_empty() {
             show::say("Pure".into());
         } else {

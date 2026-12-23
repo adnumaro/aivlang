@@ -25,7 +25,7 @@ fn require_profile(source: &str) -> Result<(), Diagnostic> {
     let policy = &manifest.modules["main"];
     // The only approved import declares no types.
     let names = equations::names::Index::default();
-    let Some((module, rows)) = equations::parse("main", source, policy, None, 5, &names)? else {
+    let Some((module, rows)) = equations::parse("main", source, policy, None, &names)? else {
         return Err(Diagnostic::at(
             if source.trim().is_empty() {
                 "P003"

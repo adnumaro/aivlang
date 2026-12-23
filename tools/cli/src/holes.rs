@@ -1,4 +1,4 @@
-//! A hole is a `?` in an Edition 5 equation. It type-checks as whatever its place
+//! A hole is a `?` in an equation. It type-checks as whatever its place
 //! needs. A project with a hole is unfinished, so only the commands that help to fill
 //! one accept it.
 use crate::{Diagnostic, EXT, position, project::Checked};

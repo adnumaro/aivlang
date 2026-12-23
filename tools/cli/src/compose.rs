@@ -97,7 +97,7 @@ pub fn ticket(
     let (config, loaded, beside, base) = read(root, is_gleam)?;
     *sources = loaded;
     let original = operation::open(&config, is_gleam, sources, &beside)?;
-    let card = teach::checked_card(&original, operation, &config, is_gleam, false, sources)?;
+    let card = teach::checked_card(&original, operation, is_gleam, false, sources)?;
     show::json(&json!({"operation":operation,"base":base,"version":VERSION,"markdown":card}));
     Ok(())
 }

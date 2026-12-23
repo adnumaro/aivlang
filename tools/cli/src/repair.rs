@@ -4,11 +4,10 @@
 //! A repair spells a name or groups an expression in one source file. The manifest
 //! belongs to the operator, so a missing approval is named and never written.
 //! Comparisons, connectives, negations and literals stay with the author.
-use aiv_transition::show;
 use crate::{
-    Diagnostic, MANIFEST, compose, samples,
+    Diagnostic, MANIFEST, compose,
     operation::Sources,
-    project, runtime,
+    project, runtime, samples,
     suggestions::{self, Edit},
     teach,
 };
@@ -19,6 +18,7 @@ use aiv_core::{
         printer::{Names, Printer},
     },
 };
+use aiv_transition::show;
 use serde_json::{Value, json};
 use src_span::SrcSpan;
 use std::{
@@ -113,7 +113,7 @@ impl Diagnostic {
     }
 }
 
-/// `bare` lists the names that Edition 5 writes without their module.
+/// `bare` lists the names that a source writes without their module.
 pub fn evidence(
     error: &Error,
     names: &Names,
@@ -319,8 +319,7 @@ impl Project {
     /// No edit of a source changes what the recorded replies show, so that
     /// refusal is listed beside any other and not held against a repair.
     fn failures(&self) -> Vec<Diagnostic> {
-        let checked =
-            project::check_config(&self.config, &mut self.sources.clone(), &self.beside);
+        let checked = project::check_config(&self.config, &mut self.sources.clone(), &self.beside);
         let Err(mut first) = checked else {
             return Vec::new();
         };
@@ -604,9 +603,8 @@ fn approval(project: &Project, before: &[Diagnostic], paths: &[Vec<String>]) -> 
     )
 }
 
-fn rule(project: &Project, d: &Diagnostic) -> Value {
+fn rule(d: &Diagnostic) -> Value {
     let card = teach::repair(&d.code).unwrap_or_default();
-    let card = teach::spelled(&card, project::edition(&project.config));
     let mut contract = json!({"rule":card.split_once('\n').map_or("", |(_, rule)| rule.trim())});
     // A rule covers its whole code. A syntax message names the form expected at this location.
     if d.code.starts_with("P0") {
@@ -641,7 +639,7 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
             && let Some(trial) = attempt(project, before, own, edits)
         {
             return (
-                rule(project, d),
+                rule(d),
                 match trial.exposed.first() {
                     Some(next) => exposes("Grouping with braces", next),
                     None => Action::Repair {
@@ -651,7 +649,7 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
                 },
             );
         }
-        return (rule(project, d), decide());
+        return (rule(d), decide());
     }
 
     match known(d) {
@@ -664,7 +662,7 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
             contract: Some(contract),
             ..
         }) => (contract.clone(), operator()),
-        None if d.code == "A000" => (rule(project, d), operator()),
+        None if d.code == "A000" => (rule(d), operator()),
         Some(Evidence::Unknown(unknown)) => spell(project, before, own, unknown),
         Some(Evidence::Edits { contract, options }) => {
             (contract.clone(), respell(project, before, own, options))
@@ -684,17 +682,17 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
             let mut paths = project.imports(&d.module, |_| true);
             paths.retain(resolves);
             match paths.as_slice() {
-                [] => (rule(project, d), decide()),
+                [] => (rule(d), decide()),
                 paths => approval(project, before, paths),
             }
         }
         None if d.code == "N104" => (
-            rule(project, d),
+            rule(d),
             Action::Decide(
                 "No edit of a source changes this. Correct the declaration, or ask the operator who recorded the reply.".into(),
             ),
         ),
-        None => (rule(project, d), decide()),
+        None => (rule(d), decide()),
     }
 }
 
@@ -794,9 +792,8 @@ fn homes(
     });
     let modules = project.modules();
     let imports = &modules.get(&d.module)?.imports;
-    // Edition 5 writes a type or constructor bare, so only the approval is missing.
-    let bare = name.starts_with(|c: char| c.is_ascii_uppercase())
-        && project::edition(&project.config) == Some(5);
+    // A type or constructor stands without its module, so only the approval is missing.
+    let bare = name.starts_with(|c: char| c.is_ascii_uppercase());
     let kit = runtime::BUILTINS.iter().copied();
     let kit = kit.chain([("aiv/dict", project::DICT), ("aiv/flow", project::FLOW)]);
     let kit = kit.filter(|(_, source)| source.contains(&format!("fn {name}(")));
@@ -899,7 +896,7 @@ fn spell(
             _ => None,
         });
     let Some(start) = start else {
-        return (rule(project, d), decide());
+        return (rule(d), decide());
     };
     if matches!(unknown.kind, Kind::Value | Kind::Type)
         && let Some(found) = homes(project, before, own, name, start)
@@ -1128,7 +1125,7 @@ mod tests {
     fn a_rewrite_that_breaks_the_project_is_not_offered() {
         let source = "main = 1\nname o Order = o.id\n";
         let project = Project {
-            config: "edition = 5\nentry = 'main'\n[modules.main]\nexports = ['main']\n".into(),
+            config: "entry = 'main'\n[modules.main]\nexports = ['main']\n".into(),
             sources: [(
                 "main".into(),
                 format!("{source}Order(id String, total Int)\n"),
@@ -1201,7 +1198,7 @@ mod tests {
         fs::create_dir(root.join("src")).unwrap();
         fs::write(
             root.join(MANIFEST),
-            "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
+            "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
         )
         .unwrap();
         fs::write(

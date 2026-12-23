@@ -1,9 +1,9 @@
-//! Edition 5 declares a type by its name. `Order(id String, total Int)` is a record
+//! Aiv declares a type by its name. `Order(id String, total Int)` is a record
 //! and `Stage = Paid | Held(String)` lists alternatives. A name followed by its type
 //! means "has this type", here and in the header of an equation. This pass reads
 //! every older spelling too. It refuses each one with the line that replaces it, and
 //! turns the accepted form into the tokens of the core.
-use super::{Diagnostic, Spanned, Token, declarations, ordinary, words::respelled};
+use super::{Diagnostic, Spanned, Token, declarations, words::respelled};
 use aiv_transition::show::Message;
 use std::collections::BTreeSet;
 
@@ -616,6 +616,26 @@ pub(super) struct Lowered {
     pub data: bool,
 }
 
+/// A source that starts like another language. It holds no equation to read.
+fn ordinary(tokens: &[Spanned]) -> bool {
+    use Token::*;
+    let mut code = tokens.iter().map(|t| &t.1).filter(|t| {
+        !matches!(
+            t,
+            NewLine | CommentNormal | CommentModule | CommentDoc { .. }
+        )
+    });
+    match code.next() {
+        Some(UpName { .. }) => false,
+        Some(Name { name }) => {
+            matches!(name.as_str(), "pure" | "query" | "command")
+                && matches!(code.next(), Some(Name { .. }))
+                && matches!(code.next(), Some(LeftParen))
+        }
+        _ => true,
+    }
+}
+
 pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lowered, Diagnostic> {
     use Token::*;
     super::reserved::refuse(module, source, tokens)?;
@@ -780,7 +800,7 @@ fn emit(declared: &Declared, public: bool, (start, end): (u32, u32), out: &mut V
     out.push((end, RightBrace, end));
 }
 
-/// The result type that a header writes, which Edition 5 infers. Its author expects it.
+/// The result type that a header writes, which Aiv infers. Its author expects it.
 pub(crate) fn results(
     module: &str,
     source: &str,
