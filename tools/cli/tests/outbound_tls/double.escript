@@ -127,7 +127,7 @@ provide([<<"/v1/orders/", Key/binary>>], _, _, _, S, _) ->
 provide([<<"/v1/charges">> | _], _, Headers, _, S, _)
   when map_get(<<"gateway-version">>, Headers) =/= <<"2026-11-01">> ->
     problem(S, "400 Bad Request", <<"invalid_request_error">>, <<"version_missing">>);
-provide([<<"/v1/charges">>], Key, #{<<"content-type">> := <<"application/x-www-form-urlencoded">>}, Body, S, _) ->
+provide([<<"/v1/charges">>], Key, #{<<"content-type">> := <<"application/x-www-form-urlencoded">>}, Body, S, Secret) ->
     #{<<"amount">> := Amount, <<"currency">> := Currency, <<"metadata[order]">> := Order,
       <<"metadata[delivery]">> := Key} = maps:from_list(uri_string:dissect_query(Body)),
     count(<<"attempts ", Order/binary>>),
@@ -150,6 +150,13 @@ provide([<<"/v1/charges">>], Key, #{<<"content-type">> := <<"application/x-www-f
                 <<"lost">> -> ok;
                 <<"broke">> -> ok;
                 <<"held">> -> ssl:recv(S, 0, 30000);
+                %% It charges and says so in a way that nobody declared.
+                <<"garbled">> -> json(S, encode(Charge#{status := mystery, note => <<Order/binary, "/call">>}));
+                %% It repeats the credential in such a reply, plainly or escaped.
+                <<"leaky">> -> json(S, encode(#{note => Secret}));
+                <<"leaking">> ->
+                    <<First, Rest/binary>> = Secret,
+                    json(S, iolist_to_binary(io_lib:format("{\"note\":\"\\u~4.16.0b~s\"}", [First, Rest])));
                 <<"slow">> ->
                     json(S, encode(Charge)),
                     ets:insert(charges, {Key, Charge#{status := succeeded}});
@@ -161,7 +168,17 @@ provide([<<"/v1/charges">>, Query], _, _, _, S, _) ->
     count(<<"lookups">>),
     Found = [Charge || {_, Charge} <- ets:lookup(charges, Key)],
     [count(<<"found ", Order/binary>>) || #{metadata := #{order := Order}} <- Found],
-    json(S, encode(#{object => list, data => Found, has_more => false}));
+    %% One case answers the lookup with another charge than the call.
+    Unread = [Order || #{metadata := #{order := <<"garbled", _/binary>> = Order}} <- Found],
+    Told = [case binary:match(Id, <<"twin">>) of nomatch -> Charge; _ -> Charge#{id := <<Id/binary, "b">>} end
+            || #{id := Id} = Charge <- Found],
+    case Unread of
+        %% Each time it says something else that nobody declared.
+        [Order] ->
+            N = integer_to_binary(count(<<"looked ", Order/binary>>)),
+            json(S, encode(#{object => list, note => <<Order/binary, "/lookup-", N/binary>>}));
+        [] -> json(S, encode(#{object => list, data => Told, has_more => false}))
+    end;
 %% A lookup that does not find a charge says nothing about the charge.
 provide([<<"/v1/charges/hidden">> | _], _, _, _, S, _) ->
     count(<<"lookups">>),

@@ -262,7 +262,7 @@ pub fn host(destinations: &Destinations) -> String {
             exports.push(format!("'{name}@{call}'/{count}"));
             writeln!(
                 functions,
-                "'{name}@{call}'({arguments}) -> out_call(\"{name}.{call}\", [{arguments}], fun() -> true end)."
+                "'{name}@{call}'({arguments}) -> element(1, out_call(\"{name}.{call}\", [{arguments}], direct))."
             )
             .unwrap();
             writeln!(

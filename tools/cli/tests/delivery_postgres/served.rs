@@ -428,7 +428,7 @@ fn an_answer_settles_only_the_decision_that_asked_for_it() {
     let stored: Vec<u8> = served
         .trial
         .queue()
-        .query_one("SELECT answer FROM jobs WHERE answer IS NOT NULL", &[])
+        .query_one("SELECT answer FROM answers", &[])
         .unwrap()
         .get(0);
     assert!(!stored.windows(4).any(|part| part == b"good"));
@@ -482,8 +482,9 @@ fn an_answer_after_the_closure_returns_to_the_review() {
             next = idle;
         }
         pause.open();
-        let out = slow.wait_with_output().unwrap();
-        assert!(served.trial.quiet(out).status.success());
+        // Without its queue the host has no review of its own to report.
+        let out = served.trial.quiet(slow.wait_with_output().unwrap());
+        assert_eq!(out.stderr.starts_with(b"Q502 "), replaced, "{out:?}");
         let answer = if renew {
             Value::Null
         } else {
@@ -509,6 +510,158 @@ fn an_answer_after_the_closure_returns_to_the_review() {
         assert_eq!(served.trial.dispatch(&next)["review"], json!([]));
         assert_eq!(served.trial.seen()["attempts good-1"], 1);
     }
+}
+
+/// Seed 102 of the made-up orders. The review shows the answer that a lookup
+/// found, and a person closes it. Then the host that made the call wakes up
+/// with the same answer. It has been seen, whoever brings it, and it does not
+/// return. A different answer does: `twin` gives its lookup another charge.
+#[test]
+fn seed_102_an_answer_that_was_seen_and_closed_does_not_return() {
+    for (order, replaced) in [("good-1", false), ("good-1", true), ("twin-1", false)] {
+        let mut served = Served::new();
+        let idle = served.trial.copy("checkout", "idle", |text| {
+            text.replacen("on = \"stage=Pending\"", "on = \"stage=Failed\"", 1)
+        });
+        served.decide("p1", order);
+        let (path, pause) = served.trial.paused_host("Kind = element(1,Outcome),");
+        let mut slow = served.trial.command("dispatch", &served.app);
+        let slow = slow.env("PATH", path).spawn().unwrap();
+        pause.wait();
+        served.trial.expire();
+        assert_eq!(served.put("p1", 2, payment("Draft", order)).0, 200);
+        let report = served.pass();
+        let first = &report["review"][0];
+        let found = if order == "twin-1" {
+            "ch_twin-1b"
+        } else {
+            "ch_good-1"
+        };
+        assert_eq!(first["answer"]["reference"], found, "{report}");
+        let ticket = first["ticket"].clone();
+        served.trial.close(&served.app, &ticket);
+        let mut next = served.app.clone();
+        if replaced {
+            let former = std::mem::replace(&mut served.trial.dispatch_key, random());
+            served.trial.renews(&idle, &former, &[]);
+            next = idle;
+        }
+        pause.open();
+        let out = served.trial.quiet(slow.wait_with_output().unwrap());
+        assert_eq!(out.stderr.starts_with(b"Q502 "), replaced, "{out:?}");
+        let last = serde_json::from_slice(&out.stdout).ok();
+        for report in last.into_iter().chain([served.trial.dispatch(&next)]) {
+            let review = report["review"].as_array().unwrap();
+            if order == "good-1" {
+                assert!(review.is_empty(), "{report}");
+                assert_eq!(report["escalated"], 0, "{report}");
+            } else {
+                assert_eq!(review.len(), 1, "{report}");
+                assert_eq!(review[0]["answer"]["reference"], "ch_twin-1");
+                assert_eq!(review[0]["ticket"], ticket);
+                assert_eq!(report["escalated"], 1, "{report}");
+            }
+        }
+        assert_eq!(served.trial.seen()[format!("attempts {order}")], 1);
+    }
+}
+
+/// The provider charges, and neither its reply nor its answer to the lookup is
+/// what the manifest declares. The program makes nothing of them, so the review
+/// shows them as they came. Two such replies may mean two things, so closing
+/// the first does not cover the second.
+#[test]
+fn replies_that_nobody_can_read_are_shown_one_by_one() {
+    let mut served = Served::new();
+    let blind = served.trial.copy("checkout", "blind", without_lookup);
+    served.decide("p1", "garbled-1");
+    let sleep = |served: &Served, name: &str, line: &str| {
+        let (path, pause) = served.trial.paused_host_in(name, line);
+        let mut pass = served.trial.command("dispatch", &served.app);
+        let pass = pass.env("PATH", path).spawn().unwrap();
+        pause.wait();
+        (pass, pause)
+    };
+    let (call, first) = sleep(&served, "call", "Kind = element(1,Outcome),");
+    served.trial.expire();
+    let (lookup, second) = sleep(&served, "lookup", "delivery_stray(Pool,S,Ticket,Answer),");
+    let report = served.trial.dispatch(&blind);
+    let review = &report["review"][0];
+    assert_eq!(review["state"], "unknown", "{report}");
+    assert!(review["reply"].is_null() && review["answer"].is_null());
+    let ticket = review["ticket"].clone();
+    served.trial.close(&served.app, &ticket);
+    for (pass, pause, note) in [
+        (call, first, "garbled-1/call"),
+        (lookup, second, "garbled-1/lookup-1"),
+    ] {
+        pause.open();
+        let last = served.trial.report(pass);
+        for report in [last, served.pass()] {
+            let review = report["review"].as_array().unwrap();
+            assert_eq!(review.len(), 1, "{report}");
+            assert_eq!(review[0]["state"], "escalated");
+            assert_eq!(review[0]["ticket"], ticket);
+            let reply = &review[0]["reply"];
+            let body = reply["body"].as_str().unwrap();
+            assert_eq!(reply["status"], 200);
+            assert_eq!(reply["bytes"], body.len());
+            let body: Value = serde_json::from_str(body).unwrap();
+            assert_eq!(body["note"], note);
+        }
+        served.trial.close(&served.app, &ticket);
+        assert_eq!(served.pass()["review"], json!([]));
+    }
+    let seen = served.trial.seen();
+    assert_eq!(seen["attempts garbled-1"], 1);
+}
+
+/// A reply that nobody can read goes to the operator's report. It leaves the
+/// credential behind, also if the provider spells it with an escape.
+#[test]
+fn an_unread_reply_does_not_show_the_credential() {
+    let served = Served::with(without_lookup);
+    served.decide("p1", "leaky-1");
+    served.decide("p2", "leaking-2");
+    let report = served.pass();
+    let review = report["review"].as_array().unwrap();
+    assert_eq!(review.len(), 2, "{report}");
+    for entry in review {
+        assert_eq!(entry["state"], "unknown", "{report}");
+        assert_eq!(entry["reply"]["status"], 200, "{report}");
+        assert!(entry["reply"]["bytes"].as_u64().unwrap() > 20, "{report}");
+        assert_eq!(entry["reply"].get("body"), None, "{report}");
+    }
+}
+
+/// A pass stores an answer and dies before it can report it. The person knows
+/// the ticket from an earlier review, where nobody knew the outcome, and closes
+/// it. That covers what they have seen. The answer still comes.
+#[test]
+fn closing_does_not_cover_an_answer_that_no_review_has_shown() {
+    let served = Served::new();
+    let blind = served.trial.copy("checkout", "blind", without_lookup);
+    served.decide("p1", "lost-1");
+    let ticket = served.trial.dispatch(&blind)["review"][0]["ticket"].clone();
+    let mut value = served.get("p1")["value"].clone();
+    value["stage"] = "Draft".into();
+    assert_eq!(served.put("p1", 3, value).0, 200);
+    let (path, pause) = served.trial.paused_host("Shown = case Destination of");
+    let mut dies = served.trial.command("dispatch", &served.app);
+    let mut dies = dies.env("PATH", path).process_group(0).spawn().unwrap();
+    pause.wait();
+    Command::new("kill")
+        .args(["-9", &format!("-{}", dies.id())])
+        .status()
+        .unwrap();
+    dies.wait().unwrap();
+    served.trial.close(&served.app, &ticket);
+    let report = served.pass();
+    let answer = json!({"stage":"Confirmed","reference":"ch_lost-1"});
+    let back = json!([{"key":"p1","state":"escalated","ticket":ticket,"answer":answer}]);
+    assert_eq!(report["review"], back);
+    served.trial.close(&served.app, &ticket);
+    assert_eq!(served.pass()["review"], json!([]));
 }
 
 /// The same with a lookup that the provider refuses, because it does not see

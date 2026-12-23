@@ -11,6 +11,7 @@
 //! failure, unless `AIV_PROMISES_ALL` is set. A failure prints its story.
 use super::{served::Served, *};
 use std::{
+    collections::BTreeSet,
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{
         Mutex,
@@ -19,7 +20,7 @@ use std::{
 };
 
 /// The places where a host may stop, and what it has in hand there.
-const STOPS: [(&str, &str); 5] = [
+const STOPS: [(&str, &str); 7] = [
     (
         "before it reads the ledger",
         "execute(Args,Reader,Ns,Seal,Selection,Writer,Schema)",
@@ -36,6 +37,11 @@ const STOPS: [(&str, &str); 5] = [
     (
         "with the answer to a lookup",
         "case delivery_told(State,Ticket,lookup,Key,Role,Outcome,Source) of",
+    ),
+    ("before it reports", "Shown = case Destination of"),
+    (
+        "with a lookup that nobody can read",
+        "delivery_stray(Pool,S,Ticket,Answer),",
     ),
 ];
 
@@ -97,14 +103,22 @@ struct Decision {
     held: bool,
     /// Its record has said its outcome.
     settled: bool,
-    /// An operator closed it, and whether the review had shown an answer by then.
     closed: bool,
-    shown: bool,
     escalated: bool,
-    /// A host finished after the closure and had its answer.
-    owed: bool,
-    /// Lookups that found its charge.
+    /// The last review that somebody read named it.
+    listed: bool,
+    /// Charges that the queue was told of and the record did not take. They stay
+    /// in the review until a person closes them.
+    due: BTreeSet<String>,
+    /// A host that had such a lookup died before its report. Whether the queue
+    /// kept it depends on a deadline that nobody saw.
+    perhaps: BTreeSet<String>,
+    /// Those that a review has shown, and those that a closure covers.
+    shown: BTreeSet<String>,
+    covered: BTreeSet<String>,
+    /// Lookups that found its charge, and those with a reply that nobody can read.
     found: u64,
+    looked: u64,
     /// An installation could not read it and left it to a person.
     unread: bool,
 }
@@ -118,10 +132,32 @@ impl Decision {
     /// of a decision that is over needs nobody, if a host lived to read it.
     fn open(&self) -> bool {
         self.unread
+            || !self.due.is_empty()
             || self.attempts > 0
                 && !self.settled
-                && (!self.closed || self.owed)
+                && !self.closed
                 && (self.held || self.case() != "declined")
+    }
+
+    /// The charge that the provider names in the reply to the call, or to a
+    /// lookup. Only `twin` gives two different ones. What `garbled` replies is
+    /// nothing that the program can read, and never the same twice.
+    fn charge(&self, lookup: bool) -> String {
+        if self.case() == "garbled" {
+            return match lookup {
+                true => format!("{}/lookup-{}", self.order, self.looked),
+                false => format!("{}/call", self.order),
+            };
+        }
+        let other = lookup && self.case() == "twin";
+        format!("ch_{}{}", self.order, if other { "b" } else { "" })
+    }
+
+    /// The queue is told of a charge. What the record took is no news, and what
+    /// a person has seen and closed is none either.
+    fn hears(&mut self, charge: String) -> bool {
+        let news = !self.settled && !self.covered.contains(&charge);
+        news && self.due.insert(charge)
     }
 
     fn waits(&self) -> bool {
@@ -129,20 +165,31 @@ impl Decision {
     }
 }
 
+/// What a report can tell. One that was made before its host slept is old news.
+/// Only a pass that nobody disturbs has to name everything.
+#[derive(Clone, Copy, PartialEq)]
+enum Read {
+    Before,
+    Now,
+    All,
+}
+
 struct Sleeper {
     child: Child,
     pause: Pause,
     stop: usize,
     install: usize,
-    holds: Vec<usize>,
+    holds: Vec<(usize, String)>,
+    unread: Option<(usize, String)>,
 }
 
 struct World {
     served: Served,
     random: u64,
-    /// Choices that later versions of this test added. Seeds up to 1000 do not
-    /// make them, so they still tell the stories that they told at first.
-    later: u64,
+    /// Choices that later versions of this test added, one stream for each. Seeds
+    /// up to 1000 make none of them, those up to 2000 only the first, and so on,
+    /// so an old seed still tells its old story.
+    later: [u64; 3],
     story: Vec<String>,
     decisions: Vec<Decision>,
     records: BTreeMap<String, Value>,
@@ -183,7 +230,7 @@ impl World {
         Self {
             served,
             random: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
-            later: if seed > 1000 { seed } else { 0 },
+            later: [1000, 2000, 3000].map(|from| if seed > from { seed } else { 0 }),
             story: vec![format!("seed {seed}")],
             decisions: Vec::new(),
             records: BTreeMap::new(),
@@ -203,10 +250,11 @@ impl World {
         (self.random >> 20) as usize % n
     }
 
-    /// One time in `n`, and never in a story of the first version.
-    fn also(&mut self, n: u64) -> bool {
-        self.later = self.later.wrapping_mul(0x5851_F42D_4C95_7F2D);
-        self.later != 0 && (self.later >> 33).is_multiple_of(n)
+    /// One time in `n`, and never in a story that is older than the choice.
+    fn also(&mut self, version: usize, n: u64) -> bool {
+        let later = &mut self.later[version];
+        *later = later.wrapping_mul(0x5851_F42D_4C95_7F2D);
+        *later != 0 && (*later >> 33).is_multiple_of(n)
     }
 
     fn count(&mut self, what: &'static str, when: bool) {
@@ -224,6 +272,12 @@ impl World {
     /// No host sleeps and no lease runs, so a pass can finish everything.
     fn quiet(&self) -> bool {
         self.sleepers.is_empty() && !self.leases
+    }
+
+    /// A host sleeps with an answer that a review has shown and a person closed.
+    fn told(&self) -> bool {
+        let mut holds = self.sleepers.iter().flat_map(|s| &s.holds);
+        holds.any(|(at, charge)| self.decisions[*at].covered.contains(charge))
     }
 
     fn current(&self, key: &str) -> Option<usize> {
@@ -254,6 +308,8 @@ impl World {
             return self.withdraw(&key);
         }
         let case = CASES[self.pick(CASES.len())];
+        let case = if self.also(1, 5) { "twin" } else { case };
+        let case = if self.also(2, 3) { "garbled" } else { case };
         let order = format!("{case}-{}", self.decisions.len() + 1);
         self.say(format!("a person decides {order} on {key}"));
         for decision in self.decisions.iter_mut().filter(|d| d.key == key) {
@@ -276,7 +332,7 @@ impl World {
         let asked: Vec<_> = self
             .sleepers
             .iter()
-            .flat_map(|s| s.holds.clone())
+            .flat_map(|s| s.holds.iter().map(|h| h.0))
             .filter(|i| busy(&self.decisions[*i]))
             .collect();
         let any: Vec<_> = (0..self.decisions.len())
@@ -323,6 +379,13 @@ impl World {
 
     fn runner(&mut self) -> &'static str {
         let program = PROJECTS[self.pick(3)];
+        // Only the first one can find by a lookup what a sleeping host knows.
+        let holds = self.sleepers.iter().any(|s| !s.holds.is_empty());
+        let program = if holds && !self.also(2, 4) && self.later[2] != 0 {
+            "app"
+        } else {
+            program
+        };
         if self.queue == "app" {
             program
         } else {
@@ -342,7 +405,7 @@ impl World {
             .output()
             .unwrap();
         let quiet = self.quiet();
-        self.reported(out, true, quiet);
+        self.reported(out, true, if quiet { Read::All } else { Read::Now });
     }
 
     /// A pass of a project that has no queue here changes nothing.
@@ -369,12 +432,14 @@ impl World {
             return self.wake();
         }
         let (project, stop) = (self.runner(), [0, 0, 1, 2, 2, 2, 3, 4, 4][self.pick(9)]);
+        let stop = if self.also(1, 5) { 5 } else { stop };
+        let stop = if self.also(2, 4) { 6 } else { stop };
         self.stopped += 1;
         let name = format!("stop-{}", self.stopped);
         let before: Vec<_> = self
             .decisions
             .iter()
-            .map(|d| (d.attempts, d.found))
+            .map(|d| (d.attempts, d.found, d.looked))
             .collect();
         let (path, pause) = self.served.trial.paused_host_in(&name, STOPS[stop].1);
         let mut child = self
@@ -394,26 +459,54 @@ impl World {
                     STOPS[stop].0
                 ));
                 let out = child.wait_with_output().unwrap();
-                return self.reported(out, true, false);
+                return self.reported(out, true, Read::Now);
             }
             assert!(start.elapsed().as_secs() < 120, "The host did not stop");
             thread::sleep(Duration::from_millis(10));
         }
         self.say(format!("a pass of {project} stops {}", STOPS[stop].0));
         self.look();
-        // Which accepted answer it has in hand, as the provider tells it.
-        let has = |i: &usize| {
-            let (now, then) = (&self.decisions[*i], before[*i]);
-            stop == 2 && now.attempts > then.0 && now.case() == "good"
-                || stop == 4 && now.found > then.1
-        };
-        let holds = (0..before.len()).filter(has).collect();
+        // Which charges it was told of, as the provider tells it.
+        let mut holds = Vec::new();
+        for (i, then) in before.iter().enumerate() {
+            let now = &self.decisions[i];
+            if (stop == 2 || stop == 5)
+                && now.attempts > then.0
+                && ["good", "twin", "garbled"].contains(&now.case())
+            {
+                holds.push((i, now.charge(false)));
+            }
+            if (stop == 4 || stop == 5) && now.found > then.1 {
+                holds.push((i, now.charge(true)));
+            }
+        }
+        // Such a lookup counts only once nobody will ask again.
+        let mut unread = None;
+        if stop == 6 {
+            let looked = |i: &usize| self.decisions[*i].looked > before[*i].2;
+            unread = (0..before.len())
+                .find(looked)
+                .map(|i| (i, self.decisions[i].charge(true)));
+        }
+        // Before it reports, all of that is in the queue already.
+        if stop == 5 {
+            for (i, then) in before.iter().enumerate() {
+                let looked = self.decisions[i].charge(true);
+                if self.decisions[i].looked > then.2 {
+                    self.decisions[i].perhaps.insert(looked);
+                }
+            }
+            for (at, charge) in holds.drain(..) {
+                self.decisions[at].hears(charge);
+            }
+        }
         self.sleepers.push(Sleeper {
             child,
             pause,
             stop,
             install: self.installs,
             holds,
+            unread,
         });
     }
 
@@ -430,17 +523,27 @@ impl World {
         sleeper.pause.open();
         let out = sleeper.child.wait_with_output().unwrap();
         self.look();
-        // It had an answer that nobody else has seen. If the record did not take
-        // it, the review has to, whatever became of the delivery and the queue.
+        // It had an answer in hand. If the record did not take it and nobody has
+        // closed the same one, the review has to show it, whatever became of the
+        // delivery and the queue.
         let mut late = false;
-        for at in &sleeper.holds {
-            let decision = &mut self.decisions[*at];
-            decision.owed |= decision.closed && !decision.settled && !decision.shown;
-            late |= decision.owed;
+        let unread = sleeper.unread.filter(|(at, _)| self.decisions[*at].closed);
+        for (at, charge) in sleeper.holds.into_iter().chain(unread) {
+            let decision = &mut self.decisions[at];
+            late |= decision.hears(charge) && decision.closed;
         }
         self.count("an answer after the closure", late);
         // It may fail only if its queue is gone.
-        self.reported(out, sleeper.install == self.installs, false);
+        let must = sleeper.install == self.installs;
+        self.reported(
+            out,
+            must,
+            if sleeper.stop == 5 {
+                Read::Before
+            } else {
+                Read::Now
+            },
+        );
     }
 
     fn die(&mut self) {
@@ -514,11 +617,21 @@ impl World {
         if done {
             let decision = &mut self.decisions[at];
             decision.closed = true;
-            decision.owed = false;
+            decision.covered.append(&mut decision.shown.clone());
+            decision
+                .due
+                .retain(|charge| !decision.covered.contains(charge));
+            decision
+                .perhaps
+                .retain(|charge| !decision.covered.contains(charge));
             decision.unread = false;
             decision.escalated = false;
+            decision.listed = false;
             let asks = decision.held && self.records[&decision.key]["value"]["stage"] == "Pending";
-            let asleep = self.sleepers.iter().any(|s| s.holds.contains(&at));
+            let asleep = self
+                .sleepers
+                .iter()
+                .any(|s| s.holds.iter().any(|h| h.0 == at));
             self.count("closed", true);
             self.count("closed while the record still asks", asks);
             self.count("closed while a host has the answer", asleep);
@@ -560,12 +673,12 @@ impl World {
         let project = ["app", "idle", "renamed", "retry"][self.pick(4)];
         let (history, renew, given) = (self.pick(3) != 0, self.pick(3) == 0, self.pick(4) != 0);
         // The former key is lost more often than chance alone would have it.
-        let (renew, given) = if self.also(4) {
+        let (renew, given) = if self.also(0, 4) {
             (true, false)
         } else {
             (renew, given)
         };
-        let review = self.also(2);
+        let review = self.also(0, 2);
         self.installs(project, history, renew, given, review);
     }
 
@@ -648,9 +761,18 @@ impl World {
             self.count("installed", true);
             self.count("installed over a closed decision that asks", asks);
             self.count("installed while a host sleeps", asleep);
+            let told = self.told();
+            self.count(
+                "a new key after an answer was closed and before it is late",
+                told && renew && given,
+            );
             // The next queue has other tickets for what was never sent.
             for decision in self.decisions.iter_mut().filter(|d| d.waits()) {
                 decision.ticket = None;
+            }
+            // It took over nothing that the ledger or a person had finished.
+            for decision in &mut self.decisions {
+                decision.escalated &= decision.unread;
             }
             self.queue = project;
             self.installs += 1;
@@ -694,6 +816,9 @@ impl World {
             assert_eq!(entry["state"], "unread", "{entry}");
             decision.ticket = entry["ticket"].as_str().map(str::to_owned);
             (decision.closed, decision.unread) = (true, true);
+            // Nobody can verify what a person had closed there.
+            decision.due.append(&mut decision.shown);
+            decision.due.append(&mut decision.covered);
         }
         self.count("left to a person unread", true);
     }
@@ -701,7 +826,7 @@ impl World {
     // ---- What must hold ----
 
     /// Read a pass. Its review has to name every delivery that needs a person.
-    fn reported(&mut self, out: Output, must: bool, complete: bool) {
+    fn reported(&mut self, out: Output, must: bool, read: Read) {
         let out = self.served.trial.quiet(out);
         self.look();
         if !out.status.success() {
@@ -716,7 +841,7 @@ impl World {
                 .iter()
                 .map(|r| format!(
                     "{} {}{}",
-                    r["key"].as_str().unwrap(),
+                    r["key"].as_str().unwrap_or("nobody"),
                     r["state"].as_str().unwrap(),
                     if r["answer"].is_object() {
                         " with an answer"
@@ -737,23 +862,66 @@ impl World {
                 panic!("The review names a request that the provider never saw: {entry}");
             };
             assert_eq!(entry["key"], decision.key.as_str(), "{entry}");
-            // Closed stays closed. Only an answer that nobody has seen brings it back.
+            let note = |body: &str| -> Option<String> {
+                let body: Value = serde_json::from_str(body).ok()?;
+                Some(body["note"].as_str()?.to_owned())
+            };
+            let reply = entry["reply"]["body"].as_str().and_then(note);
+            let charge = entry["answer"]["reference"]
+                .as_str()
+                .map(str::to_owned)
+                .or(reply);
+            // Closed stays closed, and so does each answer that a person has seen.
+            // Only another one brings a delivery back.
             assert!(
-                !decision.closed || decision.owed || decision.unread,
-                "A closed delivery is back: {entry}"
+                read == Read::Before
+                    || decision.unread
+                    || !decision.closed
+                    || match &charge {
+                        Some(charge) => {
+                            decision.due.contains(charge) || decision.perhaps.contains(charge)
+                        }
+                        None => !(decision.due.is_empty() && decision.perhaps.is_empty()),
+                    },
+                "A closed answer is back: {entry} {decision:?}"
             );
-            decision.shown |= entry.get("answer").is_some();
+            match charge {
+                Some(charge) => {
+                    if !decision.covered.contains(&charge) {
+                        decision.due.insert(charge.clone());
+                    }
+                    decision.shown.insert(charge);
+                }
+                // An answer that the present key cannot open is shown all the same.
+                None if entry.get("answer") == Some(&Value::Null) => {
+                    decision.shown.extend(decision.due.iter().cloned());
+                }
+                None => {}
+            }
             decision.escalated = entry["state"] == "escalated";
+            decision.listed = true;
         }
         // Every answer arrives.
-        if complete {
+        if read == Read::All {
             for decision in self.decisions.iter().filter(|d| d.open()) {
-                assert!(
-                    review
-                        .iter()
-                        .any(|r| r["ticket"].as_str() == decision.ticket.as_deref()),
-                    "Nobody hears of {decision:?}"
-                );
+                let named: Vec<_> = review
+                    .iter()
+                    .filter(|r| r["ticket"].as_str() == decision.ticket.as_deref())
+                    .collect();
+                assert!(!named.is_empty(), "Nobody hears of {decision:?}");
+                for charge in &decision.due {
+                    let shows = |r: &&&Value| {
+                        r.get("answer") == Some(&Value::Null)
+                            || r["answer"]["reference"] == charge.as_str()
+                            || r["reply"]["body"]
+                                .as_str()
+                                .is_some_and(|b| b.contains(charge.as_str()))
+                    };
+                    assert!(
+                        named.iter().any(|r| shows(&r)),
+                        "Nobody hears of {charge}: {decision:?}"
+                    );
+                }
             }
         }
     }
@@ -782,7 +950,8 @@ impl World {
             }
             decision.attempts = attempts;
             decision.charged = charged > 0;
-            decision.found = count("found");
+            decision.looked = count("looked");
+            decision.found = count("found") - decision.looked;
         }
         for (key, last) in self.records.clone() {
             let record = self.served.get(&key);
@@ -801,7 +970,10 @@ impl World {
                 "Unknown" => assert!(!decision.settled, "{record}"),
                 "Confirmed" => {
                     assert!(
-                        decision.charged && value["reference"] == format!("ch_{}", decision.order),
+                        decision.charged
+                            && [false, true]
+                                .iter()
+                                .any(|lookup| value["reference"] == decision.charge(*lookup)),
                         "{record}"
                     );
                     decision.settled = true;
@@ -820,6 +992,9 @@ impl World {
     /// closes something or changes the queue: 24 stories of it found nothing in
     /// a queue that broke two promises.
     fn step(&mut self) {
+        if self.later[2] != 0 && !self.also(2, 4) && self.chase() {
+            return self.look();
+        }
         let any = |test: &dyn Fn(&Decision) -> bool| self.decisions.iter().any(test);
         let (open, waits) = (any(&Decision::open), any(&Decision::waits));
         let closable = open || any(&|d| d.waits() && d.ticket.is_some());
@@ -832,7 +1007,7 @@ impl World {
         let holds = self.sleepers.iter().any(|s| {
             s.holds
                 .iter()
-                .any(|i| !self.decisions[*i].settled && !self.decisions[*i].closed)
+                .any(|h| !self.decisions[h.0].settled && !self.decisions[h.0].closed)
         });
         let busy = any(&|d| d.held && !d.settled);
         let choices: [(usize, fn(&mut Self)); 12] = [
@@ -866,6 +1041,52 @@ impl World {
         self.look();
     }
 
+    /// Go after the answer that a sleeping host has. The person takes the decision
+    /// back, another pass calls it unknown or finds the charge, somebody closes
+    /// it, perhaps the key changes, and only then the host wakes. By chance alone
+    /// one story of forty got that far.
+    fn chase(&mut self) -> bool {
+        let holds = self
+            .sleepers
+            .iter()
+            .flat_map(|s| s.holds.iter().chain(&s.unread));
+        let Some(at) = holds.map(|h| h.0).find(|at| !self.decisions[*at].settled) else {
+            return false;
+        };
+        let decision = &self.decisions[at];
+        let (closed, held, listed) = (decision.closed, decision.held, decision.listed);
+        if closed {
+            // Another open delivery would stop the installation. Close it first.
+            let told = self.told();
+            self.count("an answer was closed and a host still has it", told);
+            let other = (0..self.decisions.len()).find(|i| told && self.decisions[*i].listed);
+            if let Some(other) = other {
+                self.decisions[other].listed = false;
+                self.cancel(other);
+            } else if told && !self.also(2, 4) {
+                let project = if self.queue == "app" {
+                    "renamed"
+                } else {
+                    "app"
+                };
+                self.installs(project, true, true, true, false);
+            } else {
+                self.wake();
+            }
+        } else if held {
+            let key = decision.key.clone();
+            self.withdraw(&key);
+        } else if listed {
+            self.decisions[at].listed = false;
+            self.cancel(at);
+        } else {
+            self.expire();
+            let project = self.queue;
+            self.pass(project);
+        }
+        true
+    }
+
     /// Everything wakes, a person closes what is open, and the first project
     /// comes back. Whatever still waits then has to be sent.
     fn end(&mut self) {
@@ -879,7 +1100,7 @@ impl World {
             self.pass(project);
             for at in 0..self.decisions.len() {
                 if self.decisions[at].escalated && !self.decisions[at].closed
-                    || self.decisions[at].owed
+                    || !self.decisions[at].due.is_empty()
                     || self.decisions[at].unread
                 {
                     assert!(
@@ -902,7 +1123,8 @@ impl World {
         }
         for decision in &self.decisions {
             assert!(!decision.waits(), "Nobody sent {decision:?}");
-            if decision.held && !decision.closed && decision.case() != "unrecorded" {
+            let read = !["unrecorded", "garbled"].contains(&decision.case());
+            if decision.held && !decision.closed && read {
                 assert!(decision.settled, "Nobody settled {decision:?}");
             }
         }
@@ -936,7 +1158,8 @@ fn story(seed: u64, steps: usize) -> Result<BTreeMap<&'static str, usize>, Strin
 
 #[test]
 fn the_queue_keeps_its_promises_in_any_order() {
-    let seeds = std::env::var("AIV_PROMISES").unwrap_or("1..4,102,103,1001..1006".into());
+    let seeds = std::env::var("AIV_PROMISES")
+        .unwrap_or("1..2,102,103,1001..1002,2001..2002,3002,3010,3020,3021".into());
     let steps = std::env::var("AIV_PROMISES_STEPS").map_or(20, |n| n.parse().unwrap());
     let seeds: Vec<u64> = seeds
         .split(',')

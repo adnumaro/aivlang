@@ -8,7 +8,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - [Replace a queue](docs/research/outbound.md#replace-a-queue) with `aivk dispatch --install`. It refuses with Q504 while a delivery is open and names each record and what closes it. `--cancel` also closes an `unknown` or `escalated` delivery. What an operator closed stays closed in every later queue, also when its tag or call leaves the project and comes back. A [new dispatch key](docs/research/outbound.md#a-new-dispatch-key) needs the former one as `AIV_DISPATCH_PREVIOUS_KEY`. Without it every delivery that the installation cannot read counts as open. `--unread-to-review` is the only other way. It sends none of them and leaves each one to a person. A pass that is still running when its queue is replaced stops with Q502. Queues installed before this need a new installation. An answer that does not fit in the record now reaches the program as `Unknown(RecordFull)`, and the record keeps what it had.
 
-- [An answer belongs to its decision](docs/research/outbound.md#an-answer-belongs-to-its-decision). If a person has withdrawn the decision by the time the provider answers, the answer closes its own delivery and leaves the record alone. The review shows the fields that the program would have written, such as the number of the charge. That holds even if an operator closed the delivery or replaced the queue meanwhile. A new decision is always sent.
+- [An answer belongs to its decision](docs/research/outbound.md#an-answer-belongs-to-its-decision). If a person has withdrawn the decision by the time the provider answers, the answer closes its own delivery and leaves the record alone. The review shows the fields that the program would have written, such as the number of the charge. That holds even if an operator closed the delivery or replaced the queue meanwhile. An operator closes the answers that a review has shown. [The same answer](docs/research/outbound.md#an-answer-belongs-to-its-decision) does not come back, and a different one does. A reply from which the program makes no valid record is shown as it came, without the credential. A new decision is always sent.
 
 - [Seven promises](docs/research/outbound.md#what-the-queue-promises) state what the queue does in any order of events. A test makes up such orders and checks all seven after each step against what the provider received.
 
@@ -20,7 +20,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A reply that repeats the credential [as a number](docs/research/outbound.md#what-the-host-checks) no longer reaches the program. 0.3.0-dev.3 checked texts only, so a credential made only of digits could arrive in a field declared as `Int`. The filter catches the exact value and nothing else.
 
-- The [review record](docs/research/escapes.md) adds O5 to O24 and U1, which review, measurement and a test with made-up orders found in this work. O24 is open: a closed delivery can [return to the review once](docs/research/outbound.md#what-the-queue-promises). U1 is open: a page whose action is not called `save` passes `aivk check` and answers 503.
+- The [review record](docs/research/escapes.md) adds O5 to O24 and U1, which review, measurement and a test with made-up orders found in this work. U1 is open: a page whose action is not called `save` passes `aivk check` and answers 503.
 
 ## 0.3.0-dev.3
 
