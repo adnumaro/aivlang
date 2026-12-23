@@ -296,7 +296,7 @@ Two live HTTPS lookups dominated this small check. Warn still performs both. A d
 
 ## Checking one syntax per project
 
-Dev.23 first enforced one spelling, in edition 4. The [paired corpus](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/canonical.rs) of that time selected 29 specific alternative spellings that edition 3 accepted, and edition 4 had to report P007 for each. Today the [refused spellings](../../tools/cli/tests/syntax.rs) and the [forms of other languages](../../tools/cli/tests/refusals.rs) do this work for the one syntax of Aiv. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tools/cli/tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
+The [refused spellings](../../tools/cli/tests/syntax.rs) and the [forms of other languages](../../tools/cli/tests/refusals.rs) hold the one syntax of Aiv. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tools/cli/tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
 
 ### First use of a parameterized chain
 
@@ -318,10 +318,10 @@ The [omission test](../../tools/cli/tests/chain_failures.rs) starts at `"0"`. Si
 
 | Spelling | Source omissions | Rejected | Wrong output | Wrong with one required step |
 |---|---:|---:|---:|---:|
-| Edition 3 nested calls | 19 | 13 | 6 | 5 |
-| Edition 4 linear chain | 8 | 2 | 6 | 5 |
+| Nested calls (edition 3, 0.3.0-dev.3) | 19 | 13 | 6 | 5 |
+| Linear chain | 8 | 2 | 6 | 5 |
 
-The nested form belongs to edition 3, which the Kit no longer reads. Removing any one function name preserves the String type in both programs. Grouping parentheses were legal in edition 3. The chain removes eleven opportunities to make a syntactic mistake. It leaves all six stage omissions possible. The one required call catches its own omission. Replacing the intermediate Strings with five distinct private variants rejects all six stage omissions with T001. First the unmodified typed program must produce the same output. The helper definitions grow from 49 to 120 o200k_base tokens, including the leading and trailing line breaks in the fixture.
+The nested form is a control that the Kit refuses. Its row was measured at [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/chain_failures.rs). Removing any one function name preserves the String type in both programs. The control may group with parentheses. The chain removes eleven opportunities to make a syntactic mistake. It leaves all six stage omissions possible. The one required call catches its own omission. Replacing the intermediate Strings with five distinct private variants rejects all six stage omissions with T001. First the unmodified typed program must produce the same output. The helper definitions grow from 49 to 120 o200k_base tokens, including the leading and trailing line breaks in the fixture.
 
 Run `cargo test --locked --test chain_failures -- --nocapture`. These are exhaustive single deletions in two specific source expressions. Lexer tokens differ from model tokens. The test does not model an author's error distribution, stage reordering, substitution or incorrect helper logic. The next design question is whether an independently approved contract can generate these checks without requiring the author to write the wrappers.
 

@@ -34,7 +34,7 @@ just chapter language
 
 ## First session
 
-Read `aiv.toml` first. Aiv has [one syntax](reference.md#functions-and-decisions). For a project of an earlier preview, read [how to convert it](reference.md#what-to-expect). Check a scoped reply with `aivk fill`. Use `aivk teach --error P007` for rejected spellings and `aivk teach --pipe` only for a complete chain.
+Read `aiv.toml` first. Aiv has [one syntax](reference.md#functions-and-decisions). Check a scoped reply with `aivk fill`. Use `aivk teach --error P007` for rejected spellings and `aivk teach --pipe` only for a complete chain.
 
 For one resource with a pure write vote and named calculations, ask for `bin/aivk teach --service --encryption`. The [short form](web.md#start-with-two-modules) derives the module graph. Freeze the [query selections](web.md#generate-the-query-record) with the manifest and domain before editing any bodies. Compare the generated API, field lists, access policy and stored shape before activation.
 

@@ -33,7 +33,7 @@ Both A failures used an unsupported conditional. B produced P001 or P003 on the 
 
 ## Reproduce the results
 
-The ten answers, the tasks and the lessons are written in a syntax that the Kit no longer reads. Check out the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/cold) and run `just cold-check` there to replay them. In this tree the same command runs only the [checker](oracle/README.md): two decisions in the current syntax against independent references over the same 28,561 and 7,488 inputs, one changed decision that must fail and one program that must not compile. That run is a regression test. It is not an author trial.
+The ten answers, the tasks and the lessons are at the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/cold). Run `just cold-check` there to replay them with their own Kit. In this tree the same command runs only the [checker](oracle/README.md): two decisions against independent references over the same 28,561 and 7,488 inputs, one changed decision that must fail and one program that must not compile. That run is a regression test. It is not an author trial.
 
 The evaluator used a fixed development Kit during collection, SHA-256 `a0b7c91eb5cadc020a283622eb7171695ef2e6bf511106f6502d1e9be85f7848`. The binary fingerprint was recorded after the first assignments were sent and before scoring. The repository stores source, inputs, outputs and the replay procedure. A later build need not reproduce the binary bytes. All tasks and answers are now public regression material.
 

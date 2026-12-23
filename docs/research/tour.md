@@ -45,8 +45,6 @@ The [one-spelling principle](principles.md) asks how many ways an author can wri
 
 **142 rows have one counted spelling and 30 have several.** Of those 30, 17 have an equivalent beyond syntactic sugar. The other 13 have only a shorthand or its expansion. There are 213 counted fragments, including alternative number literals. The denominator is selected operation contexts, never all possible programs. Formatting and literal spellings can vary further. A spelling in a pattern need not work as a constructor. A matching output alone cannot establish equivalence. Interpret the notes under the exact types, bindings, effects and evaluation order shown. Review the [language reference](reference.md) before generalizing.
 
-The last inventory of edition 4 had the same operations and lessons. It counted 224 fragments, and 37 rows had several spellings. The Kit now refuses many of those forms, such as an annotation that changes nothing.
-
 Open [multiple forms](Aiv-tour.html#tour-multiple) for all 30 rows. The count filter gives 25 operations with two forms, two with three, two with four and one with seven. The last is a literal for 1000. Its count includes alternative number formats.
 
 - `print(f"Ticket $$5")` and `print("Ticket $5")` both print a literal dollar. `print(f"Ticket $5")` fails with P004. With a String `s`, `print(s)` prints its value while `print("$s")` prints two literal characters.
@@ -63,13 +61,11 @@ The [adapter replay](tour/adapters.mjs) checks the [privacy entry](../../example
 
 The [native transition](tour/native.json) uses the separate [transition compiler](../../compiler/transition/src/main.rs). The [native replay](tour/native.mjs) checks four rows and an overflow. An initial project without an entry failed with A000. Using the transition module as entry failed with R010. The runnable project gives the entry its own module. A draft combining entity projections and read plans hit I007 and I004. The lessons use separate projects. See [workspace boundaries](workspace.md) for target availability.
 
-For a failed example, use the canonical column as the repair. The first Kit error can come from the lexer, parser, type checker or policy checks. Some inherited messages mention Gleam and suggest forms unavailable in Aiv. Preserve the message as evidence. `P005` marks a sigil of older releases. For `single`, the Kit uses its own [console manifest](../../tools/cli/src/single.rs).
+For a failed example, use the canonical column as the repair. The first Kit error can come from the lexer, parser, type checker or policy checks. Some inherited messages mention Gleam and suggest forms unavailable in Aiv. Preserve the message as evidence. For `single`, the Kit uses its own [console manifest](../../tools/cli/src/single.rs).
 
 The [token rules](../../compiler/core/src/parse/token.rs), [lexer](../../compiler/core/src/parse/lexer.rs), [parser](../../compiler/core/src/parse.rs), [equations](../../tools/cli/src/equations.rs), [canonical checks](../../tools/cli/src/equations/canonical.rs), [chains](../../tools/cli/src/equations/chain.rs), [names](../../tools/cli/src/equations/names.rs) and [types](../../tools/cli/src/equations/types.rs) define the main boundaries. Check the [string](../../compiler/frontend/src/string_syntax.rs), [object](../../compiler/frontend/src/object_syntax.rs) and [field](../../compiler/frontend/src/field_syntax.rs) expansions before calling two forms equivalent. Compare the tests of the [syntax](../../tools/cli/tests/syntax.rs), the [types](../../tools/cli/tests/types.rs) and the [refusals](../../tools/cli/tests/refusals.rs), and the [UI contract](../../tools/cli/src/web/ui.rs).
 
 This is a compiler replay. It measures neither language-wide uniqueness, source-token savings, repair effort nor total delivery cost. It makes no claim about a new author trial, live database behavior or production readiness.
-
-Up to edition 4 the tour also compared each rejected form with edition 3. It counted 27 forms that only edition 3 accepted. In an earlier draft of that comparison the extra branch inputs had leading bindings. Four comparisons then failed with P003 in edition 3 before reaching the intended syntax. An initial helper named `test` also failed with P003. The example calls it `render`. The Kit accepts `test` as a name now.
 
 ## Reproduce the sample
 

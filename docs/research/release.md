@@ -4,7 +4,7 @@ The [0.2 exit test](roadmap.md#0-2-authority-and-acceptance) applies to a guarde
 
 ## What closes 0.2
 
-The author received one [brief](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/acceptance-020/brief.txt) and returned a [vote](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/acceptance-020/submission.aivl) for the existing edition 3 example. The proposal rejects identical title and body except for an exact match on `Index`. A separate evaluator fixed six cases and 28 steps before authoring. The [trial record](../../bench/acceptance-020/README.md) preserves the commitments, scope, token counts, budget and first answer.
+The author received one [brief](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/acceptance-020/brief.txt) and returned a [vote](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/acceptance-020/submission.aivl) for the existing example. The proposal rejects identical title and body except for an exact match on `Index`. A separate evaluator fixed six cases and 28 steps before authoring. The [trial record](../../bench/acceptance-020/README.md) preserves the commitments, scope, token counts, budget and first answer.
 
 | Decision | Required observation | Boundary |
 |---|---|---|
