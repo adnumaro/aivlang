@@ -73,8 +73,7 @@ function alternative(v, record) {
       <div><span class="tag">${d ? '' : 'Accepted · '}${labels[v.kind]}</span>${text(v.code)}</div>
       <div>${v.note ? `<p>${h(v.note)}</p>` : ''}
       ${d ? `<p class="location"><strong>${h(d.code)}</strong> · ${h(at)}</p><p class="message">${h(d.message)}</p>
-        ${d.hint ? `<p>${h(d.hint)}</p>` : ''}
-        <small>Project checks &nbsp; 4 · ${h(record.project4)} &nbsp; 3 · ${h(record.project3)}</small>`
+        ${d.hint ? `<p>${h(d.hint)}</p>` : ''}`
         : v.kind === 'different' && record.stdout !== undefined ? `<small>Output</small> ${text(record.stdout.slice(0,-1))}` : ''}
       </div>
     </div>`;
@@ -104,11 +103,11 @@ export function renderTour(read,version) {
   const ev = JSON.parse(read(directory+'evidence.json'));
   const all = [...cases(lessons)];
   const ops = lessons.flatMap(l=>l.operations), proof = ev.results;
-  if (ev.version !== version || ev.edition !== 4 || ev.fingerprint !== fingerprint ||
+  if (ev.version !== version || ev.fingerprint !== fingerprint ||
       all.length !== Object.keys(proof).length || all.some(({id,lesson,v})=>{
         const row = proof[id];
         if (!row) return true;
-        if (v?.error) return row.diagnostic?.code !== v.error || (row.project3 === 'ok' && row.project4 !== 'ok') !== (v.kind === 'historical');
+        if (v?.error) return row.diagnostic?.code !== v.error;
         if (lesson.generate) return !row.checked || !row.outputs?.includes(lesson.generate) || !row.generated;
         if (!v && lesson.sql && JSON.stringify(lesson.sql)!==JSON.stringify(row.sql)) return true;
         return lesson.output === undefined ? !row.checked || !row.routes.includes(lesson.route) : row.stdout !== (v?.output ?? lesson.output)+'\n';
@@ -118,7 +117,7 @@ export function renderTour(read,version) {
   const frequencies = {};
   for (const op of ops) frequencies[hits(op)] = (frequencies[hits(op)] || 0) + 1;
   const count = kind => all.filter(c=>c.v?.kind===kind).length;
-  const bad = count('rejected') + count('historical');
+  const bad = count('rejected');
   const ran = Object.values(proof).filter(r=>r.stdout!==undefined).length;
   const generated = Object.values(proof).filter(r=>r.generated).length;
   const surfaces = ['Aiv source','Manifest','Infrastructure'].map(name=>{
@@ -164,7 +163,7 @@ export function renderTour(read,version) {
     </div>
     <div id="tour-inventory" tabindex="-1">
       <div id="tour-rejected" tabindex="-1"></div><div id="tour-multiple" tabindex="-1"></div>
-      <div class="overline">Edition 4 &nbsp; / &nbsp; ${h(version)}</div>
+      <div class="overline">Aiv ${h(version)}</div>
       <h1>Syntax inventory</h1>
       <p class="intro-line"><a href="#tour-multiple">${multiple} of ${ops.length} operations</a> have multiple accepted forms in this sample.
         ${explicit} have an equivalent spelling beyond sugar. The other ${multiple-explicit} have only sugar or its expansion as an alternative.</p>
@@ -172,7 +171,7 @@ export function renderTour(read,version) {
       <details class="scope"><summary>How the counts work</summary>
         <p>One row covers one operation in one fixed example. Count the recommended spelling once, then add ${count('equivalent')} equivalent spellings and ${count('sugar')} cases of sugar or its expansion across all rows. Sugar is a shorthand for a longer form. This gives ${ops.reduce((sum,o)=>sum+hits(o),0)} counted spellings. A canonical spelling is the teaching choice when the Kit permits several. Literal forms count as written.</p>
         <p>Exclude ${count('spacing')} spacing changes, ${count('grouping')} redundant groups and ${count('different')} programs with different meaning. Equivalent means the same operation in the stated context. Running a sample alone cannot prove equivalence for every input.</p>
-        <p>${lessons.length} base programs plus ${all.length-lessons.length} single replacements give ${all.length} edition 4 checks. ${ran} ran on BEAM, ${all.length-ran-bad-generated} passed service inspection, ${generated} generated infrastructure and ${bad} failed. Of the failures, ${count('historical')} passed in edition 3 under the corresponding project policy. These historical forms include retired aliases and layout rules.</p>
+        <p>${lessons.length} base programs plus ${all.length-lessons.length} single replacements give ${all.length} checks. ${ran} ran on BEAM, ${all.length-ran-bad-generated} passed service inspection, ${generated} generated infrastructure and ${bad} failed.</p>
         <p>Replace the exact canonical fragment once in the linked lesson. Diagnostics show the first Kit error and separate project results. Single input has extra restrictions. Use the canonical column for the repair, even when a lower-level message suggests another language’s syntax.</p>
         <p>The breakdown shows rows with multiple forms over all rows for that file family. Manifest means aiv.toml. Infrastructure means files under infra/. Source covers program modules. The ${extras.length} field guides, arbitrary rewrites, combinations, other profiles and live service behavior are outside the counts. Replay with <code>just tour-check</code>.</p>
       </details>

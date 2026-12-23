@@ -13,7 +13,7 @@ export function guides({read, h, text, source, lessons, ev}) {
   const {input, fingerprint} = transition(read);
   const native = JSON.parse(read(directory+'native-evidence.json'));
   if (native.version!==ev.version || native.fingerprint!==fingerprint ||
-      native.stdout!==input.output+'\n' || native.edition4!=='R010' || !native.overflow.startsWith('N004'))
+      native.stdout!==input.output+'\n' || !native.overflow.startsWith('N004'))
     throw Error('Review the transition inputs and replay docs/research/tour/native.mjs --record.');
   const link = (id,name) => `<a href="#tour-${id}">${h(name)} ↗</a>`;
   const definition = ([name,note,id]) => `<dt>${text(name)}</dt><dd>${h(note)} ${link(id,'Example')}</dd>`;
