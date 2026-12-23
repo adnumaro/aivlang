@@ -87,7 +87,7 @@ RUN --network=none set -eu; \
         aivk new workshop "--$profile"; \
         aivk prepare workshop >report.json; \
         grep -F '"required":[]' report.json; grep -F '"installed":[]' report.json; \
-        aivk bundle workshop --out service; \
+        AIV_PRIVATE_TERMS=none aivk bundle workshop --out service; \
         test "$(escript service/app.escript --check)" = OK; \
         rm -rf workshop service report.json; \
     done

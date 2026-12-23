@@ -1,7 +1,7 @@
 //! Point-in-time observations. Only allowlisted facts cross this boundary.
 //! Never forward compiler output, project prose, identifiers or database errors.
 use aiv_transition::show;
-use crate::{Diagnostic, EXT, advice, compose, database, evidence, infra, project, runtime};
+use crate::{Diagnostic, EXT, advice, compose, database, evidence, infra, project, runtime, terms};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -422,10 +422,13 @@ fn output(args: &Args) -> Value {
         return verify(file, args.sha256.as_deref().unwrap_or_default())
             .unwrap_or_else(|| json!({"ok":false,"integrity":"unverified","code":"V002"}));
     }
+    let root = args.path.as_deref().unwrap_or_else(|| Path::new("."));
+    if let Err(d) = terms::project(root, true) {
+        return json!({"ok":false,"code":d.code,"message":d.message});
+    }
     let report = collect(args);
     let Some(file) = &args.out else { return report };
     let text = format!("{report}\n");
-    let root = args.path.as_deref().unwrap_or_else(|| Path::new("."));
     if save(root, file, text.as_bytes()).is_err() {
         return json!({"ok":false,"code":"V001"});
     }

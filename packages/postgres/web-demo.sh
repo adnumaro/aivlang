@@ -5,6 +5,7 @@ case "$demo" in
     examples/tasks) role=aiv_tasks; binding=AIV_TASKS_KEY ;;
     *) exit 64 ;;
 esac
+export AIV_PRIVATE_TERMS="${AIV_PRIVATE_TERMS:-none}"
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_IDENTITY_FILE AIV_TASKS_KEY AIV_TRACE
 unset ERL_LIBS ERL_FLAGS ERL_AFLAGS ERL_ZFLAGS
 kit=bin/aivk

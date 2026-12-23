@@ -219,6 +219,18 @@ Keep every deterministic check in the Kit. Use an agent only for the remainder. 
 
 **Test.** Use one small application. Before the run, plant known defects in the host and in the contract: a skipped permission check, a disclosed field, an accepted client key and a grant to the wrong role. Count the planted defects that the Kit finds and the ones that the agent finds, separately. Give the report to a reader who is not an engineer and count the wrong grants that the reader identifies. Run a control in which the same agent follows only its own instructions on the same host. Include the attack and report sessions in the cost per accepted delivery. If the control finds as many planted defects for less, keep these steps outside the Kit.
 
+### A destination is a reader
+
+[Private terms](terms.md#values-at-run-time) are searched in text. A private value that a program sends is not. This is the smallest version that would refuse it.
+
+1. `print`, a trace and each `[outbound.name]` get a role in `[access]`, as a member or an editor has one.
+2. A field without an approval for that role has a type of its own and not `String`. The type checker refuses it at the call and names the field and the missing approval. The type has to survive tuples, lists, interpolation and helpers. Three passes that [followed a value by hand](escapes.md#a-value-that-must-be-decided-cannot-be-put-inside-anything) lost it.
+3. The only way out is an approval in the manifest, which is the operator's.
+
+**What it would remove.** No [recorded case](escapes.md) for certain. None is an application that sent a private field to the wrong reader. S11 and S12 are the nearest, and there the Kit printed the value, in Rust.
+
+**Test.** Plant a disclosed field and count how often a fresh author sends one to a log or a provider. If no author does, do not build it.
+
 ## 0.4 Types and lifetimes
 
 **Obligations from a contract.** Before extending the local checker, test whether an operation contract can generate the obligations of the [dispatcher](dispatch.md#transfer-and-recovery-under-load) for a second resource with different cancellation rules.

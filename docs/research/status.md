@@ -4,6 +4,10 @@
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
+## Unreleased work
+
+[Private terms](terms.md) are searched in a project, in what it builds and in the book and the site of this repository. One table lists [every way out](terms.md#every-way-out) and whether it is searched. Encoded text, images and Git history are [not found](terms.md#what-is-not-found).
+
 ## New in 0.3.0-dev.8
 
 Aiv has [one syntax](reference.md#functions-and-decisions). Editions 1 to 4 and the `edition` key are gone, and a manifest with the key is refused. Every example, library, native program and test in the tree uses it. Of the examples, 19 compile to the same BEAM instructions as before and nine were written again. [The record](escapes.md#the-syntax-before-it-landed) lists them and what shows that they answer the same. No fresh author has tried it, so nothing here says that it costs less. The Kit has no migration. The sources of trials in older syntax are at the tag `v0.3.0-dev.3`, and their results stay in this book.

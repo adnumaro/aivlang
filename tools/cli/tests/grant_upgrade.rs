@@ -180,6 +180,7 @@ fn old_guarded_ledger_requires_explicit_upgrade_and_fresh_activation() {
             .arg(root.path())
             .args(["--postgres", &ns])
             .env("ERL_FLAGS", "+S 1:1 +A 1")
+            .env("AIV_PRIVATE_TERMS", "none")
             .env("AIV_EDITORIAL_KEY", &key);
         if matches!(action, "deploy" | "grants") {
             command.env("AIV_ADMIN_DATABASE_URL", &admin);

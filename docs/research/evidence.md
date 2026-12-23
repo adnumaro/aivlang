@@ -656,7 +656,7 @@ For a period review, retain the deployed revision, control owner, time, target, 
 
 ## Collect a record
 
-The [collector](../../tools/cli/src/assurance.rs) emits one `aiv.evidence.v1` JSON object. Start without a database. Choose a new output file in a protected directory. Replace `PIN` with the SHA-256 from the receipt, retrieved from a separate trusted record.
+The [collector](../../tools/cli/src/assurance.rs) emits one `aiv.evidence.v1` JSON object. Start without a database. Choose a new output file in a protected directory. Replace `PIN` with the SHA-256 from the receipt, retrieved from a separate trusted record. `aivk evidence` needs a [declaration of private terms](terms.md#declare-the-terms) on the command.
 
 ```sh
 bin/aivk evidence examples/review --profile soc2

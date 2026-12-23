@@ -43,7 +43,7 @@ aivk new workshop --web
 aivk prepare workshop >report
 grep -Fq '"required":[]' report
 grep -Fq '"installed":[]' report
-aivk bundle workshop --out service
+AIV_PRIVATE_TERMS=none aivk bundle workshop --out service
 test "$(escript service/app.escript --check)" = OK
 
 cp -R /opt/aiv/examples/equations .

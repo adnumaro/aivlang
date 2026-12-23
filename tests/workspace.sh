@@ -114,7 +114,7 @@ done
 mkdir -p unused/postgrex/ebin
 printf 'invalid\n' >unused/postgrex/ebin/postgrex.app
 for service in $services; do
-    ERL_LIBS="$PWD/unused" ./server/aivk bundle "$service" --out "$service.bundle"
+    ERL_LIBS="$PWD/unused" AIV_PRIVATE_TERMS=none ./server/aivk bundle "$service" --out "$service.bundle"
     mkdir "empty/$service"
     mv "$service.bundle/app.escript" "empty/$service/"
     test "$(cd "empty/$service" && escript app.escript --check)" = OK

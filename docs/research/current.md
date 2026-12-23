@@ -4,6 +4,8 @@
 
 **New in this build** · Aiv has [one syntax](reference.md#functions-and-decisions) and no editions. A record is `Order(id String, total Int)` and alternatives are `Stage = Paid | Held(String)`. `print(text)` and `trace(value)` are functions that give their argument back, and a failure is `Error(reason)`. `let s = "Aiv" |> print` stores the String and prints it. A `?` marks a missing expression, and `aivk skeleton` drafts an equation up to its decisions. Start with `bin/aivk teach`. A project from an earlier Kit has to be rewritten: remove its `edition` line and follow `bin/aivk check`, which prints the finished rows. Published binaries keep their own grammar.
 
+**Unreleased work** · The Kit refuses a [private name](terms.md) before it leaves the machine. The operator sets `AIV_PRIVATE_TERMS` to a list outside every checkout. `aivk bundle`, `aivk deploy`, `aivk evidence` and `just docs` refuse without a declaration. See [every way out](terms.md#every-way-out).
+
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
 **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).

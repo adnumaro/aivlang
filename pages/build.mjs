@@ -6,12 +6,16 @@ import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
 import { homeRelease, render } from './render.mjs'
 import { decorate } from './interiors.mjs'
+import { marker as bookMarker, refusePrivate, refusePrivateOutput } from '../docs/research/portal/terms.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const docs = join(root, '..', 'docs', 'research')
 const args = new Set(process.argv.slice(2))
 for (const flag of args) assert(['--check', '--preview'].includes(flag), 'Usage: node pages/build.mjs [--preview] [--check]')
 const preview = args.has('--preview')
+// Also with --check, which is the last look at a site before somebody copies it.
+const searched = refusePrivate(join(root, '..'), readdirSync(root).filter(name => name !== 'build').map(name => 'pages/' + name))
+assert(searched, 'The site is public. It needs a search, so AIV_PRIVATE_TERMS cannot be none. Ask the operator for the list.')
 const target = join(root, 'build', preview ? 'preview/aivlang' : 'aivlang')
 const pilot = 'branching-stories'
 const pilotFiles = ['index.html', 'meter.csv', 'prompt.txt']
@@ -61,6 +65,8 @@ for (const base of ['Aiv', 'Aiv-tour']) {
   assert.equal(sha, digest(html) + '  ' + base + '.html\n', 'Review the upstream digest for ' + base)
   const marker = base === 'Aiv' ? '"source_version":"' + order[0] + '"' : '·</b> ' + order[0] + '</span>'
   assert(html.includes(marker), 'Check the upstream version in ' + base)
+  // A source shows the marker too, in its escaped form. Only a built page has it as a tag.
+  if (base === 'Aiv') assert(html.includes(bookMarker(true)), 'This book was not searched for private terms. Build it with just docs and the list of the operator.')
   inputs.set(base, html)
 }
 for (const [base, html] of inputs) {
@@ -138,6 +144,8 @@ for (const file of targets.keys()) {
     links++
   }
 }
+
+refusePrivateOutput(site)
 
 // Never follow a symlink, sweep a directory into the site, or clean an unknown file.
 function verifyDirectory(path, prefix = '', complete = false) {
