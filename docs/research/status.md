@@ -1,20 +1,16 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.11.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.12.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
-## Unreleased work
+## New in 0.3.0-dev.12
 
 [Contracts](contracts.md) are an experiment. They describe an outside service in files that an approver signs together with the program. A project that calls a real service needs one, because a table in `aiv.toml` now reaches only a test server on the same machine.
 
-The tests cover the files, stored replies, forged and outdated signatures, and the commands that build or start a program. One test on PostgreSQL 19 sends requests to two approved test services, each with its own credential. Others make up random sequences of commands and compare the answers with the chapter. Reviewers tried to send without a signature and to mislead the approver. The [record of what went wrong](escapes.md#a-contract-that-nobody-approved) has 29 cases, all of them fixed.
+The tests cover the files, stored replies, forged and outdated signatures, and the commands that build or start a program. One test on PostgreSQL 19 sends requests to two approved test services, each with its own credential. Others make up random sequences of commands and check the answers of the Kit against the rules that the chapter states. Reviewers tried to send without a signature and to mislead the approver. The [record of what went wrong](escapes.md#a-contract-that-nobody-approved) has 29 cases, all of them fixed.
 
-**Not tried:** a real provider, an approver without prior knowledge, and a new author with the present texts. [Two earlier authors](evidence.md#two-fresh-authors-of-a-contract) completed the task in small trials. Nobody has decided who holds the keys of a real project.
-
-## New in 0.3.0-dev.11
-
-When a person's decision in a guarded web service calls for an outside service, the service can [send the request](outbound.md#serve-people-and-send-from-one-project) to several approved services through [one queue](outbound.md#several-calls-in-one-queue). `aivk dispatch` starts each pass. The queue makes [seven promises](outbound.md#what-the-queue-promises), and it [keeps an answer that cannot be recorded at once](outbound.md#an-answer-belongs-to-its-decision). The program [never runs in the process that holds the credential](outbound.md#keep-the-program-away-from-the-credentials) of a delivery. No real provider and no restart of a real database were tried.
+**Not tried:** a real provider, an approver without prior knowledge, and a new author with the lessons and messages as they are now. [Two earlier authors](evidence.md#two-fresh-authors-of-a-contract) completed the task in small trials. Nobody has decided who holds the keys of a real project.
 
 ## What runs now
 
