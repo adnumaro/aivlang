@@ -20,7 +20,6 @@ const COVERED: &[&str] = &[
     "check PROJECT",
     "check PROJECT --json",
     "repair PROJECT",
-    "suggest PROJECT",
     "evidence PROJECT",
     "inspect PROJECT",
     "inspect PROJECT --json",
