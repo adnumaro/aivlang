@@ -5,8 +5,9 @@
 use super::{Diagnostic, Token, canonical::ungroup, declarations, scan};
 use aiv_core::{
     ast::{
-        BinOp, CallArg, ClauseGuard, Pattern, TypedAssignment, TypedClause, TypedClauseGuard,
-        TypedExpr, TypedFunction, TypedModule, TypedPattern, TypedStatement,
+        BinOp, CallArg, ClauseGuard, Pattern, PipelineAssignmentKind, TypedAssignment, TypedClause,
+        TypedClauseGuard, TypedExpr, TypedFunction, TypedModule, TypedPattern,
+        TypedPipelineAssignment, TypedStatement,
         visit::{self, Visit},
     },
     exhaustiveness::CompiledCase,
@@ -15,18 +16,25 @@ use aiv_core::{
 use src_span::SrcSpan;
 use std::{
     collections::{BTreeMap, BTreeSet},
+    rc::Rc,
     sync::Arc,
 };
 
 /// The parameters that decide a value, by position.
 type Uses = BTreeSet<usize>;
 
+type Names<'a> = Rc<BTreeMap<String, Value<'a>>>;
+
+/// What a local name stands for. A binding, a stage of a pipe and an argument can write the
+/// same value, so each one leads back to where the value comes from.
 #[derive(Clone)]
-enum Value {
-    /// This parameter, as it came.
-    Same(usize),
+enum Value<'a> {
+    /// These parameters, as they came.
+    Same(Uses),
     /// Something else, with the place that binds it.
-    Other(Uses, u32),
+    Part(Uses, u32),
+    /// The result of an expression, with the names that it could see.
+    Built(Uses, &'a TypedExpr, Names<'a>),
 }
 
 /// A call to itself that keeps the parameters that led to it.
@@ -40,126 +48,171 @@ struct Call {
 struct Walk<'a> {
     module: &'a str,
     name: &'a str,
-    names: BTreeMap<String, Value>,
+    names: Names<'a>,
     /// What a parameter looks like in the arm that is open.
     shapes: Vec<(usize, &'a TypedPattern)>,
     led: Vec<Uses>,
     found: Vec<Call>,
 }
 
-/// The local names in an expression.
-#[derive(Default)]
-struct Locals(BTreeSet<String>);
+/// The local names that an expression takes from around it.
+struct Locals {
+    own: SrcSpan,
+    names: BTreeSet<String>,
+}
 
 impl<'ast> Visit<'ast> for Locals {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
         if let TypedExpr::Var {
             constructor, name, ..
         } = expr
-            && let ValueConstructorVariant::LocalVariable { .. } = constructor.variant
+            && let ValueConstructorVariant::LocalVariable { location, .. } = constructor.variant
+            // What the expression binds itself, such as a stage, comes from its other names.
+            && !(self.own.start <= location.start && location.end <= self.own.end)
         {
-            self.0.insert(name.to_string());
+            self.names.insert(name.to_string());
         }
         visit::visit_typed_expr(self, expr);
     }
 }
 
 fn locals(expr: &TypedExpr) -> BTreeSet<String> {
-    let mut found = Locals::default();
+    let mut found = Locals {
+        own: expr.location(),
+        names: BTreeSet::new(),
+    };
     found.visit_typed_expr(expr);
-    found.0
+    found.names
+}
+
+fn local<'e>(expr: &'e TypedExpr) -> Option<&'e str> {
+    match ungroup(expr) {
+        TypedExpr::Var {
+            constructor, name, ..
+        } if matches!(
+            constructor.variant,
+            ValueConstructorVariant::LocalVariable { .. }
+        ) =>
+        {
+            Some(name.as_str())
+        }
+        _ => None,
+    }
+}
+
+/// Whether an expression builds exactly what this pattern took apart.
+fn rebuilds(names: &Names, expr: &TypedExpr, pattern: &TypedPattern) -> bool {
+    let expr = ungroup(expr);
+    if let Pattern::Assign {
+        pattern, location, ..
+    } = pattern
+    {
+        let whole = local(expr).and_then(|name| names.get(name));
+        return matches!(whole, Some(Value::Part(_, at)) if *at == location.start)
+            || rebuilds(names, expr, pattern);
+    }
+    if let Some(name) = local(expr) {
+        return match (names.get(name), pattern) {
+            (Some(Value::Part(_, at)), Pattern::Variable { location, .. }) => *at == location.start,
+            (Some(Value::Built(_, expr, names)), _) => rebuilds(names, expr, pattern),
+            _ => false,
+        };
+    }
+    let all = |parts: &[TypedExpr], patterns: &[TypedPattern]| {
+        let mut pairs = parts.iter().zip(patterns);
+        parts.len() == patterns.len() && pairs.all(|(part, pattern)| rebuilds(names, part, pattern))
+    };
+    match (expr, pattern) {
+        (
+            TypedExpr::Int { int_value, .. },
+            Pattern::Int {
+                int_value: other, ..
+            },
+        ) => int_value == other,
+        (TypedExpr::String { value, .. }, Pattern::String { value: other, .. }) => value == other,
+        (
+            TypedExpr::Float { float_value, .. },
+            Pattern::Float {
+                float_value: other, ..
+            },
+        ) => float_value == other,
+        (
+            TypedExpr::List { elements, tail, .. },
+            Pattern::List {
+                elements: parts,
+                tail: rest,
+                ..
+            },
+        ) => {
+            all(elements, parts)
+                && match (tail, rest) {
+                    (None, None) => true,
+                    (Some(tail), Some(rest)) => rebuilds(names, tail, &rest.pattern),
+                    _ => false,
+                }
+        }
+        (
+            TypedExpr::Tuple { elements, .. },
+            Pattern::Tuple {
+                elements: parts, ..
+            },
+        ) => all(elements, parts),
+        (
+            TypedExpr::Call { fun, arguments, .. },
+            Pattern::Constructor {
+                name,
+                arguments: parts,
+                ..
+            },
+        ) => {
+            let mut pairs = arguments.iter().zip(parts);
+            constructor(fun) == Some(name.as_str())
+                && arguments.len() == parts.len()
+                && pairs.all(|(CallArg { value, .. }, part)| rebuilds(names, value, &part.value))
+        }
+        (
+            expr,
+            Pattern::Constructor {
+                name, arguments, ..
+            },
+        ) => arguments.is_empty() && constructor(expr) == Some(name.as_str()),
+        _ => false,
+    }
 }
 
 impl<'a> Walk<'a> {
     /// A name from anywhere else counts as a parameter that no call can keep.
     fn uses(&self, names: impl IntoIterator<Item = String>) -> Uses {
         let uses = |name: String| match self.names.get(&name) {
-            Some(Value::Same(i)) => Uses::from([*i]),
-            Some(Value::Other(uses, _)) => uses.clone(),
+            Some(Value::Same(uses) | Value::Part(uses, _) | Value::Built(uses, ..)) => uses.clone(),
             None => Uses::from([usize::MAX]),
         };
         names.into_iter().flat_map(uses).collect()
     }
 
-    /// Which parameter this expression gives back.
-    fn same(&self, expr: &TypedExpr) -> Option<usize> {
-        let expr = ungroup(expr);
-        if let TypedExpr::Var { name, .. } = expr {
-            return match self.names.get(name.as_str()) {
-                Some(Value::Same(i)) => Some(*i),
-                _ => None,
-            };
+    /// The parameters that this expression gives back.
+    fn same(&self, expr: &TypedExpr) -> Uses {
+        if let Some(Value::Same(uses)) = local(expr).and_then(|name| self.names.get(name)) {
+            return uses.clone();
         }
-        let mut shapes = self.shapes.iter().rev();
-        let shape = shapes.find(|(_, pattern)| self.rebuilds(expr, pattern));
-        shape.map(|(i, _)| *i)
+        let shapes = self.shapes.iter();
+        let whole = shapes.filter(|(_, pattern)| rebuilds(&self.names, expr, pattern));
+        whole.map(|(i, _)| *i).collect()
     }
 
-    /// Whether an expression builds exactly what this pattern took apart.
-    fn rebuilds(&self, expr: &TypedExpr, pattern: &TypedPattern) -> bool {
-        let expr = ungroup(expr);
-        match (expr, pattern) {
-            (TypedExpr::Var { name, .. }, Pattern::Variable { location, .. }) => {
-                matches!(self.names.get(name.as_str()), Some(Value::Other(_, at)) if *at == location.start)
-            }
-            (
-                TypedExpr::Int { int_value, .. },
-                Pattern::Int {
-                    int_value: other, ..
-                },
-            ) => int_value == other,
-            (TypedExpr::String { value, .. }, Pattern::String { value: other, .. }) => {
-                value == other
-            }
-            (
-                TypedExpr::List { elements, tail, .. },
-                Pattern::List {
-                    elements: parts,
-                    tail: rest,
-                    ..
-                },
-            ) => {
-                let tails = match (tail, rest) {
-                    (None, None) => true,
-                    (Some(tail), Some(rest)) => self.rebuilds(tail, &rest.pattern),
-                    _ => false,
-                };
-                let mut pairs = elements.iter().zip(parts);
-                tails
-                    && elements.len() == parts.len()
-                    && pairs.all(|(element, part)| self.rebuilds(element, part))
-            }
-            (
-                TypedExpr::Tuple { elements, .. },
-                Pattern::Tuple {
-                    elements: parts, ..
-                },
-            ) => {
-                let mut pairs = elements.iter().zip(parts);
-                elements.len() == parts.len()
-                    && pairs.all(|(element, part)| self.rebuilds(element, part))
-            }
-            (
-                TypedExpr::Call { fun, arguments, .. },
-                Pattern::Constructor {
-                    name,
-                    arguments: parts,
-                    ..
-                },
-            ) => {
-                let mut pairs = arguments.iter().zip(parts);
-                constructor(fun) == Some(name.as_str())
-                    && arguments.len() == parts.len()
-                    && pairs.all(|(CallArg { value, .. }, part)| self.rebuilds(value, &part.value))
-            }
-            (
-                expr,
-                Pattern::Constructor {
-                    name, arguments, ..
-                },
-            ) => arguments.is_empty() && constructor(expr) == Some(name.as_str()),
-            _ => false,
-        }
+    fn bind(&mut self, name: &str, value: Value<'a>) {
+        Rc::make_mut(&mut self.names).insert(name.to_owned(), value);
+    }
+
+    /// A name for the result of an expression, as `let` and each stage of a pipe give it.
+    fn assign(&mut self, name: &str, expr: &'a TypedExpr) {
+        let same = self.same(expr);
+        let value = match local(expr).and_then(|name| self.names.get(name)) {
+            Some(value) => value.clone(),
+            None if !same.is_empty() => Value::Same(same),
+            None => Value::Built(self.uses(locals(expr)), expr, self.names.clone()),
+        };
+        self.bind(name, value);
     }
 
     fn itself(&self, fun: &TypedExpr) -> bool {
@@ -194,18 +247,29 @@ impl<'ast> Visit<'ast> for Walk<'ast> {
         self.names = outer;
     }
 
+    // Aiv binds one name with let.
     fn visit_typed_assignment(&mut self, assignment: &'ast TypedAssignment) {
         self.visit_typed_expr(&assignment.value);
-        let value = match (self.same(&assignment.value), &assignment.pattern) {
-            (Some(i), Pattern::Variable { .. }) => Some(Value::Same(i)),
-            _ => None,
-        };
-        let uses = self.uses(locals(&assignment.value));
-        for bound in assignment.pattern.bound_variables() {
-            let other = Value::Other(uses.clone(), bound.location.start);
-            let value = value.clone().unwrap_or(other);
-            self.names.insert(bound.name().to_string(), value);
+        if let Pattern::Variable { name, .. } = &assignment.pattern {
+            self.assign(name, &assignment.value);
         }
+    }
+
+    fn visit_typed_expr_pipeline(
+        &mut self,
+        _: &'ast SrcSpan,
+        first: &'ast TypedPipelineAssignment,
+        stages: &'ast [(TypedPipelineAssignment, PipelineAssignmentKind)],
+        finally: &'ast TypedExpr,
+        _: &'ast PipelineAssignmentKind,
+    ) {
+        let outer = self.names.clone();
+        for stage in std::iter::once(first).chain(stages.iter().map(|(stage, _)| stage)) {
+            self.visit_typed_expr(&stage.value);
+            self.assign(&stage.name, &stage.value);
+        }
+        self.visit_typed_expr(finally);
+        self.names = outer;
     }
 
     fn visit_typed_expr_bin_op(
@@ -246,17 +310,16 @@ impl<'ast> Visit<'ast> for Walk<'ast> {
             let shapes = self.shapes.len();
             for (subject, pattern) in subjects.iter().zip(&clause.pattern) {
                 let uses = self.uses(locals(subject));
+                let same = self.same(subject);
                 for bound in pattern.bound_variables() {
-                    let value = Value::Other(uses.clone(), bound.location.start);
-                    self.names.insert(bound.name().to_string(), value);
+                    let value = Value::Part(uses.clone(), bound.location.start);
+                    self.bind(&bound.name(), value);
                 }
-                if let Some(i) = self.same(subject)
-                    && clause.alternative_patterns.is_empty()
-                {
-                    self.shapes.push((i, pattern));
+                if !same.is_empty() && clause.alternative_patterns.is_empty() {
+                    self.shapes.extend(same.iter().map(|i| (*i, pattern)));
                     // `all -> ...` names the whole value once more.
-                    if let Pattern::Variable { name, .. } = pattern {
-                        self.names.insert(name.to_string(), Value::Same(i));
+                    if let Pattern::Variable { name, .. } | Pattern::Assign { name, .. } = pattern {
+                        self.bind(name, Value::Same(same));
                     }
                 }
             }
@@ -288,7 +351,7 @@ impl<'ast> Visit<'ast> for Walk<'ast> {
         }
         let arguments = arguments.iter().enumerate();
         let kept: Uses = arguments
-            .filter(|(i, argument)| self.same(&argument.value) == Some(*i))
+            .filter(|(i, argument)| self.same(&argument.value).contains(i))
             .map(|(i, _)| i)
             .collect();
         let led: Uses = self.led.iter().flatten().copied().collect();
@@ -339,7 +402,11 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
         let mut walk = Walk {
             module: &ast.name,
             name,
-            names: named.map(|(name, i)| (name, Value::Same(i))).collect(),
+            names: Rc::new(
+                named
+                    .map(|(name, i)| (name, Value::Same(Uses::from([i]))))
+                    .collect(),
+            ),
             shapes: vec![],
             led: vec![],
             found: vec![],
@@ -376,9 +443,10 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
     };
     let text = &source[call.at.start as usize..call.at.end as usize];
     let name = fun.name.as_ref().map_or("", |(_, name)| name.as_str());
-    let text = match text.lines().count() {
-        1 => text,
-        _ => name,
+    // A stage of a pipe holds only a part of its call.
+    let text = match text.lines().count() == 1 && text.contains('(') {
+        true => text.to_owned(),
+        false => format!("This call of {name}"),
     };
     let kept = call.led.iter().filter_map(|i| {
         let name = fun.arguments[*i].get_variable_name()?;

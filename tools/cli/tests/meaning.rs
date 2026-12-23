@@ -1,7 +1,7 @@
 //! A program that checks means what its author reads, and a finished line never picks
 //! one of two readings.
 use serde_json::Value;
-use std::{fs, path::Path, process::Command};
+use std::{collections::BTreeSet, fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 
 const USER: &str = "User(id String, by String)\n";
@@ -382,6 +382,221 @@ fn a_call_to_itself_that_cannot_end_is_refused() {
         message.starts_with("sum(xs) never ends.") && message.ends_with("Pass rest."),
         "{message}"
     );
+}
+
+/// T006 reads what a call gives and not how it is written. Every spelling of a call times
+/// every shape of a value: what a row took apart never ends, and anything else is accepted.
+#[test]
+fn every_spelling_of_a_call_that_keeps_its_value_never_ends() {
+    // A pattern, the same value again, another value, and how the program starts.
+    const SHAPES: [(&str, &str, &str, &str); 20] = [
+        ("0", "0", "1", "0"),
+        ("-1", "-1", "1", "0"),
+        ("1.5", "1.5", "2.5", "0.5"),
+        ("\"a\"", "\"a\"", "\"b\"", "\"c\""),
+        ("[]", "[]", "[1]", "[2]"),
+        ("[x, ..rest]", "[x, ..rest]", "rest", "[2]"),
+        ("[x, y]", "[x, y]", "[y, x, y]", "[2]"),
+        ("[_, ..]", "a", "[]", "[2]"),
+        ("[_, ..] as all", "all", "[]", "[2]"),
+        ("True", "True", "False", "False"),
+        ("Off", "Off", "On(1)", "On(2)"),
+        ("Off as o", "o", "On(1)", "On(2)"),
+        ("On(n)", "On(n)", "On(n + 1)", "Off"),
+        ("On(1)", "On(1)", "On(2)", "Off"),
+        ("On(n) as o", "On(n)", "Off", "Off"),
+        ("Pt(x, y)", "Pt(x, y)", "Pt(x: y, y: x)", "Pt(x: 1, y: 2)"),
+        ("Pt(x: 1, ..)", "a", "Pt(x: 2, y: 2)", "Pt(x: 1, y: 2)"),
+        ("Ok(n)", "Ok(n)", "Error(n)", "Error(1)"),
+        ("#(n, 1)", "#(n, 1)", "#(1, n)", "#(2, 2)"),
+        ("#(Off as o, [])", "#(o, [])", "#(On(1), [])", "#(Off, [1])"),
+    ];
+    const CALLS: [&str; 8] = [
+        "f(V,k) <> \"!\"",
+        "V,k |> f loud",
+        "V,k |> f loud loud",
+        "\n    let v = V\n    f(v,k)",
+        "\n    let v = V\n    let w = v\n    w,k |> f loud",
+        "\n    let v = V\n    let w = v\n    f(w,k)",
+        "case k > 1\n    True -> f(V,k) <> \"!\"\n    False -> \"n\"",
+        "keep(#(f(V,k),1))",
+    ];
+    // One equation for each spelling. A refusal names the row of each one at fault.
+    let program = |pattern: &str, value: &str, start: &str| {
+        let mut text = "S = On(Int) | Off\nPt(x Int, y Int)\nloud s = s <> \"!\"\nkeep pair = case pair\n  #(s, _) -> s\n".to_owned();
+        let mut rows = BTreeSet::new();
+        for (i, call) in CALLS.iter().enumerate() {
+            // A call in front of a pipe is its first stage.
+            let stage = ["On", "Ok", "Error"].iter().find_map(|name| {
+                let inner = value.strip_prefix(name)?.strip_prefix('(')?;
+                Some(format!("{} |> {name} f(k)", inner.strip_suffix(')')?))
+            });
+            let call = match stage {
+                Some(stage) => call.replace("V,k |> f", &stage),
+                None => call.to_string(),
+            };
+            let call = call.replace('V', value);
+            let call = call
+                .replace("f(", &format!("f{i}("))
+                .replace("|> f ", &format!("|> f{i} "));
+            text += &format!("f{i} a k = case a\n  {pattern} -> ");
+            let at = call.find(&format!("f{i}")).unwrap();
+            let row = |text: &str| text.matches('\n').count() as u64 + 1;
+            rows.insert(row(&text) + row(&call[..at]) - 1);
+            text += &format!("{call}\n  _ -> \"y\"\n");
+        }
+        let starts: Vec<_> = (0..CALLS.len())
+            .map(|i| format!("f{i}({start},2)"))
+            .collect();
+        (format!("{text}main = {}\n", starts.join(" <> ")), rows)
+    };
+    let refused_rows = |main: &str| {
+        let dir = project(&[("domain", USER), ("main", main)]);
+        let out = kit(dir.path(), &["check", "--json"]);
+        if out.status.success() {
+            return BTreeSet::new();
+        }
+        let d: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(d["code"], "T006", "{main}\n{d}");
+        let message = d["message"].as_str().unwrap();
+        let others = message
+            .lines()
+            .filter_map(|line| line.strip_prefix("Then T006 at "));
+        let others = others.flat_map(|line| line.split(':').next().unwrap().split(", "));
+        let mut rows: BTreeSet<u64> = others.map(|row| row.parse().unwrap()).collect();
+        rows.insert(d["line"].as_u64().unwrap());
+        rows
+    };
+    std::thread::scope(|scope| {
+        for shapes in SHAPES.chunks(5) {
+            scope.spawn(move || {
+                for (pattern, same, other, start) in shapes {
+                    let (never, rows) = program(pattern, same, start);
+                    assert_eq!(refused_rows(&never), rows, "{never}");
+                    let (ends, _) = program(pattern, other, start);
+                    assert_eq!(refused_rows(&ends), BTreeSet::new(), "{ends}");
+                }
+            });
+        }
+    });
+    let checks = |main: &str| {
+        let dir = project(&[("domain", USER), ("main", main)]);
+        let out = kit(dir.path(), &["check", "--json"]);
+        match out.status.success() {
+            true => "OK".to_owned(),
+            false => {
+                let d: Value = serde_json::from_slice(&out.stderr).unwrap();
+                format!("{} {}", d["code"].as_str().unwrap(), d["message"])
+            }
+        }
+    };
+    // Two parameters that look alike, and a stage behind the first one.
+    for (row, value) in [
+        ("0, 0", "0,0"),
+        ("[], []", "[],[]"),
+        ("True, True", "True,True"),
+        ("Off, Off", "Off,Off"),
+        ("#(1, x), #(1, y)", "#(1,x),#(1,y)"),
+    ] {
+        for call in ["f(V) <> \"!\"", "V |> f loud"] {
+            let call = call.replace('V', value);
+            let never = format!(
+                "S = On(Int) | Off\nmain = \"m\"\nkeep = On(1)\nloud s = s <> \"!\"\nf a b = case a, b\n  {row} -> {call}\n  _, _ -> \"y\"\n"
+            );
+            let said = checks(&never);
+            assert!(said.starts_with("T006"), "{never}\n{said}");
+        }
+    }
+    for (main, code) in [
+        (
+            "main = f(Off)\nS = On(Int) | Off\nf a = case a\n  On(n) -> n |> On f\n  Off -> 0\n",
+            "T006",
+        ),
+        (
+            "main = f(Off)\nS = On(Int) | Off\nf a = case a\n  On(n) -> n |> up On f\n  Off -> 0\nup n = n + 1\n",
+            "OK",
+        ),
+        (
+            "main = sum([1])\nadd a b = a + b\nsum xs = case xs\n  [] -> 0\n  [x, ..rest] -> xs |> sum add(x)\n",
+            "T006",
+        ),
+        (
+            "main = sum([1])\nadd a b = a + b\nsum xs = case xs\n  [] -> 0\n  [x, ..rest] -> rest |> sum add(x)\n",
+            "OK",
+        ),
+        (
+            "main = f(\"a\")\nid x = x\nid2 s = s |> id2 id\nf s = s\n",
+            "T006",
+        ),
+    ] {
+        assert!(checks(main).starts_with(code), "{main}\n{}", checks(main));
+    }
+}
+
+/// What decides whether a call runs can stand in any place. Each of these ends, because
+/// something that led to the call changes.
+#[test]
+fn a_call_to_itself_that_ends_is_accepted() {
+    for (body, printed) in [
+        // Every operator that can decide, and every one that cannot.
+        ("f n = n > 100 || f(n + 1)", "True"),
+        ("f n = n < 100 && f(n + 1)", "False"),
+        ("f n = !(n < 100) || f(n + 1)", "True"),
+        ("f n = n > 100 || n > 50 && n < 60 || f(n + 1)", "True"),
+        ("f n = n > 100 || n < 200 && f(n + 1)", "True"),
+        ("f n = (n > 100) == True || f(n + 1)", "True"),
+        (
+            "f n =\n  n > 100 || n == 50 -> True\n  _ -> f(n + 1)",
+            "True",
+        ),
+        (
+            "f n =\n  n > 100 -> True\n  f(n + 1) -> True\n  _ -> False",
+            "True",
+        ),
+        // A guard, a value that the guard names, and a guard of another row.
+        (
+            "limit = 100\nf n = case n\n  m if m > limit -> True\n  m -> f(m + 1)",
+            "True",
+        ),
+        (
+            "f n = case n\n  m if m < 100 && m > 0 -> f(m + 1)\n  _ -> n > 9",
+            "True",
+        ),
+        // A binding and a stage between the value and the call.
+        (
+            "f n =\n  let m = n + 1\n  m > 100 -> True\n  _ -> f(m)",
+            "True",
+        ),
+        (
+            "up n = n + 1\nid b = b\nf n =\n  n > 100 -> True\n  _ -> n |> up f id",
+            "True",
+        ),
+        (
+            "up n = n + 1\nid b = b\nf n =\n  n > 100 -> True\n  _ -> n |> up up f",
+            "True",
+        ),
+        // The value that changes is the one that decides.
+        ("g n top = n > top || g(n + 1, top)\nf n = g(n, 9)", "True"),
+        ("g n top = n > top || g(n, top - 1)\nf n = g(n, 9)", "True"),
+        ("g a b = a > b || g(b, a)\nf n = g(n, 9)", "True"),
+        (
+            "g xs n = case xs\n  [] -> n > 1\n  [_, ..rest] if n > 2 -> g(rest, n)\n  _ -> g(xs, n + 1)\nf n = g([1, 2], n)",
+            "True",
+        ),
+        (
+            "g p = case p\n  #(0, b) -> b > 0\n  #(a, b) -> g(#(a - 1, b))\nf n = g(#(n, 1))",
+            "True",
+        ),
+        (
+            "g p = case p\n  #(0, b) -> b > 0\n  #(a, 1) -> g(#(1, a - 1))\n  #(a, b) -> g(#(a - 1, b))\nf n = g(#(n, 2))",
+            "True",
+        ),
+    ] {
+        let program = format!(
+            "main!Print = 3 |> f show print\nshow b = case b\n  True -> \"True\"\n  False -> \"False\"\n{body}\n"
+        );
+        runs(&program, &format!("{printed}\n"));
+    }
 }
 
 /// Each binding below an arrow has a row, and the last row is the value.
