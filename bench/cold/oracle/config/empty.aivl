@@ -1,1 +1,1 @@
-main key:String next:domain.Document prior:Result(domain.Document,Nil) = candidate.main("",next,prior)
+main _key next Document prior = candidate.main("",next,prior)

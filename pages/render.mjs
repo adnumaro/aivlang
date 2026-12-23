@@ -2,10 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.6',
-  edition: 4,
+  version: '0.3.0-dev.8',
   status: 'Development build',
-  notesDigest: 'd702020a1a7f34a350077e4c0374c9cbceca73a93342b4853b6e77a2c4096adc'
+  notesDigest: '9cf975c905195edea916ddfd5d7cf3968c1cb66d50262d385a944fd125a50068'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -96,7 +95,7 @@ function home(version, date, pilot) {
   if (version !== homeRelease.version) throw Error('Review the home page summary for ' + version)
   return `<section class="hero wrap" aria-labelledby="headline">
   <div>
-    <p class="label">Edition ${homeRelease.edition} <span>·</span> ${version}</p>
+    <p class="label">${version}</p>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
@@ -121,12 +120,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>A check that stays within its memory</h3>
-        <p>One recorded reply of 200 KB could take all the memory of a machine in <code>aivk check</code>. The comparison with recorded replies now has 256 MB of heap for a reply and two minutes for all of them. Past a limit the answer is <code>N104</code>, and no partial result is used.</p>
+        <h3>One syntax</h3>
+        <p>Aiv has one syntax and no editions. A record is <code>Order(id String, total Int)</code> and alternatives are <code>Stage = Paid | Held(String)</code>. <code>print</code>, <code>trace</code> and <code>Error</code> are ordinary calls, and a <code>?</code> marks an expression that is still missing. A manifest with an <code>edition</code> key is refused.</p>
       </div>
       <div>
-        <h3>What still meets a limit</h3>
-        <p>A very large honest reply can be refused, and <code>aivk inspect --samples</code> meets the limits sooner than <code>aivk check</code>. The Kit still reads each sample file whole before the comparison, so a file of 10 GB is not bounded yet.</p>
+        <h3>What nobody has tried</h3>
+        <p>No fresh author has written in this syntax, so nothing says that it costs less. The Kit does not migrate a project of an earlier version: <code>aivk check</code> prints the finished rows. One review found six cases before the syntax landed. Five are fixed and nobody has reviewed the corrected tree.</p>
       </div>
     </div>
   </div>

@@ -66,7 +66,7 @@ impl<'ast> Visit<'ast> for References {
         // Inspect every resolved function reference. This includes named
         // callbacks and calls inside an immediate protocol.inspect closure.
         if let Some(target) = function_name(expr) {
-            if target == "aiv/observe.tap" {
+            if matches!(target.as_str(), "aiv/observe.tap" | "aiv/observe.trace") {
                 // A preceding edit can move a compiler-generated trace ID.
                 self.trace_sites.push(expr.location().start);
             }

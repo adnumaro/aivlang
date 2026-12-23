@@ -8,6 +8,9 @@ use aiv_core::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+const OPAQUE: &str =
+    "Generic, external, private and opaque types have no transport representation.";
+
 fn invalid(reason: &str) -> Diagnostic {
     Diagnostic::project("D004", format!("Typed transaction · {reason}"))
 }
@@ -119,12 +122,17 @@ fn shape(
                 .iter()
                 .find(|t| t.name.as_str() == name)
         })
-        .filter(|t| {
-            t.publicity.is_public() && !t.opaque && args.is_empty() && !t.constructors.is_empty()
-        })
-        .ok_or_else(|| {
-            invalid("Generic, external, private and opaque types have no transport representation.")
-        })?;
+        .filter(|t| t.publicity.is_public() && args.is_empty() && !t.constructors.is_empty())
+        .ok_or_else(|| invalid(OPAQUE))?;
+    if t.opaque {
+        let alone = modules[path].definitions.functions.is_empty();
+        return Err(invalid(&match alone {
+            true => OPAQUE.to_owned(),
+            false => format!(
+                "{name} belongs to {path}, and only its equations build one. The host builds the values that it reads, so declare {name} in a module that holds only types."
+            ),
+        }));
+    }
     let id = format!("<<\"{path}.{name}\">>");
     if t.constructors.iter().all(|c| c.arguments.is_empty()) {
         // A web response must recover exactly one spelling from each BEAM atom.

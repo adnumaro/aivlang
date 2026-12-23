@@ -1,19 +1,18 @@
 #!/bin/bash
 # What one `matches` call can cost, through the Kit. Run it with `load`, `time`
-# or `cost`. AIVK selects a Kit, OLD a second one for `cost`. On a busy machine
-# a time under 50 ms says nothing.
+# or `cost`. AIVK selects a Kit, OLD a second one for `cost`. Both have to
+# accept the program below. On a busy machine a time under 50 ms says nothing.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 kit=${AIVK:-$root/bin/aivk}
 dir=$(mktemp -d)
 busy=()
-trap 'kill ${busy[@]+"${busy[@]}"} 2>/dev/null || true; rm -rf "$dir"' EXIT
+trap '{ kill ${busy[@]+"${busy[@]}"}; wait; } 2>/dev/null || true; rm -rf "$dir"' EXIT
 
 # A worker with one match for each row and one with ten.
 for calls in 1 10; do
     mkdir -p "$dir/$calls/src"
     cat > "$dir/$calls/aiv.toml" <<'END'
-edition = 4
 entry = "main"
 [modules.main]
 exports = ["main"]
@@ -25,6 +24,14 @@ END
         printf '}\n'
     } > "$dir/$calls/src/main.aivl"
     comma=
+    for name in OLD kit; do
+        [[ -n "${!name:-}" ]] || continue
+        "${!name}" check "$dir/$calls" > "$dir/said" 2>&1 || {
+            echo "${!name} refuses the program of this check:"
+            cat "$dir/said"
+            exit 1
+        } >&2
+    done
 done
 worker() { (cd "$dir/$1" && ERL_FLAGS='+S 2:2' "${2:-$kit}" run); }
 # row PATTERN TEXT COUNT END writes COUNT copies of TEXT and then END.

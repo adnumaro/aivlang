@@ -31,9 +31,8 @@ base n = case n
   2 -> #("b",2,"Título")
   _ -> #(" ",3," ")
 
-frame empty owner revision phase title previous =
-  case base((previous - 1) / 3)
-    #(who,count,name) -> details(empty,owner,revision,phase,title,previous,who,count,name)
+frame empty owner revision phase title previous = case base((previous - 1) / 3)
+  #(who,count,name) -> details(empty,owner,revision,phase,title,previous,who,count,name)
 
 details empty owner revision phase title previous who count name =
   let past = stage((previous - 1) % 3)

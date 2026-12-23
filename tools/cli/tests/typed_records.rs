@@ -111,13 +111,13 @@ fn reservation(status: &str) -> Value {
 #[cfg(feature = "server")]
 #[test]
 fn positional_vote_types_reach_the_packaged_transaction_without_access_or_web() {
-    let rule = r#"main id value:domain.Data previous =
+    let rule = r#"main id value Data previous =
   let allowed = case previous
     Error(Nil) -> value.n == 1
     Ok(old) -> value.n == old.n + 1
-  id != "r" -> tx.Reject("key")
-  !allowed -> tx.Reject("order")
-  _ -> tx.Commit"#;
+  id != "r" -> Reject("key")
+  !allowed -> Reject("order")
+  _ -> Commit"#;
     let first = json!({"n":1});
     let second = json!({"n":2});
     let cases = [
@@ -129,28 +129,24 @@ fn positional_vote_types_reach_the_packaged_transaction_without_access_or_web() 
         frame(1, &second, &first).replace("\"key\":\"r\"", "\"key\":\"s\""),
     ];
     let explicit = rule.replace(
-        "id value:domain.Data previous",
-        "id:String value:domain.Data previous:Result(domain.Data,Nil)",
+        "id value Data previous",
+        "id value Data previous Result(Data,Nil)",
     );
-    for source in [rule, &explicit] {
-        let dir = fixture("pub type Data { Data(n:Int) }", source);
-        let manifest = dir.path().join("aiv.toml");
-        let config = fs::read_to_string(&manifest)
-            .unwrap()
-            .replace("edition = 3", "edition = 4");
-        fs::write(manifest, config).unwrap();
-        assert_eq!(
-            probe(&dir, &cases),
-            [
-                json!({"commit":true}),
-                json!({"reject":"order"}),
-                json!({"commit":true}),
-                json!({"reject":"order"}),
-                json!({"reject":"invalid_record"}),
-                json!({"reject":"key"}),
-            ]
-        );
-    }
+    let dir = fixture("Data(n Int)", rule);
+    assert_eq!(
+        probe(&dir, &cases),
+        [
+            json!({"commit":true}),
+            json!({"reject":"order"}),
+            json!({"commit":true}),
+            json!({"reject":"order"}),
+            json!({"reject":"invalid_record"}),
+            json!({"reject":"key"}),
+        ]
+    );
+    // The host already gives these two types.
+    let dir = fixture("Data(n Int)", &explicit);
+    assert_eq!(check(&dir).unwrap_err()["code"], "P010");
 }
 
 #[cfg(feature = "server")]
@@ -274,14 +270,14 @@ fn malformed_frames_cannot_leak_or_desynchronize_the_next_vote() {
 #[test]
 fn nullable_values_lists_enums_and_utf8_are_decoded_without_defaults() {
     let dir = fixture(
-        r#"pub type Role { TeamLead Member }
-pub type Data { Data(name: Result(String, Nil), flags: List(List(Bool)), people: List(Result(Role, Nil))) }"#,
-        r#"main key:String next:domain.Data prior:Result(domain.Data,Nil) =
-  next.name == Error(Nil) -> tx.Reject("empty")
-  next.name != Ok("水🌱") -> tx.Reject("unicode")
-  next.flags != [[True,False],[]] -> tx.Reject("flags")
-  next.people != [Ok(domain.TeamLead),Error(Nil)] -> tx.Reject("roles")
-  _ -> tx.Commit"#,
+        r#"Role = TeamLead | Member
+Data(name Result(String, Nil), flags List(List(Bool)), people List(Result(Role, Nil)))"#,
+        r#"main key next Data prior =
+  next.name == Error(Nil) -> Reject("empty")
+  next.name != Ok("水🌱") -> Reject("unicode")
+  next.flags != [[True,False],[]] -> Reject("flags")
+  next.people != [Ok(TeamLead),Error(Nil)] -> Reject("roles")
+  _ -> Commit"#,
     );
     let good = json!({"name":"水🌱","flags":[[true,false],[]],"people":["TeamLead",null]});
     let mut frames = vec![frame(0, &good, &json!({}))];
@@ -311,59 +307,55 @@ pub type Data { Data(name: Result(String, Nil), flags: List(List(Bool)), people:
 
 #[test]
 fn transport_requires_the_same_concrete_public_nominal_record() {
-    let main = "main key:String next:domain.Data prior:Result(domain.Data,Nil) = tx.Commit";
+    let main = "main key String next Data prior Result(Data,Nil) = Commit";
     for (domain, signature, reason) in [
         (
-            "pub type Data { Data(n:Int) }\npub type Other { Other(n:Int) }",
-            main.replace("Result(domain.Data", "Result(domain.Other"),
+            "Data(n Int)\nOther(n Int)",
+            main.replace("Result(Data", "Result(Other"),
             "same nominal",
         ),
         (
-            "pub type Data { Data(n:Int) }",
-            main.replace("key:String", "key:Int"),
+            "Data(n Int)",
+            main.replace("key String", "key Int"),
             "same nominal",
         ),
         (
-            "pub type Data { Data(n:Int) }",
+            "Data(n Int)",
             main.replace(",Nil)", ",String)"),
             "same nominal",
         ),
+        // A type beside equations belongs to its module, so the host cannot build one.
         (
-            "pub opaque type Data { Data(n:Int) }",
+            "Data(n Int)\nsample = Data(1)",
             main.into(),
-            "opaque",
+            "only its equations build one",
         ),
         (
-            "pub type Data { Data(n:Result(Result(Int,Nil),Nil)) }",
+            "Data(n Result(Result(Int,Nil),Nil))",
             main.into(),
             "ambiguous",
         ),
-        ("pub type Data { Data(Int) }", main.into(), "named"),
-        (
-            "pub type Data { Empty Full(n:Int) }",
-            main.into(),
-            "single record",
-        ),
-        (
-            "pub type Data { A B }",
-            main.into(),
-            "non-empty public record",
-        ),
-        (
-            "pub type Data { Data(children:List(Data)) }",
-            main.into(),
-            "Recursive",
-        ),
-        ("pub type Data { Data(n:Float) }", main.into(), "Int"),
+        ("Data(Int)", main.into(), "named"),
+        ("Data = Empty | Full(n Int)", main.into(), "single record"),
+        ("Data = A | B", main.into(), "non-empty public record"),
+        ("Data(children List(Data))", main.into(), "Recursive"),
+        ("Data(n Float)", main.into(), "Int"),
     ] {
         let dir = fixture(domain, &signature);
+        if domain.contains("sample") {
+            let manifest = dir.path().join("aiv.toml");
+            let config = fs::read_to_string(&manifest).unwrap();
+            fs::write(
+                manifest,
+                config.replace("exports = []", "exports = [\"sample\"]"),
+            )
+            .unwrap();
+        }
         let err = check(&dir).unwrap_err();
         assert_eq!(err["code"], "D004", "{domain} {err}");
         assert!(err.to_string().contains(reason), "{domain} {err}");
         assert!(!dir.path().join("build").exists());
     }
-    let private = fixture("type Data { Data(n:Int) }", main);
-    assert_eq!(check(&private).unwrap_err()["code"], "T001");
 }
 
 #[cfg(feature = "server")]
@@ -387,14 +379,14 @@ fn transaction_version_is_bounded_independently_of_domain_integers() {
 #[test]
 fn pure_text_and_list_operations_link_without_json_imports() {
     let dir = fixture(
-        "pub type Data { Data(title: String, tags: List(String)) }",
-        r#"main key:String next:domain.Data prior:Result(domain.Data,Nil) =
+        "Data(title String, tags List(String))",
+        r#"main key next Data prior =
   let title = text.trim(next.title)
-  text.length(title) != 3 -> tx.Reject("length")
-  text.bytes(title) > 8 -> tx.Reject("bytes")
-  !text.matches(title, "^A..$") -> tx.Reject("pattern")
-  list.length(next.tags) != 2 -> tx.Reject("tags")
-  _ -> tx.Commit"#,
+  text.length(title) != 3 -> Reject("length")
+  text.bytes(title) > 8 -> Reject("bytes")
+  !text.matches(title, "^A..$") -> Reject("pattern")
+  list.length(next.tags) != 2 -> Reject("tags")
+  _ -> Commit"#,
     );
     let manifest = dir.path().join("aiv.toml");
     let source = fs::read_to_string(&manifest)

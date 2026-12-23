@@ -1,44 +1,44 @@
-update old:List(slots.Slot) items:List(design.Item) epoch:Int =
+update old items epoch =
   let edits = plan(old,items,epoch,0)
   apply(old,edits)
 
-plan old items:List(design.Item) epoch position = case items
+plan old items epoch position = case items
   [] -> []
   [item, ..rest] -> [edit(old,item,epoch,position), ..plan(old,rest,epoch,position+1)]
 
-edit old item:design.Item epoch position =
+edit old item epoch position =
   let before = find(old,item,position,0)
-  before.handle == 0 -> slots.Set(slots.Slot(1+epoch*100+position,item))
-  before.item == item -> slots.Keep(before.handle)
-  _ -> slots.Set(slots.Slot(before.handle,item))
+  before.handle == 0 -> Set(Slot(handle: 1+epoch*100+position,item))
+  before.item == item -> Keep(before.handle)
+  _ -> Set(Slot(handle: before.handle,item))
 
-find rows:List(slots.Slot) item:design.Item position index = case rows
-  [] -> slots.Slot(0,item)
+find rows List(Slot) item position index = case rows
+  [] -> Slot(handle: 0,item)
   [row, ..rest] -> case same(row.item.kind,item.kind,index,position)
     True -> row
     False -> find(rest,item,position,index+1)
 
-same before:design.Kind after:design.Kind index:Int position:Int = case #(before,after)
-  #(design.Control(_,a,k,_,_,_),design.Control(_,b,j,_,_,_)) -> a == b && k == j
-  #(design.Control(_,_,_,_,_,_),_) | #(_,design.Control(_,_,_,_,_,_)) -> False
+same before after index position Int = case #(before,after)
+  #(Control(name: a,key: k,..),Control(name: b,key: j,..)) -> a == b && k == j
+  #(Control(..),_) | #(_,Control(..)) -> False
   _ -> index == position
 
-apply old edits:List(slots.Edit) = case edits
+apply old edits = case edits
   [] -> []
-  [slots.Set(row), ..rest] -> [row, ..apply(old,rest)]
-  [slots.Keep(id), ..rest] -> retain(old,id,apply(old,rest))
+  [Set(row), ..rest] -> [row, ..apply(old,rest)]
+  [Keep(id), ..rest] -> retain(old,id,apply(old,rest))
 
-retain old:List(slots.Slot) id remaining = case old
+retain old List(Slot) id remaining = case old
   [] -> []
   [row, .._] if row.handle == id -> [row, ..remaining]
   [_, ..rest] -> retain(rest,id,remaining)
 
-content rows:List(slots.Slot) = case rows
+content rows List(Slot) = case rows
   [] -> []
   [row, ..rest] -> [row.item, ..content(rest)]
 
-handle rows:List(slots.Slot) name:String key:Int = case rows
+handle rows List(Slot) name key = case rows
   [] -> 0
   [row, ..rest] -> case row.item.kind
-    design.Control(_,action,id,_,_,_) if action == name && id == key -> row.handle
+    Control(name: action,key: id,..) if action == name && id == key -> row.handle
     _ -> handle(rest,name,key)

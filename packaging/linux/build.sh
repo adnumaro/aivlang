@@ -47,7 +47,7 @@ aivk bundle workshop --out service
 test "$(escript service/app.escript --check)" = OK
 
 cp -R /opt/aiv/examples/equations .
-aivk single --check --json < equations/src/main.aivl | grep '"edition":4'
+aivk single --check --json < equations/src/main.aivl | grep '"ok":true'
 test "$(aivk run equations)" = 'Hello, Aiv!'
 # Exercise the exact same program under every advisory decision with networking
 # disabled. The operator's copy stays strict. Only this test copy can change.
@@ -76,7 +76,7 @@ aivc build inventory.step /opt/aiv/examples/transfer -o inventory
 check_elf ./inventory
 test "$(echo '10 0 0 9 2 1 4 9' | ./inventory)" = '6 4 0 10 9 0'
 CHECK
-echo "Verified $image with OTP, edition 4 and a native inventory transition."
+echo "Verified $image with OTP, a program and a native inventory transition."
 if [ "${2:-}" = --service ]; then
     packaging/linux/service-smoke.sh "$image"
 fi

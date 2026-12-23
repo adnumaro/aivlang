@@ -1,33 +1,33 @@
-emit result:Bool!Print =
-  result -> ~p"hit"
-  _ -> ~p"miss"
+emit result!Print =
+  result -> print("hit")
+  _ -> print("miss")
 
-dynamic input:String regex:String = text.matches(input,regex)
+dynamic input regex = text.matches(input,regex)
 
-repeat unit:String count:Int =
+repeat unit count =
   count == 0 -> ""
   count%2 == 1 -> unit <> repeat(unit,count-1)
   _ -> repeat(unit <> unit,count/2)
 
-subject bytes:Int pattern:String =
+subject bytes pattern =
   let input = repeat("a",bytes)
   json.matches(input,pattern)
 
-wide bytes:Int pattern:String =
+wide bytes pattern =
   let input = repeat("é",2047) <> repeat("a",bytes-4094)
   text.matches(input,pattern)
 
-pattern bytes:Int =
+pattern bytes =
   let input = repeat("é",510) <> repeat("a",bytes-1022)
   json.matches(input,"^" <> input <> "$")
 
-depth n:Int =
+depth n =
   let regex = repeat("(",n) <> "a" <> repeat(")",n)
   json.matches("a",regex)
 
-states last:String =
+states last =
   let regex = repeat("a{128}",15) <> last
-  json.matches(repeat("a",2048),regex)
+  "a",2048 |> repeat json.matches(regex)
 
 skip = False && subject(4097,"a$")
 

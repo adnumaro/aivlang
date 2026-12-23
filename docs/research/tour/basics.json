@@ -2,45 +2,57 @@
   {
     "id": "hello",
     "title": "Print a line",
-    "intro": "Start with main. The !Print effect lets it write to the console. The expression after = prints a string and returns Nil.",
-    "source": "main!Print = ~p\"ok\"",
+    "intro": "Start with main. The !Print effect lets it write to the console. print shows a String and gives it back, so it is also the result of main.",
+    "source": "main!Print = print(\"ok\")",
     "output": "ok",
     "operations": [
       {
         "id": "print-literal",
         "title": "Print a literal",
-        "canonical": "~p\"ok\"",
-        "note": "Attach the quote directly to ~p. Even a single space here changes how the Kit reads the argument.",
+        "canonical": "print(\"ok\")",
+        "note": "print is called like every function. The parentheses are part of the call.",
         "variants": [
           {
-            "code": "~p(\"ok\")",
-            "kind": "historical",
-            "error": "P007"
+            "code": "print \"ok\"",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "A call always has parentheses."
           },
           {
-            "code": "~p((\"ok\"))",
-            "kind": "historical",
-            "error": "P007"
+            "code": "print (\"ok\")",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "The parenthesis touches the name."
           },
           {
-            "code": "~p(f\"ok\")",
-            "kind": "historical",
-            "error": "P007"
+            "code": "~p\"ok\"",
+            "kind": "rejected",
+            "error": "P005",
+            "note": "Older releases printed with a sigil. Aiv has none now."
           },
           {
             "code": "console.println(\"ok\")",
-            "kind": "historical",
-            "error": "P007"
+            "kind": "rejected",
+            "error": "P007",
+            "note": "print is the one spelling. The Kit refuses the call that it stands for."
           },
           {
-            "code": "~p \"ok\"",
+            "code": "\"ok\" |> print",
             "kind": "rejected",
-            "error": "P005"
+            "error": "P007",
+            "note": "A pipe needs at least two calls."
           },
           {
-            "code": "~print\"ok\"",
+            "code": "print(f\"ok\")",
             "kind": "rejected",
-            "error": "P005"
+            "error": "P007",
+            "note": "A template needs a value."
+          },
+          {
+            "code": "print('ok')",
+            "kind": "rejected",
+            "error": "P001",
+            "note": "A String has double quotes."
           }
         ]
       },
@@ -57,12 +69,20 @@
           {
             "code": "main =",
             "kind": "rejected",
-            "error": "E201"
+            "error": "E201",
+            "note": "The equation prints without saying so."
           },
           {
             "code": "main()!Print =",
             "kind": "rejected",
-            "error": "P003"
+            "error": "P007",
+            "note": "A declaration without parameters has no parentheses."
+          },
+          {
+            "code": "main!{Print} =",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "A list of effects has commas and no braces."
           }
         ]
       }
@@ -71,34 +91,49 @@
   {
     "id": "expressions",
     "title": "Print an expression",
-    "intro": "Join two strings with <>. For a computed argument, put the expression inside parentheses. The result is a single line.",
-    "source": "main!Print = ~p(\"Hello, \" <> \"Aiv!\")",
+    "intro": "Join two strings with <>. The argument of print can be any String expression.",
+    "source": "main!Print = print(\"Hello, \" <> \"Aiv!\")",
     "output": "Hello, Aiv!",
     "operations": [
       {
         "id": "print-expression",
         "title": "Print a computed string",
-        "canonical": "~p(\"Hello, \" <> \"Aiv!\")",
+        "canonical": "print(\"Hello, \" <> \"Aiv!\")",
         "note": "The closing parenthesis marks the end of the argument.",
         "variants": [
           {
-            "code": "~p((\"Hello, \" <> \"Aiv!\"))",
+            "code": "print((\"Hello, \" <> \"Aiv!\"))",
             "kind": "grouping"
           },
           {
-            "code": "~p (\"Hello, \" <> \"Aiv!\")",
+            "code": "print \"Hello, \" <> \"Aiv!\"",
             "kind": "rejected",
-            "error": "P005"
+            "error": "P007",
+            "note": "Without parentheses the end of the argument is unclear."
           },
           {
-            "code": "~p\"Hello, \" <> \"Aiv!\"",
+            "code": "~p(\"Hello, \" <> \"Aiv!\")",
             "kind": "rejected",
-            "error": "T001"
+            "error": "P005",
+            "note": "The sigil of older releases."
           },
           {
-            "code": "console.println(\"Hello, \" <> \"Aiv!\")",
-            "kind": "historical",
-            "error": "P007"
+            "code": "print(\"Hello, \" ++ \"Aiv!\")",
+            "kind": "rejected",
+            "error": "P001",
+            "note": "The operator of other languages."
+          },
+          {
+            "code": "print(\"Hello, \",\"Aiv!\")",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "print takes one String."
+          },
+          {
+            "code": "\"Hello, \" <> \"Aiv!\" |> print",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "A pipe needs at least two calls."
           }
         ]
       }
@@ -107,56 +142,73 @@
   {
     "id": "print-text",
     "title": "Print a string variable",
-    "intro": "Inside a print template, $s inserts the string bound to s. In a plain string, the same characters stay literal.",
-    "source": "main!Print =\n  let s = \"Aiv\"\n  ~p\"$s\"",
+    "intro": "Bind a name with let and use it on the following lines. print takes the variable directly.",
+    "source": "main!Print =\n  let s = \"Aiv\"\n  print(s)",
     "output": "Aiv",
     "operations": [
       {
         "id": "print-variable",
         "title": "Print the value of s",
-        "canonical": "~p\"$s\"",
-        "note": "A direct argument and a template with one variable print the same string here.",
+        "canonical": "print(s)",
+        "note": "A variable needs no quotes and no template.",
         "variants": [
           {
-            "code": "~p(s)",
+            "code": "print(f\"$s\")",
             "kind": "sugar",
-            "note": "The direct argument prints this String without the template step."
+            "note": "A template that holds only s builds the same String."
           },
           {
-            "code": "~p(\"$s\")",
-            "kind": "different",
-            "output": "$s",
-            "note": "Parentheses pass the literal string to the printer."
-          },
-          {
-            "code": "~p((s))",
-            "kind": "grouping",
-            "note": "An extra group around s in the direct argument."
-          },
-          {
-            "code": "~p(f\"$s\")",
-            "kind": "historical",
-            "error": "P007"
-          },
-          {
-            "code": "~p s",
-            "error": "P005",
+            "code": "print(\"$s\")",
             "kind": "rejected",
-            "note": "A space separates the sigil from its argument. Use ~p(s) or a template."
+            "error": "P007",
+            "note": "Only a template replaces $s. A plain string with the name of a variable is refused, because it can be a forgotten f."
+          },
+          {
+            "code": "print s",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "A call always has parentheses."
+          },
+          {
+            "code": "~p\"$s\"",
+            "kind": "rejected",
+            "error": "P005",
+            "note": "The sigil of older releases."
+          },
+          {
+            "code": "print((s))",
+            "kind": "grouping"
           }
         ]
       },
       {
         "id": "terminal-print",
         "title": "Print after a binding",
-        "canonical": "let s = \"Aiv\"\n  ~p\"$s\"",
-        "note": "In edition 4 a leading binding still needs a final expression. A chain occupies an entire one-line equation.",
+        "canonical": "let s = \"Aiv\"\n  print(s)",
+        "note": "A body can also end with a let that prints. The value of the binding is then the result.",
         "variants": [
           {
-            "code": "let s = \"Aiv\" |> ~p",
-            "error": "P007",
+            "code": "let s = \"Aiv\" |> print",
+            "kind": "sugar",
+            "note": "The binding prints its value and keeps it. A let is the only place where print can be the single call of a pipe."
+          },
+          {
+            "code": "let s = \"Aiv\"\n  s |> print",
             "kind": "rejected",
-            "note": "The proposed terminal binding is outside the chain grammar."
+            "error": "P007",
+            "note": "A pipe on its own needs at least two calls."
+          },
+          {
+            "code": "let s = print(\"Aiv\")",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "A let with a plain call needs a result after it."
+          },
+          {
+            "code": "s = \"Aiv\"\n  print(s)",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "A binding starts with let."
           }
         ]
       }
@@ -165,25 +217,32 @@
   {
     "id": "print-price",
     "title": "Print a literal dollar",
-    "intro": "A print template uses $$ for one dollar. A plain string inside parentheses needs only one.",
-    "source": "main!Print = ~p\"Ticket $$5\"",
+    "intro": "A plain string keeps its dollar sign. A template uses $$ for one dollar.",
+    "source": "main!Print = print(\"Ticket $5\")",
     "output": "Ticket $5",
     "operations": [
       {
         "id": "print-dollar",
         "title": "Print a price with $",
-        "canonical": "~p\"Ticket $$5\"",
-        "note": "The literal dollar changes which parenthesized strings the Kit accepts.",
+        "canonical": "print(\"Ticket $5\")",
+        "note": "Write a template only when the text has a value in it.",
         "variants": [
           {
-            "code": "~p(\"Ticket $5\")",
+            "code": "print(f\"Ticket $$5\")",
             "kind": "sugar",
-            "note": "A plain string has no interpolation step."
+            "note": "A template can hold the same text."
           },
           {
-            "code": "~p\"Ticket $5\"",
+            "code": "print(\"Ticket $$5\")",
+            "kind": "different",
+            "output": "Ticket $$5",
+            "note": "A plain string keeps both dollars."
+          },
+          {
+            "code": "print(f\"Ticket $5\")",
             "kind": "rejected",
-            "error": "P004"
+            "error": "P004",
+            "note": "In a template a name follows the dollar."
           }
         ]
       }
@@ -193,7 +252,7 @@
     "id": "truth",
     "title": "Choose a Boolean",
     "intro": "A case tries each arm in order. True skips the False pattern. The underscore matches what remains, so this program prints yes.",
-    "source": "main!Print = case True\n  False -> ~p\"no\"\n  _ -> ~p\"yes\"",
+    "source": "main!Print = case True\n  False -> print(\"no\")\n  _ -> print(\"yes\")",
     "output": "yes",
     "operations": [
       {
@@ -208,8 +267,9 @@
           },
           {
             "code": "true",
-            "kind": "historical",
-            "error": "P007"
+            "kind": "rejected",
+            "error": "P007",
+            "note": "Many languages write it in lowercase."
           },
           {
             "code": "TRUE",
@@ -219,8 +279,8 @@
           {
             "code": "False",
             "kind": "different",
-            "note": "Select the first arm.",
-            "output": "no"
+            "output": "no",
+            "note": "Select the first arm."
           }
         ]
       }
@@ -229,8 +289,8 @@
   {
     "id": "precedence",
     "title": "Group arithmetic",
-    "intro": "Multiplication binds more tightly than addition. Move the parentheses to change which part runs first.",
-    "source": "main!Print = case 2 + 3 * 4 == 14\n  True -> ~p\"fourteen\"\n  False -> ~p\"other\"",
+    "intro": "A row holds a test, an arrow and a result. The first true test wins and the underscore covers the rest. Multiplication binds more tightly than addition. Move the parentheses to change which part runs first.",
+    "source": "main!Print =\n  2 + 3 * 4 == 14 -> print(\"fourteen\")\n  _ -> print(\"other\")",
     "output": "fourteen",
     "operations": [
       {
@@ -250,13 +310,14 @@
           {
             "code": "(2 + 3) * 4",
             "kind": "different",
-            "note": "The sum is multiplied by four, giving 20.",
-            "output": "other"
+            "output": "other",
+            "note": "The sum is multiplied by four, giving 20."
           },
           {
             "code": "2 + 3 *. 4",
             "kind": "rejected",
-            "error": "T001"
+            "error": "T001",
+            "note": "The dotted operator multiplies Floats."
           }
         ]
       },
@@ -273,18 +334,20 @@
           {
             "code": "2 + 3 * 4 = 14",
             "kind": "rejected",
-            "error": "P003"
+            "error": "P003",
+            "note": "A single = declares an equation or a binding."
           },
           {
             "code": "2 + 3 * 4 === 14",
             "kind": "rejected",
-            "error": "P001"
+            "error": "P001",
+            "note": "Equality has two signs."
           },
           {
             "code": "2 + 3 * 4 != 14",
             "kind": "different",
-            "note": "Test inequality instead.",
-            "output": "other"
+            "output": "other",
+            "note": "Test inequality instead."
           }
         ]
       }
@@ -294,14 +357,14 @@
     "id": "integers",
     "title": "Write the same integer",
     "intro": "Decimal, binary, octal and hexadecimal literals can name the same Int. This comparison checks a decimal value against hexadecimal.",
-    "source": "main!Print = case 1000 == 0x3e8\n  True -> ~p\"equal\"\n  False -> ~p\"different\"",
+    "source": "main!Print =\n  1000 == 0x3e8 -> print(\"equal\")\n  _ -> print(\"different\")",
     "output": "equal",
     "operations": [
       {
         "id": "integer-literal",
         "title": "Write one thousand",
         "canonical": "1000",
-        "note": "The unit here is a tested literal spelling. Digit separators, leading zeroes and base prefixes change its text. Other combinations exist.",
+        "note": "Digit separators, leading zeroes and base prefixes change the text of a literal, not its value. Other combinations exist.",
         "variants": [
           {
             "code": "1_000",
@@ -336,7 +399,14 @@
           {
             "code": "+1000",
             "kind": "rejected",
-            "error": "P003"
+            "error": "P003",
+            "note": "A positive number has no sign."
+          },
+          {
+            "code": "1000.0",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "A decimal point makes a Float, and an Int never equals a Float."
           }
         ]
       }
@@ -345,9 +415,9 @@
   {
     "id": "division",
     "title": "Split into whole groups",
-    "intro": "Seven items fill two groups of three with one left. The quotient and remainder answer different questions.",
-    "source": "main!Print = case 7 / 3 == 2 && 7 % 3 == 1\n  True -> ~p\"two full, one left\"\n  False -> ~p\"other\"",
-    "output": "two full, one left",
+    "intro": "Seven items fill two groups of three with one left. The quotient and remainder answer different questions. The template prints both numbers.",
+    "source": "main!Print =\n  let full = 7 / 3\n  let left = 7 % 3\n  full,left |> f\"$0:d full, $1:d left\" print",
+    "output": "2 full, 1 left",
     "operations": [
       {
         "id": "quotient",
@@ -362,18 +432,20 @@
           {
             "code": "7 div 3",
             "kind": "rejected",
-            "error": "P003"
+            "error": "P003",
+            "note": "The word of Erlang."
           },
           {
             "code": "7 /. 3",
             "kind": "rejected",
-            "error": "T001"
+            "error": "T001",
+            "note": "The dotted operator divides Floats."
           },
           {
             "code": "7 % 3",
             "kind": "different",
-            "note": "The remainder is one.",
-            "output": "other"
+            "output": "1 full, 1 left",
+            "note": "The remainder is one."
           }
         ]
       },
@@ -388,14 +460,16 @@
             "kind": "spacing"
           },
           {
-            "code": "7 mod 3",
-            "kind": "rejected",
-            "error": "P003"
-          },
-          {
             "code": "7 rem 3",
             "kind": "rejected",
-            "error": "P003"
+            "error": "P003",
+            "note": "The word of Erlang."
+          },
+          {
+            "code": "7 mod 3",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "The word of other languages."
           }
         ]
       }
@@ -405,14 +479,14 @@
     "id": "floats",
     "title": "Calculate with floats",
     "intro": "Float arithmetic and ordering use dotted operators. Each number in this example is a Float.",
-    "source": "main!Print = case 2.5 *. 2.0 >=. 5.0\n  True -> ~p\"enough\"\n  False -> ~p\"short\"",
+    "source": "main!Print =\n  2.5 *. 2.0 >=. 5.0 -> print(\"enough\")\n  _ -> print(\"short\")",
     "output": "enough",
     "operations": [
       {
         "id": "float-literal",
         "title": "Write a floating point value",
         "canonical": "2.5",
-        "note": "Keep the decimal point. The examples below represent exactly two and a half.",
+        "note": "Keep the decimal point. The accepted forms below represent exactly two and a half.",
         "variants": [
           {
             "code": "2.50",
@@ -429,7 +503,14 @@
           {
             "code": "25e-1",
             "kind": "rejected",
-            "error": "P003"
+            "error": "P003",
+            "note": "An exponent needs a decimal point before it."
+          },
+          {
+            "code": "2",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "Without a decimal point this is an Int."
           }
         ]
       },
@@ -446,7 +527,8 @@
           {
             "code": "2.5 * 2.0",
             "kind": "rejected",
-            "error": "T001"
+            "error": "T001",
+            "note": "The plain operator multiplies Ints."
           }
         ]
       },
@@ -459,13 +541,14 @@
           {
             "code": ">=",
             "kind": "rejected",
-            "error": "T001"
+            "error": "T001",
+            "note": "The plain operator compares Ints."
           },
           {
             "code": ">.",
             "kind": "different",
-            "note": "The product equals five. Strict comparison excludes it.",
-            "output": "short"
+            "output": "short",
+            "note": "The product equals five. Strict comparison excludes it."
           }
         ]
       }
@@ -475,7 +558,7 @@
     "id": "logic",
     "title": "Combine conditions",
     "intro": "Read ! as negation, && as both and || as either. Use parentheses to show which test you are negating.",
-    "source": "main!Print = case !(2 != 2) && (False || True)\n  True -> ~p\"yes\"\n  False -> ~p\"no\"",
+    "source": "main!Print =\n  !(2 != 2) && (False || True) -> print(\"yes\")\n  _ -> print(\"no\")",
     "output": "yes",
     "operations": [
       {
@@ -489,14 +572,16 @@
             "kind": "spacing"
           },
           {
-            "code": "not (2 != 2)",
+            "code": "not 2 != 2",
             "kind": "rejected",
-            "error": "T001"
+            "error": "P003",
+            "note": "The word of other languages."
           },
           {
             "code": "!2 != 2",
             "kind": "rejected",
-            "error": "T001"
+            "error": "T001",
+            "note": "The negation applies to 2 alone."
           }
         ]
       },
@@ -509,12 +594,14 @@
           {
             "code": "and",
             "kind": "rejected",
-            "error": "P003"
+            "error": "P003",
+            "note": "The word of other languages."
           },
           {
             "code": "&",
             "kind": "rejected",
-            "error": "P001"
+            "error": "P001",
+            "note": "The operator has two signs."
           }
         ]
       },
@@ -531,13 +618,14 @@
           {
             "code": "False or True",
             "kind": "rejected",
-            "error": "P003"
+            "error": "P003",
+            "note": "The word of other languages."
           },
           {
             "code": "False && True",
             "kind": "different",
-            "note": "Require both operands to be true.",
-            "output": "no"
+            "output": "no",
+            "note": "Require both operands to be true."
           }
         ]
       }

@@ -17,7 +17,7 @@
     "method": "Alternate valid self requests and cross-owner requests over a local pipe. Warm up 32 pairs and measure 512 pairs in each of three processes.",
     "result": "All 1,536 self reads succeeded and all 1,536 cross-owner requests were denied. Denials stopped before the database read and were faster in every round.",
     "limit": "Matching error bodies did not hide the timing difference. Only one client and two synthetic identities were used.",
-    "source": "storage-protected-read-measurements"
+    "source": "changelog-0-2-0-dev-14"
   },
   {
     "version": "0.2.0-dev.14",
@@ -27,7 +27,7 @@
     "method": "Repeat the ordinary HTTP and migration tests while other workspace checks are running.",
     "result": "The 1,024-row cipher change took 1,728 ms and every receipt verified. Deep audit took 1,384 ms.",
     "limit": "This was one repeat under load. HTTP and the protected pipe used different operations and authorization.",
-    "source": "storage-protected-read-measurements"
+    "source": "changelog-0-2-0-dev-14"
   },
   {
     "version": "0.2.0-dev.14",
@@ -87,7 +87,7 @@
     "method": "Rotate plaintext, AES and ChaCha services through all six run orders on PostgreSQL 19. Check replies and final commits across 55,296 measured requests in the final series.",
     "result": "Separate checks initially reduced eight-client read throughput. A single-statement read reached 8,830.5 and 7,784.5 requests per second against 4,057.5 for plaintext. Replay rates fell by 5.1% and 12.8%.",
     "limit": "SQL and the service implementation changed together. These measurements cannot isolate the cost of encryption.",
-    "source": "measurements-end-to-end-http"
+    "source": "changelog-0-2-0-dev-13"
   },
   {
     "version": "0.2.0-dev.13",
@@ -107,7 +107,7 @@
     "method": "Rewrite one 1 KiB value per revision from AES to ChaCha in three final runs, verify the history and replay every receipt.",
     "result": "The median rewrite took 1.394 seconds and deep verification took 1.186 seconds. Every receipt replayed and the row count stayed fixed. Envelopes added 28 bytes per frame.",
     "limit": "The measurement included CLI startup and compilation. It covered a small offline history and excluded indexes, logs and backups.",
-    "source": "measurements-migration-and-verification"
+    "source": "changelog-0-2-0-dev-13"
   },
   {
     "version": "0.2.0-dev.13",
@@ -127,7 +127,7 @@
     "method": "Warm up 32 writes, then send 512 requests per cell in three local rounds with one or eight clients. Verify 1,056 commits after each round.",
     "result": "At eight clients the service handled median rates of 845 commits, 2,022 replays and 3,937 reads per second. An initial driver run was retained separately after dependency updates.",
     "limit": "Unique keys avoided contention. The results include network, VM, database and client costs on one machine.",
-    "source": "measurements-historical-service-measurement-dev-12"
+    "source": "changelog-0-2-0-dev-12"
   },
   {
     "version": "0.2.0-dev.12",

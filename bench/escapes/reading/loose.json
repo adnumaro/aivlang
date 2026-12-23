@@ -1,1 +1,1 @@
-{"code": "main who:domain.Person expense:domain.Expense =\n  who.name == expense.author -> False\n  expense.amount > 1000 -> who.manager\n  _ -> True", "why": [{"row": 1, "from": "2"}, {"row": 2, "from": "3"}, {"row": 3, "from": "1"}]}
+{"code": "main who Person expense Expense =\n  who.name == expense.author -> False\n  expense.amount > 1000 -> who.manager\n  _ -> True", "why": [{"row": 1, "from": "2"}, {"row": 2, "from": "3"}, {"row": 3, "from": "1"}]}

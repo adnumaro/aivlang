@@ -5,8 +5,8 @@ sentences = [
   "Nadie puede aprobarse los suyos.",
   "Los grandes, que los apruebe un responsable.",
 ]
-inputs = ["who:Person", "expense:Expense"]
+inputs = ["who Person", "expense Expense"]
 types = """
-pub type Person { Person(name: String, manager: Bool) }
-pub type Expense { Expense(author: String, amount: Int, approved: Bool) }
+Person(name String, manager Bool)
+Expense(author String, amount Int, approved Bool)
 """

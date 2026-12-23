@@ -142,19 +142,19 @@ fn vote(src: &str) {
 #[cfg(feature = "server")]
 fn named_predicate_and_bounded_closure_cast_the_same_real_votes() {
     vote(VOTE);
-    let callback = VOTE.replace(
-        "protocol.inspect(t,valid)",
-        "protocol.inspect(t,fn(row){ key != \"\" && valid(row) })",
-    );
-    vote(&callback);
     vote(&loan().replace("protocol.inspect(t,valid)", "valid(protocol.read(b))"));
     vote(&VOTE.replace("protocol.inspect(t,valid)", "valid(next)"));
 }
 
 #[test]
 fn transactions_are_bound_to_the_actual_proposal_and_one_terminal_vote() {
+    let loan = loan();
     for (before, replacement, code) in [
-        ("begin(next)", "begin(domain.Reservation(1))", "L001"),
+        (
+            "protocol.begin(next)",
+            "1 |> Reservation protocol.begin",
+            "L001",
+        ),
         (
             "let b =",
             "let second = protocol.begin(next)\n  let b =",
@@ -171,22 +171,22 @@ fn transactions_are_bound_to_the_actual_proposal_and_one_terminal_vote() {
             "L003",
         ),
         ("let b =", "let alias = t\n  let b =", "L003"),
-        ("protocol.commit(t)", "main(key,next,prior)", "L001"),
+        (
+            "protocol.commit(t)",
+            "main(key <> \"!\",next,prior)",
+            "L001",
+        ),
         (
             "protocol.inspect(t,valid)",
             "protocol.inspect(b,valid)",
             "T001",
         ),
     ] {
-        expect(TX_MANIFEST, &loan().replace(before, replacement), code);
+        expect(TX_MANIFEST, &loan.replace(before, replacement), code);
     }
     let raw = TX_MANIFEST.replace("\"domain\"", "\"domain\",\"aiv/tx\"");
-    expect(
-        &raw,
-        &VOTE.replace("protocol.commit(t)", "tx.Commit"),
-        "L004",
-    );
-    let omit = format!("{}\n  tx.Commit\n", VOTE.split("  let t").next().unwrap());
+    expect(&raw, &VOTE.replace("protocol.commit(t)", "Commit"), "L004");
+    let omit = loan.split("\n  let t").next().unwrap().to_owned() + " Commit\n";
     expect(&raw, &omit, "L001");
 }
 
@@ -196,17 +196,7 @@ fn loans_cannot_escape_through_closures_generic_helpers_or_collections() {
         ("[b]", "L002"),
         ("#(b,1)", "L002"),
         ("identity(b)", "L002"),
-        ("fn(){ protocol.read(b) }", "E203"),
-        ("protocol.inspect(t,fn(row){ fn(){ row } })", "E203"),
-        ("protocol.inspect(t,fn(row){ b })", "L002"),
-        ("protocol.inspect(t,fn(row){ #(row,b) })", "L002"),
-        ("protocol.inspect(t,fn(row){ identity(#(b,row)) })", "L002"),
-        (
-            "protocol.inspect(t,fn(row){ case row { _ if b == b -> True _ -> False } })",
-            "L002",
-        ),
-        ("protocol.inspect(t,fn(row){ protocol.commit(t) })", "L002"),
-        ("case b { saved -> saved }", "L002"),
+        ("case b\n    saved -> saved", "L002"),
     ] {
         let source = format!(
             "identity x = x\n{}",
@@ -224,24 +214,19 @@ fn synchronous_callbacks_do_not_expand_effect_grants() {
             "[modules.reserve]",
             "[modules.reserve]\ngrants = [\"Print\"]",
         );
-    let literal = VOTE.replace(
-        "protocol.inspect(t,valid)",
-        "protocol.inspect(t,fn(row){ console.println(key) valid(row) })",
-    );
-    expect(&manifest, &literal, "E201");
     let effectful = VOTE.replace(
-        "valid r:domain.Reservation = r.seats > 0 && r.seats <= 8",
-        "valid r:domain.Reservation!Print = { console.println(\"observed\") r.seats > 0 }",
+        "valid r Reservation = r.seats > 0 && r.seats <= 8",
+        "valid r Reservation!Print =\n  let _ = print(\"observed\")\n  r.seats > 0",
     );
     expect(&manifest, &effectful, "E201");
     expect(
         &manifest,
-        &effectful.replace("Reservation,Nil) =", "Reservation,Nil)!Print ="),
+        &effectful.replace("Reservation prior =", "Reservation prior!Print ="),
         "E207",
     );
     let impure = VIEW.replace(
-        "answer generation:Int current:Int =",
-        "answer generation:Int current:Int!Print =\n  let logged = console.println(\"observed\")",
+        "answer generation current =",
+        "answer generation current!Print =\n  let logged = print(\"observed\")",
     );
     expect(VIEW_MANIFEST, &impure, "L005");
 }
@@ -326,7 +311,7 @@ fn legitimate_drop_and_path_sensitive_cancellation_compile() {
     expect(VIEW_MANIFEST, &source, "");
     let left = VIEW.replace(
         "protocol.close(fresh)",
-        "case current == generation { True -> protocol.close(fresh) False -> Nil }",
+        "case current == generation\n    True -> protocol.close(fresh)\n    False -> Nil",
     );
     expect(VIEW_MANIFEST, &left, "L004");
     expect(
@@ -349,8 +334,8 @@ fn comparison_on_a_fixed_typed_vote() {
     let direct = VOTE.replace("protocol.inspect(t,valid)", "valid(next)");
     let ordinary = direct
         .replace("  let t = protocol.begin(next)\n", "")
-        .replace("protocol.commit(t)", "tx.Commit")
-        .replace("protocol.cancel(t,", "tx.Reject(");
+        .replace("protocol.commit(t)", "Commit")
+        .replace("protocol.cancel(t,", "Reject(");
     let explicit = loan().replace("protocol.inspect(t,valid)", "valid(protocol.read(b))");
     let labels = ["ordinary", "direct", "inspect", "loan"];
     let projects = [
@@ -403,7 +388,7 @@ fn discovery_uses_the_same_callback_and_entry_boundaries() {
     let tx = query(
         "reserve.main",
         "../../examples/protocol",
-        &["--from", "protocol.Transaction(next)", "--to", "Bool"],
+        &["--from", "Transaction(next)", "--to", "Bool"],
     );
     assert!(tx.iter().any(|op| op == "aiv/protocol.inspect"), "{tx:?}");
     assert!(
@@ -440,7 +425,7 @@ fn checked_card(path: &Path) -> String {
 #[test]
 fn operation_cards_include_resolved_callbacks_once_without_strengthening_intent() {
     let card = checked_card(Path::new("../../examples/protocol"));
-    let signature = "valid(domain.Reservation)->Bool";
+    let signature = "valid(Reservation)->Bool";
     assert_eq!(card.lines().filter(|line| *line == signature).count(), 1);
     assert!(!card.contains("r.seats"));
     let tokens = |s: &str| tiktoken_rs::o200k_base_singleton().encode_ordinary(s).len();
@@ -464,57 +449,33 @@ fn operation_cards_include_resolved_callbacks_once_without_strengthening_intent(
         VOTE,
         "",
     );
-
-    let anonymous = fixture(
-        TX_MANIFEST,
-        &VOTE.replace("inspect(t,valid)", "inspect(t,fn(row){ row.seats > 0 })"),
-    );
-    assert!(!checked_card(anonymous.path()).contains(signature));
 }
 
 #[test]
-fn callback_spelling_follows_import_aliases_and_grants_still_apply() {
+fn callback_spelling_names_its_module_and_grants_still_apply() {
     let manifest = TX_MANIFEST.replace(
         "imports = [\"aiv/protocol\", \"domain\"]",
         "imports = [\"aiv/protocol\", \"domain\", \"aiv/tx\", \"review\"]\ncalls = ['review.valid']",
     ) + "\n[modules.review]\nimports = ['domain']\nexports = ['valid']\n";
-    let source = r#"import domain
-import aiv/tx
-import aiv/protocol as life
-import review as gate
-pub pure main(key:String,next:domain.Reservation,prior:Result(domain.Reservation,Nil))->tx.Decision {
-  let t = life.begin(next)
-  case life.inspect(t,gate.valid) {
-    True -> life.commit(t)
-    False -> life.cancel(t,"invalid")
-  }
-}
-"#;
-    let dir = fixture(&manifest, source);
+    let dir = fixture(
+        &manifest,
+        "main key String next prior Result(Reservation,Nil) =
+  let t = protocol.begin(next)
+  protocol.inspect(t,review.valid) -> protocol.commit(t)
+  _ -> protocol.cancel(t,\"invalid\")
+",
+    );
     fs::write(
         dir.path().join("src/review.aivl"),
-        "valid r:domain.Reservation = r.seats > 0\n",
+        "valid r Reservation = r.seats > 0\n",
     )
     .unwrap();
     let card = checked_card(dir.path());
-    assert!(
-        card.contains("gate.valid(domain.Reservation)->Bool"),
-        "{card}"
-    );
-    assert!(!card.contains("review.valid"));
-    assert!(card.contains("life.inspect("));
+    assert!(card.contains("review.valid(Reservation)->Bool"), "{card}");
+    assert!(card.contains("protocol.inspect("));
     fs::write(
         dir.path().join("aiv.toml"),
         manifest.replace("calls = ['review.valid']", "calls = []"),
-    )
-    .unwrap();
-    checked("check", dir.path(), "A010");
-    fs::write(
-        dir.path().join("src/reserve.aivl"),
-        source.replace(
-            "life.inspect(t,gate.valid)",
-            "life.inspect(t,fn(row){ gate.valid(row) })",
-        ),
     )
     .unwrap();
     checked("check", dir.path(), "A010");
@@ -567,34 +528,36 @@ fn scoped_body_replacements_cannot_bypass_the_lifetime_pass() {
 
 #[test]
 fn resolved_aliases_and_conservative_limits_are_explicit() {
-    let regular = r#"import domain
-import aiv/tx
-import aiv/protocol as life
-pub pure main(key:String,next:domain.Reservation,prior:Result(domain.Reservation,Nil))->tx.Decision {
-  let t = life.begin(next)
-  life.commit(t)
-}
-"#;
+    let regular = "main key next Reservation prior =
+  let t = protocol.begin(next)
+  protocol.commit(t)
+";
     let manifest = TX_MANIFEST.replace("\"domain\"", "\"domain\",\"aiv/tx\"");
     expect(&manifest, regular, "");
     expect(
         &manifest,
         &regular.replace(
-            "life.commit(t)",
-            "let first = life.commit(t) life.commit(t)",
+            "protocol.commit(t)",
+            "let first = protocol.commit(t)\n  protocol.commit(t)",
         ),
         "L003",
     );
-    let moved = regular.replace("life.commit(t)", "let moved = t life.commit(moved)");
+    let moved = regular.replace(
+        "protocol.commit(t)",
+        "let moved = t\n  protocol.commit(moved)",
+    );
     expect(&manifest, &moved, "");
     expect(
         &manifest,
-        &moved.replace("let moved = t", "let moved as alias = t"),
+        &regular.replace(
+            "protocol.commit(t)",
+            "case t\n    moved as alias -> protocol.commit(moved)",
+        ),
         "L002",
     );
     // Delegating a vote to a helper still requires interprocedural reasoning.
-    let forwarded = regular.replace("life.commit(t)", "decide(t)")
-        + "pure decide(t:life.Transaction(domain.Reservation))->tx.Decision { life.commit(t) }";
+    let forwarded = regular.replace("protocol.commit(t)", "decide(t)")
+        + "decide t Transaction(Reservation) = protocol.commit(t)";
     expect(&manifest, &forwarded, "L002");
 }
 
@@ -604,26 +567,18 @@ fn guards_cannot_hide_live_moved_or_consumed_handles_in_containers() {
     let prefix = src.split("  key !=").next().unwrap();
     let guard = |value: &str| {
         format!(
-            "{prefix}  let owner = t\n  let active = b\n  case key {{
+            "{prefix}  let owner = t\n  let active = b\n  case key
     _ if {value} == {value} -> protocol.commit(owner)
-    _ -> protocol.cancel(owner,\"invalid\")
-  }}\n"
+    _ -> protocol.cancel(owner,\"invalid\")\n"
         )
     };
     expect(TX_MANIFEST, &guard("[Ok(#(key))]"), "");
     for value in ["[t]", "#(b)", "Ok(owner)", "[Ok(#(active))]"] {
         expect(TX_MANIFEST, &guard(value), "L002");
     }
-    let callback = src
-        .replace("  key !=", "  let active = b\n  key !=")
-        .replace(
-            "protocol.inspect(t,valid)",
-            "protocol.inspect(t,fn(row){ case row { _ if [b] == [b] -> True _ -> False } })",
-        );
-    expect(TX_MANIFEST, &callback, "L002");
     let consumed = VIEW.replace(
         "protocol.close(fresh)",
-        "case current { _ if [ticket] == [ticket] -> protocol.close(fresh) _ -> protocol.close(fresh) }",
+        "case current\n    _ if [ticket] == [ticket] -> protocol.close(fresh)\n    _ -> protocol.close(fresh)",
     );
     expect(VIEW_MANIFEST, &consumed, "L002");
 }
@@ -632,15 +587,15 @@ fn guards_cannot_hide_live_moved_or_consumed_handles_in_containers() {
 fn nested_final_bindings_cannot_export_loans_or_requests() {
     let loan = VOTE.replace(
         "  key !=",
-        "  let leaked = { let hidden = protocol.borrow(t) }\n  key !=",
+        "  let leaked = case key\n    _ ->\n      let hidden = protocol.borrow(t)\n      hidden\n  key !=",
     );
     let subject = VOTE.replace(
         "protocol.commit(t)",
-        "case { let hidden = protocol.borrow(t) } { x as y -> protocol.commit(t) }",
+        "case protocol.borrow(t)\n    x as y -> protocol.commit(t)",
     );
     let ticket = VIEW.replace(
         "let ticket =",
-        "let leaked = { let hidden = protocol.ask(fresh) }\n  let ticket =",
+        "let leaked = case current\n    _ ->\n      let hidden = protocol.ask(fresh)\n      hidden\n  let ticket =",
     );
     expect(TX_MANIFEST, &loan, "L002");
     expect(TX_MANIFEST, &subject, "L002");
@@ -666,11 +621,10 @@ fn local_moves_preserve_loans_and_terminal_votes_on_beam() {
             "let escaped = [data]\n  let t = owner",
             "L002",
         ),
-        ("let data = b", "let data = case key { _ -> b }", "L002"),
-        ("let data = b", "let data = { let hidden = b }", "L002"),
+        ("let data = b", "let data = case key\n    _ -> b", "L002"),
         (
-            "valid(protocol.read(data))",
-            "protocol.inspect(t,fn(row){ let copy = data valid(row) })",
+            "let data = b",
+            "let data = case key\n    _ ->\n      let hidden = b\n      hidden",
             "L002",
         ),
     ] {
@@ -708,7 +662,7 @@ fn moved_requests_keep_their_issuing_view_and_expiry() {
 
     let joined = moved.replace(
         "protocol.close(screen)",
-        "case current == generation { True -> { let v = screen protocol.close(v) } False -> protocol.close(screen) }",
+        "case current == generation\n    True ->\n      let v = screen\n      protocol.close(v)\n    False -> protocol.close(screen)",
     );
     expect(VIEW_MANIFEST, &joined, "");
 
@@ -737,7 +691,7 @@ fn moved_requests_keep_their_issuing_view_and_expiry() {
         ),
         (
             "let outcome =",
-            "let skipped = case current == generation { True -> { let moved = pending Nil } False -> Nil }\n  let outcome =",
+            "let skipped = case current == generation\n    True ->\n      let moved = pending\n      Nil\n    False -> Nil\n  let outcome =",
             "L004",
         ),
     ] {

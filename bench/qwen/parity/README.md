@@ -5,10 +5,10 @@ These are opt-in local CPU checks. Build the Kit with stable Rust. Provide Bash,
 ```sh
 just native-kit
 export QWEN_CACHE="$PWD/target/qwen-cache"
-just qwen-parity
+AIV_FETCH=1 just qwen-parity
 ```
 
-The first run fetches the [pinned checkpoint](../../../examples/qwen/README.md), tokenizer, configuration, chat template and Rust crates. Set `AIV_OFFLINE=1` after caching these inputs. The host [Rust workspace](Cargo.toml) is separate from the compiler. None of the comparison code runs inside the shipped application. Both Aiv generation passes run without networking.
+With `AIV_FETCH=1` the first run fetches the [pinned checkpoint](../../../examples/qwen/README.md), tokenizer, configuration, chat template and Rust crates. Without it a missing input stops the check. The host [Rust workspace](Cargo.toml) is separate from the compiler. None of the comparison code runs inside the shipped application. Both Aiv generation passes run without networking.
 
 ## Reading the result
 

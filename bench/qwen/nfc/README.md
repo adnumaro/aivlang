@@ -1,6 +1,6 @@
 # NFC on Linux ARM64
 
-Run `bench/qwen/nfc/check.sh` from the Kit checkout after building `bin/native/aivk`. The check needs Rust, Bash, curl, shasum and Docker with Linux ARM64 support. Set `AIVK` for another compiler path and `UCD_CACHE` for an alternative to `target/ucd17`. For an offline run, populate the cache and Docker image once and use `AIV_OFFLINE=1`. The executable runs in a read-only container without a network or model weights.
+Run `bench/qwen/nfc/check.sh` from the Kit checkout after building `bin/native/aivk`. The check needs Rust, Bash, curl, shasum and Docker with Linux ARM64 support. Set `AIVK` for another compiler path and `UCD_CACHE` for an alternative to `target/ucd17`. The first run needs `AIV_FETCH=1` to fetch the four Unicode files into the cache. For an offline run, cache them and the Docker image once and use `AIV_OFFLINE=1`. The executable runs in a read-only container without a network or model weights.
 
 [Unicode Standard Annex #15](https://www.unicode.org/reports/tr15/tr15-57.html) specifies canonical normalization. [Unicode 17.0.0 data](https://www.unicode.org/Public/17.0.0/ucd/) supplies canonical decomposition pairs, nonzero combining classes and full composition exclusions. The Rust host tool packs the pinned tables and test cases. The program performs decomposition, reordering, composition and UTF-8 conversion in [Aiv](../../../examples/qwen/src/nfc.aivl). The source distribution includes the [Unicode license](../../../examples/qwen/UNICODE-LICENSE.txt).
 

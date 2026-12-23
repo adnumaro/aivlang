@@ -504,6 +504,31 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
 
             UntypedExpr::Call {
                 location,
+                ref fun,
+                mut arguments,
+                ..
+            } if self.environment.implicit_nullaries
+                && arguments.len() == 1
+                && let UntypedExpr::Var {
+                    location: point,
+                    name,
+                    ..
+                } = fun.as_ref()
+                && point.is_empty()
+                && matches!(
+                    name.as_str(),
+                    crate::ast::TEMPLATE_SLOT | crate::ast::TEMPLATE_DECIMAL
+                ) =>
+            {
+                self.infer_template_slot(
+                    arguments.remove(0).value,
+                    location,
+                    name == crate::ast::TEMPLATE_DECIMAL,
+                )
+            }
+
+            UntypedExpr::Call {
+                location,
                 fun,
                 arguments,
                 open_parenthesis,
@@ -1173,6 +1198,59 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
         })
     }
 
+    // Restrict decimal rendering to explicit :d positions. No conversion is
+    // exposed to ordinary calls, named interpolation or <>.
+    fn infer_template_slot(
+        &mut self,
+        input: UntypedExpr,
+        location: SrcSpan,
+        decimal: bool,
+    ) -> Result<TypedExpr, Error> {
+        let value = self.infer_or_error(input)?;
+        let expected = if decimal { int() } else { string() };
+        if unify(expected, value.type_()).is_err() {
+            return Err(Error::InvalidTemplateSlot {
+                location,
+                decimal,
+                given: value.type_(),
+            });
+        }
+        if !decimal {
+            return Ok(value);
+        }
+        let point = SrcSpan::new(location.start, location.start);
+        let fun = TypedExpr::ModuleSelect {
+            location: point,
+            field_start: location.start,
+            type_: fn_(vec![int()], string()),
+            label: "decimal".into(),
+            module_name: "aiv/$template".into(),
+            module_alias: "$template".into(),
+            constructor: ModuleValueConstructor::Fn {
+                location: point,
+                module: "aiv/$template".into(),
+                name: "decimal".into(),
+                external_erlang: Some(("erlang".into(), "integer_to_binary".into())),
+                external_javascript: None,
+                field_map: None,
+                documentation: None,
+                purity: Purity::TrustedPure,
+            },
+        };
+        Ok(TypedExpr::Call {
+            location,
+            type_: string(),
+            fun: Box::new(fun),
+            arguments: vec![CallArg {
+                label: None,
+                location,
+                value,
+                implicit: None,
+            }],
+            open_parenthesis: None,
+        })
+    }
+
     fn infer_call(
         &mut self,
         fun: UntypedExpr,
@@ -1313,11 +1391,39 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
             register_reference,
         )?;
         self.narrow_implementations(location, &constructor.variant)?;
-        Ok(TypedExpr::Var {
+        let invoke = self.environment.implicit_nullaries
+            && value_usage == ValueUsage::Other
+            && matches!(
+                constructor.variant,
+                ValueConstructorVariant::ModuleFn { arity: 0, .. }
+            );
+        let value = TypedExpr::Var {
             constructor,
             location,
             name,
+        };
+        Ok(if invoke {
+            self.invoke_nullary(value)
+        } else {
+            value
         })
+    }
+
+    // Name resolution has ruled out parameters, local bindings and record
+    // constructors. Preserve the source span and perform ordinary call checks
+    // so the typed tree exposes the call to effects and authority analysis.
+    fn invoke_nullary(&mut self, fun: TypedExpr) -> TypedExpr {
+        let location = fun.location();
+        let (fun, arguments, type_) =
+            self.do_infer_call_with_known_fun(fun, vec![], location, CallKind::Function);
+        self.purity = self.purity.merge(fun.called_function_purity());
+        TypedExpr::Call {
+            location,
+            type_,
+            arguments,
+            open_parenthesis: None,
+            fun: Box::new(fun),
+        }
     }
 
     fn narrow_implementations(
@@ -1439,11 +1545,24 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
                     // If this is actually record access and not module access,
                     // and we didn't register the variable reference earlier, we
                     // register it now.
+                    // Aiv may have wrapped that exact variable in a call.
+                    // Retain its declaration when pruning unused functions.
+                    let receiver = match record.as_ref() {
+                        TypedExpr::Call {
+                            fun,
+                            arguments,
+                            open_parenthesis: None,
+                            ..
+                        } if self.environment.implicit_nullaries && arguments.is_empty() => {
+                            fun.as_ref()
+                        }
+                        value => value,
+                    };
                     if let TypedExpr::Var {
                         location,
                         constructor,
                         name,
-                    } = record.as_ref()
+                    } = receiver
                     {
                         self.register_value_constructor_reference(
                             name,
@@ -1486,7 +1605,11 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
                         module_location,
                     },
                 );
-                TypedExpr::ModuleSelect {
+                let invoke = self.environment.implicit_nullaries
+                    && usage == FieldAccessUsage::Other
+                    && matches!(constructor, ModuleValueConstructor::Fn { .. })
+                    && type_.fn_types().is_some_and(|(args, _)| args.is_empty());
+                let value = TypedExpr::ModuleSelect {
                     location,
                     field_start,
                     type_,
@@ -1494,6 +1617,11 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
                     module_name,
                     module_alias,
                     constructor,
+                };
+                if invoke {
+                    self.invoke_nullary(value)
+                } else {
+                    value
                 }
             }
             // If module access failed because the module exists but that module does not export
@@ -3266,18 +3394,28 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
                     .references
                     .register_module_reference_by_alias(module_name.clone());
 
-                module
-                    .values
-                    .get(name)
-                    .cloned()
-                    .ok_or_else(|| Error::UnknownModuleValue {
-                        location: *location,
-                        module_name: module_name.clone(),
-                        name: name.clone(),
-                        value_constructors: module.public_value_names(),
-                        type_with_same_name: module.get_importable_type(name).is_some(),
-                        context: ModuleValueUsageContext::ModuleAccess,
-                    })?
+                match module.values.get(name) {
+                    Some(value) if value.publicity.is_importable() => value.clone(),
+                    // Guards and constants come this way. A private value is as
+                    // private there as in any other expression.
+                    Some(_) if self.environment.current_package == module.package => {
+                        return Err(Error::PrivateValueUse {
+                            location: *location,
+                            name: name.clone(),
+                            module_name: module.name.clone(),
+                        });
+                    }
+                    Some(_) | None => {
+                        return Err(Error::UnknownModuleValue {
+                            location: *location,
+                            module_name: module.name.clone(),
+                            name: name.clone(),
+                            value_constructors: module.public_value_names(),
+                            type_with_same_name: module.get_importable_type(name).is_some(),
+                            context: ModuleValueUsageContext::ModuleAccess,
+                        });
+                    }
+                }
             }
         };
 

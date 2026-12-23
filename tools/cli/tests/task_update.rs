@@ -56,8 +56,8 @@ fn update(old: &Value, next: &Value) -> Value {
 #[test]
 fn finishing_a_task_preserves_even_fields_added_after_the_vote_was_written() {
     let enumerated = TASK.replace(
-        "next == domain.Task(..old, status: domain.Done)",
-        "next.status == domain.Done && old.title == next.title && old.notes == next.notes && old.effort == next.effort",
+        "next == Task(..old, status: Done)",
+        "next.status == Done && old.title == next.title && old.notes == next.notes && old.effort == next.effort",
     );
     assert_ne!(TASK, enumerated);
     let commit = json!({"commit":true});
@@ -92,7 +92,7 @@ fn finishing_a_task_preserves_even_fields_added_after_the_vote_was_written() {
     assert_eq!(votes(DOMAIN, TASK, &cases), expected);
 
     // The old comparison still compiles and passed every original case above.
-    let extended = DOMAIN.replace("notes: String", "notes: String, audit: String");
+    let extended = DOMAIN.replace("notes String", "notes String, audit String");
     old["audit"] = json!("original");
     next["audit"] = json!("original");
     let unchanged = update(&old, &next);

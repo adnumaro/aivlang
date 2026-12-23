@@ -20,7 +20,7 @@ fn grouped(example: &str) -> (TempDir, Value) {
         "owner": ["notes"]
     });
     if example == SHARED {
-        let view = "pub type Script { Script(nodes: List(Node), sheets: List(Sheet)) }\n";
+        let view = "Script(nodes List(Node), sheets List(Sheet))\n";
         assert!(domain.contains(view));
         domain = domain.replace(view, "");
         config["web"]["queries"] = json!({"dialogue":["nodes", "sheets"]});

@@ -1,4 +1,4 @@
-init ptr:Int n:Int!Machine =
+init ptr n!Machine =
   ptr <= 0 || n != 7031645 -> 0
   _ -> build(ptr)
 
@@ -78,9 +78,9 @@ find_word ctx key i!Machine =
   code == 0 || machine.str(key) == piece(ctx,code-1) -> slot
   _ -> find_word(ctx,key,(i+1)%524287)
 
-piece ctx:Int id:Int!Machine =
+piece ctx id!Machine =
   ctx <= 0 || id < 0 || id >= 151643 -> ""
-  _ -> machine.str(machine.load(machine.load(ctx)+id*8))
+  _ -> machine.load(ctx)+id*8 |> machine.load machine.str
 
 vocab ctx p stop id!Machine =
   let scratch = machine.load(ctx+24)
@@ -139,14 +139,14 @@ put_pair ctx a b rank!Machine =
   let _ = machine.store(a,n+m)
   let merged = machine.load(word_slot(ctx,a)) - 1
   left < 0 || right < 0 || merged < 256 -> False
-  _ -> save_pair(pair_slot(ctx,left,right),left,right,rank,merged)
+  _ -> ctx,left,right |> pair_slot save_pair(left,right,rank,merged)
 
 save_pair slot left right rank merged!Machine =
   machine.load(slot) != 0 -> False
   machine.store(slot,left*151643+right+1) <= 0 -> False
   _ -> machine.store(slot+8,(rank+1)*151643+merged) > 0
 
-complete text:String!Machine = nfc.complete(text)
+complete text!Machine = nfc.complete(text)
 
 ascii_latin c = c >= 65 && c <= 90 || c >= 97 && c <= 122
 
@@ -222,7 +222,7 @@ blanks p stop start last newline!Machine =
   p < stop && last > start -> last
   _ -> p
 
-encode ctx:Int text:String dest:Int limit:Int!Machine =
+encode ctx text dest limit!Machine =
   let mark = machine.mark()
   let normalized = nfc.normalize(text)
   let count = tokenize(ctx,normalized,dest,limit)

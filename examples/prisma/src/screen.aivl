@@ -1,15 +1,15 @@
-view m:domain.Model wide:Bool =
+view m Model wide =
   let body = case m.night && wide
     True -> [controls(m),poster(m)]
     False -> [poster(m),controls(m)]
   compose.group("page",[header(m,wide),compose.group("rule",[]),compose.group("body",body)])
 
-header m:domain.Model wide =
+header m Model wide =
   let mark = compose.group("mark",[compose.group("red",[]),compose.group("gold",[]),compose.group("blue",[])])
   let brand = compose.text("brand","Prisma")
   let sub = case wide
     True -> compose.text("subtitle","Estudio de láminas")
-    False -> ui.Empty
+    False -> Empty
   let paper = compose.button(variant(!m.night),"Papel","theme",1,"paper",!m.night,[compose.text(variant(!m.night) <> ".text","Papel")])
   let space = compose.button(variant(m.night),"Espacio","theme",2,"space",m.night,[compose.text(variant(m.night) <> ".text","Espacio")])
   compose.group("header",[mark,brand,sub,compose.group("space",[]),compose.group("modes",[paper,space])])
@@ -18,7 +18,7 @@ variant active =
   active -> "mode.on"
   _ -> "mode"
 
-poster m:domain.Model =
+poster m Model =
   let title = compose.text("title",form(m.form))
   let serial = compose.text("serial","PRISMA   /   " <> print.number(m.edition))
   let footer = compose.group("imprint",[title,serial])
@@ -29,7 +29,7 @@ form id =
   id == 2 -> "Órbita"
   _ -> "Onda"
 
-controls m:domain.Model =
+controls m =
   let title = compose.group("intro",[compose.heading("Composición"),compose.hint("Cambia la forma, la paleta y el número de capas.")])
   let forms = compose.group("forms",[option(m,1),option(m,2),option(m,3)])
   let shapes = compose.group("section",[compose.text("label","Forma"),forms])
@@ -39,13 +39,13 @@ controls m:domain.Model =
   let mix = compose.button("mix","Otra combinación","mix",1,"",False,[compose.text("mix.text","Otra combinación")])
   compose.group("controls",[title,shapes,palette,depth,mix])
 
-option m:domain.Model id = compose.segment(form(id),"form",id,"",m.form == id)
+option m Model id = compose.segment(form(id),"form",id,"",m.form == id)
 
-palette_name m:domain.Model =
+palette_name m Model =
   let p = print.palette(m.palette)
   compose.text("value",p.name)
 
-swatch m:domain.Model id =
+swatch m Model id =
   let p = print.palette(id)
   let prefix = "tone" <> print.number(id)
   let samples = compose.group("strip",[chip(prefix,"a"),chip(prefix,"b"),chip(prefix,"c"),chip(prefix,"d")])
@@ -56,13 +56,13 @@ swatch m:domain.Model id =
 
 chip prefix suffix = compose.group(prefix <> suffix,[])
 
-bars m:domain.Model id = compose.group("levels",level(m,id))
+bars m id = compose.group("levels",level(m,id))
 
-level m:domain.Model id =
+level m id =
   id > 12 -> []
   _ -> [tick(m,id), ..level(m,id+1)]
 
-tick m:domain.Model id =
+tick m Model id =
   let token = case id <= m.layers
     True -> "tick.on"
     False -> "tick"

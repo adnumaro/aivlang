@@ -9,7 +9,7 @@ row n!Print =
   let votes = n / 25 % 32
   let publisher = n / 5 % 5
   let writer = n % 5
-  let printed = ~p(decide(writer,owner,publisher,votes))
+  let printed = writer,owner,publisher,votes |> decide print
   emit(n + 1)
 
 decide writer owner publisher votes =

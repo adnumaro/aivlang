@@ -1,6 +1,6 @@
 # Design a shared interface with Aiv UI
 
-Aiv UI 0.1.0 is a source library for Edition 4. A product supplies ordinary functions that return a tree of controls and a list of style rules. The same Aiv code can then place controls, draw a picture and decide what a press means on a web page or a Linux ARM64 display. A host that already owns its layout can consume the tree alone.
+Aiv UI 0.1.0 is a source library for Aiv. A product supplies ordinary functions that return a tree of controls and a list of style rules. The same Aiv code can then place controls, draw a picture and decide what a press means on a web page or a Linux ARM64 display. A host that already owns its layout can consume the tree alone.
 
 ## Try Prisma
 
@@ -23,7 +23,7 @@ just ui-native
 
 Open either HTML file directly. Neither page fetches code, fonts or images. Changes live in memory until reload. The [pixel protocol](../../bench/ui/frame/README.md) describes the stream, host requirements and tap limit. The local Docker socket and an existing image are needed for native execution outside Linux ARM64. Keep that test separate from the offline suite.
 
-To check compatibility with a service Kit, run `AIVK=/absolute/path/to/aivk just ui-otp`. This needs only an existing Kit, a shell and OTP. A separate dev.30 build checked Prisma's nine modules and 95 functions, then ran the layout, selector and Prisma oracles successfully. This includes state transitions, component trees, styles, placement and hit testing. Generating browser modules and freestanding ELF still requires a Kit with the corresponding experimental backends.
+To check compatibility with a service Kit, run `AIVK=/absolute/path/to/aivk just ui-otp`. This needs only an existing Kit, a shell and OTP. It runs the layout, selector and Prisma oracles. This includes state transitions, component trees, styles, placement and hit testing. Generating browser modules and freestanding ELF still requires a Kit with the corresponding experimental backends.
 
 ## Choose the dependencies
 
@@ -41,15 +41,15 @@ The [console and server Kits](workspace.md#select-a-kit) omit both optional back
 
 Run `bash bench/ui/install.sh` to check a detached installation. The [test](../../bench/ui/install.sh) copies just the source package, restricts the available tools and compares the installed project with the result from a full checkout.
 
-In a local run with an empty executable search path, the console, server, native and JavaScript Kits checked a fresh Prisma installation. All four reported a console plan by default and a JavaScript plan with `prepare --target javascript --plan`. Both plans had empty component lists. The four Kits issued distinct tickets for the same synthetic edit. Only the JavaScript Kit accepted `build --target javascript`. Its complete `build/js` directory matched the one produced by the previous Kit byte for byte. Both standalone pages, the ARM64 executable and the captured pixel buffer also matched their earlier SHA-256 digests.
+In a local run with an empty executable search path, the console, server, native and JavaScript Kits checked a fresh Prisma installation. All four reported a console plan by default and a JavaScript plan with `prepare --target javascript --plan`. Both plans had empty component lists. The four Kits issued distinct tickets for the same synthetic edit. Only the JavaScript Kit accepted `build --target javascript`.
 
-In the original comparison, Kit builds with and without the JavaScript feature issued different tickets for the same synthetic edit. For [Hello](../../examples/hello/src/main.aivl), both plans required zero optional components. Comparing the complete escripts found differences in the archive metadata. Extracting the archives yielded the same three byte-identical BEAM files in each case, `aiv_entry.beam`, `aiv_rt.beam` and `aivapp@@main.beam`.
+Kit builds with and without the JavaScript feature issue different tickets for the same synthetic edit. For [Hello](../../examples/hello/src/main.aivl), both plans require zero optional components. The complete escripts differ in the archive metadata. Extracting the archives yields the same three byte-identical BEAM files in each case, `aiv_entry.beam`, `aiv_rt.beam` and `aivapp@@main.beam`.
 
-A detached Prisma installation passed the default Kit's checks for nine modules and 95 functions. The JavaScript Kit built the client with an empty executable search path. A first comparison expected the desktop count of 98 items at 412 × 915 and found 97. The [header](../../examples/prisma/src/screen.aivl) adds a subtitle only in the wide layout. Comparing the entire module directory and then each projection at matching sizes (412 × 915 and 1160 × 782) found no change after the move.
+A detached Prisma installation passes the default Kit's checks for nine modules and 166 functions. The JavaScript Kit builds the client with an empty executable search path. **Failed attempt.** A first comparison expected the desktop count of 98 items at 412 × 915 and found 97, because the [header](../../examples/prisma/src/screen.aivl) adds a subtitle only in the wide layout.
 
 ## Start with a component
 
-[Install the sources](../../packages/ui/INSTALL.md) into a copy of an Edition 4 project. The installer copies only declared modules, leaves existing grants alone and rejects conflicting files. Both example directories are templates. The checks stage them in temporary directories. The library version is independent of the Kit version.
+[Install the sources](../../packages/ui/INSTALL.md) into a copy of a project. The installer copies only declared modules, leaves existing grants alone and rejects conflicting files. Both example directories are templates. The checks stage them in temporary directories. The library version is independent of the Kit version.
 
 ```sh
 mkdir -p target/ui
@@ -63,7 +63,7 @@ bin/aivk check "$project"
 The [selector](../../examples/selector/src/selector.aivl) builds four choices and a conditional detail group. A component can be as small as this function in a module importing `ui` and `compose`.
 
 ```aiv
-period selected:Int =
+period selected =
   let day = compose.segment("Day","mode",10,"day",selected == 10)
   let week = compose.segment("Week","mode",20,"week",selected == 20)
   compose.group("period",[day,week])
@@ -82,7 +82,7 @@ A rule binds a token to values. Use `compose.rule` for defaults and update only 
 ```aiv
 period_rule =
   let base = compose.rule("period")
-  design.Rule(..base,axis: design.Across,height: 48,gap: 4,pad: 4,radius: 12,fill: compose.rgb(237,235,229))
+  Rule(..base,axis: Across,height: 48,gap: 4,pad: 4,radius: 12,fill: compose.rgb(237,235,229))
 ```
 
 Supply one rule per token used by the tree, including the four segment and caption tokens in the example. For a full working sheet see [Prisma's style functions](../../examples/prisma/src/theme.aivl).
@@ -98,7 +98,7 @@ Supply one rule per token used by the tree, including the four segment and capti
 
 `layout.project(tree,rules,width,height)` returns a flat list of panels, captions and controls. Invalid inputs and an empty view both yield an empty list. The [rejection check](../../bench/ui/reject.sh) injects a missing style. The packer refuses to write HTML and the native process exits with status 3 before writing a frame. Check validity before sending a tree to a native host. The root occupies the viewport. In a row or column the parent applies padding and gaps. Zero-sized children share the remaining length and fill the cross axis. Empty children use no space. Layers use offsets relative to the padded origin. A fill of −1 is transparent. A control without visible children gets a caption from its label.
 
-`layout.hit(items,x,y)` returns the control that [owns the point](#covered-controls), without the strip between two controls. `layout.owner(items,area)` asks for a whole rectangle and uses the open parts as they are given. The left and top edges are included. The bottom and right edges are excluded. A radius rounds the paint only. Hosts restrict input to the canvas and deliver the name, key and payload to [app.receive](../../examples/prisma/src/app.aivl). Shared layout gives the hosts the same rectangles at the same size. A bitmap font and the browser's system font have different glyph metrics.
+`layout.hit(items,x,y)` returns the control that [owns the point](#covered-controls), without the strip between two controls. `layout.owner(items,area)` asks for a whole rectangle and uses the open parts as they are given. The left and top edges are included. The bottom and right edges are excluded. A radius rounds the paint. A press on a corner still counts, unless another control shows there. Hosts restrict input to the canvas and deliver the name, key and payload to [app.receive](../../examples/prisma/src/app.aivl). Shared layout gives the hosts the same rectangles at the same size. A bitmap font and the browser's system font have different glyph metrics.
 
 ## Choose a presenter
 
@@ -118,17 +118,17 @@ The [DOM host](../../packages/ui/web/browser.mjs) reuses the initial HTML. Each 
 
 ## Check activation
 
-The browser draws a rounded fill on a button's `::before` layer. Its real target stays rectangular, including over a second button. The shared layout decides which [part of a control is open](#covered-controls). One with nothing open, because it has no area, lies outside the canvas or is covered, keeps its identity but has no event binding. The [web projection](../../packages/ui/web/project.mjs) marks it disabled and inert in both generated HTML and live updates. It can receive focus again when space returns. The host does not steal focus back. A partially visible control stays usable. Clipping the canvas prevents keyboard focus from scrolling the drawing out of alignment.
+The browser draws a rounded fill on a button's `::before` layer. Its real target stays rectangular, except where a corner shows another control. The shared layout decides which [part of a control is open](#covered-controls). One with nothing open, because it has no area, lies outside the canvas or is covered, keeps its identity but has no event binding. The [web projection](../../packages/ui/web/project.mjs) marks it disabled and inert in both generated HTML and live updates. It can receive focus again when space returns. The host does not steal focus back. A partially visible control stays usable. Clipping the canvas prevents keyboard focus from scrolling the drawing out of alignment.
 
 Run `just ui-chromium` with Node 20 or newer and a local Playwright Chromium headless shell. Alternatively set `AIV_CHROMIUM` to an absolute Chromium executable path. The recipe installs the [locked browser driver](../../bench/ui/activation/package-lock.json) separately from the web build. Use `npm_config_offline=true` to require cached packages. The [observer](../../bench/ui/activation/observe.mjs) opens local HTML files, sends pointer and keyboard input and reads actual focus and output. Keep this browser test and the Docker-backed native replay outside `just offline`.
 
-At 412 × 915, start Prisma in Espacio. On the earlier browser surface, clicking (19, 848) left Eco selected. The native surface advanced to Órbita. The same discrepancy at (217, 23) prevented switching to Papel in the browser. The [shared samples](../../bench/ui/activation/src/points.aivl) include each corner, its center and a miss at (17, 847). The [Prisma oracle](../../bench/ui/prisma/checks.aivl) checks the selected action. `just ui-native` also compares entire ARM64 frame streams for corner and center taps on Prisma and repeats both tap lists of the [covered controls](#covered-controls). A miss must leave the image unchanged and each activation must change it.
+At 412 × 915, with Prisma in Espacio, the [shared samples](../../bench/ui/activation/src/points.aivl) include a corner of two buttons, (19, 848) and (217, 23), their centers and a miss at (17, 847). The [Prisma oracle](../../bench/ui/prisma/checks.aivl) checks the selected action. `just ui-native` also compares entire ARM64 frame streams for corner and center taps on Prisma and repeats both tap lists of the [covered controls](#covered-controls). A miss must leave the image unchanged and each activation must change it.
 
-The [keyboard fixture](../../bench/ui/activation/src/app.aivl) includes a 12 × 14 box with padding 10. Its button formerly accepted Tab and Enter at 0 × 0. On the old adapter, shrinking a focused button to zero height and pressing Enter changed the value from `Ready` to `Flex`. In Chromium 160.0.8195.19 the corrected adapter kept `Ready`. At width 320, Tab reached the partially visible `Edge` button on the right. After returning to 412, the observer repeated the same Aiv check before sending any input. Focus and value were both still `Edge`.
+The [keyboard fixture](../../bench/ui/activation/src/app.aivl) includes a 12 × 14 box with padding 10. In Chromium 160.0.8195.19, shrinking a focused button to zero height and pressing Enter kept the value `Ready`. At width 320, Tab reached the partially visible `Edge` button on the right. After returning to 412, the observer repeated the same Aiv check before sending any input. Focus and value were both still `Edge`.
 
 Four more buttons touch the outside of the canvas exactly, one per side. All four were disabled and inert in the initial HTML with scripting off and after resizing. A one-pixel strip inside the left, top or bottom edge was enough for Tab and Enter. Neither scroll offset changed. Eight temporary adapter mutations failed the replay. One forced focus back to `Flex`, four admitted a button just outside and three rejected a visible strip.
 
-The portable page clipped the Prisma wordmark at a viewport width of 320. The narrow [header](../../examples/prisma/src/theme.aivl) now gives the label 90 pixels instead of 81 by taking three pixels from each gap. Both pages showed the complete label at widths 320, 360, 390, 412, 899, 900 and 1120 in the same Chromium run. Other fonts can change text metrics. Custom CSS can still hide a control, change its target or obscure another layer.
+The narrow [header](../../examples/prisma/src/theme.aivl) gives the Prisma wordmark 90 pixels. Both pages showed the complete label at widths 320, 360, 390, 412, 899, 900 and 1120 in the same Chromium run. Other fonts can change text metrics. Custom CSS can still hide a control, change its target or obscure another layer.
 
 The corner and center streams matched byte for byte on Linux ARM64 under Docker. Both surfaces reached Órbita 02 after the first corner press. The native surface uses a bitmap font and has no keyboard or accessibility bridge. This replay covers taps and output frames on a fixed canvas. Physical devices remain untested.
 
@@ -195,7 +195,7 @@ The [oracle in Aiv](../../bench/ui/oracle/checks.aivl) draws a map of owners, ro
 
 ### The painted pixel
 
-The layout counts in whole units and a browser paints in pixels. They differ when the canvas is centered on half a pixel, scaled down in a narrow window, or shown at a scale like 1.5. In a window 501 wide, the pixel between two buttons that touch showed `Delete` and activated `Keep`. This was in `v0.3.0-dev.3` too.
+The layout counts in whole units and a browser paints in pixels. They differ when the canvas is centered on half a pixel, scaled down in a narrow window, or shown at a scale like 1.5. In a window 501 wide, the pixel between two buttons that touch showed `Delete` and activated `Keep`.
 
 **Two judges must name the same control.** A press in the browser counts only if the element under the pointer and the projection agree. If they differ, nothing happens.
 
@@ -203,7 +203,7 @@ The layout counts in whole units and a browser paints in pixels. They differ whe
 - **The pixel can be of two kinds.** Chromium rounds paint to device pixels. Under an emulated scale it rounds to CSS pixels. The host asks for the device pixel and for every CSS pixel that it touches.
 - **On a scaled canvas the host asks for one more pixel around.** A box thinner than a pixel still paints a whole one, so its paint can be a pixel away from the box.
 - **The position comes from `pointerup`.** The `click` of Chromium has whole coordinates, cut for a mouse and rounded for a finger.
-- **A finger stays where it is.** Chromium moves the click of a finger to a small control nearby. A tap on a large button, five pixels from a thin one, activated the thin one. This was in `v0.3.0-dev.3` too. The host now looks under the finger. The cost is that a tap beside a small button no longer reaches it.
+- **A finger stays where it is.** Chromium moves the click of a finger to a small control nearby. A tap on a large button, five pixels from a thin one, activated the thin one. The host looks under the finger. The cost is that a tap beside a small button does not reach it.
 
 **A key has no point.** Chromium sends it as a click with `detail` 0. Its two judges are the focused button and the projection, which must give that control a point after the strip. A script that presses a button arrives the same way.
 
@@ -289,7 +289,7 @@ A browser zoom of 90 % is enough. At a window of 412 the canvas is then neither 
 - An ARM64 program with a view of 60,000 empty panels or more stops with status 139, without a frame and without a line. With 40,000 it stops with 120 as described above. This is open.
 - Only Chromium was asked. The way in which another browser rounds paint, reports a click or moves a finger was not checked.
 
-**Failed attempts.** The first version took the box of a text for its paint. The next one estimated where the letters are, from a table of widths. It cut short labels on ARM64, and letters under other text of the same color still took the press. Its limit of 24 for two equal colors let `#000019` on black pass. All of that is gone. The first build of this rule stopped on ARM64. It passed once comparing two rectangles no longer made a new one. The status of that stop was not read, so memory is the likely cause and not a proven one. The first strip was cut from what was already cut, and on a scaled canvas a thin control lost it. The browser taps first aimed at the middle of each pixel and hit the next one. They now use whole pixels, like the native surface. Chromium drops the focus of a disabled button on the next frame, so the observer sends the second Enter before it reads the focus.
+**Failed attempts.** The first version took the box of a text for its paint. The next one estimated where the letters are, from a table of widths. It cut short labels on ARM64, and letters under other text of the same color still took the press. Its limit of 24 for two equal colors let `#000019` on black pass. All of that is gone. The first build of this rule stopped on ARM64. It passed once comparing two rectangles no longer made a new one. The status of that stop was not read, so memory is the likely cause and not a proven one. The first strip was cut from what was already cut, and on a scaled canvas a thin control lost it. The browser taps first aimed at the middle of each pixel and hit the next one. They now use whole pixels, like the native surface. Chromium drops the focus of a disabled button on the next frame, so the observer sends the second Enter before it reads the focus. On an earlier browser surface a click at (19, 848) left Eco selected, and a focused button shrunk to 0 × 0 still took Enter and changed the value from `Ready` to `Flex`.
 
 ### Next step: a modal layer
 
@@ -302,7 +302,7 @@ Not built. The owner decides after the review of this rule. A modal layer would 
 
 ## Replay a moving control
 
-With an existing Edition 4 Kit and OTP, run `just ui-equivalence`. Set `AIVK` to an absolute binary path to use a service-only Kit. This command runs offline without Node, a browser or a Docker socket. The same check passed with the service Kits dev.30 and dev.31. It succeeds only when the original passes and each [temporary mutation](../../bench/ui/equivalence/check.sh) fails with the expected diagnostic.
+With an existing Kit and OTP, run `just ui-equivalence`. Set `AIVK` to an absolute binary path to use a service-only Kit. This command runs offline without Node, a browser or a Docker socket. It succeeds only when the original passes and each [temporary mutation](../../bench/ui/equivalence/check.sh) fails with the expected diagnostic.
 
 The [trace](../../bench/ui/equivalence/journey.aivl) drives the production selector. The Month action and the row's order action both have key 30. The action name distinguishes them. Year, key 40, is the focus target.
 
@@ -325,7 +325,7 @@ During development a multiline chain needed an explicit binding and the native c
 
 ## Replay out-of-order replies
 
-`just ui-replies` runs offline with an existing Kit and OTP. The earlier selector checked a stale **press**. This experiment starts with valid requests and varies the order of their **replies**. There is no service or new UI component.
+`just ui-replies` runs offline with an existing Kit and OTP. The [selector](#replay-a-moving-control) checks a stale **press**. This experiment starts with valid requests and varies the order of their **replies**. There is no service or new UI component.
 
 The [client](../../bench/ui/replies/src/client.aivl) tracks one active editor. Only a pending ticket matching project, local key, visit and request serial can replace its value. Acceptance consumes the ticket. Logical focus belongs to the client and a reply cannot set it. A local edit cancels the wait.
 
@@ -333,7 +333,7 @@ The [independent oracle](../../bench/ui/replies/src/checks.aivl) supplies explic
 
 The [runner](../../bench/ui/replies/check.sh) removes one guard at a time or restores old focus in temporary copies. The original expected failures are `scope-failed`, `visit-failed`, `order-failed`, `late-failed` and `duplicate-failed`. The unmodified model returns `replies-ok`. Use `bash bench/ui/replies/check.sh --js` or `--arm64` with the experimental backends. Only the latter may require a local Docker socket.
 
-The duplicate case consumed the pending ticket before editing. Removing cancellation from `client.edit` still passed that check. The new `pending_edit` case edits first, delivers the matching old ticket and then requests again. The draft must keep focus 12 with no pending request. Only the next reply may replace it. The mutation now returns `pending-edit-failed`.
+The duplicate case consumed the pending ticket before editing. Removing cancellation from `client.edit` still passed that check. The `pending_edit` case edits first, delivers the matching old ticket and then requests again. The draft must keep focus 12 with no pending request. Only the next reply may replace it. The mutation returns `pending-edit-failed`.
 
 ### Closing and reopening the editor
 
@@ -359,14 +359,13 @@ The final two mutations report `route-failed` and `queue-failed`. All ten mutati
 
 ## Evidence and limits
 
-- [Layout checks](../../bench/ui/oracle/checks.aivl) cover thirteen groups including boundaries, empty children, layering, fills, labels, signs, faults, controls that paint nothing, bad styles and duplicate identities. A temporary mutation that included the right edge failed the hit check.
+- [Layout checks](../../bench/ui/oracle/checks.aivl) cover fourteen groups including boundaries, empty children, layering, fills, labels, signs, faults, controls that paint nothing, bad styles and duplicate identities. A temporary mutation that included the right edge failed the hit check.
 - [Selector checks](../../bench/ui/selector/checks.aivl) compare the expected trees and transitions on OTP, JavaScript and ARM64, including a reversed row and invalid or stale events.
 - [Prisma checks](../../bench/ui/prisma/checks.aivl) verify 19 controls, both themes, 412 × 915 and 1120 × 764 layouts, visible edits and state preservation on all three targets. Copies with frozen artwork, lost edits or the wrong wide ordering failed.
 - Run `AIV_UI_AUDIT=1 just ui` for an instrumented build. After every change, it compares the ordered tags, attributes and text with freshly generated HTML before enhancement. A local browser run matched 11 enhanced projections and four portable projections, including reordering, a resize and a layer count change. This comparison excludes canvas pixels and native text rendering. Run `just ui` again for normal output.
-- The activation change took the portable page from 58,938 to 59,257 bytes and the enhanced page from 689,434 to 689,746 bytes, including notices. The ARM64 executable remained at 269,912 bytes. These measurements cover build size only.
-- The rule for covered controls and the refusal of invisible ones took the portable page from 60,157 to 80,067 bytes and the enhanced page from 690,648 to 710,661 bytes, all built with the same Kit.
-- The four library sources cost 2,287 o200k_base tokens before the rule for covered controls and the refusal of invisible ones, which add 317 lines to the layout. The list of characters that draw nothing is much of the added bytes. The sources were not counted again. Prisma's five Aiv files cost 4,171 and the selector cost 406, measured per file with tiktoken 0.14.0. These counts exclude manifests, adapters, tests, repairs and review. No fresh model trial or cost comparison was run.
-- A separate per-file o200k_base count with tiktoken-rs 0.12.1 found Prisma still at 4,171 tokens. The keyboard fixture grew from 583 to 874 Aiv source tokens with the extra edges and layers. Its first expansion exceeded eight leading bindings (`P003`). Splitting out the overlays and positions fixed it. The shared points use 93 tokens. The Prisma and layout checks grew by 135 and five respectively. The first points module mixed a type declaration and a function and failed with `P001`. The working version uses tuples and the existing hit type. Counts cover final Aiv source only.
-- Early attempts exposed a multiline function parse error, a shadowed label helper and an untyped equality unsupported on ARM64. Compiling a model-returning client directly as a native entry also failed. The machine adapter now supplies the integer exit status. The historical benchmark replay required a readable local Gleam 1.19.2 binary after an empty tool placeholder produced three mismatches.
+- The portable page has 80,067 bytes and the enhanced page 710,661.
+- Prisma's five Aiv files cost 4,171 o200k_base tokens and the selector cost 406, measured per file with tiktoken 0.14.0. These counts exclude manifests, adapters, tests, repairs and review. No fresh model trial or cost comparison was run.
+- A separate per-file o200k_base count with tiktoken-rs 0.12.1 also found 4,171 tokens for Prisma. The first expansion of the keyboard fixture exceeded eight leading bindings (`P003`). Splitting out the overlays and positions fixed it. The shared points use 93 tokens. The first points module mixed a type declaration and a function and failed with `P001`. The working version uses tuples and the existing hit type. Counts cover final Aiv source only.
+- Early attempts exposed a multiline function parse error, a shadowed label helper and an untyped equality unsupported on ARM64. Compiling a model-returning client directly as a native entry also failed. The machine adapter supplies the integer exit status. The historical benchmark replay required a readable local Gleam 1.19.2 binary after an empty tool placeholder produced three mismatches.
 
 This is a small-tree experiment. Duplicate checks and style lookup can take quadratic time. Native drawing uses a finite arena, fixed dimensions, a limited Latin font and a 64-tap session. Editable text, platform accessibility integration, persistence, complex shaping, native 3D and WebAssembly remain open. No syntax change or new compiler privilege was needed. Revisit the library boundary when a second independent product needs a capability that the current contracts cannot express.

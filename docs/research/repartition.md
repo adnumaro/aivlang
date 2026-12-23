@@ -73,8 +73,6 @@ A lost reply requires fresh audits of both namespaces before another attempt. Th
 
 ## Verification
 
-The [three final cutover trials](evidence.md#interrupted-migration-and-return) report the median times for interruption, retry and rollback.
-
 The [PostgreSQL tests](../../tools/cli/tests/access_postgres/repartition.rs) exercise two projects, distinct logins and keys, private notes, reverse links, a cross-flow edge, prior receipts, stale epochs, both votes, corrupted superseded frames and refusal after an edit and undo. They check that PostgreSQL rejects activation even with the current epoch and that audit rejects a lookalike constraint. Run the ordinary tests with a disposable PostgreSQL 19 database in `AIV_TEST_DATABASE_URL`. The timed test uses its own Docker instance, interrupts the backend during target verification and retries on the same namespace.
 
 ```sh
@@ -82,4 +80,4 @@ cargo test --locked --offline --test access_postgres repartition::
 just cutover-bench
 ```
 
-One local run with the database constraint enabled exercised two projects with five source revisions. The last two aggregate requests totaled 735,802 bytes. The monitor observed a target readback query and terminated the migration session. The interrupted attempt returned after 3,543 ms. No target schema remained. The source epoch and encrypted history were unchanged. Retrying with the same name and epoch split 256 documents and 256 external references into 458 rows in 4,086 ms. Verified rollback took 2,692 ms. Both histories matched their pre-rollback bytes. These are individual CLI wall times including compilation while other tests ran on separate disposable clusters. Measure your own maintenance window on a restore.
+The timed test splits two projects with five source revisions into 256 documents, 256 external references and 458 rows. It terminates the migration session during a target readback query. No target schema may remain, and the source epoch and encrypted history must be unchanged. The retry uses the same name and epoch. After the rollback both histories must match their earlier bytes. The test prints the CLI wall times of the interruption, the retry and the rollback, including compilation. Measure your own maintenance window on a restore.

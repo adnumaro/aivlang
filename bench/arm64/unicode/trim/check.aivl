@@ -1,6 +1,6 @@
 main!Print =
-  let _ = ~p(controls())
-  emit(json.split(probes.neighbors(),"|"))
+  let _ = print(controls)
+  probes.neighbors,"|" |> json.split emit
 
 controls =
   let separators = "\t\n\u{B}\f\r\n \u{85}\u{200E}\u{200F}\u{2028}\u{2029}"
@@ -20,17 +20,17 @@ controls =
   json.trim(large <> "\u{301}" <> large) != " \u{301}" -> "long edges and mark"
   _ -> "controls passed"
 
-double s:String n:Int =
+double s n =
   n == 0 -> s
   _ -> double(s <> s,n-1)
 
-emit rows:List(String)!Print = case rows
+emit rows!Print = case rows
   [] -> 0
   [text, ..rest] -> line(text,rest)
 
-line text:String rest:List(String)!Print =
+line text rest!Print =
   let leading = json.trim("  " <> text <> "x ")
   let trailing = json.trim(" x" <> text <> "  ")
   let control = json.trim("\r\n" <> text <> "x\r\n")
-  let _ = ~p(leading <> "|" <> trailing <> "|" <> control)
+  let _ = print(leading <> "|" <> trailing <> "|" <> control)
   emit(rest)

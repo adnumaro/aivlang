@@ -19,13 +19,13 @@ mkdir -p "$stage/rule/src" "$stage/literal/src"
 # literal. A computed pattern arrives with the case.
 sed 's/"affordable".*"nested"/"computed", "helped", "literal"/' bench/arm64/targets/edges/aiv.toml > "$stage/rule/aiv.toml"
 cp bench/arm64/targets/edges/src/app.aivl "$stage/rule/src/"
-echo 'pub type Order { Order(buyer: String, row: Int, text: String, pattern: String) }' > "$stage/rule/src/domain.aivl"
+echo 'Order(buyer String, row Int, text String, pattern String)' > "$stage/rule/src/domain.aivl"
 jq -r '
-  def rows(name; call): "\(name) order:domain.Order = case order.row",
+  def rows(name; call): "\(name) order Order = case order.row",
     (to_entries[] | "  \(.key) -> \(name)_\(.key)(order.text)"), "  _ -> False", "",
-    (to_entries[] | "\(name)_\(.key) text:String = \(call)(text, \(.value[0] | @json))", "");
-  "computed order:domain.Order = json.matches(order.text, order.pattern)", "",
-  "fits text:String pattern:String = json.matches(text, pattern)", "",
+    (to_entries[] | "\(name)_\(.key) text = \(call)(text, \(.value[0] | @json))", "");
+  "computed order Order = json.matches(order.text, order.pattern)", "",
+  "fits text pattern = json.matches(text, pattern)", "",
   (.supported | rows("literal"; "json.matches")),
   (.supported + .refused | rows("helped"; "fits"))' "$rows" > "$stage/rule/src/rule.aivl"
 jq '
@@ -49,9 +49,9 @@ jq -r '.details | (.unfinished[] | "\(.operation) · \(.case.name) · unfinished
 diff -u "$stage/expected" "$stage/seen"
 
 # A literal is refused at its line before anything runs, and only then.
-printf "edition = 4\nentry = 'main'\n[modules.main]\nexports = ['main']\nimports = ['aiv/console','aiv/json']\ngrants = ['Print']\n" > "$stage/literal/aiv.toml"
+printf "entry = 'main'\n[modules.main]\nexports = ['main']\nimports = ['aiv/console','aiv/json']\ngrants = ['Print']\n" > "$stage/literal/aiv.toml"
 while IFS= read -r pattern; do
-    printf 'main!Print =\n  let ok = json.matches("a", %s)\n  ok -> ~p"hit"\n  _ -> ~p"miss"\n' "$pattern" > "$stage/literal/src/main.aivl"
+    printf 'main!Print =\n  let ok = json.matches("a", %s)\n  ok -> print("hit")\n  _ -> print("miss")\n' "$pattern" > "$stage/literal/src/main.aivl"
     out=$("$kit" build "$stage/literal" --target aarch64-linux --freestanding 2>&1) && { echo "$pattern was accepted as a literal"; exit 1; }
     case "$out" in N005*"src/main.aivl:2:30"*) ;; *) echo "$pattern: $out"; exit 1 ;; esac
 done < <(jq -c '.refused[][0]' "$rows")

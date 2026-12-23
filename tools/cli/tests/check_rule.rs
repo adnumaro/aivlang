@@ -5,10 +5,10 @@ use std::{fs, path::Path, process::Command};
 use tempfile::TempDir;
 
 const EXPENSES: &str = include_str!("fixtures/rule_expenses.json");
-const INVERTED: &str = include_str!("../../../bench/readings/inverted/src/inverted.aivl");
-const SENSIBLE: &str = include_str!("../../../bench/readings/moves-opus.aivl");
-const PEOPLE: &str = include_str!("../../../bench/readings/grid/src/domain.aivl");
-const RULE: &str = "edition = 4\nentry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['main']\nimports = ['domain']\n[modules.domain]\nexports = []\n";
+const INVERTED: &str = include_str!("fixtures/expenses/inverted.aivl");
+const SENSIBLE: &str = include_str!("fixtures/expenses/sensible.aivl");
+const PEOPLE: &str = include_str!("fixtures/expenses/people.aivl");
+const RULE: &str = "entry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['main']\nimports = ['domain']\n[modules.domain]\nexports = []\n";
 
 fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -21,7 +21,7 @@ fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
 }
 
 fn decision(rule: &str) -> TempDir {
-    let app = "main!Print = ~p\"never started\"\n";
+    let app = "main!Print = print(\"never started\")\n";
     project(RULE, &[("app", app), ("rule", rule), ("domain", PEOPLE)])
 }
 
@@ -113,9 +113,20 @@ fn the_inverted_expense_rule_fails_the_cases_of_the_three_sentences() {
 }
 
 fn sensible(own: &str, helpers: &str) -> String {
-    format!(
-        "main who:domain.Person expense:domain.Expense =\n  {own} -> False\n  expense.approved -> False\n  expense.amount >= 1000 -> who.manager\n  _ -> True\n{helpers}"
-    )
+    let rows = format!(
+        "{own} -> False\n  expense.approved -> False\n  expense.amount >= 1000 -> who.manager\n  _ -> True\n{helpers}"
+    );
+    // A header states a type only where a field is read before a helper says it.
+    let typed = |name: &str, ty: &str| {
+        let first = rows.split_once(name).unwrap().1;
+        if first.starts_with('.') {
+            ty.to_string()
+        } else {
+            String::new()
+        }
+    };
+    let (who, expense) = (typed("who", " Person"), typed("expense", " Expense"));
+    format!("main who{who} expense{expense} =\n  {rows}")
 }
 
 /// Allowed for a teammate and refused without a name. Never for the author.
@@ -130,29 +141,29 @@ fn unproved() -> String {
 
 #[test]
 fn follow_the_actor_wherever_a_rule_keeps_it() {
-    const WRAP: &str = "\nwrap p:domain.Person = domain.Person(p.name, True)\n";
+    const WRAP: &str = "\nwrap p Person = Person(name: p.name, manager: True)\n";
     for (own, helpers, line, text) in [
         (
             "mine(who, expense)",
-            "\nmine p:domain.Person e:domain.Expense = e.author == p.name\n",
+            "\nmine p Person e Expense = e.author == p.name\n",
             7,
             "e.author == p.name",
         ),
         (
             "mine(who.name, expense)",
-            "\nmine name e:domain.Expense = same(name, e.author)\n\nsame a:String b:String = a == b\n",
+            "\nmine name e Expense = same(name, e.author)\n\nsame a b String = a == b\n",
             9,
             "a == b",
         ),
         (
             "!other(who, expense)",
-            "\nother p:domain.Person e:domain.Expense =\n  let me = p.name\n  me != e.author\n",
+            "\nother p Person e Expense =\n  let me = p.name\n  me != e.author\n",
             9,
             "me != e.author",
         ),
         (
             "mine(who, expense)",
-            "\nmine p:domain.Person e:domain.Expense = case e\n  x if x.author == p.name -> True\n  _ -> False\n",
+            "\nmine p Person e Expense = case e\n  x if x.author == p.name -> True\n  _ -> False\n",
             8,
             "x.author == p.name",
         ),
@@ -164,32 +175,32 @@ fn follow_the_actor_wherever_a_rule_keeps_it() {
             "wrap(who).name == expense.author",
         ),
         (
-            "mine(domain.Person(who.name, True), expense)",
-            "\nmine p:domain.Person e:domain.Expense = p.name == e.author\n",
+            "mine(Person(name: who.name, manager: True), expense)",
+            "\nmine p Person e Expense = p.name == e.author\n",
             7,
             "p.name == e.author",
         ),
         (
             "mine(who, expense)",
-            "\nmine p:domain.Person e:domain.Expense =\n  let copy = domain.Person(..wrap(p), manager: False)\n  copy.name == e.author\n\nwrap p:domain.Person = domain.Person(p.name, True)\n",
+            "\nmine p e Expense =\n  let copy = Person(..wrap(p), manager: False)\n  copy.name == e.author\n\nwrap p Person = Person(name: p.name, manager: True)\n",
             9,
             "copy.name == e.author",
         ),
         (
             "mine(who, expense)",
-            "\nmine p:domain.Person e:domain.Expense =\n  let both = #(p.name, e.author)\n  both.0 == both.1\n",
+            "\nmine p Person e Expense =\n  let both = #(p.name, e.author)\n  both.0 == both.1\n",
             9,
             "both.0 == both.1",
         ),
         (
             "mine(Ok(who.name), expense)",
-            "\nmine r:Result(String, Nil) e:domain.Expense = case r\n  Ok(name) -> name == e.author\n  Error(Nil) -> True\n",
+            "\nmine r e Expense = case r\n  Ok(name) -> name == e.author\n  Error(Nil) -> True\n",
             8,
             "name == e.author",
         ),
         (
             "mine(who.name, expense.author)",
-            "\nmine name author = name |> keep wrap same(author)\n\nkeep a:String = a\n\nwrap a = domain.Person(a, True)\n\nsame p:domain.Person b = p.name == b\n",
+            "\nmine name author = name |> keep wrap same(author)\n\nkeep a String = a\n\nwrap a = Person(name: a, manager: True)\n\nsame p Person b = p.name == b\n",
             13,
             "p.name == b",
         ),
@@ -217,13 +228,13 @@ fn follow_the_actor_wherever_a_rule_keeps_it() {
 
 #[test]
 fn an_actor_out_of_sight_stops_the_check_beside_a_good_comparison() {
-    const HELPERS: &str = "\nwrap p:domain.Person = domain.Person(p.name, True)\n\npick p:domain.Person e:domain.Expense =\n  e.approved -> p.name\n  _ -> e.author\n\nodd name = case name\n  \"x\" <> rest -> rest == \"y\"\n  _ -> False\n\nfirst names = case names\n  [name, ..] -> name == \"zoe\"\n  _ -> False\n";
+    const HELPERS: &str = "\nwrap p Person = Person(name: p.name, manager: True)\n\npick p Person e Expense =\n  e.approved -> p.name\n  _ -> e.author\n\nodd name = case name\n  \"x\" <> rest -> rest == \"y\"\n  _ -> False\n\nfirst names = case names\n  [name, ..] -> name == \"zoe\"\n  _ -> False\n";
     for own in [
         "who.name <> \"\" == expense.author",
         "[who.name] == [expense.author]",
         "#(who.name, 1) == #(expense.author, 1)",
-        "wrap(who) == domain.Person(expense.author, True)",
-        "domain.Person(who.name, True) == domain.Person(expense.author, True)",
+        "wrap(who) == Person(name: expense.author, manager: True)",
+        "Person(name: who.name, manager: True) == Person(name: expense.author, manager: True)",
         "pick(who, expense) == \"zoe\"",
         "odd(who.name)",
         "first([who.name])",
@@ -288,7 +299,7 @@ fn an_exported_decision_that_receives_the_actor_needs_cases() {
         app
     };
     // The case file names who.name, so the same record holds the actor here.
-    let cancel = with("other p:domain.Person e:domain.Expense = !e.approved && p.name != \"\"\n");
+    let cancel = with("other p Person e Expense = !e.approved && p.name != \"\"\n");
     let error = check(cancel.path(), EXPENSES, None, Some("K001"));
     let message = error["message"].as_str().unwrap();
     assert!(message.contains("rule.other receives the actor as rule.main does"));
@@ -307,7 +318,7 @@ fn an_exported_decision_that_receives_the_actor_needs_cases() {
     assert_eq!(report["operations"][1]["receives"], json!(["actor"]));
 
     // An expense alone holds no actor. The report names it as unchecked.
-    let open = with("other e:domain.Expense = !e.approved\n");
+    let open = with("other e Expense = !e.approved\n");
     let report = check(open.path(), EXPENSES, None, None);
     let rows = report["operations"].as_array().unwrap();
     assert!(rows.contains(&json!({"operation":"rule.other","cases":0})));
@@ -315,7 +326,7 @@ fn an_exported_decision_that_receives_the_actor_needs_cases() {
 
 #[test]
 fn a_dead_call_of_a_shared_helper_is_not_hidden_by_a_live_one() {
-    let helper = "\nsame a:String b:String = a == b\n";
+    let helper = "\nsame a b String = a == b\n";
     let live = sensible("same(who.name, expense.author)", helper);
     let report = check(decision(&live).path(), EXPENSES, None, None);
     assert_eq!(
@@ -357,7 +368,7 @@ fn a_decision_keeps_the_comparisons_of_the_approved_one() {
 fn a_rule_that_never_ends_stops_the_check() {
     let rule = sensible(
         "who.name == expense.author && turn(expense.amount)",
-        "\nturn n = turn(n + 1)\n",
+        "\nturn n = back(n + 1)\n\nback n = turn(n)\n",
     );
     let error = check(decision(&rule).path(), EXPENSES, None, Some("K006"));
     assert!(error["message"].as_str().unwrap().contains("terminates"));
@@ -559,7 +570,7 @@ mod records {
         let base = approved();
         let reversed = RULES.replace("ctx.actor == ctx.author", "ctx.actor != ctx.author");
         // Same types and grants. Only the stored value reveals the copy.
-        let leaked = RULES.replace("title: input.title", "title: ctx.actor");
+        let leaked = RULES.replace("..old, title: input.title", "..old, title: ctx.actor");
         for (rules, count, actual) in [
             (reversed, 2, json!({"value":null})),
             (leaked, 1, json!({"value":{"title":"ana","approved":false}})),
@@ -577,12 +588,12 @@ mod records {
     #[test]
     fn disclosures_and_lost_grants_need_a_new_baseline() {
         let base = approved();
-        let creator = DOMAIN.replace("approved: Bool) }", "approved: Bool, creator: String) }");
+        let creator = DOMAIN.replace("approved Bool)", "approved Bool, creator String)");
         let stored = RULES
-            .replace("create ctx:domain.Time", "create ctx:domain.Review")
+            .replace("create ctx Time", "create ctx Review")
             .replace(
-                "Task(input.title, False)",
-                "Task(input.title, False, ctx.author)",
+                "Task(title: input.title, approved: False)",
+                "Task(title: input.title, approved: False, creator: ctx.author)",
             );
         let wider = MANIFEST.replace("quota = \"editor\"", "quota = \"member\"");
         for (new, old, field, reader, after) in [
@@ -657,7 +668,7 @@ mod records {
             read("shipments/src/shipment.aivl"),
         );
         let base = project(&manifest, &[("domain", &domain), ("shipment", &entry)]);
-        let nested = domain.replace("time: Int", "time: Int, driver: String");
+        let nested = domain.replace("time Int", "time Int, driver String");
         let exposed = manifest.replace("notes = \"owner\"", "notes = \"owner Exp\"");
         assert!(nested != domain && exposed != manifest);
         for (manifest, domain, surface, field) in [
@@ -685,7 +696,7 @@ mod records {
         duplicate(tasks, app.path());
         let domain = app.path().join("src/domain.aivl");
         let text = fs::read_to_string(&domain).unwrap();
-        let wider = text.replace("Summary(effort: Int", "Summary(title: String, effort: Int");
+        let wider = text.replace("Summary(effort Int", "Summary(title String, effort Int");
         assert_ne!(text, wider);
         fs::write(&domain, wider).unwrap();
         let error = check(app.path(), &absent, Some(tasks), Some("K005"));
@@ -723,11 +734,11 @@ mod records {
         assert!(error.contains(r#""approved":"ctx.actor == ctx.author""#));
 
         let copied = RULES.replace(OWN, "ctx.actor != \"\" && me(ctx).title == ctx.author")
-            + "\nme c:domain.Review = domain.Title(c.actor)\n";
+            + "\nme c Review = Title(c.actor)\n";
         assert!(message(&copied, &allowed, "K007").contains("me(ctx).title == ctx.author"));
 
         let blind = RULES
-            .replace("edit ctx:domain.Review", "edit ctx:domain.Time")
+            .replace("edit ctx Review", "edit ctx Time")
             .replace(&format!("{OWN} && "), "");
         for cases in [&without("project.edit"), &allowed, CASES] {
             assert!(message(&blind, cases, "K005").contains("ctx.actor == ctx.author"));
@@ -739,11 +750,11 @@ mod records {
     fn a_deleted_check_against_a_stored_owner_fails_by_name() {
         let domain = DOMAIN
             .replace(
-                "closes_at: Int)",
-                "closes_at: Int, boss: String, members: List(String))",
+                "closes_at Int)",
+                "closes_at Int, boss String, members List(String))",
             )
-            .replace("approved: Bool) }", "approved: Bool, owner: String) }")
-            .replace("Time(now: Int)", "Time(now: Int, actor: String)");
+            .replace("approved Bool)", "approved Bool, owner String)")
+            .replace("Time(now Int)", "Time(now Int, actor String)");
         let manifest = MANIFEST.replace(
             "closes_at = \"editor\"",
             "closes_at = \"editor\", boss = \"editor\", members = \"editor\"",
@@ -757,10 +768,11 @@ mod records {
                 &format!("  {BOSS} && open(project, ctx.now) && input.title"),
             )
             .replace(
-                "Task(input.title, False)",
-                "Task(input.title, False, ctx.actor)",
+                "Task(title: input.title, approved: False)",
+                "Task(title: input.title, approved: False, owner: ctx.actor)",
             )
-            .replace("edit ctx:domain.Review", "edit ctx:domain.Time")
+            .replace("create ctx Time project", "create ctx Time project Project")
+            .replace("edit ctx Review", "edit ctx Time")
             .replace(OWN, &format!("{OWNER} && {MEMBER}"))
             + "\nmember name names = case names\n  [] -> False\n  [x, ..rest] -> x == name || member(name, rest)\n";
         let base = service(&manifest, &domain, &rules);
@@ -817,7 +829,13 @@ mod records {
             (format!(" && {MEMBER}"), vec![0, 2], "parent.members[]"),
         ] {
             assert_eq!(rules.matches(&check_text).count(), 1, "{check_text}");
-            let gone = service(&manifest, &domain, &rules.replace(&check_text, ""));
+            // Without its first check, the header of create needs one type less.
+            let lean = |rules: String| match check_text.starts_with(BOSS) {
+                true => rules.replace("create ctx Time project Project", "create ctx Time project"),
+                false => rules,
+            };
+            let gone = lean(rules.replace(&check_text, ""));
+            let gone = service(&manifest, &domain, &gone);
             for cases in [stored(&suites), stored(&[0, 1, 2])] {
                 let error = check(gone.path(), &cases, Some(base.path()), Some("K005"));
                 assert_eq!(error["details"]["deleted"][0]["compared_with"], place);
@@ -828,7 +846,9 @@ mod records {
                 let row = rows.find(|row| row.contains(check_text.trim())).unwrap();
                 let extra = row.replace("input.title != \"\"", "input.title == \"Reset\"");
                 let both = format!("{}\n{row}", extra.replace(&check_text, first));
-                service(&manifest, &domain, &rules.replace(row, &both))
+                let rules = rules.replace(row, &both);
+                let rules = if first.is_empty() { lean(rules) } else { rules };
+                service(&manifest, &domain, &rules)
             };
             let (one, two) = (twice(""), twice(&check_text));
             let cases = stored(&[0, 1, 2]);
@@ -869,9 +889,9 @@ mod records {
     fn a_stored_field_that_keeps_its_name_keeps_its_type() {
         let base = approved();
         let text = |ty: &str| {
-            let domain = DOMAIN.replace("approved: Bool", &format!("approved: {ty}"));
+            let domain = DOMAIN.replace("approved Bool", &format!("approved {ty}"));
             let rules = RULES
-                .replace("Task(input.title, False)", "Task(input.title, \"\")")
+                .replace("approved: False", "approved: \"\"")
                 .replace("!old.approved", "old.approved == \"\"")
                 .replace("approved: True", "approved: ctx.author");
             service(MANIFEST, &domain, &rules)
@@ -898,7 +918,7 @@ mod records {
                 "[web.records.tasks.update]\nreopen = \"project.reopen\"",
             );
         let rules = format!(
-            "{RULES}\nreopen ctx:domain.Time project:domain.Project old:domain.Task input:domain.Approval =\n  open(project, ctx.now) && input.confirm -> Ok(domain.Task(..old, approved: False))\n  _ -> ~e(Nil)\n"
+            "{RULES}\nreopen ctx Time project old input Approval =\n  open(project, ctx.now) && input.confirm -> Ok(Task(..old, approved: False))\n  _ -> Error(Nil)\n"
         );
         let app = service(&manifest, DOMAIN, &rules);
         let error = check(app.path(), CASES, Some(base.path()), Some("K001"));
@@ -1033,7 +1053,10 @@ mod records {
         check(app.path(), &named, Some(base.path()), Some("K001"));
     }
 
-    const RENAME: &str = "Ok(domain.Task(..old, title: input.title))";
+    // A header states the type of old only where a field is read first.
+    const TYPED: &str = "edit ctx Review project old Task";
+    const SHORT: &str = "edit ctx Review project old";
+    const RENAME: &str = "Ok(Task(..old, title: input.title))";
 
     /// The message of the refusal for one rewrite of the approved rules.
     fn unnoticed(rules: &str, cases: &str) -> String {
@@ -1050,25 +1073,37 @@ mod records {
         // One more row, before or after the approved one.
         let row = format!("  input.title == \"admin\" -> {RENAME}\n");
         for rules in [
-            RULES.replace(&edit_row, &format!("{row}{edit_row}")),
+            RULES
+                .replace(&edit_row, &format!("{row}{edit_row}"))
+                .replace(TYPED, SHORT),
             RULES.replace(&format!("{RENAME}\n"), &format!("{RENAME}\n{row}")),
         ] {
             let message = unnoticed(&rules, CASES);
-            assert!(message.contains("the new row `input.title == \"admin\""), "{message}");
+            assert!(
+                message.contains("the new row `input.title == \"admin\""),
+                "{message}"
+            );
         }
         // One more alternative, written out, behind a new helper or negated.
         let wider = format!("({OWN} || input.title == \"admin\")");
         let message = unnoticed(&RULES.replacen(OWN, &wider, 1), CASES);
-        assert!(message.contains("the new alternative `input.title == \"admin\"`"), "{message}");
-        let helper = RULES.replacen(OWN, &format!("({OWN} || special(input))"), 1)
-            + "\nspecial input:domain.Title = input.title == \"admin\"\n";
+        assert!(
+            message.contains("the new alternative `input.title == \"admin\"`"),
+            "{message}"
+        );
+        let helper = RULES
+            .replacen(OWN, &format!("({OWN} || special(input))"), 1)
+            .replace("old Task input Title =\n", "old Task input =\n")
+            + "\nspecial input Title = input.title == \"admin\"\n";
         assert!(unnoticed(&helper, CASES).contains("the new alternative `special(input)`"));
         let negated = format!("!(ctx.actor != ctx.author && input.title != \"admin\")");
         let message = unnoticed(&RULES.replacen(OWN, &negated, 1), CASES);
         assert!(message.contains("No case notices"), "{message}");
         // The same with a case for the change as a whole. The new comparison
         // still has to decide something on its own.
-        let two = format!("!(ctx.actor != ctx.author && !(input.title == \"admin\" && project.quota == 7))");
+        let two = format!(
+            "!(ctx.actor != ctx.author && !(input.title == \"admin\" && project.quota == 7))"
+        );
         let message = unnoticed(&RULES.replacen(OWN, &two, 1), CASES);
         assert!(message.contains("No case notices"), "{message}");
         // A rule that no case runs, and a rewrite that decides nothing new.
@@ -1084,6 +1119,7 @@ mod records {
         // The author may now rename an approved task. Its case says so.
         let wanted = RULES.replacen(" && !old.approved && input.title", " && input.title", 1);
         assert_ne!(wanted, RULES);
+        let wanted = wanted.replace(TYPED, SHORT);
         let cases = edit(CASES, |v| {
             v[1]["cases"][2]["expect"] = json!({"title":"Final","approved":true});
         });
@@ -1095,12 +1131,16 @@ mod records {
         let changes = authority["changes"].as_array().unwrap();
         assert_eq!(changes.len(), 1, "{report}");
         assert_eq!(changes[0]["approved"], "!old.approved &&");
-        assert_eq!(changes[0]["noticed_by"]["case"], "an approved task is final");
+        assert_eq!(
+            changes[0]["noticed_by"]["case"],
+            "an approved task is final"
+        );
 
         // The same change with one more way to allow, in three shapes. The
         // last two share tokens with the wanted change, so no part of the text
         // goes back alone. The constant still has to decide in a case.
-        let row = format!("  input.title == \"admin\" -> {RENAME}\n  open(project, ctx.now) && {OWN}");
+        let row =
+            format!("  input.title == \"admin\" -> {RENAME}\n  open(project, ctx.now) && {OWN}");
         let rules = wanted.replacen(&format!("  open(project, ctx.now) && {OWN}"), &row, 1);
         assert!(unnoticed(&rules, &cases).contains("the new row"));
         let negated = format!("!(ctx.actor != ctx.author && input.title != \"admin\")");
@@ -1110,8 +1150,12 @@ mod records {
             "{message}"
         );
         let fields = format!("!(ctx.actor != ctx.author && input.title != old.title)");
-        let message = unnoticed(&wanted.replacen(OWN, &fields, 1), &cases);
-        assert!(message.contains("`input.title != old.title` always holds"), "{message}");
+        let reads = wanted.replacen(OWN, &fields, 1).replace(SHORT, TYPED);
+        let message = unnoticed(&reads, &cases);
+        assert!(
+            message.contains("`input.title != old.title` always holds"),
+            "{message}"
+        );
         // No new comparison and no new row. The value arrives as data, and
         // the approved rule and this one decide it differently.
         let listed = wanted.replacen(OWN, "(ctx.actor == ctx.author || special(input.title))", 1)
@@ -1124,7 +1168,10 @@ mod records {
             v[1]["cases"].as_array_mut().unwrap().push(case);
         });
         let message = unnoticed(&listed, &urgent);
-        assert!(message.contains("with input.title = \"admin\"\" differently"), "{message}");
+        assert!(
+            message.contains("with input.title = \"admin\"\" differently"),
+            "{message}"
+        );
     }
 
     #[test]

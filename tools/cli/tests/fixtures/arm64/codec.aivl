@@ -1,7 +1,7 @@
 main!Machine,Print =
-  let ok = nested() && unicode() && numeric() && malformed() && syntax() && strings()
-  ok -> ~p"codec-ok"
-  _ -> ~p"codec-failed"
+  let ok = nested() && unicode() && numeric() && malformed() && syntax() && strings
+  ok -> print("codec-ok")
+  _ -> print("codec-failed")
 
 nested!Machine =
   let raw = " { \"z\": [true, false, null, -12], \"a\": {\"title\":\"Lumen\"} }\n"
@@ -9,8 +9,8 @@ nested!Machine =
   let encoded = machine.dump(value)
   let again = machine.parse(encoded)
   let xs = value@z
-  let row = #{z:json.array([json.flag(True),json.flag(False),json.null(),json.num(-12)]),a:#{title:"Lumen"}}
-  value == row && again == value && value@a@title("") == "Lumen" && json.keys(value) == ["a","z"] && json.size(xs) == 4 && json.at(xs,3) == json.num(-12) && json.at(xs,4) == json.null() && json.has(value,"a") && !json.has(value,"q")
+  let row = #{z:json.array([json.flag(True),json.flag(False),json.null,json.num(-12)]),a:#{title:"Lumen"}}
+  value == row && again == value && value@a@title("") == "Lumen" && json.keys(value) == ["a","z"] && json.size(xs) == 4 && json.at(xs,3) == json.num(-12) && json.at(xs,4) == json.null && json.has(value,"a") && !json.has(value,"q")
 
 unicode!Machine =
   let value = machine.parse("\"caf\\u00e9 \\uD83C\\uDF0D\"")
@@ -26,7 +26,7 @@ numeric!Machine =
   let s = json.str("-42")
   encoded == source && json.integer(s,7) == 7 && json.int(s,7) == 0-42 && json.int(json.str("+12"),0) == 12 && json.int(json.str("+-7"),1) == 1
 
-invalid s!Machine = machine.parse(s) == json.null()
+invalid s!Machine = machine.parse(s) == json.null
 
 malformed!Machine = invalid("01") && invalid("-") && invalid("9223372036854775808") && invalid("-9223372036854775809") && invalid("\"\\uD800\"") && invalid("\"\\uDE00\"") && invalid("\"\\uD800\\u0000\"") && invalid("\"\\q\"") && invalid("\"\n\"")
 

@@ -1,8 +1,0 @@
-stop 31 if pulses < 1 or pulses > 8 or boost < 0 or boost > 1 or locked < 0 or locked > 1
-stop 32 if locked == 1 and (mode == 5 or mode == 7)
-move pulses * (2 + boost) by mode unknown 33 insufficient 34
-  2: solar -> engine
-  5: solar -> shield
-  7: shield -> reserve
-  9: reserve -> solar
-set ticks = ticks + pulses

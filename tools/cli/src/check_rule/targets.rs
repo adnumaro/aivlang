@@ -21,7 +21,8 @@
 use aiv_transition::show;
 use super::{Case, Rule, Suite, invalid, read, rule};
 use crate::{
-    Diagnostic, arm64, backend, operation::InterfaceType as Ty, operation::Sources, project, web,
+    Diagnostic, arm64, backend, equations::names, operation::InterfaceType as Ty,
+    operation::Sources, project, web,
 };
 use aiv_core::type_::PRELUDE_MODULE_NAME;
 use serde_json::{Value, json};
@@ -53,27 +54,27 @@ const ANSWERED: &[u8] = b"answered\n";
 /// ARM64 program frees nothing. So 900,000 numbers of seven digits fit in its
 /// arena and 300,000 of nineteen do not. That ends as an unfinished case. Negative numbers keep their sign in
 /// every step, so the smallest 64-bit Int never has to become positive.
-const WRITER: &str = r#"line s:String!Print = ~p(s)
+const WRITER: &str = r#"line s!Print = print(s)
 
-bool v:Bool!Print =
+bool v!Print =
   v -> line(".true")
   _ -> line(".false")
 
-int v:Int!Print = line("." <> number(v))
+int v!Print = line("." <> number(v))
 
-string s:String!Print =
-  let _ = line(number(text.bytes(s)))
+string s!Print =
+  let _ = s |> text.bytes number line
   line(s)
 
-number v:Int =
+number v =
   v < 0 -> "-" <> digits(0 - v / 10, digit(0 - v % 10))
   _ -> digits(v / 10, digit(v % 10))
 
-digits n:Int suffix:String =
+digits n suffix =
   n == 0 -> suffix
   _ -> digits(n / 10, digit(n % 10) <> suffix)
 
-digit n:Int = case n
+digit n = case n
   0 -> "0"
   1 -> "1"
   2 -> "2"
@@ -276,12 +277,49 @@ impl<'a> Harness<'a> {
 
     /// A call from one generated module to a function of another or its own.
     fn call(&mut self, from: &str, to: &str, function: &str, given: &str) -> String {
+        // A value is named without ().
+        let given = match given.is_empty() {
+            true => String::new(),
+            false => format!("({given})"),
+        };
         if from == to {
-            return format!("{function}({given})");
+            return format!("{function}{given}");
         }
         let module = self.modules.get_mut(from).unwrap();
         module.uses.insert(to.to_string());
-        format!("{to}.{function}({given})")
+        format!("{to}.{function}{given}")
+    }
+
+    /// A parameter with its type where the body reads a field. P010 refuses any other.
+    fn parameter(&self, name: &str, ty: &Ty) -> Result<String> {
+        let custom = matches!(ty, Ty::Named(_, module, ..) if module != PRELUDE_MODULE_NAME);
+        Ok(match custom && self.fields(ty)?.is_some() {
+            true => format!("{name} {}", self.named(ty)?),
+            false => name.to_string(),
+        })
+    }
+
+    /// A type or constructor of the one project module that a generated module names.
+    fn qualified(&self, module: &str, name: &str) -> String {
+        match !names::prelude(name) {
+            true => name.to_string(),
+            false => format!("{}.{name}", alias(module)),
+        }
+    }
+
+    fn named(&self, ty: &Ty) -> Result<String> {
+        match ty {
+            Ty::Named(_, module, name, _) => Ok(self.qualified(module, name)),
+            _ => Err(unprintable(ty)),
+        }
+    }
+
+    /// The expression as a value of its own. Calls inside calls are written as a
+    /// chain, so the generated text never holds any.
+    fn value(&mut self, home: &str, expression: String) -> String {
+        let function = self.function();
+        self.define(home, &function, &format!(" = {expression}"));
+        function
     }
 
     fn custom(&self, module: &str, name: &str) -> Option<&aiv_core::ast::TypedCustomType> {
@@ -351,8 +389,8 @@ impl<'a> Harness<'a> {
         self.call(from, &base, "line", &format!("\".{structure}\""))
     }
 
-    /// A function that takes these steps in order. Edition 4 allows eight
-    /// leading bindings, so a long one goes on in the next function.
+    /// A function that takes these steps in order. A long one goes on in the
+    /// next function.
     fn steps(&mut self, home: &str, name: &str, parameters: &str, given: &str, steps: &[String]) {
         // One step alone belongs on the line of its equals sign.
         if let [only] = steps {
@@ -384,15 +422,14 @@ impl<'a> Harness<'a> {
             format!("{}x", self.prefix),
             format!("{}rest", self.prefix),
         );
-        let type_name = spelled(ty, false)?;
-        let whole = format!("{v}:{type_name}");
+        let whole = self.parameter(&v, ty)?;
         if module != PRELUDE_MODULE_NAME {
             let Some((_, fields)) = self.fields(ty)? else {
-                let module = alias(module);
                 let mut rows = format!(" {whole}!Print = case {v}");
                 for tag in self.tags(ty)? {
                     let line = self.line(home, &tag);
-                    write!(rows, "\n  {module}.{tag} -> {line}").unwrap();
+                    let tag = self.qualified(module, &tag);
+                    write!(rows, "\n  {tag} -> {line}").unwrap();
                 }
                 self.define(home, function, &rows);
                 return Ok(());
@@ -411,7 +448,8 @@ impl<'a> Harness<'a> {
             self.function(),
             args.first().ok_or_else(|| unprintable(ty))?,
         );
-        let one = format!("{x}:{}", spelled(item, false)?);
+        // Only a function that writes a record reads its fields.
+        let one = x.clone();
         match name.as_str() {
             "Result" => {
                 let steps = [
@@ -434,7 +472,7 @@ impl<'a> Harness<'a> {
                     self.line(home, ","),
                     format!("{all}({rest})"),
                 ];
-                let parameters = format!("{one} {rest}:{type_name}");
+                let parameters = format!("{one} {}", self.parameter(&rest, ty)?);
                 self.steps(home, &each, &parameters, &format!("{x}, {rest}"), &steps);
                 let close = self.line(home, "]");
                 let rows = format!(
@@ -473,18 +511,22 @@ impl<'a> Harness<'a> {
                     let Some(part) = self.literal(field, part, &home)? else {
                         return Ok(None);
                     };
-                    parts.push(part);
+                    parts.push(match fields.len() > 1 {
+                        true => format!("{label}: {part}"),
+                        false => part,
+                    });
                 }
+                let constructor = self.qualified(module, &constructor);
                 format!("{constructor}({})", parts.join(", "))
             } else {
                 let tags = self.tags(ty)?;
                 match tags.into_iter().find(|tag| value.as_str() == Some(tag)) {
-                    Some(tag) => tag,
+                    Some(tag) => self.qualified(module, &tag),
                     None => return Ok(None),
                 }
             };
             let function = self.function();
-            self.define(&home, &function, &format!(" = {}.{body}", alias(module)));
+            self.define(&home, &function, &format!(" = {body}"));
             return Ok(Some(self.call(from, &home, &function, "")));
         }
         Ok(match (name.as_str(), args.as_slice(), value) {
@@ -495,7 +537,7 @@ impl<'a> Harness<'a> {
             ("Result", [_, _], Value::Null) => Some("Error(Nil)".into()),
             ("Result", [item, _], _) => {
                 let item = self.literal(item, value, from)?;
-                item.map(|item| format!("Ok({item})"))
+                item.map(|item| self.value(from, format!("Ok({item})")))
             }
             ("List", [_], Value::Array(items)) if items.is_empty() => Some("[]".into()),
             ("List", [item], Value::Array(items)) => {
@@ -517,11 +559,13 @@ impl<'a> Harness<'a> {
                         None => list,
                     };
                     let function = self.function();
-                    let head = format!(" {rest}:{} = {body}", spelled(ty, false)?);
+                    let head = format!(" {} = {body}", self.parameter(&rest, ty)?);
                     self.define(&home, &function, &head);
                     before = Some(function);
                 }
-                Some(self.call(from, &home, &before.unwrap(), "[]"))
+                let before = before.unwrap();
+                let whole = self.value(&home, format!("{before}([])"));
+                Some(self.call(from, &home, &whole, ""))
             }
             ("Bool" | "Int" | "String" | "List", _, _) => None,
             _ => return Err(unprintable(ty)),
@@ -560,7 +604,6 @@ struct Program {
 /// the rule's own modules and what they import.
 fn program(
     app: &project::Checked,
-    table: &Value,
     sources: &Sources,
     (at, suite): (usize, &Suite),
     (i, case): (usize, &Case),
@@ -600,7 +643,7 @@ fn program(
     harness.define(&entry, "main", &body);
 
     let list = |names: &BTreeSet<String>| format!("{:?}", names.iter().collect::<Vec<_>>());
-    let mut manifest = format!("edition = {}\nentry = {entry:?}\n", table["edition"]);
+    let mut manifest = format!("entry = {entry:?}\n");
     let mut needed: Vec<String> = Vec::new();
     let mut modules = Sources::new();
     for (name, module) in harness.modules {
@@ -1214,15 +1257,13 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
     let original = project::config(&args.path)?;
     let beside = project::Beside::read(&args.path)?;
     let app = project::check_config(&original, &mut sources.clone(), &beside)?;
-    let table: Value = toml::from_str(&original)
-        .map_err(|e| invalid(show::Message::framed("".into(), &e.to_string())))?;
     let (suites, digest) = read(&args.cases)?;
     let mut names: Vec<(&Suite, &Case)> = Vec::new();
     let mut programs = Vec::new();
     for (at, suite) in suites.iter().enumerate() {
         for case in &suite.cases {
             let place = (at, suite);
-            programs.push(program(&app, &table, sources, place, (names.len(), case)));
+            programs.push(program(&app, sources, place, (names.len(), case)));
             names.push((suite, case));
         }
     }

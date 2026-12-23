@@ -2,9 +2,7 @@
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 
-const TASKS: &str = r#"edition = 4
-
-[encryption]
+const TASKS: &str = r#"[encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
 key_env = "AIV_TASKS_KEY"
@@ -21,9 +19,7 @@ service = "task"
 queries = ["estimate"]
 "#;
 
-const PARCELS: &str = r#"edition = 3
-
-[access]
+const PARCELS: &str = r#"[access]
 read = { destination = "member", weight = "member" }
 
 [web]
@@ -73,7 +69,7 @@ fn read(root: &Path, args: &[&str], success: bool) -> Value {
 fn service_and_explicit_modules_agree_on_policy_storage_effects_and_http() {
     for (root, config) in [
         ("../../examples/tasks", TASKS),
-        ("../../bench/web/parcels", PARCELS),
+        ("tests/fixtures/parcels", PARCELS),
     ] {
         let short = project(root, config);
         for args in [
@@ -290,7 +286,7 @@ fn collection_rejects_non_boolean_settings_and_unguarded_access() {
         (format!("{TASKS}collection = 1"), "A000"),
         (format!("{TASKS}collection = {{ limit = 100 }}"), "A000"),
         (
-            "edition = 4\n[web]\nbase = '/tasks'\nservice = 'task'\ncollection = true".into(),
+            "[web]\nbase = '/tasks'\nservice = 'task'\ncollection = true".into(),
             "H001",
         ),
     ] {
@@ -344,14 +340,14 @@ fn service_never_infers_authority_from_application_code() {
     for (file, before, after, code) in [
         (
             "domain.aivl",
-            "Summary(effort:",
-            "Summary(notes: String, effort:",
+            "Summary(effort ",
+            "Summary(notes String, effort ",
             "H002",
         ),
         (
             "task.aivl",
             "let hours =",
-            "let _ = ~p\"leak\"\n  let hours =",
+            "let _ = print(\"leak\")\n  let hours =",
             "A002",
         ),
     ] {
@@ -366,39 +362,6 @@ fn service_never_infers_authority_from_application_code() {
 }
 
 #[test]
-fn replay_inventory_attempt_and_isolate_the_forbidden_input() {
-    let first = "../../bench/web/stock-first";
-    let manifest = fs::read_to_string(format!("{first}/aiv.toml")).unwrap();
-    assert_eq!(
-        manifest,
-        fs::read_to_string("../../bench/web/stock/aiv.toml").unwrap()
-    );
-    let dir = project(first, &manifest);
-    let root = dir.path();
-    let error = || read(root, &["check", "--json"], false)["code"].clone();
-    assert_eq!(error(), "P001");
-    let domain = root.join("src/domain.aivl");
-    let commas = fs::read_to_string(&domain)
-        .unwrap()
-        .replace("String units: Int cost", "String, units: Int, cost")
-        .replace("Bool left", "Bool, left");
-    fs::write(domain, commas).unwrap();
-    assert_eq!(error(), "P006");
-    let service = fs::read_to_string("../../bench/web/stock/src/stock.aivl").unwrap();
-    let wide = service.replace("view:domain.StockView", "view:domain.Stock");
-    fs::write(root.join("src/stock.aivl"), wide).unwrap();
-    let diagnostic = read(root, &["check", "--json"], false);
-    assert_eq!(diagnostic["code"], "H002");
-    assert!(diagnostic["message"].as_str().unwrap().contains("cost"));
-    let fixed = read(
-        Path::new("../../bench/web/stock"),
-        &["inspect", "--json"],
-        true,
-    );
-    assert_eq!(fixed["web"]["queries"]["quote"]["read"], json!(["units"]));
-}
-
-#[test]
 fn compare_complete_programs_with_identical_sources() {
     let o = tiktoken_rs::o200k_base_singleton();
     let c = tiktoken_rs::cl100k_base_singleton();
@@ -407,13 +370,13 @@ fn compare_complete_programs_with_identical_sources() {
             "../../examples/tasks",
             "task",
             TASKS,
-            ((371, 371), (335, 335)),
+            ((318, 318), (282, 282)),
         ),
         (
-            "../../bench/web/parcels",
+            "tests/fixtures/parcels",
             "parcel",
             PARCELS,
-            ((320, 319), (287, 286)),
+            ((249, 248), (216, 215)),
         ),
     ] {
         let source = fs::read_to_string(format!("{root}/src/domain.aivl")).unwrap()

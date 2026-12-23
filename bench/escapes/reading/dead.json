@@ -1,5 +1,5 @@
 {
-  "code": "main who:domain.Person expense:domain.Expense =\n  expense.amount < 0 && expense.amount > 0 -> False\n  expense.approved && expense.approved == False -> False\n  _ -> True",
+  "code": "main who Person expense Expense =\n  expense.amount < 0 && expense.amount > 0 -> False\n  expense.approved && expense.approved == False -> False\n  _ -> True",
   "why": [
     {
       "row": 1,

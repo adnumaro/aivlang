@@ -101,10 +101,7 @@ fn reading_both_context_fields_is_insufficient() {
 
 #[test]
 fn a_client_record_of_the_same_nominal_type_is_not_the_host_context() {
-    let domain = DOMAIN.replace(
-        "Title(title: String)",
-        "Title(title: String, claim: Review)",
-    );
+    let domain = DOMAIN.replace("Title(title String)", "Title(title String, claim Review)");
     let rules = RULES.replace(
         "ctx.actor == ctx.author",
         "input.claim.actor == input.claim.author",

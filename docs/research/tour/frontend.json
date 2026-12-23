@@ -3,71 +3,80 @@
     "id": "ui-projection",
     "title": "Keep a private note off the page",
     "intro": "The stored page contains a title and an owner note. The screen takes a Summary with just the title, even when the owner opens it.",
-    "source": "view page:domain.Summary =\n  let heading = ui.Text(\"heading\",page.title)\n  let name = ui.Field(\"field\",\"title\",\"Title\",page.title,\"\")\n  let save = ui.Action(\"primary\",\"Save\",\"save\",0,\"\",False,[])\n  ui.Box(\"panel\",[heading,name,save])\n\nupdate page:domain.Summary edit:domain.Edit = domain.Summary(..page, title: edit.title)\n",
+    "source": "view page Summary =\n  let heading = Text(style: \"heading\", value: page.title)\n  let name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [heading,name,save])\n\nupdate page edit Edit = Summary(..page, title: edit.title)\n",
     "lines": [
       [
-        "domain.Summary",
+        "Summary",
         "Only fields marked member in [access] may appear here. The service supplies this smaller record to the view."
       ],
       [
-        "ui.Text",
+        "Text",
         "The heading displays the current title. The presenter escapes the text when rendering HTML."
       ],
       [
-        "domain.Edit",
+        "Edit",
         "The browser submits a title. The host keeps the owner note out of the form."
       ]
     ],
     "route": "GET /pages/{key}/ui",
-    "manifest": "edition = 4\nentry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { title = \"member\", note = \"owner\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { title = \"member\", note = \"owner\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Page { Page(title: String, note: String) }\npub type Summary { Summary(title: String) }\npub type Edit { Edit(title: String) }\n",
-      "src/page.aivl": "main key next:domain.Page prior =\n  next.title == \"\" -> tx.Reject(\"empty_title\")\n  _ -> tx.Commit\n"
+      "src/domain.aivl": "Page(title String, note String)\nSummary(title String)\nEdit(title String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n"
     },
     "operations": [
       {
         "id": "visible-fields",
         "title": "Select member fields",
-        "canonical": "Summary(title: String)",
+        "canonical": "Summary(title String)",
         "note": "The stored record and its projection have separate types. The host checks field names and types against the read policy.",
         "file": "src/domain.aivl",
         "variants": [
           {
-            "code": "Summary(title: String, note: String)",
+            "code": "Summary(title String, note String)",
             "kind": "rejected",
             "note": "Adding note to the view would reveal an owner field. Access checks reject it even if the body only displays the title.",
             "error": "H002"
           },
           {
-            "code": "Summary(title: String, tag: String)",
+            "code": "Summary(title String, tag String)",
             "kind": "rejected",
             "note": "The page has no field named tag.",
             "error": "H002"
           },
           {
-            "code": "Summary(title:String)",
-            "kind": "spacing"
+            "code": "Summary(title: String)",
+            "kind": "rejected",
+            "note": "A type follows its name after a space, also in a declaration.",
+            "error": "P007"
           }
         ]
       },
       {
         "id": "heading-node",
         "title": "Display a heading",
-        "canonical": "ui.Text(\"heading\",page.title)",
-        "note": "Supply a supported style followed by the string to display.",
+        "canonical": "Text(style: \"heading\", value: page.title)",
+        "note": "Name a supported style and the string to display.",
         "variants": [
           {
-            "code": "ui.Text(page.title)",
+            "code": "Text(\"heading\",page.title)",
             "kind": "rejected",
+            "note": "Two strings could swap in silence. Name them.",
+            "error": "P009"
+          },
+          {
+            "code": "Text(value: page.title)",
+            "kind": "rejected",
+            "error": "P009"
+          },
+          {
+            "code": "Text(style: \"heading\", value: page.note)",
+            "kind": "rejected",
+            "note": "The view never receives the note.",
             "error": "T001"
           },
           {
-            "code": "ui.Text(\"heading\",page.note)",
-            "kind": "rejected",
-            "error": "T001"
-          },
-          {
-            "code": "ui.Text(\"hint\",page.title)",
+            "code": "Text(style: \"hint\", value: page.title)",
             "kind": "different",
             "note": "The presenter treats this text as a hint instead of a heading."
           }
@@ -79,46 +88,46 @@
     "id": "ui-multiline",
     "title": "Edit a paragraph",
     "intro": "An area accepts line breaks. Declare its form key in the manifest and use the same key on the control.",
-    "source": "view page:domain.Summary =\n  let body = ui.Area(\"area\",\"body\",\"Story\",page.body,\"\")\n  let save = ui.Action(\"primary\",\"Save\",\"save\",0,\"\",False,[])\n  ui.Box(\"panel\",[body,save])\n\nupdate page:domain.Summary edit:domain.Edit = domain.Summary(edit.body)\n",
+    "source": "view page Summary =\n  let body = Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body, hint: \"\")\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [body,save])\n\nupdate _page Summary edit Edit = Summary(edit.body)\n",
     "lines": [
       [
-        "ui.Area",
-        "The five values specify the style, form key, label, initial text and optional hint."
+        "Area",
+        "The five fields give the style, form key, label, initial text and optional hint."
       ],
       [
         "multiline",
         "The server accepts LF or CRLF for this key and stores LF. The presenter checks the node against that declaration when rendering."
       ],
       [
-        "ui.Action",
+        "Action",
         "The presenter looks for exactly one primary save action. The service supplies its destination and form token."
       ]
     ],
     "route": "POST /pages/{key}/ui",
-    "manifest": "edition = 4\nentry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\nmultiline = [\"body\"]\n\n[access]\nread = { body = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\nmultiline = [\"body\"]\n\n[access]\nread = { body = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Page { Page(body: String) }\npub type Summary { Summary(body: String) }\npub type Edit { Edit(body: String) }\n",
-      "src/page.aivl": "main key next:domain.Page prior =\n  next.body == \"\" -> tx.Reject(\"empty_body\")\n  _ -> tx.Commit\n"
+      "src/domain.aivl": "Page(body String)\nSummary(body String)\nEdit(body String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.body == \"\" -> Reject(\"empty_body\")\n  _ -> Commit\n"
     },
     "operations": [
       {
         "id": "area-node",
         "title": "Create a text area",
-        "canonical": "ui.Area(\"area\",\"body\",\"Story\",page.body,\"\")",
-        "note": "An empty hint is still a String argument.",
+        "canonical": "Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body, hint: \"\")",
+        "note": "An empty hint is still a String field.",
         "variants": [
           {
-            "code": "ui.Area(\"area\",\"body\",\"Story\",page.body)",
+            "code": "Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body)",
+            "kind": "rejected",
+            "error": "P009"
+          },
+          {
+            "code": "Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body, hint: Nil)",
             "kind": "rejected",
             "error": "T001"
           },
           {
-            "code": "ui.Area(\"area\",\"body\",\"Story\",page.body,Nil)",
-            "kind": "rejected",
-            "error": "T001"
-          },
-          {
-            "code": "ui.Area(\"area\",\"body\",\"Story\",page.body,\"Add a paragraph\")",
+            "code": "Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body, hint: \"Add a paragraph\")",
             "kind": "different",
             "note": "The area now has a visible hint."
           }
@@ -150,21 +159,22 @@
       {
         "id": "primary-action",
         "title": "Submit the form",
-        "canonical": "ui.Action(\"primary\",\"Save\",\"save\",0,\"\",False,[])",
+        "canonical": "Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])",
         "note": "Keep the action name save and the default payload. The visible button label may change.",
         "variants": [
           {
-            "code": "ui.Action(\"primary\",\"Save\",\"save\")",
+            "code": "Action(style: \"primary\", label: \"Save\", name: \"save\")",
             "kind": "rejected",
-            "error": "T001"
+            "error": "P009"
           },
           {
-            "code": "ui.Action(\"primary\",\"Save\",\"save\",0,\"\",false,[])",
+            "code": "Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: false, children: [])",
             "kind": "rejected",
+            "note": "A Boolean has a capital letter.",
             "error": "P007"
           },
           {
-            "code": "ui.Action(\"primary\",\"Save story\",\"save\",0,\"\",False,[])",
+            "code": "Action(style: \"primary\", label: \"Save story\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])",
             "kind": "different",
             "note": "Only the label changes. This button still requests a save."
           }
@@ -176,14 +186,14 @@
     "id": "ui-options",
     "title": "Offer two editorial stages",
     "intro": "Give each option a stored value and a visible label. The transaction checks the submitted value because clients can send strings that the menu never offered.",
-    "source": "view page:domain.Summary =\n  let draft = ui.Option(\"draft\",\"Draft\")\n  let ready = ui.Option(\"ready\",\"Ready\")\n  let items = [draft,ready]\n  let pick = ui.Select(\"field\",\"stage\",\"Stage\",page.stage,items)\n  let save = ui.Action(\"primary\",\"Save\",\"save\",0,\"\",False,[])\n  ui.Box(\"panel\",[pick,save])\n\nupdate page:domain.Summary edit:domain.Edit = domain.Summary(edit.stage)\n",
+    "source": "view page Summary =\n  let draft = Option(value: \"draft\", label: \"Draft\")\n  let ready = Option(value: \"ready\", label: \"Ready\")\n  let options = [draft,ready]\n  let pick = Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options)\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [pick,save])\n\nupdate _page Summary edit Edit = Summary(edit.stage)\n",
     "lines": [
       [
-        "ui.Option",
+        "Option",
         "Store draft or ready in the record. The labels can change without rewriting that data."
       ],
       [
-        "ui.Select",
+        "Select",
         "Pass the current value and a list of options. At render time one option must match and every key must be unique."
       ],
       [
@@ -192,53 +202,58 @@
       ]
     ],
     "route": "POST /pages/{key}/ui",
-    "manifest": "edition = 4\nentry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { stage = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { stage = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Page { Page(stage: String) }\npub type Summary { Summary(stage: String) }\npub type Edit { Edit(stage: String) }\n",
-      "src/page.aivl": "main key next:domain.Page prior =\n  next.stage != \"draft\" && next.stage != \"ready\" -> tx.Reject(\"unknown_stage\")\n  _ -> tx.Commit\n"
+      "src/domain.aivl": "Page(stage String)\nSummary(stage String)\nEdit(stage String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.stage != \"draft\" && next.stage != \"ready\" -> Reject(\"unknown_stage\")\n  _ -> Commit\n"
     },
     "operations": [
       {
         "id": "option-pair",
         "title": "Pair a key with a label",
-        "canonical": "ui.Option(\"draft\",\"Draft\")",
-        "note": "The first argument identifies the submitted value. The second is read by the user.",
+        "canonical": "Option(value: \"draft\", label: \"Draft\")",
+        "note": "value is what the form submits. label is what the user reads.",
         "variants": [
           {
-            "code": "ui.Option(\"draft\")",
+            "code": "Option(\"draft\",\"Draft\")",
             "kind": "rejected",
-            "error": "T001"
+            "error": "P009"
           },
           {
-            "code": "ui.Option(value: \"draft\",label: \"Draft\")",
+            "code": "Option(value: \"draft\")",
             "kind": "rejected",
-            "error": "P007"
+            "error": "P009"
           },
           {
-            "code": "ui.Option(\"draft\",\"In progress\")",
+            "code": "Option(value: \"draft\", label: \"In progress\")",
             "kind": "different",
-            "note": "Changes the visible label but preserves the stored key."
+            "note": "Changes the visible label but keeps the stored key."
           }
         ]
       },
       {
         "id": "select-node",
         "title": "Populate a menu",
-        "canonical": "ui.Select(\"field\",\"stage\",\"Stage\",page.stage,items)",
-        "note": "The final argument must be a list of ui.Option values.",
+        "canonical": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options)",
+        "note": "options must be a list of Option values. The variable has the name of the field, so it stands alone.",
         "variants": [
           {
-            "code": "ui.Select(\"field\",\"stage\",\"Stage\",page.stage,draft)",
+            "code": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options: options)",
+            "kind": "rejected",
+            "error": "P009"
+          },
+          {
+            "code": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options: draft)",
             "kind": "rejected",
             "error": "T001"
           },
           {
-            "code": "ui.Select(\"field\",\"stage\",\"Stage\",page.stage,[\"draft\",\"ready\"])",
+            "code": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options: [\"draft\",\"ready\"])",
             "kind": "rejected",
             "error": "T001"
           },
           {
-            "code": "ui.Select(\"field\",\"stage\",\"Stage\",page.stage,[ready,draft])",
+            "code": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options: [ready,draft])",
             "kind": "different",
             "note": "Lists Ready before Draft."
           }
@@ -259,6 +274,7 @@
           {
             "code": "next.stage != \"draft\" and next.stage != \"ready\"",
             "kind": "rejected",
+            "note": "Conditions join with && and ||.",
             "error": "P003"
           }
         ]
@@ -269,68 +285,69 @@
     "id": "ui-feedback",
     "title": "Show progress and optional help",
     "intro": "Compute a progress value from the page. A helper can return a disclosure group or an empty node without changing the shape of the surrounding list.",
-    "source": "view page:domain.Summary =\n  let step = case page.stage\n    \"ready\" -> 2\n    _ -> 1\n  let meter = ui.Meter(step,2)\n  let stage = ui.Field(\"field\",\"stage\",\"Stage\",page.stage,\"\")\n  let save = ui.Action(\"primary\",\"Save\",\"save\",0,\"\",False,[])\n  ui.Box(\"panel\",[meter,help(step),stage,save])\n\nhelp step =\n  step == 2 -> ui.Empty\n  _ -> ui.Details(\"Next step\",[ui.Text(\"hint\",\"Type ready\")])\n\nupdate page:domain.Summary edit:domain.Edit = domain.Summary(edit.stage)\n",
+    "source": "view page Summary =\n  let step = case page.stage\n    \"ready\" -> 2\n    _ -> 1\n  let meter = Meter(completed: step, total: 2)\n  let stage = Field(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, hint: \"\")\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [meter,help(step),stage,save])\n\nhelp step =\n  step == 2 -> Empty\n  _ -> Details(label: \"Next step\", children: [Text(style: \"hint\", value: \"Type ready\")])\n\nupdate _page Summary edit Edit = Summary(edit.stage)\n",
     "lines": [
       [
-        "ui.Meter",
-        "The first number is the current step. The presenter requires a positive total and a value between zero and that total."
+        "Meter",
+        "completed is the current step. The presenter requires a positive total and a completed value between zero and that total."
       ],
       [
         "help(step)",
         "The panel always receives a node. At step two the empty node produces no markup."
       ],
       [
-        "ui.Details",
+        "Details",
         "The label opens a disclosure containing the hint. The field stays visible either way."
       ]
     ],
     "route": "GET /pages/{key}/ui",
-    "manifest": "edition = 4\nentry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { stage = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { stage = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Page { Page(stage: String) }\npub type Summary { Summary(stage: String) }\npub type Edit { Edit(stage: String) }\n",
-      "src/page.aivl": "main key next:domain.Page prior =\n  next.stage != \"draft\" && next.stage != \"ready\" -> tx.Reject(\"unknown_stage\")\n  _ -> tx.Commit\n"
+      "src/domain.aivl": "Page(stage String)\nSummary(stage String)\nEdit(stage String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.stage != \"draft\" && next.stage != \"ready\" -> Reject(\"unknown_stage\")\n  _ -> Commit\n"
     },
     "operations": [
       {
         "id": "meter-node",
         "title": "Show a fraction",
-        "canonical": "ui.Meter(step,2)",
-        "note": "Pass two integers in completed, total order.",
+        "canonical": "Meter(completed: step, total: 2)",
+        "note": "Name both integers. They may stand in any order.",
         "variants": [
           {
-            "code": "ui.Meter(step,\"2\")",
-            "kind": "rejected",
-            "error": "T001"
+            "code": "Meter(total: 2, completed: step)",
+            "kind": "equivalent",
+            "note": "The names decide, not the order."
           },
           {
-            "code": "ui.Meter(step / 2)",
+            "code": "Meter(step,2)",
             "kind": "rejected",
-            "error": "T001"
+            "error": "P009"
           },
           {
-            "code": "ui.Meter(step, 2)",
-            "kind": "spacing"
+            "code": "Meter(completed: step, total: \"2\")",
+            "kind": "rejected",
+            "error": "T001"
           }
         ]
       },
       {
         "id": "empty-node",
         "title": "Omit finished guidance",
-        "canonical": "ui.Empty",
-        "note": "The empty node has no payload and keeps the helper return type ui.Node.",
+        "canonical": "step == 2 -> Empty",
+        "note": "The empty node carries nothing and keeps the return type Node.",
         "variants": [
           {
-            "code": "ui.Empty()",
+            "code": "step == 2 -> Empty()",
             "kind": "rejected",
             "error": "T001"
           },
           {
-            "code": "Nil",
+            "code": "step == 2 -> Nil",
             "kind": "rejected",
             "error": "T001"
           },
           {
-            "code": "ui.Text(\"hint\",\"Done\")",
+            "code": "step == 2 -> Text(style: \"hint\", value: \"Done\")",
             "kind": "different",
             "note": "The completed state now includes a message."
           }
@@ -339,16 +356,16 @@
       {
         "id": "details-node",
         "title": "Disclose a hint",
-        "canonical": "ui.Details(\"Next step\",[ui.Text(\"hint\",\"Type ready\")])",
+        "canonical": "Details(label: \"Next step\", children: [Text(style: \"hint\", value: \"Type ready\")])",
         "note": "Give the disclosure a label and a list of child nodes.",
         "variants": [
           {
-            "code": "ui.Details(\"Next step\",ui.Text(\"hint\",\"Type ready\"))",
+            "code": "Details(label: \"Next step\", children: Text(style: \"hint\", value: \"Type ready\"))",
             "kind": "rejected",
             "error": "T001"
           },
           {
-            "code": "ui.Details(\"Next step\",[\"Type ready\"])",
+            "code": "Details(label: \"Next step\", children: [\"Type ready\"])",
             "kind": "rejected",
             "error": "T001"
           }
@@ -360,7 +377,7 @@
     "id": "ui-partial-update",
     "title": "Keep an unedited field",
     "intro": "An owner can rename a page without submitting its section. The view displays two fields. The form carries only the new title.",
-    "source": "view page:domain.Summary =\n  let group = ui.Text(\"eyebrow\",page.section)\n  let name = ui.Field(\"field\",\"title\",\"Title\",page.title,\"\")\n  let save = ui.Action(\"primary\",\"Save\",\"save\",0,\"\",False,[])\n  ui.Box(\"panel\",[group,name,save])\n\nupdate page:domain.Summary edit:domain.Edit =\n  let title = edit.title\n  domain.Summary(..page, title: title)\n",
+    "source": "view page Summary =\n  let group = Text(style: \"eyebrow\", value: page.section)\n  let name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [group,name,save])\n\nupdate page edit Edit = Summary(..page, title: edit.title)\n",
     "lines": [
       [
         "page.section",
@@ -368,43 +385,51 @@
       ],
       [
         "..page",
-        "Start from the old Summary. The label title names the only field being replaced."
+        "Start from the old Summary. title is the only field that changes."
       ],
       [
-        "domain.Edit",
+        "Edit",
         "The request carries one string. The service reserves control names such as csrf and version."
       ]
     ],
     "route": "POST /pages/{key}/ui",
-    "manifest": "edition = 4\nentry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\nshared = false\n\n[access]\nread = { title = \"member\", section = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\nshared = false\n\n[access]\nread = { title = \"member\", section = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Page { Page(title: String, section: String) }\npub type Summary { Summary(title: String, section: String) }\npub type Edit { Edit(title: String) }\n",
-      "src/page.aivl": "main key next:domain.Page prior =\n  next.title == \"\" -> tx.Reject(\"empty_title\")\n  _ -> tx.Commit\n"
+      "src/domain.aivl": "Page(title String, section String)\nSummary(title String, section String)\nEdit(title String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n"
     },
     "operations": [
       {
         "id": "edit-copy",
         "title": "Update one record field",
-        "canonical": "domain.Summary(..page, title: title)",
-        "note": "The update keeps the existing section. Rebuilding this two-field summary with the same values has the same result.",
+        "canonical": "update page edit Edit = Summary(..page, title: edit.title)",
+        "note": "The update keeps the current section.",
         "variants": [
           {
-            "code": "domain.Summary(title,page.section)",
+            "code": "update page Summary edit Edit = Summary(title: edit.title, section: page.section)",
             "kind": "equivalent",
-            "note": "Both forms retain page.section and install the edited title in this two-field record."
+            "note": "Both forms keep page.section and set the edited title in this two-field record. Reading a field of page needs its type."
           },
           {
-            "code": "domain.Summary(title)",
+            "code": "update page Summary edit Edit = Summary(..page, title: edit.title)",
             "kind": "rejected",
+            "note": "The spread already shows that page is a Summary.",
+            "error": "P010"
+          },
+          {
+            "code": "update page edit Edit = Summary(title: edit.title)",
+            "kind": "rejected",
+            "note": "section is missing.",
+            "error": "P009"
+          },
+          {
+            "code": "update page edit Edit = Summary(..edit, title: edit.title)",
+            "kind": "rejected",
+            "note": "An Edit has no section to copy.",
             "error": "T001"
           },
           {
-            "code": "domain.Summary(..edit, title: title)",
-            "kind": "rejected",
-            "error": "T001"
-          },
-          {
-            "code": "domain.Summary(title,title)",
+            "code": "update page edit Edit = Summary(..page, title: edit.title, section: edit.title)",
             "kind": "different",
             "note": "This also overwrites the section with the title."
           }
@@ -413,22 +438,22 @@
       {
         "id": "edit-keys",
         "title": "Limit the submitted fields",
-        "canonical": "Edit(title: String)",
+        "canonical": "Edit(title String)",
         "note": "The host accepts 1–16 string fields and reserves its own control names.",
         "file": "src/domain.aivl",
         "variants": [
           {
-            "code": "Edit(title: String, csrf: String)",
+            "code": "Edit(title String, csrf String)",
             "kind": "rejected",
             "error": "H001"
           },
           {
-            "code": "Edit(title: String, version: String)",
+            "code": "Edit(title String, version String)",
             "kind": "rejected",
             "error": "H001"
           },
           {
-            "code": "Edit(title: String, rank: Int)",
+            "code": "Edit(title String, rank Int)",
             "kind": "rejected",
             "error": "H001"
           }
@@ -459,7 +484,7 @@
     "id": "ui-sharing",
     "title": "Enable shared editing",
     "intro": "Give owner and editor sessions a shared title and body. Both inputs start from the saved values. The shared service adds a stream of committed revisions and a cursor route.",
-    "source": "view page:domain.Summary =\n  let name = ui.Field(\"field\",\"title\",\"Title\",page.title,\"\")\n  let body = ui.Area(\"area\",\"body\",\"Body\",page.body,\"\")\n  let save = ui.Action(\"primary\",\"Save\",\"save\",0,\"\",False,[])\n  ui.Box(\"panel\",[name,body,save])\n\nupdate page:domain.Summary edit:domain.Edit =\n  let title = edit.title\n  domain.Summary(title,edit.body)\n",
+    "source": "view page Summary =\n  let name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  let body = Area(style: \"area\", name: \"body\", label: \"Body\", value: page.body, hint: \"\")\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [name,body,save])\n\nupdate _page Summary edit Edit = Summary(title: edit.title, body: edit.body)\n",
     "lines": [
       [
         "shared = true",
@@ -475,26 +500,26 @@
       ]
     ],
     "route": "POST /pages/{key}/ui/live",
-    "manifest": "edition = 4\nentry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\nshared = true\nmultiline = [\"body\"]\n\n[access]\nread = { title = \"member\", body = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\nshared = true\nmultiline = [\"body\"]\n\n[access]\nread = { title = \"member\", body = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Page { Page(title: String, body: String) }\npub type Summary { Summary(title: String, body: String) }\npub type Edit { Edit(title: String, body: String) }\n",
-      "src/page.aivl": "main key next:domain.Page prior =\n  next.title == \"\" -> tx.Reject(\"empty_title\")\n  _ -> tx.Commit\n"
+      "src/domain.aivl": "Page(title String, body String)\nSummary(title String, body String)\nEdit(title String, body String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n"
     },
     "operations": [
       {
         "id": "shared-shape",
         "title": "Match the shared form",
-        "canonical": "Edit(title: String, body: String)",
+        "canonical": "Edit(title String, body String)",
         "note": "Every selected field must have a matching input. Their names connect the server projection to the form.",
         "file": "src/domain.aivl",
         "variants": [
           {
-            "code": "Edit(title: String, body: String, extra: String)",
+            "code": "Edit(title String, body String, extra String)",
             "kind": "rejected",
             "error": "H001"
           },
           {
-            "code": "Edit(title:String, body:String)",
+            "code": "Edit(title String,body String)",
             "kind": "spacing"
           }
         ]
@@ -548,7 +573,7 @@
     "id": "ui-autosave",
     "title": "Try the autosave decision",
     "intro": "Run the autosave equation from packages/ui/src/live.aivl as a console program. Compare a pending edit with the same edit while another save is in flight.",
-    "source": "main!Print =\n  let idle = autosave(True,True,True,False,False)\n  let busy = autosave(True,True,True,False,True)\n  ~p(label(idle) <> \" / \" <> label(busy))\n\nautosave enabled:Bool connected:Bool dirty:Bool review:Bool busy:Bool =\n  enabled && connected && dirty && !review && !busy -> 850\n  _ -> 0\n\nlabel delay =\n  delay == 850 -> \"850 ms\"\n  _ -> \"off\"\n",
+    "source": "main!Print =\n  let idle = autosave(True,True,True,False,False)\n  let busy = autosave(True,True,True,False,True)\n  print(label(idle) <> \" / \" <> label(busy))\n\nautosave enabled connected dirty review busy =\n  enabled && connected && dirty && !review && !busy -> 850\n  _ -> 0\n\nlabel delay =\n  delay == 850 -> \"850 ms\"\n  _ -> \"off\"\n",
     "output": "850 ms / off",
     "lines": [
       [

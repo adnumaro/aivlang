@@ -2,13 +2,13 @@
 
 Compare [field visibility](Aiv-tour.html#tour-postgres-reads), [owner-scoped creation](Aiv-tour.html#tour-postgres-private) and [publication](Aiv-tour.html#tour-publication) in the offline tour. Each lesson includes the full manifest and a checked service route.
 
-In the 0.3.0-dev.6 review application, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted storage. See [network deployment](transport.md) before connecting to a remote database.
+In the 0.3.0-dev.8 review application, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted storage. See [network deployment](transport.md) before connecting to a remote database.
 
 In a [shared browser form](ssr.md#edit-together), an editor can also submit changes to checked member fields. This permission does not apply to a full-record PUT. Cursor positions expire and are isolated by record, active grant epoch and revision.
 
 For a fresh guarded project, the [online issuer](issuer.md) can order revocation with in-flight operations. The [publication tests](publication.md) cover concurrent editors, policy activation and lost replies. An active directory check alone cannot establish issuer availability.
 
-Upgrade every reader before writing the new protected publication format. A prior unmarked published value cannot attest to intent. See the [upgrade boundary](release.md#upgrade-an-existing-service).
+Upgrade every reader before writing the protected publication format. A published value without the publication mark cannot attest to intent. See the [upgrade boundary](release.md#upgrade-an-existing-service).
 
 ## What the compiler checks
 
@@ -30,15 +30,15 @@ read = { status = "member Exp", title = "member", content = "editor" }
 
 These read rules apply to drafts and publications alike. A grant covers the whole top-level field, including any nested values. Avoid placing private data inside a member-readable object.
 
-An edition 4 service can further restrict each query to an [explicit field selection](web.md#generate-the-query-record). A grant to read a field does not add it to a query. Check both `access.policy` and `web.queries` before activation. A changed nominal type or selection can invalidate the directory even if the request and response still look the same.
+A service can further restrict each query to an [explicit field selection](web.md#generate-the-query-record). A grant to read a field does not add it to a query. Check both `access.policy` and `web.queries` before activation. A changed nominal type or selection can invalidate the directory even if the request and response still look the same.
 
 The [access checker](../../tools/cli/src/access.rs) requires a [typed transaction](../../tools/cli/src/typed_vote.rs) and pure application modules. It checks field names, role labels and the exact two tags `Draft` and `Published` for the publication field. Pair `publish` with a `minimum` from 1 to 64. Omit both to allow owner writes without a publication transition. Invalid access contracts produce `P420`. Type or effect checks can fail earlier.
 
-A guarded entry can use a Boolean predicate such as `main next:domain.Document = next.title != "" && next.content != ""`. The review example uses the three-argument vote and [single-use transaction handle](protocol.md) so the rule can also inspect the key and previous value. The host supplies the complete typed record to the rule. It keeps credentials and grants out of the rule and filters read replies itself. This limits direct outputs. An observable vote or its timing can still reveal information.
+A guarded entry can use a Boolean predicate such as `main next Document = next.title != "" && next.content != ""`. The review example uses the three-argument vote and [single-use transaction handle](protocol.md) so the rule can also inspect the key and previous value. The host supplies the complete typed record to the rule. It keeps credentials and grants out of the rule and filters read replies itself. This limits direct outputs. An observable vote or its timing can still reveal information.
 
 ## Group approved reads by role
 
-For a new edition 4 project, put each approved top-level field under its least privileged reader. The [web starter](starter.md) uses this contract.
+Put each approved top-level field under its least privileged reader. The [web starter](starter.md) uses this contract.
 
 ```toml
 [access]
@@ -48,7 +48,7 @@ owner = ["notes"]
 
 An editor can also read member fields. An owner can read all fields. Omit unused lists. Unlisted fields stay owner-only. Keep an explicit owner decision when converting a reviewed map. Removing it changes the policy fingerprint even though the current reader set stays the same.
 
-The [review example](../../examples/review/aiv.toml) uses an edition 3 map. Its edition 4 equivalent keeps the quorum and the separate approval for a plaintext copy of the status.
+The [review example](../../examples/review/aiv.toml) uses the longer map from field to role. These lists grant the same reads and keep the quorum and the separate approval for a plaintext copy of the status.
 
 ```toml
 [access]
@@ -120,7 +120,7 @@ bin/aivk audit examples/review --postgres chapters --json
 
 `grants` returns the new epoch and enabled flag. A stale expectation fails. After a timeout or missing reply, check `audit --json` and coordinate with the operator before retrying. The default audit reports the enabled flag and epoch at its snapshot without inspecting a local file. Re-enabling requires a validated file and the latest epoch. Rotating a key preserves both grant columns.
 
-**Upgrading a dev.15 guarded namespace.** Stop old hosts and workers, back up the ledger and keys, verify the old history and retain the same manifest. Run `bin/aivk deploy examples/review --postgres chapters --upgrade-access` as owner. This checks the old catalog and key, adds the two columns disabled, and changes the SQL protocol binding in one transaction. Old services expect the previous binding. The sealed frames and inbox identity are unchanged. Verify with `audit --deep`, activate with `--expect 0` and restart matching hosts. [Upgrade test](../../tools/cli/tests/grant_upgrade.rs). This procedure cannot convert an earlier history without authorship.
+**Upgrading a 0.2.0-dev.15 guarded namespace.** Stop old hosts and workers, back up the ledger and keys, verify the old history and retain the same manifest. Run `bin/aivk deploy examples/review --postgres chapters --upgrade-access` as owner. This checks the old catalog and key, adds the two columns disabled, and changes the SQL protocol binding in one transaction. Old services expect the previous binding. The sealed frames and inbox identity are unchanged. Verify with `audit --deep`, activate with `--expect 0` and restart matching hosts. [Upgrade test](../../tools/cli/tests/grant_upgrade.rs). This procedure cannot convert an earlier history without authorship.
 
 ## Verify the local directory
 

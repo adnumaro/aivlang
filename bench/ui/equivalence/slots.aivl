@@ -1,4 +1,2 @@
-import design
-
-pub type Slot { Slot(handle: Int, item: design.Item) }
-pub type Edit { Keep(handle: Int) Set(slot: Slot) }
+Slot(handle Int, item Item)
+Edit = Keep(handle Int) | Set(slot Slot)

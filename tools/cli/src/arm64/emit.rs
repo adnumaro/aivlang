@@ -267,7 +267,9 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
         .ok_or_else(|| error("Missing entry"))?;
     writeln!(assembly, "bl {}", symbol(false, &app.entry, "main")).unwrap();
     if !main.return_type.is_int() {
-        if !main.return_type.is_nil() {
+        // A program can end with the text that it printed.
+        let text = main.return_type.is_string();
+        if !main.return_type.is_nil() && !text {
             return Err(error("Native main() returns Int (exit status) or Nil."));
         }
         assembly.push_str("mov x0,#0\n");
@@ -752,6 +754,11 @@ impl Code<'_> {
                 }
             }
             "aiv/console" if name == "println" => symbol(true, "mem", "println"),
+            "aiv/console" if name == "print" => {
+                self.call(&symbol(true, "mem", "println"), false);
+                self.load(0, slots[0]);
+                return Ok(());
+            }
             "aiv/list" if name == "length" => symbol(true, "mem", "length"),
             "aiv/text" if name == "bytes" => {
                 // A checked String starts with its UTF-8 byte count.
@@ -799,6 +806,11 @@ impl Code<'_> {
                 "length" => symbol(true, "codec", "units_of_string"),
                 _ => symbol(true, "codec", name),
             },
+            // A slot such as $0:d writes a number as JSON does.
+            "aiv/$template" if name == "decimal" => {
+                self.call(&symbol(true, "codec", "num"), false);
+                symbol(true, "codec", "dump")
+            }
             _ if module.starts_with("aiv/") => {
                 return Err(error(format!("No freestanding implementation of {key}")));
             }

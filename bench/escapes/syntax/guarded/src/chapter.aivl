@@ -1,0 +1,5 @@
+Reviewed(key String)
+
+sample = Reviewed("c1")
+
+key item Reviewed = item.key

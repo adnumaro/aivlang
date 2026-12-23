@@ -4,7 +4,7 @@
     "title": "Generate a SQL projection",
     "intro": "The infrastructure language lives under infra/. Generate a table for each entity. Read the resulting SQL to see which fields become columns.",
     "focus": "infra/entities.aivl",
-    "manifest": "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]",
+    "manifest": "entry = \"main\"\n[modules.main]\nexports = [\"main\"]",
     "source": "main = Nil",
     "files": {
       "infra/entities.aivl": "entity Author\n  id Id\n\nentity Book\n  id Id\n  author AuthorId\n  title String(120) Exp\n  notes String\n\nstorage\n  index author"
@@ -69,7 +69,7 @@
     "id": "native-reads",
     "title": "Compile a native read plan",
     "intro": "This separate read-only prototype uses a generated SQL plan and a pure JSON worker. The worker selects a declared public action. It receives no database login.",
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]\n\n[encryption.visible]\nbooks = \"id title\"",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]\n\n[encryption.visible]\nbooks = \"id title\"",
     "source": "main req =\n  req@path(\"\") == \"books\" -> #{action:\"list\"}\n  _ -> #{action:\"missing\"}",
     "files": {
       "infra/storage.toml": "[[table]]\nname = \"books\"\nprimary = \"id\"\ncolumns = [\"String id title\"]",

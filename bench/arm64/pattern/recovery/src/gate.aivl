@@ -1,9 +1,9 @@
-main request:json.Value =
+main request =
   let id = request@id(0)
   let result = check(request@text)
   #{id:id,status:result}
 
-check field:json.Value =
+check field =
   let s = json.text(field,"")
   json.kind(field) != "string" -> "invalid"
   text.bytes(s) > 4096 -> "too_long"

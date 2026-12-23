@@ -1,16 +1,11 @@
 //! Preview prechecked repairs for a failing project and apply exactly one.
 //! Edits come from checker evidence, never from message text. The Kit applies
 //! each one in memory and checks the project again before giving it an identifier.
-//! A repair spells a name or groups an expression in one source file. The manifest
+//! A repair spells a name in one source file. The manifest
 //! belongs to the operator, so a missing approval is named and never written.
 //! Comparisons, connectives, negations and literals stay with the author.
-use aiv_transition::show;
 use crate::{
-    Diagnostic, MANIFEST, compose, samples,
-    operation::Sources,
-    project, runtime,
-    suggestions::{self, Edit},
-    teach,
+    Diagnostic, EXT, MANIFEST, compose, operation::Sources, project, runtime, samples, teach,
 };
 use aiv_core::{
     parse::{Token, lexer::make_equation_tokenizer},
@@ -19,6 +14,7 @@ use aiv_core::{
         printer::{Names, Printer},
     },
 };
+use aiv_transition::show;
 use serde_json::{Value, json};
 use src_span::SrcSpan;
 use std::{
@@ -37,6 +33,29 @@ const MAX_NAMES: usize = 8;
 const LOCK_SECONDS: u64 = 5;
 const STAGED: &str = "aivk-repair.tmp";
 
+/// One replacement in a module. No edit can name the manifest.
+#[derive(Clone, Debug)]
+pub struct Edit {
+    pub module: String,
+    pub start: usize,
+    pub from: String,
+    pub to: String,
+}
+
+impl Edit {
+    pub fn file(&self) -> String {
+        format!("src/{}.{EXT}", self.module)
+    }
+
+    pub fn json(&self) -> Value {
+        json!({"file":self.file(), "start":self.start, "from":self.from, "to":self.to})
+    }
+
+    pub fn apply(&self, text: &mut String) {
+        text.replace_range(self.start..self.start + self.from.len(), &self.to);
+    }
+}
+
 /// `aivk check` reports one message. Keep the evidence behind it and its other type errors.
 #[derive(Debug)]
 pub struct Cause {
@@ -54,6 +73,28 @@ pub enum Evidence {
         contract: Option<Value>,
     },
     Unknown(Unknown),
+    /// A refused spelling. Each option rewrites every use of its kind in the module.
+    Edits {
+        contract: Value,
+        options: Vec<(String, Vec<Edit>)>,
+    },
+    /// A row that can mean several programs. Only its author knows which one, so no repair
+    /// writes any of them.
+    Readings(Vec<Reading>),
+}
+
+/// One program that a refused row can mean. The project check places it and prints its row
+/// only if the Kit accepts it there.
+#[derive(Clone, Debug)]
+pub struct Reading {
+    /// What its author wants, as in `For the value of n`.
+    pub says: String,
+    /// The ways to write it. The first edit of each one is in the refused row.
+    pub edits: Vec<Vec<Edit>>,
+    /// What else the author has to change, as `aivk check` says it.
+    pub note: Option<String>,
+    /// What to do if no row says it.
+    pub otherwise: String,
 }
 
 #[derive(Debug)]
@@ -79,7 +120,7 @@ fn owned(path: &[&str]) -> Vec<String> {
 }
 
 impl Diagnostic {
-    fn because(mut self, evidence: Evidence) -> Self {
+    pub(crate) fn because(mut self, evidence: Evidence) -> Self {
         self.cause = Some(Box::new(Cause {
             evidence: Some(evidence),
             others: Vec::new(),
@@ -108,7 +149,13 @@ impl Diagnostic {
     }
 }
 
-pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
+/// `bare` lists the names that a source writes without their module.
+pub fn evidence(
+    error: &Error,
+    names: &Names,
+    bare: Option<&BTreeMap<String, String>>,
+) -> Option<Evidence> {
+    let bare = || bare.into_iter().flat_map(BTreeMap::keys).cloned();
     let unknown = |name: &str, span: &SrcSpan, kind, options| {
         Evidence::Unknown(Unknown {
             name: name.into(),
@@ -128,6 +175,10 @@ pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
             Evidence::Contract(json!({
                 "type":printer.print_type(expected), "given":printer.print_type(given)
             }))
+        }
+        Error::InvalidTemplateSlot { decimal, given, .. } => {
+            let wanted = if *decimal { "Int" } else { "String" };
+            Evidence::Contract(json!({"type":wanted, "given":print(given)}))
         }
         Error::NotFn { type_, .. } => {
             Evidence::Contract(json!({"type":"a function", "given":print(type_)}))
@@ -162,7 +213,12 @@ pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
             name,
             variables,
             ..
-        } => unknown(name, location, Kind::Value, list(variables)),
+        } => unknown(
+            name,
+            location,
+            Kind::Value,
+            list(variables).into_iter().chain(bare()).collect(),
+        ),
         Error::UnknownModule { location, name, .. } => {
             unknown(name, location, Kind::Qualifier, Vec::new())
         }
@@ -189,7 +245,12 @@ pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
             name,
             hint: UnknownTypeHint::AlternativeTypes(options),
             ..
-        } => unknown(name, location, Kind::Type, list(options)),
+        } => unknown(
+            name,
+            location,
+            Kind::Type,
+            list(options).into_iter().chain(bare()).collect(),
+        ),
         Error::UnknownRecordField {
             location,
             label,
@@ -210,6 +271,14 @@ pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
         }
         _ => return None,
     })
+}
+
+/// The value that a program uses and nothing declares.
+pub fn unknown_value(d: &Diagnostic) -> Option<&str> {
+    match known(d)? {
+        Evidence::Unknown(unknown) if unknown.kind == Kind::Value => Some(&unknown.name),
+        _ => None,
+    }
 }
 
 fn known(d: &Diagnostic) -> Option<&Evidence> {
@@ -286,8 +355,7 @@ impl Project {
     /// No edit of a source changes what the recorded replies show, so that
     /// refusal is listed beside any other and not held against a repair.
     fn failures(&self) -> Vec<Diagnostic> {
-        let checked =
-            project::check_config(&self.config, &mut self.sources.clone(), &self.beside);
+        let checked = project::check_config(&self.config, &mut self.sources.clone(), &self.beside);
         let Err(mut first) = checked else {
             return Vec::new();
         };
@@ -584,42 +652,6 @@ fn rule(d: &Diagnostic) -> Value {
 /// Decide the contract and the next action for one reported failure.
 fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action) {
     let d = &before[own];
-    if d.grouping {
-        let (mut next, mut edits, mut error) = (project.clone(), Vec::new(), None);
-        while edits.len() < 2 * suggestions::MAX_GROUPS {
-            let current = error.as_ref().unwrap_or(d);
-            let Some(pair) = next
-                .sources
-                .get(&d.module)
-                .filter(|_| current.module == d.module)
-                .and_then(|source| suggestions::group(current, source))
-            else {
-                break;
-            };
-            next = next.edited(&pair);
-            edits.extend(pair);
-            let Some(found) = next.failures().into_iter().next() else {
-                break;
-            };
-            error = Some(found);
-        }
-        if !edits.is_empty()
-            && let Some(trial) = attempt(project, before, own, edits)
-        {
-            return (
-                rule(d),
-                match trial.exposed.first() {
-                    Some(next) => exposes("Grouping with braces", next),
-                    None => Action::Repair {
-                        class: "grouping",
-                        trial,
-                    },
-                },
-            );
-        }
-        return (rule(d), decide());
-    }
-
     match known(d) {
         Some(Evidence::Contract(contract)) => (contract.clone(), decide()),
         Some(Evidence::Manifest {
@@ -632,6 +664,15 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
         }) => (contract.clone(), operator()),
         None if d.code == "A000" => (rule(d), operator()),
         Some(Evidence::Unknown(unknown)) => spell(project, before, own, unknown),
+        Some(Evidence::Edits { contract, options }) => {
+            (contract.clone(), respell(project, before, own, options))
+        }
+        Some(Evidence::Readings(_)) => (
+            rule(d),
+            Action::Decide(
+                "This row has several readings, and only its author knows which one is meant. Write the row of that one.".into(),
+            ),
+        ),
         // The syntax pass reports a missing import before there are types.
         None if d.code == "A002" => {
             // An import the project rejects as a whole hides this failure without resolving it.
@@ -661,6 +702,67 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
     }
 }
 
+/// Rewrite a refused spelling. Between several modules only the types can choose.
+fn respell(
+    project: &Project,
+    before: &[Diagnostic],
+    own: usize,
+    options: &[(String, Vec<Edit>)],
+) -> Action {
+    let choice = options.len() > 1;
+    let mut fit: Vec<_> = options
+        .iter()
+        .filter_map(|(owner, edits)| {
+            let trial = attempt(project, before, own, edits.clone())?;
+            (!choice || trial.exposed.is_empty()).then_some((owner, trial))
+        })
+        .collect();
+    if fit.iter().filter(|(_, trial)| trial.typed).count() == 1 {
+        fit.retain(|(_, trial)| trial.typed);
+    }
+    match fit.len() {
+        1 => {
+            let (_, trial) = fit.remove(0);
+            match worse(project, &before[own], &trial) {
+                Some(next) => exposes("This rewrite", next),
+                None => Action::Repair {
+                    class: "spelling",
+                    trial,
+                },
+            }
+        }
+        0 => decide(),
+        _ => {
+            let owners: Vec<_> = fit.iter().map(|(owner, _)| owner.as_str()).collect();
+            Action::Decide(format!(
+                "The types accept {}. Write the module that you mean.",
+                owners.join(" and ")
+            ))
+        }
+    }
+}
+
+/// The fault that a rewrite adds. P010 is the last rule, so nothing can hide behind it.
+/// Behind another refusal there can be a fault, but not a spelling in the row just written.
+fn worse<'a>(project: &Project, d: &Diagnostic, trial: &'a Trial) -> Option<&'a Diagnostic> {
+    let next = project.edited(&trial.edits);
+    let row = |module: &str, at: usize| crate::position(&next.sources[module], at).0;
+    let written: BTreeSet<_> = trial
+        .edits
+        .iter()
+        .filter(|edit| next.sources.contains_key(&edit.module))
+        .map(|edit| (edit.module.as_str(), row(&edit.module, edit.start)))
+        .collect();
+    trial.exposed.iter().find(|new| match d.code.as_str() {
+        "P010" => new.code != "P010",
+        _ => {
+            next.sources.contains_key(&new.module)
+                && matches!(new.code.as_str(), "P001" | "P003")
+                && written.contains(&(&new.module, row(&new.module, new.offset as usize)))
+        }
+    })
+}
+
 fn operator() -> Action {
     Action::Decide(format!(
         "The operator owns {MANIFEST}. Fit the sources to it, or ask the operator to correct this entry."
@@ -673,9 +775,9 @@ fn decide() -> Action {
     )
 }
 
-/// A trial that leaves no type error in the edited module.
+/// A trial that leaves no type error and no wrong field in the edited module.
 fn fits(trial: &Trial, module: &str) -> bool {
-    let wrong = |e: &Diagnostic| e.code == "T001" && e.module == module;
+    let wrong = |e: &Diagnostic| matches!(&*e.code, "T001" | "P009") && e.module == module;
     !trial.exposed.iter().any(wrong)
 }
 
@@ -696,6 +798,8 @@ fn homes(
     });
     let modules = project.modules();
     let imports = &modules.get(&d.module)?.imports;
+    // A type or constructor stands without its module, so only the approval is missing.
+    let bare = name.starts_with(|c: char| c.is_ascii_uppercase());
     let kit = runtime::BUILTINS.iter().copied();
     let kit = kit.chain([("aiv/dict", project::DICT), ("aiv/flow", project::FLOW)]);
     let kit = kit.filter(|(_, source)| source.contains(&format!("fn {name}(")));
@@ -723,7 +827,11 @@ fn homes(
         let open = needs
             .iter()
             .try_fold(project.clone(), |next, need| next.approving(need));
-        let to = format!("{}.{name}", last(path));
+        let to = if bare {
+            name.to_owned()
+        } else {
+            format!("{}.{name}", last(path))
+        };
         let edit = Edit {
             module: d.module.clone(),
             start: from,
@@ -739,10 +847,14 @@ fn homes(
     found.sort_by_key(|(needs, _)| needs.len());
     let (first, _) = found.first()?;
     let names: Vec<_> = found.iter().map(|(_, to)| to.as_str()).collect();
-    let mut reason = format!(
-        "{name} exists as {}. Write the qualified name, or define {name} here if you mean another one.",
-        names.join(" and ")
-    );
+    let mut reason = if bare {
+        format!("No authorised module declares {name}. Define it, or use the one that exists.")
+    } else {
+        format!(
+            "{name} exists as {}. Write the qualified name, or define {name} here if you mean another one.",
+            names.join(" and ")
+        )
+    };
     for (needs, to) in found.iter().filter(|(needs, _)| !needs.is_empty()) {
         let needs: Vec<_> = needs.iter().map(|path| addition(path)).collect();
         reason += &format!(
@@ -1016,6 +1128,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_rewrite_that_breaks_the_project_is_not_offered() {
+        let source = "main = 1\nname o Order = o.id\n";
+        let project = Project {
+            config: "entry = 'main'\n[modules.main]\nexports = ['main']\n".into(),
+            sources: [(
+                "main".into(),
+                format!("{source}Order(id String, total Int)\n"),
+            )]
+            .into(),
+            beside: Default::default(),
+            base: String::new(),
+        };
+        assert!(project.failures().is_empty());
+        // As if a rule had called this annotation needless.
+        let at = source.find(" Order").unwrap();
+        let cut = Edit {
+            module: "main".into(),
+            start: at,
+            from: " Order".into(),
+            to: String::new(),
+        };
+        let wrong = Diagnostic::at("P010", "main", at as u32 + 1, "The type of o is inferred.");
+        let edits = [(String::new(), vec![cut])];
+        match respell(&project, &[wrong], 0, &edits) {
+            Action::Decide(reason) => assert!(reason.contains("T001"), "{reason}"),
+            Action::Repair { .. } => panic!("a repair that breaks the project"),
+        }
+    }
+
+    #[test]
     fn a_slip_changes_one_word_and_never_its_edges_or_a_digit() {
         for (name, option) in [
             ("aproved", "approved"),
@@ -1062,7 +1204,7 @@ mod tests {
         fs::create_dir(root.join("src")).unwrap();
         fs::write(
             root.join(MANIFEST),
-            "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
+            "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
         )
         .unwrap();
         fs::write(

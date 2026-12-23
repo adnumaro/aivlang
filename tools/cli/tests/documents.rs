@@ -158,8 +158,8 @@ fn mandatory_links_between_distinct_document_roots_need_a_creation_order() {
     // A flow can name its own ID, or defer a nullable link to the sheet.
     inspect(&link(&config(), "flows", "flows"), true);
     let nullable = DOMAIN.replace(
-        "Flow(id: String, name: String)",
-        "Flow(id: String, name: Result(String, Nil))",
+        "Flow(id String, name String)",
+        "Flow(id String, name Result(String, Nil))",
     );
     inspect_domain(&both, &nullable, true);
     // A scene can start without pins, then accept pins linking to the flow.
@@ -178,8 +178,8 @@ fn required_children_can_close_local_cycles_but_need_external_roots_at_creation(
         "flows.name -> scenes.name -> pins.flow -> flows",
     );
     let nullable = DOMAIN.replace(
-        "Scene(id: String, name: String)",
-        "Scene(id: String, name: Result(String, Nil))",
+        "Scene(id String, name String)",
+        "Scene(id String, name Result(String, Nil))",
     );
     inspect_domain(&cycle, &nullable, true);
 
@@ -227,9 +227,9 @@ fn service_and_explicit_modules_derive_one_layout_including_local_and_remote_ref
         "[web.collections.layers]",
     );
     assert_eq!(inspect(&inferred, true), report);
-    let explicit = config.replace("service = \"project\"", "").replace(
-        "edition = 4",
-        "edition = 4\nentry = 'project'\n[modules.domain]\n[modules.project]\nimports = ['domain', 'aiv/tx']\nexports = ['main']",
+    let explicit = format!(
+        "entry = 'project'\n[modules.domain]\n[modules.project]\nimports = ['domain', 'aiv/tx']\nexports = ['main']\n{}",
+        config.replace("service = \"project\"", "")
     );
     assert_eq!(inspect(&explicit, true), report);
 }

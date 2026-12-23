@@ -77,7 +77,7 @@ fn runtime() -> Result<Checked> {
         "mem".into(),
         policies,
         &mut sources,
-        Profile::Aiv(4, Default::default(), false, None, &Default::default(), None),
+        Profile::Aiv(Default::default(), false, None, &Default::default(), None),
         true,
         aiv_core::build::Target::Erlang,
     )
@@ -106,7 +106,7 @@ pub(super) fn build(root: &Path, app: &Checked) -> Result<PathBuf> {
     {
         return Err(Diagnostic::project(
             "N001",
-            "Freestanding ARM64 requires a standalone Edition 4 project with main().",
+            "Freestanding ARM64 requires a standalone project with main().",
         ));
     }
     let lib = runtime()?;

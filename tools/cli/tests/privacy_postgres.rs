@@ -88,14 +88,13 @@ impl Fixture {
         fs::create_dir_all(root.join("src")).unwrap();
         fs::write(
             root.join("src/main.aivl"),
-            "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)\n",
+            "main viewer email = privacy.reply(viewer,email)\n",
         )
         .unwrap();
         fs::write(
             root.join("aiv.toml"),
             format!(
-                r#"edition = 3
-entry = "main"
+                r#"entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/privacy"]
@@ -532,7 +531,7 @@ fn protected_requests_check_the_operator_file_and_honor_revocation_and_denial() 
     // Bob still has a valid token and a stored address. His Aiv rule may deny release.
     fs::write(
         app.dir.path().join("project/src/main.aivl"),
-        "main viewer:privacy.Principal email:privacy.Email = privacy.deny()\n",
+        "main viewer Principal email Email = privacy.deny\n",
     )
     .unwrap();
     let out = app.execute(&mut app.pg("run"), &format!("{after}\n"), true);

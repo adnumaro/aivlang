@@ -1,10 +1,10 @@
 # PostgreSQL for Aiv
 
-Aiv 0.3.0-dev.6 embeds its PostgreSQL protocol 3.0 client in every generated
+Aiv 0.3.0-dev.8 embeds its PostgreSQL protocol 3.0 client in every generated
 BEAM database service, including collections, publication, documents, rooms
-and sharded deployments. Use the server Kit and OTP 29. No database profile
-downloads Postgrex or needs Elixir, Mix or Hex. The Kit still uses its
-[Rust client](src/endpoint.rs) for deployment and grants.
+and sharded deployments. Use the server Kit and OTP 29. A service needs no
+other database library. The Kit uses its [Rust client](src/endpoint.rs) for
+deployment and grants.
 
 ## Service connections
 
@@ -15,9 +15,9 @@ seconds and discards a connection after an error, a timeout or a lost borrower.
 The [room listener](../server/collaboration.hrl) uses a separate connection
 and resubscribes after a disconnect. Clients must reread state after a gap.
 
-Regenerate old bundles with the new Kit. Check the service credentials and
-database TLS setup before deploying. A previously built executable still
-uses its original driver. Run `aivk prepare PROJECT --plan` to see which
+An executable keeps the client of the Kit that built it. Bundle the service
+again after changing the Kit. Check the service credentials and database TLS
+setup before deploying. Run `aivk prepare PROJECT --plan` to see which
 optional libraries the application actually uses.
 
 ## Connection and queries
