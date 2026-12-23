@@ -1,0 +1,168 @@
+docs/architecture-by-goal.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 13
+docs/research/owned.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 14
+docs/research/access.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 5,11,123
+docs/research/ideas.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 161
+docs/research/records.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 121,171-172,222
+docs/research/README.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 29
+docs/research/related.md
+  s_cbe35fd0f38c46::t_cde47900a7a989 80
+docs/research/advice.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 16,113
+CHANGELOG.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 27-34
+  s_cbe35fd0f38c46::t_256ed14e5730fa 35
+pages/README.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 66
+docs/research/evidence.md
+  s_cbe35fd0f38c46::t_e0036c2146260b 3
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 24,28,63,75,105,129,131,275,622-627,711,745,767
+pages/versions.json
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 2
+docs/research/roadmap.md
+  s_cbe35fd0f38c46::t_cde47900a7a989 3,169,200,230,248
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 7,26,28,30,32,34,36,38,42,54,64,66,84,88,90,143,145,149,155,161,163,175,177,224,226,228,236,238,250,252
+docs/research/transport.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 3,11,15,54,70
+docs/research/ssr.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 42
+  s_cbe35fd0f38c46::t_cde47900a7a989 79,134
+docs/research/starter.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 7
+docs/research/tour.md
+  s_cbe35fd0f38c46::t_cde47900a7a989 3,62
+docs/research/principles.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 23,95
+docs/research/handoff.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 28,48,72
+docs/research/external.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 31
+docs/research/savia.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 75
+  s_cbe35fd0f38c46::t_004a2a02d50aea 104
+docs/research/tour/native-evidence.json
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 2
+docs/research/issuer.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 96,98,119-137
+docs/research/release.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 49,51,55
+pages/experiments.json
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 150,160,170,180,300,450,490,500,1100
+docs/research/workspace.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 69-72,79,89,107
+README.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 9,85,99,111,274,276,368,455
+  s_cbe35fd0f38c46::t_cde47900a7a989 224
+pages/history.json
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 20,30,90,110,130
+packages/adapters/README.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 17
+docs/research/impact.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 3
+docs/research/observability.md
+  s_cbe35fd0f38c46::t_cde47900a7a989 3
+docs/research/storage.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 30,49,130,147,152,181,187,250,252
+docs/research/collaboration.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 3,11
+docs/research/protocol.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 76
+  s_cbe35fd0f38c46::t_004a2a02d50aea 95
+pages/current.json
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 3-11,220,230,300,360,370
+  s_cbe35fd0f38c46::t_9f169de418c403 2
+docs/research/choices.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 7
+compiler/README.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 21,40,48
+pages/services.json
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 290,300,490,660,670
+docs/research/measurements.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 44,58
+docs/research/arm64.md
+  s_cbe35fd0f38c46::t_cde47900a7a989 317
+  s_cbe35fd0f38c46::t_004a2a02d50aea 445
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 58,62,103,109,111,117,119-123,129,171,175,178-179,207,271-275,289,299,301,309,382,384-388,390,424,428,436,443,457
+docs/research/reference.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 294,300,320,486,503
+  s_cbe35fd0f38c46::t_cde47900a7a989 3
+bench/README.md
+  s_cbe35fd0f38c46::t_526831799026a8 3
+Cargo.toml
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 8
+docs/research/status.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 5,11,13,15,27,29,33,35,41,53,59,89,95,104,137-138,141
+  s_cbe35fd0f38c46::t_cde47900a7a989 3,49,93
+  s_cbe35fd0f38c46::t_662ad11e599e12 142
+docs/research/linux.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 3,28,38,64,74,76,80,84
+docs/research/tour/evidence.json
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 2
+  s_cbe35fd0f38c46::t_3a6859a8c55ced 3
+docs/research/tour/adapter-evidence.json
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 2
+pages/render.mjs
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 5,8,124-125,128-129
+docs/research/dispatch.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 30,39,45,47,51,53
+docs/research/publication.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 52-54,91,121-123
+docs/research/repartition.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 83
+docs/research/outbound.md
+  s_cbe35fd0f38c46::t_cde47900a7a989 3,522
+  s_cbe35fd0f38c46::t_526831799026a8 359
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 197,353,361,406-407,458,460-467,471,473-474,476,482,487,491,493-494,498,521,525,555-556
+docs/research/bundle.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 3,45
+docs/research/current.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 5,7,9,11,13-19,21,23-28,34,36,38,41,79
+  s_cbe35fd0f38c46::t_3509ea8905460d 30
+  s_cbe35fd0f38c46::t_cde47900a7a989 3
+  s_cbe35fd0f38c46::t_526831799026a8 39
+docs/research/documents.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 32
+docs/research/web.md
+  s_cbe35fd0f38c46::t_cde47900a7a989 140
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 118,124,142
+packages/postgres/README.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 3,5-7,18-20
+docs/research/indexes.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 32,39,45-46
+docs/research/ui.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 26,44,46,48,101,121,125,127,131,198,206,292,328,336,362,369
+  s_cbe35fd0f38c46::t_004a2a02d50aea 368
+  s_cbe35fd0f38c46::t_cde47900a7a989 305,366
+tools/cli/src/main.rs
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 450
+docs/research/followers.md
+  s_cbe35fd0f38c46::t_316cbeb046c0e6 63,65,97
+  s_cbe35fd0f38c46::t_004a2a02d50aea 81
+Cargo.lock
+  s_cbe35fd0f38c46::t_5e6a1135e860d6 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+docs/research/Aiv-tour.sha256
+  s_cbe35fd0f38c46::t_af8efc6fa6781a 1
+docs/research/Aiv.sha256
+  s_cbe35fd0f38c46::t_c6b89acb122a9f 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a3ba1414102b32ca286a0d57023aa50d79302c3c",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
