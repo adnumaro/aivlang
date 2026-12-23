@@ -660,6 +660,11 @@ mod tests {
                 "transition/src/outbound.rs",
                 "let error = check(&source).err().unwrap_or_else(|| panic!(\"{to}\"));",
             ),
+            // A test, which plants another definition.
+            (
+                "contract/form.rs",
+                "let own: &'static [Field] = Box::leak(own.into_boxed_slice());",
+            ),
             ("aiv-issuer/main.rs", "println!(\"{serial}\");"),
             (
                 "aiv-issuer/main.rs",
