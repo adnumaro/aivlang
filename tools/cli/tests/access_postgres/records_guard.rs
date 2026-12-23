@@ -20,7 +20,7 @@ fn corrected_alias_guard_retires_dev33_but_preserves_its_receipts() {
         assert_ne!(guarded, source);
         guarded.push_str(
             r#"
-allowed s:String = case s
+allowed s = case s
   "X" as prefix <> tail if prefix <> tail == s -> False
   _ -> True
 "#,

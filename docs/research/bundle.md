@@ -1,6 +1,6 @@
 # Run a PostgreSQL service outside the checkout
 
-Build the [task tracker](web.md#run-the-task-tracker) once, then copy one executable to a host with compatible Erlang/OTP. The service runs from any working directory. It needs no Aiv Kit, project sources, Rust, Mix, Elixir CLI, external `ERL_LIBS` or wrapper script.
+Build the [task tracker](web.md#run-the-task-tracker) once, then copy one executable to a host with compatible Erlang/OTP. The service runs from any working directory. It needs no Aiv Kit, project sources, Rust, external `ERL_LIBS` or wrapper script.
 
 ## Bundle the editor
 
@@ -42,9 +42,7 @@ Plain HTTP stays on loopback. [HTTPS](transport.md) uses the same service permis
 
 ## Verification
 
-Run `just portable-check` to stream the executable built on your machine into a [Linux OTP container](../../packaging/linux/portable.sh). Only the archive crosses this boundary. The receiver has no Kit, Rust, Mix, Elixir CLI, external driver or network. This command checks startup. The [Linux service test](linux.md#check-a-real-service) also verifies a write, a retry and the resulting ledger.
-
-An earlier cross-platform run using Postgrex built the starter on macOS ARM64 under OTP 29.0.6 and served the same archive on Linux ARM64 under OTP 29.2. Seven HTTP checks covered an unauthenticated read, a denied member write, two identical owner writes, both views and an estimate. PostgreSQL 19 recorded one revision. The first deep audit on the administrator machine failed with P404 until the operator supplied the driver path. That Kit later supported discovery beside the executable. This historical pairing does not establish compatibility across OTP releases or verify the embedded client.
+Run `just portable-check` to stream the executable built on your machine into a [Linux OTP container](../../packaging/linux/portable.sh). Only the archive crosses this boundary. The receiver has no Kit, Rust or network. This command checks startup. The [Linux service test](linux.md#check-a-real-service) also verifies a write, a retry and the resulting ledger.
 
 Run the [archive tests](../../tools/cli/tests/bundle.rs) with OTP and a local Rust toolchain.
 
@@ -53,5 +51,3 @@ just bundle-check
 ```
 
 The relocation test deletes the source fixture and starts the copy without external library paths. It inspects the archive for unexpected files and synthetic secret values. The remaining tests check unsuitable entries, existing paths and a module available only through a builder's library path.
-
-An earlier local exercise used OTP 29, Postgrex 0.23.1 and a disposable PostgreSQL 19 cluster. The copied task executable ran outside the checkout with only OTP and system tools on `PATH`. Eight identical HTTP writes returned version 1. SQL showed one stored revision, the member read omitted private notes and the estimate returned three days. This exercise used a single macOS host.

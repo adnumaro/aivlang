@@ -1,1 +1,0 @@
-C++23. One file workflow.cpp. Entry is std::vector<std::array<int64_t,5>> run(std::vector<std::array<int64_t,8>> events). Include required standard headers. Standard library only.

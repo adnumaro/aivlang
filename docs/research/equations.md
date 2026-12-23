@@ -1,6 +1,6 @@
 # Aiv for an unfamiliar model
 
-**Aiv 0.2.0-dev.12** keeps edition 3 as the default. See [selected lessons](topics.md) for executable examples and the model settings tested with each recipe. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
+**Record of Aiv 0.2.0-dev.12.** That release kept edition 3 as the default. The programs on this page use its syntax, which the Kit of today refuses. Read the [current reference](reference.md) to write Aiv. See [selected lessons](topics.md) for executable examples and the model settings tested with each recipe. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
 
 ## Inputs and implicit returns
 
@@ -29,7 +29,7 @@ The [compiler](../../tools/cli/src/inputs.rs) checks the ordered parameter names
 - Reordering or renaming contracted parameters, changing the arity, dropping the equation or contradicting its type fails D002. Unauthorized imports fail A002. Wrong values at a call fail T001. [Tests](../../tools/cli/tests/input_contracts.rs) cover identical shapes, nested imports and unused parameters. Editing the trusted manifest can change the contract. Protect it separately.
 - Without this contract, write `allowed chapter:domain.Chapter policy:domain.Policy = distinct_count(chapter.approvers) >= policy.minimum`. Omitting both receiver types here fails T001. The explicit source costs 22 tokens and the contracted equation costs 15 in o200k_base without a trailing newline. The manifest has a cost too. Prefer the inline form for a single standalone declaration when nothing else needs the contract.
 
-The last expression determines the return type. Calling a function returning `Nil` as the last expression propagates `Nil`. An earlier print followed by `42` returns an Int. All branches must agree. `Nil` cannot stand in for a Boolean or integer. Effects propagate even when the caller ignores the value. See [return checks](../../tools/cli/tests/sigils.rs). Existing functions can be polymorphic. A domain-specific restriction must appear in the types or checked operations when the body alone cannot infer it.
+The last expression determines the return type. Calling a function returning `Nil` as the last expression propagates `Nil`. An earlier print followed by `42` returns an Int. All branches must agree. `Nil` cannot stand in for a Boolean or integer. Effects propagate even when the caller ignores the value. See [return checks](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/sigils.rs). Existing functions can be polymorphic. A domain-specific restriction must appear in the types or checked operations when the body alone cannot infer it.
 
 ## Print, trace and recoverable errors
 
@@ -46,7 +46,7 @@ render result = case result {
 }
 ```
 
-Run `AIV_TRACE=1 ./bin/aivk run examples/sigils`. The [example](../../examples/sigils/src/main.aivl) prints `rejected` and emits `{"event":"aiv_trace","site":"main.main@29","shape":"error"}` on stderr. Without the setting stderr is empty. The [policy](../../examples/sigils/aiv.toml) still needs both grants and imports.
+Run `AIV_TRACE=1 ./bin/aivk run examples/sigils`. The [example](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/examples/sigils/src/main.aivl) prints `rejected` and emits `{"event":"aiv_trace","site":"main.main@29","shape":"error"}` on stderr. Without the setting stderr is empty. The [policy](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/examples/sigils/aiv.toml) still needs both grants and imports.
 
 | Form | Result and checks |
 |---|---|
@@ -54,7 +54,7 @@ Run `AIV_TRACE=1 ./bin/aivk run examples/sigils`. The [example](../../examples/s
 | `~e"missing_id"` or `~e(reason)` | Pure construction of `Error(reason)`. The literal code begins with a lowercase ASCII letter, then lowercase letters, digits or underscores. The expression accepts a typed payload. A local constructor named Error conflicts with this sigil. No logging or abort is implied. |
 | `~t(value)` | Requires `aiv/observe` and Trace. Evaluates once and returns the same typed value. With tracing enabled it emits only the site and result shape alongside the event name. |
 
-The [lexer](../../compiler/core/src/parse/lexer.rs) recognizes `~` only for equations and candidate edits. [Expansion](../../compiler/frontend/src/sigils.rs) preserves spans. Malformed prefixes or invalid error codes produce P005. Unauthorized imports fail A002 and effect checks still apply. The trace site is the enclosing qualified operation followed by a zero-based UTF-8 byte offset. It can change between revisions. Handwritten sites are rejected. The [runtime](../../runtime/beam/aiv_rt.erl) distinguishes two-element BEAM tuples tagged ok or error from other values. A matching tuple shape cannot prove a domain outcome. An aborted expression has no result to observe. Stderr is best effort, and event presence can reveal which branch ran. Keep identifiers free of secrets. Pure workers and transaction decisions cannot acquire Trace. The `single` profile permits only Print.
+The [lexer](../../compiler/core/src/parse/lexer.rs) recognizes `~` only for equations and candidate edits. [Expansion](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/compiler/frontend/src/sigils.rs) preserves spans. Malformed prefixes or invalid error codes produce P005. Unauthorized imports fail A002 and effect checks still apply. The trace site is the enclosing qualified operation followed by a zero-based UTF-8 byte offset. It can change between revisions. Handwritten sites are rejected. The [runtime](../../runtime/beam/aiv_rt.erl) distinguishes two-element BEAM tuples tagged ok or error from other values. A matching tuple shape cannot prove a domain outcome. An aborted expression has no result to observe. Stderr is best effort, and event presence can reveal which branch ran. Keep identifiers free of secrets. Pure workers and transaction decisions cannot acquire Trace. The `single` profile permits only Print.
 
 ## Which blocks can disappear?
 
@@ -68,7 +68,7 @@ sum rows total = case rows
     Error(_) -> sum(rest, total)
 ```
 
-Write the header on one line. Start the first arm deeper than the header line. Align siblings with spaces. Put the complete pattern, any `if` guard and `->` on one line. Continue the result deeper. A dedent to the header closes this match. The [layout pass](../../tools/cli/src/case_layout.rs) inserts zero-width delimiters and groups each result. A nested arm cannot borrow tokens from the next row. The [regression cases](../../tools/cli/tests/case_layout.rs) include multiple subjects, alternatives, recursion, blank lines, CRLF, explicit blocks, malformed dedents, hidden arms and source locations. Misaligned arms can produce P006. Missing coverage and incompatible branch types still fail T001. Moving a complete row to another valid match can change the function. Test outcomes independently.
+Write the header on one line. Start the first arm deeper than the header line. Align siblings with spaces. Put the complete pattern, any `if` guard and `->` on one line. Continue the result deeper. A dedent to the header closes this match. The [layout pass](../../tools/cli/src/case_layout.rs) inserts zero-width delimiters and groups each result. A nested arm cannot borrow tokens from the next row. The [regression cases](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/case_layout.rs) include multiple subjects, alternatives, recursion, blank lines, CRLF, explicit blocks, malformed dedents, hidden arms and source locations. Misaligned arms can produce P006. Missing coverage and incompatible branch types still fail T001. Moving a complete row to another valid match can change the function. Test outcomes independently.
 
 Keep braces for a match on one line, a split pattern or a statement block inside an arm. The operator `|` already joins alternate patterns. A proposed colon with pipe-separated arms tied the existing compact braced spelling at 36 tokens in one recursive lookup and cost 22 extra tokens across 53 simple snippets. Those counts include unsupported text. No second inline grammar was added.
 
@@ -88,7 +88,7 @@ An explicit header `select record:json.Value key:String =` produces the same int
 flag a b = #{ok:case a,b { true,true -> true _,_ -> false }, checked:true}
 ```
 
-The compiler distinguishes commas in a case subject list from object separators. Edition 3 equations accept `true` and `false` alongside `True` and `False`. Both spellings undergo the same type checks. A parameter, local function, pattern alias or bound string suffix can already own a lowercase name. Use uppercase constructors in such scopes. A literal-only field fallback such as `r@active(false)` always denotes a literal. String contents and keys retain their original spelling. Ordinary modules keep their previous grammar. The [compatibility tests](../../tools/cli/tests/boolean_literals.rs) also check pipelines, field names, type variables, effect errors and duplicate conditions.
+The compiler distinguishes commas in a case subject list from object separators. Edition 3 equations accept `true` and `false` alongside `True` and `False`. Both spellings undergo the same type checks. A parameter, local function, pattern alias or bound string suffix can already own a lowercase name. Use uppercase constructors in such scopes. A literal-only field fallback such as `r@active(false)` always denotes a literal. String contents and keys retain their original spelling. Ordinary modules keep their previous grammar. The [compatibility tests](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/boolean_literals.rs) also check pipelines, field names, type variables, effect errors and duplicate conditions.
 
 ## One complete console program
 
@@ -106,9 +106,9 @@ just build
 
 The last command prints `Hello, Aiv!`. The [single profile](../../tools/cli/src/single.rs) reads at most 65,536 bytes of UTF-8 from stdin. It supplies one module, exports only main and permits only console printing. No files in the current project choose permissions. The author still has to write `!Print`. Omitting it fails with E201. Explicitly granting other effects fails with E301. This profile runs a local program without a time limit or OS sandbox.
 
-[The original example](../../examples/hello/src/main.aivl) was 47 source tokens with o200k_base. A [prefix-call sketch](../../bench/equations/sketch.txt) was 33 and has no compiler implementation. The executable above takes 25, including the final newline. This saves 22 tokens or 46.8%. An explicit `name:String` costs one additional token. Rewriting the two calls as `console.println greeting "Aiv"` saves only one token in this example. Parentheses distinguish nested calls from multiple arguments. We removed repeat declarations first.
+[The original example](../../examples/hello/src/main.aivl) was 47 source tokens with o200k_base. A [prefix-call sketch](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/equations/sketch.txt) was 33 and has no compiler implementation. The executable above takes 25, including the final newline. This saves 22 tokens or 46.8%. An explicit `name:String` costs one additional token. Rewriting the two calls as `console.println greeting "Aiv"` saves only one token in this example. Parentheses distinguish nested calls from multiple arguments. We removed repeat declarations first.
 
-A project still pays for its policy. The minimal hello manifest costs another 33 tokens. The [example with optional intent](../../examples/equations/aiv.toml) deliberately includes more. In three project-mode tasks, source fell from 207 to 165 tokens versus compact edition 2 Aiv. With manifests the total fell from 288 to 246. See the [complete accounting](lab/equation-cost.md) and [raw evidence](../../bench/equations/results.json). Both editions passed 1,583 observations each. These are counts of text, without a model session.
+A project still pays for its policy. The minimal hello manifest costs another 33 tokens. The [example with optional intent](../../examples/equations/aiv.toml) deliberately includes more. In three project-mode tasks, source fell from 207 to 165 tokens versus compact edition 2 Aiv. With manifests the total fell from 288 to 246. See the [complete accounting](lab/equation-cost.md) and [raw evidence](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/equations/results.json). Both editions passed 1,583 observations each. These are counts of text, without a model session.
 
 ## Compact strings and data
 
@@ -117,7 +117,7 @@ main!Print = console.println(greeting("Aiv"))
 greeting name = f"Hello, $name!"
 ```
 
-This [version](../../bench/topics/hello-compact.aivl) runs in `single` and uses 23 tokens in both measured encodings. Each placeholder must name a String variable. Write `$$` for one literal dollar. Embedded calls, placeholders containing arbitrary code and implicit numeric formatting are unavailable. A missing name fails resolution. Invalid interpolation produces P004.
+This [version](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/topics/hello-compact.aivl) runs in `single` and uses 23 tokens in both measured encodings. Each placeholder must name a String variable. Write `$$` for one literal dollar. Embedded calls, placeholders containing arbitrary code and implicit numeric formatting are unavailable. A missing name fails resolution. Invalid interpolation produces P004.
 
 A JSON worker requires an approved `aiv/json` import. The following worker copies the id and reads a strict integer with fallback.
 
@@ -125,7 +125,7 @@ A JSON worker requires an approved `aiv/json` import. The following worker copie
 main r = #{id:r@id,n:r@n(0)}
 ```
 
-With input `{"id":"a","n":"7"}` the reply is `{"id":"a","n":0}`. An actual integer 7 stays 7. The [explicit worker](../../bench/topics/fields-explicit.aivl) uses 33 o200k_base tokens. This [equivalent](../../bench/topics/fields-compact.aivl) uses 14. Both passed 25 inputs, including null, arrays, Booleans and decimals. A shorter source can still cost more after repairs.
+With input `{"id":"a","n":"7"}` the reply is `{"id":"a","n":0}`. An actual integer 7 stays 7. The [explicit worker](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/topics/fields-explicit.aivl) uses 33 o200k_base tokens. This [equivalent](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/topics/fields-compact.aivl) uses 14. Both passed 25 inputs, including null, arrays, Booleans and decimals. A shorter source can still cost more after repairs.
 
 - `r@name` returns an opaque `json.Value`. An absent key reads as null. `json.has(r,"name")` distinguishes absence. Chain up to 16 adjacent names on a local variable, as in `r@user@id`. For dynamic keys use `json.get(r,k)`.
 - Only a final literal default can unwrap a path. `r@n(-1)` lowers to the strict `json.integer` reader. `r@name("")` and `r@active(False)` read a String or Bool. A wrong type selects the default. The separate `json.int` still accepts decimal strings. A fallback can hide a validation error. Choose a sentinel outside the accepted range, or test presence and kind.
@@ -155,7 +155,7 @@ value signal = case signal { Idle -> 0 Sample(n) -> n }
 main = value(Sample(4))
 ```
 
-[Private variants](../../tools/cli/src/variants.rs) define a closed set of alternatives. The checker requires complete handling and rejects malformed fields. Keep variant types internal. A public operation cannot expose a private result type.
+[Private variants](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/src/variants.rs) define a closed set of alternatives. The checker requires complete handling and rejects malformed fields. Keep variant types internal. A public operation cannot expose a private result type.
 
 ## What the agent has to write
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Vendor checked Aiv sources into an existing Edition 4 project.
+# Vendor checked Aiv sources into an existing project.
 set -euo pipefail
 export LC_ALL=C
 unset CDPATH
@@ -71,7 +71,7 @@ sections() {
                 next
             }
             if (root && !package_file) {
-                if (/^edition[ \t]*=[ \t]*4[ \t]*(#.*)?$/) edition++
+                if (/^["\047]?edition/) fail("Aiv has one syntax. Remove the edition line.")
                 if (/^entry[ \t]*=/) entry++
                 if (/^["\047]?modules/) fail("Use [modules.NAME] tables.")
             }
@@ -84,7 +84,7 @@ sections() {
         }
         END {
             if (failed) exit 1
-            if (edition != 1 || entry != 1) fail("Expected edition 4 and an explicit entry.")
+            if (entry != 1) fail("Expected an explicit entry.")
             for (i=1; i<=count; ++i) {
                 name = order[i]
                 if (!(name in expected)) fail("Missing package table for " name ".")

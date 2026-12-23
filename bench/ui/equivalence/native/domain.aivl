@@ -1,1 +1,1 @@
-pub type Model { Model(index: Int) }
+Model(index Int)

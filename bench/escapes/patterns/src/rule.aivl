@@ -1,1 +1,1 @@
-fits order:domain.Order = text.matches(order.code, order.pattern)
+fits order Order = text.matches(order.code, order.pattern)

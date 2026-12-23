@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 
-const MANIFEST: &str = "edition=3\nentry='main'\n[modules.main]\nexports=['main']\n";
+const MANIFEST: &str = "entry='main'\n[modules.main]\nexports=['main']\n";
 const CONTRACT: &str = "infra/entities.aivl";
 const DOCUMENT: &str = "entity Document
   id Id
@@ -144,11 +144,6 @@ fn pii_changes_the_contract_without_widening_the_sql_projection() {
     let read = |file: &str| -> Value {
         serde_json::from_slice(&fs::read(bundle.join(file)).unwrap()).unwrap()
     };
-    fs::write(
-        root.join("aiv.toml"),
-        MANIFEST.replace("edition=3", "edition=4"),
-    )
-    .unwrap();
     let contract = "entity Contact
   id Id
   email String(160) PII

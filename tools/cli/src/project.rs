@@ -1,12 +1,19 @@
+use crate::equations::{
+    annotations::{self, Needless},
+    names::{Bare, Index},
+};
 use crate::{
     Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, gleam, once, resources, runtime,
-    syntax,
+};
+use crate::{
+    holes::Hole,
+    repair::{Edit, Evidence, Reading},
 };
 use aiv_core::{
     ast::{TypedModule, UntypedModule},
     build::Target,
 };
-use aiv_transition::{Manifest, Schema, manifest, valid_name};
+use aiv_transition::{Manifest, Schema, manifest, show::Message, valid_name};
 use serde_json::json;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -47,7 +54,14 @@ pub struct Checked {
     /// What the recorded provider replies showed.
     pub replies: crate::samples::Replies,
     pub external: Vec<serde_json::Value>,
+    /// An Aiv program. The other kind is stock Gleam under an Aiv policy.
     pub canonical: bool,
+    /// The annotations that the equations do without.
+    pub(crate) needless: Vec<Needless>,
+    /// Where an equation still lacks an expression.
+    pub holes: Vec<Hole>,
+    /// The names that a source writes without their module.
+    pub bare: Bare,
     pub entry: String,
     pub mode: Entry,
     pub vote_shape: Option<String>,
@@ -89,7 +103,6 @@ impl Checked {
 
 pub enum Profile<'a> {
     Aiv(
-        u8,
         crate::inputs::Contracts,
         bool,
         Option<&'a aiv_transition::Web>,
@@ -235,7 +248,7 @@ pub fn check_without_samples(
     root: &Path,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
-    let mut app = check_target(&config(root)?, sources, Target::Erlang)?;
+    let mut app = check_target(&config(root)?, sources, Target::Erlang)?.finished(sources)?;
     app.bundle = crate::infra::compile(&crate::infra::inputs(root)?, &app)?;
     Ok(app)
 }
@@ -253,9 +266,8 @@ pub fn config(root: &Path) -> Result<String, Diagnostic> {
 }
 
 /// A transition has a complete contract even before its first implementation.
-pub fn contract(config: &str, operation: &str) -> Result<(u8, Option<Schema>), Diagnostic> {
-    let mut m = manifest(config)?;
-    Ok((m.edition.unwrap_or(1), m.transitions.remove(operation)))
+pub fn contract(config: &str, operation: &str) -> Result<Option<Schema>, Diagnostic> {
+    Ok(manifest(config)?.transitions.remove(operation))
 }
 
 /// The declared destinations of a manifest that parses, whatever src/ holds.
@@ -271,6 +283,16 @@ pub fn check_config(
     sources: &mut BTreeMap<String, String>,
     beside: &Beside,
 ) -> Result<Checked, Diagnostic> {
+    check_open(config, sources, beside)?.finished(sources)
+}
+
+/// A project that can still have holes. Only a command that helps to fill them may use
+/// it. Nothing else can build, run or deliver an unfinished program.
+pub fn check_open(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+    beside: &Beside,
+) -> Result<Checked, Diagnostic> {
     whole(check_target(config, sources, Target::Erlang)?, beside)
 }
 
@@ -282,8 +304,7 @@ pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagno
 
 // Check the declared boundary before resolving any external dependency.
 fn validate_client(spec: &Manifest) -> Result<(), Diagnostic> {
-    if spec.edition != Some(4)
-        || spec.access.is_some()
+    if spec.access.is_some()
         || spec.web.is_some()
         || spec.postgres.is_some()
         || spec.encryption.is_some()
@@ -292,7 +313,7 @@ fn validate_client(spec: &Manifest) -> Result<(), Diagnostic> {
     {
         return Err(Diagnostic::project(
             "J001",
-            "JavaScript requires a standalone edition 4 client. Keep services, transitions and external adapters in a separate project.",
+            "JavaScript requires a standalone client. Keep services, transitions and external adapters in a separate project.",
         ));
     }
     for (name, policy) in &spec.modules {
@@ -320,7 +341,7 @@ pub(crate) fn check_client(
             "Keep infrastructure plans out of the JavaScript client.",
         ));
     }
-    let app = check_target(&config(root)?, sources, Target::JavaScript)?;
+    let app = check_target(&config(root)?, sources, Target::JavaScript)?.finished(sources)?;
     let app = whole(app, &beside)?;
     if app.mode != Entry::Console
         || !app.builtins.is_empty()
@@ -328,13 +349,668 @@ pub(crate) fn check_client(
     {
         return Err(Diagnostic::project(
             "J001",
-            "Export main() and keep every client function pure.",
+            "Write main without parameters and keep every client function pure.",
         ));
     }
     Ok(app)
 }
 
 fn check_target(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+    target: Target,
+) -> Result<Checked, Diagnostic> {
+    let written = sources.clone();
+    check_rules(config, sources, target).map_err(|error| settle(config, written, target, error))
+}
+
+/// Refuse the annotations that the project does without under every rule. This is the last
+/// rule, so an unfinished or refused program never hears of them.
+fn check_rules(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+    target: Target,
+) -> Result<Checked, Diagnostic> {
+    let written = sources.clone();
+    let mut app = check_once(config, sources, target)?;
+    let needless = std::mem::take(&mut app.needless);
+    if !app.holes.is_empty() {
+        return Ok(app);
+    }
+    let checks = |cuts: &[Needless]| {
+        let mut next = written.clone();
+        // The last one first, so that the others keep their place.
+        for Needless { cut, .. } in cuts.iter().rev() {
+            if let Some(source) = next.get_mut(&cut.module) {
+                cut.apply(source);
+            }
+        }
+        check_once(config, &mut next, target).is_ok()
+    };
+    let needless = annotations::removable(needless, checks);
+    let source = needless.first().and_then(|n| written.get(&n.cut.module));
+    match source.and_then(|source| annotations::refuse(source, &needless)) {
+        Some(error) => Err(error),
+        None => Ok(app),
+    }
+}
+
+/// A program whose text the Kit wrote or changed. Its author cannot remove the annotations,
+/// and P010 is the last rule, so a program that gets there has passed every other one.
+pub(crate) fn check_given(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+    beside: &Beside,
+) -> Result<Checked, Diagnostic> {
+    let written = sources.clone();
+    match check_config(config, sources, beside) {
+        Err(error) if error.code == "P010" => {
+            *sources = written;
+            whole(check_once(config, sources, Target::Erlang)?, beside)
+        }
+        checked => checked,
+    }
+}
+
+/// Generated headers name every type. Remove the ones that the body already gives.
+pub(crate) fn drop_needless(config: &str, sources: &mut BTreeMap<String, String>) {
+    let refused = check_config(config, &mut sources.clone(), &Default::default()).err();
+    let refused = refused.filter(|error| error.code == "P010");
+    for edit in refused.iter().filter_map(mechanical).flatten() {
+        if let Some(source) = sources.get_mut(&edit.module) {
+            edit.apply(source);
+        }
+    }
+}
+
+/// The one rewrite of a refusal that leaves nothing to decide.
+pub(crate) fn mechanical(error: &Diagnostic) -> Option<&[Edit]> {
+    match error.cause.as_ref()?.evidence.as_ref()? {
+        Evidence::Edits { options, .. } if options.len() == 1 => Some(&options[0].1),
+        _ => None,
+    }
+}
+
+/// Whether the message already holds the line to write.
+pub(crate) fn finished(error: &Diagnostic) -> bool {
+    let evidence = error
+        .cause
+        .as_ref()
+        .and_then(|cause| cause.evidence.as_ref());
+    matches!(evidence, Some(Evidence::Edits { contract, .. }) if contract.get("line").is_some())
+}
+
+/// A fault that no rewrite settles, and its place in the finished source.
+struct Fault {
+    module: String,
+    at: usize,
+    code: String,
+    message: Message,
+    /// Its row has several readings, so nothing else writes that row either.
+    open: bool,
+}
+
+fn readings(error: &Diagnostic) -> Option<&[Reading]> {
+    match error.cause.as_ref()?.evidence.as_ref()? {
+        Evidence::Readings(readings) => Some(readings),
+        _ => None,
+    }
+}
+
+/// Finish the message of a row with several readings. A row that the Kit prints is a row
+/// that it accepts, so place each one into the program first.
+fn shown(
+    config: &str,
+    sources: &BTreeMap<String, String>,
+    target: Target,
+    mut error: Diagnostic,
+) -> Diagnostic {
+    let Some(readings) = readings(&error) else {
+        return error;
+    };
+    let place = |edits: &Vec<Edit>| placed(config, sources, target, &error.module, edits);
+    let worst = |placed: &Placed| (placed.here.is_some(), placed.faults.len());
+    let best = |reading: &Reading| {
+        let mut all: Vec<_> = reading.edits.iter().filter_map(place).collect();
+        // The first one is the plainest, so it wins if another is as good.
+        let least = all.iter().map(worst).min()?;
+        let at = all.iter().position(|placed| worst(placed) == least)?;
+        Some(all.swap_remove(at))
+    };
+    let placed: Vec<_> = readings.iter().map(best).collect();
+    let lines = readings
+        .iter()
+        .zip(&placed)
+        .enumerate()
+        .map(|(i, (reading, own))| {
+            let says = |what: &str| Message::from(format!("  {}, {what}", reading.says));
+            let line = own.as_ref().and_then(|own| {
+                let row = Message::row(&own.row)?;
+                // A fault that every reading leaves has another cause.
+                let others = || placed.iter().enumerate().filter(|(k, _)| *k != i);
+                let common = |fault: &(String, Message)| {
+                    let has = |other: &Option<Placed>| {
+                        let other = other.as_ref();
+                        other.is_some_and(|other| other.faults.iter().any(|(_, m)| *m == fault.1))
+                    };
+                    others().next().is_some() && others().all(|(_, other)| has(other))
+                };
+                let apart = || own.faults.iter().find(|fault| !common(fault));
+                let why = match (&own.here, apart()) {
+                    (Some(why), _) => why.clone(),
+                    (None, Some((place, why))) => {
+                        Message::from(format!("{place} then fails: ")).more(why.clone())
+                    }
+                    (None, None) => return Some(says("write ").more(row)),
+                };
+                Some(says("").more(row).more(" is not enough. ").more(why))
+            });
+            let line = line.unwrap_or_else(|| says(&reading.otherwise));
+            match &reading.note {
+                Some(note) => line.and(format!("  {note}")),
+                None => line,
+            }
+        });
+    error.message = lines.fold(error.message.clone(), Message::and);
+    error
+}
+
+/// One reading in its place, after every rewrite that needs no decision.
+struct Placed {
+    row: String,
+    /// Why the Kit refuses this row.
+    here: Option<Message>,
+    /// The place and the reason of every fault in another row.
+    faults: Vec<(String, Message)>,
+}
+
+fn placed(
+    config: &str,
+    sources: &BTreeMap<String, String>,
+    target: Target,
+    module: &str,
+    edits: &Vec<Edit>,
+) -> Option<Placed> {
+    let mut next = sources.clone();
+    let mut closed = crate::equations::Closed::default();
+    let mut at = edits.first()?.start;
+    let mut edits = edits.clone();
+    edits.sort_by_key(|edit| std::cmp::Reverse(edit.start));
+    let row = |text: &str, at: usize| crate::position(text, at).0;
+    let written = |text: &str, at: usize| {
+        let line = text.lines().nth(row(text, at) - 1);
+        line.unwrap_or_default().trim().to_owned()
+    };
+    let mut here = None;
+    let mut faults = Vec::new();
+    for _ in 0..32 {
+        for edit in edits.drain(..) {
+            let source = next.get_mut(&edit.module)?;
+            // One row stays one row. Several are no answer to a question about one.
+            let ends = row(source, edit.start + edit.from.len());
+            let around = (row(source, edit.start)..=ends).contains(&row(source, at));
+            let breaks = |text: &str| text.matches('\n').count();
+            if edit.module == module && around && breaks(&edit.from) != breaks(&edit.to) {
+                return None;
+            }
+            edit.apply(source);
+            if edit.module == module {
+                at = moved(at, &edit);
+            }
+        }
+        let error = match check_rules(config, &mut next.clone(), target) {
+            Ok(_) => break,
+            Err(mut error) => match error.hidden.take() {
+                Some(hidden) => *hidden,
+                None if error.code == "P011" => break,
+                None => error,
+            },
+        };
+        if let Some(more) = mechanical(&error) {
+            edits = more.to_vec();
+            continue;
+        }
+        let Some(source) = next.get_mut(&error.module) else {
+            break;
+        };
+        let place = error.offset as usize;
+        let own = error.module == module;
+        if closed.causes(&error.module, source, &error) {
+            break;
+        }
+        // The core says what is wrong under a title.
+        let mut lines = error.message.lines().filter(|line| !line.is_empty());
+        let first = lines.next().unwrap_or_default();
+        let why = Message::from(match first.ends_with('.') {
+            true => first.to_owned(),
+            false => format!("{first}: {}", lines.next().unwrap_or_default()),
+        });
+        if own && row(source, place) == row(source, at) {
+            here = Some(why);
+            break;
+        }
+        let file = match own {
+            true => "Row".to_owned(),
+            false => format!("src/{}.{EXT}", error.module),
+        };
+        faults.push((format!("{file} {}", row(source, place)), why));
+        // Another equation is at fault. Put a hole in its place and look again.
+        let mut text = source.clone();
+        if !closed.close(&mut text, place) || own && written(&text, at) != written(source, at) {
+            break;
+        }
+        *source = text;
+    }
+    Some(Placed {
+        row: written(&next[module], at),
+        here,
+        faults,
+    })
+}
+
+/// Where a place is after an edit of the same module.
+fn moved(at: usize, edit: &Edit) -> usize {
+    if edit.start >= at {
+        return at;
+    }
+    // Text before the place moves it. Text around it starts where the edit does.
+    match edit.start + edit.from.len() <= at {
+        true => at + edit.to.len() - edit.from.len(),
+        false => edit.start,
+    }
+}
+
+/// Several rules can apply to one line, one rule to many, and an equation that is wrong
+/// says nothing about the next one. Apply every rewrite that needs no decision and put a
+/// hole in place of every other fault, so that one refusal shows all of them.
+fn settle(
+    config: &str,
+    written: BTreeMap<String, String>,
+    target: Target,
+    mut first: Diagnostic,
+) -> Diagnostic {
+    let module = first.module.clone();
+    // The clauses of a transition are no equations. Nothing here can close or respell them.
+    let clauses = |manifest: Manifest| {
+        let mut operations = manifest.transitions.into_keys();
+        operations.any(|op| op.split_once('.').is_some_and(|(name, _)| name == module))
+    };
+    first = shown(config, &written, target, first);
+    let (Some(before), false) = (written.get(&module), manifest(config).is_ok_and(clauses)) else {
+        return first;
+    };
+    let certain = mechanical(&first).is_some();
+    let mut after = written.clone();
+    // The same text with a hole for each equation at fault. Every place stays the same.
+    let mut open = written.clone();
+    let mut closed = crate::equations::Closed::default();
+    let mut faults: Vec<Fault> = Vec::new();
+    let mut at = first.offset as usize;
+    let mut promised = Vec::new();
+    let mut edits = mechanical(&first).map(<[Edit]>::to_vec);
+    if !certain
+        && !open
+            .get_mut(&module)
+            .is_some_and(|source| closed.close(source, at))
+    {
+        return first;
+    }
+    // shortcut: 64 checks. A project that needs more gets the rest in the next refusal.
+    for _ in 0..64 {
+        for edit in edits.take().into_iter().flatten() {
+            for sources in [&mut after, &mut open] {
+                let Some(source) = sources.get_mut(&edit.module) else {
+                    return first;
+                };
+                edit.apply(source);
+            }
+            if edit.module == module {
+                at = moved(at, &edit);
+            }
+            for fault in faults
+                .iter_mut()
+                .filter(|fault| fault.module == edit.module)
+            {
+                fault.at = moved(fault.at, &edit);
+            }
+        }
+        let error = match check_rules(config, &mut open.clone(), target) {
+            Ok(app) => {
+                if closed.is_empty() {
+                    promised = broken_promise(&written, &app);
+                }
+                break;
+            }
+            Err(mut error) => match error.hidden.take() {
+                Some(hidden) => *hidden,
+                None if error.code == "P011" => break,
+                None => error,
+            },
+        };
+        edits = mechanical(&error).map(<[Edit]>::to_vec);
+        if edits.is_some() {
+            continue;
+        }
+        let error = shown(config, &open, target, error);
+        let asks = readings(&error).is_some();
+        let place = error.offset as usize;
+        // What a hole leaves open can break a rule about the whole program.
+        let own = error.code.starts_with("P0")
+            || matches!(
+                error.code.as_str(),
+                "T001" | "T006" | "T008" | "T009" | "E201" | "E203" | "A002"
+            );
+        let Some(source) = open
+            .get_mut(&error.module)
+            .filter(|_| own || closed.is_empty())
+        else {
+            break;
+        };
+        let caused = closed.causes(&error.module, source, &error);
+        let goes_on = own && closed.close(source, place);
+        if !caused {
+            faults.push(Fault {
+                module: error.module,
+                at: place,
+                code: error.code,
+                message: error.message,
+                open: asks,
+            });
+        }
+        if !goes_on || faults.len() == 12 {
+            break;
+        }
+    }
+    faults.sort_by_key(|fault| (fault.module != module, fault.module.clone(), fault.at));
+    let source = &after[&module];
+    let row = crate::position(source, at).0;
+    let row_of = |fault: &Fault| crate::position(&after[&fault.module], fault.at).0;
+    // A row with another fault that no rewrite settles. Do not suggest it.
+    let same = |fault: &&Fault| {
+        fault.code.starts_with("P0") && fault.module == module && row_of(fault) == row
+    };
+    if certain && let Some(i) = faults.iter().position(|fault| same(&fault)) {
+        let fault = faults.remove(i);
+        first.cause = None;
+        // The row needs both repairs. The second one can hold the rows to choose from.
+        first.message = match fault.open {
+            true => first.message.and(fault.message),
+            false => {
+                let next = format!("Then {} in this row", fault.code);
+                first.message.and(next).and("  ").nest(&fault.message)
+            }
+        };
+        return with_faults(first, &written, &after, &faults);
+    }
+    let faulty: Vec<_> = faults
+        .iter()
+        .filter(|fault| fault.code.starts_with("P0"))
+        .map(|fault| (fault.module.clone(), row_of(fault)))
+        .collect();
+    // The rewrite can be in another row, such as the header of the equation.
+    let mut start = 1isize;
+    let mut ranges = changes(before, source).into_iter().map(|(rows, text)| {
+        let first = start + rows.start as isize;
+        start += text.len() as isize - rows.len() as isize;
+        first as usize..first as usize + text.len()
+    });
+    let ranges: Vec<_> = ranges.by_ref().filter(|rows| !rows.is_empty()).collect();
+    let row = match ranges.first().filter(|_| certain) {
+        Some(first) if !ranges.iter().any(|rows| rows.contains(&row)) => first.start,
+        _ => row,
+    };
+    let line = source.lines().nth(row - 1).unwrap_or_default().trim();
+    // Each row as it is, or nothing if one of them cannot be shown so.
+    let mut others = Some(Message::from("Also replace"));
+    let mut more = false;
+    let mut finished = Message::row(line).map(|line| Message::from(" Write ").more(line));
+    let rows_of = |first: Message, text: &[&str]| {
+        let mut rows = text.iter().map(|row| Message::row(row));
+        rows.try_fold(first, |all, row| Some(all.and(row?)))
+    };
+    let own = std::iter::once((&module, before));
+    for (path, old) in own.chain(written.iter().filter(|(path, _)| **path != module)) {
+        // How far a row of the finished file is from its old place.
+        let mut moved = 0isize;
+        for (rows, text) in changes(old, &after[path]) {
+            let start = (rows.start as isize + moved) as usize + 1;
+            moved += text.len() as isize - rows.len() as isize;
+            let holds = |n: usize| (start..start + text.len()).contains(&n);
+            if faulty.iter().any(|(p, n)| p == path && holds(*n)) {
+                continue;
+            }
+            let span = match rows.len() {
+                0 => format!("after {}", rows.start),
+                1 => format!("{}", rows.start + 1),
+                _ => format!("{}-{}", rows.start + 1, rows.end),
+            };
+            // The first line of the message holds this row. Print several as they stand.
+            if certain && *path == module && holds(row) {
+                if text.len() > 1 {
+                    let block = rows_of(" Write".into(), &text);
+                    finished = block.map(|block| block.and(format!("instead of {span}")));
+                } else if rows.len() > 1 {
+                    finished = finished.map(|line| line.more(format!(" instead of rows {span}")));
+                }
+                continue;
+            }
+            let file = match *path == module {
+                true => String::new(),
+                false => format!("src/{path}.{EXT} "),
+            };
+            more = true;
+            others = others.and_then(|others| match text.as_slice() {
+                [] => Some(others.and(format!("  {file}{span}: (remove)"))),
+                [only] => {
+                    let place = Message::from(format!("  {file}{span}: "));
+                    Some(others.and(place.more(Message::row(only)?)))
+                }
+                several => rows_of(others.and(format!("  {file}{span}:")), several),
+            });
+        }
+    }
+    let Some((finished, others)) = finished.zip(others) else {
+        first.message = first.message.and(
+            "The row that replaces this one holds a character that cannot be shown. aivk repair PROJECT writes it.",
+        );
+        let options = vec![(String::new(), rows(&module, before, source))];
+        let contract = json!({"here":"aivk repair writes the rows."});
+        return first.because(Evidence::Edits { contract, options });
+    };
+    if certain {
+        first.message = first.message.more(finished);
+    }
+    if more {
+        first.message = first.message.and(others);
+    }
+    for line in promised {
+        first.message = first.message.and(line);
+    }
+    first = with_faults(first, &written, &after, &faults);
+    if !certain {
+        return first;
+    }
+    let asked: Vec<_> = faults.iter().filter(|fault| fault.open).collect();
+    let mut rows = rows(&module, before, source);
+    if !asked.is_empty() {
+        // An edit of a row that has several readings would take their evidence away.
+        let asks = |edit: &Edit| {
+            let row = crate::position(before, edit.start).0;
+            let own = |fault: &&&Fault| fault.module == module && row_of(fault) == row;
+            asked.iter().any(|fault| own(&fault))
+        };
+        if before.lines().count() != source.lines().count() {
+            return first;
+        }
+        rows.retain(|edit| !asks(edit));
+    }
+    first.because(Evidence::Edits {
+        contract: json!({"line":line}),
+        options: vec![(String::new(), rows)],
+    })
+}
+
+/// Name every other fault with its row in the source that the author has.
+fn with_faults(
+    mut first: Diagnostic,
+    written: &BTreeMap<String, String>,
+    after: &BTreeMap<String, String>,
+    faults: &[Fault],
+) -> Diagnostic {
+    let mut groups: Vec<(&Fault, Vec<String>)> = Vec::new();
+    for fault in faults {
+        let (old, new) = (&written[&fault.module], &after[&fault.module]);
+        let row = crate::position(new, fault.at).0;
+        // Rows above can have come or gone. A row that changed starts where its group did.
+        let mut moved = 0isize;
+        let mut own = row as isize;
+        for (rows, text) in changes(old, new) {
+            let start = rows.start as isize + moved + 1;
+            if start > row as isize {
+                break;
+            }
+            let grown = text.len() as isize - rows.len() as isize;
+            own = match row as isize >= start + text.len() as isize {
+                true => row as isize - moved - grown,
+                false => rows.start as isize + 1,
+            };
+            moved += grown;
+        }
+        let file = match fault.module == first.module {
+            true => String::new(),
+            false => format!("src/{}.{EXT} ", fault.module),
+        };
+        let place = format!("{file}{own}");
+        // Several equations can have the same fault.
+        let same = |group: &&mut (&Fault, Vec<String>)| {
+            (&group.0.code, &group.0.message) == (&fault.code, &fault.message)
+        };
+        match groups.iter_mut().find(same) {
+            Some((_, places)) => places.push(place),
+            None => groups.push((fault, vec![place])),
+        }
+    }
+    let said = first.message.clone();
+    for (fault, places) in groups {
+        let place = format!("Then {} at {}: ", fault.code, places.join(", "));
+        let place = Message::from(place);
+        first.message = first.message.and(match fault.message == said {
+            true => place.more("the same."),
+            false => place.nest(&fault.message),
+        });
+    }
+    first
+}
+
+/// A header can write the type of its result, which Aiv infers. If the two differ,
+/// the author expects something else than what the finished rows do.
+fn broken_promise(written: &BTreeMap<String, String>, app: &Checked) -> Vec<Message> {
+    let mut out = Vec::new();
+    for (module, ast) in &app.modules {
+        let Some(source) = written.get(module) else {
+            continue;
+        };
+        for (name, expected) in crate::equations::types::results(module, source) {
+            let functions = ast.definitions.functions.iter();
+            let mut own = functions.filter(|f| f.name.as_ref().is_some_and(|(_, n)| *n == name));
+            let Some(fun) = own.next() else { continue };
+            let mut printer = aiv_core::type_::printer::Printer::new(&ast.names);
+            let given = printer.print_type(&fun.return_type).to_string();
+            // The author can write a module before the type.
+            let plain = |text: &str| -> String {
+                let text: String = text.split_whitespace().collect();
+                let words = text.split_inclusive(['(', ')', ',', '>']);
+                words
+                    .map(|word| word.rsplit('.').next().unwrap_or(word))
+                    .collect()
+            };
+            let variable = expected.trim().bytes().all(|b| b.is_ascii_lowercase());
+            if !variable && plain(&given) != plain(&expected) {
+                let line = format!("Then {name} gives {given}, and its header says {expected}.");
+                out.push(line.into());
+            }
+        }
+    }
+    out
+}
+
+/// Each group of rows that changes, counted from zero, and what replaces it.
+fn changes<'a>(before: &'a str, after: &'a str) -> Vec<(std::ops::Range<usize>, Vec<&'a str>)> {
+    let old: Vec<_> = before.lines().collect();
+    let new: Vec<_> = after.lines().collect();
+    // The longest common part tells which rows stay.
+    let mut common = vec![vec![0usize; new.len() + 1]; old.len() + 1];
+    for i in (0..old.len()).rev() {
+        for j in (0..new.len()).rev() {
+            common[i][j] = match old[i] == new[j] {
+                true => common[i + 1][j + 1] + 1,
+                false => common[i + 1][j].max(common[i][j + 1]),
+            };
+        }
+    }
+    let (mut i, mut j) = (0, 0);
+    let mut found: Vec<(std::ops::Range<usize>, Vec<&str>)> = Vec::new();
+    while i < old.len() || j < new.len() {
+        let start = (i, j);
+        while i < old.len() || j < new.len() {
+            if i < old.len() && j < new.len() && old[i] == new[j] {
+                break;
+            }
+            if i < old.len() && common[i + 1][j] >= common[i][j] {
+                i += 1;
+            } else {
+                j += 1;
+            }
+        }
+        let (rows, text) = (start.0..i, &new[start.1..j]);
+        match rows.len() == text.len() {
+            // As many rows as before replace each other one by one.
+            true => found.extend(
+                rows.zip(text)
+                    .map(|(row, text)| (row..row + 1, vec![*text])),
+            ),
+            false => found.push((rows, text.to_vec())),
+        }
+        while i < old.len() && j < new.len() && old[i] == new[j] {
+            (i, j) = (i + 1, j + 1);
+        }
+    }
+    found
+}
+
+/// The rows that differ, from the last one. If a rewrite joined rows, the edit covers
+/// everything between the first and the last difference.
+fn rows(module: &str, before: &str, after: &str) -> Vec<Edit> {
+    let old: Vec<_> = before.split_inclusive('\n').collect();
+    let new: Vec<_> = after.split_inclusive('\n').collect();
+    let edit = |start, from: String, to: String| Edit {
+        module: module.into(),
+        start,
+        from,
+        to,
+    };
+    if old.len() != new.len() {
+        let same = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+        let rest = (&old[same..], &new[same..]);
+        let tail = rest.0.iter().rev().zip(rest.1.iter().rev());
+        let tail = tail.take_while(|(a, b)| a == b).count();
+        let start = old[..same].concat().len();
+        let from = old[same..old.len() - tail].concat();
+        return vec![edit(start, from, new[same..new.len() - tail].concat())];
+    }
+    let mut start = 0;
+    let mut edits = Vec::new();
+    for (old, new) in old.into_iter().zip(new) {
+        if old != new {
+            edits.push(edit(start, old.into(), new.into()));
+        }
+        start += old.len();
+    }
+    edits.reverse();
+    edits
+}
+
+fn check_once(
     config: &str,
     sources: &mut BTreeMap<String, String>,
     target: Target,
@@ -349,9 +1025,8 @@ fn check_target(
         dispatch,
         access,
         web,
-        edition,
         entry,
-        modules,
+        mut modules,
         transitions,
         intent,
         inputs,
@@ -389,7 +1064,6 @@ fn check_target(
         Ok(())
     };
     let profile = Profile::Aiv(
-        edition.unwrap_or(1),
         crate::inputs::parse(inputs, &modules)?,
         guarded,
         web.as_ref(),
@@ -413,6 +1087,9 @@ fn check_target(
                 .declared(&["transitions", operation], source_of(module))
         })?;
         *body = schema.compile(module, name, body)?;
+        if let Some(policy) = modules.get_mut(module) {
+            policy.generated = true;
+        }
     }
     let mut app = check_modules(entry, modules, &mut generated, profile)?;
     bind(&mut app, web)?;
@@ -435,11 +1112,41 @@ pub fn check_modules(
 
 pub(crate) fn check_modules_inner(
     entry: String,
+    policies: BTreeMap<String, Policy>,
+    sources: &mut BTreeMap<String, String>,
+    profile: Profile<'_>,
+    compiler_runtime: bool,
+    target: Target,
+) -> Result<Checked, Diagnostic> {
+    let mut holes = Vec::new();
+    match infer_modules(
+        entry,
+        policies,
+        sources,
+        profile,
+        compiler_runtime,
+        target,
+        &mut holes,
+    ) {
+        // The role of a program depends on types that a hole leaves open.
+        Err(error) if !holes.is_empty() && mechanical(&error).is_none() => {
+            let mut report = crate::holes::report(&holes, sources);
+            report.hidden = Some(Box::new(error));
+            Err(report)
+        }
+        Ok(app) => Ok(Checked { holes, ..app }),
+        error => error,
+    }
+}
+
+fn infer_modules(
+    entry: String,
     mut policies: BTreeMap<String, Policy>,
     sources: &mut BTreeMap<String, String>,
     profile: Profile<'_>,
     compiler_runtime: bool,
     target: Target,
+    holes: &mut Vec<Hole>,
 ) -> Result<Checked, Diagnostic> {
     let mut contracts = Effects::new();
     let is_gleam = matches!(profile, Profile::Gleam(_));
@@ -452,7 +1159,6 @@ pub(crate) fn check_modules_inner(
             "The protected reply entry requires the Aiv host.",
         ));
     }
-    let canonical = matches!(profile, Profile::Aiv(4, ..));
     let needs_machine = declares_machine(&policies);
     if !cfg!(feature = "native") && needs_machine {
         return Err(Diagnostic::project(
@@ -469,40 +1175,27 @@ pub(crate) fn check_modules_inner(
             "Machine programs cannot import BEAM adapters.",
         ));
     }
-    if !canonical && has_adapters {
+    if is_gleam && has_adapters {
         return Err(Diagnostic::project(
             "X105",
-            "External adapters require Aiv edition 4.",
+            "External adapters require an Aiv program.",
         ));
     }
-    let equations = matches!(profile, Profile::Aiv(3 | 4, ..));
-    let guarded = matches!(profile, Profile::Aiv(3 | 4, _, true, ..));
+    let guarded = matches!(profile, Profile::Aiv(_, true, ..));
     let mut web = None;
     let mut inputs = crate::inputs::Contracts::new();
     let none = crate::outbound::Destinations::new();
     let mut destinations = &none;
     let mut dispatch = None;
-    let parse_application = match profile {
-        Profile::Gleam(sidecar) => {
-            contracts = sidecar;
-            gleam::parse
-        }
-        Profile::Aiv(1, ..) => backend::parse,
-        Profile::Aiv(2..=4, contracts, _, config, approved, queued) => {
+    match profile {
+        Profile::Gleam(sidecar) => contracts = sidecar,
+        Profile::Aiv(contracts, _, config, approved, queued) => {
             inputs = contracts;
             web = config;
             destinations = approved;
             dispatch = queued;
-            backend::parse_aiv
         }
-        Profile::Aiv(n, ..) => {
-            return Err(Diagnostic::project(
-                "A000",
-                format!("Unsupported edition {n}. Use 4 for new projects."),
-            )
-            .declared(&["edition"], json!({"edition":4})));
-        }
-    };
+    }
     if let Some(name) = policies.keys().find(|name| name.starts_with("aiv/")) {
         return Err(Diagnostic::project(
             "A005",
@@ -511,6 +1204,13 @@ pub(crate) fn check_modules_inner(
     }
     let clients = crate::outbound::install(&mut policies, destinations)?;
     let mut stores = resources::expand(&mut policies)?;
+    let mut names = Index::default();
+    if !is_gleam {
+        names = Index::build(sources, &policies, destinations)?;
+        if let (Some(config), Some(source)) = (web, sources.get(&entry)) {
+            names.views(&entry, source, &config.projections, inputs.get(&entry))?;
+        }
+    }
     let mut parsed = BTreeMap::new();
     for (name, src) in sources.iter() {
         let policy = policies.get(name).ok_or_else(|| {
@@ -522,20 +1222,24 @@ pub(crate) fn check_modules_inner(
             )
             .unapproved(&["modules", name])
         })?;
+        let read =
+            |source: &str| crate::equations::parse(name, source, policy, inputs.get(name), &names);
         let ast = if is_gleam {
-            parse_application(name, src)?
-        } else if equations
-            && let Some((ast, rows)) =
-                crate::equations::parse(name, src, policy, inputs.get(name), canonical)?
+            gleam::parse(name, src)?
+        } else if policy.generated {
+            let pure = policy
+                .exports
+                .iter()
+                .map(|op| (format!("{name}.{op}"), BTreeSet::new()));
+            contracts.extend(pure);
+            backend::parse_aiv(name, src)?
+        } else if let Some((ast, rows)) = read(src)
+            .map_err(|error| crate::equations::laid_out(error, src, |next| read(next).err()))?
         {
             contracts.extend(rows);
             ast
-        } else if canonical {
-            crate::equations::canonical::data_module(name, src)?
         } else {
-            let (lowered, rows) = syntax::lower(name, src)?;
-            contracts.extend(rows);
-            parse_application(name, &lowered)?
+            crate::equations::canonical::declared_types(name, src, &names, policy)?
         };
         for (dep, span) in ast.dependencies(target) {
             if !policy.imports.contains(dep.as_str()) {
@@ -586,8 +1290,16 @@ pub(crate) fn check_modules_inner(
         {
             continue;
         }
+        let words = runtime::WORDS.iter().find(|(word, _)| word == name);
+        let src = match words {
+            Some((_, words)) if !is_gleam => words,
+            _ => src,
+        };
         sources.insert(name.to_string(), src.to_string());
-        parsed.insert(name.to_string(), backend::parse(name, src)?);
+        parsed.insert(
+            name.to_string(),
+            crate::equations::canonical::library(name, src)?,
+        );
     }
     for resource in &stores {
         let name = format!("{}{resource}", resources::PREFIX);
@@ -629,7 +1341,25 @@ pub(crate) fn check_modules_inner(
             if !parsed.contains_key(dep) {
                 return Err(Diagnostic::project(
                     "A005",
-                    format!("Import grant {name} → {dep} has no target module."),
+                    match dep.strip_prefix("aiv/") {
+                        // Nobody outside the Kit can add one of its modules.
+                        Some(_) if !is_gleam => {
+                            let library = runtime::BUILTINS.iter().map(|(name, _)| *name);
+                            let library: Vec<_> =
+                                library.filter(|n| !n.contains("internal")).collect();
+                            let text = match dep.as_str() {
+                                "aiv/int" | "aiv/string" => {
+                                    " A template writes an Int, as in f\"$n:d\"."
+                                }
+                                _ => "",
+                            };
+                            format!(
+                                "The Kit has no module {dep}.{text} It has {}.",
+                                library.join(", ")
+                            )
+                        }
+                        _ => format!("Import grant {name} → {dep} has no target module."),
+                    },
                 )
                 .declared(
                     &["modules", name, "imports", dep],
@@ -661,12 +1391,20 @@ pub(crate) fn check_modules_inner(
         crate::web::project(&entry, &mut parsed, &config.projections)?;
     }
     let order = order(&parsed, target)?;
-    let mixed = if canonical
+    let bare = names.bare(&parsed, &policies);
+    let vote = !is_gleam
         && !private
         && contracts
             .get(&format!("{entry}.main"))
-            .is_some_and(BTreeSet::is_empty)
-    {
+            .is_some_and(BTreeSet::is_empty);
+    // The host gives the key and the stored value their types.
+    let given = match (parsed.get(&entry), sources.get(&entry)) {
+        (Some(ast), Some(source)) if vote => {
+            annotations::needless(&entry, source, ast, &crate::inputs::given(ast, source))
+        }
+        _ => vec![],
+    };
+    let mixed = if vote {
         parsed.get_mut(&entry).and_then(crate::inputs::bind_vote)
     } else {
         None
@@ -686,21 +1424,46 @@ pub(crate) fn check_modules_inner(
         error
     };
     // The loader reserves aiv/ for the compiler, including generated stores.
-    let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) =
-        backend::infer(&order, parsed, sources, target)
-            .map_err(explain_vote)?
-            .into_iter()
-            .partition(|(name, _)| name.starts_with("aiv/"));
+    let (inferred, mut needless) = backend::infer(
+        &order,
+        parsed,
+        sources,
+        target,
+        (!is_gleam).then_some(&bare),
+    )
+    .map_err(
+        |error| match (policies.get(&error.module), sources.get(&error.module)) {
+            (Some(policy), Some(source)) if !is_gleam => {
+                crate::equations::explain::explain(error, source, &names, policy)
+            }
+            _ => error,
+        },
+    )
+    .map_err(explain_vote)?;
+    let known: BTreeSet<_> = needless.iter().map(|n| n.cut.start).collect();
+    let known = |n: &Needless| n.cut.module == entry && known.contains(&n.cut.start);
+    needless.extend(given.into_iter().filter(|n| !known(n)));
+    // The author did not write the annotations of a generated body.
+    needless.retain(|n| !policies.get(&n.cut.module).is_some_and(|p| p.generated));
+    let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred
+        .into_iter()
+        .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
-    if canonical {
-        for (name, ast) in &modules {
+    if !is_gleam {
+        for (name, ast) in modules
+            .iter()
+            .filter(|(name, _)| !policies[*name].generated)
+        {
             crate::equations::canonical::typed(name, &sources[name], ast)?;
         }
     }
-    let (effects, reachable) =
-        effects::analyze(&modules, &policies, &contracts, &stores, canonical)?;
+    let (effects, reachable) = effects::analyze(&modules, &policies, &contracts, &stores)?;
+    if !is_gleam {
+        effects::uses(&modules, sources, &effects)?;
+        *holes = crate::holes::find(&modules);
+    }
     if !clients.is_empty() {
-        crate::outcome::check(&modules)?;
+        crate::outcome::check(&modules, &bare)?;
     }
     let main = modules[&entry]
         .definitions
@@ -758,7 +1521,7 @@ pub(crate) fn check_modules_inner(
                 "A009",
                 &entry,
                 0,
-                "Export main(), pure main(json.Value) -> json.Value, pure main(json.Value, json.Value) -> tx.Decision or pure main(String, T, Result(T, Nil)) -> tx.Decision.",
+                "main fits no host. Its header is main, main request Value, main request Value previous Value or main key next Item prior, where Item is a type of the project. The last two return a Decision.",
             );
             return Err(if policies[&entry].exports.contains("main") {
                 error
@@ -769,22 +1532,25 @@ pub(crate) fn check_modules_inner(
     };
     // Reject even unused declarations before prepare can select any service components.
     if !compiler_runtime
-        && (!canonical || mode != Entry::Console || guarded || web.is_some())
+        && (is_gleam || mode != Entry::Console || guarded || web.is_some())
         && needs_machine
     {
         return Err(Diagnostic::project(
             "N001",
-            "Machine imports and grants require a standalone Edition 4 console.",
+            "Machine imports and grants require a standalone console program.",
         ));
     }
     if builtins.contains_key(crate::protocol::MODULE) {
         crate::protocol::verify(&entry, &modules, &effects)?;
     }
     Ok(Checked {
+        needless,
+        holes: vec![],
         bundle: Default::default(),
         replies: Default::default(),
         external: Vec::new(),
-        canonical,
+        canonical: !is_gleam,
+        bare,
         entry,
         mode,
         vote_shape,

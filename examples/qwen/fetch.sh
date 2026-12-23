@@ -1,5 +1,6 @@
 #!/bin/bash
-# Fetch the official, unmodified public checkpoint on the build host.
+# Fetch the official, unmodified public checkpoint on the build host, about 1 GB.
+# Only with AIV_FETCH=1. Without it, check the files that are already there.
 set -euo pipefail
 dest=${1:?Provide a model cache directory}
 revision=7ae557604adf67be50417f59c2c2f167def9a775
@@ -17,6 +18,7 @@ obtain() {
         return
     fi
     if [[ ${AIV_OFFLINE:-0} == 1 ]]; then echo "Missing cached $file" >&2; exit 1; fi
+    if [[ ${AIV_FETCH:-0} != 1 ]]; then echo "Missing $dest/$file. Set AIV_FETCH=1 to fetch $base/$file" >&2; exit 1; fi
     curl -fsSL --retry 3 --connect-timeout 15 --proto '=https' --proto-redir '=https' \
         "$base/$file" -o "$stage/$file"
     verify "$stage/$file" "$digest"

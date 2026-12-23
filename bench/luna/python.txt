@@ -1,1 +1,0 @@
-Python 3.13. Define def decide(req: dict) -> dict. Standard library only. A supplied runner handles JSON transport with json.loads and json.dumps. No driver, local file access, networking, subprocesses or global mutable state.

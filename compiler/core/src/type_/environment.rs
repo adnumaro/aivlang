@@ -49,6 +49,7 @@ pub struct UnqualifiedImport {
 #[derive(Debug)]
 pub struct Environment<'a> {
     pub current_package: EcoString,
+    pub(crate) implicit_nullaries: bool,
     pub origin: Origin,
 
     /// The gleam version range required by the current package as stated in its
@@ -147,6 +148,7 @@ impl<'a> Environment<'a> {
 
         Self {
             current_package,
+            implicit_nullaries: false,
             gleam_version,
             previous_id: ids.next(),
             ids,

@@ -26,7 +26,7 @@ just kit-for examples/tasks /tmp/aiv-tasks-kit
 | [Infrastructure](../../examples/entities/aiv.toml) using the Rust database client | Server | None |
 | [Server-rendered UI](ssr.md) with an embedded PostgreSQL client | Server | None |
 | [Transaction service](../../examples/tasks/aiv.toml), [protected email](../../examples/privacy/aiv.toml) or [documents](documents.md) | Server | None |
-| Pure Edition 4 client with an explicit `javascript` target | JavaScript | None |
+| Pure client with an explicit `javascript` target | JavaScript | None |
 | Typed references to external functions | As above | Only the referenced adapters, including references in helper bodies |
 
 `aivk prepare PROJECT --plan` reports `kit` and `required`. A console Kit can plan a service. Preparing it requires a server Kit and otherwise stops with X107 before installing anything. Strict advisory policy can still request Hex metadata during checking. Only explicit console adapter imports need extra [build tools](external.md#prepare-a-project) for a cold installation. Application code supplies no download URL or installer.
@@ -38,7 +38,7 @@ For the [freestanding ARM64 experiment](arm64.md), the console Kit reports `N001
 
 ## Build a browser client
 
-The same pure program can run on OTP or become a browser client. Choose JavaScript explicitly. Preparing a client checks its Edition 4 manifest, imports, types and effects. Services, infrastructure plans, external adapters and grants are rejected before installation. Emission checks JavaScript integer precision when you build.
+The same pure program can run on OTP or become a browser client. Choose JavaScript explicitly. Preparing a client checks its manifest, imports, types and effects. Services, infrastructure plans, external adapters and grants are rejected before installation. Emission checks JavaScript integer precision when you build.
 
 ```sh
 just console-kit
@@ -66,22 +66,27 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 |---|---|
 | [compiler/frontend](../../compiler/frontend/Cargo.toml) | Lower Aiv expressions with original source offsets |
 | [compiler/core](../../compiler/core/Cargo.toml) | Parser, types, inference and compiler internals with [upstream attribution](../../compiler/README.md) |
+| [compiler/erlang-term-format](../../compiler/erlang-term-format/Cargo.toml) | Encoder for Erlang external terms |
+| [compiler/hexpm](../../compiler/hexpm/Cargo.toml) | Hex package client library, used by the core for package metadata and versions |
+| [compiler/pretty-arena](../../compiler/pretty-arena/Cargo.toml) | Document layout for generated code and printed types |
+| [compiler/src-span](../../compiler/src-span/Cargo.toml) | Source spans and line numbers |
 | [compiler/transition](../../compiler/transition/Cargo.toml) | Checked transition plans, shared diagnostics and standalone transition tooling |
 | [backends/beam](../../backends/beam/Cargo.toml) | Erlang generation support |
 | [backends/javascript](../../backends/javascript/Cargo.toml) | Optional Rust library for client module emission and prelude linking |
 | [backends/native](../../backends/native/Cargo.toml) | Optional ARM64 encoder, instruction layout and static ELF writer |
 | [runtime/beam](../../runtime/beam/Cargo.toml) | OTP invocation, workers and execution templates |
 | [runtime/native](../../runtime/native/mem.aivl) | Freestanding runtime written in Aiv and embedded by the native Kit |
+| [runtime/surface](../../runtime/surface/pack.mjs) | Browser host and page packer for the [Savia](savia.md) client |
 | [packages/core](../../packages/core/Cargo.toml), [collections](../../packages/collections/Cargo.toml) and [json](../../packages/json/Cargo.toml) | Built-in language modules and codecs |
 | [packages/ui](../../packages/ui/src/ui.aivl) | Built-in `aiv/ui` node types shared with the HTTPS presenter |
 | [packages/adapters](../../packages/adapters/Cargo.toml) | External signatures, pins, linking and installer |
 | [packages/http](../../packages/http/Cargo.toml) and [server](../../packages/server/Cargo.toml) | Optional listener, request, transaction and maintenance templates |
 | [packages/outbound](../../packages/outbound/Cargo.toml) | [Restricted HTTPS client](outbound.md) template |
 | [packages/postgres](../../packages/postgres/Cargo.toml) | Rust client, catalog checks, embedded OTP client and database exercises |
-| [packages/ui](../../packages/ui/INSTALL.md) | Standalone Edition 4 source library with optional browser and native adapters |
+| [packages/ui](../../packages/ui/INSTALL.md) | Standalone source library with optional browser and native adapters |
 | [tools/cli](../../tools/cli/Cargo.toml) | Project checks, effect analysis, planning, generation, commands and integration tests |
 
-The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected `server`, `native` and `javascript` features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server, native and JavaScript sources independently across eight feature combinations. Each change affects only Kits that enable the corresponding feature. The UI library and browser packers stay outside the compiler fingerprint. Refresh scoped approvals when changing profiles. The independent native target and browser experiments remain outside this release.
+The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected `server`, `native` and `javascript` features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server, native and JavaScript sources independently across eight feature combinations. Each change affects only Kits that enable the corresponding feature. The UI library and browser packers stay outside the compiler fingerprint. Refresh scoped approvals when changing profiles.
 
 ## Check the boundary
 
@@ -99,8 +104,28 @@ The [cross-profile check](../../tests/workspace.sh) inspects the console, server
 
 `just javascript-check` [checks client selection](../../tests/javascript-kit.sh) with and without an explicit target. `just arm64-check` [selects the native Kit](../../tests/native-kit.sh), checks its notices and builds the example with an empty tool path. See [measurements and limitations](evidence.md#selecting-optional-components).
 
-In a local release test with both optional backends enabled, a concurrent `kit-for` build replaced `target/release/aivk` with the console binary during the test run. Seven ARM64 tests then reported an unknown `--target`. Repeating the same command without a concurrent build passed all 23 tests. Use separate Cargo target directories for concurrent profile checks or run them in sequence.
+Use separate Cargo target directories for concurrent profile checks or run them in sequence: a concurrent `kit-for` build replaces `target/release/aivk` during a test run, and tests of another Kit then meet the wrong binary.
 
 ```sh
 cargo test --release --locked --offline -p aivlang --no-default-features --features javascript,native --test javascript --test kit_sources --test prepare --test arm64
 ```
+
+## Checks that fetch files
+
+`just offline`, `just acceptance` and `just docs-check` fetch nothing. These checks and tools can.
+
+| Command | Files | From | When |
+| --- | --- | --- | --- |
+| `just arm64-strings`, in its [fold check](../../bench/arm64/unicode/fold/check.sh) | `CaseFolding.txt` of Unicode 16 and 17 | `www.unicode.org` | Only with `AIV_FETCH=1` |
+| [`just qwen-nfc-check`](../../bench/qwen/nfc/check.sh) | `UnicodeData.txt`, `DerivedNormalizationProps.txt` and `NormalizationTest.txt` of Unicode 17, `NormalizationTest.txt` of Unicode 9 | `www.unicode.org` | Only with `AIV_FETCH=1` |
+| [`just qwen-check`](../../examples/qwen/fetch.sh) | `LICENSE`, `tokenizer.json` and `model.safetensors`, about 1 GB | `huggingface.co` | Only with `AIV_FETCH=1` |
+| [`just qwen-parity`](../../bench/qwen/parity/check.sh) | The same, `config.json`, `tokenizer_config.json` and the crates of its own workspace | `huggingface.co`, `crates.io` | Only with `AIV_FETCH=1` |
+| [`just beam-libs`](../../packages/adapters/install.sh), also from `just external-check` | `decimal-3.2.1.tar` and `gleam_stdlib-0.65.0.tar` | `repo.hex.pm` | Every run |
+| `just external-check` | The release records of both packages | `hex.pm` | Every run |
+| `just savia-tools`, `just ui-tools` and `just ui-chromium` | The npm packages of each lock file | The npm registry | What the npm cache lacks |
+| [`tools/web-standards/check.sh`](../../tools/web-standards/check.sh), run by a maintainer | Two specifications and three browser support files | `html.spec.whatwg.org`, `www.w3.org`, `raw.githubusercontent.com` | Every run |
+| [`packaging/linux/build.sh`](../../packaging/linux/Dockerfile) | Base images, Debian packages, crates and Gleam 1.19.2 | Docker Hub, `snapshot.debian.org`, `crates.io`, `github.com` | What the build cache lacks |
+
+The Unicode, Qwen, Hex and Gleam files must match a pinned SHA-256 before use. With `AIV_OFFLINE=1`, the fold check reports that it was skipped if a file is missing, and the Qwen checks stop.
+
+Docker fetches a missing image for the PostgreSQL recipes, `bench/arm64/check.sh`, `bench/qwen/check.sh` and `bench/qwen/numeric.sh`. The other ARM64 checks use `--pull=never`. Cargo fetches a missing crate in every recipe without `--offline`.

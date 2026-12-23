@@ -19,7 +19,7 @@ fn private_json_helper_has_a_signature_without_becoming_an_edit_target() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
     )
     .unwrap();
     fs::write(
@@ -29,7 +29,7 @@ fn private_json_helper_has_a_signature_without_becoming_an_edit_target() {
     .unwrap();
     assert_eq!(
         signature(root, "main.pick"),
-        "main.pick(record:json.Value,key:String)->json.Value\n"
+        "main.pick(record Value,key String)->Value\n"
     );
     let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .current_dir(root)
@@ -44,11 +44,11 @@ fn private_json_helper_has_a_signature_without_becoming_an_edit_target() {
 fn nominal_inputs_and_effect_rows_use_the_checked_types() {
     assert_eq!(
         signature(Path::new("../../examples/approval"), "main.allowed"),
-        "main.allowed(chapter:domain.Chapter,policy:domain.Policy)->Bool\n"
+        "main.allowed(chapter Chapter,policy Policy)->Bool\n"
     );
     assert_eq!(
-        signature(Path::new("../../examples/sigils"), "main.main"),
-        "main.main()->Nil!Print,Trace\n"
+        signature(Path::new("../../examples/errors"), "main.main"),
+        "main.main()->String!Print\n"
     );
 }
 

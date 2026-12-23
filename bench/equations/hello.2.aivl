@@ -1,3 +1,0 @@
-import aiv/console
-pub command main() ! {Print} { console.println(greeting("Aiv")) }
-pure greeting(name) { "Hello, " <> name <> "!" }

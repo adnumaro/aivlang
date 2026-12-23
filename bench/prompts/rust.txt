@@ -1,1 +1,0 @@
-Rust 2024. Files fee.rs and ledger.rs. Define pub fn fee(km: i64, items: i64, priority: i64) -> i64 and pub fn step(state: [i64; 8], id: i64, expected: i64, op: i64, qty: i64) -> [i64; 9]. No imports.

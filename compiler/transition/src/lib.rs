@@ -469,7 +469,7 @@ impl Schema {
             .collect::<Vec<_>>()
             .join(", ");
         let mut out = format!(
-            "pub pure {name}(state: #({}), {inputs}) -> #({}) {{\n  let #({fields}) = state\n  case {} {{\n",
+            "pub fn {name}(state: #({}), {inputs}) -> #({}) {{\n  let #({fields}) = state\n  case {} {{\n",
             tuple(n),
             tuple(n + 1),
             movement.selector

@@ -1,6 +1,6 @@
-check first:state.Model =
-  let left = mailbox.open(state.Left,first)
-  let right = mailbox.open(state.Right,pending("Right",14))
+check first =
+  let left = mailbox.open(Left,first)
+  let right = mailbox.open(Right,pending("Right",14))
   let a = mailbox.capture(left,"From A")
   let b = mailbox.capture(right,"From B")
   let local = lifetime.bind(left.owner,first)
@@ -9,12 +9,12 @@ check first:state.Model =
   crossed != snapshot("From A",14,False) -> "crossing-not-reproduced"
   read(right,a) != snapshot("Right",14,True) || read(left,b) != first -> "route-failed"
   read(right,b) != snapshot("From B",14,False) || read(left,a) != snapshot("From A",7,False) -> "own-delivery-failed"
-  _ -> replace(state.Inbox(..left,queued: a),a)
+  _ -> replace(Inbox(..left,queued: a),a)
 
-replace old:state.Inbox late:state.Mail =
+replace old late =
   let next = pending("Rebuilt",15)
   let reused = mailbox.rebuild(old,next)
-  let fresh = mailbox.open(state.NewLeft,next)
+  let fresh = mailbox.open(NewLeft,next)
   let expected = snapshot("Rebuilt",15,True)
   mailbox.drain(reused) != expected -> "queue-failed"
   read(reused,late) != snapshot("From A",15,False) -> "late-ingress-not-reproduced"
@@ -24,8 +24,8 @@ replace old:state.Inbox late:state.Mail =
 
 pending text focus =
   let initial = client.start(1,7,text)
-  client.move(client.request(initial),focus)
+  initial |> client.request client.move(focus)
 
-snapshot text focus waiting = state.Model(state.Ticket(1,7,1,1),waiting,text,focus)
+snapshot text focus waiting = Model(ticket: Ticket(project: 1,key: 7,visit: 1,serial: 1),pending: waiting,value: text,focus)
 
-read box:state.Inbox mail:state.Mail = mailbox.drain(state.Inbox(..box,queued: mail))
+read box mail = mailbox.drain(Inbox(..box,queued: mail))

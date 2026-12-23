@@ -11,7 +11,7 @@ trap 'rm -r "$dir"' EXIT
 mkdir "$dir/src"
 cp bench/ui/activation/src/domain.aivl "$dir/src/"
 sed "s/^kind = .*/kind = \"${1:-bare}\"/; s/^count = .*/count = ${2:-200}/" bench/ui/frame/memory/app.aivl > "$dir/src/app.aivl"
-printf 'edition = 4\nentry = "app"\n\n[modules.app]\nimports = ["ui", "compose", "design", "layout", "domain"]\nexports = ["main", "start", "view", "draw", "receive"]\n\n[modules.domain]\nexports = []\n' > "$dir/aiv.toml"
+printf 'entry = "app"\n\n[modules.app]\nimports = ["ui", "compose", "design", "layout", "domain"]\nexports = ["main", "start", "view", "draw", "receive"]\n\n[modules.domain]\nexports = []\n' > "$dir/aiv.toml"
 bash packages/ui/install.sh "$dir" >/dev/null
 bash bench/ui/frame/build.sh "$dir" "$dir/full.elf" >/dev/null 2>&1 || { echo "The fixture did not build" >&2; exit 1; }
 

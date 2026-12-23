@@ -1,0 +1,4 @@
+entry = "main"
+
+[modules.main]
+exports = ["main", "visible"]

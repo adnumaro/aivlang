@@ -23,28 +23,28 @@ widths!Print =
   let _ = show("max-scalar","\u{10ffff}")
   show("emoji-zwj","👩\u{200d}💻")
 
-join left:String right:String = left <> right
+join left right = left <> right
 
-repeat unit:String count:Int =
+repeat unit count =
   count == 0 -> ""
   count%2 == 1 -> unit <> repeat(unit,count-1)
   _ -> repeat(unit <> unit,count/2)
 
-span label:String base:String below:String at:String above:String!Print =
+span label base below at above!Print =
   let _ = show(label,base <> below)
   let _ = show(label,base <> at)
   show(label,base <> above)
 
-show label:String value:String!Print =
+show label value!Print =
   let bytes = text.bytes(value)
   let scalars = text.length(value)
-  ~p(label <> " " <> decimal(bytes) <> " " <> decimal(scalars))
+  print(label <> " " <> decimal(bytes) <> " " <> decimal(scalars))
 
-decimal n:Int =
+decimal n =
   n >= 10 -> decimal(n/10) <> digit(n%10)
   _ -> digit(n)
 
-digit n:Int = case n
+digit n = case n
   0 -> "0"
   1 -> "1"
   2 -> "2"

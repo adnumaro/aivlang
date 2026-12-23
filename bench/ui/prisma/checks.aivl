@@ -8,15 +8,15 @@ main =
   !screen(space,1120,764) -> "space-wide-failed"
   !edit(paper,412,915) -> "mobile-edits-failed"
   !edit(paper,1120,764) -> "wide-edits-failed"
-  !activation(space,app.draw(space,412,915),points.samples()) -> "activation-failed"
+  !activation(space,app.draw(space,412,915),points.samples) -> "activation-failed"
   _ -> "prisma-ok"
 
-activation space items probes:List(#(Int,Int,design.Hit,Bool,Int)) = case probes
+activation space items probes = case probes
   [] -> True
   [#(x,y,expected,night,edition), ..rest] -> case layout.hit(items,x,y)
     hit if hit != expected -> False
-    design.Miss -> activation(space,items,rest)
-    design.Press(name,key,value) -> case app.receive(space,name,key,value)
+    Miss -> activation(space,items,rest)
+    Press(name,key,value) -> case app.receive(space,name,key,value)
       next -> next.edition == edition && next.night == night && activation(space,items,rest)
 
 screen m w h =
@@ -25,7 +25,7 @@ screen m w h =
   let items = app.draw(m,w,h)
   layout.valid(tree,rules) && layout.faults(tree,rules,w,h) == [] && arranged(items,m,w,h) && inspect(items,items,m,w,h,0)
 
-arranged items:List(design.Item) m:domain.Model w h =
+arranged items m Model w h =
   let art = panel(items,"mount")
   let controls = panel(items,"controls")
   let order = case w == 412
@@ -34,23 +34,23 @@ arranged items:List(design.Item) m:domain.Model w h =
       True -> controls.x + controls.w <= art.x
       False -> art.x + art.w <= controls.x
   case items
-    [root, ..] -> root.rect == design.Rect(0,0,w,h) && art.w > 0 && controls.w > 0 && order
+    [root, ..] -> root.rect == Rect(x: 0,y: 0,w,h) && art.w > 0 && controls.w > 0 && order
     [] -> False
 
-panel items:List(design.Item) token = case items
-  [] -> design.Rect(0,0,0,0)
-  [design.Item(design.Panel,rect,rule), ..] if rule.token == token -> rect
+panel items token = case items
+  [] -> Rect(x: 0,y: 0,w: 0,h: 0)
+  [Item(kind: Panel,rect,rule), ..] if rule.token == token -> rect
   [_, ..rest] -> panel(rest,token)
 
-inspect items:List(design.Item) all m w h count = case items
+inspect items List(Item) all m w h count = case items
   [] -> count == 19
   [item, ..rest] -> case item.kind
-    design.Control(_,name,key,value,pressed,open) -> open == [item.rect] && fits(item.rect,w,h) && selected(m,name,key,pressed) && center(all,item.rect) == design.Press(name,key,value) && inspect(rest,all,m,w,h,count+1)
+    Control(name,key,value,pressed,open, ..) -> open == [item.rect] && fits(item.rect,w,h) && selected(m,name,key,pressed) && center(all,item.rect) == Press(name,key,value) && inspect(rest,all,m,w,h,count+1)
     _ -> fits(item.rect,w,h) && inspect(rest,all,m,w,h,count)
 
-fits r:design.Rect w h = r.w > 0 && r.h > 0 && r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h
+fits r Rect w h = r.w > 0 && r.h > 0 && r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h
 
-selected m:domain.Model name key pressed = case name
+selected m Model name key pressed = case name
   "theme" -> key >= 1 && key <= 2 && pressed == (m.night == (key == 2))
   "form" -> key >= 1 && key <= 3 && pressed == (m.form == key)
   "palette" -> key >= 1 && key <= 4 && pressed == (m.palette == key)
@@ -58,20 +58,20 @@ selected m:domain.Model name key pressed = case name
   "mix" -> key == 1 && !pressed
   _ -> False
 
-center items rect:design.Rect = layout.hit(items,rect.x+rect.w/2,rect.y+rect.h/2)
+center items rect Rect = layout.hit(items,rect.x+rect.w/2,rect.y+rect.h/2)
 
 tap m w h name key =
   let items = app.draw(m,w,h)
   case target(items,items,name,key)
-    design.Press(action,id,value) -> app.receive(m,action,id,value)
-    design.Miss -> m
+    Press(name: action,key: id,value) -> app.receive(m,action,id,value)
+    Miss -> m
 
-target items:List(design.Item) all name key = case items
-  [] -> design.Miss
-  [design.Item(design.Control(_,action,id,_,_,_),rect,_), ..] if action == name && id == key -> center(all,rect)
+target items all name key = case items
+  [] -> Miss
+  [Item(kind: Control(name: action,key: id,..),rect,..), ..] if action == name && id == key -> center(all,rect)
   [_, ..rest] -> target(rest,all,name,key)
 
-edit m:domain.Model w h =
+edit m w h =
   let shape = tap(m,w,h,"form",3)
   let color = tap(shape,w,h,"palette",4)
   let layers = tap(color,w,h,"depth",12)
@@ -79,11 +79,11 @@ edit m:domain.Model w h =
   let shallow = tap(changed,w,h,"depth",4)
   let mixed = tap(shallow,w,h,"mix",1)
   let restored = tap(mixed,w,h,"theme",1)
-  let edited = shape == domain.Model(..m,form: 3) && color == domain.Model(..shape,palette: 4) && layers == domain.Model(..color,layers: 12)
+  let edited = shape == Model(..m,form: 3) && color == Model(..shape,palette: 4) && layers == Model(..color,layers: 12)
   !edited || !redrawn(m,shape,color,layers,w,h) -> False
-  changed != domain.Model(..layers,night: True) || !screen(changed,w,h) -> False
-  shallow != domain.Model(..changed,layers: 4) || mixed.edition == shallow.edition || !mixed.night -> False
-  _ -> restored == domain.Model(..mixed,night: False) && screen(restored,w,h)
+  changed != Model(..layers,night: True) || !screen(changed,w,h) -> False
+  shallow != Model(..changed,layers: 4) || mixed.edition == shallow.edition || !mixed.night -> False
+  _ -> restored == Model(..mixed,night: False) && screen(restored,w,h)
 
 redrawn m shape color layers w h =
   let before = poster(m,w,h)
@@ -96,8 +96,8 @@ poster m w h =
   let items = app.draw(m,w,h)
   panels(items,panel(items,"mount"))
 
-panels items:List(design.Item) area:design.Rect = case items
+panels items List(Item) area Rect = case items
   [] -> []
   [item, ..rest] -> case item.kind
-    design.Panel if item.rect.x >= area.x && item.rect.y >= area.y && item.rect.x + item.rect.w <= area.x + area.w && item.rect.y + item.rect.h <= area.y + area.h -> [item, ..panels(rest,area)]
+    Panel if item.rect.x >= area.x && item.rect.y >= area.y && item.rect.x + item.rect.w <= area.x + area.w && item.rect.y + item.rect.h <= area.y + area.h -> [item, ..panels(rest,area)]
     _ -> panels(rest,area)

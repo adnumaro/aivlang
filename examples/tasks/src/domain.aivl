@@ -1,6 +1,6 @@
-pub type Status { Open Done }
-pub type Task { Task(title: String, status: Status, effort: Int, notes: String) }
-pub type Summary { Summary(effort: Int, status: Status) }
-pub type Estimate { Estimate(hours_per_day: Int) }
-pub type Plan { Plan(days: Int, completed: Bool) }
-pub type InvalidCapacity { InvalidCapacity(field: String) }
+Status = Open | Done
+Task(title String, status Status, effort Int, notes String)
+Summary(effort Int, status Status)
+Estimate(hours_per_day Int)
+Plan(days Int, completed Bool)
+InvalidCapacity(field String)

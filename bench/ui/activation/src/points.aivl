@@ -1,4 +1,4 @@
 samples =
-  let mix = design.Press("mix",1,"")
-  let paper = design.Press("theme",1,"paper")
-  [#(19,848,mix,True,2),#(206,872,mix,True,2),#(17,847,design.Miss,True,1),#(217,23,paper,False,1),#(259,40,paper,False,1)]
+  let mix = Press(name: "mix",key: 1,value: "")
+  let paper = Press(name: "theme",key: 1,value: "paper")
+  [#(19,848,mix,True,2),#(206,872,mix,True,2),#(17,847,Miss,True,1),#(217,23,paper,False,1),#(259,40,paper,False,1)]

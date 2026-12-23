@@ -6,7 +6,7 @@ use super::*;
 const MOVE: &str = "move units by action invalid 10 short 11\n";
 const TRANSFER: &str = "move units by action invalid 10 short 11\n1: free -> queued\n";
 
-const SERVICE: &str = "edition=3\n[access]\n[web]\nbase='/tasks'\nservice='task'\n";
+const SERVICE: &str = "[access]\n[web]\nbase='/tasks'\nservice='task'\n";
 
 fn manifest_error(config: &str, code: &str) -> Diagnostic {
     let error = manifest(config)
@@ -75,10 +75,14 @@ fn service_wiring_cannot_override_or_merge_explicit_configuration() {
         manifest_error(&config, "H003");
     }
     manifest_error(&SERVICE.replace("[access]", ""), "H001");
-    manifest_error(&SERVICE.replace("edition=3", "edition=2"), "H001");
-    manifest_error("edition=3\n[access]\n[web]\nbase='/tasks'", "A000");
-    manifest_error("edition=3\n[modules.task]", "A000");
-    manifest_error("edition=3\nentry='task'", "A000");
+    let old = manifest_error(&format!("edition=5\n{SERVICE}"), "A000");
+    assert_eq!(
+        &*old.message,
+        "Aiv has one syntax. Remove the edition line from aiv.toml."
+    );
+    manifest_error("[access]\n[web]\nbase='/tasks'", "A000");
+    manifest_error("[modules.task]", "A000");
+    manifest_error("entry='task'", "A000");
 }
 
 #[test]
@@ -292,9 +296,8 @@ fn rejects_both_deep_input_and_deep_generated_trees() {
 
 #[test]
 fn selected_queries_approve_exactly_the_named_exports_and_fields() {
-    let service = SERVICE.replace("edition=3", "edition=4");
     let selection = "queries.estimate=['effort','status']";
-    let config = format!("{service}{selection}");
+    let config = format!("{SERVICE}{selection}");
     let m = manifest(&config).unwrap();
     let web = m.web.unwrap();
     assert_eq!(web.projections["estimate"], ["effort", "status"]);
@@ -304,7 +307,6 @@ fn selected_queries_approve_exactly_the_named_exports_and_fields() {
         BTreeSet::from(["main".into(), "estimate".into()])
     );
     assert!(m.modules["task"].grants.is_empty());
-    manifest_error(&format!("{SERVICE}{selection}"), "H005");
     for (extra, code) in [
         ("queries={}", "H005"),
         ("queries.estimate=[]", "H005"),
@@ -319,12 +321,12 @@ fn selected_queries_approve_exactly_the_named_exports_and_fields() {
         ("queries.publish=['title']", "H003"),
         ("queries.bad=['title']\n[web.post]", "H003"),
     ] {
-        let issue = manifest_error(&format!("{service}{extra}"), code);
+        let issue = manifest_error(&format!("{SERVICE}{extra}"), code);
         assert!(!issue.message.contains("credential-marker"));
     }
     let many = (0..256)
         .map(|id| format!("'f{id}'"))
         .collect::<Vec<_>>()
         .join(",");
-    manifest_error(&format!("{service}queries.large=[{many}]"), "H005");
+    manifest_error(&format!("{SERVICE}queries.large=[{many}]"), "H005");
 }

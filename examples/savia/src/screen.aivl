@@ -1,27 +1,27 @@
-render m:domain.Model =
+render m =
   let scope = logic.scoped(m)
   let rows = logic.visible(m)
-  let desk = ui.Box("main",[banner(m,scope),toolbar(m),content(rows,m)])
-  ui.Box("shell",[sidebar(m),desk,editor(m),toast(m.notice)])
+  let desk = Box(style: "main",children: [banner(m,scope),toolbar(m),content(rows,m)])
+  Box(style: "shell",children: [sidebar(m),desk,editor(m),toast(m.notice)])
 
-plan m:domain.Model name key =
-  m.editor >= 0 -> ui.Redraw
+plan m Model name key =
+  m.editor >= 0 -> Redraw
   name == "star" && m.scope != "starred" -> patch(m,name,key,m.tasks)
   name == "priority" && m.order != "priority" -> patch(m,name,key,m.tasks)
-  _ -> ui.Redraw
+  _ -> Redraw
 
-patch m name key tasks:List(domain.Task) = case tasks
-  [] -> ui.Redraw
+patch m name key tasks List(Task) = case tasks
+  [] -> Redraw
   [t, ..rest] if t.id != key -> patch(m,name,key,rest)
-  [t, ..] if name == "star" -> ui.Patches([star_action(t),starred_nav(m)])
-  [t, ..] -> ui.Patches([priority_action(t)])
+  [t, ..] if name == "star" -> Patches([star_action(t),starred_nav(m)])
+  [t, ..] -> Patches([priority_action(t)])
 
-sidebar m:domain.Model =
-  let brand = ui.Box("brand",[ui.Icon("leaf"),ui.Text("wordmark","Savia")])
-  let lists = ui.Box("nav",[nav(m,"all","stack"),nav(m,"today","sun"),nav(m,"upcoming","calendar"),starred_nav(m)])
-  let projects = ui.Box("nav projects",[ui.Text("caption","Proyectos"),nav(m,"p1","purple"),nav(m,"p2","blue"),nav(m,"p3","coral")])
-  let device = ui.Box("device",[ui.Icon("device"),ui.Text("small","En este dispositivo")])
-  ui.Box("sidebar",[brand,lists,projects,device])
+sidebar m =
+  let brand = Box(style: "brand",children: [Icon("leaf"),Text(style: "wordmark",value: "Savia")])
+  let lists = Box(style: "nav",children: [nav(m,"all","stack"),nav(m,"today","sun"),nav(m,"upcoming","calendar"),starred_nav(m)])
+  let projects = Box(style: "nav projects",children: [Text(style: "caption",value: "Proyectos"),nav(m,"p1","purple"),nav(m,"p2","blue"),nav(m,"p3","coral")])
+  let device = Box(style: "device",children: [Icon("device"),Text(style: "small",value: "En este dispositivo")])
+  Box(style: "sidebar",children: [brand,lists,projects,device])
 
 starred_nav m = nav(m,"starred","star")
 
@@ -34,31 +34,31 @@ scope_name scope = case scope
   "p3" -> "Personal"
   _ -> "Mis tareas"
 
-nav m:domain.Model scope icon =
+nav m Model scope icon =
   let label = scope_name(scope)
   let n = remaining(m.tasks,scope,m.today)
-  let parts = [ui.Icon(icon),ui.Text("nav-label",label),ui.Text("count",decimal(n))]
-  ui.Action("nav-item",label <> " · " <> pending_label(n),"scope",0,scope,m.scope == scope,parts)
+  let parts = [Icon(icon),Text(style: "nav-label",value: label),Text(style: "count",value: decimal(n))]
+  Action(style: "nav-item",label: label <> " · " <> pending_label(n),name: "scope",key: 0,value: scope,pressed: m.scope == scope,children: parts)
 
 pending_label n =
   n == 1 -> "1 pendiente"
   _ -> decimal(n) <> " pendientes"
 
-remaining tasks:List(domain.Task) scope today = case tasks
+remaining tasks scope today = case tasks
   [] -> 0
   [t, ..rest] -> add_match(t,scope,today,remaining(rest,scope,today))
 
-add_match t:domain.Task scope today total =
+add_match t Task scope today total =
   !t.done && logic.matches(t,scope,today) -> total+1
   _ -> total
 
-banner m:domain.Model scope:List(domain.Task) =
+banner m Model scope =
   let total = logic.count(scope)
   let done = total - logic.pending(scope)
-  let date = ui.Box("dateline",[ui.Icon("date"),ui.Date("long",m.today,"")])
-  let heading = ui.Text("heading",scope_name(m.scope))
-  let progress = ui.Box("summary",[ui.Meter(done,total),ui.Text("completion",summary(done,total))])
-  ui.Box("hero",[ui.Picture("valley"),ui.Box("intro",[date,heading,progress])])
+  let date = Box(style: "dateline",children: [Icon("date"),Date(style: "long",day: m.today,label: "")])
+  let heading = Text(style: "heading",value: scope_name(m.scope))
+  let progress = Box(style: "summary",children: [Meter(completed: done,total),Text(style: "completion",value: summary(done,total))])
+  Box(style: "hero",children: [Picture("valley"),Box(style: "intro",children: [date,heading,progress])])
 
 summary done total =
   total == 0 -> "Sin tareas"
@@ -66,20 +66,20 @@ summary done total =
   total == 1 -> "1 tarea completada"
   _ -> decimal(done) <> " de " <> decimal(total) <> " completadas"
 
-toolbar m:domain.Model =
-  let filters = ui.Box("tabs",[tab(m,"all","Todas"),tab(m,"open","Pendientes"),tab(m,"done","Completadas")])
-  let options = [ui.Option("day","Fecha"),ui.Option("priority","Prioridad"),ui.Option("recent","Recientes")]
-  let order = ui.Box("sorting",[ui.Icon("sort"),ui.Select("sort","order","Ordenar por",m.order,options),ui.Icon("down")])
-  let add = ui.Action("primary","Nueva tarea","new",0,"",False,[ui.Icon("plus"),ui.Text("label","Nueva tarea")])
-  ui.Box("toolbar",[filters,ui.Box("tools",[order,add])])
+toolbar m =
+  let filters = Box(style: "tabs",children: [tab(m,"all","Todas"),tab(m,"open","Pendientes"),tab(m,"done","Completadas")])
+  let options = [Option(value: "day",label: "Fecha"),Option(value: "priority",label: "Prioridad"),Option(value: "recent",label: "Recientes")]
+  let order = Box(style: "sorting",children: [Icon("sort"),Select(style: "sort",name: "order",label: "Ordenar por",value: m.order,options),Icon("down")])
+  let add = Action(style: "primary",label: "Nueva tarea",name: "new",key: 0,value: "",pressed: False,children: [Icon("plus"),Text(style: "label",value: "Nueva tarea")])
+  Box(style: "toolbar",children: [filters,Box(style: "tools",children: [order,add])])
 
-tab m:domain.Model value label = ui.Action("tab",label,"filter",0,value,m.filter == value,[ui.Text("label",label)])
+tab m Model value label = Action(style: "tab",label,name: "filter",key: 0,value,pressed: m.filter == value,children: [Text(style: "label",value: label)])
 
-content rows:List(domain.Task) m:domain.Model = case rows
+content rows m = case rows
   [] -> empty_state(m)
-  _ -> ui.Box("content",sections(rows,m.order,m.today,0-9000000))
+  _ -> Box(style: "content",children: sections(rows,m.order,m.today,0-9000000))
 
-empty_state m:domain.Model =
+empty_state m Model =
   let heading = case m.filter
     "done" -> "Aún no hay tareas completadas"
     "open" -> "Todo al día"
@@ -87,13 +87,13 @@ empty_state m:domain.Model =
   let help = case m.scope
     "starred" -> "Usa la estrella de una tarea para verla aquí."
     _ -> "Cambia de vista o crea una tarea."
-  ui.Box("empty",[ui.Icon("check-circle"),ui.Text("subheading",heading),ui.Text("hint",help)])
+  Box(style: "empty",children: [Icon("check-circle"),Text(style: "subheading",value: heading),Text(style: "hint",value: help)])
 
-sections rows:List(domain.Task) order today prior = case rows
+sections rows order today prior = case rows
   [] -> []
   [t, ..rest] -> section(t,rest,order,today,prior,bucket(t,order,today))
 
-bucket t:domain.Task order today =
+bucket t Task order today =
   order == "priority" -> t.priority
   order == "recent" -> 0
   t.day < today -> 0-1
@@ -106,7 +106,7 @@ section t rest order today prior group =
   group == prior -> body
   _ -> [section_title(group,order,1 + group_count(rest,order,today,group)), ..body]
 
-group_count rows:List(domain.Task) order today group = case rows
+group_count rows order today group = case rows
   [] -> 0
   [t, ..rest] -> more(t,rest,order,today,group)
 
@@ -116,7 +116,7 @@ more t rest order today group =
 
 section_title group order size =
   let caption = section_name(group,order)
-  ui.Box("section",[ui.Text("subheading",caption),ui.Text("badge",decimal(size))])
+  Box(style: "section",children: [Text(style: "subheading",value: caption),Text(style: "badge",value: decimal(size))])
 
 section_name group order =
   order == "recent" -> "Añadidas recientemente"
@@ -126,32 +126,32 @@ section_name group order =
   group == 1 -> "Mañana"
   _ -> "Más adelante"
 
-task_row t:domain.Task order today =
+task_row t Task order today =
   let style = case t.done
     True -> "row done"
     False -> "row"
-  let checkbox = ui.Action("check",t.title,"toggle",t.id,"",t.done,[ui.Icon("tick")])
-  let title = ui.Action("task-title","Editar " <> t.title,"edit",t.id,"",False,[ui.Text("name",t.title)])
-  ui.Box(style,[checkbox,title,due(t.day,order,today),project_tag(t.project),priority_action(t),star_action(t)])
+  let checkbox = Action(style: "check",label: t.title,name: "toggle",key: t.id,value: "",pressed: t.done,children: [Icon("tick")])
+  let title = Action(style: "task-title",label: "Editar " <> t.title,name: "edit",key: t.id,value: "",pressed: False,children: [Text(style: "name",value: t.title)])
+  Box(style,children: [checkbox,title,due(t.day,order,today),project_tag(t.project),priority_action(t),star_action(t)])
 
-star_action t:domain.Task = ui.Action("favorite","Destacar " <> t.title,"star",t.id,"",t.starred,[ui.Icon("star")])
+star_action t Task = Action(style: "favorite",label: "Destacar " <> t.title,name: "star",key: t.id,value: "",pressed: t.starred,children: [Icon("star")])
 
-priority_action t:domain.Task =
+priority_action t Task =
   let caption = "Prioridad " <> level(t.priority)
   let label = caption <> " · Cambiar prioridad de " <> t.title
-  ui.Action("flag " <> tone(t.priority),label,"priority",t.id,"",False,[ui.Icon("flag"),ui.Text("sr",caption)])
+  Action(style: "flag " <> tone(t.priority),label,name: "priority",key: t.id,value: "",pressed: False,children: [Icon("flag"),Text(style: "sr",value: caption)])
 
 due day order today =
-  order == "day" && day >= today && day <= today + 1 -> ui.Empty
-  day == today -> ui.Date("due",day,"Hoy")
-  day == today + 1 -> ui.Date("due",day,"Mañana")
-  day < today -> ui.Date("due late",day,"")
-  _ -> ui.Date("due",day,"")
+  order == "day" && day >= today && day <= today + 1 -> Empty
+  day == today -> Date(style: "due",day,label: "Hoy")
+  day == today + 1 -> Date(style: "due",day,label: "Mañana")
+  day < today -> Date(style: "due late",day,label: "")
+  _ -> Date(style: "due",day,label: "")
 
 project_tag project = case project
-  1 -> ui.Text("tag purple",scope_name("p1"))
-  2 -> ui.Text("tag blue",scope_name("p2"))
-  _ -> ui.Text("tag coral",scope_name("p3"))
+  1 -> Text(style: "tag purple",value: scope_name("p1"))
+  2 -> Text(style: "tag blue",value: scope_name("p2"))
+  _ -> Text(style: "tag coral",value: scope_name("p3"))
 
 tone n = case n
   1 -> "high"
@@ -163,54 +163,54 @@ level n = case n
   2 -> "media"
   _ -> "baja"
 
-editor m:domain.Model =
-  m.editor < 0 -> ui.Empty
+editor m Model =
+  m.editor < 0 -> Empty
   _ -> dialog(m,logic.item(m))
 
-dialog m:domain.Model t:domain.Task =
+dialog m Model t Task =
   let caption = case m.editor
     0 -> "Nueva tarea"
     _ -> "Editar tarea"
-  let close = ui.Action("close","Cerrar","close",0,"",False,[ui.Icon("x")])
-  let header = ui.Box("dialog-title",[ui.Text("subheading",caption),close])
-  let title = ui.Field("title","title","Título",t.title,"¿Qué tienes que hacer?")
-  let notes = ui.Field("multiline","notes","Notas",t.notes,"Añade un poco de contexto…")
-  let date = ui.Field("date","day","Fecha",decimal(t.day),"")
-  let project = ui.Select("picker","project","Proyecto",decimal(t.project),projects())
-  let priority = ui.Select("picker","priority","Prioridad",decimal(t.priority),priorities())
-  ui.Box("dialog",[header,title,ui.Box("group",[date,project,priority]),notes,error_text(m.notice),footer(m.editor)])
+  let close = Action(style: "close",label: "Cerrar",name: "close",key: 0,value: "",pressed: False,children: [Icon("x")])
+  let header = Box(style: "dialog-title",children: [Text(style: "subheading",value: caption),close])
+  let title = Field(style: "title",name: "title",label: "Título",value: t.title,hint: "¿Qué tienes que hacer?")
+  let notes = Field(style: "multiline",name: "notes",label: "Notas",value: t.notes,hint: "Añade un poco de contexto…")
+  let date = Field(style: "date",name: "day",label: "Fecha",value: decimal(t.day),hint: "")
+  let project = Select(style: "picker",name: "project",label: "Proyecto",value: decimal(t.project),options: projects)
+  let priority = Select(style: "picker",name: "priority",label: "Prioridad",value: decimal(t.priority),options: priorities)
+  Box(style: "dialog",children: [header,title,Box(style: "group",children: [date,project,priority]),notes,error_text(m.notice),footer(m.editor)])
 
-projects = [ui.Option("1",scope_name("p1")),ui.Option("2",scope_name("p2")),ui.Option("3",scope_name("p3"))]
+projects = [Option(value: "1",label: scope_name("p1")),Option(value: "2",label: scope_name("p2")),Option(value: "3",label: scope_name("p3"))]
 
-priorities = [ui.Option("1","Alta"),ui.Option("2","Media"),ui.Option("3","Baja")]
+priorities = [Option(value: "1",label: "Alta"),Option(value: "2",label: "Media"),Option(value: "3",label: "Baja")]
 
 footer id =
   let caption = case id
     0 -> "Crear tarea"
     _ -> "Guardar cambios"
-  let cancel = ui.Action("secondary","Cancelar","close",0,"",False,[ui.Text("label","Cancelar")])
-  let save = ui.Action("primary submit",caption,"save",id,"",False,[ui.Text("label",caption)])
-  ui.Box("actions",[remove_action(id),cancel,save])
+  let cancel = Action(style: "secondary",label: "Cancelar",name: "close",key: 0,value: "",pressed: False,children: [Text(style: "label",value: "Cancelar")])
+  let save = Action(style: "primary submit",label: caption,name: "save",key: id,value: "",pressed: False,children: [Text(style: "label",value: caption)])
+  Box(style: "actions",children: [remove_action(id),cancel,save])
 
 remove_action id =
-  id == 0 -> ui.Empty
-  _ -> ui.Action("delete","Eliminar tarea","delete",id,"",False,[ui.Icon("bin"),ui.Text("label","Eliminar")])
+  id == 0 -> Empty
+  _ -> Action(style: "delete",label: "Eliminar tarea",name: "delete",key: id,value: "",pressed: False,children: [Icon("bin"),Text(style: "label",value: "Eliminar")])
 
 error_text notice = case notice
-  "empty" -> ui.Text("error","Escribe un título para la tarea.")
-  "invalid" -> ui.Text("error","Revisa la fecha, el proyecto y la prioridad.")
-  _ -> ui.Empty
+  "empty" -> Text(style: "error",value: "Escribe un título para la tarea.")
+  "invalid" -> Text(style: "error",value: "Revisa la fecha, el proyecto y la prioridad.")
+  _ -> Empty
 
 toast notice = case notice
-  "created" -> feedback("Tarea creada",ui.Empty)
-  "saved" -> feedback("Cambios guardados",ui.Empty)
-  "deleted" -> feedback("Tarea eliminada",ui.Action("undo","Deshacer","undo",0,"",False,[ui.Text("label","Deshacer")]))
-  "limit" -> feedback("Has alcanzado el límite de tareas.",ui.Empty)
-  _ -> ui.Empty
+  "created" -> feedback("Tarea creada",Empty)
+  "saved" -> feedback("Cambios guardados",Empty)
+  "deleted" -> feedback("Tarea eliminada",Action(style: "undo",label: "Deshacer",name: "undo",key: 0,value: "",pressed: False,children: [Text(style: "label",value: "Deshacer")]))
+  "limit" -> feedback("Has alcanzado el límite de tareas.",Empty)
+  _ -> Empty
 
 feedback message action =
-  let close = ui.Action("close","Cerrar aviso","dismiss",0,"",False,[ui.Icon("x")])
-  ui.Box("toast",[ui.Icon("check-circle"),ui.Text("message",message),action,close])
+  let close = Action(style: "close",label: "Cerrar aviso",name: "dismiss",key: 0,value: "",pressed: False,children: [Icon("x")])
+  Box(style: "toast",children: [Icon("check-circle"),Text(style: "message",value: message),action,close])
 
 decimal n =
   n < 0 -> "-" <> decimal(0-n)

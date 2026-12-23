@@ -1,1 +1,0 @@
-Go. Provide a file starting with package main. Define func decide(req map[string]any) map[string]any. Standard library only. A supplied main handles JSON transport with encoding/json, numbers arrive as float64. No main function, local file access, networking, subprocesses or global mutable state.

@@ -15,65 +15,65 @@ main =
   !pending_edit(first) -> "pending-edit-failed"
   _ -> reopen(first)
 
-reopen first:state.Model =
-  let owner = lifetime.mount(state.Owner(0,False))
+reopen first =
+  let owner = lifetime.mount(Owner(generation: 0,mounted: False))
   let queued = lifetime.bind(owner,first)
   let closed = lifetime.unmount(owner)
   let fresh = client.start(1,7,"Reopened")
-  let pending = client.move(client.request(fresh),12)
+  let pending = fresh |> client.request client.move(12)
   let unsafe = client.receive(pending,queued.ticket,"Old")
-  let limit = state.Owner(2147483647,False)
+  let limit = Owner(generation: 2147483647,mounted: False)
   lifetime.deliver(closed,queued,first,"Old") != first -> "closed-failed"
   lifetime.mount(limit) != limit -> "generation-limit-failed"
-  queued.ticket != pending.ticket || unsafe != state.Model(state.Ticket(1,7,1,1),False,"Old",12) -> "collision-not-reproduced"
-  _ -> remounted(lifetime.mount(closed),queued,pending)
+  queued.ticket != pending.ticket || unsafe != Model(ticket: Ticket(project: 1,key: 7,visit: 1,serial: 1),pending: False,value: "Old",focus: 12) -> "collision-not-reproduced"
+  _ -> closed |> lifetime.mount remounted(queued,pending)
 
-remounted owner:state.Owner queued:state.Callback pending:state.Model =
+remounted owner queued pending =
   let current = lifetime.bind(owner,pending)
   let ignored = lifetime.deliver(owner,queued,pending,"Old")
   let accepted = lifetime.deliver(owner,current,ignored,"New")
-  let expected = state.Model(state.Ticket(1,7,1,1),False,"New",12)
-  ignored != state.Model(state.Ticket(1,7,1,1),True,"Reopened",12) -> "remount-failed"
+  let expected = Model(ticket: Ticket(project: 1,key: 7,visit: 1,serial: 1),pending: False,value: "New",focus: 12)
+  ignored != Model(ticket: Ticket(project: 1,key: 7,visit: 1,serial: 1),pending: True,value: "Reopened",focus: 12) -> "remount-failed"
   accepted != expected || lifetime.deliver(owner,queued,accepted,"Old") != expected -> "fresh-failed"
-  _ -> routing.check(client.request(client.start(1,7,"Alpha")))
+  _ -> 1,7,"Alpha" |> client.start client.request routing.check
 
-isolated first:state.Model =
-  let expected = state.Model(state.Ticket(1,7,1,1),True,"Alpha",7)
-  let other = state.Ticket(2,7,1,1)
-  let sibling = state.Ticket(1,8,1,1)
+isolated first =
+  let expected = Model(ticket: Ticket(project: 1,key: 7,visit: 1,serial: 1),pending: True,value: "Alpha",focus: 7)
+  let other = Ticket(project: 2,key: 7,visit: 1,serial: 1)
+  let sibling = Ticket(project: 1,key: 8,visit: 1,serial: 1)
   first == expected && client.receive(first,other,"Beta") == expected && client.receive(first,sibling,"Sibling") == expected
 
-switching first:state.Model second:state.Model again:state.Model =
-  let b = state.Model(state.Ticket(2,7,2,1),True,"Beta",7)
-  let a = state.Model(state.Ticket(1,7,3,1),True,"Return",7)
+switching first Model second again =
+  let b = Model(ticket: Ticket(project: 2,key: 7,visit: 2,serial: 1),pending: True,value: "Beta",focus: 7)
+  let a = Model(ticket: Ticket(project: 1,key: 7,visit: 3,serial: 1),pending: True,value: "Return",focus: 7)
   second == b && again == a && client.receive(second,first.ticket,"Alpha") == b && client.receive(again,second.ticket,"Beta") == a && client.receive(again,first.ticket,"Alpha") == a
 
-ordered again:state.Model current:state.Model =
-  let pending = state.Model(state.Ticket(1,7,3,2),True,"Return",9)
-  let accepted = state.Model(state.Ticket(1,7,3,2),False,"Latest",9)
-  let future = state.Ticket(1,7,3,3)
+ordered again Model current =
+  let pending = Model(ticket: Ticket(project: 1,key: 7,visit: 3,serial: 2),pending: True,value: "Return",focus: 9)
+  let accepted = Model(ticket: Ticket(project: 1,key: 7,visit: 3,serial: 2),pending: False,value: "Latest",focus: 9)
+  let future = Ticket(project: 1,key: 7,visit: 3,serial: 3)
   current == pending && client.receive(current,again.ticket,"Older") == pending && client.receive(current,future,"Future") == pending && client.receive(current,current.ticket,"Latest") == accepted
 
-settled current:state.Model first:state.Model second:state.Model again:state.Model =
+settled current first Model second Model again Model =
   let accepted = client.receive(current,current.ticket,"Latest")
   let moved = client.move(accepted,11)
-  let same = state.Model(state.Ticket(1,7,3,2),False,"Latest",11)
+  let same = Model(ticket: Ticket(project: 1,key: 7,visit: 3,serial: 2),pending: False,value: "Latest",focus: 11)
   moved == same && client.receive(moved,again.ticket,"Older") == same && client.receive(moved,second.ticket,"Beta") == same && client.receive(moved,first.ticket,"Alpha") == same && client.receive(moved,current.ticket,"Latest") == same
 
-duplicate current:state.Model =
+duplicate current =
   let accepted = client.receive(current,current.ticket,"Latest")
   let edited = client.edit(accepted,"Local",12)
   let replay = client.receive(edited,current.ticket,"Latest")
   let next = client.request(replay)
   let final = client.receive(next,next.ticket,"Next")
-  let expected = state.Model(state.Ticket(1,7,3,3),False,"Next",12)
-  replay == state.Model(state.Ticket(1,7,3,2),False,"Local",12) && final == expected && client.receive(final,current.ticket,"Latest") == expected
+  let expected = Model(ticket: Ticket(project: 1,key: 7,visit: 3,serial: 3),pending: False,value: "Next",focus: 12)
+  replay == Model(ticket: Ticket(project: 1,key: 7,visit: 3,serial: 2),pending: False,value: "Local",focus: 12) && final == expected && client.receive(final,current.ticket,"Latest") == expected
 
-pending_edit first:state.Model =
+pending_edit first =
   let edited = client.edit(first,"Draft",12)
   let late = client.receive(edited,first.ticket,"Old")
   let next = client.request(late)
   let accepted = client.receive(next,next.ticket,"New")
-  let draft = state.Model(state.Ticket(1,7,1,1),False,"Draft",12)
-  let fresh = state.Ticket(1,7,1,2)
-  edited == draft && late == draft && next == state.Model(fresh,True,"Draft",12) && accepted == state.Model(fresh,False,"New",12)
+  let draft = Model(ticket: Ticket(project: 1,key: 7,visit: 1,serial: 1),pending: False,value: "Draft",focus: 12)
+  let fresh = Ticket(project: 1,key: 7,visit: 1,serial: 2)
+  edited == draft && late == draft && next == Model(ticket: fresh,pending: True,value: "Draft",focus: 12) && accepted == Model(ticket: fresh,pending: False,value: "New",focus: 12)

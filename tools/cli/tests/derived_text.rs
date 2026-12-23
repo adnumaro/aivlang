@@ -13,7 +13,7 @@ const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const SPEC: &str = include_str!("../../../examples/review/product.toml");
 const ORACLE: &str = include_str!("fixtures/derived_text_oracle.aivl");
 const OBSERVER: &str = r#"main row =
-  let doc = domain.Document(domain.Draft, row@title(""), row@content(""))
+  let doc = Document(status: Draft, title: row@title(""), content: row@content(""))
   let accepted = review.main(doc)
   #{accepted: accepted, title: doc.title, content: doc.content}
 "#;
@@ -30,10 +30,9 @@ fn derive(root: &Path, args: &[&str]) -> Value {
 }
 
 fn run(root: &Path, main: &str, cases: &[Value]) -> Vec<Value> {
-    let mut manifest: toml::Table = toml::from_str(
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']",
-    )
-    .unwrap();
+    let mut manifest: toml::Table =
+        toml::from_str("entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']")
+            .unwrap();
     let src = root.join("src");
     fs::create_dir(&src).unwrap();
     fs::write(src.join("main.aivl"), main).unwrap();
@@ -43,8 +42,6 @@ fn run(root: &Path, main: &str, cases: &[Value]) -> Vec<Value> {
         // Only the entry point changes to a pure JSON-lines observer.
         let generated: toml::Table =
             toml::from_str(&fs::read_to_string(service.join("aiv.toml")).unwrap()).unwrap();
-        assert_eq!(generated["edition"].as_integer(), Some(4));
-        manifest.insert("edition".into(), generated["edition"].clone());
         manifest["modules"]["main"]["imports"] = vec!["aiv/json", "domain", "review"].into();
         manifest.insert("inputs".into(), generated["inputs"].clone());
         for name in ["review", "domain"] {

@@ -395,7 +395,7 @@ $(awk 'BEGIN { for (j = 0; j < 15; j++) {
   } }')
 EOF
   sed 's/^Problem = .*/Problem = ["code:String", "hint:Int?"]/' "$work/aiv.toml" > "$work/next" && mv "$work/next" "$work/aiv.toml"
-  sed 's/shop.Problem(code)/shop.Problem(code, _)/' "$work/src/orders.aivl" > "$work/next" && mv "$work/next" "$work/src/orders.aivl"
+  sed 's/Problem(code)/Problem(code, ..)/' "$work/src/orders.aivl" > "$work/next" && mv "$work/next" "$work/src/orders.aivl"
   out=$(PATH="$work/bin:$PATH" "$kit" check "$work" 2>&1)
   rm -r "$work"
   case "$out" in
@@ -568,7 +568,7 @@ case "$(sampled good.toml good.toml)" in
     sample_refused S3 "request" nobody.toml nobody.toml
     sample_refused S3 "compares nothing" nothing.toml nothing.toml
     sample_refused S3 "request" null.toml null.toml 's/"sku:String"/"sku:String@item"/'
-    for reader in repair suggest evidence "inspect --json"; do verdict_refuses "$reader"; done
+    for reader in repair evidence "inspect --json"; do verdict_refuses "$reader"; done
     sample_refused S5 "unit" optional.toml optional.toml 's/^\(Order = .*\)"units:Int"/\1"units:Int?@unit"/'
     refusal_withholds S11 request_key.toml '^ *samples/shop.toml'
     refusal_withholds S11 request_key.toml secret-value
@@ -600,6 +600,33 @@ printed P3 "main is declared. OK · 2 modules · 5 outbound samples" "a verdict 
 check_refuses T1 T004 result/one_path
 check_refuses T1 T004 result/in_tuple
 check_refuses T1 T004 result/in_guard
+
+# An older Kit reads another syntax.
+if printf 'main!Print = print("a")\n' | "$kit" single --check >/dev/null 2>&1; then
+  check_refuses E1 P012 syntax/constant
+  check_refuses E2 P003 syntax/side_by_side
+  check_refuses E2 P008 syntax/twice
+  out=$("$kit" check "$here/syntax/deadlock" 2>&1)
+  case "$out" in OK*) closed "E3 syntax/deadlock" ;; *) still "E3 syntax/deadlock" "$(first "$out")" ;; esac
+  # The Kit asks which one is meant, and repair writes nothing.
+  out=$("$kit" check "$here/syntax/swapped" 2>&1; "$kit" repair "$here/syntax/swapped" 2>&1)
+  case "$out" in
+    *"For the fields at these places, write Move(from: to, ..) -> to"*'"action":"repair"'*) still "E4 syntax/swapped" "repair chooses" ;;
+    *"For the fields at these places, write Move(from: to, ..) -> to"*) closed "E4 syntax/swapped" ;;
+    *) still "E4 syntax/swapped" "$(first "$out")" ;;
+  esac
+  check_refuses E5 T008 syntax/guarded
+  check_refuses E6 T006 syntax/piped
+  out=$("$kit" check "$here/syntax/label" 2>&1)
+  case "$out" in OK*) closed "E7 syntax/label" ;; *) still "E7 syntax/label" "$(first "$out")" ;; esac
+  out=$("$kit" check "$here/syntax/dollar" 2>&1)
+  case "$out" in
+    *'write total n = f"total $n:d"'*) closed "E8 syntax/dollar" ;;
+    *) still "E8 syntax/dollar" "$(printf '%s' "$out" | grep -m1 'For the value')" ;;
+  esac
+else
+  skip "E1 E2 E3 E4 E5 E6 E7 E8" "the one syntax"
+fi
 
 if has check-targets; then
   targets_differ N1 targets/alike 'one tag'

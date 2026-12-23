@@ -1,7 +1,7 @@
-fits order:domain.Order = square(total(order.units, 0)) <= 100
+fits order Order = square(total(order.units, 0)) <= 100
 
-square n:Int = n * n
+square n = n * n
 
-total units:List(Int) sum:Int = case units
+total units sum = case units
   [] -> sum
   [n, ..rest] -> total(rest, sum + n)

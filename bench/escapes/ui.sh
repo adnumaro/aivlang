@@ -16,7 +16,7 @@ stage() {
     mkdir -p "$dir/$1/src"
     cp bench/ui/activation/src/domain.aivl "$dir/$1/src/"
     cp "bench/escapes/ui/$1.aivl" "$dir/$1/src/app.aivl"
-    printf 'edition = 4\nentry = "app"\n\n[modules.app]\nimports = ["ui", "compose", "design", "layout", "domain"]\nexports = ["main", "start", "view", "draw", "receive"%s]\n\n[modules.domain]\nexports = []\n' "${2:-}" > "$dir/$1/aiv.toml"
+    printf 'entry = "app"\n\n[modules.app]\nimports = ["ui", "compose", "design", "layout", "domain"]\nexports = ["main", "start", "view", "draw", "receive"%s]\n\n[modules.domain]\nexports = []\n' "${2:-}" > "$dir/$1/aiv.toml"
     bash packages/ui/install.sh "$dir/$1" >/dev/null
 }
 

@@ -52,7 +52,7 @@ pub(crate) fn validate(app: &Checked, policy: &str) -> Result<Vec<Value>, Diagno
         {
             return Err(Diagnostic::project(
                 "X105",
-                "Only approved external adapters in edition 4 console programs are supported.",
+                "Only approved external adapters in console programs are supported.",
             ));
         }
         if app
@@ -146,7 +146,6 @@ mod tests {
 
     fn checked(module: &str) -> Checked {
         let config = r#"
-edition = 4
 entry = "main"
 [external]
 policy = "skip"

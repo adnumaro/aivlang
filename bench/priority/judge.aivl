@@ -4,12 +4,13 @@ main row =
   let b = row@b(False)
   let vote = run(profile,row,b)
   let earlier = projection.main(row)
-  #{profile: profile, vote: vote, model: oracle.main(row), compact: compact.main(row),
-    clean: run("prior",earlier,earlier@b(False)), flawed: run("flawed",earlier,earlier@b(False)),
-    clean_anchor: prior.offer(1,1,True,1,False) == 1,
-    flawed_anchor: flawed.offer(1,1,True,1,False) == 1,
-    same: !active || !b || vote == run(profile,row,False),
-    priority: !active || !b || vote != 2}
+  let clean = run("prior",earlier,earlier@b(False))
+  let bad = run("flawed",earlier,earlier@b(False))
+  let same = !active || !b || vote == run(profile,row,False)
+  let first = !active || !b || vote != 2
+  let clean_anchor = prior.offer(1,1,True,1,False) == 1
+  let flawed_anchor = flawed.offer(1,1,True,1,False) == 1
+  #{profile: profile, vote: vote, model: oracle.main(row), compact: compact.main(row), clean: clean, flawed: bad, clean_anchor: clean_anchor, flawed_anchor: flawed_anchor, same: same, priority: first}
 
 run profile row b =
   let f = row@free(0)

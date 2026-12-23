@@ -1,5 +1,5 @@
 //! Exercise an authenticated publication and the receiver through separate logins.
-//! The Edition 4 worker judges the observed audience and delivery counts.
+//! The Aiv worker judges the observed audience and delivery counts.
 use super::*;
 use sha2::{Digest, Sha256};
 use std::os::unix::fs::OpenOptionsExt;
@@ -200,7 +200,7 @@ impl Followers {
 
 // Feed real JSON responses over the worker pipe. No identity or credential enters
 // the worker. Wrong types and missing fields use failing defaults.
-const AUDIENCE: &str = r#"main r:json.Value =
+const AUDIENCE: &str = r#"main r =
   let before = r@before
   let after = r@after
   let audience = r@stable(False) && r@rejoined(False) && !(r@departed(True) || r@withdrawn(True) || r@late(True))
@@ -218,7 +218,7 @@ pub(super) fn check_observations(fx: &Followers, oracle: &str, observations: Val
     fs::write(dir.path().join("src/main.aivl"), oracle).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
     )
     .unwrap();
     let mut c = Command::new(KIT);
@@ -384,7 +384,7 @@ pub(super) fn blocked(tx: &mut postgres::Transaction<'_>, filter: &str) -> i32 {
     }
 }
 
-const BARRIER: &str = r#"main r:json.Value =
+const BARRIER: &str = r#"main r =
   let aborted = r@aborted
   let published = r@published
   let empty = aborted@matched(99) == 0 && aborted@pending(99) == 0 && aborted@sent(99) == 0 && !(r@phantom(True))

@@ -160,10 +160,10 @@ fn root_with_matching_intent_and_reply_cannot_supply_a_child_receipt() {
     let (project, _) = records_with(&f, |path| {
         let domain = path.join("src/domain.aivl");
         let types = fs::read_to_string(&domain).unwrap().replace(
-            "closes_at: Int) }",
-            "closes_at: Int, intent: Intent, reply: Reply) }\n\
-             pub type Intent { Intent(op: String, batch: Bool, items: List(Title)) }\n\
-             pub type Reply { Reply(commit: Bool, key: String) }",
+            "closes_at Int)",
+            "closes_at Int, intent Intent, reply Reply)\n\
+             Intent(op String, batch Bool, items List(Title))\n\
+             Reply(commit Bool, key String)",
         );
         fs::write(domain, types).unwrap();
         let manifest = path.join("aiv.toml");

@@ -10,7 +10,6 @@ trap 'rm -r "$stage"' EXIT
 mkdir "$stage/src"
 cp examples/qwen/src/transformer.aivl bench/qwen/numeric.aivl "$stage/src/"
 cat >"$stage/aiv.toml" <<'EOF'
-edition = 4
 entry = "numeric"
 
 [modules.numeric]

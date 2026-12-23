@@ -1,1 +1,1 @@
-quorum a:Int = a
+quorum a Int = a

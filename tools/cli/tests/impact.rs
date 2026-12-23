@@ -7,7 +7,7 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const BASIC: &str = "edition=3\nentry=\"main\"\n[modules.main]\nexports=[\"main\"]\n";
+const BASIC: &str = "entry=\"main\"\n[modules.main]\nexports=[\"main\"]\n";
 
 fn project(manifest: &str, modules: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
@@ -82,10 +82,10 @@ fn contracts_and_unassigned_bytes_expand_the_review() {
 }
 
 #[test]
-fn private_edits_aliases_and_cycles_use_resolved_names() {
+fn private_edits_and_cycles_use_resolved_names() {
     let manifest = "entry=\"main\"\n[modules.main]\nimports=[\"rules\"]\nexports=[\"main\"]\n[modules.rules]\nexports=[\"run\"]\n";
-    let main = "import rules as r\nfn cutoff() { 0 }\npub pure main() { r.run(4) + cutoff() }\n";
-    let rules = "fn cutoff() { 3 }\nfn walk(n) { case n > cutoff() { True -> walk(n-1) False -> n } }\npub pure run(n) { walk(n) }\n";
+    let main = "main = rules.run(4) + cutoff\ncutoff = 0\n";
+    let rules = "cutoff = 3\nwalk n =\n  n > cutoff -> walk(n - 1)\n  _ -> n\nrun n = walk(n)\n";
     let old = project(manifest, &[("main", main), ("rules", rules)]);
     let new = project(
         manifest,
@@ -102,7 +102,7 @@ fn private_edits_aliases_and_cycles_use_resolved_names() {
 }
 
 #[test]
-fn callbacks_in_flow_and_both_inspect_forms_are_dependencies() {
+fn callbacks_in_flow_and_inspect_are_dependencies() {
     let stream = |s: &str| {
         project(
             include_str!("../../../examples/stream/aiv.toml"),
@@ -128,30 +128,24 @@ fn callbacks_in_flow_and_both_inspect_forms_are_dependencies() {
             ],
         )
     };
-    let source = include_str!("../../../examples/protocol/src/reserve.aivl");
-    for src in [
-        source.to_string(),
-        source.replace("inspect(t,valid)", "inspect(t,fn(r){ valid(r) })"),
-    ] {
-        let report = checked(&reserve(&src), &reserve(&src.replace("<= 8", "<= 9")));
-        assert_eq!(report["roots"], json!(["reserve.valid"]));
-        assert_eq!(report["callers"], json!(["reserve.main"]));
-    }
+    let src = include_str!("../../../examples/protocol/src/reserve.aivl");
+    let report = checked(&reserve(src), &reserve(&src.replace("<= 8", "<= 9")));
+    assert_eq!(report["roots"], json!(["reserve.valid"]));
+    assert_eq!(report["callers"], json!(["reserve.main"]));
 }
 
 #[test]
-fn assert_messages_and_tuple_reads_are_edges() {
+fn case_rows_and_tuple_reads_are_edges() {
     let manifest = format!("{BASIC}grants=['Abort']\n");
     let make = |s: &str| project(&manifest, &[("main", s)]);
-    let src = r#"main!Abort = {
-  let assert Ok(value) = sample().0 as message()
-  value
-}
-sample = #(Ok(1), Nil)
+    let src = r#"main = case sample.0
+  Ok(value) -> value
+  Error(Nil) -> message
+sample = #(Ok("one"), Nil)
 message = "Missing sample""#;
     let old = make(src);
     for (before, after, operation) in [
-        ("Ok(1)", "Ok(2)", "main.sample"),
+        ("Ok(\"one\")", "Ok(\"two\")", "main.sample"),
         ("Missing sample", "Empty", "main.message"),
     ] {
         let report = checked(&old, &make(&src.replace(before, after)));
@@ -187,7 +181,7 @@ fn generated_transition_positions_never_select_a_subset() {
 fn generated_trace_offsets_move_even_with_identical_source_in_the_traced_body() {
     let manifest = format!("{BASIC}imports=[\"aiv/observe\"]\ngrants=[\"Trace\"]\n");
     let make = |s: &str| project(&manifest, &[("main", s)]);
-    let src = "other = 1\nmain!Trace = ~t(42)\n";
+    let src = "other = 1\nmain!Trace = trace(42)\n";
     let report = checked(&make(src), &make(&src.replace("1", "100")));
     assert_eq!(report["roots"], json!(["main.main", "main.other"]));
     assert_eq!(report["callers"], json!([]));
@@ -305,9 +299,9 @@ fn malformed_metadata_never_falls_back_to_an_empty_report() {
 #[test]
 fn overflow_requests_full_review_instead_of_truncating_the_callers() {
     let src = format!(
-        "main = step()\nstep = 1\n{}",
+        "main = step\nstep = 1\n{}",
         (0..32)
-            .map(|i| format!("review{i} = step()\n"))
+            .map(|i| format!("review{i} = step\n"))
             .collect::<String>()
     );
     let report = checked(&basic(&src), &basic(&src.replace("step = 1", "step = 2")));
@@ -321,39 +315,39 @@ fn overflow_requests_full_review_instead_of_truncating_the_callers() {
 // same signature, two policy sources, a caller and a JSON observation entry.
 const RULES: &str = r#"minimum = 2
 title_enabled = True
-evaluate f:domain.Facts = visible(f)
-can_read f:domain.Facts = f.owner || f.editor || f.member
-can_preview f:domain.Facts = f.editor || f.owner
-can_edit f:domain.Facts = f.owner && current(f)
-can_review f:domain.Facts = f.editor && !f.owner
-current f:domain.Facts = f.current
-can_vote f:domain.Facts = can_review(f) && current(f)
-approved f:domain.Facts = f.count >= minimum()
-ready f:domain.Facts = approved(f) && can_vote(f)
-recover f:domain.Facts = can_review(f) && f.receipt
-commit f:domain.Facts = ready(f) && !f.receipt
-visible f:domain.Facts = commit(f) || recover(f)
-pending f:domain.Facts = commit(f) && f.follower
-dispatch f:domain.Facts = pending(f) && !f.optout
-backlog f:domain.Facts = pending(f) && f.optout
-notify_owner f:domain.Facts = dispatch(f) && f.owner
-private_address f:domain.Facts = f.owner
-editor_content f:domain.Facts = can_preview(f) && current(f)
-title f:domain.Facts = can_read(f) && title_enabled() || f.owner
-subject f:domain.Facts = title(f) && f.follower
-title_export f:domain.Facts = title(f) && f.editor
-edition_badge f:domain.Facts = can_read(f) && !current(f)
-read_receipt f:domain.Facts = recover(f) || f.owner && f.receipt
-revoked f:domain.Facts = !can_read(f) && f.receipt
-subscribe f:domain.Facts = can_read(f) && !f.follower
-unsubscribe f:domain.Facts = f.follower && can_read(f)
-remove f:domain.Facts = f.owner && !f.current && !f.receipt
-archivable f:domain.Facts = f.receipt && current(f)
-can_report f:domain.Facts = can_read(f) && !f.owner
-show_votes f:domain.Facts = can_review(f) || f.owner
-eligible_follower f:domain.Facts = f.follower && !f.optout && can_read(f)
-late_reply f:domain.Facts = f.receipt && !f.current
-needs_review f:domain.Facts = current(f) && f.count == 0
+evaluate f = visible(f)
+can_read f Facts = f.owner || f.editor || f.member
+can_preview f Facts = f.editor || f.owner
+can_edit f Facts = f.owner && current(f)
+can_review f Facts = f.editor && !f.owner
+current f Facts = f.current
+can_vote f = can_review(f) && current(f)
+approved f Facts = f.count >= minimum
+ready f = approved(f) && can_vote(f)
+recover f = can_review(f) && f.receipt
+commit f = ready(f) && !f.receipt
+visible f = commit(f) || recover(f)
+pending f = commit(f) && f.follower
+dispatch f = pending(f) && !f.optout
+backlog f = pending(f) && f.optout
+notify_owner f = dispatch(f) && f.owner
+private_address f Facts = f.owner
+editor_content f = can_preview(f) && current(f)
+title f = can_read(f) && title_enabled || f.owner
+subject f = title(f) && f.follower
+title_export f = title(f) && f.editor
+edition_badge f = can_read(f) && !current(f)
+read_receipt f = recover(f) || f.owner && f.receipt
+revoked f = !can_read(f) && f.receipt
+subscribe f = can_read(f) && !f.follower
+unsubscribe f Facts = f.follower && can_read(f)
+remove f Facts = f.owner && !f.current && !f.receipt
+archivable f Facts = f.receipt && current(f)
+can_report f = can_read(f) && !f.owner
+show_votes f = can_review(f) || f.owner
+eligible_follower f Facts = f.follower && !f.optout && can_read(f)
+late_reply f Facts = f.receipt && !f.current
+needs_review f = current(f) && f.count == 0
 "#;
 
 fn graph(rules: &str) -> TempDir {
@@ -363,8 +357,7 @@ fn graph(rules: &str) -> TempDir {
         .map(|s| s.split_once(' ').unwrap().0)
         .collect::<Vec<_>>();
     let manifest = format!(
-        r#"edition = 3
-entry = "main"
+        r#"entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/json","domain","review"]
@@ -376,16 +369,19 @@ exports = []
 "#,
         json!(exported)
     );
-    let domain = "pub type Facts { Facts(count: Int, owner: Bool, editor: Bool, member: Bool, receipt: Bool, current: Bool, follower: Bool, optout: Bool) }\n";
-    let mut driver = "main r =\n  let i = r@n(0)\n  let x = domain.Facts(i % 5".to_string();
-    for shift in 0..7 {
-        driver.push_str(&format!(", i / {} % 2 == 1", 5 << shift));
+    let domain = "Facts(count Int, owner Bool, editor Bool, member Bool, receipt Bool, current Bool, follower Bool, optout Bool)\n";
+    let mut driver = "main r =\n  let i = r@n(0)\n  let x = Facts(count: i % 5".to_string();
+    let flags = [
+        "owner", "editor", "member", "receipt", "current", "follower", "optout",
+    ];
+    for (shift, flag) in flags.iter().enumerate() {
+        driver.push_str(&format!(", {flag}: i / {} % 2 == 1", 5 << shift));
     }
-    driver.push_str(")\n  #{\n");
-    for op in &exported[1..] {
-        driver.push_str(&format!("    {op}:review.{op}(x),\n"));
-    }
-    driver.push_str("  }\n");
+    let calls = exported[1..]
+        .iter()
+        .map(|op| format!("{op}:review.{op}(x)"));
+    let calls = calls.collect::<Vec<_>>().join(",");
+    driver.push_str(&format!(")\n  #{{{calls}}}\n"));
     project(
         &manifest,
         &[("domain", domain), ("main", &driver), ("review", rules)],
@@ -432,7 +428,7 @@ fn the_32_call_experiment_keeps_every_observed_difference_including_unrelated_ed
     let inventory = String::from_utf8(discovered.stdout).unwrap();
     assert_eq!(inventory.lines().count(), 32);
     let full = token_count(&inventory);
-    assert_eq!(full, 246);
+    assert_eq!(full, 214);
     let reference = answers(&before);
     let quorum = RULES.replace("minimum = 2", "minimum = 3");
     let restrict = |s: &str| s.replace("title_enabled = True", "title_enabled = False");

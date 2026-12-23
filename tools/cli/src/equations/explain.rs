@@ -1,0 +1,527 @@
+//! The checker of the core says what is wrong in its own words. Aiv says what to
+//! write, and prints the line when only one is possible.
+use super::{Spanned, Token, declarations, names::Index, pipes, scan, words::respelled};
+use crate::{Diagnostic, Policy, repair::Evidence};
+use aiv_transition::show::Message;
+use std::collections::BTreeSet;
+
+type Text = std::string::String;
+
+/// Start of the row that holds this token.
+pub(super) fn row(tokens: &[Spanned], at: usize) -> usize {
+    let before = tokens[..at].iter().rposition(|t| t.1 == Token::NewLine);
+    before.map_or(0, |i| i + 1)
+}
+
+/// The complete expression of a row, after `=`, `->` or neither.
+fn result(tokens: &[Spanned], at: usize) -> Option<&[Spanned]> {
+    let start = row(tokens, at);
+    let head = tokens[start..at]
+        .iter()
+        .rposition(|t| matches!(t.1, Token::Equal | Token::RArrow));
+    let start = start + head.map_or(0, |i| i + 1);
+    let end = tokens[at..].iter().position(|t| t.1 == Token::NewLine);
+    let end = end.map_or(tokens.len(), |i| at + i);
+    (start < end).then(|| &tokens[start..end])
+}
+
+/// `f"total $n"` with an Int becomes `f"total $n:d"`, and `f"to $o.name"` becomes
+/// `o.name |> f"to $0"`. `ty` is the type of the name.
+fn slot(
+    module: &str,
+    source: &str,
+    tokens: &[Spanned],
+    at: usize,
+    ty: &str,
+    fields: impl Fn(&str) -> bool,
+) -> Option<Diagnostic> {
+    use Token::*;
+    // The checker points behind the dollar.
+    let at = at
+        .checked_sub(1)
+        .filter(|at| source.as_bytes().get(*at) == Some(&b'$'))?;
+    let inside = |t: &Spanned| matches!(t.1, String { .. }) && (t.0..t.2).contains(&(at as u32));
+    let literal = tokens.iter().position(inside)?;
+    let formatted = matches!(tokens.get(literal.checked_sub(1)?), Some((_, Name { name }, end))
+        if name == "f" && *end == tokens[literal].0);
+    let word = |text: &str| -> Text {
+        text.chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect()
+    };
+    let mut name = word(&source[at + 1..]);
+    let field = source[at + 1 + name.len()..].strip_prefix('.').map(word);
+    // `$n.txt` is a name and a text, unless the value has that field.
+    let field = field.filter(|field| fields(field));
+    if !formatted || name.is_empty() || field.is_none() && ty != "Int" {
+        return None;
+    }
+    let Some(field) = field else {
+        let why = format!("{name} is an Int. A template writes it with :d.");
+        let end = at + 1 + name.len();
+        let change = vec![(end..end, ":d".to_owned())];
+        return Some(respelled("T001", module, source, at, why, change));
+    };
+    name = format!("{name}.{field}");
+    let why = "A string takes names. Give a field to it as an input.";
+    let general = || {
+        let message =
+            format!("{why} Bind it first, as in let {field} = {name}, and write ${field}.");
+        Diagnostic::at("T001", module, at as u32, message)
+    };
+    let body = result(tokens, literal)?;
+    let range = body[0].0 as usize..body[body.len() - 1].2 as usize;
+    let start = tokens[literal - 1].0 as usize;
+    let text = &source[start..tokens[literal].2 as usize];
+    let cut = at - start;
+    let written = |index: usize| {
+        let rest = &text[cut + 1 + name.len()..];
+        format!("{}${index}{rest}", &text[..cut])
+    };
+    let next = match body.iter().position(|t| t.1 == Pipe) {
+        // The literal is a template already. Give it one more input.
+        Some(pipe) if body.get(pipe + 1).is_some_and(|t| t.0 as usize == start) => {
+            let inputs = super::positions(module, &body[..pipe], |t| *t == Comma).ok()?;
+            let before = &source[range.start..body[pipe - 1].2 as usize];
+            let after = &source[tokens[literal].2 as usize..range.end];
+            format!("{before},{name} |> {}{after}", written(inputs.len() + 1))
+        }
+        Some(_) => return Some(general()),
+        None if range.start == start && range.end == tokens[literal].2 as usize => {
+            format!("{name} |> {}", written(0))
+        }
+        // The literal is the only input of the calls around it.
+        None => match pipes::moved(&source[range.clone()]) {
+            Some(chain) if chain.starts_with(&format!("{text} |> ")) => {
+                format!("{name} |> {}{}", written(0), &chain[text.len() + 3..])
+            }
+            _ => return Some(general()),
+        },
+    };
+    Some(respelled(
+        "T001",
+        module,
+        source,
+        at,
+        why,
+        vec![(range, next)],
+    ))
+}
+
+/// Reading a field needs the type of the value. If one type alone has every field
+/// that the equation reads, write it.
+fn owner(
+    module: &str,
+    source: &str,
+    tokens: &[Spanned],
+    at: usize,
+    index: &Index,
+    policy: &Policy,
+) -> Option<Diagnostic> {
+    use Token::*;
+    let place = tokens.iter().position(|t| t.0 as usize == at)?;
+    let (_, Name { name }, _) = &tokens[place] else {
+        return None;
+    };
+    let lines = declarations(source, tokens);
+    let line = lines
+        .iter()
+        .find(|line| line[0].0 as usize <= at && at < line[line.len() - 1].2 as usize)?;
+    let read = |window: &[Spanned]| match window {
+        [
+            (_, Name { name: own }, _),
+            (_, Dot, _),
+            (_, Name { name: field }, _),
+        ] if own == name => Some(field.to_string()),
+        _ => None,
+    };
+    let fields: BTreeSet<_> = line.windows(3).filter_map(read).collect();
+    let list = fields.iter().cloned().collect::<Vec<_>>().join(", ");
+    let owners = index.owners(module, policy, &fields);
+    let equal = line.iter().position(|t| matches!(t.1, Equal | Bang))?;
+    let parameter = line[1..equal]
+        .iter()
+        .find(|t| matches!(&t.1, Name { name: own } if own == name));
+    let why = format!(
+        "Reading {name}.{} needs the type of {name}.",
+        fields.first()?
+    );
+    // An element of a list takes its type from the list.
+    let element = || {
+        let place = line.iter().position(|t| t.0 as usize == at)?;
+        let start = row(line, place);
+        let arrow = start + line[start..].iter().position(|t| t.1 == RArrow)?;
+        let pattern = &line[start..arrow];
+        let listed = matches!(pattern[0].1, LeftSquare)
+            && pattern.windows(2).any(|w| {
+                matches!(w[0].1, LeftSquare | Comma)
+                    && matches!(&w[1].1, Name { name: own } if own == name)
+            });
+        let (_, Name { name: list }, _) = &line[line.iter().position(|t| t.1 == Case)? + 1] else {
+            return None;
+        };
+        let header = &line[1..equal];
+        let list = header
+            .iter()
+            .find(|t| matches!(&t.1, Name { name } if name == list));
+        list.filter(|_| listed)
+    };
+    let (parameter, listed) = match (parameter, element()) {
+        (None, Some(list)) => (Some(list), true),
+        (parameter, _) => (parameter, false),
+    };
+    let Some(parameter) = parameter else {
+        let message = format!("{why} Give {name} to an equation whose parameter names the type.");
+        return Some(Diagnostic::at("T001", module, at as u32, message));
+    };
+    match owners.as_slice() {
+        [only] => {
+            let end = parameter.2 as usize;
+            let ty = if listed {
+                format!(" List({only})")
+            } else {
+                format!(" {only}")
+            };
+            let change = vec![(end..end, ty)];
+            Some(respelled("T001", module, source, at, why, change))
+        }
+        [] => {
+            let message = format!("{why} No type in scope has {list}.");
+            Some(Diagnostic::at("T001", module, at as u32, message))
+        }
+        several => {
+            let message = format!(
+                "{why} {} have {list}. Write one after {name} in the header.",
+                several.join(" and ")
+            );
+            Some(Diagnostic::at("T001", module, at as u32, message))
+        }
+    }
+}
+
+/// The equation of this module that a refused argument goes to, if one of its templates
+/// decides the type: `show writes it as $s:d in row 3, which takes an Int.`
+fn slotted(source: &str, tokens: &[Spanned], at: usize, wanted: &str, given: &str) -> Option<Text> {
+    use Token::*;
+    // Only an Int and a String can go into a slot, and `:d` tells them apart.
+    let decimal = match () {
+        _ if wanted.contains("Int") && given.contains("String") => true,
+        _ if wanted.contains("String") && given.contains("Int") => false,
+        _ => return None,
+    };
+    let lines = declarations(source, tokens);
+    let equation = |token: &Spanned| {
+        let line = lines.iter().find(|line| line[0].1 == token.1)?;
+        match &line[0].1 {
+            Name { name } => Some((name.as_str(), *line)),
+            _ => None,
+        }
+    };
+    let place = tokens.iter().position(|t| t.0 as usize == at)?;
+    let ((name, line), given) = match equation(&tokens[place]) {
+        Some(stage) => (stage, None),
+        // The call around this argument, and the place of the argument in it.
+        None => {
+            let (mut depth, mut k) = (0usize, 0usize);
+            let open = tokens[..place].iter().rposition(|t| {
+                match t.1 {
+                    RightParen | RightSquare | RightBrace => depth += 1,
+                    LeftParen | LeftSquare | LeftBrace if depth > 0 => depth -= 1,
+                    LeftParen => return true,
+                    Comma if depth == 0 => k += 1,
+                    _ => {}
+                }
+                false
+            })?;
+            (equation(tokens.get(open.checked_sub(1)?)?)?, Some(k))
+        }
+    };
+    let equal = line.iter().position(|t| matches!(t.1, Equal | Bang))?;
+    let header = &line[1..equal];
+    let names = header.iter().enumerate().filter_map(|(i, t)| match &t.1 {
+        // The module of a type is no parameter.
+        Name { name } if !matches!(header.get(i + 1), Some((_, Dot, _))) => Some(name.as_str()),
+        _ => None,
+    });
+    let names = names
+        .enumerate()
+        .filter(|(i, _)| given.is_none_or(|k| k == *i));
+    for (_, parameter) in names {
+        for pair in line[equal..].windows(2) {
+            let [(_, Name { name: f }, end), (start, String { .. }, stop)] = pair else {
+                continue;
+            };
+            if f != "f" || end != start {
+                continue;
+            }
+            let text = &source[*start as usize..*stop as usize];
+            for (i, _) in text.match_indices(&format!("${parameter}")) {
+                let rest = &text[i + 1 + parameter.len()..];
+                let whole = !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_');
+                if whole && rest.starts_with(":d") == decimal {
+                    let row = source[..*start as usize].matches('\n').count() + 1;
+                    return Some(match decimal {
+                        true => format!(
+                            "{name} writes it as ${parameter}:d in row {row}, and :d takes an Int."
+                        ),
+                        false => format!(
+                            "{name} writes it as ${parameter} in row {row}, and an Int needs ${parameter}:d."
+                        ),
+                    });
+                }
+            }
+        }
+    }
+    None
+}
+
+/// `"a" + "b"`, as other languages join text.
+fn joined(module: &str, source: &str, plus: &Spanned) -> Diagnostic {
+    let range = plus.0 as usize..plus.2 as usize;
+    let why = "+ adds numbers. <> joins text.";
+    respelled(
+        "T001",
+        module,
+        source,
+        range.start,
+        why,
+        vec![(range, "<>".into())],
+    )
+}
+
+pub(crate) fn explain(
+    mut error: Diagnostic,
+    source: &str,
+    index: &Index,
+    policy: &Policy,
+) -> Diagnostic {
+    let Ok(mut tokens) = scan(&error.module, source) else {
+        return error;
+    };
+    super::reserved::free(source, &mut tokens);
+    let at = error.offset as usize;
+    if error.message.starts_with("Unknown type for record access") {
+        return owner(&error.module, source, &tokens, at, index, policy).unwrap_or(error);
+    }
+    if error
+        .message
+        .starts_with("Private type used in public interface")
+    {
+        let name = |t: &Spanned| match &t.1 {
+            Token::Name { name } => Some(name.to_string()),
+            _ => None,
+        };
+        let equation = tokens.iter().find(|t| t.0 as usize == at).and_then(name);
+        let ty = error
+            .message
+            .lines()
+            .find_map(|line| line.strip_prefix("    "));
+        if let (Some(equation), Some(ty)) = (equation, ty) {
+            error.message = format!(
+                "{equation} is exported and uses {ty}, which is private beside equations. Declare {ty} in a module that holds only types, or take {equation} out of exports."
+            ).into();
+        }
+        return error;
+    }
+    if error.message.starts_with("Invalid guard variable") {
+        let name = tokens
+            .iter()
+            .find(|t| t.0 as usize == at)
+            .map(|t| match &t.1 {
+                Token::Name { name } | Token::UpName { name } => name.to_string(),
+                _ => Text::new(),
+            });
+        let name = name
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| "It".into());
+        error.message = format!(
+            "A guard compares local names and values. {name} has parameters or effects, or it calls this equation. Bind its result with let above the case."
+        ).into();
+        return error;
+    }
+    if error.message.contains("To join two strings together")
+        && let Some(plus) = tokens.iter().find(|t| t.0 as usize == at)
+    {
+        return joined(&error.module, source, plus);
+    }
+    if error
+        .message
+        .contains("To index into a tuple we need to know its size")
+        && let Some((_, Token::Name { name }, _)) = tokens.iter().find(|t| t.0 as usize == at)
+    {
+        error.message = format!(
+            "Reading a part of {name} needs the type of {name}. Write it in the header, as in {name} #(Int, String), or match the tuple with case."
+        )
+        .into();
+        return error;
+    }
+    let absent = [
+        "Unknown variable\nThe custom type variant constructor",
+        "Unknown type\nThe type",
+    ];
+    if let Some(name) = absent
+        .iter()
+        .any(|start| error.message.starts_with(start))
+        .then(|| {
+            let mut parts = error.message.split('`');
+            parts.nth(1).unwrap_or_default().to_owned()
+        })
+        && let Some(path) = index.elsewhere(&name)
+    {
+        error.message = format!(
+            "{path} declares {name}, and {0} does not import {path}. An operator adds it to imports of {0} in aiv.toml.",
+            error.module
+        )
+        .into();
+        return error;
+    }
+    if error.message.starts_with("Constant todo found") {
+        error.message =
+            "A guard cannot have a hole. Leave the guard out and put the hole in the result."
+                .into();
+        return error;
+    }
+    if error.message.starts_with("Unknown module")
+        && !error.message.starts_with("Unknown module ")
+        && let Some((_, Token::Name { name }, _)) = tokens.iter().find(|t| t.0 as usize == at)
+    {
+        // Inside a list or a tuple of a guard, the core takes any qualifier for a module.
+        let lines = declarations(source, &tokens);
+        let own = |line: &&&[Spanned]| (line[0].0..line[line.len() - 1].2).contains(&(at as u32));
+        let line = lines.iter().find(own);
+        if line.is_some_and(|line| super::words::bindings(line).1.contains(name.as_str())) {
+            error.message = format!(
+                "A guard reads a field of {name} alone. Inside a list, a tuple or a constructor, bind it with let above the case."
+            )
+            .into();
+            return error;
+        }
+        let known: Vec<_> = policy
+            .imports
+            .iter()
+            .map(|path| path.rsplit('/').next().unwrap_or(path))
+            .collect();
+        let known = match known.is_empty() {
+            true => "It imports none".to_owned(),
+            false => format!("It has {}", known.join(", ")),
+        };
+        let instead = match name.as_str() {
+            "int" | "string" | "float" => " A template writes an Int, as in f\"$n:d\".",
+            "list" => " An equation goes through a list with case xs, [] and [x, ..rest].",
+            _ => "",
+        };
+        error.message = format!("{} has no module {name}. {known}.{instead}", error.module).into();
+        return error;
+    }
+    if let Some(name) = crate::repair::unknown_value(&error)
+        && super::arity(&error.module, source, name).is_some()
+        && error.message.starts_with("Unknown variable")
+    {
+        let module = &error.module;
+        let writes = matches!(name, "println" | "puts" | "printf" | "echo" | "putStrLn");
+        if writes && policy.imports.contains("aiv/console") {
+            let change = vec![(at..at + name.len(), "print".into())];
+            let why = "print writes a String.";
+            return respelled("T001", module, source, at, why, change);
+        }
+        error.message = format!(
+            "{name} does not exist. If it is a missing equation, aivk skeleton {module}.{name} writes it."
+        ).into();
+        return error;
+    }
+    let evidence = error
+        .cause
+        .as_ref()
+        .and_then(|cause| cause.evidence.as_ref());
+    let Some(Evidence::Contract(contract)) = evidence else {
+        return error;
+    };
+    if let Some(missing) = contract.get("missing").and_then(|rows| rows.as_array()) {
+        let rows = missing.iter().filter_map(|row| row.as_str());
+        let first = Message::from("This case lacks rows. Add");
+        error.message = rows.fold(first, |all, row| all.and(format!("  {row} -> ?")));
+        return error;
+    }
+    let ty = |key: &str| {
+        contract
+            .get(key)
+            .and_then(|ty| ty.as_str())
+            .map(str::to_owned)
+    };
+    if let (Some(wanted), Some(given)) = (ty("type"), ty("given"))
+        && error.message.starts_with("Invalid template slot")
+    {
+        // `$0` and `$name` take a String, and an Int with `:d`.
+        let slot = source[at..].len()
+            - source[at..]
+                .trim_start_matches(|c: char| {
+                    c == '$' || c == '.' || c == '_' || c.is_ascii_alphanumeric()
+                })
+                .len();
+        let end = at + slot;
+        let end = if source[..end].ends_with('.') {
+            end - 1
+        } else {
+            end
+        };
+        let change = match (wanted.as_str(), given.as_str()) {
+            ("String", "Int") => Some((end..end, ":d".to_owned())),
+            ("Int", "String") => Some((end..end + 2, Text::new())),
+            _ => None,
+        };
+        let why = format!("This input is {given}. A slot takes a String, or an Int with :d.");
+        return match change {
+            Some(change) => respelled("T001", &error.module, source, at, why, vec![change]),
+            None => {
+                error.message = why.into();
+                error
+            }
+        };
+    }
+    if let (Some(wanted), Some(given)) = (ty("type"), ty("given"))
+        && error.message.starts_with("Type mismatch")
+    {
+        let arrow = |t: &Spanned| t.0 as usize == at && t.1 == Token::RArrow;
+        if given == "Bool" && tokens.iter().any(arrow) {
+            error.message = format!(
+                "The left side of a row is a condition. This one is {wanted} and not Bool. Compare it, or match the values with case."
+            )
+            .into();
+            return error;
+        }
+        let has = |field: &str| {
+            let owners = index.owners(&error.module, policy, &BTreeSet::from([field.to_owned()]));
+            owners.contains(&given)
+        };
+        if let Some(better) = slot(&error.module, source, &tokens, at, &given, has) {
+            return better;
+        }
+        let place = tokens.iter().position(|t| t.0 as usize == at);
+        let beside = place.into_iter().flat_map(|i| [i + 1, i.wrapping_sub(1)]);
+        let plus = |i: &usize| matches!(tokens.get(*i), Some((_, Token::Plus, _)));
+        let text = |i: usize| matches!(tokens.get(i), Some((_, Token::String { .. }, _)));
+        if let Some(i) = beside.into_iter().find(plus)
+            && (given == "String" || text(i - 1) || text(i + 1))
+        {
+            return joined(&error.module, source, &tokens[i]);
+        }
+        if let Some(why) = slotted(source, &tokens, at, &wanted, &given) {
+            let first = match wanted.starts_with("fn(") {
+                true => "This stage gets another type than it takes.".to_owned(),
+                false => format!("Expected {wanted} and found {given}."),
+            };
+            error.message = format!("{first} {why}").into();
+            return error;
+        }
+        if wanted == "String" && given == "Int" {
+            error.message =
+                "Expected String and found Int. A template writes an Int, as in f\"$n:d\".".into();
+            return error;
+        }
+        // The excerpt shows the place, so two types say the rest.
+        if !error.message.contains("being called as a function") {
+            error.message = format!("Expected {wanted} and found {given}.").into();
+        }
+    }
+    error
+}

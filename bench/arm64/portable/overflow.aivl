@@ -1,8 +1,8 @@
 main!Print =
   let value = 9223372036854775807+1
-  ~p(decimal(value,""))
+  value,"" |> decimal print
 
-decimal n:Int suffix:String =
+decimal n suffix =
   n < 0 -> "negative"
   n == 0 -> suffix
   _ -> decimal(n/10,digit(n%10) <> suffix)

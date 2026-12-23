@@ -12,7 +12,6 @@ trap 'rm -r "$stage"' EXIT
 mkdir "$stage/src"
 cp examples/qwen/src/{bpe,nfc,nfc_data}.aivl bench/qwen/tokenizer.aivl "$stage/src/"
 cat >"$stage/aiv.toml" <<'END'
-edition = 4
 entry = "tokenizer"
 [modules.tokenizer]
 imports = ["aiv/console","aiv/machine","bpe"]

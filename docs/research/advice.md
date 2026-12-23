@@ -13,7 +13,7 @@ bin/aivk advise --explain ID02
 
 The [unsafe specification](../../examples/review/unsafe.toml) deliberately fails. Its linking policy lets a recycled email address identify a different person. The named decision, risk, witness and recommended action let an agent ask a precise question. `--explain` works without a project. A normal review blocks on errors. `--strict` also blocks on warnings. A blocked review exits unsuccessfully with S003. Parse errors use S001 and avoid echoing raw input.
 
-The [rules](../../tools/cli/src/advice.rs) cover identity (ID01–ID12), publication (PUB01–PUB06) and delivery or disclosure choices for a document (DOC01–DOC02). The dev.16 comparison adds ID13, ID14, PUB07, DOC03, DOC04 and SPEC01. These IDs identify findings. The roadmap's PUB-01 through PUB-03 identify acceptance requirements. A passing review covers only declared choices. It cannot test a provider or guarantee that the implementation honors them.
+The [rules](../../tools/cli/src/advice.rs) cover identity (ID01–ID12), publication (PUB01–PUB06) and delivery or disclosure choices for a document (DOC01–DOC02). The comparison with a baseline adds ID13, ID14, PUB07, DOC03, DOC04 and SPEC01. These IDs identify findings. The roadmap's PUB-01 through PUB-03 identify acceptance requirements. A passing review covers only declared choices. It cannot test a provider or guarantee that the implementation honors them.
 
 ## Which identity to use
 
@@ -110,7 +110,7 @@ Use `aivk discover review.main service --args next.title --to Bool` to find the 
 
 ## Pin and verify a change
 
-The dev.16 [Kit source fingerprint](reference.md#which-kit-issued-a-ticket) invalidates earlier generation approvals. The specification digest, approved revision, generated artifact, policy and storage layout answer different questions. A stale revision can refer to an identical generated program. Review the current compiler and inputs before renewing a pin.
+The [Kit source fingerprint](reference.md#which-kit-issued-a-ticket) invalidates earlier generation approvals. The specification digest, approved revision, generated artifact, policy and storage layout answer different questions. A stale revision can refer to an identical generated program. Review the current compiler and inputs before renewing a pin.
 
 Review the preview, including its access report, rule, operation, witness and external obligations. Give the controller the approved revision separately. The following commands assume it supplies `APPROVED_REVISION` and a trusted parent for the new directory. Use exactly the same change string and service role as in the preview.
 

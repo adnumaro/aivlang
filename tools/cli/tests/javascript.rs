@@ -6,8 +6,7 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 
-const CLIENT: &str = "edition=4
-entry='app'
+const CLIENT: &str = "entry='app'
 [modules.app]
 exports=['main']
 imports=['shared/domain']
@@ -20,16 +19,8 @@ fn client() -> TempDir {
     let root = dir.path();
     fs::create_dir_all(root.join("src/shared")).unwrap();
     fs::write(root.join("aiv.toml"), CLIENT).unwrap();
-    fs::write(
-        root.join("src/shared/domain.aivl"),
-        "pub type Model { Model(title: String) }\n",
-    )
-    .unwrap();
-    fs::write(
-        root.join("src/app.aivl"),
-        "main = domain.Model(\"Ready\")\n",
-    )
-    .unwrap();
+    fs::write(root.join("src/shared/domain.aivl"), "Model(title String)\n").unwrap();
+    fs::write(root.join("src/app.aivl"), "main = Model(\"Ready\")\n").unwrap();
     dir
 }
 
@@ -166,8 +157,7 @@ fn link_multiline_runtime_imports_without_changing_user_paths_or_strings() {
     fs::create_dir_all(root.join("src/nested/helpers")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=4
-entry='app'
+        "entry='app'
 [modules.app]
 exports=['main']
 imports=['nested/helpers/aiv_runtime']
@@ -178,7 +168,7 @@ exports=['literal']
     .unwrap();
     fs::write(
         root.join("src/app.aivl"),
-        r#"main = ["./gleam.mjs", ..aiv_runtime.literal()]
+        r#"main = ["./gleam.mjs", ..aiv_runtime.literal]
 "#,
     )
     .unwrap();
@@ -224,7 +214,6 @@ fn unapproved_targets_and_services_never_emit_a_client() {
         "--freestanding",
     );
     for spec in [
-        CLIENT.replace("edition=4", "edition=3"),
         CLIENT.replace("imports=", "grants=['Machine']\nimports="),
         CLIENT.replace("['shared/domain']", "['shared/domain','aiv/console']"),
         include_str!("../../../examples/tasks/aiv.toml").to_string(),
@@ -246,7 +235,7 @@ fn types_spelling_and_effects_are_checked_before_publishing() {
     let dir = client();
     let root = dir.path();
     for (body, code) in [
-        ("main = domain.Model(3)", "T001"),
+        ("main = Model(3)", "T001"),
         ("main =\n  True", "P007"),
         ("main!Print = 1", "J001"),
         ("main = 9007199254740993", "J002"),
@@ -277,7 +266,7 @@ fn preserve_previous_and_unmanaged_outputs() {
     success(root);
     let entry = js.join("app.mjs");
     let previous = fs::read(&entry).unwrap();
-    fs::write(root.join("src/app.aivl"), "main = domain.Model(3)").unwrap();
+    fs::write(root.join("src/app.aivl"), "main = Model(3)").unwrap();
     refused(build(root).output().unwrap(), "T001");
     assert_eq!(fs::read(&entry).unwrap(), previous);
     fs::write(root.join("src/app.aivl"), "main = 8").unwrap();
@@ -289,4 +278,19 @@ fn preserve_previous_and_unmanaged_outputs() {
     fs::write(&entry, "edited").unwrap();
     refused(build(root).output().unwrap(), "B003");
     assert_eq!(fs::read_to_string(&entry).unwrap(), "edited");
+}
+
+/// The decimal slot of a template named a module that no target but the BEAM has.
+/// The client checked and built, then failed when it ran.
+#[cfg(feature = "javascript")]
+#[test]
+fn a_decimal_slot_of_a_template_needs_no_module() {
+    let dir = client();
+    let root = dir.path();
+    let source = "main = \"n\",3 |> f\"$0 ($1:d)\"\n";
+    fs::write(root.join("src/app.aivl"), source).unwrap();
+    success(root);
+    let code = fs::read_to_string(root.join("build/js/app.mjs")).unwrap();
+    assert!(code.contains("BigInt(n).toString()"), "{code}");
+    assert!(!code.contains("$template"), "{code}");
 }

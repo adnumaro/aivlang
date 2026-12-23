@@ -1,4 +1,0 @@
-Authorize a catalogue read from a JSON object. Return exactly {"action":"read"} if all conditions hold, otherwise {"action":"denied"}.
-- exists must be true. One or both of view and edit must be true. Count only the JSON boolean true as a positive grant.
-- version, session_version, now and expires must all be nonnegative JSON integers. Reject floats, booleans, decimal strings, missing fields and null for these values. version must equal session_version and now must be strictly less than expires.
-- operation must be one of "overview", "browse", "detail" or "media". Never allow a write. Ignore extra fields.

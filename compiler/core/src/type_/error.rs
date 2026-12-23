@@ -347,6 +347,12 @@ pub enum Error {
         given: Arc<Type>,
     },
 
+    InvalidTemplateSlot {
+        location: SrcSpan,
+        decimal: bool,
+        given: Arc<Type>,
+    },
+
     NotATupleUnbound {
         location: SrcSpan,
     },
@@ -1423,6 +1429,7 @@ impl Error {
             | Error::DuplicateVarInPattern { location, .. }
             | Error::OutOfBoundsTupleIndex { location, .. }
             | Error::NotATuple { location, .. }
+            | Error::InvalidTemplateSlot { location, .. }
             | Error::NotATupleUnbound { location, .. }
             | Error::RecordAccessUnknownType { location, .. }
             | Error::RecordUpdateInvalidConstructor { location, .. }

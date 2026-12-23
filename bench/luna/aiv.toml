@@ -1,6 +1,0 @@
-edition=3
-entry="main"
-[modules.main]
-exports=["main"]
-imports=["aiv/json"]
-calls=[]

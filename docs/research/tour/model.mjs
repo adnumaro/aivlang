@@ -13,7 +13,7 @@ export const groups = {
 };
 export const labels = {
   equivalent: 'Equivalent', sugar: 'Sugar / expansion', spacing: 'Spacing',
-  grouping: 'Grouping', different: 'Different meaning', rejected: 'Rejected', historical: 'Edition 3 only'
+  grouping: 'Grouping', different: 'Different meaning', rejected: 'Rejected'
 };
 export const counted = v => ['equivalent', 'sugar'].includes(v.kind);
 export const main = 'src/main.aivl';
@@ -27,8 +27,8 @@ const inputs = [
   'Cargo.toml', 'compiler/core/src/parse.rs', 'compiler/core/src/parse/lexer.rs',
   'compiler/core/src/parse/token.rs', 'compiler/core/src/type_/expression.rs', 'compiler/core/src/type_/prelude.rs',
   'compiler/transition/src/manifest.rs', 'packages/postgres/src/policy.rs',
-  ...['lib','field_syntax','object_syntax','string_syntax','sigils'].map(s => 'compiler/frontend/src/' + s + '.rs'),
-  ...['equations','equations/canonical','equations/chain','single','variants','web/ui','web/projection',
+  ...['lib','field_syntax','object_syntax','string_syntax'].map(s => 'compiler/frontend/src/' + s + '.rs'),
+  ...['equations','equations/canonical','equations/pipes','equations/names','equations/types','single','web/ui','web/projection',
       'effects','inputs','runtime','context','protocol','protocol/check','access','web/records','infra/entities',
       'infra/reads','infra/http','web/related'].map(s => 'tools/cli/src/' + s + '.rs'),
   'packages/core/flow.gleam','packages/core/scoped_store.gleam','packages/core/privacy.gleam',
@@ -50,8 +50,7 @@ export function loadTour(read) {
       assert(!ids.has(id) && title, id);
       ids.add(id);
     }
-    if (lesson.manifest) assert.match(lesson.manifest, /^edition\s*=\s*4\s*$/m);
-    else assert(!lesson.files && typeof lesson.output === 'string', lesson.id);
+    if (!lesson.manifest) assert(!lesson.files && typeof lesson.output === 'string', lesson.id);
     for (const file of Object.keys(lesson.files || {}))
       assert(file !== main && /^(src\/[a-z][a-z0-9_]*\.aivl|infra\/(entities\.aivl|(storage|reads|http)\.toml))$/.test(file), file);
     const files = projectFiles(lesson);
@@ -67,7 +66,7 @@ export function loadTour(read) {
       for (const v of op.variants) {
         assert(Object.hasOwn(labels,v.kind) && typeof v.code === 'string' && !seen.has(v.code), op.id);
         seen.add(v.code);
-        assert.equal(!!v.error, ['rejected','historical'].includes(v.kind), op.id);
+        assert.equal(!!v.error, v.kind === 'rejected', op.id);
         assert.equal(typeof v.output === 'string', v.kind === 'different' && lesson.output !== undefined, op.id);
       }
     }
@@ -83,7 +82,6 @@ export function* cases(lessons) {
       const file = op.file || main;
       for (const [i,v] of op.variants.entries()) {
         const edited = files[file].replace(op.canonical, () => v.code);
-        if (file==='aiv.toml') assert.match(edited,/^edition\s*=\s*4\s*$/m);
         yield {id:op.id + '/' + i, lesson, v, files:{...files,[file]:edited}};
       }
     }
