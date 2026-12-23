@@ -165,8 +165,8 @@ exports=['announce']"
             &["--from", "String"],
             if granted {
                 &[
-                    "console.println(String)->Nil!Print",
                     "output.announce(String)->Nil!Print",
+                    "print(String)->String!Print",
                 ]
             } else {
                 &["output.announce(String)->Nil!Print"]
@@ -196,8 +196,8 @@ exports=['result']",
             ("app", "main = 0"),
             ("left/math", "left n Int = n"),
             ("right/math", "right n Int = n"),
-            ("bridge", "load n Int = n + app.main()"),
-            ("endpoint", "result n Int = bridge.load(n)"),
+            ("bridge", "load n = n + app.main"),
+            ("endpoint", "result n = bridge.load(n)"),
         ],
     );
     expect(dir.path(), "app.main", &["--from", "Int"], &["none"]);
@@ -247,8 +247,6 @@ fn a_committer_cannot_discover_the_request_issuer() {
         root,
         op,
         &["--from", "request"],
-        &[
-            "chapters.commit(chapters.Request)->Result(chapters.Receipt,chapters.Failure)!Read<chapters>,Write<chapters>",
-        ],
+        &["chapters.commit(Request)->Result(Receipt,Failure)!Read<chapters>,Write<chapters>"],
     );
 }

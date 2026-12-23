@@ -6,7 +6,9 @@ use std::{fs, path::Path, process::Command, time::Instant};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const OP: &str = "main.visible";
-const HEADER: &str = "main = Nil\nvisible owner:Bool role:domain.Role paused:Bool = ";
+const HEADER: &str = "main = Nil\nvisible owner role Role paused = ";
+// The generated body matches role, so its header needs no type.
+const SHORT: &str = "main = Nil\nvisible owner role paused = ";
 const OLD: &str = "owner && !paused";
 const TAIL: &str = "\nneighbor n = n + 1\n";
 
@@ -29,7 +31,7 @@ fn fixture(root: &Path, unrelated: usize) -> Vec<(String, String)> {
         manifest.push_str(&format!("[modules.extra_{i:02}]\nexports=['add']\n"));
         files.push((
             format!("src/extra_{i:02}.aivl"),
-            format!("add n:Int = n + {i}\n"),
+            format!("add n = n + {i}\n"),
         ));
     }
     files.push(("aiv.toml".into(), manifest));
@@ -99,7 +101,7 @@ fn measure(unrelated: usize) -> (Value, String) {
         let emitted = fs::read_to_string(output.join(name)).unwrap();
         if name == "src/main.aivl" {
             let body = emitted
-                .strip_prefix(HEADER)
+                .strip_prefix(SHORT)
                 .unwrap()
                 .strip_suffix(TAIL)
                 .unwrap();
@@ -140,7 +142,7 @@ fn measure(unrelated: usize) -> (Value, String) {
     }
 
     // Even an unused module is checked before a stale pin can be considered.
-    fs::write(root.join("src/extra_00.aivl"), "add n Int = n + True\n").unwrap();
+    fs::write(root.join("src/extra_00.aivl"), "add n = n + True\n").unwrap();
     let err = decide().arg("--brief").output().unwrap();
     assert!(!err.status.success() && err.stdout.is_empty(), "{err:?}");
     assert_eq!(

@@ -29,29 +29,24 @@ fn kit(dir: &TempDir) -> Command {
 }
 
 #[test]
-fn both_error_spellings_return_typed_values_and_execution_continues() {
-    for source in [MAIN.to_owned(), MAIN.replace("~e(", "Error(")] {
-        let dir = project(&source);
-        let out = kit(&dir)
-            .args(["describe", "main.username", "--json"])
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "{out:?}");
-        let info: Value = serde_json::from_slice(&out.stdout).unwrap();
-        assert_eq!(
-            info["inferred"]["returns"],
-            "Result(String, SignupError)"
-        );
-        assert_eq!(info["inferred"]["effects"], json!([]));
+fn an_error_is_a_typed_value_and_execution_continues() {
+    let dir = project(MAIN);
+    let out = kit(&dir)
+        .args(["describe", "main.username", "--json"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let info: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(info["inferred"]["returns"], "Result(String, SignupError)");
+    assert_eq!(info["inferred"]["effects"], json!([]));
 
-        let out = kit(&dir).arg("run").output().unwrap();
-        assert!(out.status.success(), "{out:?}");
-        assert_eq!(
-            out.stdout,
-            b"Choose a username.\nUsername is reserved.\nWelcome, Ada!\n"
-        );
-        assert!(out.stderr.is_empty(), "{out:?}");
-    }
+    let out = kit(&dir).arg("run").output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        out.stdout,
+        b"Choose a username.\nUsername is reserved.\nWelcome, Ada!\n"
+    );
+    assert!(out.stderr.is_empty(), "{out:?}");
 }
 
 #[test]
@@ -89,20 +84,28 @@ fn error_payloads_and_fields_must_match_the_domain_type() {
 
 #[test]
 fn rendering_requires_success_and_every_error_constructor() {
-    for pattern in ["Ok(name)", "Error(Missing)", "Error(domain.Error("] {
+    for (pattern, missing) in [
+        ("Ok(name)", "\n  Ok(_) -> ?"),
+        ("Error(Missing)", "\n  Error(Missing) -> ?"),
+        (
+            "Error(domain.Error(",
+            "\n  Error(domain.Error(field, reason)) -> ?",
+        ),
+    ] {
         let arm = MAIN
             .lines()
             .find(|line| line.trim_start().starts_with(pattern))
             .unwrap();
         let diagnostic = reject(arm, "", "T001");
         let message = diagnostic["message"].as_str().unwrap();
-        assert!(message.contains("exhaustive"), "{message}");
+        assert!(message.contains("This case lacks rows"), "{message}");
+        assert!(message.contains(missing), "{message}");
     }
 }
 
 #[test]
 fn throwing_is_not_an_error_value_and_aborting_requires_authority() {
-    reject("Error(Missing)", "throw domain.Missing", "P003");
+    reject("Error(Missing)", "throw Missing", "P003");
     reject("Error(Missing)", "panic", "E301");
 }
 
@@ -150,22 +153,25 @@ fn replay_nine_domain_error_edits() {
 }
 
 #[test]
-fn positional_payloads_keep_arity_and_types_but_equal_types_can_be_swapped() {
-    reject(
-        r#"domain.Error(field: "Username",reason: "reserved")"#,
-        r#"domain.Error("Username")"#,
-        "T001",
+fn payloads_keep_arity_and_names_so_equal_types_are_never_swapped() {
+    const NAMED: &str = r#"domain.Error(field: "Username", reason: "reserved")"#;
+    for (payload, code) in [
+        (r#"domain.Error("Username")"#, "P009"),
+        (r#"domain.Error(field: "Username")"#, "P009"),
+        (r#"domain.Error("Username","reserved")"#, "P009"),
+        (r#"domain.Error "Username" "reserved""#, "P009"),
+    ] {
+        reject(NAMED, payload, code);
+    }
+    let turned = MAIN.replace(
+        NAMED,
+        r#"domain.Error(reason: "reserved", field: "Username")"#,
     );
-    reject(
-        r#"domain.Error(field: "Username",reason: "reserved")"#,
-        r#"domain.Error "Username" "reserved""#,
-        "P003",
-    );
-    let swapped = project(&MAIN.replace(r#""Username","reserved""#, r#""reserved","Username""#));
-    let out = kit(&swapped).arg("run").output().unwrap();
+    assert_ne!(turned, MAIN);
+    let out = kit(&project(&turned)).arg("run").output().unwrap();
     assert!(out.status.success(), "{out:?}");
     assert_eq!(
         out.stdout,
-        b"Choose a username.\nreserved is Username.\nWelcome, Ada!\n"
+        b"Choose a username.\nUsername is reserved.\nWelcome, Ada!\n"
     );
 }

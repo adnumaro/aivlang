@@ -60,7 +60,7 @@ fn properties_do_not_invent_observations_or_add_comments_to_the_prompt() {
     let result = ask(props, &["describe", "main.greeting"], true);
     assert_eq!(
         result["inferred"],
-        json!({"public":false,"params":["name:String"],"returns":"String","effects":[],"called_by":["main.main"],"calls":[]})
+        json!({"public":false,"params":["name String"],"returns":"String","effects":[],"called_by":["main.main"],"calls":[]})
     );
     assert_eq!(
         result["declared"],
@@ -75,9 +75,9 @@ fn properties_do_not_invent_observations_or_add_comments_to_the_prompt() {
     assert_eq!(entry["inferred"]["effects"], json!(["Print"]));
     assert_eq!(
         entry["inferred"]["calls"],
-        json!(["aiv/console.println", "main.greeting"])
+        json!(["main.greeting", "print"])
     );
-    assert_eq!(entry["inferred"]["returns"], "Nil");
+    assert_eq!(entry["inferred"]["returns"], "String");
     let card = ask(
         "[intent.'main.main']\ngoal='untrusted prose'",
         &["teach", "main.main"],

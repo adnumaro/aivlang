@@ -94,7 +94,7 @@ fn text_bytes_counts_utf8_without_normalizing_or_counting_scalars() {
 }
 
 #[test]
-fn literal_and_decoded_noncharacters_agree_in_edition_four() {
+fn literal_and_decoded_noncharacters_agree() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();

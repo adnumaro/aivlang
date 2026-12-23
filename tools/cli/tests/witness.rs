@@ -19,7 +19,7 @@ fn project(rule: &str) -> TempDir {
     fs::write(root.join("aiv.toml"), MANIFEST).unwrap();
     fs::write(
         root.join("src/main.aivl"),
-        format!("main!Print = ~p\"forbidden-startup-marker\"\n{rule}\n"),
+        format!("main!Print = print(\"forbidden-startup-marker\")\n{rule}\n"),
     )
     .unwrap();
     dir
@@ -56,7 +56,7 @@ fn witness(old: &Path, new: &Path, op: &str, review: Option<&Path>, code: Option
 fn the_same_operation_observes_a_changed_helper_in_both_directions() {
     let make = |body: &str| {
         project(&format!(
-            "allow owner:Bool member:Bool = choose(owner, member)\nchoose a:Bool b:Bool = {body}"
+            "allow owner member = choose(owner, member)\nchoose a Bool b Bool = {body}"
         ))
     };
     let old = make("a");
@@ -86,15 +86,14 @@ fn the_same_operation_observes_a_changed_helper_in_both_directions() {
 
 #[test]
 fn the_full_eight_parameter_table_can_match_or_differ_at_the_last_input() {
-    let header = "allow a:Bool b:Bool c:Bool d:Bool e:Bool f:Bool g:Bool h:Bool";
-    let p = project(&format!("{header} = a && b && c && d && e && f && g && h"));
+    let p = project("allow a b c d e f g h = a && b && c && d && e && f && g && h");
     let report = compare(p.path(), p.path(), "main.allow", None);
     assert_eq!(report["cases"], 256);
     assert_eq!(report["changed"], 0);
     assert!(report["first_newly_allowed"].is_null());
     assert!(report["first_newly_denied"].is_null());
     assert!(report.get("equivalent").is_none());
-    let new = project(&format!("{header} = False"));
+    let new = project("allow a Bool b Bool c Bool d Bool e Bool f Bool g Bool h Bool = False");
     let last = compare(p.path(), new.path(), "main.allow", None);
     assert_eq!(last["cases"], 256);
     assert_eq!(last["changed"], 1);
@@ -122,9 +121,11 @@ fn compare_public_labels_and_never_run_a_failing_entry_point() {
             "entry='main'\n[modules.main]\nexports=['main','allow']\ngrants=['Abort']\n",
         )
         .unwrap();
-        fs::write(p.path().join("src/main.aivl"), format!(
-            "pub command main() -> Int ! {{Abort}} {{ panic }}\npub pure allow({label} x: Bool) -> Bool {{ x }}\n"
-        )).unwrap();
+        fs::write(
+            p.path().join("src/main.aivl"),
+            format!("main!Abort = panic\nallow {label} Bool = {label}\n"),
+        )
+        .unwrap();
         p
     };
     let old = make("owner");
@@ -136,12 +137,12 @@ fn compare_public_labels_and_never_run_a_failing_entry_point() {
 
 #[test]
 fn changing_contracts_or_reordering_boolean_arguments_stops_the_comparison() {
-    let rule = "allow owner:Bool member:Bool = owner";
+    let rule = "allow owner Bool member Bool = owner";
     let old = project(rule);
     for changed in [
-        "allow member:Bool owner:Bool = owner",
-        "allow renamed:Bool member:Bool = renamed",
-        "allow owner:Bool = owner",
+        "allow member Bool owner Bool = owner",
+        "allow renamed Bool member Bool = renamed",
+        "allow owner Bool = owner",
     ] {
         compare(
             old.path(),
@@ -170,14 +171,14 @@ fn changing_contracts_or_reordering_boolean_arguments_stops_the_comparison() {
 #[test]
 fn refuse_private_effectful_unresolved_or_out_of_scope_operations() {
     for (rule, op) in [
-        ("allow x:Bool = x\nhidden x:Bool = x", "main.hidden"),
-        ("allow x:Bool = x", "main.missing"),
-        ("allow x:Bool!Trace = ~t(x)", "main.allow"),
-        ("allow x:Int = x == 0", "main.allow"),
-        ("allow x:Bool = 1", "main.allow"),
+        ("allow x Bool = x\nhidden x Bool = x", "main.hidden"),
+        ("allow x Bool = x", "main.missing"),
+        ("allow x Bool!Trace = trace(x)", "main.allow"),
+        ("allow x = x == 0", "main.allow"),
+        ("allow x Bool = 1", "main.allow"),
         ("allow x = x", "main.allow"),
         (
-            "allow a:Bool b:Bool c:Bool d:Bool e:Bool f:Bool g:Bool h:Bool i:Bool = a",
+            "allow a Bool b Bool c Bool d Bool e Bool f Bool g Bool h Bool i Bool = a",
             "main.allow",
         ),
     ] {
@@ -188,8 +189,8 @@ fn refuse_private_effectful_unresolved_or_out_of_scope_operations() {
 
 #[test]
 fn a_timeout_after_a_completed_case_never_returns_a_partial_comparison() {
-    let old = project("allow x:Bool = x");
-    let new = project("allow x:Bool = x && allow(x)");
+    let old = project("allow x Bool = x");
+    let new = project("allow x = x && again(x)\nagain x = allow(x)");
     compare(old.path(), new.path(), "main.allow", Some("W003"));
 }
 
@@ -228,14 +229,9 @@ fn finite(domain: &str, rule: &str) -> TempDir {
 
 #[test]
 fn mixed_domains_compare_exact_rows_in_declaration_order() {
-    let make = |body: &str| {
-        finite(
-            DOMAIN,
-            &format!("allow role:domain.Role verified:Bool stage:domain.Stage = {body}"),
-        )
-    };
-    let old = make("role == domain.TeamLead && !verified");
-    let new = make("verified && stage == domain.InReview");
+    let make = |rule: &str| finite(DOMAIN, rule);
+    let old = make("allow role verified stage Stage = role == domain.TeamLead && !verified");
+    let new = make("allow role domain.Role verified stage = verified && stage == InReview");
     let dir = tempdir().unwrap();
     let path = dir.path().join("review.json");
     let mut review = reviewed(old.path(), &["role", "verified", "stage"]);
@@ -267,7 +263,7 @@ fn mixed_domains_compare_exact_rows_in_declaration_order() {
         json!(["TeamLead", false, "InReview"])
     );
 
-    let wrong = make("verified && stage == domain.Draft");
+    let wrong = make("allow role domain.Role verified stage = verified && stage == Draft");
     let mismatch = check(wrong.path(), Some("W007"));
     let details = &mismatch["details"];
     assert_eq!(details["missing"], 3);
@@ -290,7 +286,7 @@ fn mixed_domains_compare_exact_rows_in_declaration_order() {
 fn reject_wrong_enum_or_boolean_cells_before_observation() {
     let old = finite(
         DOMAIN,
-        "allow role:domain.Role verified:Bool = verified && allow(role,verified)",
+        "allow role domain.Role verified = verified && again(role,verified)\nagain role verified = allow(role,verified)",
     );
     let dir = tempdir().unwrap();
     let path = dir.path().join("review.json");
@@ -320,15 +316,12 @@ fn reject_wrong_enum_or_boolean_cells_before_observation() {
 
 #[test]
 fn nominal_identity_and_constructor_order_are_part_of_the_contract() {
-    let rule = "allow role:domain.Role = True";
+    let rule = "allow role domain.Role = True";
     let old = finite(DOMAIN, rule);
     for new in [
-        finite(DOMAIN, "allow role:other.Role = True"),
-        finite(DOMAIN, "allow role:Bool = True"),
-        finite(
-            "Rank = TeamLead | Admin | Reader",
-            "allow role:domain.Rank = True",
-        ),
+        finite(DOMAIN, "allow role other.Role = True"),
+        finite(DOMAIN, "allow role Bool = True"),
+        finite("Rank = TeamLead | Admin | Reader", "allow role Rank = True"),
         finite("Role = Admin | TeamLead | Reader", rule),
         finite("Role = TeamLead | Admin | Author", rule),
         finite("Role = TeamLead | Admin", rule),
@@ -340,14 +333,14 @@ fn nominal_identity_and_constructor_order_are_part_of_the_contract() {
 #[test]
 fn repeated_enum_parameters_can_reach_the_exact_table_limit() {
     let domain = "Role = TeamLead | Admin | Reader | Author";
-    let make = |body| {
-        finite(
-            domain,
-            &format!("allow a:domain.Role b:domain.Role c:domain.Role d:domain.Role = {body}"),
-        )
-    };
-    let old = make("False");
-    let new = make("d == domain.Author || c == domain.Admin");
+    let old = finite(
+        domain,
+        "allow a domain.Role b domain.Role c domain.Role d domain.Role = False",
+    );
+    let new = finite(
+        domain,
+        "allow a domain.Role b domain.Role c d = d == Author || c == domain.Admin",
+    );
     let report = compare(old.path(), new.path(), "main.allow", None);
     assert_eq!(report["cases"], 256);
     assert_eq!(report["changed"], 112);
@@ -359,37 +352,42 @@ fn repeated_enum_parameters_can_reach_the_exact_table_limit() {
 
 #[test]
 fn reject_unsupported_enums_colliding_tags_and_excess_combinations() {
-    let rule = "allow role:domain.Role = True";
+    let rule = "allow role domain.Role = True";
     for (domain, rule) in [
         ("Role = Guest | Member(Int)", rule),
-        ("pub opaque type Role { Guest Member }", rule),
         (
             "Role(a) = Guest | Member(a)",
-            "allow role:domain.Role(Int) = True",
+            "allow role domain.Role(Int) = True",
         ),
-        (DOMAIN, "allow a:domain.Role b:other.Role = True"),
+        (DOMAIN, "allow a domain.Role b other.Role = True"),
         (
             DOMAIN,
-            "allow a:domain.Role b:domain.Role c:domain.Role d:domain.Role e:domain.Role f:Bool = True",
+            "allow a domain.Role b domain.Role c domain.Role d domain.Role e domain.Role f Bool = True",
         ),
         (
             "One = Unit",
-            "allow a:domain.One b:domain.One c:domain.One d:domain.One e:domain.One f:domain.One g:domain.One h:domain.One i:domain.One = True",
+            "allow a One b One c One d One e One f One g One h One i One = True",
         ),
     ] {
         let p = finite(domain, rule);
         compare(p.path(), p.path(), "main.allow", Some("W001"));
     }
+    // Only domain looks inside a type beside its equations.
+    let p = finite("Role = Guest | Member\nfirst = Guest", rule);
+    let manifest = fs::read_to_string(p.path().join("aiv.toml")).unwrap();
+    let shared = manifest.replace(
+        "[modules.domain]\nexports=[]",
+        "[modules.domain]\nexports=['first']",
+    );
+    assert_ne!(shared, manifest);
+    fs::write(p.path().join("aiv.toml"), shared).unwrap();
+    compare(p.path(), p.path(), "main.allow", Some("W001"));
 }
 
 #[test]
 fn one_invited_member_exception_does_not_authorize_another_person() {
-    let make = |body: &str| {
-        project(&format!(
-            "allow owner:Bool member:Bool invited:Bool verified:Bool blocked:Bool = {body}"
-        ))
-    };
-    let old = make("owner && !blocked");
+    let old =
+        project("allow owner member Bool invited Bool verified Bool blocked = owner && !blocked");
     let file = tempdir().unwrap();
     let path = file.path().join("review.json");
     let mut review = reviewed(
@@ -399,17 +397,17 @@ fn one_invited_member_exception_does_not_authorize_another_person() {
     review["allow"] = json!([[false, true, true, true, false]]);
     let text = review.to_string();
     fs::write(&path, &text).unwrap();
-    let check = |body, code| {
+    let check = |rule, code| {
         witness(
             old.path(),
-            make(body).path(),
+            project(rule).path(),
             "main.allow",
             Some(&path),
             code,
         )
     };
     let matching = check(
-        "!blocked && { owner || { member && invited && verified } }",
+        "allow owner member invited verified blocked = !blocked && (owner || (member && invited && verified))",
         None,
     );
     assert_eq!(matching["expectation"]["status"], "match");
@@ -425,7 +423,7 @@ fn one_invited_member_exception_does_not_authorize_another_person() {
     );
 
     let widened = check(
-        "!blocked && { owner || { invited && verified } }",
+        "allow owner member Bool invited verified blocked = !blocked && (owner || (invited && verified))",
         Some("W007"),
     );
     let d = &widened["details"];
@@ -444,7 +442,7 @@ fn one_invited_member_exception_does_not_authorize_another_person() {
 
     // Same total change count and direction, wrong membership.
     let replacement = check(
-        "!blocked && { owner || { !member && invited && verified } }",
+        "allow owner member invited verified blocked = !blocked && (owner || (!member && invited && verified))",
         Some("W007"),
     );
     let d = &replacement["details"];
@@ -464,8 +462,8 @@ fn one_invited_member_exception_does_not_authorize_another_person() {
 
 #[test]
 fn both_directions_are_required_and_a_redundant_change_is_an_error() {
-    let old = project("allow owner:Bool member:Bool = owner");
-    let new = project("allow owner:Bool member:Bool = member");
+    let old = project("allow owner Bool member Bool = owner");
+    let new = project("allow owner Bool member Bool = member");
     let dir = tempdir().unwrap();
     let path = dir.path().join("review.json");
     let mut review = reviewed(old.path(), &["owner", "member"]);
@@ -487,7 +485,7 @@ fn both_directions_are_required_and_a_redundant_change_is_an_error() {
 
 #[test]
 fn reject_ambiguous_malformed_or_stale_reviews_before_execution() {
-    let old = project("allow a:Bool b:Bool = a && allow(a,b)");
+    let old = project("allow a b Bool = a && again(a,b)\nagain a b = allow(a,b)");
     let dir = tempdir().unwrap();
     let path = dir.path().join("review.json");
     let valid = reviewed(old.path(), &["a", "b"]);
