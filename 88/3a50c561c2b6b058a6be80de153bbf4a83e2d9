@@ -1,0 +1,57 @@
+docs/research/outbound.md
+  s_d7e74acac0c60d::t_fe5851329ddedb 499,512-514
+  s_d7e74acac0c60d::t_d5532c2f7c18fe 441,484,510,523-531,533-535,563,637,639-642
+  s_d7e74acac0c60d::t_e96736dac696ec 532
+  s_d7e74acac0c60d::t_0bc8d8aaecf472 851
+tools/cli/tests/delivery_postgres/promises.rs
+  s_d7e74acac0c60d::t_713b48b7e6db69 740
+CHANGELOG.md
+  s_d7e74acac0c60d::t_a615e41e4ef936 23,25
+bench/escapes/README.md
+  s_d7e74acac0c60d::t_a615e41e4ef936 86-87
+packages/server/delivery.hrl
+  s_d7e74acac0c60d::t_e96736dac696ec 384,736-738,747-748
+  s_d7e74acac0c60d::t_8577321eed42e3 108-112
+  s_d7e74acac0c60d::t_713b48b7e6db69 106,124,183-188,190,195,205,208-235,251,260,365,369,373-383,385-388,393,396,400,402-404,407-415,417,420-421,423-424,427-429,490,500,530,577,746,752-757,760,769-770,779-783,789-790,798,804-806
+  s_d7e74acac0c60d::t_843f22eee12fba 93-99,107,113-114,116-123,430-442,732-735,739-745,749-751
+runtime/beam/dispatch.escript
+  s_d7e74acac0c60d::t_713b48b7e6db69 288-289,311
+  s_d7e74acac0c60d::t_56030f737cfe60 301
+bench/escapes/queue/cases.md
+  s_d7e74acac0c60d::t_a615e41e4ef936 1,3,7,16
+  s_d7e74acac0c60d::t_e96736dac696ec 17
+tools/cli/tests/delivery_postgres/review.rs
+  s_d7e74acac0c60d::t_fe5851329ddedb 1198,1200-1202,1204
+  s_d7e74acac0c60d::t_6b312cd67b47ef 465-466,468-474,652-654,661-670,672-673,675-676,682-683,685-690,1179,1190-1196,1199,1203,1205-1214,1219-1220,1225-1228,1230-1236,1238,1264-1265,1270,1283-1286,1300-1301
+  s_d7e74acac0c60d::t_e96736dac696ec 1136-1178,1180-1189,1197,1216-1218,1221-1224,1229,1237,1239-1263,1266-1269,1271-1282,1287-1299
+  s_d7e74acac0c60d::t_713b48b7e6db69 288
+  s_d7e74acac0c60d::t_ada524b4fd71ff 1133-1135,1215
+tools/cli/src/delivery.rs
+  s_d7e74acac0c60d::t_713b48b7e6db69 405
+tools/cli/tests/delivery.rs
+  s_d7e74acac0c60d::t_5bb121b442c512 5
+  s_d7e74acac0c60d::t_fe5851329ddedb 1140-1245
+docs/research/escapes.md
+  s_d7e74acac0c60d::t_a615e41e4ef936 507
+  s_d7e74acac0c60d::t_d539df15254ebc 492-506
+docs/research/Aiv.sha256
+  s_d7e74acac0c60d::t_77e91544a1674a 1
+docs/research/status.md
+  s_d7e74acac0c60d::t_7049ffbd912066 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "883a50c561c2b6b058a6be80de153bbf4a83e2d9",
+  "prompts": {},
+  "sessions": {
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
