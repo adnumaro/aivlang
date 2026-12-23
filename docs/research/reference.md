@@ -185,7 +185,9 @@ A finished line promises the meaning of its author. Where two readings fit, the 
 - One refusal names every equation at fault, each with its row. An equation with two faults shows the first one. A type declaration that does not parse ends the round, because everything can depend on it.
 - There is no function value and no form for a list, only recursion. [Five forms](ideas.md#five-forms-for-a-list) are measured and wait for the trial.
 - C008 stops a scoped edit whose body leaves a part of the result type open.
-- `aivk decide` with a policy file, `aivk derive` and `bench/readings` generate edition 4. `[transitions]` needs edition 2.
+- `aivk decide` with a policy file and `aivk derive` write this edition. The followers of `[dispatch]` still write edition 4.
+- `[transitions]` works. A wrong clause ends the round, as a type declaration does. An editor of clauses uses `teach` and `fill`, never `repair`.
+- A type beside equations stays in its module. No other module can hold its values, so a type that only one module can build has no form yet.
 - The other chapters of this book and most examples show edition 4. `aivk teach` and every message follow the edition of the project.
 
 `echo`, `test`, `else` and five other words that mean nothing in an equation are ordinary names. A word that stays reserved is named in the refusal, with a name that works. There is no limit on bindings or conditions. A row of a decision can hold a `case`.

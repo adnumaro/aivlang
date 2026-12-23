@@ -827,7 +827,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             Diagnostic::project(
                 "R010",
                 format!(
-                    "Transition {operation} requires a dedicated module with one matching export, no grants and no imports."
+                    "Transition {operation} requires edition 2 or 5 and a dedicated module with one matching export, no grants and no imports."
                 ),
             )
         };

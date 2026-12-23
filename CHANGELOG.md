@@ -14,6 +14,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - In edition 5, `print` and `trace` mean the same in every module and no name can hide them. A plain String that holds `$name` for a name in scope shows the row for its value and the row for its characters.
 - In edition 5, any `f"..."` writes an Int with `$name:d`, as in `print(f"total $n:d")`. The first lesson, `discover` and the refusals show this form. `$0:d` also works on the freestanding ARM64 target.
 - In edition 5, a row can end with its arrow and hold `let` rows below it, with the value in the last one. The refusal of a `let` between two conditions prints this form.
+- A project of edition 5 can hold a `[transitions]` module. No repair touches its clauses.
+- `aivk decide` with a policy file and `aivk derive` write their projects in edition 5. `aivk reading` takes a request with `edition = 5`, whose inputs read `"who Person"`.
 - In edition 5, T006 refuses a call to itself that keeps every value that led to it, as in `[x, ..rest] -> x + sum(xs)`, because it never ends.
 - In edition 5, one round of `check` names every equation at fault, with every finished row. A type declaration that does not parse still ends the round.
 - In edition 5, write `?` for a missing expression. `aivk check` reports its type and scope, and nothing with a hole builds or runs. `aivk skeleton` drafts an equation from its contract or its calls.
