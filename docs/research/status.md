@@ -1,12 +1,16 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.5.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.6.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.3.0-dev.2` before comparing a local binary to a published one.
 
 ## Unreleased work
 
-Aiv has [one syntax](reference.md#functions-and-decisions). Editions 1 to 4 and the `edition` key are gone, and a manifest with the key is refused. Every example, library, native program and test in the tree uses it. The converted projects compile to the same BEAM instructions as before, except where a test needed another shape. No fresh author has tried it, so nothing here says that it costs less. The Kit has no migration. The sources of trials in older syntax are at the tag `v0.3.0-dev.3`, and their results stay in this book.
+Aiv has [one syntax](reference.md#functions-and-decisions). Editions 1 to 4 and the `edition` key are gone, and a manifest with the key is refused. Every example, library, native program and test in the tree uses it. Of the examples, 19 compile to the same BEAM instructions as before and nine were written again. [The record](escapes.md#the-syntax-before-it-landed) lists them and what shows that they answer the same. No fresh author has tried it, so nothing here says that it costs less. The Kit has no migration. The sources of trials in older syntax are at the tag `v0.3.0-dev.3`, and their results stay in this book.
+
+## New in 0.3.0-dev.6
+
+The [limits of the comparison](outbound.md#limits-of-the-comparison) with recorded replies bound its memory and time. Its answers are the same as those of dev.4 for every sample file of the repository and for random replies. The process that computes an operation during a delivery [does not count texts](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) in its memory limit. That is open.
 
 ## New in 0.3.0-dev.3
 
@@ -26,7 +30,7 @@ Aiv has [one syntax](reference.md#functions-and-decisions). Editions 1 to 4 and 
 
 [Request reading](ideas.md#read-a-request-before-implementing-it) was tried on six stored replies, which gave three open decisions. They are [at the tag](../../bench/readings/README.md) of dev.3, and the tests use replies written for them. Thirteen spellings of one rule gave the same three in review. The Kit compares rules and never judges them: six equal answers can all be wrong. Replies whose limits cross give more decisions than a person counts. No new author has used the ticket.
 
-The [review record](escapes.md) keeps the 76 cases that review found in this work after its authors' tests passed. A diagnostic can still [repeat a text of `aiv.toml` without quotes](escapes.md#three-more-in-what-the-kit-prints), so a forged verdict can stand inside its line.
+The [review record](escapes.md) keeps the 82 cases that review found in this work after its authors' tests passed. A diagnostic can still [repeat a text of `aiv.toml` without quotes](escapes.md#three-more-in-what-the-kit-prints), so a forged verdict can stand inside its line.
 
 The ARM64, JavaScript and Aiv UI experiments joined this branch on 22 December 2026. The merge adapted two calls to the current checker and removed the retired PostgreSQL driver files from the [Kit source identity](../../tools/cli/build.rs). On the merged tree `just offline` passed 4,491 tests. `just arm64-check` executed the fixtures in a read-only Linux ARM64 container without a network. The Qwen checkpoint, the browser pages and the pixel adapter were not run again.
 

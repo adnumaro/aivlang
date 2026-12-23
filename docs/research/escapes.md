@@ -16,7 +16,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Branches merged after round three | 5 of 5 |
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
-| Found later, in the comparison with recorded replies | 13, all fixed |
+| Found later, in the comparison with recorded replies | 19, and S19 is open |
 | Found after that, in what the Kit prints | 3, and P3 is open |
 | Found later, in the unreleased Edition 5 | 3, all fixed |
 | Found in the same syntax before it landed | 6, all fixed |
@@ -166,6 +166,12 @@ After the fix the script prints `25 closed, 4 open`: T1 three times and K7.
 | S11 | `aivk check`, `aivk inspect --samples` | A key of the request body with a line break wrote lines of its own into the refusal, a forged verdict and approval line among them. The refusal also printed the value | Boundary | Fixed |
 | S12 | `aivk check` | The cause repeated the recorded `content-length`, here `ana@example.test · Answered` | Boundary | Fixed |
 | S13 | `aivk inspect --samples` | `ord` and `ord` with an invisible letter had the same listing, and so had `1.0` and `1.00000000000000000001`. 150 blanks moved the rest of a value to what looked like a new line | Yes without looking | Fixed |
+| S14 | `aivk check` and every command that compares samples | A reply of 100,000 nested lists took more memory than the machine had | Unlisted event | Fixed |
+| S15 | The same commands | The script that compares went on after the Kit had been killed | Unlisted event | Fixed |
+| S16 | The same commands | A named pipe in `samples/` made the Kit wait for ever | Unlisted event | Fixed |
+| S17 | `aivk check` | 15 replies, none too large, were refused with the advice to record a smaller reply. An author who follows it never gets done | Another shape | Fixed |
+| S18 | The book | It said that every reply of 1 MiB is compared and every flat one listed. Ordinary rows with many optional fields are not | Yes without looking | Corrected |
+| S19 | `aivk check` and every command that compares samples | The Kit reads a file of `samples/` whole, of any size, before a limit counts | Unlisted event | Open |
 
 **S1.** The chapter had a section named "One decoder". Its author had split the host's reply function and called the second half, so the first half never saw a sample. One sentence said that framing stayed outside. The sample format still accepted the headers that the check ignored. The fix removes the split. The check now writes the sample as the bytes of a response and enters where a live call enters. A test compares 20 replies on both paths.
 
@@ -220,6 +226,34 @@ Three fixes in a row had closed the reported place. Each author had asked where 
 - **A program that reports to the Kit sends data and not sentences.** The runner now marks what it read. If it forgets, its words come out in quotes, which is ugly and safe.
 - **What may appear is a list, and what may not is everything else.** S13 got through a list of forbidden characters. Unicode has invisible characters that count as letters, so a rule by category lets them in too.
 - **The test walks the places and not the findings.** It puts the same hostile text wherever text can stand. While it was written it failed on this fix as well: a long value that went on in the next line began that line with the forged row. Each piece now has its own quotes.
+
+**S14 and S15 were found by the machine and by no reviewer.** On 23 December 2026 three runs took the development machine down. Its disk was full of swap. Five processes had taken 21 to 43 GB each. All five were the script that compares samples, all five had lost the Kit that started them, and each had the same reply: 100,000 lists, one inside the other, in 200 KB. That reply came from a test of contract files that asks whether any file can stop a command.
+
+- **The line that grew** gave each value its path, and copied the path at each level. For a list that is 100,000 deep these are 5,000,000,000 numbers. The line came with the listing for whoever approves replies, `a00c04da`, one day before, and is in dev.3, dev.4 and dev.5. A file of 20 KB takes 2 GB.
+- **`max_bytes` was no limit.** The list of values was made for `inspect --samples`, by every command, and also for a reply that the host refuses as too large.
+- **The author did not look at what was left.** An alarm ended the Kit after eight seconds. It ended the Kit and nothing else. No test looked for the children of a Kit that had been killed.
+- **The first check of the released Kit was wrong.** The lead wrote the reply again instead of taking the saved file, with the open brackets only. That is no JSON, the parser stopped before the line, and the released Kit seemed to be safe. The saved file showed the truth. A finding is checked with the input that made it.
+- **The first fix refused good replies.** Each reply had 256 MB, and `check` refused an accepted one with 350,000 small records in 1 MiB, because it kept a note for each record. The listing refused a flat list of 520,000 numbers. Replies of other shapes than the reported one showed both before the fix was reviewed. The script now keeps one note for each declared field and writes each value as it finds it.
+
+S16 came from the question that S14 left: what else can stop a command? Two questions for each program that the Kit starts would have found all three: what ends it if its input is hostile, and what ends it if the Kit is gone? These are the answers now. "Killed" is the time that the program went on after `kill -9` of the Kit.
+
+| Program | Started by | Memory | Time | Killed |
+|---|---|---|---|---|
+| `samples.escript` | Every command that reads a project with samples | 256 MB of heap for a reply, and 256 MB for what is kept of all | 2 minutes | Ends at once |
+| `cases.escript` | `aivk check-rule` | 8 MB | 400,000,000 steps for each run of the cases, and 60 seconds and more in all | 1.4 seconds |
+| `witness.escript` | `aivk witness`, `aivk decide` | 8 MB | 2 seconds, and 8 with its start | 1.6 seconds |
+| `apply.escript` | The dispatcher, for each operation of a delivery | 32 MB, **without texts** | 1 second, and 5 with its start | Not measured |
+| `targets.escript` and the ARM64 programs | `aivk check-targets` | 512 MB for each case on OTP | 10 minutes in all | Ends at once |
+| `curl` | The Hex checks and `aivk prepare` | 1 MiB of reply | 10 and 60 seconds | Goes on until then |
+| The compiled comparisons of `aivk reading` | `aivk reading` | None | None. They hold comparisons only and always end | Not measured |
+| `erlc`, `package.escript`, `link.escript`, `crypto_check.escript`, `docker` | `build`, `run`, `inspect --crypto` and the local database | None | None. Their input is written by the Kit | Not measured |
+| The program of the author | `aivk run`, `aivk dispatch` | None | None | Not measured |
+
+`cases`, `witness` and `apply` were run with a rule that never ends, one that grows a list and one that grows a text. `cases` and `witness` ended all three with their own refusal, and no run passed 110 MB. **`apply` is open:** its limit does not count texts, and a rule that doubles one took more than 3 GB before its second was over. The rule has to be in the deployed program for that.
+
+**S17 to S19 came from the review of the fix for S14 to S16.** A fresh reviewer compared 476 pairs of commands with dev.5 and found no other difference, no hang and no script that stayed. What they found was in the words. S17 and S18 share a cause: **a limit was stated for one process, and it binds another one too.** The author had asked which reply is too large. Nobody had asked what the process that waits keeps of all of them, so one sentence stood for two causes and gave the advice for the wrong one. The book then repeated what the tests had shown and left out that the tests chose the shapes. S19 is the same question one step earlier: the Kit reads the file before the bounded process starts.
+
+A sentence about a limit now says what has it, what else counts against it, and what a reader does then. The numbers in [the chapter](outbound.md#limits-of-the-comparison) were measured for it.
 
 ## Three more, in what the Kit prints
 

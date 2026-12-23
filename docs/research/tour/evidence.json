@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0-dev.5",
-  "fingerprint": "d580ec7cb864a2173a92c1381fde55dbe38d6f927d90754b3691d3a9ee83ef64",
+  "version": "0.3.0-dev.6",
+  "fingerprint": "6efd726f4bb2e06e3e3a9efdf1c46ccd6ddc11484c091bee723b21763f2d1015",
   "reference": {
     "api": {
       "available": {
@@ -3070,7 +3070,7 @@
         "file": "src/domain.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 1,
-        "message": "Seat has 2 fields. Name each one in its declaration, as in Seat(low Int, high Int).",
+        "message": "Seat has 2 fields. Name each one in its declaration, as in Seat(low Int, high Int). Then give each value its field, as in Seat(low: 1, high: 2).",
         "ok": false
       }
     },

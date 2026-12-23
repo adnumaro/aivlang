@@ -7324,7 +7324,7 @@ emit ChapterPublished
 </thead>
 <tbody>
 <tr>
-<td data-label="File"><a href="#source-docs-research-precursor-src-storyarn-gleam">storyarn.gleam</a></td>
+<td data-label="File"><a href="#source-docs-research-precursor-src-precursor-gleam">precursor.gleam</a></td>
 <td data-label="Responsibility">Sets up test data, simulates requests and checks ten outcomes. This is the example's only entry point.</td>
 </tr>
 <tr>
@@ -7523,7 +7523,7 @@ component PublicationStore
 }
 </code></pre></div>
 <p>In <a href="#source-docs-research-precursor-src-web-gleam">web.gleam</a>, we replaced the call to <code>publish.run</code> with code that retrieved both functions and repeated the same calls and error handling as <code>run</code>. The web component could direct both phases without importing the store. The store's user checks remained active. The proposal would block the undeclared export and require the storage capability to execute the operations, even when received as values.</p>
-<p><strong>Reuse.</strong> We added these assertions to <a href="#source-docs-research-precursor-src-storyarn-gleam">storyarn.gleam</a> after creating <code>permit</code>.</p>
+<p><strong>Reuse.</strong> We added these assertions to <a href="#source-docs-research-precursor-src-precursor-gleam">precursor.gleam</a> after creating <code>permit</code>.</p>
 <div class="snippet"><div class="codehead">Code<button class="copy js">Copy</button></div><pre><code class="language-gleam">let assert Ok(first) = store.commit(db, permit)
 let assert Ok(second) = store.commit(db, permit)
 let assert True = first == second
