@@ -54,11 +54,11 @@ The [test](../../tools/cli/tests/impact.rs) generates the [research fixture](inn
 
 | Body change | Selected candidates | Candidates with observed changes | Different answers | Selected signature tokens | Text report tokens | JSON report tokens |
 |---|---:|---:|---:|---:|---:|---:|
-| Raise quorum | 8 | 7 | 168 | 58 | 58 | 69 |
-| Restrict title reads | 3 | 3 | 520 | 22 | 33 | 50 |
-| Both | 11 | 10 | 688 | 80 | 76 | 83 |
-| Raise quorum and edit late replies independently | 9 | 8 | 488 | 66 | 64 | 74 |
+| Raise quorum | 8 | 7 | 168 | 50 | 58 | 69 |
+| Restrict title reads | 3 | 3 | 520 | 19 | 33 | 50 |
+| Both | 11 | 10 | 688 | 69 | 76 | 83 |
+| Raise quorum and edit late replies independently | 9 | 8 | 488 | 57 | 64 | 74 |
 
 Every function with a changed observed answer appeared in the selection. The extra notification helper depends on the changed rule but requires incompatible roles. The earlier prototype missed the unrelated edit without a broad fallback. Comparing both actual bodies catches it directly. These examples change pure functions representing rules. Changing a real `[access]` manifest still yields `full`.
 
-The full signature inventory cost 246 tokens. The selected signature column measures a separate intersection with `discover` in the harness. The CLI reports names only. Text and JSON columns count complete alternative replies, each including its final newline. The tokenizer was o200k_base. No author model participated. These counts exclude invocations, compilation, additional lookups, reasoning, tests, failures and billing. The experiment demonstrates narrower reading on a finite fixture. It cannot establish lower total delivery cost.
+The full signature inventory cost 214 tokens. The selected signature column measures a separate intersection with `discover` in the harness. The CLI reports names only. Text and JSON columns count complete alternative replies, each including its final newline. The tokenizer was o200k_base. No author model participated. These counts exclude invocations, compilation, additional lookups, reasoning, tests, failures and billing. The experiment demonstrates narrower reading on a finite fixture. It cannot establish lower total delivery cost.

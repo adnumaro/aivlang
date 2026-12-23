@@ -108,7 +108,7 @@ The [actor tests](../../tools/cli/tests/record_authority.rs) cover single and ba
 
 ## Record commands
 
-The [starter measurement](../../tools/cli/tests/starter.rs) counts eight tokens for `aivk new app --records` and six for `aivk dev app`, including newlines, with both o200k_base and cl100k_base. The generated manifest and two Aiv sources total 440 and 441 tokens respectively. The [outside-checkout trial](../../tools/cli/tests/dev_web.rs) used a fresh folder and a disabled Mix executable. It created a project, checked author-only editing and independent approval, recovered the exact original receipt and removed the private credentials on shutdown. Run `just dev-check`. This measures a fixed template. It excludes selecting the profile, reading generated code, adapting business rules, model reasoning and repairs.
+The [starter measurement](../../tools/cli/tests/starter.rs) counts eight tokens for `aivk new app --records` and six for `aivk dev app`, including newlines, with both o200k_base and cl100k_base. The generated manifest and two Aiv sources total 359 and 360 tokens respectively. The [outside-checkout trial](../../tools/cli/tests/dev_web.rs) used a fresh folder and a disabled Mix executable. It created a project, checked author-only editing and independent approval, recovered the exact original receipt and removed the private credentials on shutdown. Run `just dev-check`. This measures a fixed template. It excludes selecting the profile, reading generated code, adapting business rules, model reasoning and repairs.
 
 Run `just test` with PostgreSQL 19 for the [actor and receipt controls](../../tools/cli/tests/access_postgres/records.rs) and [concurrent changes](../../tools/cli/tests/access_postgres/records_scale.rs). The example accepts creation at 17:59:59 UTC and denies it at 18:00:00 and 18:00:01. The client cannot choose the context. A parent record containing fields named `intent` and `reply` cannot serve as a child receipt. The host checks both the physical receipt key and the original command.
 
@@ -218,9 +218,9 @@ Every retry constructed 256 documents, 256 incoming references and 458 destinati
 
 ### Cost to the author
 
-Enabling placement on a fresh document service adds `shards=['east','west']` and a newline under `[web]`. It adds seven source tokens to the [example manifest](../../examples/documents/aiv.toml) with either tokenizer. The full manifest goes from 335 to 342 tokens with `o200k_base` and 326 to 333 with `cl100k_base`. The Aiv functions, requests and routes stay the same. The host chooses the primary and authenticates the page metadata. The operator must still provision databases, logins, identities, keys and backups.
+Enabling placement on a fresh document service adds `shards=['east','west']` and a newline under `[web]`. It adds seven source tokens to the [example manifest](../../examples/documents/aiv.toml) with either tokenizer. The full manifest goes from 330 to 337 tokens with `o200k_base` and 321 to 328 with `cl100k_base`. The Aiv functions, requests and routes stay the same. The host chooses the primary and authenticates the page metadata. The operator must still provision databases, logins, identities, keys and backups.
 
-The optional `teach --shards` and `teach --repartition` replies count 79 and 77 tokens respectively, including the final newline, with both encodings from `tiktoken-rs` 0.12.1. The [lesson test](../../tools/cli/tests/teaching.rs) applies the suggested declaration and checks two placements. No new model authoring trial is implied by these counts.
+The optional `teach --shards` and `teach --repartition` replies count 76 and 77 tokens respectively, including the final newline, with both encodings from `tiktoken-rs` 0.12.1. The [lesson test](../../tools/cli/tests/teaching.rs) applies the suggested declaration and checks two placements. No new model authoring trial is implied by these counts.
 
 ### Limits of verification
 
@@ -232,9 +232,9 @@ The first [independent document](documents.md) implementation copied the [aggreg
 
 | Source counted | Initial | Reviewed | Saved |
 |---|---:|---:|---:|
-| Vote and helpers, either tokenizer | 389 | 197 | 192 |
-| All three document project files, `o200k_base` | 931 | 739 | 192 |
-| All three document project files, `cl100k_base` | 922 | 730 | 192 |
+| Vote and helpers, either tokenizer | 339 | 174 | 165 |
+| All three document project files, `o200k_base` | 797 | 632 | 165 |
+| All three document project files, `cl100k_base` | 788 | 623 | 165 |
 
 Run `cargo test --locked --test documents document_vote_omits -- --nocapture`. The [measurement](../../tools/cli/tests/documents.rs) counts each file separately. Both variants use the same domain and manifest. The baseline ends before the unrelated dialogue query. The [HTTP control](../../tools/cli/tests/access_postgres/documents.rs) rejects a node from a sibling flow and a layer from a different scene. It also checks a loop, an empty port, duplicate connections, rollback and a valid retry. A shared aggregate still needs the two joins. These are source tokens and exclude prompts, teaching, review and repairs.
 
@@ -296,7 +296,7 @@ Two live HTTPS lookups dominated this small check. Warn still performs both. A d
 
 ## Checking one syntax per project
 
-Dev.23 first enforced one spelling, in edition 4. The [paired corpus](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/canonical.rs) of that time selected 29 specific alternative spellings that edition 3 accepted, and edition 4 had to report P007 for each. Today the [refused spellings](../../tools/cli/tests/syntax.rs) and the [forms of other languages](../../tools/cli/tests/refusals.rs) do this work for the one syntax of Aiv. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tools/cli/tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
+The [refused spellings](../../tools/cli/tests/syntax.rs) and the [forms of other languages](../../tools/cli/tests/refusals.rs) hold the one syntax of Aiv. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tools/cli/tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
 
 ### First use of a parameterized chain
 
@@ -318,10 +318,10 @@ The [omission test](../../tools/cli/tests/chain_failures.rs) starts at `"0"`. Si
 
 | Spelling | Source omissions | Rejected | Wrong output | Wrong with one required step |
 |---|---:|---:|---:|---:|
-| Edition 3 nested calls | 19 | 13 | 6 | 5 |
-| Edition 4 linear chain | 8 | 2 | 6 | 5 |
+| Nested calls (edition 3, 0.3.0-dev.3) | 19 | 13 | 6 | 5 |
+| Linear chain | 8 | 2 | 6 | 5 |
 
-The nested form belongs to edition 3, which the Kit no longer reads. Removing any one function name preserves the String type in both programs. Grouping parentheses were legal in edition 3. The chain removes eleven opportunities to make a syntactic mistake. It leaves all six stage omissions possible. The one required call catches its own omission. Replacing the intermediate Strings with five distinct private variants rejects all six stage omissions with T001. First the unmodified typed program must produce the same output. The helper definitions grow from 49 to 120 o200k_base tokens, including the leading and trailing line breaks in the fixture.
+The nested form is a control that the Kit refuses. Its row was measured at [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/chain_failures.rs). Removing any one function name preserves the String type in both programs. The control may group with parentheses. The chain removes eleven opportunities to make a syntactic mistake. It leaves all six stage omissions possible. The one required call catches its own omission. Replacing the intermediate Strings with five distinct private variants rejects all six stage omissions with T001. First the unmodified typed program must produce the same output. The helper definitions grow from 49 to 110 o200k_base tokens, including the leading and trailing line breaks in the fixture.
 
 Run `cargo test --locked --test chain_failures -- --nocapture`. These are exhaustive single deletions in two specific source expressions. Lexer tokens differ from model tokens. The test does not model an author's error distribution, stage reordering, substitution or incorrect helper logic. The next design question is whether an independently approved contract can generate these checks without requiring the author to write the wrappers.
 
@@ -340,12 +340,12 @@ The [paired replay](../../tools/cli/tests/access_roles.rs) fixes each service, d
 
 | Service | Flat policy | Role lists | Flat project | Grouped project | Saved |
 |---|---:|---:|---:|---:|---:|
-| Tasks | 27 / 27 | 20 / 20 | 325 / 325 | 318 / 318 | 7 / 7 |
-| Shipments | 57 / 57 | 38 / 38 | 507 / 506 | 488 / 487 | 19 / 19 |
-| Narrative | 52 / 52 | 36 / 34 | 1,218 / 1,211 | 1,202 / 1,193 | 16 / 18 |
-| Documents | 52 / 52 | 36 / 34 | 739 / 730 | 723 / 712 | 16 / 18 |
+| Tasks | 27 / 27 | 20 / 20 | 279 / 279 | 272 / 272 | 7 / 7 |
+| Shipments | 57 / 57 | 38 / 38 | 410 / 411 | 391 / 392 | 19 / 19 |
+| Narrative | 52 / 52 | 36 / 34 | 1,000 / 993 | 984 / 975 | 16 / 18 |
+| Documents | 52 / 52 | 36 / 34 | 632 / 623 | 616 / 605 | 16 / 18 |
 
-Removing spaces and using single quotes in both policies still saves six task tokens and eighteen shipment tokens on either encoder. The optional `teach --access` reply grows from 51 / 51 to 52 / 53. Charging it once with the task changes the sum from 376 / 376 to 370 / 371. **A case that costs more** is the single `title = "member Exp"` approval. Its entire flat policy costs 13 / 13. Separate reader and SQL lists cost 15 / 16. Keep the two decisions explicit and leave existing policies readable. A blanket migration would increase some inputs.
+Removing spaces and using single quotes in both policies still saves six task tokens and eighteen shipment tokens on either encoder. The optional `teach --access` reply costs 47 / 48, and an earlier one for the flat map cost 51 / 51. Charging it once with the task changes the sum from 330 / 330 to 319 / 320. **A case that costs more** is the single `title = "member Exp"` approval. Its entire flat policy costs 13 / 13. Separate reader and SQL lists cost 15 / 16. Keep the two decisions explicit and leave existing policies readable. A blanket migration would increase some inputs.
 
 The normalized policy below counts compact JSON serialization of the compiler's access structure with no trailing newline. The other columns count complete CLI responses including the newline. These outputs are identical for both inputs. They cost context only when supplied to an author.
 
@@ -362,14 +362,14 @@ Insert `notes` as a member field while retaining its explicit owner declaration.
 
 | Input | Rejected project | Diagnostic | Repair | Total |
 |---|---:|---:|---:|---:|
-| Tasks map | 330 / 330 | 62 / 61 | 24 / 24 | 416 / 415 |
-| Tasks lists | 321 / 321 | 42 / 42 | 12 / 12 | 375 / 375 |
-| Shipments map | 512 / 511 | 62 / 61 | 54 / 54 | 628 / 626 |
-| Shipments lists | 491 / 490 | 42 / 42 | 30 / 30 | 563 / 562 |
-| Narrative map | 1,223 / 1,216 | 62 / 61 | 49 / 49 | 1,334 / 1,326 |
-| Narrative lists | 1,205 / 1,196 | 42 / 42 | 28 / 26 | 1,275 / 1,264 |
-| Documents map | 744 / 735 | 62 / 61 | 49 / 49 | 855 / 845 |
-| Documents lists | 726 / 715 | 42 / 42 | 28 / 26 | 796 / 783 |
+| Tasks map | 284 / 284 | 62 / 61 | 24 / 24 | 370 / 369 |
+| Tasks lists | 275 / 275 | 42 / 42 | 12 / 12 | 329 / 329 |
+| Shipments map | 415 / 416 | 62 / 61 | 54 / 54 | 531 / 531 |
+| Shipments lists | 394 / 395 | 42 / 42 | 30 / 30 | 466 / 467 |
+| Narrative map | 1,005 / 998 | 62 / 61 | 49 / 49 | 1,116 / 1,108 |
+| Narrative lists | 987 / 978 | 42 / 42 | 28 / 26 | 1,057 / 1,046 |
+| Documents map | 637 / 628 | 62 / 61 | 49 / 49 | 748 / 738 |
+| Documents lists | 619 / 608 | 42 / 42 | 28 / 26 | 689 / 676 |
 
 Both were rejected attempts to add a second role. Replacing the existing role with a single different valid one can pass compilation. The directory check below is essential in that case.
 
@@ -414,10 +414,10 @@ The [paired test](../../tools/cli/tests/projections.rs) keeps the service graph,
 
 | Service | Manual declarations | Selected fields | Manual project | Generated project | OpenAPI in both |
 |---|---:|---:|---:|---:|---:|
-| Tasks, 1 query, 2 fields | 21 / 21 | 11 / 11 | 335 / 335 | 325 / 325 | 1,266 / 1,209 |
-| Shipments, 2 queries, 6 and 3 fields | 66 / 66 | 35 / 34 | 538 / 538 | 507 / 506 | 2,714 / 2,571 |
+| Tasks, 1 query, 2 fields | 14 / 14 | 11 / 11 | 282 / 282 | 279 / 279 | 1,266 / 1,209 |
+| Shipments, 2 queries, 6 and 3 fields | 47 / 47 | 35 / 34 | 422 / 424 | 410 / 411 | 2,714 / 2,571 |
 
-**A failed guidance budget.** Including one `teach --web` response changes the small comparison. The previous hint cost 45 / 45. The first explanation cost 63 / 63, raising the sum of hint and task project from 380 / 380 to 388 / 388. The shorter hint marks the generated parameter in the signature, retains the access reminder and inspection command and costs 53 / 52. The revised sum is 378 / 377. The [teaching test](../../tools/cli/tests/teaching.rs) retains all three hints. The longer `--service --encryption` lesson is a separate alternative.
+**The hint costs more than one selection saves.** The `teach --web` response costs 49 / 48. It marks the generated parameter in the signature and names the access reminder and the inspection command. The generated task project saves 3 / 3, so the sum of hint and project is 328 / 327 against 282 / 282 for the manual project alone. **Failed attempt.** A first explanation of the generated record cost 63 / 63 and had to be cut. The [teaching test](../../tools/cli/tests/teaching.rs) holds the count of the hint. The longer `--service --encryption` lesson is a separate alternative.
 
 Both pairs produced byte-identical check results, inspection reports, OpenAPI documents, operation descriptions and author guidance. Ticket text matched while the base changed. Tasks still selects only `effort` and `status`, with grant fingerprint `bda139ec…`. Shipments keeps nine member fields and one owner field. The carrier query sees six fields and tracking sees the other three. Both versions use policy `3ab2b173…`. [The BEAM probe](../../tools/cli/src/web/projection.rs) calls the generated private selectors and codecs in a test VM. It checks carrier acceptance and refusal, a nullable delivery before and after a scan and a mismatched reference. It bypasses HTTP and storage.
 
@@ -427,12 +427,12 @@ The same test inserts owner-only `notes` into the first view of each program. Bo
 
 | Service and form | Rejected project | Replacement | Visible sum |
 |---|---:|---:|---:|
-| Tasks manual | 337 / 338 | 16 / 16 | 397 / 398 |
-| Tasks generated | 328 / 328 | 11 / 11 | 383 / 383 |
-| Shipments manual | 542 / 543 | 30 / 30 | 616 / 617 |
-| Shipments generated | 510 / 509 | 23 / 22 | 577 / 575 |
+| Tasks manual | 283 / 284 | 9 / 9 | 336 / 337 |
+| Tasks generated | 282 / 282 | 11 / 11 | 337 / 337 |
+| Shipments manual | 425 / 428 | 19 / 19 | 488 / 491 |
+| Shipments generated | 413 / 414 | 23 / 22 | 480 / 480 |
 
-These are deterministic edits on public examples. They exclude product discussion, model reasoning, tool protocol, reviewer work and billing. The trigger for a fixed starter still costs eight tokens. No fresh author trial, latency comparison, live activation or general cost advantage follows.
+For the small service the generated form costs one token more. These are deterministic edits on public examples. They exclude product discussion, model reasoning, tool protocol, reviewer work and billing. The trigger for a fixed starter still costs eight tokens. No fresh author trial, latency comparison, live activation or general cost advantage follows.
 
 ### Where review happens
 
@@ -446,7 +446,7 @@ A second packaged check keeps the selection and top-level roles fixed. It extend
 
 ## Deriving a transaction signature
 
-The original [starter measurement](../../tools/cli/tests/starter.rs) concatenated the manifest, domain and application modules with their original line endings. Both o200k_base and cl100k_base gave the following counts. With a generated query record and a flat access map, the same comparison gave 333 and 325. The current starter repeats it with grouped read roles, giving 326 and 318. Run `cargo test --locked --test starter count_the_request -- --nocapture`.
+The [starter measurement](../../tools/cli/tests/starter.rs) concatenates the manifest, domain and application modules with their original line endings. The starter costs 278 tokens with the full signature and 272 with the derived one, in both o200k_base and cl100k_base. The table has the counts of the release that introduced the derived signature. Run `cargo test --locked --test starter count_the_request -- --nocapture`.
 
 | Generated task service | Source tokens | Reduction from previous row |
 |---|---:|---:|
@@ -458,7 +458,7 @@ The [type comparison](../../tools/cli/src/inputs.rs) compiles the last two versi
 
 The [transition test](../../tools/cli/tests/task_update.rs) evaluates two starting statuses, two proposed statuses and every subset of changes to three other fields. All 32 outcomes agree. Adding an `audit` string then distinguishes the implementations. Both let the owner keep its value. Only the exact-change rule rejects changing it while closing the task. This test runs the decoder and vote without HTTP or persistence. It proves no general equivalence of arbitrary rules.
 
-The [lesson comparison](../../tools/cli/tests/teaching.rs) measures `teach --service --encryption` against the [saved teaching example](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock-d/card.txt). The saved, derived-signature and generated-view lessons use 235, 233 and 224 tokens on o200k_base and 233, 231 and 222 on cl100k_base. With grouped reads the lesson costs 222 and 220 respectively. The lesson teaches an exact update even when only one other field needs protection. These are counts of text. A starter request still takes eight source tokens, and the controller can keep the generated files out of the model context. No fresh author cost follows from this measurement.
+The lesson `teach --service --encryption` costs 192 tokens on o200k_base and 190 on cl100k_base. It teaches an exact update even when only one other field needs protection. These are counts of text. A starter request still takes eight source tokens, and the controller can keep the generated files out of the model context. No fresh author cost follows from this measurement.
 
 ## Generating a service module graph
 
@@ -467,9 +467,10 @@ The [controlled comparison](../../tools/cli/tests/web_service.rs) replaces only 
 | Complete project | Explicit o200k | Derived o200k | Explicit cl100k | Derived cl100k |
 |---|---:|---:|---:|---:|
 | Tasks (edition 4, dev.26) | 371 | 335 | 371 | 335 |
-| Parcels | 320 | 287 | 319 | 286 |
+| Tasks | 318 | 282 | 318 | 282 |
+| Parcels | 249 | 216 | 248 | 215 |
 
-Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Each count includes the manifest, domain file and service file in that order. On o200k_base the manifests alone fall from 126 to 90 and from 118 to 85. The savings across each whole application are 9.7% and 10.3%. These figures exclude tool calls, errors, reasoning and instructions. [Fresh inventory attempts](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) document earlier lesson versions. Even a single lesson can cost more than the saved source tokens. The dev.22 edition 3 task service measured 397 and 361 tokens. The new comparison keeps both task manifests on edition 4 and the saved parcel program on its original edition.
+Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Each count includes the manifest, domain file and service file in that order. On o200k_base the manifests alone fall from 121 to 85 and from 113 to 80. The savings across each whole application are 11.3% and 13.3%. These figures exclude tool calls, errors, reasoning and instructions. [Fresh inventory attempts](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) document earlier lesson versions. Even a single lesson can cost more than the saved source tokens.
 
 [Inventory](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) provided a further small domain. Across five fresh first attempts with changing lesson budgets, one unedited program passed 23 HTTP probes and an independent count of three revisions. The [first failed delivery](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/web/stock-first) also passed after three controller corrections. The final canned lesson plus D's unedited project total 517 o200k_base tokens before the requirement, reasoning, tool protocol or any evaluation. This does not measure total spend.
 
@@ -483,7 +484,7 @@ The first witness of a Boolean `module_info` failed with W003 even though the pr
 
 ## Decisions without an author body
 
-The [generator regression](../../tools/cli/tests/decision.rs) uses the frozen gallery baseline and review described below. The test rebinds the review to the current Kit for replay. `decide` changed 25 decisions, opened 24 and closed one. The other 231 retained their earlier value. A second check compared the emitted code to the separately written Aiv reference on all 256 inputs. There were zero mismatches. Generation required no model call once the review existed. The generated main module took 105 o200k_base tokens against 86 for the reference module, including the header. Generation removes the need to author those tokens. It does not imply smaller generated code or cheaper requirements.
+The [generator regression](../../tools/cli/tests/decision.rs) uses the frozen gallery baseline and review described below. The test rebinds the review to the current Kit for replay. `decide` changed 25 decisions, opened 24 and closed one. The other 231 retained their earlier value. A second check compared the emitted code to the separately written Aiv reference on all 256 inputs. There were zero mismatches. Generation required no model call once the review existed. The generated main module took 84 o200k_base tokens against 70 for the reference module, including the header. Generation removes the need to author those tokens. It does not imply smaller generated code or cheaper requirements.
 
 The [typed example](../../examples/decisions/visibility.toml) returns true for five of twelve inputs. The [invariants](../../examples/decisions/invariants.toml) cover nine distinct cases, counting overlap once. A separate owner-based baseline already accepted suspended owners. G908 blocks a valid one-row edit against that baseline because of an inherited violation. In another trial, an early emitter used `role != domain.Guest`. It matched every current input and would have accepted an unreviewed fourth role. The current generator names every constructor. Extending the domain now produces T001 on the existing generated body, including a constant decision.
 
@@ -497,7 +498,7 @@ The [representation control](../../tools/cli/tests/review_cover.rs) includes eac
 
 The shorter spelling accounts for most savings here. Grouping adds nothing on parity and the legend makes a single change more expensive. These are serialized token counts. The experiment measures neither reviewer mistakes nor provider billing. The exact raw JSON remains the input to the [witness](reference.md#authorize-one-exact-change).
 
-In the [edit size test](../../tools/cli/tests/decision_scale.rs), the same rule changed in projects with three and 67 modules. The generated body was identical. Both `--brief` previews occupied 85 bytes and 26 tokens with either tokenizer, including the final newline. The full previews needed 626 bytes each and 234 and 236 o200k_base tokens respectively, including the approval digests. A type error in an unused module still stopped the edit. The short response omits approval data. It bounds successful feedback for this fixture, without bounding the work of checking dependencies or the context needed to choose the right rule.
+In the [edit size test](../../tools/cli/tests/decision_scale.rs), the same rule changed in projects with three and 67 modules. The generated body was identical. Both `--brief` previews occupied 85 bytes and 26 tokens with either tokenizer, including the final newline. The full previews needed 626 bytes each. Without the approval digests that is 402 bytes and 111 o200k_base tokens. The digests change with every build and add about 130. A type error in an unused module still stopped the edit. The short response omits approval data. It bounds successful feedback for this fixture, without bounding the work of checking dependencies or the context needed to choose the right rule.
 
 ## A fresh decision edit
 
@@ -521,13 +522,13 @@ The [exact change check](reference.md#authorize-one-exact-change) accepts the on
 | Nine changes from an all-false baseline | 120 | 119 |
 | Explicit input and output on all 32 rows | 287 | 286 |
 
-These are source tokens on synthetic fixtures, including a fixed-length sample pin. Only ordered change lists are a supported review-file format. The standalone Aiv predicate costs 36 tokens without the review header in either encoding. The bit string is compact but depends on exactly the same ordering. A complete reference can cost less than listing many changes. The same author wrote these fixtures. No conclusion about independent reviewer accuracy or billed model cost follows. Replay with `cargo test --locked --offline --test witness_cost -- --nocapture`.
+These are source tokens on synthetic fixtures, including a fixed-length sample pin. Only ordered change lists are a supported review-file format. The standalone Aiv predicate costs 26 tokens without the review header in either encoding. The bit string is compact but depends on exactly the same ordering. A complete reference can cost less than listing many changes. The same author wrote these fixtures. No conclusion about independent reviewer accuracy or billed model cost follows. Replay with `cargo test --locked --offline --test witness_cost -- --nocapture`.
 
 ## Generate the finite function without a model
 
 The [test-only generator](../../tools/cli/tests/witness_synthesis.rs) partitions a complete five-input truth table into Aiv guard rows, collapsing identical branches. It runs without a model. Both compiled predicates reproduce their input tables exactly, including an intentionally wrong table with the same nine approvals. A separately written Aiv reference agrees with the first output and finds two discrepancies in the second. The first unexpected approval is `[false,false,true,true,false]`.
 
-The generated predicates cost 45 and 46 o200k_base source tokens with the signature and newline. The handwritten reference costs 36 on that basis. Each raw bit string costs 11 without the legend. This test separates deterministic implementation from the work of deciding what the correct table should be. The table grows exponentially with arity. There is no general synthesis command or measured reduction in billed use.
+The generated predicates cost 35 and 36 o200k_base source tokens with the signature and newline. The handwritten reference costs 26 on that basis. Each raw bit string costs 11 without the legend. This test separates deterministic implementation from the work of deciding what the correct table should be. The table grows exponentially with arity. There is no general synthesis command or measured reduction in billed use.
 
 ## Checking the reported change
 
