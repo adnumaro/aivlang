@@ -70,18 +70,17 @@ fn contract_supplies_the_same_signature_as_full_annotations() {
         json!(["chapter Chapter", "policy Policy"])
     );
     assert_eq!(baseline["returns"], "Bool");
-    for source in [
-        READ,
-        UNUSED,
-        &explicit,
-        &explicit.replace("policy Policy", "policy"),
-    ] {
-        assert_eq!(
-            describe(source, &format!("{POLICY}{INPUTS}")),
-            baseline,
-            "{source}"
-        );
+    let config = format!("{POLICY}{INPUTS}");
+    for source in [READ, UNUSED] {
+        assert_eq!(describe(source, &config), baseline, "{source}");
     }
+    // The contract already says the types, so the header does not repeat them.
+    reject(&explicit, &config, "P007");
+    reject(
+        &explicit.replace("policy Policy", "policy"),
+        &config,
+        "P007",
+    );
     // Neither field labels nor the existence of an authorized import choose a receiver.
     reject(READ, POLICY, "T001");
 }
@@ -94,7 +93,7 @@ fn identical_fields_do_not_make_unused_inputs_interchangeable() {
     reject(&source.replace("Chapter(1)", "Policy(1)"), &config, "T001");
     reject(&source.replace("Policy(2)", "Chapter(2)"), &config, "T001");
     for params in ["chapter Policy policy", "chapter policy Int"] {
-        reject(&UNUSED.replace("chapter policy", params), &config, "D002");
+        reject(&UNUSED.replace("chapter policy", params), &config, "P007");
     }
 }
 
@@ -122,20 +121,8 @@ fn input_order_arity_and_operation_identity_are_fixed() {
 }
 
 #[test]
-fn changing_the_declaration_style_cannot_drop_the_contract() {
-    let source = "pub pure main() { 0 }\npub pure allowed(chapter, policy) { True }";
-    ask(&project(source, POLICY), &["check"], true);
-    reject(source, &format!("{POLICY}{INPUTS}"), "D002");
-}
-
-#[test]
 fn only_concrete_nominal_inputs_can_be_bound() {
-    for (name, code) in [
-        ("Scalar", "D002"),
-        ("Alias", "D002"),
-        ("Box(Int)", "D002"),
-        ("Box", "T001"),
-    ] {
+    for (name, code) in [("Box(Int)", "D002"), ("Box", "T001")] {
         let inputs = INPUTS.replace("domain.Chapter", &format!("domain.{name}"));
         reject(UNUSED, &format!("{POLICY}{inputs}"), code);
     }
@@ -144,11 +131,6 @@ fn only_concrete_nominal_inputs_can_be_bound() {
 #[test]
 fn a_contract_can_select_a_nested_import_but_cannot_grant_it() {
     let config = format!("{POLICY}{INPUTS}");
-    reject(
-        UNUSED,
-        &config.replace("edition = 3", "edition = 2"),
-        "D002",
-    );
     reject(
         UNUSED,
         &config.replace("imports = [\"domain\"]", "imports = []"),

@@ -229,20 +229,6 @@ fn unapproved_targets_and_services_never_emit_a_client() {
     assert!(!root.join("build/js").exists());
 }
 
-// This case exists only for a manifest with an older edition.
-#[cfg(feature = "javascript")]
-#[test]
-fn an_older_edition_never_emits_a_client() {
-    let dir = client();
-    let root = dir.path();
-    fs::write(
-        root.join("aiv.toml"),
-        CLIENT.replace("edition=4", "edition=3"),
-    )
-    .unwrap();
-    refused(build(root).output().unwrap(), "J001");
-}
-
 #[cfg(feature = "javascript")]
 #[test]
 fn types_spelling_and_effects_are_checked_before_publishing() {

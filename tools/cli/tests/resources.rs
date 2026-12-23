@@ -59,25 +59,6 @@ fn a_contract_cannot_introduce_a_misspelled_store() {
 }
 
 #[test]
-fn context_distinguishes_an_alias_from_an_unimported_store_with_the_same_name() {
-    let dir = project(
-        r#"grants = ["Write<chapters>", "Read<memberships>"]"#,
-        r#"import aiv/store/chapters as memberships
-pub pure main() { memberships.key("42") }"#,
-    );
-    let data = report(&dir, &["context", "main"], None);
-    let available = &data["available"];
-    assert_eq!(
-        available["aiv/store/chapters.key"]["signature"],
-        "fn(String) -> memberships.Key"
-    );
-    assert_eq!(
-        available["aiv/store/memberships.key"]["signature"],
-        "fn(String) -> aiv/store/memberships.Key"
-    );
-}
-
-#[test]
 fn a_scoped_query_needs_its_read_grant_and_cannot_access_the_adapter() {
     let source = r#"main!Read<chapters> = "42" |> chapters.key chapters.get"#;
     let policy = r#"grants = ["Read<chapters>"]"#;

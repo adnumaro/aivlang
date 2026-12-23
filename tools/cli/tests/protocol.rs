@@ -148,8 +148,7 @@ fn named_predicate_and_bounded_closure_cast_the_same_real_votes() {
 
 #[test]
 fn transactions_are_bound_to_the_actual_proposal_and_one_terminal_vote() {
-    // These bodies no longer give next its type.
-    let typed = loan().replace("main key next", "main key String next Reservation");
+    let loan = loan();
     for (before, replacement, code) in [
         (
             "protocol.begin(next)",
@@ -183,11 +182,11 @@ fn transactions_are_bound_to_the_actual_proposal_and_one_terminal_vote() {
             "T001",
         ),
     ] {
-        expect(TX_MANIFEST, &typed.replace(before, replacement), code);
+        expect(TX_MANIFEST, &loan.replace(before, replacement), code);
     }
     let raw = TX_MANIFEST.replace("\"domain\"", "\"domain\",\"aiv/tx\"");
     expect(&raw, &VOTE.replace("protocol.commit(t)", "Commit"), "L004");
-    let omit = typed.split("\n  let t").next().unwrap().to_owned() + " Commit\n";
+    let omit = loan.split("\n  let t").next().unwrap().to_owned() + " Commit\n";
     expect(&raw, &omit, "L001");
 }
 
@@ -222,7 +221,7 @@ fn synchronous_callbacks_do_not_expand_effect_grants() {
     expect(&manifest, &effectful, "E201");
     expect(
         &manifest,
-        &effectful.replace("Reservation,Nil) =", "Reservation,Nil)!Print ="),
+        &effectful.replace("Reservation prior =", "Reservation prior!Print ="),
         "E207",
     );
     let impure = VIEW.replace(
@@ -442,9 +441,7 @@ fn operation_cards_include_resolved_callbacks_once_without_strengthening_intent(
     // A named callback and an ordinary direct call have different contracts.
     let manifest = format!("{TX_MANIFEST}\n[intent.'reserve.main']\nvia='reserve.valid'\n");
     expect(&manifest, VOTE, "D001");
-    let both = VOTE
-        .replace("main key next", "main key String next")
-        .replace("key != \"\"", "valid(next)");
+    let both = VOTE.replace("key != \"\"", "valid(next)");
     let direct = fixture(&manifest, &both);
     assert_eq!(checked_card(direct.path()).matches(signature).count(), 1);
     expect(
@@ -567,11 +564,7 @@ fn resolved_aliases_and_conservative_limits_are_explicit() {
 #[test]
 fn guards_cannot_hide_live_moved_or_consumed_handles_in_containers() {
     let src = loan();
-    let prefix = src
-        .split("  key !=")
-        .next()
-        .unwrap()
-        .replace("main key next", "main key String next Reservation");
+    let prefix = src.split("  key !=").next().unwrap();
     let guard = |value: &str| {
         format!(
             "{prefix}  let owner = t\n  let active = b\n  case key
@@ -722,101 +715,4 @@ fn moved_requests_keep_their_issuing_view_and_expiry() {
         &known.replace("pending,current", "pending,4"),
         "L003",
     );
-}
-
-// The two tests below hold spellings that the language no longer has: an import
-// alias and a function without a name. They keep the expectations of that time.
-#[test]
-fn callback_spelling_follows_import_aliases_and_grants_still_apply() {
-    let manifest = TX_MANIFEST.replace(
-        "imports = [\"aiv/protocol\", \"domain\"]",
-        "imports = [\"aiv/protocol\", \"domain\", \"aiv/tx\", \"review\"]\ncalls = ['review.valid']",
-    ) + "\n[modules.review]\nimports = ['domain']\nexports = ['valid']\n";
-    let source = r#"import domain
-import aiv/tx
-import aiv/protocol as life
-import review as gate
-pub pure main(key:String,next:domain.Reservation,prior:Result(domain.Reservation,Nil))->tx.Decision {
-  let t = life.begin(next)
-  case life.inspect(t,gate.valid) {
-    True -> life.commit(t)
-    False -> life.cancel(t,"invalid")
-  }
-}
-"#;
-    let dir = fixture(&manifest, source);
-    fs::write(
-        dir.path().join("src/review.aivl"),
-        "valid r Reservation = r.seats > 0\n",
-    )
-    .unwrap();
-    let card = checked_card(dir.path());
-    assert!(
-        card.contains("gate.valid(domain.Reservation)->Bool"),
-        "{card}"
-    );
-    assert!(!card.contains("review.valid"));
-    assert!(card.contains("life.inspect("));
-    fs::write(
-        dir.path().join("aiv.toml"),
-        manifest.replace("calls = ['review.valid']", "calls = []"),
-    )
-    .unwrap();
-    checked("check", dir.path(), "A010");
-    fs::write(
-        dir.path().join("src/reserve.aivl"),
-        source.replace(
-            "life.inspect(t,gate.valid)",
-            "life.inspect(t,fn(row){ gate.valid(row) })",
-        ),
-    )
-    .unwrap();
-    checked("check", dir.path(), "A010");
-}
-
-#[test]
-fn unnamed_callbacks_keep_the_old_codes() {
-    let printing = TX_MANIFEST
-        .replace("\"domain\"", "\"domain\",\"aiv/console\"")
-        .replace(
-            "[modules.reserve]",
-            "[modules.reserve]\ngrants = [\"Print\"]",
-        );
-    let inspect =
-        |callback: &str| VOTE.replace("inspect(t,valid)", &format!("inspect(t,{callback})"));
-    #[cfg(feature = "server")]
-    vote(&inspect("fn(row){ key != \"\" && valid(row) }"));
-    let anonymous = fixture(TX_MANIFEST, &inspect("fn(row){ row.seats > 0 }"));
-    assert!(!checked_card(anonymous.path()).contains("valid(Reservation)->Bool"));
-    expect(
-        &printing,
-        &inspect("fn(row){ console.println(key) valid(row) }"),
-        "E201",
-    );
-    for (expr, code) in [
-        ("fn(){ protocol.read(b) }", "E203"),
-        ("protocol.inspect(t,fn(row){ fn(){ row } })", "E203"),
-        ("protocol.inspect(t,fn(row){ b })", "L002"),
-        ("protocol.inspect(t,fn(row){ #(row,b) })", "L002"),
-        ("protocol.inspect(t,fn(row){ identity(#(b,row)) })", "L002"),
-        (
-            "protocol.inspect(t,fn(row){ case row { _ if b == b -> True _ -> False } })",
-            "L002",
-        ),
-        (
-            "protocol.inspect(t,fn(row){ case row { _ if [b] == [b] -> True _ -> False } })",
-            "L002",
-        ),
-        (
-            "protocol.inspect(t,fn(row){ let copy = b valid(row) })",
-            "L002",
-        ),
-        ("protocol.inspect(t,fn(row){ protocol.commit(t) })", "L002"),
-    ] {
-        let source = format!(
-            "identity x = x\n{}",
-            loan().replace("  key !=", &format!("  let leaked = {expr}\n  key !="))
-        );
-        expect(TX_MANIFEST, &source, code);
-    }
 }

@@ -1,1 +1,1 @@
-offer free:Int first:Int a:Bool second:Int b:Bool = 0
+offer free Int first Int a Bool second Int b Bool = 0

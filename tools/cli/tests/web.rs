@@ -129,12 +129,6 @@ fn vote_types_never_come_from_argument_names_fields_or_extra_authority() {
     check("T001", &format!("{HEADER} Reject(key + 1)"));
     check("T001", &format!("{HEADER} Reject(prior)"));
     error(
-        &config.replace("edition = 4", "edition = 3"),
-        DOMAIN,
-        &simple,
-        "D004",
-    );
-    error(
         &config.replace("\"domain\"", "\"domain\", \"other/domain\""),
         DOMAIN,
         &simple,

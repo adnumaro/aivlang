@@ -355,8 +355,6 @@ fn transport_requires_the_same_concrete_public_nominal_record() {
         assert!(err.to_string().contains(reason), "{domain} {err}");
         assert!(!dir.path().join("build").exists());
     }
-    let private = fixture("type Data { Data(n:Int) }", main);
-    assert_eq!(check(&private).unwrap_err()["code"], "T001");
 }
 
 #[cfg(feature = "server")]

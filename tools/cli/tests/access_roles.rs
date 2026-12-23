@@ -237,9 +237,7 @@ fn refuse_overlaps_unknowns_and_implicit_disclosure() {
     }
     invalid(
         &path,
-        &access(&flat, TASK)
-            .replace("edition = 4", "edition = 3")
-            .replace("queries.estimate = [\"effort\", \"status\"]", ""),
+        &access(&flat, TASK).replace("queries.estimate = [\"effort\", \"status\"]", ""),
         "P427",
     );
     let shipments = materialize("shipments", dir.path());

@@ -161,14 +161,6 @@ fn schema_requires_a_single_closed_module_and_portable_identifiers() {
     }
 }
 
-// This case exists only for a manifest with an older edition.
-#[test]
-fn the_first_edition_cannot_have_a_transition() {
-    let policy = POLICY.replace("edition = 2", "edition = 1");
-    let dir = fixture(&policy, Some(SOURCE));
-    err(cli(dir.path(), &["check", "--json"], None), "R010");
-}
-
 #[test]
 fn trusted_policy_can_own_the_exact_movement() {
     let fixed = SOURCE
@@ -220,7 +212,7 @@ fn policy_routes_use_real_balances_and_unambiguous_keys() {
 
 /// The clauses belong to the transition compiler, so no equation rule reads or writes them.
 #[test]
-fn edition_5_calls_a_transition_and_never_respells_its_clauses() {
+fn a_program_calls_a_transition_and_the_kit_never_respells_its_clauses() {
     let dir = fixture(POLICY, Some(SOURCE));
     let p = dir.path();
     let main = |text: &str| fs::write(p.join("src/main.aivl"), text).unwrap();

@@ -42,8 +42,6 @@ fn run(root: &Path, main: &str, cases: &[Value]) -> Vec<Value> {
         // Only the entry point changes to a pure JSON-lines observer.
         let generated: toml::Table =
             toml::from_str(&fs::read_to_string(service.join("aiv.toml")).unwrap()).unwrap();
-        assert_eq!(generated["edition"].as_integer(), Some(5));
-        manifest.insert("edition".into(), generated["edition"].clone());
         manifest["modules"]["main"]["imports"] = vec!["aiv/json", "domain", "review"].into();
         manifest.insert("inputs".into(), generated["inputs"].clone());
         for name in ["review", "domain"] {

@@ -106,27 +106,11 @@ fn named_steps_do_not_bypass_the_callers_list_of_permitted_calls() {
     }
 }
 
-// These hold spellings that the language no longer has: an import alias and a
-// function without a name. They keep the expectations of that time.
 #[test]
-fn an_import_alias_keeps_the_old_code() {
-    let s = SOURCE.replace(
-        "key event = case event",
-        "record!Print = print(\"leak\")\n\nkey event!Print =\n  let _ = record()\n  route(event)\n\nroute event = case event",
-    );
-    check(
-        &s.replace("import aiv/flow", "import aiv/flow as f")
-            .replace("flow.", "f."),
-        MANIFEST,
-        "E207",
-    );
-}
-
-#[test]
-fn an_unnamed_step_keeps_the_old_code() {
+fn a_step_has_a_name() {
     check(
         &SOURCE.replace("0,key,gate", "0,fn(e) { key(e) },gate"),
         MANIFEST,
-        "E203",
+        "P007",
     );
 }

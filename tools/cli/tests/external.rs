@@ -89,16 +89,6 @@ fn closed_catalog_and_explicit_policy_vocabulary() {
     );
 }
 
-// This case exists only for a manifest with an older edition.
-#[test]
-fn an_older_edition_cannot_use_an_adapter() {
-    reject(
-        &MANIFEST.replace("edition = 4", "edition = 3"),
-        SOURCE,
-        &["X105"],
-    );
-}
-
 #[test]
 fn skipped_advisories_still_show_exact_pins_and_resolved_effects() {
     let root = project(&MANIFEST.replace("strict", "skip"), SOURCE);

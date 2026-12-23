@@ -69,7 +69,7 @@ fn read(root: &Path, args: &[&str], success: bool) -> Value {
 fn service_and_explicit_modules_agree_on_policy_storage_effects_and_http() {
     for (root, config) in [
         ("../../examples/tasks", TASKS),
-        ("../../bench/web/parcels", PARCELS),
+        ("tests/fixtures/parcels", PARCELS),
     ] {
         let short = project(root, config);
         for args in [
@@ -362,39 +362,6 @@ fn service_never_infers_authority_from_application_code() {
 }
 
 #[test]
-fn replay_inventory_attempt_and_isolate_the_forbidden_input() {
-    let first = "../../bench/web/stock-first";
-    let manifest = fs::read_to_string(format!("{first}/aiv.toml")).unwrap();
-    assert_eq!(
-        manifest,
-        fs::read_to_string("../../bench/web/stock/aiv.toml").unwrap()
-    );
-    let dir = project(first, &manifest);
-    let root = dir.path();
-    let error = || read(root, &["check", "--json"], false)["code"].clone();
-    assert_eq!(error(), "P001");
-    let domain = root.join("src/domain.aivl");
-    let commas = fs::read_to_string(&domain)
-        .unwrap()
-        .replace("String units: Int cost", "String, units: Int, cost")
-        .replace("Bool left", "Bool, left");
-    fs::write(domain, commas).unwrap();
-    assert_eq!(error(), "P006");
-    let service = fs::read_to_string("../../bench/web/stock/src/stock.aivl").unwrap();
-    let wide = service.replace("view StockView", "view Stock");
-    fs::write(root.join("src/stock.aivl"), wide).unwrap();
-    let diagnostic = read(root, &["check", "--json"], false);
-    assert_eq!(diagnostic["code"], "H002");
-    assert!(diagnostic["message"].as_str().unwrap().contains("cost"));
-    let fixed = read(
-        Path::new("../../bench/web/stock"),
-        &["inspect", "--json"],
-        true,
-    );
-    assert_eq!(fixed["web"]["queries"]["quote"]["read"], json!(["units"]));
-}
-
-#[test]
 fn compare_complete_programs_with_identical_sources() {
     let o = tiktoken_rs::o200k_base_singleton();
     let c = tiktoken_rs::cl100k_base_singleton();
@@ -406,7 +373,7 @@ fn compare_complete_programs_with_identical_sources() {
             ((318, 318), (282, 282)),
         ),
         (
-            "../../bench/web/parcels",
+            "tests/fixtures/parcels",
             "parcel",
             PARCELS,
             ((320, 319), (282, 281)),

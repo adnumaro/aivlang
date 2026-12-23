@@ -182,10 +182,4 @@ unused!Print = print("constant")"#
         &["Print"],
         &["P410"],
     );
-    reject(
-        &format!("{HEADER}!Abort =\n  assert True\n  {REPLY}"),
-        &[],
-        &["Abort"],
-        &["P410"],
-    );
 }

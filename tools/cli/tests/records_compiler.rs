@@ -236,7 +236,6 @@ fn upgrades_never_omit_nested_fields_with_the_same_name() {
 #[test]
 fn reject_ambiguous_authority_and_invalid_commands() {
     for bad in [
-        MANIFEST.replace("edition = 4", "edition = 3"),
         MANIFEST.replace("base =", "collection = true\nbase ="),
         MANIFEST.replace("base =", "post = {}\nbase ="),
         MANIFEST.replace("quota = \"editor\"", "quota = \"owner\""),
