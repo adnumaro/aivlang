@@ -1,0 +1,54 @@
+tools/cli/src/readings.rs
+  s_cbe35fd0f38c46::t_d2c023539e563b 17,850,859,861,991,1003-1004,1015-1017,1034,1425-1428,1442-1445
+  s_cbe35fd0f38c46::t_f4466d6afddb3c 3,69-71,83-86,115,125,133-134,136,144-161,182-183,191,927,1013-1014,1018-1023,1378,1419-1420,1429,1447-1448,1451
+tools/cli/tests/transitions.rs
+  s_cbe35fd0f38c46::t_a09aca8db28cdb 233-236
+  s_cbe35fd0f38c46::t_71956d265c5668 250
+  s_cbe35fd0f38c46::t_3f3ebb2f54b6a1 19-27,217-232,237-249,251-277
+  s_cbe35fd0f38c46::t_c7e33f42ace283 278
+tools/cli/src/equations/names.rs
+  s_cbe35fd0f38c46::t_8c8fbaffdbbd7a 173-174
+tools/cli/src/derive.rs
+  s_cbe35fd0f38c46::t_3758c892f74be9 55,84
+compiler/transition/src/lib.rs
+  s_cbe35fd0f38c46::t_8c8fbaffdbbd7a 472
+tools/cli/src/decision/emit.rs
+  s_cbe35fd0f38c46::t_3758c892f74be9 20
+tools/cli/src/skeleton.rs
+  s_cbe35fd0f38c46::t_3f3ebb2f54b6a1 313-318
+tools/cli/src/project.rs
+  s_cbe35fd0f38c46::t_be7aff18f76a6b 483-487
+  s_cbe35fd0f38c46::t_3758c892f74be9 425-435
+  s_cbe35fd0f38c46::t_f4466d6afddb3c 409-424
+  s_cbe35fd0f38c46::t_3f3ebb2f54b6a1 488
+  s_cbe35fd0f38c46::t_d8753bf16ee87e 546-549,863,1084-1087,1302-1305
+  s_cbe35fd0f38c46::t_8c8fbaffdbbd7a 925-927,1083,1088
+  s_cbe35fd0f38c46::t_acde93a40c1980 1089
+compiler/transition/src/manifest.rs
+  s_cbe35fd0f38c46::t_d8753bf16ee87e 625-627
+  s_cbe35fd0f38c46::t_8c8fbaffdbbd7a 17-19,830,836
+tools/cli/tests/readings.rs
+  s_cbe35fd0f38c46::t_71956d265c5668 829-830
+  s_cbe35fd0f38c46::t_d2c023539e563b 12-26,95-99,332,412,414,426-427,484,488,530,533,595,597-601,611,650,686,704,720,736,742,789,803,832-833,838
+  s_cbe35fd0f38c46::t_7db86a4eae4924 11,151
+tools/cli/src/decision.rs
+  s_cbe35fd0f38c46::t_3758c892f74be9 7,87,94,96,107-108,112,233
+tools/cli/tests/decision.rs
+  s_cbe35fd0f38c46::t_008b8226e26a17 92-93,128,136,157-158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "793a238a68c3ff33d43e083470514f1134a3eae0",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
