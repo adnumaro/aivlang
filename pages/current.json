@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.0-dev.5",
+    "id": "one-answer-on-two-targets",
+    "title": "Does a pattern answer the same on OTP and on Linux ARM64?",
+    "topic": "Runtime",
+    "method": "A script wrote every pattern of up to three of 46 tokens, 102,889 in all, and asked both targets about 51 texts. A second run took 4,000 longer patterns with repeated groups on 63 texts of up to 4,000 bytes.",
+    "result": "An earlier form of the first script found 3,552 patterns with a wrong answer in 0.3.0-dev.3. This version has none, and it refuses every pattern outside one written list. Of the 4,000 longer patterns, 63 still differ.",
+    "limit": "The 63 reach the step limit of OTP, which then answers False for a text that fits, while ARM64 finds the match. None of the 95 patterns recorded in the repository is among them. A script covers only the forms that its generator writes, and a review found one more difference on 452 bytes.",
+    "source": "arm64-how-the-list-is-checked"
+  },
+  {
     "version": "0.3.0-dev.4",
     "id": "painted-pixel",
     "title": "Does a press reach the control that the pixel shows?",

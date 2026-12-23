@@ -39,6 +39,16 @@ rule_fails() {
   else still "$1 rule/$2" "$(first "$out")"; fi
 }
 
+# A rule must give the stated answer. No process may use more than 5 seconds of
+# CPU, so a busy machine does not count. A quick case takes under 1 second.
+rule_answers() {
+  out=$(ulimit -t 5; "$kit" check-rule "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true'; then closed "$1 $2.json"
+  elif printf '%s' "$out" | grep -q -E '"code": *"K004"'; then still "$1 $2.json" "another answer than the case states"
+  elif printf '%s' "$out" | grep -q -E '"code": *"K006"'; then still "$1 $2.json" "no answer within 5 seconds of CPU"
+  else still "$1 $2.json" "$(first "$out")"; fi
+}
+
 decisions() { "$kit" reading compare "$@" 2>&1 | grep -o '"where":' | wc -l | tr -d ' '; }
 
 check_refuses() {
@@ -156,6 +166,15 @@ targets_agree() {
   if printf '%s' "$out" | grep -q -E '"ok": *true'; then closed "$1 $2.json"
   elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 $2.json" "Linux ARM64 to run on"
   elif printf '%s' "$out" | grep -q -E '"stopped": *120'; then still "$1 $2.json" "the rule is blamed for a full arena"
+  else still "$1 $2.json" "$(first "$out")"; fi
+}
+
+# A rule may stop a target. Two different answers without a stop are wrong.
+no_other_answer() {
+  out=$("$kit" check-targets "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true|"stopped": *[^{ ]'; then closed "$1 $2.json"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 $2.json" "Linux ARM64 to run on"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N006"'; then still "$1 $2.json" "two answers and no stop"
   else still "$1 $2.json" "$(first "$out")"; fi
 }
 
@@ -424,6 +443,8 @@ if has check-rule; then
   rule_fails K3 d_grant nodenial.json d_noown
   rule_fails K4 own_gone own_gone_nocases.json own_copy
   rule_fails K4 cr_gone create_check_deleted.json cr_base
+  rule_answers N20 patterns/slow
+  rule_answers N22 patterns/bracket
   # Comparing a changed rule needs the server feature. The native Kit answers
   # X107, which says nothing about the cases.
   if "$kit" check-rule "$here/rule/extra_row" --cases "$here/rule/own_honest.json" --against "$here/rule/own_copy" 2>&1 | grep -q -E '"code": *"X107"'; then
@@ -439,7 +460,7 @@ if has check-rule; then
     rule_fails K7 wanted_pair own_urgent.json own_copy
   fi
 else
-  skip "K1 K2 K3 K4 K5 K6 K7" "check-rule command"
+  skip "K1 K2 K3 K4 K5 K6 K7 N20 N22" "check-rule command"
 fi
 
 if has reading; then
@@ -530,8 +551,15 @@ if has check-targets; then
   little_room N9
   interrupted N10
   two_answers N11
+  no_other_answer N13 patterns/lazy
+  no_other_answer N14 patterns/named
+  no_other_answer N15 patterns/long
+  no_other_answer N19 patterns/explodes
+  no_other_answer N16 numbers/float
+  no_other_answer N17 numbers/guard
+  no_other_answer N18 numbers/zeros
 else
-  skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11" "check-targets command"
+  skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11 N13 N14 N15 N16 N17 N18 N19" "check-targets command"
 fi
 
 echo "$closed closed, $open open, $skipped groups skipped"

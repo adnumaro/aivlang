@@ -2,10 +2,10 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.4',
+  version: '0.3.0-dev.5',
   edition: 4,
   status: 'Development build',
-  notesDigest: 'ec0c89fcc32a57dd24fed2d208e324d7fd753da9048079d718cf25451fb7c374'
+  notesDigest: 'c6cec72bdaa54a73fd85cbeabc7680a0da353ca4ceec9324f04fbef0e9290a98'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -121,12 +121,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>One owner for each point</h3>
-        <p>In an Aiv UI view a press, Tab and Enter reach a control only where its own paint shows. A covered control takes none of them, and between two buttons that touch a thin strip answers nobody. One rule decides it for the browser and for Linux ARM64.</p>
+        <h3>One answer on both targets</h3>
+        <p>A rule computes the same Float on OTP and on Linux ARM64. On ARM64 a pattern outside one written list no longer answers: a literal is refused at build time and a computed one stops the program.</p>
       </div>
       <div>
-        <h3>Faults of a layout</h3>
-        <p><code>layout.faults</code> lists every control of a view that owns no point, with the reason, so that a test can refuse the view. In Chromium a press counts only if the painted pixel shows the same control, which fixes two wrong presses of 0.3.0-dev.3.</p>
+        <h3>Long texts that fit</h3>
+        <p>On OTP <code>matches</code> accepts long texts within 16 MB for one match, and <code>!=</code> is the opposite of <code>==</code>. The step limit does not bound the time of a match, so bound the text first.</p>
       </div>
     </div>
   </div>

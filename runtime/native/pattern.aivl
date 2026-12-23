@@ -54,15 +54,13 @@ digit6 p =
 
 compile start length p stop =
   let _ = check_input(length)
-  let builder = mem.alloc(16)
+  let builder = mem.alloc(24)
   let _ = machine.store(builder+8,0)
   let ignore = insensitive(p,stop)
   let _ = machine.store(builder,first_token(p,ignore))
   let accept = emit(builder,1,0,0)
   let root = expression(builder,stop,accept,accept,0,0,ignore)
-  let count = machine.load(builder+8)
-  root == 0 -> False
-  _ -> run(start,start+length,root,count,ignore)
+  run(start,start+length,root,machine.load(builder+8),ignore)
 
 first_token p ignore =
   ignore -> p+4
@@ -93,10 +91,9 @@ choice builder a b =
 expression builder stop base chain alternatives depth ignore =
   let p = machine.load(builder)
   let b = machine.byte(p)
-  chain == 0 -> 0
-  p == stop && depth != 0 -> 0
+  p == stop && depth != 0 -> unsupported_form()
   p == stop -> choice(builder,alternatives,chain)
-  b == 41 && depth == 0 -> 0
+  b == 41 && depth == 0 -> unsupported_form()
   b == 41 -> move(builder,p+1,choice(builder,alternatives,chain))
   b == 124 -> expression(builder,stop,base,move(builder,p+1,base),choice(builder,alternatives,chain),depth,ignore)
   _ -> expression(builder,stop,base,term(builder,p,stop,chain,depth,ignore),alternatives,depth,ignore)
@@ -106,9 +103,8 @@ term builder p stop chain depth ignore =
   b == 40 && depth >= 32 -> unsupported("ARM64 R118 · matches() supports at most 32 nested groups.\n")
   b == 40 -> group(builder,group_start(p,stop),stop,chain,depth,ignore)
   b == 91 -> bracket(builder,p+1,stop,chain,ignore)
-  b == 92 && p+1 == stop -> 0
   b == 92 -> escaped(builder,p+1,chain)
-  b == 63 || b == 42 || b == 43 || b == 123 || b == 125 || b == 93 -> 0
+  b == 63 || b == 42 || b == 43 || b == 123 || b == 125 || b == 93 -> unsupported_form()
   b == 94 -> assertion(builder,p,chain,3)
   b == 36 -> assertion(builder,p,chain,4)
   b == 46 -> single(builder,p+1,chain,7,0)
@@ -117,7 +113,7 @@ term builder p stop chain depth ignore =
 assertion builder p chain op = move(builder,p+1,emit(builder,op,chain,0))
 
 literal builder p chain c ignore =
-  c < 0 -> 0
+  c < 0 -> unsupported_form()
   _ -> single(builder,p+codec.width(c),chain,16+fold(c,ignore),0)
 
 escape c =
@@ -129,10 +125,13 @@ escape c =
 
 unsupported_escape = unsupported("ARM64 R118 · Unsupported pattern escape in matches().\n")
 
+unsupported_form = unsupported("ARM64 R118 · Unsupported pattern form in matches().\n")
+
 digits items = expand(48,57,items,False)
 
 escaped builder p chain =
   let b = machine.byte(p)
+  b == 65 -> assertion(builder,p,chain,3)
   b == 98 -> assertion(builder,p,chain,6)
   b == 100 -> single(builder,p+1,chain,8,digits(0))
   b == 122 -> assertion(builder,p,chain,5)
@@ -148,43 +147,46 @@ group builder p stop chain depth ignore =
   let link = emit(builder,2,chain,0)
   let _ = machine.store(builder,p)
   let head = expression(builder,stop,link,link,0,depth+1,ignore)
-  head == 0 -> 0
-  _ -> quantify(builder,machine.load(builder),chain,head,link)
+  quantify(builder,machine.load(builder),chain,head,link)
 
 bracket builder p stop chain ignore =
+  let _ = machine.store(builder+16,p)
   machine.byte(p) == 94 -> members(builder,p+1,stop,chain,ignore,9,0)
   _ -> members(builder,p,stop,chain,ignore,8,0)
 
 members builder p stop chain ignore op items =
   let b = machine.byte(p)
   let c = scalar_at(p,stop)
-  c < 0 || b == 91 -> 0
-  b == 93 && items == 0 -> 0
+  c < 0 || b == 91 -> unsupported_form()
+  b == 93 && (items == 0 || named(machine.load(builder+16),p-1)) -> unsupported_form()
   b == 93 -> single(builder,p+1,chain,op,items)
-  b == 92 && machine.byte(p+1) == 100 && range_follows(p+2,stop) -> 0
+  b == 92 && machine.byte(p+1) == 100 && range_follows(p+2,stop) -> unsupported_form()
   b == 92 && machine.byte(p+1) == 100 -> members(builder,p+2,stop,chain,ignore,op,digits(items))
-  b == 92 -> member(builder,p+2,stop,chain,ignore,op,items,escaped_scalar(p+1,stop))
+  b == 92 -> member(builder,p+2,stop,chain,ignore,op,items,escaped_scalar(p+1))
   _ -> member(builder,p+codec.width(c),stop,chain,ignore,op,items,c)
 
-escaped_scalar p stop =
-  p == stop || machine.byte(p) == 100 -> 0-1
+named first last =
+  let b = machine.byte(first)
+  first < last && b == machine.byte(last) && (b == 58 || b == 46 || b == 61)
+
+escaped_scalar p =
   escape(machine.byte(p)) < 0 -> unsupported_escape()
   _ -> escape(machine.byte(p))
 
 range_follows p stop = p+1 < stop && machine.byte(p) == 45 && machine.byte(p+1) != 93
 
 member builder p stop chain ignore op items c =
-  c < 0 -> 0
   range_follows(p,stop) -> range(builder,p+1,stop,chain,ignore,op,items,c)
   _ -> members(builder,p,stop,chain,ignore,op,prepend(fold(c,ignore),items))
 
 range builder p stop chain ignore op items first =
   let last = scalar_at(p,stop)
-  machine.byte(p) == 92 -> finish_range(builder,p+2,stop,chain,ignore,op,items,first,escaped_scalar(p+1,stop))
+  machine.byte(p) == 91 -> unsupported_form()
+  machine.byte(p) == 92 -> finish_range(builder,p+2,stop,chain,ignore,op,items,first,escaped_scalar(p+1))
   _ -> finish_range(builder,p+codec.width(last),stop,chain,ignore,op,items,first,last)
 
 finish_range builder p stop chain ignore op items first last =
-  last < first -> 0
+  last < first -> unsupported_form()
   last >= 128 -> unsupported("ARM64 R118 · matches() supports only ASCII ranges.\n")
   _ -> members(builder,p,stop,chain,ignore,op,expand(first,last,items,ignore))
 
@@ -206,7 +208,6 @@ quantify_single builder p chain atom = quantify(builder,p,chain,atom,atom)
 
 quantify builder p chain head link =
   let b = machine.byte(p)
-  head == 0 -> 0
   b == 63 -> move(builder,p+1,emit(builder,2,head,chain))
   b == 42 -> move(builder,p+1,loop_back(builder,head,chain,link))
   b == 43 -> move(builder,p+1,one_or_more(builder,head,chain,link))
@@ -232,20 +233,20 @@ number builder p value =
 bounds builder p chain op arg =
   let minimum = number(builder,p,0)
   let comma = machine.load(builder)
-  !digit(machine.byte(p)) -> 0
+  !digit(machine.byte(p)) -> unsupported_form()
   machine.byte(comma) == 125 -> move(builder,comma+1,copies(builder,chain,op,arg,minimum,minimum))
-  machine.byte(comma) != 44 -> 0
+  machine.byte(comma) != 44 -> unsupported_form()
   _ -> upper(builder,comma+1,chain,op,arg,minimum)
 
 upper builder p chain op arg minimum =
   let maximum = number(builder,p,0)
   let close = machine.load(builder)
-  maximum < minimum || !digit(machine.byte(p)) || machine.byte(close) != 125 -> 0
+  maximum < minimum || !digit(machine.byte(p)) || machine.byte(close) != 125 -> unsupported_form()
   _ -> move(builder,close+1,copies(builder,chain,op,arg,minimum,maximum))
 
 copies builder chain op arg minimum maximum =
   maximum > 128 -> unsupported("ARM64 R118 · matches() supports at most 128 repetitions.\n")
-  chain == 0 || maximum == 0 -> chain
+  maximum == 0 -> chain
   minimum > 0 -> copies(builder,emit(builder,op,chain,arg),op,arg,minimum-1,maximum-1)
   _ -> copies(builder,emit(builder,2,emit(builder,op,chain,arg),chain),op,arg,0,maximum-1)
 
