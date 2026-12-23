@@ -1,0 +1,19 @@
+tools/cli/tests/delivery_postgres.rs
+  s_a612b264bc3cef::t_808dcc05fee0f6 644-648
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f13fb0ae762ed65ed3d1456325fe90a52705f085",
+  "prompts": {},
+  "sessions": {
+    "s_a612b264bc3cef": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_a612b264bc3cef",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
