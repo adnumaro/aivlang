@@ -1,0 +1,114 @@
+tools/cli/tests/field_syntax.rs
+  s_cbe35fd0f38c46::t_ce17ec101bc477 245
+  s_cbe35fd0f38c46::t_ddead8d2649726 164-170,186,193,197-202,238-243,246
+tools/cli/tests/pipes.rs
+  s_cbe35fd0f38c46::t_122d7e5db41d90 39-40,50,128,147-182,229
+  s_cbe35fd0f38c46::t_9be4c9c6c3af84 1,10-11,13,15,18,20,36,38
+tools/cli/tests/context_types.rs
+  s_cbe35fd0f38c46::t_bbf2f916c7cdf9 14,18-21,23-24,28-47,71,84-85,88-109,136-140,158-159
+tools/cli/tests/discovery_policy.rs
+  s_cbe35fd0f38c46::t_8abd4b9791f6f0 169,199-200
+  s_cbe35fd0f38c46::t_ca2313aada0c37 250
+tools/cli/tests/decision_rows.rs
+  s_cbe35fd0f38c46::t_ddead8d2649726 270
+  s_cbe35fd0f38c46::t_ce17ec101bc477 324
+  s_cbe35fd0f38c46::t_3c6e6c271873d4 86-93,101-104,107-109,113-114,122-137,139,141,143-163,165-173,178,195,197-199,201-204,206,214-238,240,242,252-253,255,258,268-269,271-272,276-277,279,281-282,299,301,304,306-309,313
+tools/cli/tests/discovery_types.rs
+  s_cbe35fd0f38c46::t_8abd4b9791f6f0 76,132,159,166-169,226-227,242-245,252-253,271-272,285,293,299,326,329-330
+  s_cbe35fd0f38c46::t_222122fa7a5f3a 173,294-295
+  s_cbe35fd0f38c46::t_dafd60e59a4f8c 55-65,67-75,77-79,86,91,98,111-113,115-116,145-149,165,170,208-209,277-284,290
+tools/cli/tests/compose.rs
+  s_cbe35fd0f38c46::t_b40a454615b6f0 127
+  s_cbe35fd0f38c46::t_78bbf6e3787056 11,16-17,112-119,213-214,216-217,235,239,257-258,353-355,360-361,388,452
+  s_cbe35fd0f38c46::t_07282b158d7d02 108,132-133,250-253,295
+  s_cbe35fd0f38c46::t_6aa2dd17de17d0 236
+  s_cbe35fd0f38c46::t_7cc6742670cd92 240
+  s_cbe35fd0f38c46::t_fd5801224a3f4e 120-121
+tools/cli/tests/cli.rs
+  s_cbe35fd0f38c46::t_5985b4af6eeae7 9,98-106,115,129,134,154-158,161,176,178,180,186-187,194,202,204,215-225,277-280,282,286-291,293,300-301,303,337,347-348
+tools/cli/tests/description.rs
+  s_cbe35fd0f38c46::t_222122fa7a5f3a 63,78,80
+tools/cli/tests/equation_edits.rs
+  s_cbe35fd0f38c46::t_820e0941ac150f 19,147-148,216-219,234,447
+  s_cbe35fd0f38c46::t_6480122ff4487f 1,14-17,20-23,85,88-90,94-96,100-102,104,109,113,115-117,126,131,167,175,177-181,198,202,206,231,248,252,260-262,316,339-340,347,361,383,387,389,407,444
+tools/cli/tests/signature.rs
+  s_cbe35fd0f38c46::t_222122fa7a5f3a 32,47
+tools/cli/tests/string_syntax.rs
+  s_cbe35fd0f38c46::t_ddead8d2649726 1,53,58,102,104,108-110,112,116-122,127-136,168-169,174-182
+tools/cli/tests/impact.rs
+  s_cbe35fd0f38c46::t_9d82e28e895741 87-88,163-166,170,179-205,351,353
+  s_cbe35fd0f38c46::t_6aa2dd17de17d0 105,119-139,153-156,422-427,429-433
+  s_cbe35fd0f38c46::t_68f1f77d9b9f4d 85,160,480
+tools/cli/tests/text_bytes.rs
+  s_cbe35fd0f38c46::t_d9493e61d17c8e 97
+tools/cli/tests/check_rule.rs
+  s_cbe35fd0f38c46::t_cc95f335677b9a 133-146,930
+  s_cbe35fd0f38c46::t_a07f8a8dc6567e 8-27,253-254,612-613,770-771,788-789
+  s_cbe35fd0f38c46::t_a99030bead9df6 590,608,610,688,716,758,773-774,791-792,901,903,1086-1087,1098-1099,1123,1150
+  s_cbe35fd0f38c46::t_792f91ddf0f20a 1097,1151
+  s_cbe35fd0f38c46::t_2872d881229451 388,1065-1067,1085
+tools/cli/tests/decision.rs
+  s_cbe35fd0f38c46::t_269bc5f5a5d607 136,275,336,403-416,419,428,460
+  s_cbe35fd0f38c46::t_a4e5454eca48e1 474
+tools/cli/tests/chains.rs
+  s_cbe35fd0f38c46::t_122d7e5db41d90 19-23
+  s_cbe35fd0f38c46::t_ce17ec101bc477 325,336
+  s_cbe35fd0f38c46::t_605ff446d1e6c1 24-26,77,152-156,158,175,226,230,296-306,313-324
+tools/cli/tests/chain_failures.rs
+  s_cbe35fd0f38c46::t_15ddf5353780c8 67-93,95-134,136,138-142,145-151,153-161
+tools/cli/tests/object_syntax.rs
+  s_cbe35fd0f38c46::t_a810576d3c9d08 243,245
+  s_cbe35fd0f38c46::t_59ff273777bfde 1,44,47-51,94,96-110,112-113,164,166-171,188-191,196-216,218,220,223,228-236,238-242,244,246-254
+  s_cbe35fd0f38c46::t_4aa11ae755b42c 111
+tools/cli/tests/repair.rs
+  s_cbe35fd0f38c46::t_e094005462a973 673
+  s_cbe35fd0f38c46::t_19852e6b91e931 678-679
+  s_cbe35fd0f38c46::t_bf9c834904a1e3 167-172,198,203-204,315-316,346-361,369,376,383,390,397,400,442-447,453,462,482,595-596,703-704,715-719,738-755,758-762,766-768,770,784,790,801,821,830,844,852,878,898,924,974
+tools/cli/tests/assurance.rs
+  s_cbe35fd0f38c46::t_ce17ec101bc477 253
+tools/cli/tests/scoped.rs
+  s_cbe35fd0f38c46::t_45ca8d7cd80866 7-11,125,127,140-142,147,158,161,163-167,169,177,197,199,201-203,210-212,226-228
+tools/cli/tests/operation.rs
+  s_cbe35fd0f38c46::t_b40a454615b6f0 6,64,84,123,126-128,132-135
+  s_cbe35fd0f38c46::t_8abd4b9791f6f0 96-117
+  s_cbe35fd0f38c46::t_23fd4d75e5018b 87
+tools/cli/tests/error_values.rs
+  s_cbe35fd0f38c46::t_c22e657941d8a4 90-93,160,162
+  s_cbe35fd0f38c46::t_0f93b1ca79279b 32-41,43-49,87-89,94,101-102,108,156-159,161,163-168,170-171,175
+tools/cli/tests/starter.rs
+  s_cbe35fd0f38c46::t_f23aac1ef778b1 67
+  s_cbe35fd0f38c46::t_6aa2dd17de17d0 54-55,57,79-81,135,143,248,257,268-269,298-312
+  s_cbe35fd0f38c46::t_6c21457c0b4ed2 313
+tools/cli/tests/witness.rs
+  s_cbe35fd0f38c46::t_52508dc52f151b 232-234,266,336-343,389-390,400,403,410,426,445
+  s_cbe35fd0f38c46::t_cc95f335677b9a 193,289,488
+  s_cbe35fd0f38c46::t_dbefd1b17e9b61 378-381
+  s_cbe35fd0f38c46::t_cfc48b822dca9a 22,59,89,96,124-128,140,143-145,174-178,181,192,319,322-323,355,360,362,365,465-466
+  s_cbe35fd0f38c46::t_ba6c37e6441476 369
+  s_cbe35fd0f38c46::t_77c6e10fa0712b 324,375-377,382-384
+tools/cli/tests/witness_synthesis.rs
+  s_cbe35fd0f38c46::t_52508dc52f151b 11-12,52,55,121
+tools/cli/tests/witness_cost.rs
+  s_cbe35fd0f38c46::t_52508dc52f151b 11,22,31,71-76,123-125
+  s_cbe35fd0f38c46::t_aebbd677b6a3f2 206
+tools/cli/tests/single.rs
+  s_cbe35fd0f38c46::t_ce17ec101bc477 59,61,66-75,77,88,93,95-96,98,123,152
+tools/cli/tests/decision_scale.rs
+  s_cbe35fd0f38c46::t_646d894787a9b3 9-11,34,104,145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "984fb0aba2b72d0bb9b3ad5d16e88cdd28c7d830",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
