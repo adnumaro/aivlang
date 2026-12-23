@@ -133,7 +133,7 @@ fn pin_covers_obligations_bytes_and_the_checked_artifact() {
     assert!(
         fs::read_to_string(&manifest)
             .unwrap()
-            .starts_with("")
+            .starts_with("entry = \"main\"\n")
     );
     fs::write(
         &manifest,
@@ -272,8 +272,7 @@ fn mixed_inputs_preserve_neighbors_and_obligations_detect_inherited_errors() {
     )
     .unwrap();
     let neighbor = "private_helper s = s <> \"keep me\"\n";
-    let old =
-        format!("main = Nil\nvisible role:domain.Role owner:Bool paused:Bool = owner\n{neighbor}");
+    let old = format!("main = Nil\nvisible role Role owner Bool paused Bool = owner\n{neighbor}");
     fs::write(root.join("src/main.aivl"), &old).unwrap();
     fs::write(root.join("unrelated.txt"), "do not copy").unwrap();
     review(
@@ -334,7 +333,7 @@ fn mixed_inputs_preserve_neighbors_and_obligations_detect_inherited_errors() {
     assert!(
         fs::read_to_string(out.join("src/main.aivl"))
             .unwrap()
-            .contains("case role {")
+            .contains("case role\n")
     );
     assert!(
         fs::read_to_string(out.join("src/main.aivl"))
@@ -401,21 +400,23 @@ fn no_op_preserves_bytes_and_simplification_keeps_inferred_types() {
 
 #[test]
 fn match_returning_bare_parameters_keeps_their_inferred_boolean_type() {
-    // The generated case gives role its type, so Edition 5 leaves the header short.
-    for (edition, domain, role, generated) in [
-        (
-            4,
-            "Role = Guest | Editor",
-            "role Role",
-            "role Role",
-        ),
-        (5, "Role = Guest | Editor", "role Role", "role"),
-    ] {
-        check_boolean_match(edition, domain, role, generated);
-    }
+    // The generated case gives role its type, so the Kit leaves the header short.
+    check_boolean_match("", "Role = Guest | Editor", "role Role", "role", "Guest");
 }
 
-fn check_boolean_match(edition: u8, domain: &str, role: &str, generated: &str) {
+// Only for old editions. The one syntax has no second spelling of this match.
+#[test]
+fn gone_a_boolean_match_of_edition_four_keeps_its_annotation() {
+    check_boolean_match(
+        "edition=4\n",
+        "pub type Role { Guest Editor }",
+        "role:domain.Role",
+        "role:domain.Role",
+        "domain.Guest",
+    );
+}
+
+fn check_boolean_match(key: &str, domain: &str, role: &str, generated: &str, first: &str) {
     let dir = tempdir().unwrap();
     let root = dir.path().join("baseline");
     let out = dir.path().join("candidate");
@@ -424,7 +425,7 @@ fn check_boolean_match(edition: u8, domain: &str, role: &str, generated: &str) {
     fs::create_dir_all(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        format!("edition={edition}\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n"),
+        format!("{key}entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n"),
     )
     .unwrap();
     fs::write(root.join("src/domain.aivl"), format!("{domain}\n")).unwrap();
@@ -455,9 +456,8 @@ fn check_boolean_match(edition: u8, domain: &str, role: &str, generated: &str) {
     );
     let source = fs::read_to_string(out.join("src/main.aivl")).unwrap();
     assert!(source.contains(&format!("visible {generated} left right =")));
-    let module = if edition == 5 { "" } else { "domain." };
     assert!(
-        source.contains(&format!("case role\n  {module}Guest")),
+        source.contains(&format!("case role\n  {first}")),
         "{source}"
     );
     assert_eq!(source.matches(" == True").count(), 1);
@@ -471,11 +471,7 @@ fn reuse_constructor_alias_and_legacy_grouping_without_new_imports() {
     let op = "main.visible";
     fs::create_dir_all(root.join("src")).unwrap();
     fs::write(root.join("aiv.toml"),"entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n").unwrap();
-    fs::write(
-        root.join("src/domain.aivl"),
-        "Role = Guest | Member\n",
-    )
-    .unwrap();
+    fs::write(root.join("src/domain.aivl"), "Role = Guest | Member\n").unwrap();
     fs::write(root.join("src/main.aivl"), "import domain as d\npub pure main() -> Nil { Nil }\npub pure visible(role: d.Role, owner: Bool, paid: Bool, live: Bool) -> Bool { False }\n").unwrap();
     review(
         &root,

@@ -250,11 +250,7 @@ fn reports_are_new_private_files_and_pins_cover_the_exact_bytes() {
 fn a_matching_receipt_does_not_turn_a_failure_into_success() {
     let dir = project();
     let root = dir.path();
-    fs::write(
-        root.join("src/main.aivl"),
-        format!("pub pure main() -> Int {{ {PRIVATE} }}"),
-    )
-    .unwrap();
+    fs::write(root.join("src/main.aivl"), format!("main = {PRIVATE}")).unwrap();
     let receipt = read(
         root,
         &["evidence", "--postgres", PRIVATE, "--out", "error.json"],

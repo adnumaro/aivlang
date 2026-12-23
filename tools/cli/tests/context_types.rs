@@ -11,44 +11,40 @@ fn project() -> TempDir {
         root.join("aiv.toml"),
         r#"entry = "main"
 [modules.main]
-imports = ["flow/model"]
+imports = ["flow/model", "flow/vault"]
 calls = []
 exports = ["main"]
 [modules."flow/model"]
-imports = ["base"]
+imports = ["base", "flow/vault"]
+calls = []
+[modules."flow/vault"]
+exports = ["issue"]
 [modules.base]
+imports = ["deep"]
+[modules.deep]
 "#,
     )
     .unwrap();
-    fs::write(
-        root.join("src/base.aivl"),
-        "Identifier(Int)",
-    )
-    .unwrap();
-    fs::write(
-        root.join("src/flow/model.aivl"),
-        r#"import base
-pub type Entry(item) {
-  Empty
-  Labelled(id: base.Identifier, values: List(item))
-  Pair(item, #(String, item))
-}
-pub type Transform(input, output) = fn(input) -> #(output, List(input))
-pub type Title = String
-pub opaque type Token(item) { Secret(payload: item, internal_id: Int) }
-type Private { Hidden(secret: String) }
-type Internal = Int
-"#,
-    )
-    .unwrap();
-    fs::write(
-        root.join("src/main.aivl"),
-        r#"import flow/model as graph
-pub type Entry { Selected(graph.Entry(Int)) }
-pub pure main() { "body stays private" }
-"#,
-    )
-    .unwrap();
+    for (module, source) in [
+        // Main reaches this module only through two others.
+        ("deep", "Private = Hidden(secret String)\nInternal(Int)\n"),
+        ("base", "Identifier(Int)\n"),
+        (
+            "flow/model",
+            "Entry(item) = Empty | Labelled(id Identifier, values List(item)) | Pair(left item, right #(String, item))\n",
+        ),
+        // Beside an equation, so only this module looks inside.
+        (
+            "flow/vault",
+            "Token(item) = Secret(payload item, internal_id Int)\nissue item = Secret(payload: item, internal_id: 1)\n",
+        ),
+        (
+            "main",
+            "Chosen = Selected(Entry(Int))\nmain = \"body stays private\"\n",
+        ),
+    ] {
+        fs::write(root.join(format!("src/{module}.aivl")), source).unwrap();
+    }
     dir
 }
 
@@ -72,7 +68,7 @@ fn report(root: &Path, module: &str) -> Value {
 }
 
 #[test]
-fn type_only_module_exposes_fields_parameters_and_aliases() {
+fn type_only_module_exposes_fields_and_parameters() {
     let dir = project();
     let data = report(dir.path(), "flow/model");
     assert_eq!(data["local"], json!({}));
@@ -85,16 +81,32 @@ fn type_only_module_exposes_fields_parameters_and_aliases() {
                 "parameters": ["item"],
                 "constructors": [
                     "Empty",
-                    "Labelled(id: base.Identifier, values: List(item))",
-                    "Pair(item, #(String, item))"
+                    "Labelled(id Identifier, values List(item))",
+                    "Pair(left item, right #(String, item))"
                 ]
             },
-            "flow/model.Title": {"alias": "String"},
-            "flow/model.Token": {"parameters": ["item"], "opaque": true},
-            "flow/model.Transform": {
-                "parameters": ["input", "output"],
-                "alias": "fn(input) -> #(output, List(input))"
-            }
+            "flow/vault.Token": {"parameters": ["item"], "opaque": true}
+        })
+    );
+}
+
+// Only for old editions. The one syntax has no second name for a type.
+#[test]
+fn gone_type_aliases_name_their_target() {
+    let dir = project();
+    let path = dir.path().join("src/flow/model.aivl");
+    let aliases = "pub type Transform(input, output) = fn(input) -> #(output, List(input))\npub type Title = String\n";
+    fs::write(path, aliases).unwrap();
+    let data = report(dir.path(), "flow/model");
+    assert_eq!(
+        data["types"]["flow/model.Title"],
+        json!({"alias": "String"})
+    );
+    assert_eq!(
+        data["types"]["flow/model.Transform"],
+        json!({
+            "parameters": ["input", "output"],
+            "alias": "fn(input) -> #(output, List(input))"
         })
     );
 }
@@ -104,10 +116,6 @@ fn direct_types_survive_an_empty_call_list_without_leaking_transitive_definition
     let dir = project();
     let data = report(dir.path(), "main");
     let types = &data["types"];
-    assert_eq!(
-        types["main.Entry"]["constructors"],
-        json!(["Selected(graph.Entry(Int))"])
-    );
     assert!(types.get("flow/model.Entry").is_some());
     assert!(types.get("base.Identifier").is_none());
     assert!(data["available"].as_object().unwrap().is_empty());
@@ -125,6 +133,11 @@ fn direct_types_survive_an_empty_call_list_without_leaking_transitive_definition
             assert!(!output.contains(secret), "{output}");
         }
     }
+    // A module looks inside its own types.
+    assert_eq!(
+        types["main.Chosen"]["constructors"],
+        json!(["Selected(Entry(Int))"])
+    );
 }
 
 #[test]
@@ -142,9 +155,8 @@ fn context_without_types_keeps_both_output_formats_unchanged() {
     );
     let after = context(root, "flow/model", &["--types"]);
     assert!(after.starts_with(&format!("{before}Public types\n")));
-    assert!(after.contains("opaque flow/model.Token(item)\n"));
-    assert!(after.contains("flow/model.Title = String\n"));
-    assert!(after.contains("flow/model.Entry(item) { Empty Labelled("));
+    assert!(after.contains("opaque flow/vault.Token(item)\n"));
+    assert!(after.contains("flow/model.Entry(item) = Empty | Labelled("));
 }
 
 #[test]

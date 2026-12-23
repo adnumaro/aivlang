@@ -51,9 +51,10 @@ fn count_the_request_separately_from_the_generated_program() {
         .map(|name| fs::read_to_string(dir.path().join("workshop").join(name)).unwrap())
         .concat();
     let explicit = source.replace(
-        "main key next:domain.Task prior =",
-        "main key:String next:domain.Task prior:Result(domain.Task,Nil) =",
+        "main key next Task prior =",
+        "main key String next Task prior Result(Task,Nil) =",
     );
+    assert_ne!(explicit, source);
     for (name, encoder) in [
         ("o200k_base", tiktoken_rs::o200k_base_singleton()),
         ("cl100k_base", tiktoken_rs::cl100k_base_singleton()),
@@ -63,7 +64,7 @@ fn count_the_request_separately_from_the_generated_program() {
         let generated = encoder.encode_ordinary(&source).len();
         let annotated = encoder.encode_ordinary(&explicit).len();
         println!("{name} new={generate} dev={start} explicit={annotated} generated={generated}");
-        assert_eq!((generate, start, annotated, generated), (8, 6, 326, 318));
+        assert_eq!((generate, start, annotated, generated), (8, 6, 278, 272));
     }
 }
 
@@ -75,8 +76,9 @@ fn web_starter_is_a_checked_two_module_application() {
     let app = dir.path().join(name);
     let manifest = fs::read_to_string(app.join("aiv.toml")).unwrap();
     let config = manifest.parse::<toml::Table>().unwrap();
-    assert_eq!(config["edition"].as_integer(), Some(4));
-    assert!(!config.contains_key("entry") && !config.contains_key("modules"));
+    for key in ["edition", "entry", "modules"] {
+        assert!(!config.contains_key(key), "{key}");
+    }
     assert_eq!(config["web"]["service"].as_str(), Some("task"));
     assert_eq!(
         json!(config["web"]["queries"]["estimate"]),
@@ -130,20 +132,15 @@ fn web_starter_is_a_checked_two_module_application() {
 }
 
 #[test]
-fn web_starter_requires_edition_four_and_a_new_directory() {
+fn web_starter_requires_a_new_directory() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    for edition in ["1", "2", "3"] {
-        let err = run(root, &["new", "app", "--web", "--edition", edition], false);
-        assert!(err.contains("edition 4"));
-        assert!(!root.join("app").exists());
-    }
     assert!(run(root, &["new", "missing/app", "--web"], false).contains("IO02"));
     assert!(!root.join("missing").exists());
     fs::create_dir(root.join("empty")).unwrap();
     assert!(run(root, &["new", "empty", "--web"], false).contains("IO02"));
     assert_eq!(fs::read_dir(root.join("empty")).unwrap().count(), 0);
-    run(root, &["new", "app", "--web", "--edition", "4"], true);
+    run(root, &["new", "app", "--web"], true);
     let source = root.join("app/src/task.aivl");
     fs::write(&source, "my changes").unwrap();
     assert!(run(root, &["new", "app", "--web"], false).contains("IO02"));
@@ -248,7 +245,7 @@ fn ui_compatibility_is_closed_and_only_changes_presentation() {
 }
 
 #[test]
-fn ui_starter_requires_one_profile_edition_four_and_a_new_directory() {
+fn ui_starter_requires_one_profile_and_a_new_directory() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     for other in ["--web", "--records"] {
@@ -257,12 +254,7 @@ fn ui_starter_requires_one_profile_edition_four_and_a_new_directory() {
             assert!(!root.join("app").exists());
         }
     }
-    for edition in ["1", "2", "3"] {
-        let err = run(root, &["new", "app", "--ui", "--edition", edition], false);
-        assert!(err.contains("edition 4"));
-        assert!(!root.join("app").exists());
-    }
-    run(root, &["new", "app", "--ui", "--edition", "4"], true);
+    run(root, &["new", "app", "--ui"], true);
     let screen = root.join("app/src/screen.aivl");
     fs::write(&screen, "local edits").unwrap();
     assert!(run(root, &["new", "app", "--ui"], false).contains("IO02"));
@@ -273,15 +265,8 @@ fn ui_starter_requires_one_profile_edition_four_and_a_new_directory() {
 fn record_starter_installs_checked_sources_and_one_policy() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    for flags in [
-        &["--web", "--records"][..],
-        &["--records", "--edition", "3"][..],
-    ] {
-        let mut args = vec!["new", "app"];
-        args.extend_from_slice(flags);
-        run(root, &args, false);
-        assert!(!root.join("app").exists());
-    }
+    run(root, &["new", "app", "--web", "--records"], false);
+    assert!(!root.join("app").exists());
     let message = run(root, &["new", "app", "--records"], true);
     assert!(message.contains("aivk teach --records=context"));
     let app = root.join("app");
@@ -309,4 +294,20 @@ fn record_starter_installs_checked_sources_and_one_policy() {
         let template = encoder.encode_ordinary(&source).len();
         println!("{name} records new={create} dev={launch} generated={template}");
     }
+}
+
+// Only for old editions. `aivk new` has no option for the syntax.
+#[test]
+fn gone_service_starters_require_edition_four() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for profile in ["--web", "--ui", "--records"] {
+        for edition in ["1", "2", "3"] {
+            let err = run(root, &["new", "app", profile, "--edition", edition], false);
+            assert!(err.contains("edition 4"));
+            assert!(!root.join("app").exists());
+        }
+    }
+    run(root, &["new", "app", "--web", "--edition", "4"], true);
+    run(root, &["new", "page", "--ui", "--edition", "4"], true);
 }

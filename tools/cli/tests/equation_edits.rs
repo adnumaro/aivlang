@@ -1,4 +1,4 @@
-//! Exercise the real scoped editor against an edition 3 source file.
+//! Exercise the real scoped editor against a source file with CRLF rows.
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
@@ -11,11 +11,16 @@ exports=['main','greeting','combine','keep']
 imports=['aiv/console']
 grants=['Print']
 ";
-const SOURCE: &str = "main!Print = \"λ\" |> greeting print
-greeting name =   \"Hello, \" <> name <> \"!\"  
-secret = 97931
-combine left right = left + right
+const SOURCE: &str = "main!Print = \"λ\" |> greeting print\r\n\
+greeting name =   \"Hello, \" <> name <> \"!\"  \r\n\
+secret = 97931\r\n\
+combine left right = left + right\r\n\
 keep x = x";
+const HELLO: &str = "=   \"Hello, \" <> name <> \"!\"";
+/// What every card says between the signature and the calls.
+const BODY: &str = "Edition 5 body only. A declaration without parameters is a value. With effects write ().
+name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.
+";
 
 fn project(policy: &str, source: &str) -> TempDir {
     let dir = tempdir().unwrap();
@@ -77,36 +82,39 @@ fn equation_cards_reveal_checked_names_types_and_effects_without_the_answer() {
     let main = success(run(root, &["focus", "app.main"], ""));
     assert_eq!(main["effects"], json!(["Print"]));
     assert_eq!(main["source"], SOURCE.lines().next().unwrap());
-    for (op, signature, compact) in [
+    for (op, signature, header, calls) in [
         (
             "app.main",
-            "main() -> Nil",
-            "main()->Nil!Print\nBody only.\nconsole.println(String)->Nil\ngreeting(String)->String\n",
+            "main -> String",
+            "main->String!Print",
+            "print(String)->String\ngreeting(String)->String\n",
         ),
         (
             "app.greeting",
-            "greeting(name: String) -> String",
-            "greeting(name:String)->String\nBody only.\n",
+            "greeting name String -> String",
+            "greeting name String->String",
+            "",
         ),
         (
             "app.combine",
-            "combine(left: Int, right: Int) -> Int",
-            "combine(left:Int,right:Int)->Int\nBody only.\n",
+            "combine left Int right Int -> Int",
+            "combine left Int right Int->Int",
+            "",
         ),
-        ("app.keep", "keep(x: a) -> a", "keep(x:a)->a\nBody only.\n"),
+        ("app.keep", "keep x -> a", "keep x->a", ""),
     ] {
         let card = success(run(root, &["teach", op, "--json"], ""));
         let issued = success(run(root, &["ticket", op], ""));
         assert_eq!(card["markdown"], issued["markdown"]);
-        assert_eq!(card["markdown"], compact);
+        assert_eq!(card["markdown"], format!("{header}\n{BODY}{calls}"));
         let reference = success(run(root, &["teach", op, "--reference", "--json"], ""));
         let text = reference["markdown"].as_str().unwrap();
         for expected in [
-            "edition 3",
+            "edition 5",
             signature,
-            "single expression",
-            "Indent continuation lines",
-            "No comment",
+            "one expression",
+            "Indent two spaces per level",
+            "No leading =, comments or declarations",
         ] {
             assert!(text.contains(expected), "{text}");
         }
@@ -115,12 +123,12 @@ fn equation_cards_reveal_checked_names_types_and_effects_without_the_answer() {
         }
         if op == "app.main" {
             assert!(
-                text.contains("Effects: Print") && text.contains("console.println"),
+                text.contains("Effects: Print") && text.contains("print(String)"),
                 "{text}"
             );
         } else {
             assert!(
-                text.contains("Pure.") && !text.contains("console.println"),
+                text.contains("Pure.") && !text.contains("print(String)"),
                 "{text}"
             );
         }
@@ -136,7 +144,8 @@ fn fill_only_replaces_the_expression_and_preserves_line_endings() {
     let dir = project(POLICY, SOURCE);
     let root = dir.path();
     let replacement = "\"https://example.test/β?x=1\" <> name";
-    let expected = SOURCE.replace("\"Hello, \" <> name <> \"!\"", replacement);
+    // The Kit owns the space after =. Every other byte stays.
+    let expected = SOURCE.replace(HELLO, &format!("= {replacement}"));
     for ending in ["", "\n", "\r\n"] {
         let out = run(
             root,
@@ -155,7 +164,7 @@ fn fill_only_replaces_the_expression_and_preserves_line_endings() {
 #[test]
 fn indented_case_can_replace_or_be_replaced_by_a_short_expression() {
     let before = "left + right";
-    let after = "case left {\r\n  0 -> 0\r\n  _ -> left * right\r\n}";
+    let after = "case left\r\n  0 -> 0\r\n  _ -> left * right";
     for (old, new) in [(before, after), (after, before)] {
         let source = SOURCE.replace(before, old);
         let dir = project(POLICY, &source);
@@ -163,7 +172,13 @@ fn indented_case_can_replace_or_be_replaced_by_a_short_expression() {
         assert!(out.status.success(), "{out:?}");
         assert_eq!(out.stdout, SOURCE.replace(before, new).as_bytes());
     }
+}
 
+// Only for old editions. In the one syntax a case starts beside its =.
+#[test]
+fn gone_a_case_can_start_below_the_header() {
+    let before = "left + right";
+    let after = "case left {\r\n  0 -> 0\r\n  _ -> left * right\r\n}";
     let source = SOURCE.replace(before, &format!("\r\n  {after}"));
     let dir = project(POLICY, &source);
     let root = dir.path();
@@ -180,18 +195,15 @@ fn indented_case_can_replace_or_be_replaced_by_a_short_expression() {
 #[test]
 fn decision_rows_are_one_editable_body_with_a_checked_fallback() {
     let rows = "left < right -> left\r\n  _ -> right";
-    let source = SOURCE.replace("left + right", &format!("\r\n  {rows}"));
+    let source = SOURCE.replace("= left + right", &format!("=\r\n  {rows}"));
     let dir = project(POLICY, &source);
     let root = dir.path();
     let focus = success(run(root, &["focus", "app.combine"], ""));
-    assert_eq!(
-        focus["source"],
-        format!("combine left:Int right = \r\n  {rows}")
-    );
+    assert_eq!(focus["source"], format!("combine left right =\r\n  {rows}"));
     let ticket = success(run(root, &["ticket", "app.combine"], ""));
     assert_eq!(
         ticket["markdown"],
-        "combine(left:Int,right:Int)->Int\nBody only.\n"
+        format!("combine left Int right Int->Int\n{BODY}")
     );
     let reference = success(run(
         root,
@@ -201,7 +213,10 @@ fn decision_rows_are_one_editable_body_with_a_checked_fallback() {
     let lesson = reference["markdown"].as_str().unwrap();
     assert!(lesson.contains("n < 0 -> 0\n_ -> n") && !lesson.contains("left < right"));
     let body = "left == right -> 0\r\n_ -> left + right\r\n";
-    let expected = source.replace(rows, "left == right -> 0\r\n  _ -> left + right");
+    let expected = SOURCE.replace(
+        "= left + right",
+        "=\n  left == right -> 0\r\n  _ -> left + right",
+    );
     let out = run(root, &["fill", "app.combine", "--emit"], body);
     assert!(out.status.success(), "{out:?}");
     assert_eq!(out.stdout, expected.as_bytes());
@@ -213,15 +228,10 @@ fn decision_rows_are_one_editable_body_with_a_checked_fallback() {
     ));
     assert_eq!(batch["modules"]["app"], expected);
     let out = run(root, &["fill", "app.combine", "--emit"], "left + right");
-    assert_eq!(out.stdout, source.replace(rows, "left + right").as_bytes());
+    assert_eq!(out.stdout, SOURCE.as_bytes());
     let inline = project(POLICY, SOURCE);
     let out = run(inline.path(), &["fill", "app.combine", "--emit"], body);
-    assert_eq!(
-        out.stdout,
-        SOURCE
-            .replace("left + right", "left == right -> 0\r\n  _ -> left + right")
-            .as_bytes()
-    );
+    assert_eq!(out.stdout, expected.as_bytes());
     reject(
         run(root, &["fill", "app.combine"], &format!("{body}rogue = 1")),
         "C004",
@@ -235,11 +245,11 @@ fn decision_rows_are_one_editable_body_with_a_checked_fallback() {
 #[test]
 fn scoped_edits_treat_leading_bindings_and_their_result_as_one_body() {
     let rows = "let total = left + right\r\n  total < 0 -> 0\r\n  _ -> total";
-    let source = SOURCE.replace("left + right", rows);
+    let source = SOURCE.replace("= left + right", &format!("=\r\n  {rows}"));
     let dir = project(POLICY, &source);
     let root = dir.path();
     let focus = success(run(root, &["focus", "app.combine"], ""));
-    assert_eq!(focus["source"], format!("combine left:Int right = {rows}"));
+    assert_eq!(focus["source"], format!("combine left right =\r\n  {rows}"));
     let ticket = success(run(root, &["ticket", "app.combine"], ""));
     for body in [
         "let total = left + right\nlet n = total * 2\nn",
@@ -247,7 +257,9 @@ fn scoped_edits_treat_leading_bindings_and_their_result_as_one_body() {
         "let n = left + right\nn == 0 -> 0\n_ -> n",
         "left + right",
     ] {
-        let expected = SOURCE.replace("left + right", &body.replace('\n', "\n  "));
+        let rows = if body.starts_with("let") { "\n  " } else { " " };
+        let body_rows = body.replace('\n', "\n  ");
+        let expected = SOURCE.replace("= left + right", &format!("={rows}{body_rows}"));
         let out = run(root, &["fill", "app.combine", "--emit"], body);
         assert!(out.status.success(), "{out:?}");
         assert_eq!(out.stdout, expected.as_bytes());
@@ -301,7 +313,7 @@ fn equation_replies_cannot_add_comments_or_declarations() {
         "x\ninjected = 1",
         "x\r\ninjected = 1",
         "x\n    injected = 1",
-        "case x {\n  _ -> x\n}\ninjected = 1",
+        "case x\n  _ -> x\ninjected = 1",
         "x\u{2028}injected = 1",
         "x /// hidden",
         "x // comment",
@@ -324,14 +336,15 @@ fn equation_replies_cannot_add_comments_or_declarations() {
 fn signatures_and_reachable_effects_remain_fixed_including_other_exports() {
     let dir = project(POLICY, SOURCE);
     let root = dir.path();
-    reject(run(root, &["fill", "app.main"], "Nil"), "C005");
+    reject(run(root, &["fill", "app.main"], "\"λ\""), "C005");
+    reject(run(root, &["fill", "app.main"], "Nil"), "C008");
     reject(run(root, &["fill", "app.keep"], "x + 1"), "C008");
     reject(run(root, &["fill", "app.combine"], "left == right"), "C008");
     let policy = "entry='app'\n[modules.app]\nexports=['main','value','keep']";
     let source = "main = value(1)\nvalue n Int = n\nkeep x = case value(0)\n  _ -> x";
     let dir = project(policy, source);
     let root = dir.path();
-    let body = "case n { 0 -> 0 _ -> keep(n) }";
+    let body = "case n\n  0 -> 0\n  _ -> keep(n)";
     let err = reject(run(root, &["fill", "app.value"], body), "C008");
     assert!(
         err["message"].as_str().unwrap().contains("app.keep"),
@@ -345,7 +358,7 @@ fn recursion_cannot_specialize_a_private_helper_reachable_from_main() {
     let source = "main = 1 |> value keep\nvalue n Int = n\nkeep x = case value(0)\n  _ -> x";
     let dir = project(policy, source);
     let root = dir.path();
-    let body = "case n { 0 -> 0 _ -> keep(n) }";
+    let body = "case n\n  0 -> 0\n  _ -> keep(n)";
     let err = reject(run(root, &["fill", "app.value"], body), "C008");
     assert!(
         err["message"].as_str().unwrap().contains("app.keep"),
@@ -367,17 +380,13 @@ fn recursion_cannot_specialize_a_private_helper_reachable_from_main() {
 fn implicit_imports_never_supply_authority_or_silently_add_reachable_effects() {
     let policy = "entry='app'\n[modules.app]\nexports=['main']\n";
     for (permissions, diagnostic) in [
-        ("grants=['Print']", "T001"),
+        ("grants=['Print']", "A002"),
         ("imports=['aiv/console']", "E301"),
         ("imports=['aiv/console']\ngrants=['Print']", "C005"),
     ] {
-        let dir = project(&format!("{policy}{permissions}"), "main!Print = Nil");
+        let dir = project(&format!("{policy}{permissions}"), "main!Print = \"old\"");
         reject(
-            run(
-                dir.path(),
-                &["fill", "app.main"],
-                "console.println(\"new\")",
-            ),
+            run(dir.path(), &["fill", "app.main"], "print(\"new\")"),
             diagnostic,
         );
     }
@@ -395,7 +404,7 @@ fn protected_intent_is_checked_during_edits_and_prose_stays_out_of_cards() {
             .unwrap()
             .contains("internal_note")
     );
-    let body = "console.println(\"Hello\")";
+    let body = "print(\"Hello\")";
     reject(run(root, &["fill", "app.main", "--emit"], body), "D001");
     let proposal = json!([{"operation":"app.main","base":ticket["base"],"body":body}]);
     reject(
@@ -432,10 +441,10 @@ fn compose_rechecks_each_equation_and_the_combined_byte_ranges() {
         "app.combine",
     ];
     let greeting = json!({"operation":"app.greeting","base":base,"body":"name <> \"β\"\n"});
-    let second = "case left {\n  0 -> 0\n  _ -> right * left\n}";
+    let second = "case left\n  0 -> 0\n  _ -> right * left";
     let combine = json!({"operation":"app.combine","base":base,"body":second});
     let expected = SOURCE
-        .replace("\"Hello, \" <> name <> \"!\"", "name <> \"β\"")
+        .replace(HELLO, "= name <> \"β\"")
         .replace("left + right", second);
     let batch = json!([combine, greeting]).to_string();
     for edits in [&batch, &json!([greeting, combine]).to_string()] {

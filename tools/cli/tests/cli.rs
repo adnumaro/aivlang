@@ -6,7 +6,7 @@ use std::process::{Command, Output};
 use tempfile::{TempDir, tempdir};
 
 const CLI: &str = env!("CARGO_BIN_EXE_aivk");
-const MAIN: &str = "pub fn main() -> Nil ! {} { Nil }";
+const MAIN: &str = "main = Nil";
 const CONSOLE: &str = "imports = [\"aiv/console\"]\ngrants = [\"Print\"]";
 
 fn project(policy: &str, main: &str) -> TempDir {
@@ -95,7 +95,15 @@ fn new_creates_a_valid_project_and_preserves_existing_work() {
 }
 
 #[test]
-fn forbidden_import_keeps_its_identity_through_an_alias() {
+fn print_needs_both_its_import_and_its_grant() {
+    let main = "main!Print = print(\"hi\")";
+    rejects(&project("grants = [\"Print\"]", main), "A002");
+    rejects(&project("imports = [\"aiv/console\"]", main), "E301");
+}
+
+// Only for old editions. The one syntax has no import lines, so no aliases.
+#[test]
+fn gone_forbidden_import_keeps_its_identity_through_an_alias() {
     let dir = project(
         "grants = [\"Print\"]",
         "import aiv/console as log\npub fn main() -> Nil ! {Print} { log.println(\"hi\") }",
@@ -104,7 +112,7 @@ fn forbidden_import_keeps_its_identity_through_an_alias() {
 }
 
 #[test]
-fn grant_is_required_even_for_renamed_unqualified_imports() {
+fn gone_grant_is_required_even_for_renamed_unqualified_imports() {
     let dir = project(
         "imports = [\"aiv/console\"]",
         "import aiv/console.{println as log}\npub fn main() -> Nil ! {Print} { log(\"hi\") }",
@@ -118,12 +126,12 @@ fn foreign_functions_are_forbidden() {
         "",
         &format!("@external(erlang, \"erlang\", \"abs\")\nfn abs(n: Int) -> Int\n{MAIN}"),
     );
-    rejects(&dir, "A003");
+    rejects(&dir, "P007");
 }
 
 #[test]
 fn gleam_type_errors_survive_translation() {
-    let dir = project("", "pub fn main() -> Nil ! {} { 42 }");
+    let dir = project("", "main = 1 + True");
     rejects(&dir, "T001");
 }
 
@@ -143,23 +151,14 @@ fn exports_and_public_contracts_are_checked_separately() {
 fn pure_function_cannot_hide_print_in_a_recursive_helper() {
     let dir = project(
         CONSOLE,
-        r#"import aiv/console
-pub fn main() -> Nil ! {} { first(1) }
-fn first(n: Int) -> Nil { second(n) }
-fn second(n: Int) -> Nil {
-  case n {
-    0 -> console.println("done")
-    _ -> first(n - 1)
-  }
-}"#,
+        r#"main = first(1)
+first n!Print = second(n)
+second n!Print = case n
+  0 -> print("done")
+  _ -> first(n - 1)"#,
     );
     let error = rejects(&dir, "E201").to_string();
-    for symbol in [
-        "main.main",
-        "main.first",
-        "main.second",
-        "aiv/console.println",
-    ] {
+    for symbol in ["main.main", "main.first", "main.second", "→ print"] {
         assert!(error.contains(symbol), "{error}");
     }
 }
@@ -174,36 +173,25 @@ grants = ["Print"]
 
 #[test]
 fn callers_inherit_effects_but_do_not_need_the_adapters_grants() {
-    let source = "import printer as p\npub fn main() -> Nil ! {Print} { p.say() }";
+    let source = "main!Print = printer.say()";
     let dir = project(TWO_MODULES, source);
-    module(
-        &dir,
-        "printer",
-        "import aiv/console\npub fn say() -> Nil ! {Print} { console.println(\"hello\") }",
-    );
+    module(&dir, "printer", "say!Print = print(\"hello\")");
     result(dir.path(), true);
-    module(&dir, "main", &source.replace("{Print}", "{}"));
+    module(&dir, "main", &source.replace("!Print", ""));
     rejects(&dir, "E201");
 }
 
 #[test]
 fn callers_observe_the_public_contract_even_if_the_body_is_pure() {
-    let dir = project(
-        TWO_MODULES,
-        "import printer\npub fn main() -> Nil ! {} { printer.say() }",
-    );
-    module(&dir, "printer", "pub fn say() -> Nil ! {Print} { Nil }");
+    let dir = project(TWO_MODULES, "main = printer.say()");
+    module(&dir, "printer", "say!Print = Nil");
     rejects(&dir, "E201");
 }
 
 #[test]
 fn returning_an_operation_in_a_tuple_cannot_bypass_grants() {
     let dir = project(TWO_MODULES, MAIN);
-    module(
-        &dir,
-        "printer",
-        "import aiv/console\npub fn say() ! {} { #(Nil, console.println) }",
-    );
+    module(&dir, "printer", "say = #(Nil, print)");
     rejects(&dir, "E203");
 }
 
@@ -211,13 +199,9 @@ fn returning_an_operation_in_a_tuple_cannot_bypass_grants() {
 fn cycles_between_modules_fail_before_codegen() {
     let dir = project(
         "imports = [\"other\"]\n[modules.other]\nexports = [\"go\"]\nimports = [\"main\"]",
-        "import other\npub fn main() -> Nil ! {} { other.go() }",
+        "main = other.go",
     );
-    module(
-        &dir,
-        "other",
-        "import main\npub fn go() -> Nil ! {} { main.main() }",
-    );
+    module(&dir, "other", "go = main.main");
     let error = result(dir.path(), false);
     assert!(
         error["code"]
@@ -228,7 +212,17 @@ fn cycles_between_modules_fail_before_codegen() {
 }
 
 #[test]
-fn annotation_lookalikes_in_strings_and_comments_are_ignored() {
+fn annotation_lookalikes_in_strings_are_ignored() {
+    let dir = project(
+        CONSOLE,
+        r#"main!Print = print("Hello! !Write // @external(erlang)")"#,
+    );
+    result(dir.path(), true);
+}
+
+// Only for old editions. The one syntax has no comments.
+#[test]
+fn gone_annotation_lookalikes_in_comments_are_ignored() {
     let dir = project(
         CONSOLE,
         r#"import aiv/console
@@ -280,40 +274,33 @@ fn query_cannot_authorize_or_hide_a_write() {
 
 #[test]
 fn invalid_contracts_fail_in_the_language_front_end() {
-    for source in [
-        "pub fn main() -> Nil ! {Pritn} { Nil }",
-        "pub fn main() -> Nil ! {Print, Print} { Nil }",
-        "pub fn main() -> Nil ! {Clock Print} { Nil }",
-        "pub command main() -> Nil { Nil }",
+    for (source, code) in [
+        ("main!Pritn = Nil", "P002"),
+        ("main!Print,Print = Nil", "P007"),
+        ("main!Clock Print = Nil", "P007"),
     ] {
-        let dir = project("", source);
-        rejects(&dir, "P002");
+        rejects(&project("", source), code);
     }
 }
 
+// Only for old editions. The one syntax has no word for a command.
 #[test]
-fn operation_allowlist_checks_original_name_through_aliases() {
+fn gone_a_command_without_effects_is_refused() {
+    rejects(&project("", "pub command main() -> Nil { Nil }"), "P002");
+}
+
+#[test]
+fn operation_allowlist_checks_each_call() {
     let manifest = r#"
 imports = ["catalog"]
 calls = ["catalog.title"]
 [modules.catalog]
 exports = ["title", "edit"]
 "#;
-    let dir = project(
-        manifest,
-        "import catalog.{edit as go}\npub pure main() { go() }",
-    );
-    module(
-        &dir,
-        "catalog",
-        "pub pure title() { 1 }\npub pure edit() { 2 }",
-    );
+    let dir = project(manifest, "main = catalog.edit");
+    module(&dir, "catalog", "title = 1\nedit = 2");
     rejects(&dir, "A010");
-    module(
-        &dir,
-        "main",
-        "import catalog\npub pure main() { catalog.title() }",
-    );
+    module(&dir, "main", "main = catalog.title");
     let data = Command::new(CLI)
         .args(["context", "main"])
         .arg(dir.path())
@@ -347,7 +334,7 @@ fn context_omits_unauthorized_primitives() {
 #[test]
 fn undeclared_modules_and_non_language_sources_are_rejected() {
     let dir = project("", MAIN);
-    module(&dir, "extra", "pub pure example() { Nil }");
+    module(&dir, "extra", "example = Nil");
     rejects(&dir, "A001");
     fs::write(dir.path().join("src/extra.erl"), "-module(extra).").unwrap();
     rejects(&dir, "A004");
@@ -357,8 +344,8 @@ fn undeclared_modules_and_non_language_sources_are_rejected() {
 fn a_rejected_program_has_source_positions_and_effect_trace() {
     let data = result(Path::new("../../examples/rejected"), false);
     assert_eq!(data["code"], "E201");
-    assert_eq!(data["line"], 5);
-    assert_eq!(data["column"], 3);
+    assert_eq!(data["line"], 1);
+    assert_eq!(data["column"], 8);
     assert_eq!(data["file"], "src/main.aivl");
     assert!(
         data["message"]

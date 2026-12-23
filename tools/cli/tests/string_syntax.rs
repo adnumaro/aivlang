@@ -1,4 +1,4 @@
-//! Exercise edition 3 string interpolation through checked projects and BEAM.
+//! Exercise string interpolation through checked projects and BEAM.
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -50,12 +50,12 @@ greeting name = f"Hello, $name!""#;
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(report["inferred"]["params"], json!(["name:String"]));
+    assert_eq!(report["inferred"]["params"], json!(["name String"]));
     assert_eq!(report["inferred"]["returns"], "String");
     assert_eq!(report["inferred"]["effects"], json!([]));
     assert_eq!(report["inferred"]["calls"], json!([]));
     run(source, "Hello, Aiv!\n");
-    reject(r#"main = console.println(f"missing effect")"#, "E201");
+    reject(&source.replace("main!Print", "main"), "E201");
 }
 
 #[test]
@@ -99,24 +99,41 @@ label name = f"$name().$name!""#,
 #[test]
 fn formatted_values_group_and_plain_strings_keep_their_bytes() {
     run(
-        r#"main!Print = console.println(test_value("A"))
+        r#"main!Print = "A" |> test_value print
 test_value x =
-  f"[$x]" == "[" <> x <> "]" && f"$$x" == "$x" && f"" == "" -> f"ok"
+  f"[$x]" == "[" <> x <> "]" && f"$x$$y" == x <> "$y" -> "ok"
   _ -> "bad""#,
         "ok\n",
     );
+    for plain in [r#"f"ok""#, r#"f"""#] {
+        reject(&format!("main = {plain}"), "P007");
+    }
     run(
-        r#"main!Print = console.println({ let name = "there" f"Hi $name" })"#,
+        "main!Print =\n  let name = \"there\"\n  print(f\"Hi $name\")",
         "Hi there\n",
     );
     run(
-        r#"main!Print = console.println({ let f = "ok" f "$missing" })"#,
-        "$missing\n",
+        "main!Print =\n  let f = \"ok\"\n  print(f <> \"$missing\")",
+        "ok$missing\n",
+    );
+    // A space parts the letter from the string, so nothing interpolates.
+    reject(
+        "main!Print =\n  let f = \"ok\"\n  print(f \"$missing\")",
+        "P003",
     );
 }
 
 #[test]
-fn ordinary_modules_keep_their_own_string_syntax() {
+fn a_function_named_f_takes_an_ordinary_string() {
+    run(
+        "main!Print = \"$name\" |> f print\nf value = value",
+        "$name\n",
+    );
+}
+
+// Only for old editions. Every module of the one syntax holds equations.
+#[test]
+fn gone_a_module_with_blocks_keeps_its_own_string_syntax() {
     run(
         r#"import aiv/console
 pub command main() ! {Print} { console.println(f("$name")) }
@@ -148,20 +165,21 @@ fn malformed_placeholders_report_the_dollar_in_original_columns() {
         assert_eq!(d["line"], 2);
         assert_eq!(d["column"], prefix.chars().count() + 1);
     }
-    reject("main = f\"no\nline\"", "P003");
-    reject("main = f\"ok\" // comment", "P003");
+    reject("main = two(\"a\")\ntwo x = f\"$x\nline\"", "P003");
+    reject("main = two(\"a\")\ntwo x = f\"$x\" // comment", "P007");
 }
 
 #[test]
 fn checked_names_keep_their_columns_even_after_escapes() {
-    for prefix in [
-        r#"show n:Int = f"$"#,
-        r#"show n:Int = f"λ\u{1f642} \" $$$$ $"#,
-    ] {
-        let source = format!("main = show(1)\r\n{prefix}n\"");
-        let d = reject(&source, "T001");
-        assert_eq!(d["line"], 2);
-        assert_eq!(d["column"], prefix.chars().count() + 1);
+    for text in ["$", r#"λ\u{1f642} \" $$$$ $"#] {
+        // An Int only lacks its format, so the diagnostic points at the dollar.
+        for (value, ty, name) in [("True", "Bool", 1), ("1", "Int", 0)] {
+            let prefix = format!("show n {ty} = f\"{text}");
+            let source = format!("main = show({value})\r\n{prefix}n\"");
+            let d = reject(&source, "T001");
+            assert_eq!(d["line"], 2);
+            assert_eq!(d["column"], prefix.chars().count() + name);
+        }
     }
     let prefix = r#"main = f"λ\t$$ $"#;
     let d = reject(&format!("{prefix}unknown!\""), "T001");

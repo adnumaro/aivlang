@@ -82,10 +82,10 @@ fn contracts_and_unassigned_bytes_expand_the_review() {
 }
 
 #[test]
-fn private_edits_aliases_and_cycles_use_resolved_names() {
+fn private_edits_and_cycles_use_resolved_names() {
     let manifest = "entry=\"main\"\n[modules.main]\nimports=[\"rules\"]\nexports=[\"main\"]\n[modules.rules]\nexports=[\"run\"]\n";
-    let main = "import rules as r\nfn cutoff() { 0 }\npub pure main() { r.run(4) + cutoff() }\n";
-    let rules = "fn cutoff() { 3 }\nfn walk(n) { case n > cutoff() { True -> walk(n-1) False -> n } }\npub pure run(n) { walk(n) }\n";
+    let main = "main = rules.run(4) + cutoff\ncutoff = 0\n";
+    let rules = "cutoff = 3\nwalk n =\n  n > cutoff -> walk(n - 1)\n  _ -> n\nrun n = walk(n)\n";
     let old = project(manifest, &[("main", main), ("rules", rules)]);
     let new = project(
         manifest,
@@ -102,7 +102,7 @@ fn private_edits_aliases_and_cycles_use_resolved_names() {
 }
 
 #[test]
-fn callbacks_in_flow_and_both_inspect_forms_are_dependencies() {
+fn callbacks_in_flow_and_inspect_are_dependencies() {
     let stream = |s: &str| {
         project(
             include_str!("../../../examples/stream/aiv.toml"),
@@ -128,19 +128,68 @@ fn callbacks_in_flow_and_both_inspect_forms_are_dependencies() {
             ],
         )
     };
+    let src = include_str!("../../../examples/protocol/src/reserve.aivl");
+    let report = checked(&reserve(src), &reserve(&src.replace("<= 8", "<= 9")));
+    assert_eq!(report["roots"], json!(["reserve.valid"]));
+    assert_eq!(report["callers"], json!(["reserve.main"]));
+}
+
+// Only for old editions. The one syntax has no function without a name.
+#[test]
+fn gone_an_anonymous_callback_of_inspect_is_a_dependency() {
+    let reserve = |s: &str| {
+        project(
+            include_str!("../../../examples/protocol/aiv.toml"),
+            &[
+                (
+                    "domain",
+                    include_str!("../../../examples/protocol/src/domain.aivl"),
+                ),
+                ("reserve", s),
+            ],
+        )
+    };
     let source = include_str!("../../../examples/protocol/src/reserve.aivl");
-    for src in [
-        source.to_string(),
-        source.replace("inspect(t,valid)", "inspect(t,fn(r){ valid(r) })"),
-    ] {
-        let report = checked(&reserve(&src), &reserve(&src.replace("<= 8", "<= 9")));
-        assert_eq!(report["roots"], json!(["reserve.valid"]));
-        assert_eq!(report["callers"], json!(["reserve.main"]));
-    }
+    let src = source.replace("inspect(t,valid)", "inspect(t,fn(r){ valid(r) })");
+    let report = checked(&reserve(&src), &reserve(&src.replace("<= 8", "<= 9")));
+    assert_eq!(report["roots"], json!(["reserve.valid"]));
+    assert_eq!(report["callers"], json!(["reserve.main"]));
 }
 
 #[test]
-fn assert_messages_and_tuple_reads_are_edges() {
+fn case_rows_and_tuple_reads_are_edges() {
+    let manifest = format!("{BASIC}grants=['Abort']\n");
+    let make = |s: &str| project(&manifest, &[("main", s)]);
+    let src = r#"main = case sample.0
+  Ok(value) -> value
+  Error(Nil) -> message
+sample = #(Ok("one"), Nil)
+message = "Missing sample""#;
+    let old = make(src);
+    for (before, after, operation) in [
+        ("Ok(\"one\")", "Ok(\"two\")", "main.sample"),
+        ("Missing sample", "Empty", "main.message"),
+    ] {
+        let report = checked(&old, &make(&src.replace(before, after)));
+        assert_eq!(report["roots"], json!([operation]));
+        assert_eq!(report["callers"], json!(["main.main"]));
+    }
+}
+
+// Only for old editions. The one syntax has no import lines and no assert.
+#[test]
+fn gone_import_aliases_and_assert_messages_are_edges() {
+    let manifest = "entry=\"main\"\n[modules.main]\nimports=[\"rules\"]\nexports=[\"main\"]\n[modules.rules]\nexports=[\"run\"]\n";
+    let main = "import rules as r\nfn cutoff() { 0 }\npub pure main() { r.run(4) + cutoff() }\n";
+    let rules = "fn cutoff() { 3 }\nfn walk(n) { case n > cutoff() { True -> walk(n-1) False -> n } }\npub pure run(n) { walk(n) }\n";
+    let make = |rules: &str| project(manifest, &[("main", main), ("rules", rules)]);
+    let report = checked(&make(rules), &make(&rules.replace("3", "1")));
+    assert_eq!(report["roots"], json!(["rules.cutoff"]));
+    assert_eq!(
+        report["callers"],
+        json!(["main.main", "rules.run", "rules.walk"])
+    );
+
     let manifest = format!("{BASIC}grants=['Abort']\n");
     let make = |s: &str| project(&manifest, &[("main", s)]);
     let src = r#"main!Abort = {
@@ -149,15 +198,9 @@ fn assert_messages_and_tuple_reads_are_edges() {
 }
 sample = #(Ok(1), Nil)
 message = "Missing sample""#;
-    let old = make(src);
-    for (before, after, operation) in [
-        ("Ok(1)", "Ok(2)", "main.sample"),
-        ("Missing sample", "Empty", "main.message"),
-    ] {
-        let report = checked(&old, &make(&src.replace(before, after)));
-        assert_eq!(report["roots"], json!([operation]));
-        assert_eq!(report["callers"], json!(["main.main"]));
-    }
+    let report = checked(&make(src), &make(&src.replace("Missing sample", "Empty")));
+    assert_eq!(report["roots"], json!(["main.message"]));
+    assert_eq!(report["callers"], json!(["main.main"]));
 }
 
 #[test]
@@ -305,9 +348,9 @@ fn malformed_metadata_never_falls_back_to_an_empty_report() {
 #[test]
 fn overflow_requests_full_review_instead_of_truncating_the_callers() {
     let src = format!(
-        "main = step()\nstep = 1\n{}",
+        "main = step\nstep = 1\n{}",
         (0..32)
-            .map(|i| format!("review{i} = step()\n"))
+            .map(|i| format!("review{i} = step\n"))
             .collect::<String>()
     );
     let report = checked(&basic(&src), &basic(&src.replace("step = 1", "step = 2")));
@@ -376,15 +419,18 @@ exports = []
         json!(exported)
     );
     let domain = "Facts(count Int, owner Bool, editor Bool, member Bool, receipt Bool, current Bool, follower Bool, optout Bool)\n";
-    let mut driver = "main r =\n  let i = r@n(0)\n  let x = domain.Facts(i % 5".to_string();
-    for shift in 0..7 {
-        driver.push_str(&format!(", i / {} % 2 == 1", 5 << shift));
+    let mut driver = "main r =\n  let i = r@n(0)\n  let x = Facts(count: i % 5".to_string();
+    let flags = [
+        "owner", "editor", "member", "receipt", "current", "follower", "optout",
+    ];
+    for (shift, flag) in flags.iter().enumerate() {
+        driver.push_str(&format!(", {flag}: i / {} % 2 == 1", 5 << shift));
     }
-    driver.push_str(")\n  #{\n");
-    for op in &exported[1..] {
-        driver.push_str(&format!("    {op}:review.{op}(x),\n"));
-    }
-    driver.push_str("  }\n");
+    let calls = exported[1..]
+        .iter()
+        .map(|op| format!("{op}:review.{op}(x)"));
+    let calls = calls.collect::<Vec<_>>().join(",");
+    driver.push_str(&format!(")\n  #{{{calls}}}\n"));
     project(
         &manifest,
         &[("domain", domain), ("main", &driver), ("review", rules)],
@@ -431,7 +477,7 @@ fn the_32_call_experiment_keeps_every_observed_difference_including_unrelated_ed
     let inventory = String::from_utf8(discovered.stdout).unwrap();
     assert_eq!(inventory.lines().count(), 32);
     let full = token_count(&inventory);
-    assert_eq!(full, 246);
+    assert_eq!(full, 214);
     let reference = answers(&before);
     let quorum = RULES.replace("minimum = 2", "minimum = 3");
     let restrict = |s: &str| s.replace("title_enabled = True", "title_enabled = False");

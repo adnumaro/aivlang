@@ -8,7 +8,8 @@ use tempfile::{TempDir, tempdir};
 
 const OP: &str = "main.allow";
 const INPUTS: [&str; 5] = ["owner", "member", "invited", "verified", "blocked"];
-const HEADER: &str = "allow owner:Bool member:Bool invited:Bool verified:Bool blocked:Bool =";
+const HEADER: &str = "allow owner member invited verified blocked =";
+const CONSTANT: &str = "allow owner Bool member Bool invited Bool verified Bool blocked Bool =";
 // Lexicographic order, false before true. Both tables allow nine of 32 cases.
 // The second grants the exception to a non-member instead of a member.
 const REVIEWED: &str = "00000000000000101010101010101010";
@@ -48,10 +49,10 @@ fn synthesize(table: &str) -> String {
     assert_eq!(table.len(), 1 << INPUTS.len());
     assert!(table.bytes().all(|b| matches!(b, b'0' | b'1')));
     if !table.contains('0') {
-        return format!("{HEADER} True\n");
+        return format!("{CONSTANT} True\n");
     }
     if !table.contains('1') {
-        return format!("{HEADER} False\n");
+        return format!("{CONSTANT} False\n");
     }
     let mut source = format!("{HEADER}\n");
     paths(&INPUTS, table.as_bytes(), &mut vec![], &mut source);
@@ -117,7 +118,7 @@ fn gate(old: &Path, candidate: &Path, allow: Value, success: bool) -> Value {
 
 #[test]
 fn compilation_can_reproduce_a_bad_review_exactly() {
-    let none = project(&format!("{HEADER} False\n"));
+    let none = project(&format!("{CONSTANT} False\n"));
     let reference = project(REFERENCE);
     let count = |s: &str| tiktoken_rs::o200k_base_singleton().encode_ordinary(s).len();
     // Count just the exported predicate, including its type header and LF.

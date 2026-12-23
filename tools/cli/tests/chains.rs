@@ -16,6 +16,14 @@ label n =
   n == 3 -> "three"
   _ -> "wrong""#;
 
+const CARD: &str = "main->String!Print
+Edition 5 body only. A declaration without parameters is a value. With effects write ().
+name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.
+print(String)->String
+label(Int)->String
+sum(List(Int),Int)->Int
+";
+
 fn project(source: &str, policy: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
@@ -66,7 +74,7 @@ fn reject_project(dir: &TempDir, code: &str) -> Value {
 fn list_and_seed_feed_sum_then_label_and_print() {
     run(SUM, "three\n");
     let card = report(&project(SUM, PRINT), &["describe", "main.main", "--json"]);
-    assert_eq!(card["inferred"]["returns"], "Nil");
+    assert_eq!(card["inferred"]["returns"], "String");
     assert_eq!(card["inferred"]["effects"], json!(["Print"]));
     assert_eq!(
         card["inferred"]["calls"],
@@ -141,13 +149,13 @@ fn fixed_arguments_have_one_spelling_and_a_complete_source_span() {
 #[test]
 fn equivalent_nested_and_mixed_spellings_are_rejected() {
     for alternative in [
-        "[1,2],0 |> sum label print",
-        "[1,2],0 |> sum label print",
-        "[1,2],0 |> sum label print",
-        "[1,2],0 |> sum keep label print",
-        "[1,2],0 |> sum label print",
+        "print(label(sum([1,2],0)))",
+        "print((label((sum([1,2],0)))))",
+        "sum([1,2],0) |> label print",
+        "sum([1,2],0) |> keep label print",
+        "[1,2],0 |> sum |> label print",
         "[1,2],0 |> sum label console.println",
-        "~p([1,2],0 |> sum label)",
+        "print([1,2],0 |> sum label)",
     ] {
         let source = SUM.replace("[1,2],0 |> sum label print", alternative);
         reject(&format!("{source}\nkeep n = n"), PRINT, "P007");
@@ -164,10 +172,7 @@ fn scoped_edits_keep_the_whole_equation_and_neighboring_sources() {
         let focus = report(&dir, &["focus", "main.main"]);
         assert_eq!(focus["source"], source.lines().next().unwrap());
         let ticket = report(&dir, &["ticket", "main.main"]);
-        assert_eq!(
-            ticket["markdown"],
-            "main()->Nil!Print\nBody only.\n~p(String)->Nil\nlabel(Int)->String\nsum(List(Int),Int)->Int\n"
-        );
+        assert_eq!(ticket["markdown"], CARD);
         let mut child = kit(&dir)
             .args(["fill", "main.main", "--emit"])
             .stdin(Stdio::piped())
@@ -218,11 +223,11 @@ fn types_and_arity_are_checked_at_each_call() {
         ("1 |> inc add", 23),
         (r#""a",2 |> add show"#, 14),
         ("1 |> show inc", 24),
-        ("1 |> inc inc print", 14),
+        ("1 |> inc inc print", 27),
         ("1 |> inc missing", 23),
     ] {
         let source =
-            format!("main!Print = {body}\ninc n = n+1\nadd a b = a+b\nshow _n:Int = \"ok\"");
+            format!("main!Print = {body}\ninc n = n+1\nadd a b = a+b\nshow _n Int = \"ok\"");
         let d = reject(&source, PRINT, "T001");
         assert_eq!(d["column"], column, "{body}: {d}");
     }
@@ -272,7 +277,6 @@ fn reject_ambiguous_chains_and_point_to_the_malformed_stage() {
         "a:1,2 |> add inc",
         "1 |> inc inc |> inc",
         "1 |> inc",
-        "1 |> inc print",
         "1,2 |> add",
         "1 |> inc(2) inc",
         "1 |> inc inc()",
@@ -285,26 +289,38 @@ fn reject_ambiguous_chains_and_point_to_the_malformed_stage() {
         "inc(1 |> inc inc)",
         "(1 |> inc inc)",
         "[1 |> inc inc]",
-        "case 1\n  _ -> 1 |> inc inc",
         "True -> 1 |> inc inc\n  _ -> 0",
-        "1 |> inc incprint",
-        "1 + 2 |> inc inc",
         "1 |> inc inc + 2",
         "1 |> inc\n  inc",
-        "incprint(1)",
-        "1 |> inc print(inc)",
-        "1,2 |> add inc Error",
-        "1,2 |> add inc trace",
     ] {
-        reject(
-            &format!("main = {body}\ninc n = n+1\nadd a b = a+b"),
-            PRINT,
-            "P007",
-        );
+        reject(&chained(body), PRINT, "P007");
+    }
+    for sigil in [
+        "1 |> inc ~p",
+        "1 |> inc inc~p",
+        "1 |> inc~p",
+        "1 |> inc ~p inc",
+        "1,2 |> add inc ~e",
+        "1,2 |> add inc ~t",
+    ] {
+        reject(&chained(sigil), PRINT, "P005");
     }
     let d = reject("keep s = s\r\nmain = \"λ\" |> keep keep 2", PRINT, "P007");
     assert_eq!(d["line"], 2);
     assert_eq!(d["column"], 25);
+}
+
+fn chained(body: &str) -> String {
+    format!("main = {body}\ninc n = n+1\nadd a b = a+b")
+}
+
+// Only for old editions. In the one syntax a branch can hold a chain, and an
+// operator can stand before the pipe.
+#[test]
+fn gone_a_chain_is_a_whole_equation_without_operators() {
+    for body in ["case 1\n  _ -> 1 |> inc inc", "1 + 2 |> inc inc"] {
+        reject(&chained(body), PRINT, "P007");
+    }
 }
 
 #[test]
@@ -317,7 +333,7 @@ wrap s = "[" <> s <> "]""#,
         "[a, |> ~p]!\n",
     );
     reject(
-        "main!Print = \"ok\" |> keep print\nkeep s = s",
+        "main!Print = \"ok\" |> keep console.println\nkeep s = s",
         PRINT,
         "P007",
     );
