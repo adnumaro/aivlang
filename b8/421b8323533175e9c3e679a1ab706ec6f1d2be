@@ -1,0 +1,64 @@
+packages/ui/src/layout.aivl
+  s_375caf2c9b7946::t_14e959e06c10c6 117-118,280,283-290
+  s_375caf2c9b7946::t_13fa93900efaab 291
+bench/ui/activation/edges/observe.mjs
+  s_375caf2c9b7946::t_b33fbbedaa961c 13-14,163-190
+  s_375caf2c9b7946::t_8c09b78dbbca57 191
+bench/ui/activation/size/observe.mjs
+  s_375caf2c9b7946::t_b33fbbedaa961c 1-63
+docs/research/current.md
+  s_375caf2c9b7946::t_73e380f3533154 5
+docs/research/ui.md
+  s_375caf2c9b7946::t_471c3b85b499fa 230
+  s_375caf2c9b7946::t_b93972720348f3 246
+  s_375caf2c9b7946::t_73e380f3533154 157,168,195,226-229,231-245,247-249
+  s_99de0b69f91ee2::t_aa60a796ed782e 378-379
+CHANGELOG.md
+  s_375caf2c9b7946::t_73e380f3533154 9
+docs/research/escapes.md
+  s_375caf2c9b7946::t_73e380f3533154 310-311
+bench/ui/activation/edges/app.aivl
+  s_375caf2c9b7946::t_b33fbbedaa961c 120-123
+packages/ui/src/design.aivl
+  s_375caf2c9b7946::t_14e959e06c10c6 12
+bench/ui/oracle/checks.aivl
+  s_375caf2c9b7946::t_bda9dc3b919ef9 229,240-241,243-244
+  s_375caf2c9b7946::t_0d4a4fcaaa9e81 12,117-118,125-126,214-228,230-239,242,252,258-262,273,278
+bench/ui/activation/oracle.mjs
+  s_375caf2c9b7946::t_fdd21c3fb55c6c 124-134,144
+bench/ui/activation/check.sh
+  s_375caf2c9b7946::t_b33fbbedaa961c 9,27,192-197,213
+  s_375caf2c9b7946::t_fdd21c3fb55c6c 188
+packages/ui/modules.toml
+  s_375caf2c9b7946::t_0d4a4fcaaa9e81 15
+bench/ui/activation/size/app.aivl
+  s_375caf2c9b7946::t_b33fbbedaa961c 1-48
+bench/ui/activation/pixels/observe.mjs
+  s_375caf2c9b7946::t_fdd21c3fb55c6c 42-45
+docs/research/Aiv.sha256
+  s_375caf2c9b7946::t_5fc4b9f7c083ae 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b8421b8323533175e9c3e679a1ab706ec6f1d2be",
+  "prompts": {},
+  "sessions": {
+    "s_375caf2c9b7946": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7864d041-ef9b-48b3-8fba-cc3b41679157",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
