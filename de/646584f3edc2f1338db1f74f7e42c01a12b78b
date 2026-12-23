@@ -1,0 +1,23 @@
+tools/cli/tests/contract_stories.rs
+  s_9fe5af6fc45430::t_f129413f08c89e 2502-2504,2514,2523-2525
+tools/cli/tests/outbound_tls.rs
+  s_9fe5af6fc45430::t_2c9fc9eb13c9cd 852-858
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_0d128b7961cb0d 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "de646584f3edc2f1338db1f74f7e42c01a12b78b",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
