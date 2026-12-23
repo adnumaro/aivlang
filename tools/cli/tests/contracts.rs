@@ -1522,6 +1522,20 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
     assert!(!check().0 && !form(&["other"]).0);
 }
 
+/// A reply whose state has fields, and a constructor for any other text.
+fn stated() -> TempDir {
+    let body = r#"{"state":{"type":"quantity","value":{"amount":1}}}"#;
+    let dir = catalogue(body, false);
+    edit(
+        dir.path(),
+        TYPES,
+        "Found(parts: List(Part))",
+        "Found(state: Datum)",
+    );
+    edit(dir.path(), TYPES, " Unknown }", " Unknown Other(String) }");
+    dir
+}
+
 /// The Kit prints a call with a row for each outcome. Whoever pastes it has a
 /// program that checks, whether the reply has a text to read or not.
 #[test]
@@ -1531,6 +1545,7 @@ fn the_example_of_a_call_checks_as_it_stands() {
         (project(), "charge", "\"k\",1250,\"eur\",\"o\",\"k\""),
         (project(), "search", "\"k\""),
         (catalogue(PARTS, true), "find", "\"44469\""),
+        (stated(), "find", "\"44469\""),
     ] {
         let root = dir.path();
         let name = format!("gateway.{call}");
@@ -1540,6 +1555,12 @@ fn the_example_of_a_call_checks_as_it_stands() {
         assert!(grant.contains("grants = [\"Http<gateway>\"]"), "{grant}");
         for row in ["Answered(", "Refused(", "Unsent(", "Unknown("] {
             assert_eq!(program.matches(&format!("\n  outbound.{row}")).count(), 1);
+        }
+        // An answer is no success. A fresh author pasted an example that printed
+        // the id of a failed charge.
+        if call == "charge" {
+            let rows = "  gateway.Succeeded -> \"succeeded \" <> reply.id\n  gateway.Failed -> \"failed \" <> reply.id\n";
+            assert!(program.ends_with(rows), "{program}");
         }
         fs::remove_dir_all(root.join("src")).unwrap();
         fs::create_dir(root.join("src")).unwrap();

@@ -202,13 +202,13 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 
 | Text | Tokens |
 |---|---|
-| Lesson for an author, `teach --contract` | 467 |
+| Lesson for an author, `teach --contract` | 481 |
 | Lesson for data keys, choices and lost items, `teach --alternatives` | 264 |
 | Lesson for an operator, `teach --approval` | 268 |
 | `aivk form gateway`, ten fields and seven places | 127 |
 | `aivk form gateway.charge`, six fields | 32 |
 | `aivk form gateway.Charge`, five fields and what nothing reads | 40 |
-| `aivk form gateway.charge --use`, the grant and the call | 139 |
+| `aivk form gateway.charge --use`, the grant, the call and its states | 190 |
 | The details of one field | 77 to 108 |
 | The answer to a fill that leaves nothing open | 11 |
 | The answer to a fill that leaves four fields open | 62 |
@@ -221,15 +221,23 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 
 The types of the gateway take 123 tokens in this edition, and an author writes 46 more for the places that the Kit cannot find. The `.shape` that they replace took 123 for both. The gain is one spelling for a type and fewer rules to learn, and no shorter contract.
 
-### One fresh author
+### Two fresh authors
 
-On 22 December 2026 one Opus 5.6 agent got the Kit, a page of documentation of the synthetic gateway and no other source. A wrapper logged each command. The agent ran in the harness of this repository and was told to ignore its instructions, so this is a pilot and no audited trial.
+On 22 December 2026 one Opus 5.6 agent got the Kit, a page of documentation of the synthetic gateway and no other source. It wrote the forms as text. On 23 December another one got the same words with the Kit of the `.aivf` and of the types in Aiv. A wrapper logged each command. Both ran in the harness of this repository and were told to ignore its instructions, so these are pilots and no audited trial. **One author each proves nothing about the next one.**
 
-- The first `aivk check` accepted the destination. Before it, `aivk contract record` refused the contract once: one input had two places in the request.
-- Three later checks failed, all in the program: P007, A005 and T001. The author had written `match` for `case`, invented an import and left out a type annotation.
-- The fourth check passed after 2,166 tokens of output from the Kit. The program then charged the test double.
+| Up to the first accepted `check` | Text forms | `.aivf` |
+|---|---|---|
+| Rounds of `check` | 4 | 2 |
+| Refusals, of `record` or `form` too | 4 | 2 |
+| Tokens of everything read | 4,429 | 4,256 |
+| Tokens written | 1,690 | 1,501 |
+| Tokens of output from the Kit | 2,166 | 2,590 |
 
-It reported four texts that were missing or wrong: the lesson never showed the `case` that reads an outcome, U004 did not say how one value travels to two places, `Advisory` denied that a double is reached, and U005 did not say that the recordings were of another port. All four are changed. The changed texts were not tried again with a fresh author. That author wrote forms as text. Nobody new has filled one through `aivk form` yet.
+**The format has not earned its place by these numbers.** Rounds fell by half, and the output of the Kit rose by a fifth. The three failed checks of the first author were all in the program: `match` for `case`, an invented import and a missing annotation. The second one had none of them, because it pasted what `aivk form gateway.charge --use` prints. That help does not need the format. The second author read 264 tokens of `teach --alternatives` and 268 of `teach --approval` that the task did not need.
+
+Both met the same refusal: one value that goes to two places. The first author's report had led to a text in the details of `inputs`, and the second one never asked for them. The lesson and the refusal say it now.
+
+The second author also found that the printed example read the id of any answer, although `Status` has `Failed`. Pasted as it stood, it would have printed an id for a charge that did not go through. The example has a row for each state now. It failed one check for the order of two effects, which the example now shows. No fresh author has tried the changed texts.
 
 ## Limits
 

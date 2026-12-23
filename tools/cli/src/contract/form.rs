@@ -248,7 +248,7 @@ pub const TYPES: &[Field] = &[
         "place",
         "key.key | header name | {key} | {value}",
         "",
-        "Write the keys from the outside in, as metadata.order.",
+        "Write the keys from the outside in, as metadata.order. A field has one place. A value that goes to two is two fields of one type.",
     )
     .told(
         "Where the provider has this value. Without a place it is under the name of the field. An input can travel in a header, or in the path if the path of its call names it. In an object whose keys are data, {key} is the key of an entry and {value} the whole value beside it. The Kit fills a place that a recording shows.",

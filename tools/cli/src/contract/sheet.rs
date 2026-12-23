@@ -4,14 +4,14 @@
 //! checks them and writes the file. There is no line to delete and no place for a
 //! field that nobody defined.
 use super::file::{self, Given, Sheet, Values};
-use super::types::{self, About, Named};
+use super::types::{self, About, Decl, Item, Named};
 use super::{
     Basis, CALL, FORM, OUTBOUND, Problem, TYPES, evidence::Survey, fill, form, load, place,
     problem, report, say,
 };
 use crate::{Diagnostic, infra::identifier};
 use aiv_transition::{
-    input_type,
+    Call, input_type,
     show::{Message, Name},
 };
 use serde_json::Value;
@@ -269,14 +269,19 @@ pub fn usage(root: &Path, name: &str) -> Result<(), Diagnostic> {
         text.map(|item| (name.to_owned(), format!("{name}.{}", item.name)))
     };
     let blank = |text: &str| ("_".to_owned(), format!("{text:?}"));
-    let (reply, answered) = reads(&spec.reply, "reply").unwrap_or_else(|| blank("answered"));
+    let text = reads(&spec.reply, "reply");
+    let states = states(destination, call, spec, &lowered.decls, text.as_ref());
+    let (reply, answered) = match &states {
+        Some((name, _)) => ("reply".into(), format!("{name}(reply)")),
+        None => text.unwrap_or_else(|| blank("answered")),
+    };
     let error = d.error.as_deref();
     let problem = error.and_then(|error| reads(error, "problem"));
     let (problem, refused) = problem.unwrap_or_else(|| blank("refused"));
     let error = error.map_or("Nil".into(), |error| format!("{destination}.{error}"));
     for line in [
         format!(
-            "In aiv.toml the module that calls it needs grants = [\"Http<{destination}>\"]. That brings {destination} and outbound, without an import."
+            "In aiv.toml the module that calls it needs grants = [\"Http<{destination}>\"]. That brings {destination} and outbound, without an import. A function that also prints declares !Http<{destination}>,Print."
         ),
         format!("{call}{names}!Http<{destination}> ="),
         format!("  let result = {destination}.{call}({})", given.join(",")),
@@ -293,7 +298,53 @@ pub fn usage(root: &Path, name: &str) -> Result<(), Diagnostic> {
     ] {
         say(line);
     }
+    for line in states.into_iter().flat_map(|(_, lines)| lines) {
+        say(line);
+    }
     Ok(())
+}
+
+/// An answer is no success: a charge can arrive with the state Failed. So the
+/// example of a reply that has a state asks for each one. The name of that
+/// function, and its lines.
+fn states(
+    destination: &str,
+    call: &str,
+    spec: &Call,
+    decls: &[Decl],
+    text: Option<&(String, String)>,
+) -> Option<(String, Vec<String>)> {
+    let find = |name: &str| decls.iter().find(|decl| decl.name == name);
+    let state = |item: &&Item| {
+        item.single() && find(&item.base).is_some_and(|decl| decl.set || decl.by.is_some())
+    };
+    let item = find(&spec.reply)?.items.iter().find(state)?;
+    let decl = find(&item.base)?;
+    let set = decl.items.iter().map(|item| (item.constructor.clone(), 0));
+    let cases = decls.iter().filter(|d| d.of.as_ref() == Some(&decl.name));
+    let cases = cases.map(|case| (case.constructor.clone(), case.items.len()));
+    let other = decl.by.as_ref().and_then(|(_, other)| other.clone());
+    let name = format!("{call}_{}", item.name);
+    let mut lines = vec![
+        String::new(),
+        format!(
+            "{name} reply:{destination}.{} = case reply.{}",
+            spec.reply, item.name
+        ),
+    ];
+    let rest = text.map_or(String::new(), |(_, read)| format!(" <> {read}"));
+    for (constructor, fields) in set.chain(cases).chain(other.map(|name| (name, 1))) {
+        let fields = match fields {
+            0 => String::new(),
+            n => format!("({})", vec!["_"; n].join(", ")),
+        };
+        let word = types::text_of(&constructor);
+        let word = if rest.is_empty() { word } else { word + " " };
+        lines.push(format!(
+            "  {destination}.{constructor}{fields} -> {word:?}{rest}"
+        ));
+    }
+    Some((name, lines))
 }
 
 /// What the recordings show now that the form says more.

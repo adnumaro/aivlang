@@ -186,7 +186,7 @@ Use the project version. Rebasing up to 16 revisions requires a batch of edits o
 2. contracts/outbound/shop.aivl declares what you send. Two inputs of a call never share String, Int or Bool:
 pub type Key { Key(String) }
 pub type PlaceInput { PlaceInput(key: Key, sku: String) }
-The Kit finds a value under the name of its field. If it is elsewhere: aivk form shop.PlaceInput key="header idempotency-key" sku=meta.sku. An input in the path, as /v1/orders/{id}, is in no other place.
+The Kit finds a value under the name of its field. If it is elsewhere: aivk form shop.PlaceInput key="header idempotency-key" sku=meta.sku. An input in the path, as /v1/orders/{id}, is in no other place. A value that goes to two places is two fields of one type.
 3. Stop. An operator records real replies: aivk teach --approval. Against a local test double (test_loopback=true) you can. It gets the credential aiv-test-credential:
 aivk contract record shop.place.paid --input key=k1 --input sku=a
 4. The Kit prints a declaration of what arrived. Keep the fields that the program reads:
