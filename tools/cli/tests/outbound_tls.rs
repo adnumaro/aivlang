@@ -849,11 +849,13 @@ fn the_kit_records_a_provider_that_nobody_described() {
     declare(
         "pub type ApiError { ApiError(error_type: String, code: Result(String, Nil)) }\npub type Page { Page(charges: List(Charge)) }\n",
     );
-    refused(
-        &provider,
-        &["contract", "fill", "gateway"],
-        "Page.charges · search.one has no value at charges. Say where it is, as aivk form gateway Page.charges=key.key.",
-    );
+    // The Kit writes what the recordings show and says what is left, and nothing
+    // builds until then.
+    let why = "Page.charges · search.one has no value at charges. Say where it is, as aivk form gateway Page.charges=key.key.";
+    let said = done(&provider, &["contract", "fill", "gateway"]);
+    let left = "\nWritten. Nothing builds yet, because a recording has something else:\n";
+    assert!(said.contains(left) && said.contains(why), "{said}");
+    refused(&provider, &["check"], why);
     fill_form(root, "gateway.Page", "charges: data");
     assert_eq!(
         listed("gateway.ApiError"),

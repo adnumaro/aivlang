@@ -2499,6 +2499,9 @@ fn a_killed_fill_leaves_a_form() {
     assert!(said.ok, "{}", said.all());
     let mut dice = Dice(41);
     let (mut old, mut turned) = (8443, 0);
+    // How long a fill takes depends on what else runs. The end comes sooner after a
+    // form was written and later after none was, so it stays near that moment.
+    let mut most = 60_000;
     for new in 1..=200 {
         let mut one = Command::new(KIT);
         one.args(["form", "shop", &format!("port={new}")]);
@@ -2508,7 +2511,7 @@ fn a_killed_fill_leaves_a_form() {
             .stderr(Stdio::null())
             .spawn()
             .unwrap();
-        std::thread::sleep(Duration::from_micros(dice.roll(60_000) as u64));
+        std::thread::sleep(Duration::from_micros(dice.roll(most) as u64));
         one.kill().unwrap();
         one.wait().unwrap();
         let listed = kit(root, &["form", "shop"]);
@@ -2517,6 +2520,9 @@ fn a_killed_fill_leaves_a_form() {
         assert!(has(old) || has(new), "{new}");
         if has(new) {
             (old, turned) = (new, turned + 1);
+            most = most * 9 / 10 + 1;
+        } else {
+            most = (most * 11 / 10).min(5_000_000);
         }
         assert_eq!(contracts(root).len(), 2, "{new}");
     }
