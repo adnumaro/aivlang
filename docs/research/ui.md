@@ -134,7 +134,7 @@ The corner and center streams matched byte for byte on Linux ARM64 under Docker.
 
 ### Covered controls
 
-**A press goes to the only control that is there.** The layout decides it from boxes, fills and order. It does not ask what a person sees, because no layout can compute that. Three versions tried, and [each one broke in review](escapes.md#seven-in-the-aiv-ui-library).
+**A press goes to the only control that is there.** The layout decides it from boxes, fills and order. It does not ask what a person sees, because no layout can compute that. Three versions tried, and [each one broke in review](escapes.md#eight-in-the-aiv-ui-library).
 
 At a point, look down from the last thing drawn to the first solid fill.
 
@@ -240,7 +240,7 @@ The layout still needs the list of characters that draw nothing. A box cannot sa
 
 ### Limits of the rule
 
-**A visible control can be dead.** Two controls that share points are both dead there, and one without a fill is dead everywhere if its label box is shared. In eight of the 24 scenes of the reviews a button in plain sight takes no press for this reason. It is a mistake in the layout of the author, and `layout.faults` names it. Prisma has none in 1,728 views at eight widths, 32,832 controls. Some of its buttons touch, and there the strip takes less than 1 % of their points. The selector has none either.
+**A visible control can be dead.** Two controls that share points are both dead there, and one without a fill is dead everywhere if its label box is shared. In eight of the 24 scenes of the reviews a button in plain sight takes no press for this reason. It is a mistake in the layout of the author, and `layout.faults` names it. Prisma has none in 1,728 views at eight widths, 32,832 controls. Some of its buttons touch, and there the strip takes from 0.4 to 0.95 % of the points that the layout gives them. In Chromium the pixel rule takes more of the area that answers a press: 0.5 % at a window of 360, 2.4 % from 900 to 1440, 10 % at 320, where the canvas is scaled, and 9.6 % at 1440 with a zoom of 90 %. The selector has none either.
 
 **The color of a fill is not judged.** A white button on a white page whose label is under a panel still takes the press. A control without a fill can also have a filled child in the color of the page for its only sign. Prisma's unselected layer steps have a contrast of about 1.2 with the page, so a contrast rule for fills would kill them.
 
@@ -273,7 +273,20 @@ In the last case Enter still activates the button. This is not fixed.
 | 400 buttons that overlap, two of three with a fill | 33 frames |
 | Prisma | 246 projections, about 0.54 MB each. A session draws 65. The fourth reviewer counted 251 on `7cfeac49` |
 
-- A control one or two units wide can have no pixel that is surely its own, on a canvas that is scaled or on half a pixel. It then takes keys and no pointer. `layout.faults` does not know the window and does not list it.
+- **A thin control can take keys and no pointer, and `layout.faults` does not list it.** It has no pixel that is surely its own. The fifth reviewer measured the largest one, in units. This is open. [One script](../../bench/escapes/ui.sh) replays three of them.
+
+| Window | Scale | Largest dead control, alone | Between two that touch it |
+|---|---|---|---|
+| 320, 360, 412 and 640 | 1, 1.5, 2 and 3 | None | None |
+| 413, 501 and 1281, which put the canvas on half a pixel | 1, 1.5, 2 and 3 | 1 | 3 |
+| 320 to 1281 | 1.1 and 1.25 | 2 | 4 |
+| 320 to 1281 | 0.5 to 0.9 | 4 | 6, and 7 at 0.5 |
+| 160 to 319, which scale the canvas down | 1 to 3 | 4 | 6 |
+| 160 to 290 | 0.5 to 0.9 | 9, the largest size tried | 9 |
+
+A browser zoom of 90 % is enough. At a window of 412 the canvas is then neither scaled nor on half a pixel, and a button 4 wide and 40 high takes no press at some positions.
+
+- An ARM64 program with a view of 60,000 empty panels or more stops with status 139, without a frame and without a line. With 40,000 it stops with 120 as described above. This is open.
 - Only Chromium was asked. The way in which another browser rounds paint, reports a click or moves a finger was not checked.
 
 **Failed attempts.** The first version took the box of a text for its paint. The next one estimated where the letters are, from a table of widths. It cut short labels on ARM64, and letters under other text of the same color still took the press. Its limit of 24 for two equal colors let `#000019` on black pass. All of that is gone. The first build of this rule stopped on ARM64. It passed once comparing two rectangles no longer made a new one. The status of that stop was not read, so memory is the likely cause and not a proven one. The first strip was cut from what was already cut, and on a scaled canvas a thin control lost it. The browser taps first aimed at the middle of each pixel and hit the next one. They now use whole pixels, like the native surface. Chromium drops the focus of a disabled button on the next frame, so the observer sends the second Enter before it reads the focus.

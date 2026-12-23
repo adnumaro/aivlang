@@ -97,6 +97,9 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | U5 | none here, `bench/ui/activation/pixels` | `just ui-pixels` | `a5d1d12` | A click on the visible `Delete` activated `Go`, whose letters were under a panel or outside the canvas | `random views` and no line that names a view |
 | U6 | none here, `bench/ui/activation/scenes` | `just ui-chromium`, `just ui-native` | `bab757b` | In scenes 20 to 27 a press on the visible button, or beside it, activated an invisible one | `61 taps in 20 scenes of the reviews passed`, and `61 taps on Linux ARM64` |
 | U7 | none here, `bench/ui/activation/edges` and `bench/ui/frame/memory.sh` | `just ui-chromium`, `just ui-native`, `just ui-pixels` | `7cfeac49` | In a window 501 wide a pixel showed one button and activated the other. A finger near a thin button activated it. A dead button was not reported | `activated another control nowhere` |
+| U8a | `ui/thin.aivl` | `bash bench/escapes/ui.sh` | `887b0657`, still open. Its author declared a smaller limit | `no pixel activates it and faults is silent` for a button of 4 x 40 units at a zoom of 90 % | A pixel that activates it, or a fault that lists it |
+| U8b | `ui/panels.aivl` | `bash bench/escapes/ui.sh` | `887b0657`, still open | Status 139, no frame and no line | A frame, or a line that says why |
+| U8c | none, see below | `just ui-chromium`, `just ui-pixels` | `887b0657`, still open | The checks pass without `slip`, `isPrimary`, `point = null`, `button.focus`, the `ratio` in `half` or the key comparison of `agrees` in `browser.mjs`, and without `thin` in `pack.mjs` | Each removal fails a check by name, or the line is gone |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
@@ -104,6 +107,8 @@ The S cases state the digest of the approved file in the manifest when the Kit k
 S4 to S13 came later and are not in those numbers. On `e861402`, without S6 to S10, the server Kit prints `44 closed, 4 open, 1 groups skipped`. With them it prints `44 closed, 9 open, 1 groups skipped` there and `49 closed, 4 open, 1 groups skipped` with the fixes. With S11 to S13 it prints `49 closed, 8 open, 1 groups skipped` on `b430877` and `53 closed, 4 open, 1 groups skipped` with their fixes. The four are K7 and T1 three times. P1 to P3 came after that. With them the server Kit prints `53 closed, 7 open, 1 groups skipped` on `ce0328c` and `55 closed, 5 open, 1 groups skipped` with the fixes for P1 and P2. S4 replays four commands. The test `tools/cli/tests/verdicts.rs` covers every command of the Kit.
 
 Cases K1 to K7 use the base and approved projects under `rule/`. The case files hold data only. K6 and K7 carry a wanted change with its own case, except `rule/negated`, so the input isolates the part that no case decides.
+
+`bash bench/escapes/ui.sh` replays the open cases of the Aiv UI library in this checkout. It needs the JavaScript and ARM64 Kits, Chromium and Docker. On `887b0657` it prints `0 closed, 4 open`.
 
 ## What is missing
 
@@ -114,5 +119,6 @@ Cases K1 to K7 use the base and approved projects under `rule/`. The case files 
 - N4 has no input here. No rule is known that prints invalid UTF-8. The unit test `two_different_invalid_bytes_are_two_answers` in `tools/cli/src/check_rule/targets.rs` holds such an output. An earlier form of it failed on the code of `3c9445d`.
 - N12 has no input here. It needs a full disk. The unit test `a_failed_write_on_otp_is_not_a_stop_of_the_rule` in the same file closes the output of a case instead. It fails on the code of `ba9c198`. A disk image of 2 MB gave the same stack.
 - The replay of N10 shows the first of its two causes. The second one, a container whose input falls silent, is a step of `bench/arm64/targets/check.sh`.
-- U1 to U7 are not in the script. It judges a Kit, and the UI library comes from the checkout. `just ui-otp`, `just ui-chromium`, `just ui-native` and `just ui-pixels` judge them. On the library of `7b4d186` the new checks stop at `Keyboard step 9 focus=Covered value=Covered` and at `Tap at 270,250 did not draw Flex`.
+- U8c has no input here. It is a list of lines to remove, and `bench/ui/activation/check.sh` is the place where a removed line must fail.
+- U1 to U8 are not in `replay.sh`. It judges a Kit, and the UI library comes from the checkout. `just ui-otp`, `just ui-chromium`, `just ui-native` and `just ui-pixels` judge them. On the library of `7b4d186` the new checks stop at `Keyboard step 9 focus=Covered value=Covered` and at `Tap at 270,250 did not draw Flex`.
 - The sorting into patterns is one reviewer's judgement.

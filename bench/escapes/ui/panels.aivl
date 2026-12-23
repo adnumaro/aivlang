@@ -1,0 +1,18 @@
+main = start(0)
+
+count = 60000
+
+start initial:Int = domain.Model("",initial)
+
+receive m:domain.Model name:String key:Int value:String = m
+
+view m:domain.Model width:Int = compose.group("page",panels(count(),[]))
+
+panels n:Int tail =
+  n == 0 -> tail
+  _ -> panels(n-1,[compose.group("flat",[]), ..tail])
+
+draw m:domain.Model w:Int h:Int =
+  let page = compose.rule("page")
+  let flat = compose.rule("flat")
+  layout.project(view(m,w),[design.Rule(..page,axis: design.Layer,fill: 16777215),flat],w,h)

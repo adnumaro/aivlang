@@ -18,7 +18,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 13, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
-| Found in the reviews of the Aiv UI library | 14, all fixed or withdrawn with the rule that had them |
+| Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 
 ## What happened
 
@@ -237,7 +237,7 @@ All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The
 
 **The guard had not been attacked.** The test that forbids other prints missed `println![`, a renamed `stdout`, `/dev/stdout`, `Box::leak`, `show::exact`, `panic!` and three crates. Two conversions had no test: with either removed, all 17 tests passed. The reviewer found both by breaking the code on purpose. An author can do the same before claiming a guard: remove it, and see which test fails.
 
-## Seven in the Aiv UI library
+## Eight in the Aiv UI library
 
 The review of the UI pull request pressed a button that nobody could see. The library is an Aiv source package with a web host in JavaScript. The first two defects were in the shared layout and in that host, from `75cfa72`, where they were first written down, to `7b4d186`. A question of the owner found the third while the fix was in review.
 
@@ -319,6 +319,23 @@ What Aiv could have refused:
 - **A result with a hole.** "Every control either owns a point or has a fault" is a law over two results of the layout. A test of laws on random views finds a break at once. The [independent oracle](../../bench/ui/activation/oracle.mjs) states it now. Aiv has no form for such a law in the module itself. This is not built.
 - **A number without a command.** The sentence about 200 controls had no check behind it. [One script](../../bench/ui/frame/memory.sh) now prints the numbers of the book.
 
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U8a | The book said that a control of one or two units can take no pointer. It happens up to 4 units alone and 7 between two others, in ordinary windows with a browser zoom of 90 % or less. `layout.faults` does not list it | Untested claim | Open. The book has the sizes |
+| U8b | An ARM64 view of 60,000 empty panels stops with status 139, without a frame and without a line | Boundary | Open |
+| U8c | Six lines of the browser host and one of the packer can be removed and every check still passes. One of them matters: without it, a click on the white of a page at scale 1.1 activated a button | Missing case | Open |
+
+A fifth reviewer read `887b0657` and found no press on another control in 855,000 presses and 3,293 taps on ARM64. `faults` was right in 440 views, on 61 million points. What was wrong was what the book and the author said about the edges.
+
+**U8a is U7d again.** The author wrote the limit from one case in mind, a canvas scaled or on half a pixel, and did not measure it. A window of 412 with a zoom of 90 % is neither. The number of units came from reading the code. A limit in the book needs a command that prints it, as the memory limit has since U7d. [The replay](../../bench/escapes/ui.sh) has three of the cases.
+
+**U8c is a check that never stood on the line.** The edge check aims at the start, the middle and the end of a pixel, and never exactly at its border. The line that nobody protects is the one that handles the border. The author broke eight parts of the host by hand and did not break these.
+
+What Aiv could have refused:
+
+- **A limit without a source.** "One or two units" is a number in a sentence. If the book took its limits from the output of a named command, as it takes its digests, a guess could not stand there. This is not built.
+- **A line that no check needs.** The Kit could remove each line of a host in a copy and run its checks, as the author did by hand for some. It costs one run of the checks for each line. This is not built.
+
 The author of the fix removed each guard and looked for the check that fails. One removal was accepted at first, because the fixture had no button without a fill. [The record](ui.md#covered-controls) keeps it.
 
 ## Comparing two targets
@@ -370,7 +387,7 @@ The same review read two promises that nothing kept. A container went on after t
 
 ## Where the defects lived
 
-All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U7](#seven-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U8](#eight-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
 
 Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
 
