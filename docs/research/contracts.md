@@ -287,26 +287,26 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 
 | Text | Tokens |
 |---|---|
-| Lesson for an author, `teach --contract` | 499 |
-| Lesson for data keys, choices and lost items, `teach --alternatives` | 271 |
+| Lesson for an author, `teach --contract` | 474 |
+| Lesson for data keys, choices and lost items, `teach --alternatives` | 256 |
 | Lesson for an operator, `teach --approval` | 266 |
-| The first review of the gateway with its eight written replies | 1,288 |
-| The review of a new order of five inputs, with the line of `src/` | 332 |
+| The first review of the gateway with its eight written replies | 1,230 |
+| The review of a new order of five inputs, where no line of `src/` makes the call | 248 |
 | `aivk form gateway`, 22 fields and seven places | 209 |
 | `aivk form gateway.charge`, six fields | 38 |
 | `aivk form gateway.Charge`, five fields and what nothing reads | 46 |
-| `aivk form gateway.charge --use`, the grant, the call and its states | 194 |
+| `aivk form gateway.charge --use`, the grant, the call and its states | 185 |
 | The details of one field | 56 to 111 |
 | The answer to a fill that leaves nothing open | 9 |
 | The answer to a fill that leaves three fields open | 47 |
 | One wrong value in a fill | 50 |
 | Three wrong values in a fill | 113 |
 | Four open fields, U001 | 92 |
-| A field that a recording contradicts, U005 | 28 to 58 |
+| A field that a recording contradicts, U005 | 28 to 59 |
 | No approval, U006 or U011 | 23 to 26 |
 | Five values that differ from the seal, U006 | 96 |
 
-The types of the gateway take 123 tokens, and an author writes 49 more for the places that the Kit cannot find.
+The types of the gateway take 70 tokens, and an author writes 49 more for the places that the Kit cannot find.
 
 ### What two authors needed
 
