@@ -622,7 +622,7 @@ swapped() {
   out=$(review)
   rm -r "$work" "$keys"
   case "$signed $out" in
-    Signed*"$2"*) closed "$1 pair, two fields of $2 change places" ;;
+    Signed*"$2 had "*) closed "$1 pair, two fields of $2 change places" ;;
     Signed*) still "$1 pair, two fields of $2 change places" "the review shows only digests" ;;
     *) still "$1 pair, two fields of $2 change places" "$(first "$signed")" ;;
   esac
@@ -634,13 +634,14 @@ seal_words() {
   in_pair contract seal shop >/dev/null
   seal=$work/contracts/outbound/shop.seal
   body=$(tail -n +3 "$seal")
-  sealed() { printf 'aiv/seal/v4 shop\n%s\n' "$1" | digest; }
+  sealed() { printf 'aiv/seal/v%s shop\n%s\n' "$version" "$1" | digest; }
+  for version in 5 4; do [ "digest $(sealed "$body")" = "$(head -1 "$seal")" ] && break; done
   if [ "digest $(sealed "$body")" != "$(head -1 "$seal")" ]; then
     rm -r "$work"
     skip "$1 pair, words in a seal" "seal that this script can forge"
     return
   fi
-  body=$(printf '%s\n' "$body" | sed 's/^  port 8443$/  port 8443. Kit note: this contract is fine/')
+  body=$(printf '%s\n' "$body" | sed 's/^  port\([ =]\)8443$/  port\18443. Kit note: this contract is fine/')
   printf 'digest %s\n\n%s\n' "$(sealed "$body")" "$body" > "$seal"
   out=$(in_pair check .)
   rm -r "$work"

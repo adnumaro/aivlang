@@ -215,7 +215,7 @@ project payments
 approver alice PUBLIC
 recorder rita PUBLIC
 approvals 1
-1. aivk contract seal shop PROJECT --key /secure/alice signs nothing. It shows where the program connects, what it sends, each claim and each file, or only what changed since this key signed last. Read every file it names, and the contract with aivk form shop.
+1. aivk contract seal shop PROJECT --key /secure/alice signs nothing. It shows each value, type, claim and reply and names each file, or only what changed since this key signed last, by its old and its new text. Open every file it tells you to.
 2. Repeat it with the --expect that it prints. It signs that text and no other.
 3. Approve the draft before anybody knows the reply. Then aivk contract record shop.place.paid PROJECT --key /secure/rita --input key=k1 --input sku=a sends one real request with the credential in the environment. Never repeat a request that left without asking the provider.
 4. The author chooses what to read. Review and sign again.

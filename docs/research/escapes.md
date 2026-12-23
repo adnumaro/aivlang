@@ -18,7 +18,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 15, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
-| Found in the contract files | 22, C1 to C22. C2 waits, and C11 and one half of C14 are open |
+| Found in the contract files | 22, C1 to C22. C2 waits, and the others are fixed |
 
 ## What happened
 
@@ -357,14 +357,14 @@ The repair hid something itself. The seal now lists what each constructor stands
 
 ### Two copies of one rule
 
-A fourth reviewer got the commit with those fixes, `509778ed`, on the same day. No forged signature and no changed program got through. Six defects of medium weight and six small ones did. C17 holds two of the small ones. Ten are closed, and C11 and the seal of C14 are open. The book had called three things done that were not: that the Kit refuses any file it would not write, that a fill refuses what `check` refuses, and that the approver sees each value.
+A fourth reviewer got the commit with those fixes, `509778ed`, on the same day. No forged signature and no changed program got through. Six defects of medium weight and six small ones did. C17 holds two of the small ones. All are closed, C11 and the seal of C14 with the second part of the new structure. The book had called three things done that were not: that the Kit refuses any file it would not write, that a fill refuses what `check` refuses, and that the approver sees each value.
 
 | Id | Command | What was accepted | Pattern | State |
 |---|---|---|---|---|
-| C11 | `aivk contract seal --key` | Two inputs of a call in another order, which reverses what is sent. The review showed two digests | Yes without looking | Open |
+| C11 | `aivk contract seal --key` | Two inputs of a call in another order, which reverses what is sent. The review showed two digests | Yes without looking | Fixed |
 | C12 | `aivk form`, `check` | A form without its last field. `check` then panicked | Yes without looking | Fixed |
 | C13 | `aivk form`, `check` | Two files for the same values, and a place that `check` refuses in a form that `aivk form` lists | Another shape | Fixed |
-| C14 | `aivk check` | A sentence in a seal between the Kit's own words, and a name of 116 KB in a refusal | Boundary | The name fixed, the seal open |
+| C14 | `aivk check` | A sentence in a seal between the Kit's own words, and a name of 116 KB in a refusal | Boundary | Fixed |
 | C15 | `aivk form` | Values and names that `check` refuses in the finished form | Another shape | Fixed |
 | C16 | `aivk check` | Two declarations of one type, of which one was ignored | Yes without looking | Fixed |
 | C17 | `aivk form --use` | An example that does not compile if a field is called `told`, and no row for a state in a nested record | Unlisted event | Fixed |
@@ -392,9 +392,13 @@ A fourth reviewer got the commit with those fixes, `509778ed`, on the same day. 
 | Is this a type? | The compiler, as for a module of `src/`. A closed list says what the host cannot decode |
 | What is wrong with this contract? | `judge`, for a fill, `check`, `build`, `seal` and `contract fill` |
 | Which rule does a destination break? | `Destination::faults`, for a contract and for `aiv.toml` |
+| Is this a seal? | The values through `Sheet::set`, the types through the compiler, and then the writer. A seal has no text that no rule judged |
+| What differs from the seal? | `review::changes`, for a key, for U006 and before a recording |
 | What does this file hold? | One reader, which takes a regular file of a bounded size, and one writer, which replaces it |
 
 **A random test found what no reviewer had.** It tells stories of fills, changed types, forged forms, broken files and recordings, and after each step asks what [the chapter](contracts.md#a-form-that-the-kit-reads-for-you) claims. While it was written it found C22, [S14 and S15](#thirteen-more-in-the-comparison-with-recorded-replies), a pipe in `samples/` that stopped `check`, a fill that refused a good `port` because the recordings then stopped to count, and a refusal of the types that a missing form hid. A unit test found one more in the new code itself: an input of type `List(Ticket)` passed as a `Ticket`. It also sends 120 generated replies of accepted types through a built program and compares each value that arrives.
+
+**The second part closed C11 and C14 by leaving things out.** The seal held digests of the definition and of the client, because nobody had said what a reader does with one. It holds what somebody chose now, and every line that a reader sees is worked out from that, for the seal as for the project. A test changes one thing at random between two signatures and looks for its old and its new text in the review: a value, a place, an order, a name, a type, a line of a file, a reply. While it was written it was the author who found three more, by reading the text as somebody who wants to deceive: a plain sentence as the name of a header stood there without quotes, one long line pushed the rest out of view, and a reader whose tool cuts a text could not know it.
 
 **What could Aiv have refused?** The compiler already had the answer to C16, and the Kit did not ask it. The others are Rust that states one fact twice, and no checker of Aiv reads that.
 

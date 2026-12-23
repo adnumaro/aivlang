@@ -92,10 +92,10 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | C8 | `approval` with another form copied to a file named `shop` in its root | `aivk form shop` | `94d19db7` | The values of that file | The values of the contract |
 | C9 | `approval` with a second field `host` in its form | `aivk form shop host`, `aivk check` | `94d19db7` | `Now: host=localhost`, while the contract uses `pay.example.test` | U000 |
 | C10 | `approval` with other details of `host` in its form | `aivk form shop host`, `aivk check` | `94d19db7` | `Details: An operator approved this place. …` | U000 |
-| C11 | `pair`, signed, then the fields of `MoveInput` or of `Moved` in another order | `aivk contract seal --key` | `509778ed`, still open | Two digests of the client | The old and the new order |
+| C11 | `pair`, signed, then the fields of `MoveInput` or of `Moved` in another order | `aivk contract seal --key` | `509778ed` | Two digests of the client | The old and the new order |
 | C12 | `pair` with a form that lacks the last field of a call, or every field of the destination | `aivk check` | `509778ed` | A panic, exit 101 | U000 |
 | C13 | `pair` with `Moved.id=id` in its form, or with `State.by=header x-state` | `aivk check`, `aivk form` | `509778ed` | `check` accepts the first, and `form` lists the second without a word | A refusal |
-| C14 | `pair` with a sentence after the port in its seal, or with a type of 3,001 letters in its form | `aivk check` | `509778ed`. The seal is still open | The sentence between the words of the Kit, and the whole name | The sentence in quotes or a refusal, and no name of that length |
+| C14 | `pair` with a sentence after the port in its seal, or with a type of 3,001 letters in its form | `aivk check` | `509778ed` | The sentence between the words of the Kit, and the whole name | The sentence in quotes or a refusal, and no name of that length |
 | C15 | `pair` with seven values that `aivk check` refuses in the finished form, and a destination called `type` | `aivk form` | `509778ed` | It fills them | A refusal |
 | C16 | `pair` with a second declaration of `Moved` or of `MoveInput` | `aivk check` | `509778ed` | It accepts both | A refusal |
 | C17 | `pair`, whose reply has a field `told` and a state one record further in | `aivk form --use` | `509778ed` | One function twice, and no row for that state | Two names, and a row |
