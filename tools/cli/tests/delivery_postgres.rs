@@ -211,8 +211,10 @@ impl Trial {
             self.dir.path().join(format!("{name}-reached")),
             self.dir.path().join(format!("{name}-gate")),
         );
+        // A test that failed takes its folder with it. Do not wait for it then.
+        let home = self.dir.path();
         let wait = format!(
-            "(fun Stop() -> case filelib:is_file({gate:?}) of true -> ok; false -> timer:sleep(10), Stop() end end)()"
+            "(fun Stop() -> case filelib:is_file({gate:?}) of true -> ok; false -> true = filelib:is_dir({home:?}), timer:sleep(10), Stop() end end)()"
         );
         let with = format!("begin ok = file:write_file({reached:?},<<>>), {wait} end, {line}");
         let path = self.changed_host(name, &std::env::var("PATH").unwrap(), line, &with);
