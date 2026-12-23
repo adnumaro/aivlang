@@ -183,16 +183,33 @@ The matrix can only hold forms that somebody thought of. The sweep found [one th
 
 The OTP binding allows each match [100,000 steps](../../packages/json/aiv_json.erl). A pattern that explodes needs more, and `matches` then answers `False`, as if the text did not fit. That is the convention of `re:run/3`, which reports a limit as `nomatch` unless it is asked for errors, and Aiv keeps it. The number is Aiv's own. OTP allows 10,000,000 steps by default. On one Mac such a match ends after 1.5 ms instead of 150 ms.
 
-Until 23 December 2026 Aiv also limited the depth of a match to 1,000. That limit had nothing to do with explosions. It refused ordinary long texts, such as 499 copies of `ab` for `^(ab)+$`. It is gone. With 4,000 generated patterns full of repeated groups and 63 texts of up to 4,000 bytes, 96,877 pairs fit:
+Until 23 December 2026 Aiv also limited the depth of a match to 1,000 levels. That refused ordinary long texts, such as 499 copies of `ab` for `^(ab)+$`. The limit is gone, and with it [the only bound on memory](#memory-of-one-match). With 4,000 generated patterns full of repeated groups and 63 texts of up to 4,000 bytes, 96,877 pairs fit:
 
 | Limits | `False` for a text that fits | Patterns affected |
 | --- | ---: | ---: |
 | 1,000 levels and 100,000 steps | 8,955 | 1,085 |
 | 100,000 steps | 422 | 63 |
 
-The two targets agreed on every pair in which OTP did not reach a limit. A match on 4 KB that needed more than 1,000 levels took between 0.05 and 1.4 ms in nine measured patterns. The compiled engine keeps its levels on the heap, not on the stack.
+The two targets agreed on every pair in which OTP did not reach a limit. A match on 4 KB that needed more than 1,000 levels took between 0.05 and 1.4 ms in nine measured patterns. With the old limit it was refused after 0.03 ms.
 
-**The rest is open** as [N19](escapes.md#patterns-that-missed). For `(a+)+b|a$` on 30 letters a, OTP gives up while it tries the first alternative and ARM64 finds the second. The ARM64 matcher follows all alternatives at once, so it cannot tell when OTP would give up. Refusing every pattern that can explode would also refuse useful ones, such as `^([a-z]+ ?)+$`, which both targets answer alike. All 63 patterns repeat a group that can match one text in more than one way. On both targets, check `text.bytes` before `matches` in a rule that forbids a pattern. A `False` from the limit would let the text through.
+#### Memory of one match
+
+The engine keeps every level on the heap, with room for all groups of the pattern. So the steps bound the time and not the memory. Peak resident memory of one match in a fresh VM, above the same VM without the match. Two runs of one case differ by up to 3 MB:
+
+| Pattern | Text | 1,000 levels | 100,000 steps only | Levels for 16 MB |
+| --- | ---: | ---: | ---: | ---: |
+| `^(ab)+$` | 4 KB | up to 2 MB, refused | up to 2 MB | up to 2 MB |
+| `^(ab)+$` | 32 KB | under 1 MB, refused | 9 MB | 10 MB |
+| `^([a-z]+ ?)+$` | 90 KB | 1 MB, refused | 36 MB, refused | 16 MB, refused |
+| `^(((((a)))))+$` | 4 KB | 1 MB, refused | 15 MB | 15 MB |
+| 30 nested groups | 60 KB | 1 MB, refused | 139 MB, refused | 15 MB, refused |
+| `^(a)+$` beside 150 unused groups | 4 KB | 5 MB, refused | 44 MB | 10 MB, refused |
+| The same | 60 KB | 5 MB, refused | **641 MB**, refused | 11 MB, refused |
+| `^(a)+$` beside 500 empty groups | 20 KB | 17 MB, refused | 629 MB | 14 MB, refused |
+
+**The current state is the fourth column, and it is not a safe default for a service.** Whoever sends the text chooses its length. The last column is a proposal and not built: 16 MB divided by three times the size of a level, 144 bytes and 16 for each opening parenthesis. The factor of three is what the engine needs while it moves its levels to a larger block. Of the 96,877 pairs above that fit, it refuses the same 422 as the steps alone, so it costs nothing there. `text.bytes` before `matches` bounds the memory today.
+
+**The rest is open** as [N19](escapes.md#patterns-that-missed). For `(a+)+b|a$` on 30 letters a, OTP gives up while it tries the first alternative and ARM64 finds the second. The ARM64 matcher follows all alternatives at once, so it cannot tell when OTP would give up. All 63 patterns repeat a group that holds a repetition or an alternative. Refusing that form would catch them and refuse 1,699 others of the 4,000, on which both targets agree, such as `^([a-z]+ ?)+$`. It would not be enough either. `.*a.*!` has no group and differs on 4 KB. On both targets, check `text.bytes` before `matches` in a rule that forbids a pattern. A `False` from the limit would let the text through.
 
 ## Pattern limits
 
