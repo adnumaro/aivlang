@@ -1,0 +1,165 @@
+tools/cli/tests/privacy.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 20,79,139-142
+tools/cli/src/equations/names/tests/finished.rs
+  s_cbe35fd0f38c46::t_962f23b4f793df 263
+tools/cli/tests/priority.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 93,285
+tools/cli/tests/access_postgres/records_guard.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 23
+tools/cli/tests/chains.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 11,25,73,80,91,144-148,152,159-160,197,199,202,205,221,233,239,275,290,294-297,313,320
+tools/cli/tests/decision_rows.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 19,72,121,124,176,224,230,235,296,302
+tools/cli/tests/worker.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 24
+tools/cli/tests/verdicts.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 293
+tools/cli/tests/check_targets.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 167,170,210
+tools/cli/tests/collection_roles.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 23
+tools/cli/tests/shown.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 19
+tools/cli/tests/compose.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 256,451
+tools/cli/tests/advice.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 272,287,289,404
+tools/cli/tests/scoped.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 112,151,183,187
+tools/cli/tests/witness_synthesis.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 18,68
+tools/cli/tests/object_syntax.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 19,124,151,154
+tools/cli/tests/discovery_types.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 15,110
+tools/cli/tests/infra_maps.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 48
+tools/cli/tests/impact.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 10,190,324-356,366,378
+tools/cli/tests/javascript.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 9,24,29,168,247-248,278
+tools/cli/tests/text_bytes.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 12,103,111
+tools/cli/tests/entity_contract.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 8
+tools/cli/tests/infra_storage.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 51
+tools/cli/tests/assurance.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 100
+tools/cli/tests/projection_grants.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 148,165,194
+tools/cli/tests/chain_failures.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 20-24
+tools/cli/tests/outbound_tls.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 113
+tools/cli/tests/decision.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 136,268,271,274,371,408-410,473,476
+tools/cli/tests/access_postgres/records_scale.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 327
+tools/cli/tests/check_rule.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 11,24,133,137,143,149,155,167-168,174,180,186,192,220,291,310,318,726,1036,1064
+tools/cli/tests/field_syntax.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 17,109,111,229
+tools/cli/tests/repair.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 8,20-21,27-29,31-32,244,249,421,425,431,610,618-619,671-672,701,767,769,798,803,808
+tools/cli/tests/context_types.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 25
+tools/cli/tests/access_postgres/query.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 25-28,33
+tools/cli/tests/witness.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 122,210,223,329,332-334,342,364,367,376
+tools/cli/tests/witness_cost.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 28
+tools/cli/tests/typed_records.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 136,277-278,317,322,327,337,341,343,348,353,357,390
+tools/cli/tests/infra_refresh.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 39
+tools/cli/tests/decision_scale.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 11,20,25,143
+tools/cli/tests/external.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 130,194
+tools/cli/tests/projections.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 10-11,156,194,207,303
+tools/cli/tests/equation_edits.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 8,14-17,330-331,344-345,368
+tools/cli/tests/related.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 5-9,12-14,16-17,20,94
+tools/cli/tests/gleam.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 142
+tools/cli/tests/delivery.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 265-266
+tools/cli/tests/discovery_policy.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 43,56-59,63-65,67,87,104-106,133,143,145,181,197-200,209-210,219,226
+tools/cli/tests/privacy_postgres.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 97
+tools/cli/tests/signature.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 22
+tools/cli/tests/web_service.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 5,22,289,384
+tools/cli/tests/package.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 152,240,242
+tools/cli/tests/protocol.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 157,233,294,297-298,496,592,665,669-670
+tools/cli/tests/web.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 158,333
+tools/cli/tests/input_contracts.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 6,75,112
+tools/cli/tests/documents.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 232
+tools/cli/tests/dispatch/followers.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 221
+tools/cli/tests/collaboration.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 5-9,12-14,17,94,256
+tools/cli/src/equations/names/tests.rs
+  s_cbe35fd0f38c46::t_b5f26e38506f46 1-2,61,68-69,77-81,83-84,87-89,91,95,97,102,107
+tools/cli/tests/access_postgres/records_units.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 11,51-55,62,64-66,68-70
+tools/cli/tests/pipes.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 9,11,13,16,18,34,46,131,145-147,149-151
+tools/cli/tests/error_values.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 43,60-62,64,85-86,92,105-106,155,160
+tools/cli/tests/infra_documents.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 29
+tools/cli/tests/derived_text.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 34
+tools/cli/tests/description.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 20,136
+tools/cli/tests/string_syntax.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 12,44,64,75,86
+tools/cli/tests/entity_storage.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 45
+tools/cli/tests/records_compiler.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 215,290
+tools/cli/tests/access_roles.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 169
+tools/cli/tests/infra_reads.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 56
+tools/cli/tests/readings.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 14,149,483,532,610,735,828
+tools/cli/tests/teaching.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 51,253-257,262,289,375,477,493,623,665,694,720,746-750,754
+tools/cli/tests/prepare.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 211
+tools/cli/tests/dispatch.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 97
+tools/cli/tests/single.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 37,66,83,85-86,88,105,112-114
+tools/cli/tests/native_host.rs
+  s_cbe35fd0f38c46::t_4b3b615a91f86f 22,25-26,29,64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c18c5351198b65c7b10b43f6bfb047b8bba209a6",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
