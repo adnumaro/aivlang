@@ -18,6 +18,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 13, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
+| Found by the owner after a publication | 1, [the name of a private project](#a-private-name-in-the-public-book), fixed |
 | Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 
 ## What happened
@@ -337,6 +338,26 @@ What Aiv could have refused:
 - **A line that no check needs.** The Kit could remove each line of a host in a copy and run its checks, as the author did by hand for some. It costs one run of the checks for each line. This is not built.
 
 The author of the fix removed each guard and looked for the check that fails. One removal was accepted at first, because the fixture had no button without a fill. [The record](ui.md#covered-controls) keeps it.
+
+## A private name in the public book
+
+On 23 December 2026 the public book and the public site were published with the name of a private project. It was the file name of a module in an archived prototype, and the book lists every source file.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| V1 | A source inventory that held the private name, in the book of `474529d3` and in earlier ones | Yes without looking | Fixed |
+
+**The scan had found it.** The agent that published ran a search, read the result and judged it harmless, because the name was already in the repository. For three releases before that, the search read added lines only, so a name that was already there was never reported.
+
+**The cause is shared with K5, N1, U1 and U2.** An answer that its own author may overrule is advice. Those four printed a wrong result, or listed it as a limit, and went on. Here the one who wanted to publish was also the judge of the warning. The cause is not a careless reading. A better search with the same judge would have ended the same way.
+
+What Aiv now refuses:
+
+- **The publication, and not the wording of a report.** `just docs` and the site builder write nothing until the Kit has searched [every source, its path and each page](terms.md#what-is-searched). No flag skips it. The book, the site and every Aiv project use one search.
+- **Silence.** A command whose product leaves the machine refuses until the operator has declared the private terms, or that there are none.
+- **A second leak in the refusal.** It gives the place and hides the name.
+
+**What is still open.** The agent that sets the variable can set `none`. The Kit cannot tell an agent from an operator, so the list must lie where the agent cannot write. Nothing runs the search before a `git push`. [The limits](terms.md#what-is-not-found) list what the search cannot see.
 
 ## Comparing two targets
 

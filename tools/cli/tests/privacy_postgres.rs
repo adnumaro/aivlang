@@ -160,6 +160,7 @@ role = "{role}"
             .arg(self.dir.path().join("project"))
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .env("AIV_SECRET", &self.key)
+            .env("AIV_PRIVATE_TERMS", "none")
             .env_remove("AIV_TEST_DATABASE_URL")
             .env_remove("AIV_ADMIN_DATABASE_URL")
             .env_remove("AIV_DATABASE_URL")

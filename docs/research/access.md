@@ -144,6 +144,8 @@ Follow the [PostgreSQL setup](../../README.md#run-a-postgresql-service) using Po
 ```sh
 just build
 bin/aivk inspect examples/review --json
+# Or name a list of private terms. See terms.md.
+export AIV_PRIVATE_TERMS=none
 bin/aivk deploy examples/review --postgres chapters --dry-run
 # Inject the key and AIV_ADMIN_DATABASE_URL for deployment.
 bin/aivk deploy examples/review --postgres chapters

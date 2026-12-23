@@ -134,6 +134,7 @@ fn console_kit_reports_server_requirements_before_installing_or_bundling() {
     let out = Command::new(&binary)
         .args(["bundle", "../../examples/tasks", "--out"])
         .arg(&dest)
+        .env("AIV_PRIVATE_TERMS", "none")
         .env_remove("ERL_LIBS")
         .env("PATH", dir.path())
         .output()

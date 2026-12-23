@@ -22,7 +22,7 @@ Without a Kit the script says so and exits 2.
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `55 closed, 7 open, 1 groups skipped` and the native Kit `64 closed, 7 open, 1 groups skipped`. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, N22, P3 and T1 three times on both. Older native Kits leave these open, and N13 to N17 and N19 too:
+N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `55 closed, 7 open, 1 groups skipped` and the native Kit `64 closed, 7 open, 1 groups skipped`. With V1 the server Kit prints `56 closed, 7 open, 1 groups skipped`. The native Kit was not run again. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, N22, P3 and T1 three times on both. Older native Kits leave these open, and N13 to N17 and N19 too:
 
 | Kit | Open among N1 to N11 |
 |---|---|
@@ -111,6 +111,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | U8b | `ui/panels.aivl` | `bash bench/escapes/ui.sh` | `887b0657`, still open | Status 139, no frame and no line | A frame, or a line that says why |
 | U8c | none, see below | `just ui-chromium`, `just ui-pixels` | `887b0657`, still open | The checks pass without `slip`, `isPrimary`, `point = null`, `button.focus`, the `ratio` in `half` or the key comparison of `agrees` in `browser.mjs`, and without `thin` in `pack.mjs` | Each removal fails a check by name, or the line is gone |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
+| V1 | `terms/book`, `terms/list.txt` | `just docs`, now `aivk check-private` | `474529d3` and every book before it | The book, with the name of a private project as the name of a source file | P428 naming the place, without the name |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
 
@@ -133,4 +134,5 @@ Cases K1 to K7 use the base and approved projects under `rule/`. The case files 
 - The replay of N10 shows the first of its two causes. The second one, a container whose input falls silent, is a step of `bench/arm64/targets/check.sh`.
 - U8c has no input here. It is a list of lines to remove, and `bench/ui/activation/check.sh` is the place where a removed line must fail.
 - U1 to U8 are not in `replay.sh`. It judges a Kit, and the UI library comes from the checkout. `just ui-otp`, `just ui-chromium`, `just ui-native` and `just ui-pixels` judge them. On the library of `7b4d186` the new checks stop at `Keyboard step 9 focus=Covered value=Covered` and at `Tap at 270,250 did not draw Flex`.
+- V1 replays the search and not the publication. The original name is not kept here. The test `the_book_and_the_site_ask_the_kit` in `tools/cli/tests/terms.rs` plants an invented one in a copy of the checkout and runs both generators.
 - The sorting into patterns is one reviewer's judgement.

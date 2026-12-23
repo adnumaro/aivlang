@@ -6,12 +6,15 @@ import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
 import { homeRelease, render } from './render.mjs'
 import { decorate } from './interiors.mjs'
+import { refusePrivate, refusePrivateOutput } from '../docs/research/portal/terms.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const docs = join(root, '..', 'docs', 'research')
 const args = new Set(process.argv.slice(2))
 for (const flag of args) assert(['--check', '--preview'].includes(flag), 'Usage: node pages/build.mjs [--preview] [--check]')
 const preview = args.has('--preview')
+// Also with --check, which is the last look at a site before somebody copies it.
+refusePrivate(join(root, '..'), readdirSync(root).filter(name => name !== 'build').map(name => 'pages/' + name))
 const target = join(root, 'build', preview ? 'preview/aivlang' : 'aivlang')
 const pilot = 'branching-stories'
 const pilotFiles = ['index.html', 'meter.csv', 'prompt.txt']
@@ -138,6 +141,8 @@ for (const file of targets.keys()) {
     links++
   }
 }
+
+refusePrivateOutput(site)
 
 // Never follow a symlink, sweep a directory into the site, or clean an unknown file.
 function verifyDirectory(path, prefix = '', complete = false) {

@@ -4,6 +4,10 @@
 
 The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.3.0-dev.2` before comparing a local binary to a published one.
 
+## Unreleased
+
+[Private terms](terms.md) are searched in the names and bytes of a project, in what `aivk build` and `aivk bundle` write, and in the book and the site of this repository. [Tests](../../tools/cli/tests/terms.rs) plant an invented term in each place and require a refusal without the term. Encoded text, images and Git history are [not found](terms.md#what-is-not-found). Private values at run time are [not covered](terms.md#values-at-run-time). The helpers of the live database tests declare `none`. Selected live tests of seven targets passed with it on PostgreSQL 19. The sharded targets and the packaged issuer were not run.
+
 ## New in 0.3.0-dev.3
 
 [Entity projections](storage.md#entity-projections) accept `PII` on a data field and reject plaintext exposure or indexing of that field. The PostgreSQL adapter checks the classification against the installed contract. The projection omits the value entirely. [Operation consent and a history of access](roadmap.md#protect-confidential-fields-and-audit-access) remain service requirements under investigation.

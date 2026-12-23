@@ -356,6 +356,7 @@ Use separate URLs in the form `postgresql://user:password@127.0.0.1:port/databas
 
 ```sh
 just kit
+export AIV_PRIVATE_TERMS=none # Or a list of names that must not leave, see docs/research/terms.md
 ./bin/aivk deploy examples/booking --postgres reservations --dry-run
 # Inject the key and deployment URL for the next command.
 ./bin/aivk deploy examples/booking --postgres reservations

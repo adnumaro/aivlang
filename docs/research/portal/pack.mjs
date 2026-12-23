@@ -1,4 +1,5 @@
-// Build this standalone edition with Node and Git. No network, installed modules or compiler required.
+// Build this standalone edition with Node and Git. No network or installed modules.
+// A build also needs bin/aivk, which refuses a book that holds a private term.
 import {isUtf8} from 'node:buffer';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -8,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {Script} from 'node:vm';
 import {escape, renderCurrent, snippet} from './current.mjs';
 import {renderTour} from './tour.mjs';
+import {refusePrivate, refusePrivateOutput} from './terms.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const docs = 'docs/research', portal = docs + '/portal';
@@ -66,6 +68,7 @@ const chapters = [
   ['Run', 'rebalance', 'Online project moves'],
   ['Run', 'bundle', 'Deploy a single executable'],
   ['Run', 'transport', 'HTTPS and PostgreSQL TLS'],
+  ['Run', 'terms', 'Private terms'],
   ['Run', 'outbound', 'Outbound calls and unknown outcomes'],
   ['Run', 'storage', 'Storage and audit'],
   ['Run', 'dispatch', 'Delivery and recovery'],
@@ -192,6 +195,8 @@ function inventory() {
 }
 
 const files = inventory();
+// First, because a later error can print a path or a line of a source.
+if (mode === '--build') refusePrivate(root, [...files.keys()]);
 function read(path) {
   if (!files.has(path)) throw Error(`Required guide input missing or excluded: ${path}`);
   return files.get(path);
@@ -378,6 +383,7 @@ if (mode === '--check') {
     throw Error('Guide differs from the checkout. Run node docs/research/portal/pack.mjs and review the changes.');
   }
 } else {
+  refusePrivateOutput([['Aiv.html', html], ['Aiv-tour.html', tour.html]]);
   if (!matches(output, html)) writeFileSync(output, html);
   if (!matches(checksum, digest)) writeFileSync(checksum, digest);
   if (!matches(tourOutput, tour.html)) writeFileSync(tourOutput, tour.html);

@@ -1,7 +1,7 @@
 //! Experimental whole-project emitter for purpose-built, pure edition 4 clients.
 //! All source modules are distributed, including private helpers in those files.
 //! Never build a client by stripping effects or access checks from a service.
-use crate::{Diagnostic, project, runtime};
+use crate::{Diagnostic, project, runtime, terms};
 use aiv_javascript as javascript;
 use std::{
     collections::BTreeMap,
@@ -41,6 +41,7 @@ pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Resu
         fs::create_dir_all(path.parent().expect("module has an output directory"))?;
         fs::write(path, output)?;
     }
+    terms::output(&next, &dest)?;
     fs::write(next.join(MARKER), inventory(&next)?)?;
     let replace = dest.try_exists()?;
     if replace {

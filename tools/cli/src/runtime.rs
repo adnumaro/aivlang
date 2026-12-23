@@ -518,6 +518,7 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755))?;
     }
     let dest = out.join(worker_file(&app.entry));
+    crate::terms::output(staging.path(), &dest)?;
     fs::rename(program, &dest)?;
     Ok(dest)
 }

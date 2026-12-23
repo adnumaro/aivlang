@@ -290,3 +290,17 @@ fn preserve_previous_and_unmanaged_outputs() {
     refused(build(root).output().unwrap(), "B003");
     assert_eq!(fs::read_to_string(&entry).unwrap(), "edited");
 }
+
+/// The file names exist only in the output, because the sources end in `.aivl`.
+#[cfg(feature = "javascript")]
+#[test]
+fn a_private_term_that_only_the_output_holds_is_refused() {
+    let dir = client();
+    let list = tempdir().unwrap();
+    let list = list.path().join("list.txt");
+    for term in ["app.mjs", "shared/domain.mjs"] {
+        fs::write(&list, term).unwrap();
+        refused(build(dir.path()).env("AIV_PRIVATE_TERMS", &list).output().unwrap(), "P428");
+        assert_eq!(fs::read_dir(dir.path().join("build")).unwrap().count(), 0);
+    }
+}

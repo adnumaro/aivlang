@@ -74,6 +74,7 @@ fi
 {
 set -eu
 umask 077
+export AIV_PRIVATE_TERMS=none
 test "$(id -u)" -ne 0
 cd /work
 aivk new tasks --web

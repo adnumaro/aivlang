@@ -6,6 +6,8 @@ The public documents use the reviewed **development checkout** with a site heade
 
 ## Package an existing book
 
+The builder refuses without `AIV_PRIVATE_TERMS` and a built Kit, also with `--check`. It searches its sources and every outgoing file for [private terms](../docs/research/terms.md). Set the variable to the owner's list and never to `none` for the public site.
+
 Use Node.js 22 in a **complete project checkout** with the corresponding Pages sources under `pages/`. The builder reads the current root changelog, the two complete HTML files and their matching SHA-256 files in `docs/research/`. Have the book maintainer supply a reviewed pair before packaging. The Pages scripts never run the compiler, execute studies, regenerate documentation, change branches or publish.
 
 ```sh

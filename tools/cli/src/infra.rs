@@ -324,6 +324,7 @@ impl Bundle {
         for (name, text) in &self.files {
             fs::write(next.join(name), text)?;
         }
+        crate::terms::output(&next, &dest)?;
         let replace = dest.try_exists()?;
         if replace {
             check_owned(&dest)?;

@@ -122,6 +122,7 @@ impl Fixture {
             .env_remove("AIV_ADMIN_DATABASE_URL")
             .env_remove("AIV_DISPATCH_DATABASE_URL")
             .env_remove("AIV_IDENTITY_FILE")
+            .env("AIV_PRIVATE_TERMS", "none")
             .env("AIV_SECRET", &self.key)
             .env("AIV_DISPATCH_KEY", &self.dispatch_key);
         if !matches!(action, "build" | "inspect") {

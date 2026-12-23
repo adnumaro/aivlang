@@ -131,6 +131,7 @@ pub(super) fn build(root: &Path, app: &Checked) -> Result<PathBuf> {
     }
     let stem = app.entry.replace('/', "_");
     let dest = dir.join(format!("{stem}.elf"));
+    crate::terms::output(work, &dest)?;
     fs::rename(work.join("program.s"), dir.join(format!("{stem}.s")))?;
     fs::rename(work.join("program"), &dest)?;
     Ok(dest)

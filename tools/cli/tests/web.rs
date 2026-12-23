@@ -27,6 +27,7 @@ fn read(root: &Path, args: &[&str], success: bool) -> Value {
     let result = Command::new(KIT)
         .current_dir(root)
         .env_clear()
+        .env("AIV_PRIVATE_TERMS", "none")
         .args(args)
         .output()
         .unwrap();

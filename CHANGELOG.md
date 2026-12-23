@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- Refuse to publish a private name. `AIV_PRIVATE_TERMS` names a [list of private terms](docs/research/terms.md) outside every project, or holds `none`. `aivk check` and `aivk build` search the names and the bytes of the project and what `build` writes. A refusal is P428. It names the file, the line and the line of the list, and never prints the term. No flag skips it.
+- **Behaviour change:** `aivk bundle`, `aivk deploy` and `aivk evidence` refuse with P429 until the variable is set. Set `AIV_PRIVATE_TERMS=none` to declare that there are no private terms.
+- Add `aivk check-private PATH...` for any file or directory. `just docs` and `node pages/build.mjs` call it on their sources and on what they are about to write. They need the variable and a built Kit. `just docs-check` needs neither.
+
 ## 0.3.0-dev.5
 
 - Give patterns on ARM64 [one list of supported forms](docs/research/arm64.md#supported-patterns). A pattern outside it was an ordinary miss, or for `[:digit:]` a false hit. Now a direct literal is refused at build time with `N005` and a computed one stops the program with `R118`. This includes malformed patterns, which answer `False` on OTP. `\A` is supported. `just targets-check` compares 135 forms and 102,889 generated patterns on both targets.

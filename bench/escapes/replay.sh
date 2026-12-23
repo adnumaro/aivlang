@@ -6,6 +6,8 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 kit=${AIVK:-$here/../../bin/aivk}
+# The cases are synthetic. Without this line `aivk evidence` refuses each tree for another reason.
+export AIV_PRIVATE_TERMS=none
 open=0
 closed=0
 skipped=0
@@ -518,6 +520,18 @@ if has check-targets; then
 else
   skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11 N13 N14 N15 N16 N17 N18 N19" "check-targets command"
 fi
+
+# The name of a file in a book. The refusal must give the place and not the name.
+name_published() {
+  work=$(mktemp -d) || return
+  out=$(cp "$here/terms/list.txt" "$work/terms.txt" && cd "$here/terms" &&
+    AIV_PRIVATE_TERMS="$work/terms.txt" "$kit" check-private book 2>&1)
+  if printf '%s' "$out" | grep -q -i quendrix; then still "V1 terms/book" "the answer repeats the name"
+  elif printf '%s' "$out" | grep -q '^P428' && printf '%s' "$out" | grep -q -F 'book/[hidden] · part 2'; then closed "V1 terms/book"
+  else still "V1 terms/book" "$(first "$out")"; fi
+  rm -rf "$work"
+}
+if has check-private; then name_published; else skip V1 "check-private command"; fi
 
 echo "$closed closed, $open open, $skipped groups skipped"
 [ "$open" -eq 0 ]

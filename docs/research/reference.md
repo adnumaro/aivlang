@@ -274,7 +274,7 @@ Use the same invariant file at every step of `decide` when it formed part of the
 
 ## Collect operator evidence
 
-`aivk evidence PROJECT` emits a redacted point check. `--profile soc2` adds operator review areas. `--require-base` pins the project and Kit, `--postgres` requests live history and `--inbox` adds local delivery reconciliation. [Collection and verification](evidence.md#collect-a-record) cover failure records, custody and limits.
+`aivk evidence PROJECT` emits a redacted point check. Like `bundle` and `deploy`, it needs a [declaration of private terms](terms.md). `--profile soc2` adds operator review areas. `--require-base` pins the project and Kit, `--postgres` requests live history and `--inbox` adds local delivery reconciliation. [Collection and verification](evidence.md#collect-a-record) cover failure records, custody and limits.
 
 ## Ask for one lesson or edit
 

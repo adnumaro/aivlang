@@ -8,6 +8,7 @@ case "$(docker context inspect --format '{{.Endpoints.docker.Host}}')" in
     unix://*) ;; *) fail 'Select a local Docker context.' ;;
 esac
 case "${DOCKER_HOST:-}" in ''|unix://*) ;; *) fail 'Use a local Docker socket.' ;; esac
+export AIV_PRIVATE_TERMS=none
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_PG_CA_FILE AIV_SHARD AIV_TRACE
 unset ERL_LIBS ERL_AFLAGS ERL_ZFLAGS
 export ERL_FLAGS="+S 1:1 +A 1" COPYFILE_DISABLE=1

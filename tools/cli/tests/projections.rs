@@ -324,6 +324,7 @@ fn even_wire_compatible_changes_require_a_new_authorization() {
     let stale = Command::new(KIT)
         .current_dir(dir.path())
         .env_clear()
+        .env("AIV_PRIVATE_TERMS", "none")
         .args(["evidence", "--require-base", old["base"].as_str().unwrap()])
         .output()
         .unwrap();

@@ -3,6 +3,7 @@
 # Docker exposes the three endpoints only on the local loopback interface.
 set -eu
 umask 077
+export AIV_PRIVATE_TERMS=none
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_SHARD
 unset ERL_LIBS ERL_AFLAGS ERL_ZFLAGS
 export ERL_FLAGS="+S 1:1 +A 1"

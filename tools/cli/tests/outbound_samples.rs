@@ -702,7 +702,12 @@ fn no_position_of_a_sample_file_can_begin_a_line() {
             &["repair"],
             &["evidence"],
         ] {
-            let out = Command::new(KIT).args(args).arg(dir).output().unwrap();
+            let out = Command::new(KIT)
+                .args(args)
+                .arg(dir)
+                .env("AIV_PRIVATE_TERMS", "none")
+                .output()
+                .unwrap();
             let mut found = Vec::new();
             for stream in [out.stdout, out.stderr] {
                 let text = String::from_utf8(stream).unwrap();

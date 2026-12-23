@@ -8,7 +8,7 @@ Run `bin/aivk bundle examples/editor --out build/editor` after building the Kit.
 
 ## Build on a trusted machine
 
-Use a trusted server Kit with OTP. From the checkout, build the Kit and inspect the component plan. Both `required` and `installed` should be empty.
+Declare the [private terms](terms.md#declare-the-terms) first, or `export AIV_PRIVATE_TERMS=none`. Without it `aivk bundle` refuses. Use a trusted server Kit with OTP. From the checkout, build the Kit and inspect the component plan. Both `required` and `installed` should be empty.
 
 ```sh
 just kit
