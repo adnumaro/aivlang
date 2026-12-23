@@ -1,0 +1,23 @@
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_4eba68b8d22466 1
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_612777c9c70221 42,254
+tools/cli/src/contract/file.rs
+  s_9fe5af6fc45430::t_466d0295fdf42b 21-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "606e5bc3a837e30a89ed14ce9331e76eee736342",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
