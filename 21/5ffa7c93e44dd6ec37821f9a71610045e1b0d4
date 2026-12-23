@@ -1,0 +1,27 @@
+tools/cli/src/equations/names.rs
+  s_cbe35fd0f38c46::t_5e618ff1cfbf19 922-924,929,945-947
+  s_cbe35fd0f38c46::t_8b34201e0e0586 1034-1047
+tools/cli/tests/meaning.rs
+  s_cbe35fd0f38c46::t_b11456044b749f 617-644,646,649-650
+  s_cbe35fd0f38c46::t_ec19b2bc32f186 645,647-648
+docs/research/escapes.md
+  s_cbe35fd0f38c46::t_ec19b2bc32f186 427
+tools/cli/src/equations/names/tests/meant.rs
+  s_cbe35fd0f38c46::t_b32a8f1fc7fb1c 14-23,34-36,107,147-148,179-187,189,219,268-269,278,281-285,290-293,299,310-314,316,667,848,936
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "215ffa7c93e44dd6ec37821f9a71610045e1b0d4",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
