@@ -4,6 +4,10 @@
 
 The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.3.0-dev.2` before comparing a local binary to a published one.
 
+## Unreleased work
+
+The [limits of the comparison](outbound.md#limits-of-the-comparison) with recorded replies bound its memory and time. Its answers are the same as those of dev.4 for every sample file of the repository and for random replies. The process that computes an operation during a delivery [does not count texts](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) in its memory limit. That is open.
+
 ## New in 0.3.0-dev.3
 
 [Entity projections](storage.md#entity-projections) accept `PII` on a data field and reject plaintext exposure or indexing of that field. The PostgreSQL adapter checks the classification against the installed contract. The projection omits the value entirely. [Operation consent and a history of access](roadmap.md#protect-confidential-fields-and-audit-access) remain service requirements under investigation.

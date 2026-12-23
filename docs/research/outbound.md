@@ -321,6 +321,21 @@ The comparison is part of `aivk check`. It has no command of its own, for three 
 - The replies stay out of `aiv.toml`, which holds only their digest. An author reads the manifest for every task, and one reply can be as large as `max_bytes`.
 - A project without `samples/` starts no BEAM and checks as before. With samples, one `aivk check` of the payments example took 0.39 to 0.57 seconds instead of 0.02, with a debug Kit and OTP 29 on one Mac. That is one BEAM start and one compilation of the host module. Reading each sample as bytes added about 0.1 seconds in the quietest of eight alternating pairs, 0.48 against 0.58 seconds. The machine was busy, and the other pairs vary too much to use.
 
+### Limits of the comparison
+
+A sample file can hold any reply, also one that the host would refuse, so `max_bytes` does not bound it. The comparison has limits of its own. Past one of them the answer is N104, and no partial result is used.
+
+| What | Limit | The refusal names |
+|---|---|---|
+| Memory for one reply | 256 MB | The reply |
+| All values that `aivk inspect --samples` lists | 128 MB of text | The reply that passes it |
+| Time for all replies of a project | 2 minutes | `samples` |
+
+- **A long reply is compared in any form.** The [tests](../../tools/cli/tests/outbound_samples.rs) use up to 1 MiB, the most that a destination allows: 500,000 lists in each other, 140,000 objects in each other, 350,000 declared records and 524,000 numbers.
+- **A listing can be too long to make.** It shows each value with its whole path. A flat reply of 1 MiB is listed. If each level holds a value beside the next level, the listing fits up to about 8,000 levels, which is 32 KB of lists. Record a smaller reply then.
+- **The script ends with the Kit**, also after `kill -9`. It holds a pipe that closes when the Kit is gone.
+- `samples/` holds regular files. A pipe or a device is refused.
+
 ### One verdict for every command
 
 The first versions compared the samples in `aivk check` and in four more commands. The others still called the same tree fine: `aivk repair` and `aivk suggest` printed `"ok":true`, `aivk evidence` recorded that the compiler passed and `aivk deploy` went ahead. [S4](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) records it.

@@ -2,6 +2,11 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- Give the comparison with recorded replies [limits of memory and time](docs/research/outbound.md#limits-of-the-comparison). One reply of 100,000 nested lists, 200 KB, made `aivk check` take all the memory and disk of a machine. This is in dev.3, dev.4 and dev.5, and `max_bytes` does not help there. A reply has 256 MB now and all replies of a project two minutes. Past a limit the answer is `N104` with the name of the reply, and no partial result. The script ends when the Kit ends, also after `kill -9`. The answers for replies within the limits are the same as before.
+- Refuse a pipe or a device in `samples/`. The Kit waited for it without end.
+
 ## 0.3.0-dev.5
 
 - Give patterns on ARM64 [one list of supported forms](docs/research/arm64.md#supported-patterns). A pattern outside it was an ordinary miss, or for `[:digit:]` a false hit. Now a direct literal is refused at build time with `N005` and a computed one stops the program with `R118`. This includes malformed patterns, which answer `False` on OTP. `\A` is supported. `just targets-check` compares 135 forms and 102,889 generated patterns on both targets.

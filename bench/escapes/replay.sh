@@ -334,6 +334,72 @@ repair_beside() {
   esac
 }
 
+# A Kit of before took 40 GB for this reply, and its script went on when the Kit was
+# gone. So a program named escript gives the real one a heap that ends it.
+judged() {
+  work=$(mktemp -d) || return
+  cp -R "$here/outcome/base/." "$work"
+  mkdir "$work/samples" "$work/bin" "$work/tmp"
+  printf '#!/bin/sh\necho $$ >> "%s/pids"\nERL_FLAGS="+hmax 67108864 +hmaxk true" exec "%s" "$@"\n' "$work" "$(command -v escript)" > "$work/bin/escript"
+  chmod +x "$work/bin/escript"
+  cat > "$work/samples/shop.toml"
+  digest=$(openssl dgst -sha256 -r "$work/samples/shop.toml" | cut -d' ' -f1)
+  sed "s/^error = \"Problem\"\$/&\\
+samples = { replies = $(grep -c '^expect = ' "$work/samples/shop.toml"), sha256 = \"$digest\" }/; s/^max_bytes = .*/max_bytes = 1048576/" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
+}
+reply() { printf '[find.r%s]\nexpect = "Unknown"\nstatus = 200\nbody = "%s"\n\n' "$1" "$2"; }
+
+# 100,000 lists, one inside the other. No reply of that size needs 512 MB.
+deep_reply() {
+  lists=$(printf '%100000s' '' | tr ' ' '[')
+  judged <<EOF
+$(reply 1 "$lists$(printf '%s' "$lists" | tr '[' ']')")
+EOF
+  out=$(PATH="$work/bin:$PATH" "$kit" check "$work" 2>&1)
+  rm -r "$work"
+  case "$out" in
+    OK*) closed "$1 a reply of 100,000 lists" ;;
+    *) still "$1 a reply of 100,000 lists" "the script that compares it needs more than 512 MB · $(first "$out")" ;;
+  esac
+}
+
+# The Kit is killed while its script has seconds of work left.
+script_alone() {
+  numbers=$(printf '%40000s' '' | sed 's/ /1,/g')
+  judged <<EOF
+$(i=0; while [ "$i" -lt 6 ]; do reply "$i" "[${numbers}1]"; i=$((i + 1)); done)
+EOF
+  TMPDIR="$work/tmp" PATH="$work/bin:$PATH" "$kit" check "$work" >/dev/null 2>&1 &
+  asked=$!
+  left=100
+  while [ "$left" -gt 0 ] && ! [ -s "$work/pids" ]; do sleep 0.1; left=$((left - 1)); done
+  kill -9 "$asked" 2>/dev/null
+  wait "$asked" 2>/dev/null
+  pid=$(head -1 "$work/pids" 2>/dev/null)
+  left=300
+  while [ "$left" -gt 0 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.1; left=$((left - 1)); done
+  if [ -z "$pid" ]; then still "$1 the Kit killed during a check" "no script started"
+  elif kill -9 "$pid" 2>/dev/null; then still "$1 the Kit killed during a check" "its script goes on"
+  elif [ -n "$(find "$work/tmp" -name results.json)" ]; then still "$1 the Kit killed during a check" "its script finished for nobody"
+  else closed "$1 the Kit killed during a check"; fi
+  rm -r "$work"
+}
+
+# Nobody writes to this pipe.
+pipe_waits() {
+  judged </dev/null
+  rm "$work/samples/shop.toml"
+  mkfifo "$work/samples/shop.toml"
+  "$kit" check "$work" > "$work/said" 2>&1 &
+  asked=$!
+  left=100
+  while [ "$left" -gt 0 ] && kill -0 "$asked" 2>/dev/null; do sleep 0.1; left=$((left - 1)); done
+  if kill -9 "$asked" 2>/dev/null; then still "$1 a pipe as samples/shop.toml" "aivk check waits for it"
+  else closed "$1 a pipe as samples/shop.toml"; fi
+  wait "$asked" 2>/dev/null
+  rm -r "$work"
+}
+
 # An approval in the earlier form must be explained and must not block the review.
 earlier_form() {
   kept=$pins pins=text
@@ -476,6 +542,9 @@ case "$(sampled good.toml good.toml)" in
     refusal_withholds S12 length_text.toml ana@example.test
     silence_named
     repair_beside
+    deep_reply S14
+    script_alone S15
+    pipe_waits S16
     if "$kit" inspect --help 2>&1 | grep -q -e --samples; then
       name_refused
       listings_differ
@@ -485,7 +554,7 @@ case "$(sampled good.toml good.toml)" in
       skip "S6 S7 S10 S13" "inspect --samples"
     fi
     ;;
-  *) skip "S1 to S13" "comparison with recorded replies" ;;
+  *) skip "S1 to S16" "comparison with recorded replies" ;;
 esac
 
 gap=$(printf '%60s' '')
