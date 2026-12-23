@@ -1,5 +1,7 @@
 # Editing a nominal operation without a lesson
 
+The programs and prompts of this trial use an older syntax and left the tree. Read or replay them at the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/inputs), with the Kit of that tag.
+
 ## Protocol
 
 Six fresh GPT-5.6 Luna xhigh contexts receive the same [change request](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/inputs/task.txt) and [public records](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/inputs/domain.aivl). The supplied old equation is [explicit](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/inputs/explicit.aivl) in three sessions and [inferred](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/inputs/inferred.aivl) in three others. Only the first line differs. The compiler, [input contract](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/inputs/aiv.toml), [worker](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/inputs/worker.aivl), feedback budget and [oracle](oracle.py) are shared. [Frozen hashes](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/inputs/frozen.txt) identify the files fixed before the sessions. The requester provides the protected contract in both arms. Agents see the public declarations and the equation, without access to the manifest or any teaching material.

@@ -56,7 +56,7 @@ The dialogue query resolves the character name from the sheet, keeping a narrato
 
 ## Group list readers
 
-To try the [edition 4 role lists](access.md#group-approved-reads-by-role), replace the complete `[access]` table in a working copy of the narrative example. Keep the individual `write` settings, references and rooms fixed.
+To try the [role lists](access.md#group-approved-reads-by-role), replace the complete `[access]` table in a working copy of the narrative example. Keep the individual `write` settings, references and rooms fixed.
 
 ```toml
 [access]
@@ -77,7 +77,7 @@ write = "editor"
 refs = { flow = "flows", source = "nodes", target = "nodes" }
 ```
 
-- Select 1–16 distinct top-level fields of type `List(T)` where `T` is a public record with `id: String`. Each list requires a limit of 1–256 items. Omitting `web.collections` preserves the old service, storage identity and access policy.
+- Select 1–16 distinct top-level fields of type `List(T)` where `T` is a public record with a field `id String`. Each list requires a limit of 1–256 items. Omitting `web.collections` preserves the old service, storage identity and access policy.
 - Reference fields are `String` or `Result(String, Nil)`. Every field must be present in JSON. Only the latter accepts null. Both ends of a reference belong to the same parent. A list can reference itself. Multiple fields can point to the same list. Membership is checked on the final state, including unchanged items.
 - Use lowercase names beginning with a letter, followed by lowercase letters, digits or underscores, up to 64 characters. Reserve `changes`, `publish` and named queries for other routes. Reserve `after`, `limit` and `id` in reference field names.
 - A literal ID has 1–128 ASCII letters, digits or `._:-`, excluding the complete IDs `.` and `..`. Choose public identifiers suitable for URLs. IDs are unique within a list and may repeat in different lists or projects. In [private mode](owned.md) the host allocates the parent key. Clients still choose local IDs.

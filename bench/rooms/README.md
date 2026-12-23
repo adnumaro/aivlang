@@ -1,5 +1,7 @@
 # One local service, three unedited first drafts
 
+The programs and prompts of this trial use an older syntax and left the tree. Read or replay them at the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/rooms), with the Kit of that tag.
+
 Three separate GPT-6.3 Astra author contexts used Ultra effort and received the same [service brief](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/rooms/brief.txt). Each was asked to read only its assigned files, submit once without running the result and leave no commentary in the files. The coordinator wrote the evaluator outside the submission directories. Authors ran in a shared workspace without the parent conversation. File separation relied on instructions. There was no technical sandbox. These trials cannot establish what a model had seen during training.
 
 | Arm | Additional material | Invocation |

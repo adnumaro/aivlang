@@ -1,22 +1,24 @@
 # Six readings of one vague request
 
+The programs and prompts of this trial use an older syntax and left the tree. Read or replay them at the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/readings), with the Kit of that tag.
+
 This small trial supports [the ideas chapter](../../docs/research/ideas.md#keep-every-reading-alive). It asks whether a program can keep several AI-written versions of a rule and act only where they agree. It is a first probe. It ranks no model.
 
-On 21 December 2026 nine subagents of one Claude Code session received [one of two fixed messages](request.md). Six wrote Aiv, two each from Claude Opus, Sonnet and Haiku. Three chose from legal moves, one from each family. The session recorded no exact model versions. Their harness also loaded this repository's agent instructions. No author used a tool.
+On 21 December 2026 nine subagents of one Claude Code session received [one of two fixed messages](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/request.md). Six wrote Aiv, two each from Claude Opus, Sonnet and Haiku. Three chose from legal moves, one from each family. The session recorded no exact model versions. Their harness also loaded this repository's agent instructions. No author used a tool.
 
 | Files | Content |
 |---|---|
-| [answers](answers/) | The six replies in Aiv with their stated reasons |
-| [moves.txt](moves.txt) | The three replies made of legal moves, including both failures |
-| [grid](grid/src/probe.aivl) | 160 situations. Two people, manager or not, approved or not, 20 amounts |
-| [outcomes.txt](outcomes.txt) | One digit per situation for eight rules. `1` approves |
-| [live](live/src/live.aivl), [inverted](inverted/src/live.aivl) | The programs that hold five rules and the same five plus the wrong one |
-| [request.toml](request.toml) | The same request and types in the form that `aivk reading` accepts |
-| [rows.json](rows.json) | For each rule row, the position of the reason that its author stored. The authors gave reasons for parts of the rule and never numbered rows, so this mapping is a judgement. Made by hand on 22 December 2026 |
-| [compared.json](compared.json), [compared-inverted.json](compared-inverted.json) | The Kit's reports on the six replies and on the same six plus the wrong rule |
-| [handwritten](handwritten/inverted.json) | The inverted rule with reasons that a coordinating session wrote. A fixture. No author gave these reasons |
+| [answers](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/readings/answers) | The six replies in Aiv with their stated reasons |
+| [moves.txt](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/moves.txt) | The three replies made of legal moves, including both failures |
+| [grid](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/grid/src/probe.aivl) | 160 situations. Two people, manager or not, approved or not, 20 amounts |
+| [outcomes.txt](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/outcomes.txt) | One digit per situation for eight rules. `1` approves |
+| [live](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/live/src/live.aivl), [inverted](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/inverted/src/live.aivl) | The programs that hold five rules and the same five plus the wrong one |
+| [request.toml](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/request.toml) | The same request and types in the form that `aivk reading` accepts |
+| [rows.json](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/rows.json) | For each rule row, the position of the reason that its author stored. The authors gave reasons for parts of the rule and never numbered rows, so this mapping is a judgement. Made by hand on 22 December 2026 |
+| [compared.json](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/compared.json), [compared-inverted.json](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/compared-inverted.json) | The Kit's reports on the six replies and on the same six plus the wrong rule |
+| [handwritten](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/handwritten/inverted.json) | The inverted rule with reasons that a coordinating session wrote. A fixture. No author gave these reasons |
 
-The coordinator expanded two move replies by hand into [a sensible rule](moves-opus.aivl) and [the inverted one](inverted/src/inverted.aivl). The third left its amount blank and has no rule.
+The coordinator expanded two move replies by hand into [a sensible rule](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/moves-opus.aivl) and [the inverted one](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/inverted/src/inverted.aivl). The third left its amount blank and has no rule.
 
 ## Reproduce
 

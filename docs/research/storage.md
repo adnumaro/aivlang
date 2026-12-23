@@ -79,12 +79,12 @@ Both text tables occupied 6,029,312 heap bytes. Random inserts can change index 
 
 ## Owner-only email replies
 
-The [offline privacy example](Aiv-tour.html#tour-privacy) checks an edition 4 copy, an explicit denial and three invalid replacements.
+The [offline privacy example](Aiv-tour.html#tour-privacy) checks a copy of the rule, an explicit denial and three invalid replacements.
 
-The protected email profile has **one purpose**. An authenticated person may ask for their own stored email. The [Aiv rule](../../examples/privacy/src/main.aivl) can narrow that right by returning `privacy.deny()`. It cannot grant access to another person's value.
+The protected email profile has **one purpose**. An authenticated person may ask for their own stored email. The [Aiv rule](../../examples/privacy/src/main.aivl) can narrow that right by returning `privacy.deny`. It cannot grant access to another person's value.
 
 ```aiv
-main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)
+main viewer email = privacy.reply(viewer,email)
 ```
 
 ```diagram
@@ -97,7 +97,7 @@ Release check | Match the original recipient and address, reread the revision, r
 Private response | Return the authorized address or one uniform denial
 ```
 
-The [opaque types](../../packages/core/privacy.gleam) provide no unwrapping function. Importing `aiv/privacy` activates a [whole-project check](../../tools/cli/src/privacy.rs). The entry must have the nominal signature above. All functions must be pure, including unused helpers. Printing, tracing, writing, aborting, converting the email to JSON or returning an arbitrary string fails at compile time. This also rejects harmless logs. Ordinary strings in other programs have no confidentiality label. Inspect [negative examples](../../tools/cli/tests/privacy.rs).
+The [opaque types](../../packages/core/privacy.gleam) provide no unwrapping function. Importing `aiv/privacy` activates a [whole-project check](../../tools/cli/src/privacy.rs). The entry must have the signature `main(Principal, Email)->Reply`. All functions must be pure, including unused helpers. Printing, tracing, writing, aborting, converting the email to JSON or returning an arbitrary string fails at compile time. This also rejects harmless logs. Ordinary strings in other programs have no confidentiality label. Inspect [negative examples](../../tools/cli/tests/privacy.rs).
 
 The [reader](../../runtime/beam/privacy.erl) authenticates **every request**. It limits the voting process to one second and a maximum heap setting of 262,144 words. It verifies the bound reply against the original request, then reloads the record and credential. A change to the revision or address, revocation, timeout, malformed request or denial produces `{"error":"denied"}`. Only a successful reply contains `{"email":"a@example.invalid"}`. Timing is observable. The final checks and pipe write are separate operations. Revocation cannot retract data already delivered.
 

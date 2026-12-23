@@ -2,7 +2,7 @@
 
 **The first question Aiv should be able to answer is “What entitles me to say this operation ended this way?”** Current permissions tell us which calls may occur. They would allow a function to report success before committing. This proposal connects what is allowed, what must already have happened and what remains pending when each result is returned.
 
-This is a design hypothesis. All the code in this chapter illustrates semantics that remain to be implemented. The [lab examples](results.md) define the scope of the first tests. [Prior work](prior-art.md) establishes that typestate, effects, contracts and trace analysis are all existing ideas in their own right.
+This is a design hypothesis. All the code in this chapter illustrates semantics that remained to be implemented, in a syntax that Aiv no longer has. The [lab examples](results.md) define the scope of the first tests. [Prior work](prior-art.md) establishes that typestate, effects, contracts and trace analysis are all existing ideas in their own right.
 
 ## 1. Start with the failure and choose the smallest tool
 

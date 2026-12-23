@@ -1,6 +1,6 @@
 # Aiv for an unfamiliar model
 
-**Aiv 0.2.0-dev.12** keeps edition 3 as the default. See [selected lessons](topics.md) for executable examples and the model settings tested with each recipe. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
+**Record of Aiv 0.2.0-dev.12.** That release kept edition 3 as the default. The programs on this page use its syntax, which the Kit of today refuses. Read the [current reference](reference.md) to write Aiv. See [selected lessons](topics.md) for executable examples and the model settings tested with each recipe. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
 
 ## Inputs and implicit returns
 
@@ -46,7 +46,7 @@ render result = case result {
 }
 ```
 
-Run `AIV_TRACE=1 ./bin/aivk run examples/sigils`. The [example](../../examples/sigils/src/main.aivl) prints `rejected` and emits `{"event":"aiv_trace","site":"main.main@29","shape":"error"}` on stderr. Without the setting stderr is empty. The [policy](../../examples/sigils/aiv.toml) still needs both grants and imports.
+Run `AIV_TRACE=1 ./bin/aivk run examples/sigils`. The [example](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/examples/sigils/src/main.aivl) prints `rejected` and emits `{"event":"aiv_trace","site":"main.main@29","shape":"error"}` on stderr. Without the setting stderr is empty. The [policy](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/examples/sigils/aiv.toml) still needs both grants and imports.
 
 | Form | Result and checks |
 |---|---|

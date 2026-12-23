@@ -1,6 +1,6 @@
 # What did passing tests miss?
 
-**Review record · 22 December 2026 · Edition 4.** Five agents each built one roadmap item on its own branch. Every branch arrived with a passing suite and a confident report. Reviewers who had not written the code then found 16 defects that sent a branch back, and a seventeenth in the released Kit. All five branches merged after a third round. The [reproductions](../../bench/escapes/README.md) are kept with the commit where each one escaped. A sixth command was reviewed later the same day and is recorded under [Comparing two targets](#comparing-two-targets). The counts and scores on this page cover the first 17 only.
+**Review record · 22 December 2026 · Edition 4.** Five agents each built one roadmap item on its own branch. Every branch arrived with a passing suite and a confident report. Reviewers who had not written the code then found 16 defects that sent a branch back, and a seventeenth in the released Kit. All five branches merged after a third round. The [reproductions](../../bench/escapes/README.md) are kept with the commit where each one escaped. A sixth command was reviewed later the same day and is recorded under [Comparing two targets](#comparing-two-targets). The counts and scores on this page cover the first 17 only. Programs on this page keep the syntax of the commit that was reviewed.
 
 This page records what escaped, sorts it into five patterns and asks what Aiv could do about each. The sorting and the scores are one reviewer's judgement. No fresh author trial was run.
 
@@ -317,7 +317,7 @@ The same review read two promises that nothing kept. A container went on after t
 
 ## The Edition 5 candidate
 
-[Edition 5](reference.md#edition-5-candidate) was reviewed at `f23b6ecc`, before any release, with 4,584 passing offline tests. The reviewer had not written it and used it as an author would. The verdict was "sound with fixes".
+Edition 5, which became [the one syntax of Aiv](reference.md#functions-and-decisions), was reviewed at `f23b6ecc`, before any release, with 4,584 passing offline tests. The reviewer had not written it and used it as an author would. The verdict was "sound with fixes".
 
 | Id | What was accepted | Pattern | State |
 |---|---|---|---|
@@ -331,7 +331,7 @@ The same review read two promises that nothing kept. A container went on after t
 
 **E3 is a rule that asked one judge.** P010 compared the signatures that the compiler infers. The host reads the same annotation for another reason and was never asked. The rule now fires only if the whole project passes every rule without the annotation. A test takes every starter and example, adds, respells and removes its annotations, writes only what each refusal prints and expects the source back.
 
-Two more defects of the same review stopped a command and hid nothing. `fill` and `compose` refused a body that said less about a parameter than the old one. `check-targets` wrote its programs in Edition 4 for a project of Edition 5. One test now takes a project through every command of each Kit and compares how each one ends with its Edition 4 twin. A new command fails that test until it has a step.
+Two more defects of the same review stopped a command and hid nothing. `fill` and `compose` refused a body that said less about a parameter than the old one. `check-targets` wrote its programs in Edition 4 for a project of Edition 5. One test then took a project through every command of each Kit and compared how each one ended with its Edition 4 twin. Today the [same test](../../tools/cli/tests/every_command.rs) states how each command ends, and a new command fails it until it has a step.
 
 ## Where the defects lived
 

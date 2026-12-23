@@ -1,5 +1,7 @@
 # A frozen change to the review vote
 
+The programs and prompts of this trial use an older syntax and left the tree. Read or replay them at the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/acceptance-020), with the Kit of that tag.
+
 The author received only [this brief](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/acceptance-020/brief.txt) as task input. The [first answer](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/acceptance-020/submission.aivl) replaces `src/review.aivl` in a private copy of [review](../../examples/review). Keep the existing example unchanged. The assessment uses its edition 3 domain, manifest, two approvals, identity source, projections and SQL exposure. New projects still default to edition 4.
 
 ## Order of operations

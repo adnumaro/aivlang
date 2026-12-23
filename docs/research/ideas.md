@@ -1,6 +1,6 @@
 # What could a program leave undecided?
 
-**Ideas to explore · 22 December 2026 · Edition 4 prototype.** Nothing on this page is language syntax or a promised language feature. One idea has a [small prototype](../../bench/readings/README.md), one has a [first step in the Kit](#read-a-request-before-implementing-it) and one failed its first attempt. The rest are proposals.
+**Ideas to explore · 22 December 2026.** Nothing on this page is language syntax or a promised language feature. One idea has a [small prototype](../../bench/readings/README.md), one has a [first step in the Kit](#read-a-request-before-implementing-it) and one failed its first attempt. The rest are proposals.
 
 Objects model things. Functions model transformations. These ideas start from something an AI author changes. Writing six versions of a rule costs a person six times the work. For an AI it is cheap. So a program could hold **decisions**, including the ones that nobody has made yet.
 
@@ -33,7 +33,7 @@ The request had three sentences. The team should approve expenses without the st
 
 Six authors from three model families received the request and a few lines of Aiv. They used no manual and no tool. All six rules passed the check on the first attempt. They agree in 153 of 160 situations. The other seven come from three open points: amounts from 501 to 999, exactly 1,000, and zero or less.
 
-The [live program](../../bench/readings/live/src/live.aivl) keeps the five different rules and runs on the current Kit.
+The [live program](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/live/src/live.aivl) keeps the five different rules and runs on the current Kit.
 
 | Who approves an expense written by Ana | Answer |
 |---|---|
@@ -44,7 +44,7 @@ The [live program](../../bench/readings/live/src/live.aivl) keeps the five diffe
 | Ana, 20 | Refuse |
 | Luis, −5 | Hold and record the doubt |
 
-**A wrong reading was contained.** Another author, working with [legal moves](#a-language-without-text), returned the rule upside down. Anyone except a manager could approve a big expense. The Kit accepted it, because its types are correct. With that reading [inside the group](../../bench/readings/inverted/src/live.aivl), the 5,000 expense is held. On its own it would have been approved.
+**A wrong reading was contained.** Another author, working with [legal moves](#a-language-without-text), returned the rule upside down. Anyone except a manager could approve a big expense. The Kit accepted it, because its types are correct. With that reading [inside the group](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/inverted/src/live.aivl), the 5,000 expense is held. On its own it would have been approved.
 
 ### What it does not show
 
@@ -66,7 +66,7 @@ The report to the operator then needs no invention. It lists the assumptions tha
 
 ### Read a request before implementing it
 
-`aivk reading` joins this idea with the previous one, before any code enters a project. It is a tool of the Kit. Edition 4 has no new syntax and open choices exist only in the reports. No step calls a model.
+`aivk reading` joins this idea with the previous one, before any code enters a project. It is a tool of the Kit. It adds no syntax to Aiv, and open choices exist only in the reports. No step calls a model.
 
 | Step | What it does |
 |---|---|
@@ -85,7 +85,7 @@ On the [stored answers](../../bench/readings/README.md#read-a-request-with-the-k
 Six complete rules repeat almost everything. The difference is one number. The [reading step](#read-a-request-before-implementing-it) lists such choices in a report. The program itself still cannot hold one. Give the open choice a name, keep its candidates and let it flow through the program.
 
 ```text
-Sketch only. Edition 4 rejects this.
+Sketch only. The Kit refuses this.
 
 large = ? 500 | 1000
 

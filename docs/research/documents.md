@@ -12,7 +12,7 @@ Under `[web]` list the collections whose items own a revision.
 documents = ["flows", "scenes", "sheets", "notes"]
 ```
 
-The compiler places each remaining list using its declared references. A node has a required `flow: String` and an optional `speaker: Result(String, Nil)`. Only the flow can own every node. The same rule assigns connections to flows and layers to scenes. A pin has three required links to roots. Name its owner once.
+The compiler places each remaining list using its declared references. A node has a required `flow String` and an optional `speaker Result(String, Nil)`. Only the flow can own every node. The same rule assigns connections to flows and layers to scenes. A pin has three required links to roots. Name its owner once.
 
 ```toml
 [web.collections.pins]

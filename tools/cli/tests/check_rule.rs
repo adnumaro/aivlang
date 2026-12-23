@@ -5,26 +5,9 @@ use std::{fs, path::Path, process::Command};
 use tempfile::TempDir;
 
 const EXPENSES: &str = include_str!("fixtures/rule_expenses.json");
-// The readings `inverted/src/inverted.aivl` and `moves-opus.aivl` of
-// bench/readings, with their header in the one syntax. The records keep theirs.
-const INVERTED: &str = "main who Person expense Expense =
-  who.name == expense.author -> False
-  expense.approved -> False
-  expense.amount >= 1000 && who.manager -> False
-  expense.amount >= 1000 -> True
-  who.name != expense.author && !expense.approved -> True
-  _ -> False
-";
-const SENSIBLE: &str = "main who Person expense Expense =
-  who.name == expense.author -> False
-  expense.approved -> False
-  who.manager -> True
-  expense.amount < 1000 -> True
-  _ -> False
-";
-const PEOPLE: &str = "Person(name String, manager Bool)
-Expense(author String, amount Int, approved Bool)
-";
+const INVERTED: &str = include_str!("fixtures/expenses/inverted.aivl");
+const SENSIBLE: &str = include_str!("fixtures/expenses/sensible.aivl");
+const PEOPLE: &str = include_str!("fixtures/expenses/people.aivl");
 const RULE: &str = "entry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['main']\nimports = ['domain']\n[modules.domain]\nexports = []\n";
 
 fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {

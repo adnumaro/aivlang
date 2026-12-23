@@ -92,7 +92,7 @@ The [dev.24 starter](starter.md) runs outside the Kit checkout. Aiv handles the 
 
 The [dev.23 compiler](../../tools/cli/src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. A project can keep its earlier edition. [Tests](../../tools/cli/tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. P007 reports conflicting forms at source coordinates.
 
-The [dev.22 service form](web.md#start-with-two-modules) fixes the domain module and derives the service entry, imports, exports and POST bindings. It has no effect grants or implicit queries. Use explicit modules for a different architecture. In the [inventory exercise](../../bench/web/stock.md) one unedited project passed 23 HTTP probes. Four others failed to compile.
+The [dev.22 service form](web.md#start-with-two-modules) fixes the domain module and derives the service entry, imports, exports and POST bindings. It has no effect grants or implicit queries. Use explicit modules for a different architecture. In the [inventory exercise](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) one unedited project passed 23 HTTP probes. Four others failed to compile.
 
 The [dev.21 web service](web.md) binds one resource to a protected PostgreSQL history. Aiv defines the vote and each typed read-only calculation. The host generates HTTP dispatch, filters fields, distinguishes typed rejections and bounds each calculation. The service listens only on loopback.
 

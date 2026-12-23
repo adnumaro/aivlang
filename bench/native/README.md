@@ -1,8 +1,8 @@
 # Extended ledger on BEAM and native C++
 
 The question is how much execution and build time changes when the same
-[edition 2 rules](../transfers/rules/1/changed.aivl) and
-[schema](../transfers/contract.toml) target a checked signed 64-bit C++
+[edition 2 rules](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/transfers/rules/1/changed.aivl) and
+[schema](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/transfers/contract.toml) target a checked signed 64-bit C++
 function. The six [original submissions](../submissions/) implement the same
 [ledger](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/prompts/base.md) after the [requirement change](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/prompts/change.md).
 Ordinary Aiv, rules on BEAM and the two checked native code generation strategies have separate entries.

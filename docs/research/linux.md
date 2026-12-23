@@ -49,7 +49,7 @@ docker run --rm --network none --entrypoint sh "$image" -ec '
 '
 ```
 
-Expect `6 4 0 10 9 0`. The console project uses edition 4. The transfer project retains its own manifest edition. Each container runs as UID and GID 10001 in a writable `/work`. Copy bundled projects there before running commands that write a project build directory. Mount only the intended project when working with local files.
+Expect `6 4 0 10 9 0`. Each container runs as UID and GID 10001 in a writable `/work`. Copy bundled projects there before running commands that write a project build directory. Mount only the intended project when working with local files.
 
 ## Check a real service
 

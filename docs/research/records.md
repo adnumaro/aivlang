@@ -35,7 +35,7 @@ Expect a denial, a version 3 receipt and the original version 1 receipt. Treat t
 
 ## Declare record operations
 
-Use `aivk inspect app --web` for the generated HTTP contract and `aivk teach --records=types,context` for handler signatures. Use edition 4, explicit modules, a fresh guarded namespace and one PostgreSQL primary. Keep `main` for the parent. Export pure handlers and name them in the [manifest](../../examples/records/aiv.toml).
+Use `aivk inspect app --web` for the generated HTTP contract and `aivk teach --records=types,context` for handler signatures. Use explicit modules, a fresh guarded namespace and one PostgreSQL primary. Keep `main` for the parent. Export pure handlers and name them in the [manifest](../../examples/records/aiv.toml).
 
 ```toml
 [web]
@@ -51,7 +51,7 @@ edit = "project.edit"
 approve = "project.approve"
 ```
 
-- Creation receives context, parent and input. Each update adds the old task before input. Both return `Result(Task, Nil)`. Use `Ok(task)` to commit and `~e(Nil)` to refuse. All handlers share the exact nominal parent and task types. See the [types](../../examples/records/src/domain.aivl) and [rules](../../examples/records/src/project.aivl).
+- Creation receives context, parent and input. Each update adds the old task before input. Both return `Result(Task, Nil)`. Use `Ok(task)` to commit and `Error(Nil)` to refuse. All handlers share the exact nominal parent and task types. See the [types](../../examples/records/src/domain.aivl) and [rules](../../examples/records/src/project.aivl).
 - The owner writes the parent. The family has one read and write threshold, owner by default or editor as above. Every writer must be able to read all parent fields. All task fields are readable at that threshold. Use a project grant per parent. The `r:` prefix is reserved.
 - Optional `capacity` names a parent Int. Creation reserves consecutive positions starting at 1. A parent update cannot reduce capacity below the existing count.
 - This profile has one family, one create handler and up to 32 updates. It excludes listing, named queries, private allocation, publication, plaintext SQL fields, related lists, documents, rooms and shards. There is no child deletion route.
@@ -250,10 +250,10 @@ defaults = { priority = 3 }
 Add both fields to the task type and supply both values in new constructors.
 
 ```aiv
-pub type Task { Task(title: String, approved: Bool, note: Result(String, Nil), priority: Int) }
+Task(title String, approved Bool, note Result(String, Nil), priority Int)
 ```
 
-In `create`, use `domain.Task(input.title, False, ~e(Nil), 3)`. The existing updates copy unchanged fields from the old value. Check that `.transaction.namespace_shape` matches the previous deployment. Follow the [rule activation procedure](#activate-a-new-rule). This change needs no application SQL or history rewrite.
+In `create`, use `Task(title: input.title, approved: False, note: Error(Nil), priority: 3)`. The existing updates copy unchanged fields from the old value. Check that `.transaction.namespace_shape` matches the previous deployment. Follow the [rule activation procedure](#activate-a-new-rule). This change needs no application SQL or history rewrite.
 
 Older tasks read with `note` set to JSON null and `priority` to 3. Stored values win over defaults. New requests still require their exact input shape. The first subsequent edit persists the extended value. Old receipts keep their original result.
 

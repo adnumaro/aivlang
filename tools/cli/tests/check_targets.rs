@@ -190,13 +190,12 @@ mod native {
         assert_eq!(error["code"], "N007", "{error}");
     }
 
-    /// What the check writes follows the edition of the project. These shapes need every
-    /// form that it can write.
+    /// These shapes need every form that the check can write.
     #[cfg(all(unix, not(all(target_os = "linux", target_arch = "aarch64"))))]
     #[test]
-    fn an_edition_5_project_gets_edition_5_modules() {
+    fn every_shape_gets_modules_that_check() {
         let root = Path::new("../../bench/arm64/targets");
-        let error = without_a_runner(&root.join("shapes5"), &root.join("shapes.json"));
+        let error = without_a_runner(&root.join("shapes"), &root.join("shapes.json"));
         assert_eq!(error["code"], "N007", "{error}");
 
         let project = tempfile::tempdir().unwrap();

@@ -44,7 +44,7 @@ The [development controller](../../tools/cli/src/dev.rs) binds a single key name
 
 The owner can create an open task and mark it done. Members can see its title, status and effort. The estimate query gets only status and effort, even when called by the owner. Notes stay private to the owner. [Try the routes](web.md#run-the-task-tracker) and check the response to an invalid estimate.
 
-The [two-module form](web.md#start-with-two-modules) derives imports, exports and the entry point. The starter writes regular edition 4 sources. There is no application server script to maintain and no ongoing link to the template. The Kit checks the project before reporting success. It refuses to overwrite an existing destination, including an empty directory or symbolic link.
+The [two-module form](web.md#start-with-two-modules) derives imports, exports and the entry point. The starter writes regular Aiv sources. There is no application server script to maintain and no ongoing link to the template. The Kit checks the project before reporting success. It refuses to overwrite an existing destination, including an empty directory or symbolic link.
 
 ## Verify offline
 

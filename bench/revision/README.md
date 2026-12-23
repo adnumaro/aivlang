@@ -1,5 +1,7 @@
 # A publication decision and a reopened view
 
+The programs and prompts of this trial use an older syntax and left the tree. Read or replay them at the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/revision), with the Kit of that tag.
+
 An author received the [initial assignment](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/revision/base.txt) to decide publication attempts and view replies from trusted, well-typed facts. After saving the [entire first answer](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/revision/initial.json), the operator checked it and ran the twelve proposed examples. Only then did a fresh author context receive that assignment, the verbatim first submission, its passing check result and the [unannounced revision](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/revision/change.txt). The second [complete answer](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/revision/revised.json) includes a revised plan, source, fourteen examples and a prediction. No manual source edits, tools or diagnostic repairs were used by the author. The operator ran the checks.
 
 ## Scope

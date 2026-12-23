@@ -1,4 +1,4 @@
-main who:domain.Person expense:domain.Expense =
+main who Person expense Expense =
   who.name == expense.author -> False
   expense.approved -> False
   who.manager -> True

@@ -1,6 +1,6 @@
 # Design a shared interface with Aiv UI
 
-Aiv UI 0.1.0 is a source library for Edition 4. A product supplies ordinary functions that return a tree of controls and a list of style rules. The same Aiv code can then place controls, draw a picture and decide what a press means on a web page or a Linux ARM64 display. A host that already owns its layout can consume the tree alone.
+Aiv UI 0.1.0 is a source library for Aiv. A product supplies ordinary functions that return a tree of controls and a list of style rules. The same Aiv code can then place controls, draw a picture and decide what a press means on a web page or a Linux ARM64 display. A host that already owns its layout can consume the tree alone.
 
 ## Try Prisma
 
@@ -49,7 +49,7 @@ A detached Prisma installation passed the default Kit's checks for nine modules 
 
 ## Start with a component
 
-[Install the sources](../../packages/ui/INSTALL.md) into a copy of an Edition 4 project. The installer copies only declared modules, leaves existing grants alone and rejects conflicting files. Both example directories are templates. The checks stage them in temporary directories. The library version is independent of the Kit version.
+[Install the sources](../../packages/ui/INSTALL.md) into a copy of a project. The installer copies only declared modules, leaves existing grants alone and rejects conflicting files. Both example directories are templates. The checks stage them in temporary directories. The library version is independent of the Kit version.
 
 ```sh
 mkdir -p target/ui
@@ -63,7 +63,7 @@ bin/aivk check "$project"
 The [selector](../../examples/selector/src/selector.aivl) builds four choices and a conditional detail group. A component can be as small as this function in a module importing `ui` and `compose`.
 
 ```aiv
-period selected:Int =
+period selected =
   let day = compose.segment("Day","mode",10,"day",selected == 10)
   let week = compose.segment("Week","mode",20,"week",selected == 20)
   compose.group("period",[day,week])
@@ -82,7 +82,7 @@ A rule binds a token to values. Use `compose.rule` for defaults and update only 
 ```aiv
 period_rule =
   let base = compose.rule("period")
-  design.Rule(..base,axis: design.Across,height: 48,gap: 4,pad: 4,radius: 12,fill: compose.rgb(237,235,229))
+  Rule(..base,axis: Across,height: 48,gap: 4,pad: 4,radius: 12,fill: compose.rgb(237,235,229))
 ```
 
 Supply one rule per token used by the tree, including the four segment and caption tokens in the example. For a full working sheet see [Prisma's style functions](../../examples/prisma/src/theme.aivl).
@@ -224,7 +224,7 @@ Not built. The owner decides after the review of this rule. A modal layer would 
 
 ## Replay a moving control
 
-With an existing Edition 4 Kit and OTP, run `just ui-equivalence`. Set `AIVK` to an absolute binary path to use a service-only Kit. This command runs offline without Node, a browser or a Docker socket. The same check passed with the service Kits dev.30 and dev.31. It succeeds only when the original passes and each [temporary mutation](../../bench/ui/equivalence/check.sh) fails with the expected diagnostic.
+With an existing Kit and OTP, run `just ui-equivalence`. Set `AIVK` to an absolute binary path to use a service-only Kit. This command runs offline without Node, a browser or a Docker socket. The same check passed with the service Kits dev.30 and dev.31. It succeeds only when the original passes and each [temporary mutation](../../bench/ui/equivalence/check.sh) fails with the expected diagnostic.
 
 The [trace](../../bench/ui/equivalence/journey.aivl) drives the production selector. The Month action and the row's order action both have key 30. The action name distinguishes them. Year, key 40, is the focus target.
 

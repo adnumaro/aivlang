@@ -1,5 +1,7 @@
 # Selecting a lesson and measuring delivery
 
+The programs and prompts of this trial use an older syntax and left the tree. Read or replay them at the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/topics), with the Kit of that tag.
+
 Run `uv run bench/topics/replay.py --check` from the repository root after `just build`. This executes the saved source. It never invokes a model. Review source before running external submissions. A disposable directory provides no OS sandbox. See [findings and limits](../../docs/research/topics.md).
 
 ## Small request

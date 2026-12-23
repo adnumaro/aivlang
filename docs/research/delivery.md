@@ -88,4 +88,4 @@ Use the same scoped editor, host, libraries, permissions, model configuration an
 
 Until that comparison shows a meaningful advantage for separate syntax or a necessary guarantee unavailable to checked Gleam, prioritize the shared verifier. A result favoring Gleam is a useful outcome of this work.
 
-Reproduce with `just bench-check` after installing the [required toolchains](../../bench/README.md). Code and cases are public regression evidence now. The authors worked under separate instructions in a common environment. Passing checks establish local reproducibility. Independent audit and generalization remain open.
+Reproduce with `just bench-check` at the [tag of dev.11](../../bench/README.md#replay-an-old-trial) after installing its toolchains. Code and cases are public regression evidence now. The authors worked under separate instructions in a common environment. Passing checks establish local reproducibility. Independent audit and generalization remain open.

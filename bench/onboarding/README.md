@@ -1,5 +1,7 @@
 # Can the compiler teach one operation?
 
+The programs and prompts of this trial use an older syntax and left the tree. Read or replay them at the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/onboarding), with the Kit of that tag.
+
 With the full `aivk teach` card, all eight first submissions passed. Guided
 Gleam matched guided Aiv on correctness. The clearest saving came from the
 two tasks that fit Aiv's single-transfer grammar.

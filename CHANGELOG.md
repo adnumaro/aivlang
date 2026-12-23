@@ -207,7 +207,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - [Describe a two-module service](docs/research/web.md#start-with-two-modules) with its module name, resource path and authorized queries. The compiler derives the entry, imports, exports and handler names. Access, encryption and the service login stay explicit.
 - Combine `aivk teach --service --encryption` for a [checked example](tools/cli/tests/teaching.rs). H003 rejects conflicting declarations. Existing explicit services keep their module contracts.
-- [Replay inventory](bench/web/stock.md) with `just stock-check`. One of five initial submissions compiled and passed all 23 HTTP probes. The command also checks the controller's repair of the first attempt. H004 diagnoses an unsupported write policy without showing supplied values. A query process now receives only the fields in the approved view, even on an owner request.
+- [Replay inventory](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) with `just stock-check`. One of five initial submissions compiled and passed all 23 HTTP probes. The command also checks the controller's repair of the first attempt. H004 diagnoses an unsupported write policy without showing supplied values. A query process now receives only the fields in the approved view, even on an owner request.
 
 ## 0.2.0-dev.21
 

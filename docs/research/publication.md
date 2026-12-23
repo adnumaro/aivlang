@@ -29,7 +29,7 @@ The owner saves seven drafts. Ana and Luis approve revision 7. Eva and Sol
 are eligible editors with separate tokens. Both submit chapter `42`, version
 `7` and `publish=true`. Eva uses `r17`, Sol uses `r18`. The app and its access
 policy come from the verified review generator. Only status is projected to
-SQL. An [Edition 4 Aiv oracle](../../tools/cli/tests/access_postgres/publication/oracle/src/main.aivl)
+SQL. An [Aiv oracle](../../tools/cli/tests/access_postgres/publication/oracle/src/main.aivl)
 specifies the expected receipt, refusals, read views and history. It receives
 the scheduled first ID and synthetic draft fields before the requests run.
 
@@ -95,7 +95,7 @@ release acceptance cases.
 
 The [round trip](../../tools/cli/tests/access_postgres/publication/revision.rs)
 keeps two HTTP processes running on one disposable primary. They use distinct
-local directories and the same history format. The [Edition 4 oracle](../../tools/cli/tests/access_postgres/publication/revision/src/main.aivl)
+local directories and the same history format. The [Aiv oracle](../../tools/cli/tests/access_postgres/publication/revision/src/main.aivl)
 specifies the grants, requests, responses, private outcomes and expected
 ledger changes before either host starts. Rust supplies ephemeral credentials,
 switches the active directory, cuts one reply and compares the observations.

@@ -218,12 +218,12 @@ impl Schema {
 mod tests {
     use super::*;
 
-    const BASE: &str = include_str!("../../../bench/transfers/rules/1/base.aivl");
-    const CHANGED: &str = include_str!("../../../bench/transfers/rules/1/changed.aivl");
+    const BASE: &str = include_str!("../tests/fixtures/ledger/base.aivl");
+    const CHANGED: &str = include_str!("../tests/fixtures/ledger/changed.aivl");
 
     fn ledger() -> Schema {
         let contract: BTreeMap<String, BTreeMap<String, Schema>> =
-            toml::from_str(include_str!("../../../bench/transfers/contract.toml")).unwrap();
+            toml::from_str(include_str!("../tests/fixtures/ledger/contract.toml")).unwrap();
         contract["transitions"]["ledger.step"].clone()
     }
 

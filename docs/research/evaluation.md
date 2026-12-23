@@ -22,7 +22,7 @@ Six fresh agents each received one brief, without conversation history, tools or
 
 **Coverage cost.** A valid sensor implementation using a local closure passed all 16 calls in native Gleam. Both Aiv and Gleam under the shared checker rejected it with `E203`. This isolates a cost of the analysis shared by both checked conditions.
 
-**Replay.** From the project root run `just pilot` with the [build prerequisites](../../README.md), Gleam 1.19.2 and Erlang/OTP 29. This checks the current compiler version against Cargo.toml, then compares every outcome and count against the [0.1.0 record](lab/pilot/results.json) with Gleam held at 1.19.2. Compatibility replays with 0.2.0-dev.1 and 0.2.0-dev.2 matched. It used the original unscoped API. It does not call an AI model. The six [briefs](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/docs/research/lab/pilot/briefs) and source responses are available in the archive. Run only reviewed submissions on a trusted host.
+**Replay.** At the [tag of dev.11](../../bench/README.md#replay-an-old-trial) run `just pilot` with the [build prerequisites](../../README.md), Gleam 1.19.2 and Erlang/OTP 29. This checks the current compiler version against Cargo.toml, then compares every outcome and count against the [0.1.0 record](lab/pilot/results.json) with Gleam held at 1.19.2. Compatibility replays with 0.2.0-dev.1 and 0.2.0-dev.2 matched. It used the original unscoped API. It does not call an AI model. The six [briefs](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/docs/research/lab/pilot/briefs) and source responses are available in the archive. Run only reviewed submissions on a trusted host.
 
 ### Can a patch grant itself more authority?
 
@@ -60,7 +60,7 @@ By extending the HumanEval tests, [EvalPlus](https://proceedings.neurips.cc/pape
 
 ## Does binding the target require more tokens?
 
-**Observed in two examples.** Run `just intent-cost` to check the [saved counts](lab/intent_cost.json) with the [measurement script](lab/intent_cost.py). Both examples use Aiv 0.2.0-dev.2. The tokenizer is `o200k_base` from tiktoken 0.14.0. Each source file, manifest and complete `context --json` response is counted separately, including its final newline.
+**Observed in two examples.** At the same tag run `just intent-cost` to check the [saved counts](lab/intent_cost.json) with the [measurement script](lab/intent_cost.py). Both examples use Aiv 0.2.0-dev.2. The tokenizer is `o200k_base` from tiktoken 0.14.0. Each source file, manifest and complete `context --json` response is counted separately, including its final newline.
 
 | Input | [Raw store](../../examples/publishing/) | [Request library](../../examples/intent/) | Change |
 |---|---:|---:|---:|

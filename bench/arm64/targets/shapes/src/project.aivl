@@ -1,7 +1,8 @@
 main project Project = project.quota >= 0 && project.closes_at > 0
 
 create ctx Time project Project input Title =
-  ctx.now < project.closes_at && input.title != "" -> Ok(Task(title: input.title, approved: False, effort: 0 - input.effort, tags: input.tags, sizes: [input.effort, project.quota], status: input.status, label: Label(text: mark(1), weight: ctx.now)))
+  let label = Label(text: mark(1), weight: ctx.now)
+  ctx.now < project.closes_at && input.title != "" -> Ok(Task(title: input.title, approved: False, effort: 0 - input.effort, tags: input.tags, sizes: [input.effort, project.quota], status: input.status, label))
   _ -> Error(Nil)
 
 edit ctx Review project Project old input Title =

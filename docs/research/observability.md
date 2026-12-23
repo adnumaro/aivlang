@@ -1,6 +1,6 @@
 # Observability in Aiv
 
-**Edition 4 · 0.2.0-dev.24.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
+**0.2.0-dev.24.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
 
 ## What each signal establishes
 
@@ -29,32 +29,47 @@ For a decision change, [pin a separate expectation](reference.md#authorize-one-e
 
 ## Trace one expression
 
-Run these examples from the repository root after `just build`. They need no database.
+Create a console project with `bin/aivk new traced`. In `traced/aiv.toml`, approve both imports and both effects.
 
-```sh
-bin/aivk inspect examples/sigils --json
-bin/aivk describe main.main examples/sigils --json
-bin/aivk run examples/sigils
-AIV_TRACE=1 bin/aivk run examples/sigils
+```toml
+imports = ["aiv/console", "aiv/observe"]
+grants = ["Print", "Trace"]
 ```
 
-The [checked entry](../../examples/sigils/src/main.aivl) calls a pure validator, observes its result, translates that result into a message and prints it.
+Write this in `traced/src/main.aivl`. The entry calls a pure validator, observes its result, translates that result into a message and prints it.
 
 ```aiv
-main!Print,Trace = ~p(render(~t(validate(0))))
+main!Print,Trace = 0 |> validate trace render print
+
+validate count =
+  count < 1 -> Error("empty")
+  _ -> Ok(count)
+
+render result = case result
+  Ok(_) -> "accepted"
+  Error(_) -> "rejected"
+```
+
+These commands need no database.
+
+```sh
+bin/aivk inspect traced --json
+bin/aivk describe main.main traced --json
+bin/aivk run traced
+AIV_TRACE=1 bin/aivk run traced
 ```
 
 Both runs print `rejected` on standard output. With tracing enabled, standard error also receives one JSON line.
 
 ```json
-{"event":"aiv_trace","site":"main.main@29","shape":"error"}
+{"event":"aiv_trace","site":"main.main@33","shape":"error"}
 ```
 
-- `~t(expr)` evaluates its argument once and returns the same typed value. The [runtime](../../runtime/beam/aiv_rt.erl) reports `ok`, `error` or `value`. Neither the payload nor an error message appears in this event.
-- `~e"empty"` constructs an error value. It emits no event by itself. `~p(s)` prints the supplied string verbatim and returns `Nil`. Never use printing to inspect a protected field.
-- The [manifest](../../examples/sigils/aiv.toml) grants `Trace` and `Print` and approves their imports. Turning tracing off leaves the compiler's effect checks in force. [Tests](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/sigils.rs) check evaluation count, unexecuted branches and rejected attempts to choose a site.
+- `trace(value)` evaluates its argument once and returns the same typed value. The [runtime](../../runtime/beam/aiv_rt.erl) reports `ok`, `error` or `value`. Neither the payload nor an error message appears in this event.
+- `Error("empty")` constructs an error value. It emits no event by itself. `print(s)` prints the supplied String verbatim and returns it. Never use printing to inspect a protected field.
+- The manifest grants `Trace` and `Print` and approves their imports. Turning tracing off leaves the compiler's effect checks in force. [Tests](../../tools/cli/tests/rules.rs) check that a trace evaluates once and shows only the place and the shape.
 
-The [compiler](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/compiler/frontend/src/sigils.rs) assigns `module.function@byte_offset` at the sigil. Keep the matching source revision with a capture. Moving earlier code can change that offset. Each execution of the same expression shares the site.
+The compiler assigns `module.function@byte_offset` at the word `trace`. Keep the matching source revision with a capture. Moving earlier code can change that offset. Each execution of the same expression shares the site.
 
 ## Distinguish a write from a retry
 
@@ -74,7 +89,7 @@ The first command produces four `aiv_once` records for `chapters`. The [local ob
 
 Only one commit wrote a publication. The other write staged the draft. The second command lists both commit and cancellation sites in a [different checked operation](protocol.md). It executes neither branch.
 
-For these two traced examples, the sigil emitted 60 bytes and the local store emitted 393 bytes on standard error including line endings. With `AIV_TRACE` unset both emitted zero diagnostic bytes. Their ordinary output was unchanged. These observations measure output volume only.
+For these two traced examples, the trace of one expression emitted 60 bytes and the local store emitted 393 bytes on standard error including line endings. With `AIV_TRACE` unset both emitted zero diagnostic bytes. Their ordinary output was unchanged. These observations measure output volume only.
 
 ## Observe a hosted transaction
 

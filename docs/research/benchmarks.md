@@ -102,7 +102,7 @@ Two additional local application trials used private reference code and syntheti
 
 ## How to reproduce and what to decide next
 
-See [tool versions and replay commands](../../bench/README.md). Run `just bench-check` for correctness and `just bench-run /tmp/aiv-fresh-run` for fresh timings. The public submissions, prompts, reference programs and timing series are embedded in this guide.
+See [tool versions and replay commands](../../bench/README.md). At the tag of dev.11, run `just bench-check` for correctness and `just bench-run /tmp/aiv-fresh-run` for fresh timings. The public submissions, prompts, reference programs and timing series are embedded in this guide.
 
 The design follows [Anthropic's distinction between transcripts and outcomes](https://www.anthropic.com/research/demystifying-evals-for-ai-agents), [OpenAI's use of shared outcome checks across languages](https://openai.com/index/low-resource-programming-languages/) and [DeepMind's evaluation of generated programs on tests](https://deepmind.google/blog/competitive-programming-with-alphacode/). [OpenAI's review of public benchmarks](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/) motivates checking ambiguous cases and avoiding reuse of exposed tasks as hidden evaluation. No provider scores were imported. No cross-provider model comparison was performed.
 

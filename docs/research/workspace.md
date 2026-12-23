@@ -26,7 +26,7 @@ just kit-for examples/tasks /tmp/aiv-tasks-kit
 | [Infrastructure](../../examples/entities/aiv.toml) using the Rust database client | Server | None |
 | [Server-rendered UI](ssr.md) with an embedded PostgreSQL client | Server | None |
 | [Transaction service](../../examples/tasks/aiv.toml), [protected email](../../examples/privacy/aiv.toml) or [documents](documents.md) | Server | None |
-| Pure Edition 4 client with an explicit `javascript` target | JavaScript | None |
+| Pure client with an explicit `javascript` target | JavaScript | None |
 | Typed references to external functions | As above | Only the referenced adapters, including references in helper bodies |
 
 `aivk prepare PROJECT --plan` reports `kit` and `required`. A console Kit can plan a service. Preparing it requires a server Kit and otherwise stops with X107 before installing anything. Strict advisory policy can still request Hex metadata during checking. Only explicit console adapter imports need extra [build tools](external.md#prepare-a-project) for a cold installation. Application code supplies no download URL or installer.
@@ -38,7 +38,7 @@ For the [freestanding ARM64 experiment](arm64.md), the console Kit reports `N001
 
 ## Build a browser client
 
-The same pure program can run on OTP or become a browser client. Choose JavaScript explicitly. Preparing a client checks its Edition 4 manifest, imports, types and effects. Services, infrastructure plans, external adapters and grants are rejected before installation. Emission checks JavaScript integer precision when you build.
+The same pure program can run on OTP or become a browser client. Choose JavaScript explicitly. Preparing a client checks its manifest, imports, types and effects. Services, infrastructure plans, external adapters and grants are rejected before installation. Emission checks JavaScript integer precision when you build.
 
 ```sh
 just console-kit
@@ -78,7 +78,7 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 | [packages/http](../../packages/http/Cargo.toml) and [server](../../packages/server/Cargo.toml) | Optional listener, request, transaction and maintenance templates |
 | [packages/outbound](../../packages/outbound/Cargo.toml) | [Restricted HTTPS client](outbound.md) template |
 | [packages/postgres](../../packages/postgres/Cargo.toml) | Rust client, catalog checks, embedded OTP client and database exercises |
-| [packages/ui](../../packages/ui/INSTALL.md) | Standalone Edition 4 source library with optional browser and native adapters |
+| [packages/ui](../../packages/ui/INSTALL.md) | Standalone source library with optional browser and native adapters |
 | [tools/cli](../../tools/cli/Cargo.toml) | Project checks, effect analysis, planning, generation, commands and integration tests |
 
 The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected `server`, `native` and `javascript` features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server, native and JavaScript sources independently across eight feature combinations. Each change affects only Kits that enable the corresponding feature. The UI library and browser packers stay outside the compiler fingerprint. Refresh scoped approvals when changing profiles. The independent native target and browser experiments remain outside this release.

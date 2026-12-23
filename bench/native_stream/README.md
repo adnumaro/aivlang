@@ -2,7 +2,7 @@
 
 The [throughput benchmark](../native/README.md) runs independent invocations.
 This correctness check feeds each result back into the next request for the
-same account. It checks the generated [transfer rules](../transfers/rules/1/changed.aivl)
+same account. It checks the generated [transfer rules](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/transfers/rules/1/changed.aivl)
 and the [handwritten C++ ledger](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/submissions/cpp/change/ledger.cpp)
 against a serial [Python reference](../oracle.py).
 
@@ -17,7 +17,7 @@ python3 -B bench/native_stream/check.py
 ```
 
 The script generates a header with `bin/aivc cpp ledger.step <root>` using
-the [transfer contract](../transfers/contract.toml). It links the [same test
+the [transfer contract](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/transfers/contract.toml). It links the [same test
 scheduler](stream.cpp) separately with the [native adapter](../native/adapter.cpp)
 and the handwritten submission. The inputs and stream lengths bound the
 unchecked reference arithmetic well within the signed 64-bit range.

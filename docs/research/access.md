@@ -30,15 +30,15 @@ read = { status = "member Exp", title = "member", content = "editor" }
 
 These read rules apply to drafts and publications alike. A grant covers the whole top-level field, including any nested values. Avoid placing private data inside a member-readable object.
 
-An edition 4 service can further restrict each query to an [explicit field selection](web.md#generate-the-query-record). A grant to read a field does not add it to a query. Check both `access.policy` and `web.queries` before activation. A changed nominal type or selection can invalidate the directory even if the request and response still look the same.
+A service can further restrict each query to an [explicit field selection](web.md#generate-the-query-record). A grant to read a field does not add it to a query. Check both `access.policy` and `web.queries` before activation. A changed nominal type or selection can invalidate the directory even if the request and response still look the same.
 
 The [access checker](../../tools/cli/src/access.rs) requires a [typed transaction](../../tools/cli/src/typed_vote.rs) and pure application modules. It checks field names, role labels and the exact two tags `Draft` and `Published` for the publication field. Pair `publish` with a `minimum` from 1 to 64. Omit both to allow owner writes without a publication transition. Invalid access contracts produce `P420`. Type or effect checks can fail earlier.
 
-A guarded entry can use a Boolean predicate such as `main next:domain.Document = next.title != "" && next.content != ""`. The review example uses the three-argument vote and [single-use transaction handle](protocol.md) so the rule can also inspect the key and previous value. The host supplies the complete typed record to the rule. It keeps credentials and grants out of the rule and filters read replies itself. This limits direct outputs. An observable vote or its timing can still reveal information.
+A guarded entry can use a Boolean predicate such as `main next Document = next.title != "" && next.content != ""`. The review example uses the three-argument vote and [single-use transaction handle](protocol.md) so the rule can also inspect the key and previous value. The host supplies the complete typed record to the rule. It keeps credentials and grants out of the rule and filters read replies itself. This limits direct outputs. An observable vote or its timing can still reveal information.
 
 ## Group approved reads by role
 
-For a new edition 4 project, put each approved top-level field under its least privileged reader. The [web starter](starter.md) uses this contract.
+Put each approved top-level field under its least privileged reader. The [web starter](starter.md) uses this contract.
 
 ```toml
 [access]
@@ -48,7 +48,7 @@ owner = ["notes"]
 
 An editor can also read member fields. An owner can read all fields. Omit unused lists. Unlisted fields stay owner-only. Keep an explicit owner decision when converting a reviewed map. Removing it changes the policy fingerprint even though the current reader set stays the same.
 
-The [review example](../../examples/review/aiv.toml) uses an edition 3 map. Its edition 4 equivalent keeps the quorum and the separate approval for a plaintext copy of the status.
+The [review example](../../examples/review/aiv.toml) uses the longer map from field to role. These lists grant the same reads and keep the quorum and the separate approval for a plaintext copy of the status.
 
 ```toml
 [access]

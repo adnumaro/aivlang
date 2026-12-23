@@ -122,7 +122,7 @@ The [reservation worker](../../bench/runs/dev7/paired.json) processed 10,478 dec
 
 In the [change trial](../../bench/runs/dev7/scale.json), all six implementations accommodated the extension with zero edits to existing callers at 1, 32 and 256 callers. In the [worker comparison](../../bench/runs/dev7/paired.json), both checked variants rejected a side effect under a pure entry. All variants accepted an incorrect business decision. The median time to the first response after killing the writer was 152.062 ms before commit and 4.315 ms after commit, each over three samples. These small recovery samples do not predict production downtime.
 
-Use the dev.7 selectors in [benchmarks](benchmarks.md), [native compilation](native.md) and [service recovery](service.md) to compare runs on this machine. These figures characterize implementations and local conditions. They do not measure error rates on future tasks or a speedup caused by infrastructure generation. The public timing run preceded the final contract guards and WAL startup fix. Neither code path runs in those twelve workloads. Replay the saved programs with the final compiler using `just bench-check`.
+Use the dev.7 selectors in [benchmarks](benchmarks.md), [native compilation](native.md) and [service recovery](service.md) to compare runs on this machine. These figures characterize implementations and local conditions. They do not measure error rates on future tasks or a speedup caused by infrastructure generation. The public timing run preceded the final contract guards and WAL startup fix. Neither code path runs in those twelve workloads. At the [tag of dev.11](../../bench/README.md#replay-an-old-trial), `just bench-check` replays the saved programs.
 
 ## What the backend replay established
 

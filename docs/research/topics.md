@@ -1,6 +1,6 @@
 # Selecting what the author sees
 
-**Aiv 0.2.0-dev.11** lets an author ask for one example, several specific fragments or a single checked operation. Try the selector below. Each fragment comes from the executable in this edition. The offline preview concatenates saved responses. It cannot compile an edit.
+**Aiv 0.2.0-dev.11** lets an author ask for one example, several specific fragments or a single checked operation. Try the selector below. Each fragment comes from the executable in this edition. The offline preview concatenates saved responses. It cannot compile an edit. The fragments and answers on this page use the syntax of that release. Read the [current reference](reference.md) to write Aiv.
 
 ## What changed with no lesson?
 
