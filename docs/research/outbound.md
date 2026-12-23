@@ -525,7 +525,7 @@ These are the [questions for admitting a feature](principles.md#questions-for-ad
 3. **How will the AI know what to fix?** T005 points at the row, names the missing one and keeps every permission unchanged. `aivk teach --error T005` explains the consequence.
 4. **What is derived and what does product engineering decide?** The host derives the outcome from the declaration and from what left the machine. The operator declares the expected answers, the lookup and the deadline. The author decides what an unknown result means for the product.
 5. **Would a library or the Kit suffice?** No for the row check. A wildcard absorbs a library type. The check needs types and control flow. The formats and the queue binding stay in a package and the Kit.
-6. **What does it cost?** The row in the adapter took 16 tokens in the syntax of dev.3, against 8 for the wildcard that hid the case (`o200k_base`). The rule is one [pass of 338 lines](../../tools/cli/src/outcome.rs). No trial with a fresh author has measured repairs or total cost.
+6. **What does it cost?** The row in the adapter takes 15 tokens (`o200k_base`). The rule is one [pass of 338 lines](../../tools/cli/src/outcome.rs). No trial with a fresh author has measured repairs or total cost.
 7. **Who verifies the outcome when something fails?** The compiler checks the rows. The host owns the outcome. The queue keeps it as an independent signal, and a program that concluded something else ends in `escalated`. Missing evidence stays `unknown`.
 8. **How will it evolve or be retired?** A new cause extends `Cause` without breaking a complete row. A fifth outcome would break every adapter on purpose. Revisit the rule if authors satisfy it by copying the failure row.
 

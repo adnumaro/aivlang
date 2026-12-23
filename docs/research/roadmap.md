@@ -239,7 +239,7 @@ Keep every deterministic check in the Kit. Use an agent only for the remainder. 
 
 **Decision.** Keep [single-use votes and view requests](protocol.md) optional. The local checker rejects a second vote, a borrowed handle escaping through a closure and an old request applied to a reopened view. Correct cancellations and matched replies run on BEAM. A named callback appears on the operation card without satisfying a requirement to call it directly.
 
-The original [controls](../../tools/cli/tests/protocol.rs) expose a safe pattern that the checker rejects, delegating a final vote. In one debug run the direct vote grew from 60 to 69 source tokens and the median check from 10.16 to 13.83 ms. A supplied current generation still needs a trustworthy owner.
+The original [controls](../../tools/cli/tests/protocol.rs) expose a safe pattern that the checker rejects, delegating a final vote. The direct vote costs 54 source tokens against 42 without the protocol. In one debug run the median check took 13.83 ms against 10.16. A supplied current generation still needs a trustworthy owner.
 
 **Exit test.** Repeat valid and invalid transfers on unseen code. Apply a delayed reply already waiting when the view closed. Require the current owner to check freshness at application time. Expand the type system only when a measured reduction in escaped errors warrants the added rejections, compilation time and author effort.
 

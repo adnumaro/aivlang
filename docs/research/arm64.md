@@ -442,7 +442,7 @@ All eight stop on ARM64. None is silent.
 
 The inputs that broke this check in review are kept as [N1 to N12](escapes.md#comparing-two-targets).
 
-The first harness called every case from one body. The syntax of that time refused it with `P003` at nine bindings, so each case called the next until each became its own program. The first long input built the list in one function and passed the 4,080 bytes of an ARM64 frame. Split into parts, 32,000 items gave `N004`, because the code that builds them put the rule more than 1 MiB away from its overflow handler. That code comes first in the program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
+Each case is its own program. The first long input built the list in one function and passed the 4,080 bytes of an ARM64 frame. Split into parts, 32,000 items gave `N004`, because the code that builds them put the rule more than 1 MiB away from its overflow handler. That code comes first in the program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
 
 ## Local Qwen inference
 

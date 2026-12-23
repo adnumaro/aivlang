@@ -97,8 +97,8 @@ In the browser trial on a loopback origin, the first check moved progress from 2
 
 ## Costs and failed attempts
 
-Source tokens and total authoring cost were not measured for this version.
+The five client files total 6,010 source tokens. The screen accounts for 3,061, logic 2,364, the entry 313, UI types 187 and domain types 85. Two of the UI types, `Area` and `Details`, are there because the copy must equal the library, and no screen uses them. The manifest adds 131. The terminal adapter adds 1,949. The four graphics modules add 9,047 including the font and artwork. Counts use `o200k_base` in tiktoken-rs 0.12.1, summing UTF-8 files independently with final newlines. Compiler work, web assets, test programs, prompts and repairs are outside the client count. Total authoring cost was not measured.
 
 The first offline run during the linker edit detected a mismatch between the running Kit and its changed sources. Rebuilding with the final inputs passed both identity checks and the offline suite.
 
-An early dialog exceeded the limit that Aiv then had on leading bindings and needed a helper. An untyped terminal option list failed with T001. A deliberately broken checked state produced `screen-failed` on a temporary copy. The first language run caught missing repair cards for the new J001 and J002 diagnostics. The cards now describe the client boundary and number limits. This prototype provides no fresh author trial, token savings, performance comparison or WebAssembly implementation.
+An untyped terminal option list failed with T001. A deliberately broken checked state produced `screen-failed` on a temporary copy. The first language run caught missing repair cards for the new J001 and J002 diagnostics. The cards now describe the client boundary and number limits. This prototype provides no fresh author trial, token savings, performance comparison or WebAssembly implementation.

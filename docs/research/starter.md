@@ -60,7 +60,7 @@ aivk build workshop
 
 The [starter tests](../../tools/cli/tests/starter.rs) compare the generated policy, storage, effects and OpenAPI document with the [explicit task project](../../examples/tasks/aiv.toml). The generator writes the name `AIV_TASKS_KEY`. It never writes a key, database password or access token. Keep identities and secrets outside the project. Changing the directory name does not isolate database roles or history. Use separate namespaces and credentials for independent deployments.
 
-Both o200k_base and cl100k_base count eight tokens for `aivk new workshop --web` and six for `aivk dev workshop`, including line endings. The [grouped approvals](access.md#group-approved-reads-by-role) bring the generated manifest and two Aiv sources to [318 tokens](evidence.md#grouping-read-approvals). This measures a fixed template. Adapting it to a new requirement, reading context and repairing errors still cost model tokens.
+Both o200k_base and cl100k_base count eight tokens for `aivk new workshop --web` and six for `aivk dev workshop`, including line endings. The [grouped approvals](access.md#group-approved-reads-by-role) bring the generated manifest and two Aiv sources to [272 tokens](evidence.md#grouping-read-approvals). This measures a fixed template. Adapting it to a new requirement, reading context and repairing errors still cost model tokens.
 
 ## Test against PostgreSQL
 
