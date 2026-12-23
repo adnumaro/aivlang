@@ -18,6 +18,7 @@ const [app,layout,design,ui,{project,html}] = await Promise.all(
   ['build/js/app.mjs','build/js/layout.mjs','build/js/design.mjs','build/js/ui.mjs','host/project.mjs'].map(load))
 const W = 120, H = 90, STEP = 5, WIDE = 1000, PAGE = 80, first = app.base(), total = frames*8
 const RED = 0, FLAT = 1
+const press = (items,x,y) => layout.owner(items,new design.Rect(x,y,1,1))
 const owners = oracle(design,ui), problems = [], count = {}
 const tally = (name,n = 1) => { count[name] = (count[name] || 0)+n }
 const complain = text => { problems.push(text) }
@@ -27,10 +28,12 @@ const tiles = Array.from({length:total},(_,i) => first+i).filter(n => {
   return good
 })
 const facts = new Map(tiles.map(n => {
-  const rule = owners(app.tree(n),app.sheet(n,RED),W,H), items = app.tile(n,RED), owns = new Map()
+  const rule = owners(app.tree(n),app.sheet(n,RED),W,H), raw = app.tile(n,RED), items = layout.thin(raw,1), owns = new Map()
   for (let y=0; y<H; y++) for (let x=0; x<W; x++) {
-    const owner = rule.at(x,y), hit = layout.hit(items,x,y), key = hit instanceof design.Press ? hit.key : -1
+    const owner = rule.at(x,y), hit = press(items,x,y), key = hit instanceof design.Press ? hit.key : -1
     if (owner) owns.set(owner.key,(owns.get(owner.key) || 0)+1)
+    // The surface asks hit, which thins the items at every press.
+    if (x%7 === 0 && y%7 === 0) assert.deepEqual(layout.hit(raw,x,y),hit)
     if (key !== (owner ? owner.key : -1)) complain('view '+n+' at '+x+','+y+': the layout says '+key+' and the rule '+(owner ? owner.key : -1))
   }
   const wrong = rule.controls.filter(c => rule.reason(c)).map(c => c.key+' '+rule.reason(c)).sort()
@@ -57,7 +60,7 @@ function ask(name,{red,flat},at,[r,g,b],skip = () => false) {
       if (!shows) complain('view '+n+' '+name+': a control takes a press and shows nothing')
     }
     for (let y=0; y<H; y++) for (let x=0; x<W; x++) {
-      const hit = layout.hit(items,x,y), p = at(n)(x,y)
+      const hit = press(items,x,y), p = at(n)(x,y)
       if (!(hit instanceof design.Press)) continue
       tally(name+' presses')
       // The fill of piece i is on a curve, so the blend of two at an edge is not.
@@ -75,7 +78,7 @@ try {
   const picture = async (list,mode) => {
     await page.evaluate(([texts,name]) => {
       document.body.innerHTML = texts.map((text,i) => '<main class="'+name+'" style="left:'+i%8*125+'px;top:'+Math.floor(i/8)*95+'px">'+text+'</main>').join('')
-    },[list.map(n => html(project(design,ui,app.tree(n),app.tile(n,mode),{classes:{},commands:[],headings:{}}))),mode === FLAT ? 'flat' : ''])
+    },[list.map(n => html(project(design,ui,app.tree(n),layout.thin(app.tile(n,mode),1),{classes:{},commands:[],headings:{}}))),mode === FLAT ? 'flat' : ''])
     return Buffer.from(await reader.evaluate(async image => {
       const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,'+image)).blob())
       const canvas = new OffscreenCanvas(bitmap.width,bitmap.height).getContext('2d')
@@ -107,7 +110,7 @@ try {
       const {items,owns} = facts.get(n)
       if ([...stops[i]].sort().join() !== [...owns.keys()].sort().join()) complain('view '+n+' Chromium: Tab reaches '+stops[i]+' and points belong to '+[...owns.keys()])
       for (let y=0, k=0; y<H; y+=STEP) for (let x=0; x<W; x+=STEP, k++) {
-        const hit = layout.hit(items,x,y), key = hit instanceof design.Press ? hit.key : -1
+        const hit = press(items,x,y), key = hit instanceof design.Press ? hit.key : -1
         if (taps[i][k] !== key) complain('view '+n+' Chromium: the pointer finds '+taps[i][k]+' at '+x+','+y+' and the layout '+key)
       }
     }

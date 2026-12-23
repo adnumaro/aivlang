@@ -18,7 +18,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 13, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
-| Found in the reviews of the Aiv UI library | 9, all fixed or withdrawn with the rule that had them |
+| Found in the reviews of the Aiv UI library | 14, all fixed or withdrawn with the rule that had them |
 
 ## What happened
 
@@ -237,7 +237,7 @@ All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The
 
 **The guard had not been attacked.** The test that forbids other prints missed `println![`, a renamed `stdout`, `/dev/stdout`, `Box::leak`, `show::exact`, `panic!` and three crates. Two conversions had no test: with either removed, all 17 tests passed. The reviewer found both by breaking the code on purpose. An author can do the same before claiming a guard: remove it, and see which test fails.
 
-## Six in the Aiv UI library
+## Seven in the Aiv UI library
 
 The review of the UI pull request pressed a button that nobody could see. The library is an Aiv source package with a web host in JavaScript. The first two defects were in the shared layout and in that host, from `75cfa72`, where they were first written down, to `7b4d186`. A question of the owner found the third while the fix was in review.
 
@@ -297,6 +297,28 @@ What Aiv could have refused:
 - **A promise that the program cannot compute.** "What a person cannot see, they cannot activate" reads like a rule and has no function behind it. Each check tested a stand-in for it. A rule in the book should name the function that decides it, and the check should be a second way to compute that same function. Here [the oracle](ui.md#an-oracle-that-shares-nothing) does that. The pixels are a third.
 - **A view with two owners.** The layout knows that two controls share a point. If `layout.project` returned its faults with the items, and a host had to handle them the way a caller must handle `Unknown`, a view like that could not be drawn in silence. Today `layout.faults` is a separate function that a test has to call. This is not built.
 
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U7a | With the canvas on half a pixel, or scaled down, the pixel between two buttons showed one and activated the other. Chromium only, and in `v0.3.0-dev.3` too | Boundary | Fixed |
+| U7b | A finger on a large button, five pixels from a thin one, activated the thin one. Chromium only, and in `v0.3.0-dev.3` too | Boundary | Fixed |
+| U7c | A visible button under a text owned nothing, and `layout.faults` was empty | Missing case | Fixed |
+| U7d | The book said that a view with 200 controls runs a whole session on ARM64. With 200 that overlap it stopped after 48 of 65 frames | Untested claim | The limit is now a size |
+| U7e | The ARM64 stop had no message, and `faults` was empty for a refused view | Missing case | Fixed |
+
+A fourth reviewer read `7cfeac49`. The rule held in 740 random scenes on both surfaces. What failed was around it. The author found U7b while testing the fix for U7a.
+
+**U7a is a check at one width.** The pixel check of U6 was a good question asked in one place: 412 wide, scale 1, whole pixels. There the units of the layout and the pixels of the screen are the same thing. The code had two judges, the browser and the layout, and used only the first. The [new check](ui.md#the-painted-pixel) asks at 28 combinations of window and scale.
+
+**U7c is a list of causes.** `faults` was filled where the code retired a control for a known reason. A control that lost its points in another way was not in the list. It now starts from the result and looks for a reason afterwards.
+
+**U7d was a sample told as a limit.** The author tried 200 buttons in a grid and wrote "a view with 200 controls". The cost depends on how many overlap.
+
+What Aiv could have refused:
+
+- **Two units with one type.** A position in the layout and a position on the screen are both an `Int` or a number. With a type for each, the browser could not have used its own point to pick a control of the layout without a conversion, and the conversion is where the half pixel is. The host is JavaScript today, so Aiv sees none of this. This is not built.
+- **A result with a hole.** "Every control either owns a point or has a fault" is a law over two results of the layout. A test of laws on random views finds a break at once. The [independent oracle](../../bench/ui/activation/oracle.mjs) states it now. Aiv has no form for such a law in the module itself. This is not built.
+- **A number without a command.** The sentence about 200 controls had no check behind it. [One script](../../bench/ui/frame/memory.sh) now prints the numbers of the book.
+
 The author of the fix removed each guard and looked for the check that fails. One removal was accepted at first, because the fixture had no button without a fill. [The record](ui.md#covered-controls) keeps it.
 
 ## Comparing two targets
@@ -348,7 +370,7 @@ The same review read two promises that nothing kept. A container went on after t
 
 ## Where the defects lived
 
-All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U6](#six-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U7](#seven-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
 
 Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
 

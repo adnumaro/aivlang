@@ -7,6 +7,7 @@ main =
   !fills(base) -> "fill-failed"
   !labels(base) -> "label-failed"
   !signs(base) -> "sign-failed"
+  !strip(base) -> "strip-failed"
   !told(base) -> "fault-failed"
   !empty(base) -> "empty-failed"
   !ghosts(base) -> "ghost-failed"
@@ -57,7 +58,9 @@ hits base =
   let items = overlay(base)
   let back = design.Press("pick",1,"a")
   let front = design.Press("pick",2,"b")
-  layout.hit(items,3,12) == front && layout.hit(items,22,23) == front && layout.hit(items,23,23) == back && layout.hit(items,22,24) == back && layout.hit(items,54,34) == back && layout.hit(items,55,34) == design.Miss && layout.hit(items,54,35) == design.Miss && layout.hit(items,2,12) == design.Miss
+  let edges = layout.hit(items,55,34) == design.Miss && layout.hit(items,54,35) == design.Miss && layout.hit(items,2,12) == design.Miss
+  let between = layout.hit(items,22,20) == design.Miss && layout.hit(items,23,20) == design.Miss && layout.hit(items,23,24) == design.Miss
+  layout.hit(items,3,12) == front && layout.hit(items,21,22) == front && layout.hit(items,24,23) == back && layout.hit(items,22,25) == back && layout.hit(items,54,34) == back && edges && between
 
 fills base:design.Rule =
   let panel = [ui.Box("top",[])]
@@ -180,13 +183,52 @@ over base =
   let layer = design.Rule(..area("top",2,2,8,6,0-1),axis: design.Layer)
   points(base,kid,[layer,area("dot",0,0,3,6,7)],2) == middle("..222...............")
 
+strip base =
+  let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
+  let view = ui.Box("root",[ui.Action("a","A","run",1,"",False,[]),ui.Action("b","B","run",2,"",False,[])])
+  let one = area("a",0,0,8,6,2)
+  let items = layout.project(view,[root,one,area("b",8,0,8,6,3)],20,10)
+  let corner = layout.project(view,[root,one,area("b",8,6,8,4,3)],20,10)
+  let apart = layout.project(view,[root,one,area("b",9,0,8,6,3)],20,10)
+  let wide = layout.thin(items,3)
+  across_strip(items) && hits_row(corner,0,5) == "1111111............." && hits_row(corner,0,4) == "11111111............" && hits_row(corner,0,6) == ".........2222222...." && hits_row(apart,0,2) == "11111111.22222222..." && hits_row(wide,0,2) == "11111......22222...."
+
+across_strip items =
+  let first = design.Press("run",1,"")
+  let whole = layout.owner(items,design.Rect(0,0,8,6)) == first && layout.owner(items,design.Rect(0,0,9,6)) == design.Miss
+  let out = layout.owner(items,design.Rect(0-1,0,2,2)) == design.Miss && layout.owner(items,design.Rect(16,0,1,1)) == design.Miss
+  hits_row(items,0,2) == "1111111..2222222...." && whole && out
+
+hits_row items x y =
+  x == 20 -> ""
+  _ -> mark(layout.hit(items,x,y)) <> hits_row(items,x+1,y)
+
+refusals view rules =
+  let clear = compose.rule("root")
+  let twice = ui.Box("root",[ui.Action("a","A","run",1,"",False,[]),ui.Action("b","B","run",1,"",False,[])])
+  let size = refused(view,rules,0,"size") && refused(view,rules,65536,"size")
+  let sheet = refused(view,[clear, ..rules],20,"styles") && refused(view,[],20,"nodes")
+  size && sheet && refused(twice,rules,20,"names") && refused(ui.Empty,rules,20,"empty")
+
+refused view rules w reason:String = layout.faults(view,rules,w,10) == [design.Refused(reason)] && layout.faults(view,rules,20,w) == [design.Refused(reason)] || w == 20 && layout.faults(view,rules,20,10) == [design.Refused(reason)]
+
 told base =
   let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
   let clear = area("a",0,0,8,6,0-1)
   let view = ui.Box("root",[ui.Action("a","A","run",1,"",False,[]),ui.Action("b","B","run",2,"",False,[]),ui.Action("c","C","run",3,"",False,[])])
   let rules = [root,design.Rule(..clear,fill: shade(2)),area("b",4,0,8,6,0-1),area("c",15,0,8,6,0-1)]
   let good = [root,clear,area("b",8,0,4,6,0-1),area("c",12,0,8,6,7)]
-  layout.faults(view,rules,20,10) == [design.Retired("run",2,"shared"),design.Shares("run",2,"run",1),design.Retired("run",3,"outside")] && layout.faults(view,good,20,10) == [] && layout.faults(view,[],20,10) == [] && three(view,root,clear) && reasons(root)
+  layout.faults(view,rules,20,10) == [design.Retired("run",2,"shared"),design.Shares("run",2,"run",1),design.Retired("run",3,"outside")] && layout.faults(view,good,20,10) == [] && three(view,root,clear) && reasons(root) && hidden(root) && refusals(view,good)
+
+hidden root =
+  let view = ui.Box("root",[ui.Action("a","A","run",1,"",False,[]),ui.Text("lid","Hello")])
+  let filled = area("a",2,2,8,6,2)
+  let thin = ui.Box("root",[ui.Action("a","A","run",1,"",False,[]),ui.Action("b","B","run",2,"",False,[]),ui.Action("c","C","run",3,"",False,[])])
+  let beside = layout.faults(thin,[root,area("a",0,0,8,6,2),area("b",8,0,2,6,3),area("c",10,0,8,6,4)],20,10) == [design.Retired("run",2,"beside")]
+  let words = layout.faults(view,[root,filled,area("lid",0,0,12,10,0-1)],20,10) == [design.Retired("run",1,"shared")]
+  let panel = layout.faults(view,[root,filled,area("lid",0,0,12,10,7)],20,10) == [design.Retired("run",1,"covered")]
+  let part = layout.faults(view,[root,filled,area("lid",3,0,12,10,0-1)],20,10) == []
+  beside && words && panel && part && layout.faults(view,[root,area("a",20,2,8,6,2),area("lid",0,0,12,10,7)],20,10) == [design.Retired("run",1,"outside")]
 
 reasons root =
   let layer = design.Rule(..area("a",0,0,8,6,0-1),axis: design.Layer)
@@ -197,12 +239,12 @@ reasons root =
   let small = area("a",0,0,8,4,0-1)
   let pale = design.Rule(..area("a",0,0,8,6,0-1),ink: 25)
   let far = area("lid",12,0,4,4,7)
-  layout.faults(kid,[root,layer,area("dot",2,2,4,4,7),lid],20,10) == covered && layout.faults(word,[root,layer,lid],20,10) == covered && layout.faults(word,[root,small,far],20,10) == [design.Retired("run",1,"empty")] && layout.faults(word,[root,pale,far],20,10) == [design.Retired("run",1,"faint")]
+  layout.faults(kid,[root,layer,area("dot",2,2,4,4,7),lid],20,10) == [] && layout.faults(kid,[root,layer,area("dot",3,3,1,1,7),lid],20,10) == covered && layout.faults(word,[root,layer,lid],20,10) == covered && layout.faults(word,[root,small,far],20,10) == [design.Retired("run",1,"empty")] && layout.faults(word,[root,pale,far],20,10) == [design.Retired("run",1,"faint")]
 
 three view root clear:design.Rule =
   let filled = design.Rule(..clear,fill: shade(2))
   let rules = [root,filled,design.Rule(..filled,token: "b",radius: 2),design.Rule(..clear,token: "c")]
-  layout.faults(view,rules,20,10) == [design.Shares("run",2,"run",1),design.Retired("run",3,"shared"),design.Shares("run",3,"run",2),design.Shares("run",3,"run",1)]
+  layout.faults(view,rules,20,10) == [design.Retired("run",1,"covered"),design.Retired("run",2,"shared"),design.Shares("run",2,"run",1),design.Retired("run",3,"shared"),design.Shares("run",3,"run",2),design.Shares("run",3,"run",1)]
 
 points base above rules x =
   let items = drawn(base,above,rules,x)
@@ -214,7 +256,7 @@ map items y =
 
 line items x y =
   x == 20 -> ""
-  _ -> mark(layout.hit(items,x,y)) <> line(items,x+1,y)
+  _ -> mark(layout.owner(items,design.Rect(x,y,1,1))) <> line(items,x+1,y)
 
 mark hit:design.Hit = case hit
   design.Press(_,1,_) -> "1"

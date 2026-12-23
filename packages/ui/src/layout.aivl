@@ -75,7 +75,42 @@ project tree:ui.Node rules:List(design.Rule) width:Int height:Int =
 
 faults tree:ui.Node rules:List(design.Rule) width:Int height:Int =
   let pieces = plan(tree,rules,width,height)
-  blame(pieces,[])
+  case pieces
+    [] -> [design.Refused(refusal(tree,rules,width,height))]
+    _ -> blame(pieces,thin(items(pieces),1))
+
+refusal tree rules width height =
+  width <= 0 || height <= 0 || !extent(width) || !extent(height) -> "size"
+  !stylesheet(rules) -> "styles"
+  !supported(tree,rules,False) -> "nodes"
+  !unique(actions(tree,[])) -> "names"
+  _ -> "empty"
+
+thin all:List(design.Item) reach:Int = narrow(all,[],reach)
+
+narrow all:List(design.Item) before reach = case all
+  [] -> []
+  [item, ..rest] -> [apart(item,before,rest,reach), ..narrow(rest,[item, ..before],reach)]
+
+apart item:design.Item before rest reach = case item.kind
+  design.Control(_,_,_,_,_,open) -> hold(item,retreat(retreat(open,before,reach),rest,reach))
+  _ -> item
+
+retreat parts others:List(design.Item) reach = case others
+  [] -> parts
+  [item, ..rest] -> case item.kind
+    design.Control(_,_,_,_,_,open) -> retreat(avoid(parts,open,reach),rest,reach)
+    _ -> retreat(parts,rest,reach)
+
+avoid parts others:List(design.Rect) reach = case others
+  [] -> parts
+  [area, ..rest] -> case close(parts,area,reach)
+    True -> avoid(uncover(parts,design.Rect(area.x-reach,area.y-reach,area.w+2*reach,area.h+2*reach)),rest,reach)
+    False -> avoid(parts,rest,reach)
+
+close parts:List(design.Rect) b:design.Rect reach = case parts
+  [] -> False
+  [a, ..rest] -> a.x < b.x+b.w+reach && b.x-reach < a.x+a.w && a.y < b.y+b.h+reach && b.y-reach < a.y+a.h || close(rest,b,reach)
 
 paper = 16777215
 
@@ -164,12 +199,18 @@ claim piece:design.Piece rest before canvas =
   let top = lift(box,skip(rest,piece.own),True)
   let open = missing(top,areas(shared))
   let alone = piece.item.rule.fill >= 0 || piece.flaw == "" && clear(rest,piece.own,open,[piece, ..before],before,skip(rest,piece.own),canvas)
-  award(piece,alone,open,missing(top,glass),shared)
+  award(piece,alone,open,missing(top,glass),shared,lost(piece.item.rect,box,open,canvas))
 
-award piece:design.Piece alone open solid shared =
-  alone -> design.Piece(..piece,item: hold(piece.item,open),shared: shared)
+award piece:design.Piece alone open solid shared cause =
+  alone -> design.Piece(..piece,item: hold(piece.item,open),shared: shared,flaw: cause)
   piece.flaw == "" -> design.Piece(..piece,item: hold(piece.item,solid),shared: shared,flaw: "shared")
   _ -> design.Piece(..piece,item: hold(piece.item,solid))
+
+lost rect box:List(design.Rect) open:List(design.Rect) canvas =
+  open != [] -> ""
+  box != [] -> "shared"
+  within([rect],canvas) == [] -> "outside"
+  _ -> "covered"
 
 hold item:design.Item open = case item.kind
   design.Control(label,name,key,value,pressed,_) -> design.Item(..item,kind: design.Control(label,name,key,value,pressed,open))
@@ -228,14 +269,18 @@ jumbled parts:List(design.Rect) before:List(design.Piece) = case before
     False -> jumbled(parts,rest)
     True -> piece.item.rule.fill < 0 && written(piece.item.kind) || piece.item.rule.fill < 0 && jumbled(parts,rest) || piece.item.rule.fill >= 0 && jumbled(missing(parts,solid(piece.item)),rest)
 
-blame pieces:List(design.Piece) names = case pieces
-  [] -> names
-  [piece, ..rest] -> append(fault(piece),blame(rest,names))
+blame pieces:List(design.Piece) owners:List(design.Item) = case #(pieces,owners)
+  #([piece, ..rest],[item, ..others]) -> append(fault(piece,item.kind),blame(rest,others))
+  _ -> []
 
-fault piece:design.Piece = case piece.item.kind
-  design.Control(_,name,key,_,_,_) if piece.flaw != "" -> [design.Retired(name,key,piece.flaw), ..pairs(name,key,piece.shared,"",0)]
+fault piece:design.Piece kind = case kind
+  design.Control(_,name,key,_,_,[]) -> [design.Retired(name,key,because(piece.item.kind,piece.flaw)), ..pairs(name,key,piece.shared,"",0)]
   design.Control(_,name,key,_,_,_) -> pairs(name,key,piece.shared,"",0)
   _ -> []
+
+because kind flaw:String = case kind
+  design.Control(_,_,_,_,_,[_, .._]) -> "beside"
+  _ -> flaw
 
 pairs name key:Int shared:List(design.Debt) last:String at:Int = case shared
   [] -> []
@@ -406,14 +451,14 @@ within parts:List(design.Rect) area = case parts
   [] -> []
   [part, ..rest] -> keep(overlap(part,area),within(rest,area))
 
-hit items:List(design.Item) x:Int y:Int = scan(items,x,y,design.Miss)
+hit items:List(design.Item) x:Int y:Int =
+  let apart = thin(items,1)
+  owner(apart,design.Rect(x,y,1,1))
 
-scan items:List(design.Item) x y result = case items
-  [] -> result
-  [item, ..rest] -> scan(rest,x,y,pick(item.kind,x,y,result))
-
-pick kind x y result = case kind
-  design.Control(_,name,key,value,_,open) -> case within(open,design.Rect(x,y,1,1)) != []
-    True -> design.Press(name,key,value)
-    False -> result
-  _ -> result
+owner items:List(design.Item) area:design.Rect = case items
+  [] -> design.Miss
+  [item, ..rest] -> case item.kind
+    design.Control(_,name,key,value,_,open) -> case touch(open,area) && missing([area],open) == []
+      True -> design.Press(name,key,value)
+      False -> owner(rest,area)
+    _ -> owner(rest,area)

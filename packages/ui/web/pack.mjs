@@ -13,7 +13,7 @@ const js = resolve(directory,'build/js')
 const app = await import(pathToFileURL(join(js,'app.mjs')))
 const design = await import(pathToFileURL(join(js,'design.mjs')))
 const ui = await import(pathToFileURL(join(js,'ui.mjs')))
-const {paper} = await import(pathToFileURL(join(js,'layout.mjs')))
+const {paper,thin} = await import(pathToFileURL(join(js,'layout.mjs')))
 const config = JSON.parse(read(profile))
 const {title,lang,viewport:v,initial=0,scene,commands=[],headings={}} = config
 const bare = adapter === '--bare'
@@ -72,9 +72,9 @@ const notices = sources.join('\n\n')
 if (notices.includes('*/')) throw Error('Unexpected license terminator')
 const code = script+'\n/*!\n'+notices+'\n*/'
 const model = app.start(initial)
-const rows = project(design,ui,app.view(model,v.max),app.draw(model,v.max,v.high),data)
+const rows = project(design,ui,app.view(model,v.max),thin(app.draw(model,v.max,v.high),1),data)
 for (const [w,h] of [[v.min,v.portrait],[v.wide,v.low]]) {
-  project(design,ui,app.view(model,w),app.draw(model,w,h),data)
+  project(design,ui,app.view(model,w),thin(app.draw(model,w,h),1),data)
 }
 css += 'body{background:'+rgb(rows[0].rule.fill < 0 ? paper() : rows[0].rule.fill)+'}main{width:'+v.max+'px;height:'+v.high+'px}'
 css = (await transform(css,{...settings,loader:'css'})).code.trim()

@@ -12,4 +12,4 @@ exports = ["rule", "rgb", "group", "text", "button", "segment", "heading", "hint
 
 [modules.layout]
 imports = ["ui", "design", "compose"]
-exports = ["valid", "project", "faults", "paper", "hit"]
+exports = ["valid", "project", "faults", "paper", "hit", "owner", "thin"]

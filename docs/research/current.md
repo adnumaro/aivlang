@@ -2,7 +2,7 @@
 
 **0.3.0-dev.3 · Edition 4 · 22 December 2026**
 
-**Unreleased work** · Every point of an Aiv UI view has [one owner or none](ui.md#covered-controls). A press, Tab and Enter reach a control only where nothing else is over it and no other control shares the point. The shared layout decides it from boxes, fills and order, for the browser and for Linux ARM64, and `layout.faults` tells the author which controls own nothing and why.
+**Unreleased work** · Every point of an Aiv UI view has [one owner or none](ui.md#covered-controls). A press, Tab and Enter reach a control only where nothing else is over it and no other control shares the point. The shared layout decides it from boxes, fills and order, for the browser and for Linux ARM64, and `layout.faults` tells the author which controls own nothing and why. In Chromium the [painted pixel](ui.md#the-painted-pixel) must show the same control, which fixes two wrong presses of `v0.3.0-dev.3`.
 
 **New in this build** · [Server-rendered forms](ssr.md#adapt-a-form-to-its-container) can place adjacent short controls side by side when space permits. The default `baseline` layout needs no manifest change. Choose `modern` for additional container queries.
 

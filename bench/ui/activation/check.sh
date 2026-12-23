@@ -4,6 +4,8 @@
 # --scenes and --scenes-native replay the scenes of three reviews.
 # --pixels [FRAMES] [FIRST] asks the pixels of random views, eight in a frame.
 # --pixels-both does it in Chromium and on ARM64, with both Kits and up to 64 frames.
+# --edges [POINTS] [SCENES] [FIRST] asks painted pixels at 28 widths and scales,
+# and wrong builds of the browser host. --edges-both asks the ARM64 program too.
 # --text compares the ink of many texts on both surfaces. It needs both Kits.
 # --focus only observes the focus ring of a control that shows a sliver.
 set -euo pipefail
@@ -19,6 +21,10 @@ stage() {
     mkdir "$dir/$1"
     cp -R "$here"/{aiv.toml,src} "$dir/$1/"
     if [[ -n "$fixture" ]]; then cp "$here/$fixture"/*.aivl "$dir/$1/src/"; fi
+    if [[ $fixture == edges ]]; then
+        sed "s/^base = 0/base = $first/" "$here/edges/app.aivl" > "$dir/$1/src/app.aivl"
+        sed 's/"receive", "keyboard", "probes"\]/"receive", "facts"]/' "$here/aiv.toml" > "$dir/$1/aiv.toml"
+    fi
     bash packages/ui/install.sh "$dir/$1" >/dev/null
     mkdir "$dir/$1/host"
     cp packages/ui/web/{base.css,browser.mjs,project.mjs,pack.mjs} "$dir/$1/host/"
@@ -39,6 +45,9 @@ replace() {
 }
 
 browser() { pack "$1" && node "$here/$fixture/observe.mjs" "$dir/$1" "${@:2}"; }
+
+asked() { pack "$1" "$here/edges/profile.json" && node "$here/edges/observe.mjs" "$dir/$1" "${@:2}"; }
+wrong() { AIV_FIRST=1 asked "$1" 1000 12; }
 
 # The surface prints no state, so compare pixels. Started with 1, the fixture
 # ignores what was pressed and draws the value that must follow each tap.
@@ -85,6 +94,8 @@ reject() {
 }
 
 rules=src/layout.aivl
+host=host/browser.mjs
+first=${4:-0}
 drawn='s/case piece.item.rule.fill >= 0 || glass/case glass/'
 share='s/^  let open = missing(top,areas(shared))$/  let open = top/'
 canvas='s/lift(within(\[piece.item.rect\],canvas),/lift([piece.item.rect],/'
@@ -152,6 +163,30 @@ case "${1:-}" in
         "${AIVK:-$PWD/bin/javascript/aivk}" build "$dir/pixels" --target javascript >/dev/null
         node "$here/pixels/observe.mjs" "$dir/pixels" "$frames" ${streams[@]+"${streams[@]}"}
         ;;
+    --edges|--edges-both)
+        fixture=edges
+        points=${2:-150} scenes=${3:-6}
+        elf=
+        stage original
+        if [[ $1 == --edges-both ]]; then
+            elf=$dir/edges.elf
+            AIVK=$PWD/bin/native/aivk bash bench/ui/frame/build.sh "$dir/original" "$elf" 2>/dev/null
+        fi
+        asked original "$points" "$scenes" $elf
+        if [[ $1 == --edges-both ]]; then exit; fi
+        jobs=()
+        reject wrong browser-alone "$host" 's/(key || agrees(press))/true/' 'shows' & jobs+=($!)
+        reject wrong click-point "$host" "s/if (e.isPrimary) point = e },true)/},true);window.addEventListener('click', e => { point = e },true)/" 'and activates' & jobs+=($!)
+        reject wrong exact-point "$host" 's/^    return \[from,Math.ceil.*/    return [Math.floor((at-start)\/scale),1]/' 'shows' & jobs+=($!)
+        reject wrong finger "$host" 's/const button = near .*/const button = near/; s/agrees(press))/true)/' 'finger' & jobs+=($!)
+        for job in "${jobs[@]}"; do wait "$job"; done
+        jobs=()
+        reject wrong device-only "$host" 's/,first+.5-half)/)/; s/,last+.5+half)/)/' 'shows' & jobs+=($!)
+        reject wrong css-only "$host" 's/(device+.5-half)\/ratio,//; s/(device+.5+half)\/ratio,//' 'shows' & jobs+=($!)
+        reject wrong thin-box "$host" 's/const half = root.*/const half = .25/' 'activates L' & jobs+=($!)
+        reject wrong no-strip "$rules" 's/^thin all:List(design.Item) reach:Int = .*/thin all:List(design.Item) reach:Int = narrow(all,[],0)/' 'beside' & jobs+=($!)
+        for job in "${jobs[@]}"; do wait "$job"; done
+        ;;
     --text)
         stage text
         replace text
@@ -167,5 +202,5 @@ case "${1:-}" in
         pack focus
         node "$here/focus/observe.mjs" "$dir/focus/index.html"
         ;;
-    *) echo 'Usage: bash bench/ui/activation/check.sh [--native|--scenes|--scenes-native|--pixels [FRAMES] [FIRST]|--pixels-both [FRAMES] [FIRST]|--text|--focus]' >&2; exit 2 ;;
+    *) echo 'Usage: bash bench/ui/activation/check.sh [--native|--scenes|--scenes-native|--pixels [FRAMES] [FIRST]|--pixels-both [FRAMES] [FIRST]|--edges [POINTS] [SCENES] [FIRST]|--edges-both [POINTS] [SCENES] [FIRST]|--text|--focus]' >&2; exit 2 ;;
 esac

@@ -70,7 +70,7 @@ export default function oracle(design,ui) {
       return memo.get(id)
     }
     const inside = r => r.w > 0 && r.h > 0 && r.x >= 0 && r.y >= 0 && r.x+r.w <= W && r.y+r.h <= H
-    const every = (r,test) => { for (let y=r.y; y<r.y+r.h; y++) for (let x=r.x; x<r.x+r.w; x++) if (!test(stack(x,y))) return false; return true }
+    const every = (r,test) => { for (let y=r.y; y<r.y+r.h; y++) for (let x=r.x; x<r.x+r.w; x++) if (!test(stack(x,y),x,y)) return false; return true }
     const reads = (q,s) => s.slice(s.indexOf(q)+1).every(o => o && o.fill < 0 || contrast(q.rule.ink,o ? o.fill : PAPER) >= 3)
     const sign = (c,q) => {
       if (q.fill < 0 && !written(q)) return 'empty'
@@ -92,11 +92,34 @@ export default function oracle(design,ui) {
     const over = (s,c) => s.some(q => q && q.i > c.i && q.owner !== c.i && drawn(q))
     const alone = (c,q) => every(q.rect,s => { const f = claims(s); return f.size === 1 && f.has(c) && !over(s,c) && !s.some(o => o && o.owner !== c.i && o.fill < 0 && drawn(o)) })
     const shares = new Set(controls.filter(c => stands(c) && c.fill < 0 && !own(c).some(q => sign(c,q) === '' && alone(c,q))))
-    const at = (x,y) => {
+    const known = new Map()
+    const owner = (x,y) => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return null
+      const id = y*W+x
+      if (!known.has(id)) known.set(id,look(x,y))
+      return known.get(id)
+    }
+    const look = (x,y) => {
       const s = stack(x,y), found = claims(s)
       if (found.size !== 1) return null
       const [c] = found, last = s[s.length-1]
       return over(s,c) || (!stands(c) || shares.has(c)) && !(last && last.owner === c.i) ? null : c
+    }
+    // Between two owners there is a strip that nobody owns. A point that has a
+    // point of another control within reach belongs to nobody.
+    const at = (x,y,reach = 1) => {
+      const c = owner(x,y)
+      if (c) for (let j=y-reach; j<=y+reach; j++) for (let i=x-reach; i<=x+reach; i++) if ((owner(i,j) ?? c) !== c) return null
+      return c
+    }
+    const some = (c,test) => { const r = cut(c.rect,{x:0,y:0,w:W,h:H}); return !every(r,(s,x,y) => !test(x,y)) }
+    // Every control without a point, and why. The result decides, not the cause.
+    const reason = c => {
+      if (some(c,(x,y) => at(x,y) === c)) return ''
+      if (some(c,(x,y) => owner(x,y) === c)) return 'beside'
+      if (c.fill < 0) return shares.has(c) ? 'shared' : why.get(c)
+      if (!some(c,() => true)) return 'outside'
+      return some(c,(x,y) => !list.some(q => q.i > c.i && q.owner !== c.i && q.fill >= 0 && holds(q,x,y))) ? 'shared' : 'covered'
     }
     // Each pair that meets at a point with nothing opaque between or over them.
     const pairs = () => {
@@ -107,6 +130,6 @@ export default function oracle(design,ui) {
       }
       return found
     }
-    return {at,controls,pairs,reason:c => shares.has(c) ? 'shared' : why.get(c)}
+    return {at,controls,pairs,reason}
   }
 }

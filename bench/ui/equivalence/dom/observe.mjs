@@ -3,6 +3,7 @@
 import * as app from 'aiv/app'
 import * as ui from 'aiv/ui'
 import * as design from 'aiv/design'
+import {thin} from 'aiv/layout'
 import settings from 'aiv/settings'
 import {html,project} from './project.mjs'
 
@@ -22,7 +23,7 @@ export default function observe(root) {
       buttons.get(key(app.focus())).focus()
     }
     const template = document.createElement('template')
-    template.innerHTML = html(project(design,ui,app.reference(step),app.items(step),settings))
+    template.innerHTML = html(project(design,ui,app.reference(step),thin(app.items(step),1),settings))
     const same = root.children.length === template.content.children.length &&
       Array.from(root.children).every((node,i) => node.isEqualNode(template.content.children[i]))
     const retained = buttons.size === actual.size &&

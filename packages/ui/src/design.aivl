@@ -9,4 +9,4 @@ pub type Item { Item(kind: Kind, rect: Rect, rule: Rule) }
 pub type Hit { Miss Press(name: String, key: Int, value: String) }
 pub type Debt { Debt(rect: Rect, name: String, key: Int) }
 pub type Piece { Piece(item: Item, own: Int, mine: Bool, flaw: String, shared: List(Debt)) }
-pub type Fault { Retired(name: String, key: Int, reason: String) Shares(name: String, key: Int, other: String, other_key: Int) }
+pub type Fault { Refused(reason: String) Retired(name: String, key: Int, reason: String) Shares(name: String, key: Int, other: String, other_key: Int) }
