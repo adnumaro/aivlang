@@ -1,0 +1,36 @@
+bench/escapes/replay.sh
+  s_9fe5af6fc45430::t_9c6fd4cd7a89a7 834-835,837-842
+  s_9fe5af6fc45430::t_098d7e93762544 752-833,836,843-845,994-1000,1002,1005
+bench/escapes/README.md
+  s_9fe5af6fc45430::t_0458ab58f45e74 107-113,130
+docs/research/current.md
+  s_9fe5af6fc45430::t_ed233d3b2b3a77 5
+docs/research/roadmap.md
+  s_9fe5af6fc45430::t_ed233d3b2b3a77 182
+docs/research/status.md
+  s_9fe5af6fc45430::t_ed233d3b2b3a77 9
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_198cb7ad7c645b 209
+  s_9fe5af6fc45430::t_76219044c46638 7,22,42,46,50-53,56,62,68,180,304,320,322,342,359
+docs/research/escapes.md
+  s_9fe5af6fc45430::t_0458ab58f45e74 21,386,405-436
+  s_9fe5af6fc45430::t_ffda3fc214fb4e 437
+CHANGELOG.md
+  s_9fe5af6fc45430::t_ed233d3b2b3a77 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d61f6137bcf639c7006993fbb6f74c163beea1cb",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
