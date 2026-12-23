@@ -1,0 +1,37 @@
+docs/Aiv.html
+  s_99de0b69f91ee2::t_f82ff40881283f 1222,22301-22302,22307
+docs/Aiv.sha256
+  s_99de0b69f91ee2::t_0dbc26ed695c39 1
+docs/SHA256SUMS
+  s_99de0b69f91ee2::t_5befac8df8340d 4-5,10-11
+docs/index.html
+  s_99de0b69f91ee2::t_dd73ea89c4dcd9 122-123,126-127,146
+docs/research.html
+  s_99de0b69f91ee2::t_e77374acd8916c 93,112,121,137,164,176,188-189,269,281,388-389,524-525,601,656-657,680-681,745,772-773,784-785,809,821,885,897,956,1005,1084-1085,1101,1151,1244,1257,1268,1320-1321,1332,1396,1436-1437,1449,1461,1525,1549,1577,1641,1839-1841
+pages/current.json
+  s_99de0b69f91ee2::t_7123bcf3508b8d 8,18,35,45,55,58,118,128
+pages/experiments.json
+  s_99de0b69f91ee2::t_1d12fcc17dbb1f 45,48,108,145,148,165,168,218,235,238,245,248,268,278,328,338,385,428
+pages/history.json
+  s_99de0b69f91ee2::t_e8536a2749e601 55,58,68,175,188,195,235,238,245,295,325,328,338,348,398,418,438,488
+pages/render.mjs
+  s_99de0b69f91ee2::t_44abae1233d5cc 7,79,123-124,127-128,183-185
+pages/services.json
+  s_99de0b69f91ee2::t_dbd45ba20c637a 25,28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e205087c4048ed7947a511912da36d2e6dfde4a",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
