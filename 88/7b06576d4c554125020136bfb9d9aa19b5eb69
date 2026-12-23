@@ -1,0 +1,110 @@
+docs/research/Aiv.sha256
+  s_375caf2c9b7946::t_0f9d73d9bf85ac 1
+docs/research/status.md
+  s_375caf2c9b7946::t_f342ebaecde991 37
+CHANGELOG.md
+  s_375caf2c9b7946::t_f342ebaecde991 8-11,16
+bench/ui/activation/edges/observe.mjs
+  s_375caf2c9b7946::t_942174dff9465c 92,96-97
+  s_375caf2c9b7946::t_173e90040bfa3c 49,53
+  s_375caf2c9b7946::t_735ebdfbb74aec 37
+  s_375caf2c9b7946::t_c57db6f6b4b3ac 157,200
+  s_375caf2c9b7946::t_0141a41bbab897 102-104,121-122,130
+  s_375caf2c9b7946::t_f5cc55d454a646 1-15,18-20,24-25,34-36,58,61-63,65-71,74,76-83,86-88,90,99-100,105-118,120,125,127-128,133-136,138-148,150-153,155-156,158-161,164-166,168,171-172,174-178,180-181,183-187,189-191,193-195,197-199,201,203-206
+  s_375caf2c9b7946::t_e21dcf9c47caef 26-33,59-60,72,89,95
+  s_375caf2c9b7946::t_47d0d1dfe0946d 93-94
+  s_375caf2c9b7946::t_b09f11fedf8f18 41-42,162-163,169-170
+  s_375caf2c9b7946::t_8656570e307759 129
+  s_375caf2c9b7946::t_eb69654b760208 21-23,73,75,84-85,98,119,126,131,149,154,167,188,196
+  s_375caf2c9b7946::t_5d9061ca03419a 91,137,192
+  s_375caf2c9b7946::t_cd1b2c5e84d7c1 46-47
+  s_375caf2c9b7946::t_27e20b00ac88fa 39-40,44-45,56-57,64
+  s_375caf2c9b7946::t_7b496ad8d0cb64 173
+  s_375caf2c9b7946::t_a7c4aa2fed9caf 101,123-124,179
+  s_375caf2c9b7946::t_19f96243f28191 38,48,50-52,54-55
+  s_375caf2c9b7946::t_90c9459d78630a 16-17,132,182
+  s_375caf2c9b7946::t_117825123786df 43,202
+docs/research/arm64.md
+  s_375caf2c9b7946::t_f342ebaecde991 29
+docs/research/escapes.md
+  s_375caf2c9b7946::t_f342ebaecde991 21,240,300-321,373
+packages/ui/web/pack.mjs
+  s_375caf2c9b7946::t_5ceac864db8b79 16,75,77
+bench/ui/oracle/checks.aivl
+  s_375caf2c9b7946::t_52008b7c76a05c 242
+  s_375caf2c9b7946::t_84cc52deecc5f9 10,61-63,186-214,221-231,247,259
+bench/ui/activation/edges/app.aivl
+  s_375caf2c9b7946::t_f5cc55d454a646 9,69
+  s_375caf2c9b7946::t_942174dff9465c 20-44,54,76
+  s_375caf2c9b7946::t_cd1b2c5e84d7c1 81-105
+  s_375caf2c9b7946::t_ca01d862154af0 48-50
+  s_375caf2c9b7946::t_a5aedea207664f 1-8,10-19,45-47,51-53,55-68,70-75,77-80,106-120
+runtime/native/mem.aivl
+  s_375caf2c9b7946::t_c3032bea895d1e 11,18-21
+  s_375caf2c9b7946::t_6aebd5bc36218a 22
+packages/ui/web/browser.mjs
+  s_375caf2c9b7946::t_847af619052206 25
+  s_375caf2c9b7946::t_1abc028eb2735b 4,15-18,23-24,26-27,32-33,35-36,73,98,101,105-106
+  s_375caf2c9b7946::t_9ce19d64805a2c 19-20,28-31
+  s_375caf2c9b7946::t_eac5132b9b853f 21-22
+  s_375caf2c9b7946::t_0141a41bbab897 34,71-72,74
+  s_375caf2c9b7946::t_8656570e307759 96-97,100,102-104,107
+bench/ui/equivalence/dom/observe.mjs
+  s_375caf2c9b7946::t_bb827be7992c73 6,26
+packages/ui/src/layout.aivl
+  s_375caf2c9b7946::t_5ceac864db8b79 454-456
+  s_375caf2c9b7946::t_fc9a9788a0ee4d 107-109,209
+  s_375caf2c9b7946::t_1c86084fe35caa 78-106,110-113,460
+  s_375caf2c9b7946::t_cd7d03e5289824 277,281-282
+  s_375caf2c9b7946::t_b70316a4619b20 202,204-205,210-214,272-274,276,283-284,457-459,461-464
+bench/ui/frame/memory.sh
+  s_375caf2c9b7946::t_742dc3ce538c17 1-15,17-31
+  s_375caf2c9b7946::t_d88c1a25c7d9ed 16
+bench/escapes/README.md
+  s_375caf2c9b7946::t_f342ebaecde991 99,117
+docs/research/current.md
+  s_375caf2c9b7946::t_f342ebaecde991 5
+docs/research/ui.md
+  s_375caf2c9b7946::t_f342ebaecde991 101,137,144,148,155,157,161-163,166-167,194-223,229-230,243,267-277,279,354
+  s_375caf2c9b7946::t_0f9d73d9bf85ac 355
+bench/ui/activation/pixels/observe.mjs
+  s_375caf2c9b7946::t_007e634d4daefd 21,31,33,35-36,63,81,113
+bench/ui/activation/check.sh
+  s_375caf2c9b7946::t_847af619052206 186
+  s_375caf2c9b7946::t_0141a41bbab897 7
+  s_375caf2c9b7946::t_9ce19d64805a2c 184
+  s_375caf2c9b7946::t_596a7104e9ddf3 8,49,51,97-98,166-179,181-183,185,187-189,205
+  s_375caf2c9b7946::t_90c9459d78630a 50,180
+  s_375caf2c9b7946::t_e16e5b6393f8ab 24-27
+bench/ui/frame/memory/app.aivl
+  s_375caf2c9b7946::t_742dc3ce538c17 1-40
+bench/ui/activation/oracle.mjs
+  s_375caf2c9b7946::t_820dfc4b45830c 73,96-97,108-123,133
+  s_375caf2c9b7946::t_4cee5a56823237 95,98-102
+bench/ui/frame/README.md
+  s_375caf2c9b7946::t_f342ebaecde991 33
+bench/ui/activation/edges/profile.json
+  s_375caf2c9b7946::t_16718f662cc4a7 1-6
+justfile
+  s_375caf2c9b7946::t_f89a5fb6089b6b 436,453,460
+packages/ui/modules.toml
+  s_375caf2c9b7946::t_f9579db2391e07 15
+packages/ui/src/design.aivl
+  s_375caf2c9b7946::t_9ca5835e178035 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "887b06576d4c554125020136bfb9d9aa19b5eb69",
+  "prompts": {},
+  "sessions": {
+    "s_375caf2c9b7946": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7864d041-ef9b-48b3-8fba-cc3b41679157",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
