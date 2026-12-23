@@ -1,0 +1,23 @@
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_73980ac3d149b8 1
+docs/research/tour/evidence.json
+  s_99de0b69f91ee2::t_73980ac3d149b8 3
+docs/research/tour/native-evidence.json
+  s_99de0b69f91ee2::t_73980ac3d149b8 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "17ac1d43d0a3dda5448453880a200f62ee867c32",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
