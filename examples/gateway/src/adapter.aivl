@@ -20,8 +20,8 @@ settle p:domain.Payment charge:gateway.Charge =
   _ -> decide(p,charge)
 
 decide p:domain.Payment charge:gateway.Charge = case charge.status
-  gateway.StatusSucceeded -> domain.Payment(..p, stage: domain.Confirmed, reference: charge.id)
-  gateway.StatusFailed -> domain.Payment(..p, stage: domain.Failed, reference: charge.id, reason: "charge_failed")
+  gateway.Succeeded -> domain.Payment(..p, stage: domain.Confirmed, reference: charge.id)
+  gateway.Failed -> domain.Payment(..p, stage: domain.Failed, reference: charge.id, reason: "charge_failed")
 
 failed p:domain.Payment reason = domain.Payment(..p, stage: domain.Failed, reason: reason)
 

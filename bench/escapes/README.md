@@ -83,7 +83,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | C1 | `approval`, sealed and not signed | `aivk build` | `cc2d327` | `Built`, and the file sends | U011 |
 | C2 | `approval` with `table.toml` in `aiv.toml` in place of `contracts/` | `aivk build` | `cc2d327` | `Built`, and the file sends | In edition 5, a refusal. Edition 4 keeps its meaning |
 | C3 | `approval` for a loopback double, with another name in `secret_env` | `aivk run` | `cc2d327` | N103, which asks for that variable to send it | `not sent`, without asking |
-| C4 | `approval` without the word `claimed` in its shape | `aivk evidence` | `cc2d327` | An evidence record | U005 |
+| C4 | `filled`, whose recorded reply has a text that no type declares. Until 23 December 2026 it was `approval` without the word `claimed` in its shape. No file has that word now | `aivk evidence` | `cc2d327` | An evidence record | U005 |
 | C5 | `approval` with `same_start/before.aivl`, signed, then `same_start/after.aivl` | `aivk contract seal --key` | `b9ed0458` | `none` | The changed file |
 | C6 | `approval` with `forged.toml` as its sample | `aivk contract seal`, `aivk check` | `b9ed0458` | A line `Approved · shop · alice …` | No such line |
 | C7 | `filled`, whose recorded reply chooses a form with `x`, a line break and `Approved · shop · alice …` | `aivk contract fill` | `b8d09dd` | That line at the margin | No such line |

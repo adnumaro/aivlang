@@ -3,8 +3,12 @@
 //! the details of one when somebody asks. The author gives values, and the Kit
 //! checks them and writes the file. There is no line to delete and no place for a
 //! field that nobody defined.
-use super::file::{self, Sheet, Values};
-use super::{CALL, FORM, OUTBOUND, Problem, SHAPE, form, place, problem, report, say};
+use super::file::{self, Given, Sheet, Values};
+use super::types::{self, About, Named};
+use super::{
+    Basis, CALL, FORM, OUTBOUND, Problem, TYPES, evidence::Survey, fill, form, load, place,
+    problem, report, say,
+};
 use crate::{Diagnostic, infra::identifier};
 use aiv_transition::{
     input_type,
@@ -81,15 +85,17 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
         for (call, values) in &sheet.calls {
             list(CALL, values, &format!("{call}."), |_| true);
         }
+        fill::tell(&sheet.places);
         return Ok(());
     }
     let (destination, call) = match name.split_once('.') {
         Some((destination, call)) => (destination, Some(call)),
         None => (name, None),
     };
-    if !identifier(destination) || !call.is_none_or(identifier) {
+    let ty = call.filter(|name| types::nominal(name));
+    if !identifier(destination) || !call.is_none_or(identifier) && ty.is_none() {
         return Err(wrong(
-            "Name a destination with one lowercase identifier, as gateway, and a call with its destination, as gateway.charge.",
+            "Name a destination with one lowercase identifier, as gateway, a call with its destination, as gateway.charge, or a type, as gateway.Charge.",
         ));
     }
     let (at, file) = (
@@ -113,6 +119,12 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
         }
         Err(e) => return Err(e.into()),
     };
+    if let Some(ty) = ty {
+        if remove {
+            return Err(wrong("Remove a type in its own file."));
+        }
+        return typed(root, destination, ty, given, sheet);
+    }
     if remove {
         // A field belongs to the definition. A call is the author's.
         let gone = call.filter(|_| given.is_empty());
@@ -137,6 +149,9 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
     };
     if given.is_empty() {
         list(kind, &values, "", |_| true);
+        if call.is_none() {
+            fill::tell(&sheet.places);
+        }
         let calls: Vec<_> = sheet
             .calls
             .keys()
@@ -201,11 +216,6 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
     }
     fs::create_dir_all(file.parent().expect("a folder of contracts/"))?;
     fs::write(&file, file::encode(destination, &sheet))?;
-    // The types of a new destination are still to be declared.
-    let shape = root.join(place(destination, SHAPE));
-    if !shape.exists() {
-        fs::write(shape, "?\n")?;
-    }
     let all = values.len();
     say(match open.is_empty() {
         true => format!("{name} · {all} of {all} filled."),
@@ -219,11 +229,230 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
     list(kind, &values, "", |i| {
         values[i].is_none() && !refused.contains(&i)
     });
+    taken(root, destination)?;
     if found.is_empty() {
         Ok(())
     } else {
         Err(report(&found))
     }
+}
+
+/// A call as a program writes it, with a row for each outcome. It checks as it
+/// stands, so an author changes it and does not guess.
+pub fn usage(root: &Path, name: &str) -> Result<(), Diagnostic> {
+    let (destination, call) = name.split_once('.').unwrap_or((name, ""));
+    let parts = super::named(root, destination)?;
+    let lowered = super::lower(destination, &parts, false)?;
+    let d = &lowered.destination;
+    let Some(spec) = d.calls.get(call) else {
+        return Err(wrong("Name one call, as aivk form gateway.charge --use."));
+    };
+    let record = input_type(call);
+    let inputs = lowered.decls.iter().find(|decl| decl.name == record);
+    let inputs = inputs.map_or(&[][..], |decl| &decl.items);
+    let given = inputs
+        .iter()
+        .map(|item| match spec.distinct.get(&item.name) {
+            Some(own) => format!("{destination}.{own}({})", item.name),
+            None => item.name.clone(),
+        });
+    let given: Vec<_> = given.collect();
+    let names: String = inputs
+        .iter()
+        .map(|item| format!(" {}", item.name))
+        .collect();
+    // One text of the record, so that the row shows how to read it.
+    let reads = |ty: &str, name: &str| {
+        let decl = lowered.decls.iter().find(|decl| decl.name == ty);
+        let mut items = decl.into_iter().flat_map(|decl| &decl.items);
+        let text = items.find(|item| item.single() && item.base == "String");
+        text.map(|item| (name.to_owned(), format!("{name}.{}", item.name)))
+    };
+    let blank = |text: &str| ("_".to_owned(), format!("{text:?}"));
+    let (reply, answered) = reads(&spec.reply, "reply").unwrap_or_else(|| blank("answered"));
+    let error = d.error.as_deref();
+    let problem = error.and_then(|error| reads(error, "problem"));
+    let (problem, refused) = problem.unwrap_or_else(|| blank("refused"));
+    let error = error.map_or("Nil".into(), |error| format!("{destination}.{error}"));
+    for line in [
+        format!(
+            "In aiv.toml the module that calls it needs grants = [\"Http<{destination}>\"]. That brings {destination} and outbound, without an import."
+        ),
+        format!("{call}{names}!Http<{destination}> ="),
+        format!("  let result = {destination}.{call}({})", given.join(",")),
+        format!("  {call}_told(result)"),
+        String::new(),
+        format!(
+            "{call}_told result:outbound.Outcome({destination}.{},{error}) = case result",
+            spec.reply
+        ),
+        format!("  outbound.Answered({reply}, _) -> {answered}"),
+        format!("  outbound.Refused(_, {problem}, _) -> {refused}"),
+        "  outbound.Unsent(_) -> \"not sent\"".into(),
+        "  outbound.Unknown(_, _) -> \"unknown\"".into(),
+    ] {
+        say(line);
+    }
+    Ok(())
+}
+
+/// What the recordings show now that the form says more.
+fn taken(root: &Path, name: &str) -> Result<(), Diagnostic> {
+    if let Some(mut parts) = load(root)?.remove(name) {
+        fill::tell(&fill::take(root, name, &mut parts)?);
+    }
+    Ok(())
+}
+
+/// The names of one type: where the provider has each field, and its text for
+/// each constructor. The types themselves are in their own file.
+fn typed(
+    root: &Path,
+    name: &str,
+    ty: &str,
+    given: &[String],
+    mut sheet: Sheet,
+) -> Result<(), Diagnostic> {
+    let data = place(name, TYPES);
+    let mut parts = load(root)?.remove(name).unwrap_or_default();
+    let source = parts.types.clone().unwrap_or_default();
+    let read = |sheet: &Sheet| {
+        let (decls, wrong) = types::read(name, &source, sheet, true);
+        let wrong = wrong.into_iter().filter(|wrong| !wrong.form);
+        let wrong: Vec<_> = wrong.map(|wrong| (data.clone(), wrong.problem)).collect();
+        match wrong.is_empty() {
+            true => Ok(decls),
+            false => Err(report(&wrong)),
+        }
+    };
+    let decls = read(&sheet)?;
+    let seen = Basis::draft(root, name, &parts).ok();
+    let seen = seen.map(|b| Survey::of(&b.lowered.destination, &b.samples));
+    let Some(decl) = decls.iter().find(|decl| decl.name == ty) else {
+        if let Some(seen) = seen.filter(|seen| seen.first.contains_key(ty)) {
+            fill::suggest(root, name, ty, &seen, &mut types::declared(&decls));
+            return Ok(());
+        }
+        return Err(wrong(format!("{data} declares no {ty}.")));
+    };
+    let names = types::names(ty, &decls);
+    if names.is_empty() {
+        let why = format!("{ty} wraps one value, and the field that has it has the place.");
+        return Err(wrong(why));
+    }
+    if given.is_empty() {
+        for Named {
+            name, about, now, ..
+        } in &names
+        {
+            let from = sheet.places.get(&format!("{ty}.{name}"));
+            let from = from.and_then(|given| given.from.as_ref());
+            say(match (about, now) {
+                (About::Path, _) => format!("{name} · in the path of its call"),
+                (About::Field(field), None) => format!("{name}=? {}", field.takes()),
+                (About::Field(_), Some(now)) => match from {
+                    Some(from) => format!("{name}={now} · from {from}"),
+                    None => format!("{name}={now}"),
+                },
+            });
+        }
+        let cases = decls.iter().filter(|d| d.of.as_deref() == Some(ty));
+        for decl in cases.chain([decl]) {
+            let unread = seen
+                .as_ref()
+                .and_then(|seen| fill::unread(seen, decl, None));
+            if let Some(unread) = unread {
+                say(format!("Not read by {} · {unread}", decl.title()));
+            }
+        }
+        return Ok(());
+    }
+    if given.iter().all(|text| !text.contains('=')) {
+        for asked in given {
+            let known = names.iter().find(|known| known.name == *asked);
+            let known = known.ok_or_else(|| none(name, ty, asked, &names))?;
+            match &known.about {
+                About::Path => say(format!("{asked} · The path of its call takes this input.")),
+                About::Field(field) => {
+                    say(format!("{asked} · {}", field.takes()));
+                    say(format!("Details: {}", field.details));
+                    say(format!("Example: {asked}={}", field.example));
+                    if let Some(now) = &known.now {
+                        say(format!("Now: {asked}={now}"));
+                    }
+                }
+            }
+        }
+        return Ok(());
+    }
+    let mut found: Vec<(String, Problem)> = Vec::new();
+    let mut good = Vec::new();
+    // The place that chooses comes first: it makes the constructors known.
+    let mut given: Vec<_> = given.iter().collect();
+    given.sort_by_key(|text| !text.starts_with("by="));
+    let mut names = names;
+    for text in given {
+        let (own, value) = text.split_once('=').unwrap_or((text, ""));
+        let Some(known) = names.iter().find(|known| known.name == own) else {
+            found.extend(problems(name, ty, own, &names));
+            continue;
+        };
+        let whole = format!("{ty}.{own}");
+        let About::Field(field) = &known.about else {
+            let why = "The path of its call takes this input, and a value goes to one place.";
+            found.push((place(name, FORM), problem("U004", 0, &whole, why)));
+            continue;
+        };
+        match form::judge(field, value) {
+            Ok(at) if known.usual.as_ref() == Some(&at) => {
+                sheet.places.remove(&whole);
+                good.push(format!("{own}={at}"));
+            }
+            Ok(at) => {
+                good.push(format!("{own}={at}"));
+                sheet.places.insert(whole, Given { at, from: None });
+            }
+            Err(why) => {
+                let why = problem(why.code, 0, &whole, why.why);
+                found.push((place(name, FORM), why));
+            }
+        }
+        if own == "by" {
+            names = types::names(ty, &read(&sheet)?);
+        }
+    }
+    // What nobody declares any more goes with the next change.
+    let decls = read(&sheet)?;
+    let known = |whole: &String| {
+        let (ty, own) = whole.split_once('.').unwrap_or((whole, ""));
+        types::names(ty, &decls)
+            .iter()
+            .any(|known| known.name == own)
+    };
+    sheet.places.retain(|whole, _| known(whole));
+    fs::create_dir_all(root.join(place(name, FORM)).parent().expect("a folder"))?;
+    fs::write(root.join(place(name, FORM)), file::encode(name, &sheet))?;
+    if !good.is_empty() {
+        say(format!("{name}.{ty} · accepted: {}", good.join(", ")));
+    }
+    parts.sheet = Some(sheet);
+    fill::tell(&fill::take(root, name, &mut parts)?);
+    if found.is_empty() {
+        Ok(())
+    } else {
+        Err(report(&found))
+    }
+}
+
+fn none(name: &str, ty: &str, own: &str, names: &[Named]) -> Diagnostic {
+    report(&problems(name, ty, own, names))
+}
+
+fn problems(name: &str, ty: &str, own: &str, names: &[Named]) -> Vec<(String, Problem)> {
+    let known: Vec<_> = names.iter().map(|known| known.name.as_str()).collect();
+    let why = format!("There is no such name. {ty} has {}.", known.join(", "));
+    let own = format!("{ty}.{own}");
+    vec![(place(name, FORM), problem("U002", 0, &own, why))]
 }
 
 pub fn damaged(at: &str) -> Diagnostic {

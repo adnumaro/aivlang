@@ -40,11 +40,11 @@ pub struct Destination {
     pub error: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub types: BTreeMap<String, Vec<String>>,
-    /// A text of the provider becomes a constructor. In a contract file it
-    /// carries the name of its type, so that no text can take a name of the
-    /// project or of the language. aiv.toml keeps the text alone.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub prefixed: bool,
+    /// What the program calls a text of the provider, as `Status.failed`. Only a
+    /// contract says it, and it says every one. In aiv.toml the text itself
+    /// becomes the constructor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub constructors: Option<BTreeMap<String, String>>,
     /// Alternatives by name. Only a contract file declares them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub choices: BTreeMap<String, Choice>,
@@ -264,7 +264,9 @@ impl Kind {
     }
 }
 
-fn type_name(name: &str) -> bool {
+/// A name that a type of a destination can have. The language and `outbound` own
+/// the others.
+pub fn type_name(name: &str) -> bool {
     name.len() <= 64
         && name.starts_with(|c: char| c.is_ascii_uppercase())
         && name.bytes().all(|b| b.is_ascii_alphanumeric())
@@ -444,12 +446,13 @@ impl Destination {
         self.shaped().ok()
     }
 
-    /// The one place that spells a constructor for a text of a type.
+    /// What the program calls a text of a type.
     fn constructor(&self, of: &str, text: &str) -> String {
-        match self.prefixed {
-            true => format!("{of}{}", pascal(text)),
-            false => pascal(text),
+        match &self.constructors {
+            Some(names) => names.get(&format!("{of}.{text}")).cloned(),
+            None => Some(pascal(text)),
         }
+        .unwrap_or_default()
     }
 
     /// The same, or the key of the first declaration that is not accepted:
@@ -479,7 +482,8 @@ impl Destination {
                 let mut texts = Vec::new();
                 for (i, text) in rows.iter().enumerate() {
                     let constructor = self.constructor(name, text);
-                    if !text_name(text) || !constructors.insert(constructor.clone()) {
+                    let named = text_name(text) && !constructor.is_empty();
+                    if !named || !constructors.insert(constructor.clone()) {
                         return Err(row(i));
                     }
                     let (text, name) = (text.clone(), constructor);
@@ -493,7 +497,7 @@ impl Destination {
             let whole = || format!("choices.{name}");
             let other = choice.other.as_ref();
             let valid = other.is_none_or(|other| type_name(other));
-            let other = other.map(|other| self.constructor(name, other));
+            let other = other.cloned();
             let free = valid && other.iter().all(|o| constructors.insert(o.clone()));
             let by = place(&choice.by).filter(|_| {
                 free && type_name(name)
@@ -505,7 +509,8 @@ impl Destination {
             for (i, case) in choice.cases.iter().enumerate() {
                 let at = format!("choices.{name}.{i}");
                 let constructor = self.constructor(name, &case.text);
-                if !text_name(&case.text) || !constructors.insert(constructor.clone()) {
+                let named = text_name(&case.text) && !constructor.is_empty();
+                if !named || !constructors.insert(constructor.clone()) {
                     return Err(at);
                 }
                 let rows = fields(&case.rows).map_err(|row| format!("{at}.{row}"))?;
@@ -969,28 +974,39 @@ mod tests {
             change(&mut d);
             assert_eq!(d.fault().map(|(key, _)| key).as_deref(), Some(at));
         }
-        // A contract file puts the name of the type first, so a text can be the
-        // name of a record, of another set or of the language.
+        // A contract names every constructor itself, so a text can be the name of
+        // a record, of another set or of the language.
         let mut d = base.clone();
-        d.prefixed = true;
-        let choice = d.choices.get_mut("Datum").unwrap();
-        choice.other = Some("Quantity2".into());
-        for text in ["part", "ok", "unknown"] {
-            choice.cases.push(Case {
-                text: text.into(),
-                rows: Vec::new(),
-            });
+        let mut names = BTreeMap::new();
+        for (text, name) in [
+            ("Datum.quantity", "Quantity"),
+            ("Datum.novalue", "Nothing"),
+            ("Datum.part", "APart"),
+            ("State.unknown", "Unsure"),
+            ("State.part", "Partial"),
+        ] {
+            names.insert(text.to_owned(), name.to_owned());
         }
+        d.constructors = Some(names);
+        d.choices.get_mut("Datum").unwrap().cases.push(Case {
+            text: "part".into(),
+            rows: Vec::new(),
+        });
         d.types
             .insert("State".into(), vec!["unknown".into(), "part".into()]);
         assert_eq!(d.fault(), None);
-        assert_eq!(d.constructor("State", "in-review"), "StateInReview");
-        let choice = d.choices.get_mut("Datum").unwrap();
-        choice.other = Some("Quantity".into());
-        assert_eq!(
-            d.fault().map(|(key, _)| key).as_deref(),
-            Some("choices.Datum.0")
-        );
+        assert_eq!(d.constructor("State", "unknown"), "Unsure");
+        // Two texts never share one, and none goes without.
+        for (name, at) in [("APart", "types.State.0"), ("", "types.State.0")] {
+            let mut d = d.clone();
+            let names = d.constructors.as_mut().unwrap();
+            names.insert("State.unknown".into(), name.into());
+            names.insert("Datum.part".into(), "Unsure2".into());
+            names.insert("State.part".into(), "APart".into());
+            let fault = d.fault().map(|(key, _)| key);
+            let at = if name.is_empty() { at } else { "types.State.1" };
+            assert_eq!(fault.as_deref(), Some(at));
+        }
         // An alternative can hold others, and no declaration holds itself.
         let mut d = base.clone();
         d.choices.get_mut("Datum").unwrap().cases[0].rows[0] = "again:List(Part)".into();

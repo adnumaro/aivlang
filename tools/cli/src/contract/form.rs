@@ -2,10 +2,10 @@
 //! order and what each accepts. The author changes values and nothing else. A
 //! value is a hole, `none`, a word, a number, a text for a constant header or
 //! a reference to a shape. A form never declares a name.
-use super::{Problem, Res, problem, split};
+use super::{Problem, Res, problem, split, types};
 use crate::runtime::shape_id;
 use aiv_transition::show::Message;
-use aiv_transition::{dns_name, header_name, path_fault, request_header};
+use aiv_transition::{dns_name, header_name, path_fault, request_header, type_name};
 use std::collections::BTreeMap;
 
 /// One field of a definition. A hole shows `accepts`, so a new file says what to
@@ -27,7 +27,13 @@ pub struct Field {
 impl Field {
     /// What an author can give, and what goes with it.
     pub fn takes(&self) -> String {
-        format!("{}{}", self.accepts.replace(" [claimed]", ""), self.needs)
+        format!("{}{}", self.accepts, self.needs)
+    }
+
+    /// Each item is a statement about the provider. A recording shows it, or it is
+    /// a claim that the seal lists.
+    pub fn claims(&self) -> bool {
+        matches!(self.name, "keep" | "accept" | "refuse")
     }
 
     const fn with(mut self, needs: &'static str) -> Self {
@@ -78,7 +84,11 @@ const fn open(
 
 /// Every kind of form that the Kit defines, by its folder under contracts/. The
 /// place says the kind, so no line of a file can say another one.
-pub const KINDS: &[(&str, &[Field])] = &[("outbound", OUTBOUND), ("outbound/call", CALL)];
+pub const KINDS: &[(&str, &[Field])] = &[
+    ("outbound", OUTBOUND),
+    ("outbound/call", CALL),
+    ("types", TYPES),
+];
 
 pub const OUTBOUND: &[Field] = &[
     sealed(
@@ -151,19 +161,19 @@ pub const OUTBOUND: &[Field] = &[
     ),
     open(
         "keep",
-        "response-header [claimed], .. | none",
+        "response-header, .. | none",
         "none",
         "Name up to 8 lowercase headers, each once. set-cookie is never kept.",
     )
     .told(
-        "Headers of a reply that the program can read, with outbound.header(kept, \"request-id\"). The Kit marks one claimed until a recording has it.",
+        "Headers of a reply that the program can read, with outbound.header(kept, \"request-id\").",
         "request-id",
     ),
     open(
         "error",
         "Record | none",
         "?",
-        "Name a record of the destination's shape file. A call that lists refuse needs it.",
+        "Name a record of the destination's types. A call that lists refuse needs it.",
     )
     .told(
         "The type of the body of a refusal. Every call with a status in refuse reads it.",
@@ -181,7 +191,7 @@ pub const CALL: &[Field] = &[
     sealed(
         "path",
         "/segment/{input}?name={input}",
-        "Write an absolute path. {input} fills a whole segment or query value with an input that the shape marks path.",
+        "Write an absolute path. {input} fills a whole segment or query value with a field of the inputs.",
     )
     .told(
         "What the call asks for. An input in braces fills a whole segment or the value of a parameter, and the host encodes it.",
@@ -201,7 +211,7 @@ pub const CALL: &[Field] = &[
         "reply",
         "Record",
         "?",
-        "Name a record of the destination's shape file.",
+        "Name a record of the destination's types.",
     )
     .told(
         "The type of the body of an accepted answer. The program reads outbound.Answered(reply, _). Record one reply first: the Kit then lists what it has.",
@@ -209,7 +219,7 @@ pub const CALL: &[Field] = &[
     ),
     open(
         "accept",
-        "200..299 [claimed], ..",
+        "200..299, ..",
         "?",
         "List each status that means the call was answered, once.",
     )
@@ -219,7 +229,7 @@ pub const CALL: &[Field] = &[
     ),
     open(
         "refuse",
-        "400..599 [claimed], .. | none",
+        "400..599, .. | none",
         "?",
         "List each status that means nothing happened, once. A refusal carries the record that the outbound form names in error.",
     )
@@ -229,6 +239,42 @@ pub const CALL: &[Field] = &[
     )
     .with(" (needs error in the outbound form)"),
 ];
+
+/// What the form can say about a type of the destination: where a field is, the
+/// text of a constructor, and which text chooses one. Without a word the names
+/// say it.
+pub const TYPES: &[Field] = &[
+    open(
+        "place",
+        "key.key | header name | {key} | {value}",
+        "",
+        "Write the keys from the outside in, as metadata.order.",
+    )
+    .told(
+        "Where the provider has this value. Without a place it is under the name of the field. An input can travel in a header, or in the path if the path of its call names it. In an object whose keys are data, {key} is the key of an entry and {value} the whole value beside it. The Kit fills a place that a recording shows.",
+        "metadata.order",
+    ),
+    open(
+        "text",
+        "the provider's text",
+        "",
+        "It starts with a letter and holds letters, digits, _ - and .",
+    )
+    .told(
+        "What the provider writes for this constructor. Without a text it is the name in lowercase, as requires_action for RequiresAction.",
+        "requires-action",
+    ),
+    open("by", "key.key", "", "Write the keys from the outside in, as type.").told(
+        "The place of the text that says which constructor an object is. Every other field is found under the object.",
+        "type",
+    ),
+];
+
+/// What a name such as Charge.order or Status.Failed takes.
+pub fn about(name: &str) -> &'static Field {
+    let last = name.rsplit('.').next().unwrap_or("");
+    &TYPES[usize::from(types::nominal(last))]
+}
 
 /// The digest of a definition. The seal lists it, so a changed definition
 /// asks for a new approval of the values that were written for the old one.
@@ -265,7 +311,7 @@ pub fn judge(field: &'static Field, value: &str) -> Res<String> {
     };
     let plain = !value.is_empty() && value.trim() == value;
     let ascii = value.bytes().all(|b| b.is_ascii_graphic() || b == b' ');
-    if !plain || !ascii || slot.hole() || value.contains("claimed") {
+    if !plain || !ascii || slot.hole() {
         return Err(slot.refuse());
     }
     slot.check()?;
@@ -380,6 +426,18 @@ impl<'a> Slot<'a> {
             "port" | "timeout_ms" | "max_bytes" => self.number::<u32>().map(|_| ()),
             "accept" | "refuse" => self.numbers::<u16>().map(|_| ()),
             "method" | "test_loopback" | "body" => self.choice().map(|_| ()),
+            // In a draft nobody has declared it yet, so only the name can be wrong.
+            "reply" | "error" if self.value != "none" => type_name(self.value)
+                .then_some(())
+                .ok_or_else(|| self.refuse()),
+            "place" | "text" | "by" => {
+                let good = match self.field.name {
+                    "text" => types::text(self.value),
+                    "by" => types::body(self.value),
+                    _ => types::place(self.value).is_some(),
+                };
+                good.then_some(()).ok_or_else(|| self.refuse())
+            }
             "fixed" | "keep" => {
                 let fixed = self.field.name == "fixed";
                 let items = self.items()?;
@@ -451,14 +509,10 @@ impl<'a> Slot<'a> {
             .ok_or_else(|| self.refuse())
     }
 
-    /// Statements about the provider, each with its marker for a claim.
-    pub fn stated(&self) -> Res<Vec<(&'a str, bool)>> {
-        let split = |item: &'a str| match item.strip_suffix(" claimed") {
-            Some(text) => (text, true),
-            None => (item, false),
-        };
-        let items = self.items()?.into_iter().map(split).collect::<Vec<_>>();
-        let words = items.iter().all(|(text, _)| !text.contains(' '));
+    /// Statements about the provider, one word each.
+    pub fn stated(&self) -> Res<Vec<&'a str>> {
+        let items = self.items()?;
+        let words = items.iter().all(|text| !text.contains(' '));
         words.then_some(items).ok_or_else(|| self.refuse())
     }
 
@@ -472,7 +526,7 @@ impl<'a> Slot<'a> {
         items
             .into_iter()
             .zip(1..)
-            .map(|((item, _), n)| {
+            .map(|(item, n)| {
                 let digits = !item.starts_with('0') && item.bytes().all(|b| b.is_ascii_digit());
                 item.parse()
                     .ok()

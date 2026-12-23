@@ -181,56 +181,33 @@ POST /projects/{key}/changes
 {"id":"r1","version":1,"changes":[{"collection":"nodes","edit":"a","set":{"text":"Hello"}}]}
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "Edition 4 console. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
-    contract => r#"An external HTTPS service, in a project without [outbound]. You name things and choose what to read. The Kit writes every unread, claimed and origin.
+    contract => r#"An external HTTPS service, in a project without [outbound]. You name things and choose what to read.
 1. aivk form shop lists the fields of the destination, and aivk form shop.place those of a call. Give all you know in one command: aivk form shop.place method=POST path=/v1/orders reply=Order accept=200 refuse=402. aivk form shop.place refuse tells about one field. An operator gives you the host, the limits and the credential's name.
-2. contracts/outbound/shop.shape has what you send. Two inputs of a call never share String, Int or Bool.
-newtype Key String
-record PlaceInput
-  key Key header idempotency-key
-  sku String at meta.sku
-An input in the URL ends in path, as id Id path. An input travels to one place. For two, declare two inputs of one newtype.
-3. Stop. An operator records real replies: aivk teach --approval. Against a local test double (test_loopback: true) you can. It gets the credential aiv-test-credential:
+2. contracts/outbound/shop.aivl declares what you send. Two inputs of a call never share String, Int or Bool:
+pub type Key { Key(String) }
+pub type PlaceInput { PlaceInput(key: Key, sku: String) }
+The Kit finds a value under the name of its field. If it is elsewhere: aivk form shop.PlaceInput key="header idempotency-key" sku=meta.sku. An input in the path, as /v1/orders/{id}, is in no other place.
+3. Stop. An operator records real replies: aivk teach --approval. Against a local test double (test_loopback=true) you can. It gets the credential aiv-test-credential:
 aivk contract record shop.place.paid --input key=k1 --input sku=a
-4. The Kit adds each record with ? and lists what the provider sent. Replace ? with the lines you need, then run aivk contract fill shop.
-set Status
-  paid
-  failed
-record Order
-  id String
-  status Status
-  note Result(String, Nil) at meta.note
-  lines List(Line)
-Name Line and fill again: the Kit adds its record. If the keys of an object are data, or a field says which form an object has, see --shape.
-5. In aiv.toml: [modules.main] grants=['Http<shop>','Print']. In the program:
-main!Http<shop>,Print =
-  let result = shop.place(shop.Key("k1"),"a")
-  ~p(told(result))
-told result:outbound.Outcome(shop.Order,shop.Problem) = case result
-  outbound.Answered(order, _) -> order.id
-  outbound.Refused(_, problem, _) -> problem.code
-  outbound.Unsent(_) -> "not sent"
-  outbound.Unknown(_, _) -> "unknown"
-Unsent: nothing left the host. Unknown: it may have happened, never send it again. Refused has the status first. The last value of Answered and Refused holds kept headers. paid is shop.StatusPaid. For a committed queue see --queue.
+4. The Kit prints a declaration of what arrived. Keep the fields that the program reads:
+pub type Status { Paid Failed }
+pub type Order { Order(id: String, status: Status, note: Result(String, Nil), lines: List(Line)) }
+A constructor stands for the provider's text in lowercase. aivk contract fill shop finds the values that are elsewhere and declares the next type. If the keys of an object are data, or a text says which form it has, see --alternatives.
+5. aivk form shop.place --use prints the grant and the call with a row for each outcome.
+Unsent: nothing left the host. Unknown: it may have happened, never send it again. Refused has the status first. The last value of Answered and Refused holds kept headers. For a committed queue see --queue.
 6. aivk check ends with Advisory. Then your part is done."#,
-    shape => r#"In contracts/outbound/shop.shape, for replies that no plain record holds.
-An object whose keys are data is a List. A line of its record reads the key:
-record Found
-  parts List(Part)
-record Part
-  id String key
-  label String
-If the value beside the key is no object, read it whole, as text String value. The entries are sorted by key.
+    alternatives => r#"In contracts/outbound/shop.aivl, for replies that no plain record holds.
+An object whose keys are data is a List. One field of its type gets the place {key}:
+pub type Found { Found(parts: List(Part)) }
+pub type Part { Part(id: String, label: String) }
+aivk form shop.Part id={key}
+If the value beside the key is no object, the field that reads it whole gets {value}. The entries are sorted by key.
 A text that says which form an object has:
-choice Datum by type
-  quantity
-    amount Int at value.amount
-  string
-    text String at value
-  unknown
-Use Datum like a record. The program matches shop.DatumQuantity(amount), shop.DatumString(text) and shop.DatumUnknown, and a case without one of them does not compile. Write no row _: it hides a form that comes later.
-Write the first line alone and aivk contract fill adds each text that it recorded. It marks a text claimed if no recording shows it.
-A text without a line makes the whole reply Unknown. With choice Datum by type or Other the program gets shop.DatumOther(text).
-One item that does not fit refuses the whole reply. With facts List(Result(Fact, Nil)) it arrives alone as Error(Nil), and aivk check counts what the recordings lose. A lost entry loses its key too."#,
+pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
+aivk form shop.Datum by=type Quantity.amount=value.amount Note=string Note.text=value
+by is the place of that text. aivk contract fill finds it and the other places if a recording shows them and the names agree. Write no row _ in the program: it hides a form that comes later.
+A text without a constructor makes the whole reply Unknown. With one more, Other(String), the program gets the text.
+One item that does not fit refuses the whole reply. With List(Result(Fact, Nil)) it arrives alone as Error(Nil), and aivk check counts what the recordings lose. A lost entry loses its key too."#,
     approval => r#"For an operator, person or agent, where the author can neither write nor read keys.
 aivk contract key alice --key /secure/alice # prints the public half. Also a recorder, as rita
 /secure/trust, with export AIV_TRUST_FILE=/secure/trust:
@@ -238,7 +215,7 @@ project payments
 approver alice PUBLIC
 recorder rita PUBLIC
 approvals 1
-1. aivk contract seal shop PROJECT --key /secure/alice signs nothing. It shows where the program connects, what it sends, each claim and each file, or only what changed since this key signed last. Read the contracts and every file it names.
+1. aivk contract seal shop PROJECT --key /secure/alice signs nothing. It shows where the program connects, what it sends, each claim and each file, or only what changed since this key signed last. Read every file it names, and the contract with aivk form shop.
 2. Repeat it with the --expect that it prints. It signs that text and no other.
 3. Approve the draft before anybody knows the reply. Then aivk contract record shop.place.paid PROJECT --key /secure/rita --input key=k1 --input sku=a sends one real request with the credential in the environment. Never repeat a request that left without asking the provider.
 4. The author chooses what to read. Review and sign again.
@@ -741,22 +718,22 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure and omit [access] and [web]."
         }
         "U000" => {
-            "contracts/outbound/ holds NAME.aivf, NAME.shape and the Kit's NAME.seal. aivk form NAME and aivk form NAME.CALL list and fill the first, which has the calls too. No other tool writes it. Move no file."
+            "contracts/outbound/ holds NAME.aivf, NAME.aivl with the types and the Kit's NAME.seal. aivk form NAME and aivk form NAME.CALL list and fill the first, which has the calls too. No other tool writes it. Move no file."
         }
         "U001" => {
-            "Give the named field with aivk form NAME FIELD=VALUE, or NAME.CALL for one of a call. aivk form NAME FIELD tells what it is for. In a shape replace ? with the provider's records and sets. Ask for a value you do not know. Never guess one."
+            "Give the named field with aivk form NAME FIELD=VALUE, or NAME.CALL for one of a call. aivk form NAME FIELD tells what it is for. Ask for a value you do not know. Never guess one."
         }
         "U002" => {
             "The Kit owns the fields of a form. aivk form NAME lists them. Give each one once, as FIELD=VALUE."
         }
         "U003" => {
-            "Write a value that the message lists. A reference names a record of the destination's shape file. Do not widen a destination, path or status to satisfy a call. An operator approves it."
+            "Write a value that the message lists. A reference names a record of the destination's types. Do not widen a destination, path or status to satisfy a call. An operator approves it."
         }
         "U004" => {
-            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, and newtype Name String for an input. See aivk teach --shape for choice, key and value. aivk contract fill writes unread and claimed. A setting is a field of the form: aivk form NAME."
+            "NAME.aivl holds types and nothing else: a record as pub type Order { Order(id: String) }, a closed set as pub type Status { Paid Failed }, and pub type Key { Key(String) } for an input. Where a value is stands in the form: aivk form NAME.Order id=a.b. See aivk teach --alternatives for keys that are data and texts that choose."
         }
         "U005" => {
-            "If the message says what a recording has instead, correct that line of the shape first. Then run aivk contract fill NAME. The Kit writes which statements a recording shows and which are claims. Decide only what the program reads, and drop what it does not need."
+            "A recording has something else there. Run aivk contract fill NAME: it takes a value that sits under another key. If the type is wrong, correct it in NAME.aivl. If the place is wrong, give it with aivk form NAME.TYPE FIELD=PLACE. Declare only what the program reads."
         }
         "U006" => {
             "The seal records what an operator approved: where the program connects, what it sends, and each claim about the provider that no recording shows. Restore each named value or drop the claim. If you need the change, stop and ask. The approval is not yours to give."
@@ -765,10 +742,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Restore the sealed sample as it was. A new recording needs no approval, so it can stand beside it. To remove one, stop and ask."
         }
         "U008" => {
-            "Aiv passes inputs by position. Give each named input its own type: newtype Order String in the shape, order Order in the record, module.Order(text) in the program. Share one newtype only between inputs that hold the same kind of value."
+            "Aiv passes inputs by position. Give each named input its own type: pub type Order { Order(String) } and order: Order in the record, module.Order(text) in the program. Share one only between inputs that hold the same kind of value."
         }
         "U009" => {
-            "Only the Kit writes an origin. For a reply that you or a document supplied, leave it out and run aivk contract fill NAME. Such a reply proves nothing. Restore a recording that was edited, or record again."
+            "Only the Kit writes an origin. For a reply that you or a document supplied, leave it out. Such a reply proves nothing. Restore a recording that was edited, or record again."
         }
         "U010" => {
             "aivk contract record sends one real request, so an operator decides when. If the message says that the request left, the provider may have acted. Look there before you send it again. Never write the reply by hand as recorded."

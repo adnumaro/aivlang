@@ -373,13 +373,16 @@ enum Action {
         /// Take this call out of its destination.
         #[arg(long)]
         remove: bool,
+        /// Print how a program makes this call, with a row for each outcome.
+        #[arg(long = "use", conflicts_with = "remove")]
+        usage: bool,
         /// The project that holds the form.
         #[arg(long, default_value = ".")]
         project: PathBuf,
     },
-    /// Approve a destination, record one live exchange, fill a shape from the recordings, or make a key.
+    /// Approve a destination, record one live exchange, take what the recordings show, or make a key.
     Contract {
-        /// seal approves a destination, for an operator. record sends one request. fill lists what the recordings show. key makes the key pair of an approver or a recorder.
+        /// seal approves a destination, for an operator. record sends one request. fill finds each value that a recording has under another key. key makes the key pair of an approver or a recorder.
         kind: String,
         /// A destination, as gateway, one of its calls, as gateway.charge, or a new sample, as gateway.charge.paid. For key, its holder.
         name: String,
@@ -764,8 +767,14 @@ fn execute(
             name,
             values,
             remove,
+            usage,
             project,
-        } => return contract::sheet(project, name, values, *remove),
+        } => {
+            return match usage {
+                true => contract::usage(project, name),
+                false => contract::sheet(project, name, values, *remove),
+            };
+        }
         Contract {
             kind,
             name,

@@ -7,7 +7,7 @@
 //! The digest covers the whole record and has no key. Alone it stops a change
 //! that nobody sealed and not a person or agent who may write both the contract
 //! and the seal. The signatures under it close that where `trust` checks them.
-use super::{Problem, evidence::Sample, problem, short};
+use super::{Basis, Problem, evidence::Sample, problem, short};
 use crate::{Diagnostic, MANIFEST, runtime::shape_id};
 use aiv_transition::show::Name;
 use std::{collections::BTreeMap, fmt::Write};
@@ -33,6 +33,8 @@ pub struct Seal {
     pub digest: String,
     rows: Vec<(String, String)>,
     claims: Vec<String>,
+    /// What the names of the program stand for.
+    meanings: Vec<String>,
     /// `written DIGEST` or `recorded DIGEST` by name.
     samples: BTreeMap<String, String>,
     /// The files of the program that was approved with it, by name.
@@ -114,15 +116,18 @@ const COVERS: &str = "It covers these contracts and samples, aiv.toml, src/ and 
 const FIRST: usize = 4;
 
 impl Seal {
-    pub fn new(destination: &str, rows: &[Row], claims: &[Row], samples: &[Sample]) -> Self {
+    pub fn new(destination: &str, basis: &Basis) -> Self {
         let mut seal = Self {
             digest: String::new(),
-            rows: rows
+            rows: basis
+                .authority
                 .iter()
                 .map(|row| (row.name.clone(), row.value.clone()))
                 .collect(),
-            claims: claims.iter().map(Row::text).collect(),
-            samples: samples
+            claims: basis.claims.iter().map(Row::text).collect(),
+            meanings: basis.meanings.iter().map(Row::text).collect(),
+            samples: basis
+                .samples
                 .iter()
                 .map(|sample| (sample.name.clone(), listed(sample)))
                 .collect(),
@@ -134,7 +139,7 @@ impl Seal {
     }
 
     fn identity(&self, destination: &str) -> String {
-        shape_id(&format!("aiv/seal/v2 {destination}\n{}", self.body()))
+        shape_id(&format!("aiv/seal/v3 {destination}\n{}", self.body()))
     }
 
     fn body(&self) -> String {
@@ -145,6 +150,10 @@ impl Seal {
         out += "\nclaims\n";
         for claim in &self.claims {
             writeln!(out, "  {claim}").unwrap();
+        }
+        out += "\nnames\n";
+        for name in &self.meanings {
+            writeln!(out, "  {name}").unwrap();
         }
         out += "\nsamples\n";
         for (name, sample) in &self.samples {
@@ -213,6 +222,7 @@ impl Seal {
             digest: String::new(),
             rows: pairs(part()?)?,
             claims: part()?.into_iter().map(str::to_owned).collect(),
+            meanings: part()?.into_iter().map(str::to_owned).collect(),
             samples: pairs(part()?)?.into_iter().collect(),
             program: BTreeMap::new(),
             signatures: BTreeMap::new(),
@@ -232,6 +242,7 @@ impl Seal {
         file: &str,
         rows: &[Row],
         claims: &[Row],
+        meanings: &[Row],
         samples: (&str, &[Sample]),
     ) -> Vec<(String, Problem)> {
         let old: BTreeMap<_, _> = self.rows.iter().map(|(n, v)| (n, v)).collect();
@@ -263,6 +274,14 @@ impl Seal {
                     claim.text()
                 );
                 differ(&claim.file, claim.line, &claim.name, why);
+            }
+        }
+        // Where the claim says it, it says the place too.
+        let told = |name: &str| claims.iter().any(|claim| claim.name == name);
+        for name in meanings {
+            if !self.meanings.contains(&name.text()) && !told(&name.name) {
+                let why = format!("Not in the seal: {}.", name.value);
+                differ(&name.file, 0, &name.name, why);
             }
         }
         for sample in samples.1 {
@@ -344,13 +363,18 @@ impl Seal {
             .claims
             .iter()
             .map(|claim| words(format!("claimed {claim}")));
+        let names = self.meanings.iter().map(|name| words(name.clone()));
         let samples = self.samples.iter().map(|(name, sample)| {
             let (origin, mark) = sample.rsplit_once(' ').unwrap_or(("", sample));
             digest(format!("sample {name} {origin}"), mark)
         });
         let program = self.program.iter();
         let program = program.map(|(name, mark)| digest(format!("program {name}"), mark));
-        rows.chain(claims).chain(samples).chain(program).collect()
+        rows.chain(claims)
+            .chain(names)
+            .chain(samples)
+            .chain(program)
+            .collect()
     }
 
     /// What a new seal changes, for the operator who writes it.

@@ -969,14 +969,30 @@ fn contract_files_deliver_what_their_seal_approves() {
         .output()
         .unwrap();
     assert!(form.status.success(), "{form:?}");
-    // Object keys that are data and a form that a text chooses, both read by
+    // Object keys that are data and a constructor that a text chooses, both read by
     // the program in the process that holds no credential.
-    let shape = root.join("contracts/outbound/gateway.shape");
-    let text = fs::read_to_string(&shape).unwrap();
-    let order = "  order String at metadata.order\n\nrecord Page";
+    let types = root.join("contracts/outbound/gateway.aivl");
+    let text = fs::read_to_string(&types).unwrap();
+    let order = "currency: String, order: String)";
     assert_eq!(text.matches(order).count(), 1);
-    let more = "  order String at metadata.order\n  tags List(Tag) at metadata\n  source Result(Source, Nil)\n\nrecord Tag claimed\n  name String key\n  text String value\n\nchoice Source by type claimed\n  card\n    digits String at last4\n  bank\n    house String at bank.name\n\nrecord Page";
-    fs::write(&shape, text.replace(order, more)).unwrap();
+    let more = "currency: String, order: String, tags: List(Tag), source: Result(Source, Nil))";
+    let own = "\npub type Tag { Tag(name: String, text: String) }\npub type Source { Card(digits: String) Bank(house: String) }\n";
+    fs::write(&types, text.replace(order, more) + own).unwrap();
+    for (ty, places) in [
+        ("Charge", &["tags=metadata"][..]),
+        ("Tag", &["name={key}", "text={value}"]),
+        (
+            "Source",
+            &["by=type", "Card.digits=last4", "Bank.house=bank.name"],
+        ),
+    ] {
+        let mut command = Command::new(KIT);
+        command
+            .args(["form", &format!("gateway.{ty}")])
+            .args(places);
+        let out = command.arg("--project").arg(&root).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+    }
     let adapter = root.join("src/adapter.aivl");
     let code = fs::read_to_string(&adapter).unwrap();
     let confirmed = "stage: domain.Confirmed, reference: charge.id)";
@@ -986,8 +1002,8 @@ fn contract_files_deliver_what_their_seal_approves() {
         "stage: domain.Confirmed, reference: paid(charge))",
     ) + r#"
 paid charge:gateway.Charge = case charge.source
-  Ok(gateway.SourceCard(digits)) -> named_tag(charge.tags) <> " card " <> digits
-  Ok(gateway.SourceBank(house)) -> named_tag(charge.tags) <> " bank " <> house
+  Ok(gateway.Card(digits)) -> named_tag(charge.tags) <> " card " <> digits
+  Ok(gateway.Bank(house)) -> named_tag(charge.tags) <> " bank " <> house
   Error(_) -> charge.id
 
 named_tag tags:List(gateway.Tag) = case tags

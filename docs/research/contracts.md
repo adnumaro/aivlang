@@ -10,9 +10,9 @@ The folder and the extension say what a file is, so no line inside can say other
 
 | File | Who writes it | What it holds |
 |---|---|---|
-| `contracts/outbound/NAME.aivf` | The Kit, with the values that the author gives | The destination with ten fields, and each call with six |
-| `contracts/outbound/NAME.shape` | The author | What the calls send and which parts of a reply the program reads |
-| `contracts/outbound/NAME.seal` | The Kit | Every value and claim that needs an approval, and the signatures |
+| `contracts/outbound/NAME.aivf` | The Kit, with the values that the author gives | The destination with ten fields, each call with six, and where the provider has a value that its name does not find |
+| `contracts/outbound/NAME.aivl` | The author | What the calls send and which parts of a reply the program reads, as Aiv types |
+| `contracts/outbound/NAME.seal` | The Kit | Every value and claim that needs an approval, what each name stands for, and the signatures |
 | `samples/NAME.toml` | The Kit records, or somebody writes | Replies, each with its origin |
 
 ### A form that the Kit reads for you
@@ -34,72 +34,94 @@ gateway.charge · 6 of 6 filled.
 - `aivk form gateway` lists the destination, and `aivk form gateway.charge` one of its calls. A call that does not exist yet is made when somebody fills it, and `--remove` takes one out.
 - `aivk form gateway.charge refuse` tells the details of one field from the file.
 - An answer keeps the right values, reports every wrong one at once and says what is left.
-- What a recording shows is the Kit's to say. An author gives `refuse=400,402`, and `aivk contract fill` writes `400 claimed`.
+- `aivk form gateway.charge --use` prints the grant and the call with a row for each outcome. A test pastes it into a program and checks it.
 - A text tool cannot edit the file. After a changed byte it is no form.
 
 **The format prevents mistakes. Only the signature of an approver prevents lies**, because an author with a script can write any file. The Kit judges a value by its own definition and never by what a file says about a field. It reads a file by the names in it, so an older file stays readable when the definition gets a field.
 
 To compare two commits field by field, run `git config diff.aiv.textconv "aivk form"` once in a clone.
 
-Two inputs of one call never share `String`, `Int` or `Bool`, because Aiv passes them by position. `newtype Order String` keeps an order from taking the place of a key. The provider sees no difference.
+### Types are Aiv
+
+The types of a contract were a notation of their own, a `.shape`. A second spelling for a type is a second thing to learn, so they are Aiv declarations now and Aiv's own parser reads them. The file holds nothing else.
+
+```text
+pub type Order { Order(String) }
+pub type Status { Succeeded Failed }
+pub type Charge { Charge(id: String, status: Status, amount: Int, order: String) }
+```
+
+Two inputs of one call never share `String`, `Int` or `Bool`, because Aiv passes them by position. `Order(String)` keeps an order from taking the place of a key. The provider sees no difference.
+
+A type cannot say where a value is. The Kit looks under the name of the field, and for `Failed` it expects the text `failed`. What is elsewhere stands in the form:
+
+| Given to `aivk form` | Meaning |
+|---|---|
+| `gateway.Charge order=metadata.order` | The value under those keys |
+| `gateway.ChargeInput key="header idempotency-key"` | The input travels in that header |
+| `gateway.Part id={key} text={value}` | The key of an entry, and the whole value beside it |
+| `gateway.Datum by=type Note=string Note.text=value` | The text at `type` says the constructor, and `Note` is the text `string` |
+
+An input that the path of its call names is in the path and nowhere else.
+
+**The Kit fills a place that a recording shows.** After a recording it prints a declaration of what arrived, and the author keeps what the program reads. What no type can hold, such as a number with a fraction, is named beside it. If the reply has no `order` and one key called `order` further in, the Kit writes that place into the form with the name of the recording:
+
+```text
+$ aivk contract fill gateway
+Filled contracts/outbound/gateway.aivf from 1 recording:
+Charge.order=metadata.order · from charge.paid
+```
+
+With two such keys, or with none, the author says it. A place that the author gave is never changed. **A recording shows that a value is there, and not that it is the right one.** So the seal lists every place of a reply, and every constructor whose name is not its text, as `Charge.order is at metadata.order`. An approver reads them there, because the form is no text.
 
 ### What a plain record cannot say
 
-Two forms of a reply are common, and `aiv.toml` can declare neither. Each becomes an ordinary Aiv type. `aivk teach --shape` is the lesson.
+Two forms of a reply are common, and `aiv.toml` can declare neither. Each becomes an ordinary Aiv type. `aivk teach --alternatives` is the lesson.
 
 ```text
-record Found
-  parts List(Part)
+pub type Found { Found(parts: List(Part)) }
+pub type Part { Part(id: String, facts: List(Fact)) }
+pub type Fact { Fact(name: String, datum: Datum) }
+pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
 
-record Part
-  id String key
-  facts List(Fact)
-
-choice Datum by type
-  quantity
-    amount Int at value.amount
-  string
-    text String at value
-  unknown
+aivk form parts.Part id={key}
+aivk form parts.Datum by=type Quantity.amount=value.amount Note=string Note.text=value
 ```
 
-The program reads `parts.DatumQuantity(amount)`, `parts.DatumString(text)` and `parts.DatumUnknown`.
+- **Object keys that are data.** `"parts": {"-1": {…}, "44469": {…}}` is a `List(Part)`. The field with the place `{key}` reads the key. `{value}` reads the whole value beside it, if that is no object. JSON gives entries no order, so the host sorts them by key. It reads `[]` as an object without entries, because some providers write that.
+- **A form that a text chooses.** A `case` that leaves out a constructor of `Datum` does not compile, unless it has a row `_`. That row also hides a form that the contract gets later. A text without a constructor makes the whole reply `Unknown`. One more constructor, `Other(String)`, gives the program that text instead.
 
-- **Object keys that are data.** `"parts": {"-1": {…}, "44469": {…}}` is a `List(Part)`. The line with `key` reads the key. `value` reads the whole value beside it, if that is no object. JSON gives entries no order, so the host sorts them by key. It reads `[]` as an object without entries, because some providers write that.
-- **A form that a text chooses.** `choice Datum by type` becomes a type with one constructor for each text. A `case` that leaves one out does not compile, unless it has a row `_`. That row also hides a form that the contract gets later. A text without a line makes the whole reply `Unknown`. `by type or Other` gives the program `DatumOther(text)` instead.
+**The author names every constructor.** The provider can send `unknown`, `ok` or `string`, and a new recording can bring a text that some module already uses as a name. In `aiv.toml` such a text becomes the constructor itself. In a contract the author picks a free name and gives the text.
 
-**A text of the provider never takes a name of the project.** Its constructor starts with the name of the type that the author gave, also in a `set`: `failed` in `set Status` is `StatusFailed`. The provider can send `unknown`, `ok` or `string`, and a new recording can bring a text that some module already uses as a name. The author can rename a record or a field, and nobody can rename a text. In `aiv.toml` a text keeps the plain name. A name that the author chose can still be one that the project declares. The Kit suggests no such name for a field.
+The Kit finds `by` if every object has a text there and each text is called like a constructor. Before anybody declares the type, it says which keys look like data and which text seems to choose. Both are guesses, and the recording judges the declaration.
 
-The author writes the first line of a choice, and `aivk contract fill` adds each text that it recorded with its keys. A line that no recording shows is `claimed`. Before anybody declares either form, the Kit says which keys look like data and which text seems to choose. Both are guesses, and the recording judges the declaration.
-
-A line that a recording contradicts is refused with what the reply has there, before anything is marked. `fill` refuses too, since a mark would turn a contradiction into a claim.
+A field that a recording contradicts is refused with what the reply has there. `fill` refuses too, and it never turns a contradiction into a claim.
 
 ```text
-U005 · contracts/outbound/parts.shape · line 5 · Found.parts · find.two has an object and no list.
-If its keys are data, start record Part with a line for them, as id String key.
+U005 · contracts/outbound/parts.aivl · line 1 · Found.parts · find.two has an object and no list. If its keys are data, give the field of Part that holds one the place {key}.
 ```
 
 ### How far a mismatch reaches
 
 A mismatch refuses the whole reply. The type of a list can say otherwise:
 
-| Line | One item does not fit |
+| Type | One item does not fit |
 |---|---|
-| `facts List(Fact)` | The reply is `Unknown` |
-| `facts List(Result(Fact, Nil))` | The program receives `Error(Nil)` for that item, and the others as they are |
+| `facts: List(Fact)` | The reply is `Unknown` |
+| `facts: List(Result(Fact, Nil))` | The program receives `Error(Nil)` for that item, and the others as they are |
 
 It is the type that Aiv already has for a value that may be missing, so the program needs a row for it. Nothing is dropped without a word: `aivk check` prints how many recorded items are lost and why the first one is.
 
 ```text
-Lost · parts · Part.facts · 1 of 3 recorded items arrive as Error(Nil). In find.two, Datum has no line for "colour".
+Lost · parts · Part.facts · 1 of 3 recorded items arrive as Error(Nil). In find.two, Datum has no constructor for "colour".
 ```
 
-- **It is no way to pass with a wrong line.** If no recorded item fits, U005 refuses the line, and `fill` does too.
-- **An approver sees it.** The seal lists each such list by value, and each choice with an `or Other`.
+- **It is no way to pass with a wrong type.** If no recorded item fits, U005 refuses the field, and `fill` does too.
+- **An approver sees it.** The seal lists each such list by value, and each type with a constructor for any other text.
 - **A reflected credential is no lost item.** It refuses the whole reply, if the host reaches it. In an item whose earlier field does not fit, the host stops there: the item arrives as `Error(Nil)`, and the program does not see the credential.
 - A lost entry loses its key, so the program cannot say which one it was.
 
-The Kit judges a line of a shape in Rust, and the host decodes a reply in Erlang. A test changes every value of one reply in turn, 432 replies in all, and requires both to refuse the same ones and to lose the same number of items. Its first run found a reply that was `null` as a whole, which the shape had passed over.
+The Kit judges a field in Rust, and the host decodes a reply in Erlang. A test changes every value of one reply in turn, 432 replies in all, and requires both to refuse the same ones and to lose the same number of items. Its first run found a reply that was `null` as a whole, which the Kit had passed over. Two probes with random damage ran on 23 December 2026: 1,061 projects with changed types and places, and 1,743 with random recorded replies. The first found that a field of type `Float` stopped `fill` and `seal` with a crash. The second found suggested declarations that the Kit itself refused. Both are fixed, and each suggestion is now accepted as it stands. The scripts are not in the repository.
 
 ### What still has no notation
 
@@ -107,9 +129,9 @@ A form that is chosen by the presence of a key, without a text that says so, has
 
 ## What each statement rests on
 
-A statement about the provider, such as a status, a field or an accepted reply, rests on a recording or is a claim. `aivk contract record shop.place.paid --input key=k1` sends one request through the host's own client and stores the reply as it came. The Kit then writes `unread` beside each key that nothing reads and `claimed` beside each statement that no recording shows. Nobody else writes these words. U005 and U009 refuse a tree in which they are missing or stale.
+A statement about the provider, such as a status, a field or an accepted reply, rests on a recording or is a claim. `aivk contract record shop.place.paid --input key=k1` sends one request through the host's own client and stores the reply as it came. The Kit works out from the types and the recordings what is a claim, each time a command reads the contract. No file says it, so none can say it wrong or be out of date. `check` lists the claims, and the seal has each one that somebody approved. `aivk form gateway.Charge` also says what arrived and nothing reads.
 
-A reply that somebody wrote by hand has the origin `written` and proves nothing. A recording from another host or port proves nothing here either.
+A reply that somebody wrote by hand has the origin `written` and proves nothing. A recording from another host or port proves nothing here either, and `check` says so.
 
 ## What may send
 
@@ -152,7 +174,7 @@ The review is what an approver decides on, so two rules hold for it.
 
 An approval covers this and nothing else:
 
-- every value, claim and written reply of the contract, by value
+- every value, claim and written reply of the contract, and what each name stands for, by value
 - which modules may call the destination, and what the queue sends, when and until which deadline, by value
 - `aiv.toml`, each file of `src/` and `infra/`, and the client of every destination, by digest
 - the name of the project in the trust file
@@ -180,21 +202,24 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 
 | Text | Tokens |
 |---|---|
-| Lesson for an author, `teach --contract` | 552 |
-| Lesson for data keys, choices and lost items, `teach --shape` | 271 |
-| Lesson for an operator, `teach --approval` | 261 |
-| `aivk form gateway`, ten fields with their values | 67 |
-| `aivk form gateway.charge`, six fields | 33 |
-| The details of one field | 78 |
+| Lesson for an author, `teach --contract` | 467 |
+| Lesson for data keys, choices and lost items, `teach --alternatives` | 264 |
+| Lesson for an operator, `teach --approval` | 268 |
+| `aivk form gateway`, ten fields and seven places | 127 |
+| `aivk form gateway.charge`, six fields | 32 |
+| `aivk form gateway.Charge`, five fields and what nothing reads | 40 |
+| `aivk form gateway.charge --use`, the grant and the call | 139 |
+| The details of one field | 77 to 108 |
 | The answer to a fill that leaves nothing open | 11 |
 | The answer to a fill that leaves four fields open | 62 |
 | One wrong value in a fill | 49 |
 | Three wrong values in a fill | 118 |
 | Four open fields, U001 | 90 |
-| A line that a recording contradicts, U005 | 30 to 51 |
+| A field that a recording contradicts, U005 | 28 to 58 |
 | No approval, U006 or U011 | 23 to 26 |
 | Five values that differ from the seal, U006 | 119 |
-| Nine statements without a basis, U005 | 126 |
+
+The types of the gateway take 123 tokens in this edition, and an author writes 46 more for the places that the Kit cannot find. The `.shape` that they replace took 123 for both. The gain is one spelling for a type and fewer rules to learn, and no shorter contract.
 
 ### One fresh author
 
@@ -212,7 +237,7 @@ It reported four texts that were missing or wrong: the lesson never showed the `
 - A mark on a recording has no key. An author can compute one, which passes the author's own check and no environment that trusts a key.
 - An approval has no order. Restoring an older tree with its seal passes.
 - A contract cannot state a limit on a value. The approver has to find `amount` in the program.
-- A key with a space, a comma or a letter outside ASCII cannot be written as `unread`.
+- A key with a space, a dot or a letter outside ASCII is no place that the form can name. No constructor can stand for a text that does not start with a letter.
 - The example is not signed, because a signature in this repository would need a public private key.
 
 ## Admission questions

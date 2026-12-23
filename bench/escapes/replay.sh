@@ -185,13 +185,9 @@ contracted() {
     # Edition 4 keeps its meaning, so the rule is for the next one.
     sed 's/^edition = 4$/edition = 5/' "$work/aiv.toml" > "$work/next" && mv "$work/next" "$work/aiv.toml"
   else
-    case "$edit" in
-      '') ;;
-      # Only the Kit writes a form, so its values go through the Kit.
-      *=*' '*) # shellcheck disable=SC2086
-        "$kit" form shop $edit --project "$work" >/dev/null 2>&1 ;;
-      *) sed "$edit" "$here/approval/contracts/$file" > "$work/contracts/$file" ;;
-    esac
+    # Only the Kit writes a form, so its values go through the Kit.
+    # shellcheck disable=SC2086
+    [ -z "$edit" ] || "$kit" form shop $edit --project "$work" >/dev/null 2>&1
     "$kit" contract seal shop "$work" >/dev/null 2>&1
   fi
   # The environment of an author: no key is trusted and no credential is set.
@@ -437,6 +433,16 @@ one_start_fails() {
   else still "$1 orders/two.json" "$(first "$out")"; fi
 }
 
+# The recorded reply has a text that no type of the contract declares. No command
+# calls such a project fine.
+contradicted() {
+  out=$(unset AIV_TRUST_FILE; "$kit" evidence "$here/filled" 2>&1)
+  case "$out" in
+    *U005*) closed "$1 filled, aivk evidence" ;;
+    *) still "$1 filled, aivk evidence" "$(first "$out")" ;;
+  esac
+}
+
 # The recorded reply holds a line of the Kit's own words, and a terminal code.
 filled_line() {
   work=$(mktemp -d) || return
@@ -565,7 +571,7 @@ if has form; then
   same_start C5
   forged_line C6
   filled_line C7
-  contracted C4 U005 's/ claimed//' outbound/shop.shape evidence
+  contradicted C4
 else
   skip "C1 C2 C3 C4 C5 C6 C7" "form command"
 fi

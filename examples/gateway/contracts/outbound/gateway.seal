@@ -1,8 +1,8 @@
-digest 8b5b8ccc82dc3dd88e48eaab4fa0d2f8006a3329f0e09db426504686de3d674b
+digest de69a9dc1fb9f4a535fd7741ccce504efa99ba86e1a055080d3e09a0ce326855
 
 authority
-  outbound/gateway.aivf c59841bc2ffa5cf9bb11ffb876d019e872f144e380c4042156f8aa178d6be88e
-  outbound/gateway.shape 376bad895f8757881339014f937e9ee98d158146e67c97e3575cb5295b512a10
+  outbound/gateway.aivf d4150eda04e1599dc5576175e6bdfad25b03be26f8ff437bc9b5c9201f9b66c2
+  outbound/gateway.aivl 82d90447747e915b3b21f0be697ed2d796f52ff7bfa78e6c81e7da7afb3cfd90
   host localhost
   port 8443
   timeout_ms 3000
@@ -29,6 +29,12 @@ authority
 claims
   Status.failed
   charge.refuse 400
+
+names
+  Charge.order is at metadata.order
+  Page.charges is at data
+  ApiError.kind is at error.type
+  ApiError.code is at error.code
 
 samples
   charge.declined recorded 92d1efb550834656a86c27bc151939c1f543bd521292073e1872c4a28d255475

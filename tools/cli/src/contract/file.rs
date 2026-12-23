@@ -8,7 +8,7 @@
 //!
 //! The mark at the end has no key. It tells an accident and a tool that edits
 //! text from the Kit. Whoever computes it on purpose still needs an approver.
-use super::{CALL, OUTBOUND, form};
+use super::{CALL, OUTBOUND, form, types};
 use crate::infra::identifier;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -25,11 +25,24 @@ const MARK: usize = 32;
 
 pub type Values = Vec<Option<String>>;
 
-/// The values of a destination and of each call, in the order of the definition.
+/// The values of a destination and of each call, in the order of the definition,
+/// and what the types leave out.
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct Sheet {
     pub fields: Values,
     pub calls: BTreeMap<String, Values>,
+    /// By the name of a field or a constructor, as `Charge.order`. One that is
+    /// not here has what its name says.
+    pub places: BTreeMap<String, Given>,
+}
+
+/// Where the provider has a field, its text for a constructor, or the place of
+/// the text that chooses one.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Given {
+    pub at: String,
+    /// The recording from which the Kit took it. Otherwise the author gave it.
+    pub from: Option<String>,
 }
 
 fn digest(bytes: &[u8]) -> [u8; MARK] {
@@ -48,7 +61,13 @@ pub fn encode(name: &str, sheet: &Sheet) -> Vec<u8> {
     let calls: Vec<_> = calls
         .map(|(call, values)| json!({"name":call,"fields":fields(CALL, values)}))
         .collect();
-    let whole = json!({"name":name,"fields":fields(OUTBOUND, &sheet.fields),"calls":calls});
+    let told = |field: &form::Field| json!({"name":field.name,"takes":field.takes(),"details":field.details,"example":field.example});
+    let places = sheet.places.iter();
+    let places: Vec<_> = places
+        .map(|(name, given)| json!({"name":name,"value":given.at,"from":given.from}))
+        .collect();
+    let types: Vec<_> = form::TYPES.iter().map(told).collect();
+    let whole = json!({"name":name,"fields":fields(OUTBOUND, &sheet.fields),"calls":calls,"types":types,"places":places});
     let mut out = MAGIC.to_vec();
     out.extend(whole.to_string().as_bytes());
     out.extend(digest(&out));
@@ -81,14 +100,41 @@ pub fn decode(bytes: &[u8]) -> Option<(String, Sheet)> {
     };
     let mut sheet = Sheet {
         fields: values(OUTBOUND, &whole)?,
-        calls: BTreeMap::new(),
+        ..Sheet::default()
     };
     for call in whole["calls"].as_array()? {
         let name = call["name"].as_str().filter(|name| identifier(name))?;
         sheet.calls.insert(name.into(), values(CALL, call)?);
     }
+    // A file from before the places has none.
+    for given in whole["places"].as_array().into_iter().flatten() {
+        let name = given["name"].as_str().filter(|name| titled(name))?;
+        let at = given["value"].as_str()?;
+        form::judge(form::about(name), at).ok()?;
+        let from = match &given["from"] {
+            Value::Null => None,
+            from => Some(from.as_str().filter(|from| sampled(from))?.to_owned()),
+        };
+        let at = at.to_owned();
+        sheet.places.insert(name.into(), Given { at, from });
+    }
     let name = whole["name"].as_str().filter(|name| identifier(name))?;
     Some((name.into(), sheet))
+}
+
+/// Charge.order, Status.Failed, Datum.by or Datum.Quantity.amount.
+pub fn titled(name: &str) -> bool {
+    let parts: Vec<_> = name.split('.').collect();
+    matches!(parts.len(), 2 | 3)
+        && types::nominal(parts[0])
+        && parts[1..]
+            .iter()
+            .all(|p| identifier(p) || types::nominal(p))
+}
+
+/// The name of a recording, as charge.paid.
+fn sampled(name: &str) -> bool {
+    name.split('.').count() == 2 && name.split('.').all(identifier)
 }
 
 fn plain(value: &str) -> bool {
@@ -115,6 +161,13 @@ pub fn values(text: &str) -> Values {
 mod tests {
     use super::*;
 
+    fn given(at: &str, from: Option<&str>) -> Given {
+        Given {
+            at: at.into(),
+            from: from.map(str::to_owned),
+        }
+    }
+
     fn sample() -> Sheet {
         let filled = |count: usize, value: &str| {
             let mut values = vec![None; count];
@@ -124,6 +177,10 @@ mod tests {
         Sheet {
             fields: filled(form::OUTBOUND.len(), "localhost"),
             calls: BTreeMap::from([("charge".into(), filled(form::CALL.len(), "POST"))]),
+            places: BTreeMap::from([
+                ("Charge.order".into(), given("metadata.order", None)),
+                ("Status.Failed".into(), given("failed", Some("charge.no"))),
+            ]),
         }
     }
 
@@ -159,7 +216,25 @@ mod tests {
         fields.remove(1);
         fields.swap(3, 4);
         assert_eq!(decode(&marked(&whole.to_string())).unwrap().1, sample());
+        let good = whole.clone();
         whole["fields"][0]["name"] = json!("title");
         assert_eq!(decode(&marked(&whole.to_string())), None);
+        // The same for a place, by its name, its value and its recording.
+        for (key, value) in [
+            ("name", "charge.order"),
+            ("name", "Charge.order\n"),
+            ("value", "a..b"),
+            ("value", "header Content-Type"),
+            ("from", "x\ny"),
+        ] {
+            let mut whole = good.clone();
+            whole["places"][0][key] = json!(value);
+            assert_eq!(decode(&marked(&whole.to_string())), None, "{value}");
+        }
+        let mut old = good;
+        old.as_object_mut().unwrap().remove("places");
+        let places = BTreeMap::new();
+        let sheet = Sheet { places, ..sample() };
+        assert_eq!(decode(&marked(&old.to_string())).unwrap().1, sheet);
     }
 }

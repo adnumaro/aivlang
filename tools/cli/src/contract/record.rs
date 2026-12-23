@@ -68,7 +68,7 @@ pub fn record(
     let approval = match approved(name, &parts) {
         Ok(seal) => {
             let differences =
-                seal.differences(&place(name, SEAL), &basis.authority, &[], ("", &[]));
+                seal.differences(&place(name, SEAL), &basis.authority, &[], &[], ("", &[]));
             if differences.is_empty() {
                 doubt(trust.as_ref(), name, &seal, &basis.samples, None)?
             } else {
@@ -261,6 +261,6 @@ pub fn record(
         ));
     }
     say("The reply is stored as it came. Do not commit personal data.");
-    // What a recording shows, the Kit writes. Nobody edits a marker.
-    fill::fill(root, name, false)
+    // What a recording shows, the Kit writes.
+    fill::fill(root, name, Some(&title))
 }

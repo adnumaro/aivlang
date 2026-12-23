@@ -82,11 +82,10 @@ impl Drop for Provider {
 }
 
 /// Fill a form through the Kit, which alone writes one. `text` has a line for
-/// each field. One with ? stays open, and the Kit says itself what is claimed.
+/// each field. One with ? stays open.
 fn fill_form(root: &Path, name: &str, text: &str) {
     let given = text.lines().filter_map(|line| {
         let (field, value) = line.split_once(": ")?;
-        let value = value.replace(" claimed", "");
         (!value.starts_with('?')).then(|| format!("{field}={value}"))
     });
     let mut command = Command::new(KIT);
@@ -96,7 +95,7 @@ fn fill_form(root: &Path, name: &str, text: &str) {
 }
 
 /// The same destination as the table below, as filled contract files.
-const CONTRACTS: [(&str, &str); 4] = [
+const CONTRACTS: [(&str, &str); 7] = [
     (
         "",
         r#"host: $host
@@ -107,7 +106,7 @@ secret_env: PAYMENTS_TOKEN
 test_loopback: $loopback
 body: json
 fixed: none
-keep: request-id claimed, x-echo claimed
+keep: request-id, x-echo
 error: Problem
 "#,
     ),
@@ -116,8 +115,8 @@ error: Problem
         r#"method: GET
 path: /v1/{target}
 reply: Charge
-accept: 200 claimed
-refuse: 402 claimed
+accept: 200
+refuse: 402
 "#,
     ),
     (
@@ -125,44 +124,30 @@ refuse: 402 claimed
         r#"method: POST
 path: /v1/{target}
 reply: Short
-accept: 200 claimed
+accept: 200
 refuse: none
 "#,
     ),
     (
-        ".shape",
-        r#"newtype Key String
-newtype Order String
+        ".aivl",
+        r#"pub type Key { Key(String) }
+pub type Order { Order(String) }
 
-set Status claimed
-  paid
+pub type Status { Paid }
+pub type Line { Line(n: Int) }
+pub type Short { Short(id: String, amount: Int) }
+pub type Problem { Problem(code: String) }
+pub type Charge { Charge(id: String, status: Status, amount: Int, note: Result(String, Nil), lines: List(Line)) }
 
-record Line claimed
-  n Int
-
-record Short claimed
-  id String
-  amount Int
-
-record Problem claimed
-  code String at error.code
-
-record Charge claimed
-  id String
-  status Status
-  amount Int
-  note Result(String, Nil) at extra.note
-  lines List(Line) at extra.lines
-
-record ProbeInput
-  target String path
-
-record SendInput
-  target String path
-  key Key header idempotency-key
-  order Order at meta.order
-  amount Int
+pub type ProbeInput { ProbeInput(target: String) }
+pub type SendInput { SendInput(target: String, key: Key, order: Order, amount: Int) }
 "#,
+    ),
+    (".Problem", "code: error.code\n"),
+    (".Charge", "note: extra.note\nlines: extra.lines\n"),
+    (
+        ".SendInput",
+        "key: header idempotency-key\norder: meta.order\n",
     ),
 ];
 
@@ -213,7 +198,7 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
         fs::create_dir_all(root.join("contracts/outbound")).unwrap();
     }
     for (name, host, port, timeout, loopback) in destinations {
-        // The shape gives the two texts a type each. The provider sees no change.
+        // The types give the two texts one each. The provider sees no change.
         let (key, order) = if contracts {
             (format!("{name}.Key(key)"), format!("{name}.Order(order)"))
         } else {
@@ -229,7 +214,7 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
                     .replace("$port", &ports[port].to_string())
                     .replace("$timeout", &timeout.to_string())
                     .replace("$loopback", &loopback.to_string());
-                if file == ".shape" {
+                if file == ".aivl" {
                     let to = root.join(format!("contracts/outbound/{name}{file}"));
                     fs::write(to, filled).unwrap();
                 } else {
@@ -249,14 +234,12 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("aiv.toml"), manifest).unwrap();
     for (name, ..) in destinations.iter().filter(|_| contracts) {
-        for step in ["fill", "seal"] {
-            let out = Command::new(KIT)
-                .args(["contract", step, name])
-                .arg(root)
-                .output()
-                .unwrap();
-            assert!(out.status.success(), "{out:?}");
-        }
+        let out = Command::new(KIT)
+            .args(["contract", "seal", name])
+            .arg(root)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
     }
     fs::write(root.join("src/main.aivl"), "main = 0\n").unwrap();
     fs::write(root.join("src/gateway.aivl"), source).unwrap();
@@ -540,8 +523,7 @@ fn exact(contracts: bool) {
 
     // Every response carries a request identifier, whatever its outcome.
     let traced = json!({"request-id":"req_1"});
-    let status = if contracts { "status_paid" } else { "paid" };
-    let answer = |note: Value, lines: Value| json!({"answered":["ch_1",status,1200,note,lines],"kept":traced});
+    let answer = |note: Value, lines: Value| json!({"answered":["ch_1","paid",1200,note,lines],"kept":traced});
     let unknown = |cause: Value| json!({"unknown":cause,"kept":traced});
     // Without a response there is nothing to keep.
     let silent = |cause: &str| json!({"unknown":cause,"kept":{}});
@@ -768,13 +750,12 @@ fn the_kit_records_a_provider_that_nobody_described() {
         assert!(!ok && text.contains(why), "{args:?} {text}");
     };
     let place = |file: &str| root.join("contracts/outbound").join(file);
-    let edit = |file: &str, from: &str, to: &str| {
-        let text = fs::read_to_string(place(file)).unwrap();
-        assert!(text.contains(from), "{from} · {text}");
-        fs::write(place(file), text.replacen(from, to, 1)).unwrap();
-    };
     let samples = || fs::read_to_string(root.join("samples/gateway.toml")).unwrap();
-    let shape = || fs::read_to_string(place("gateway.shape")).unwrap();
+    let listed = |name: &str| {
+        let mut command = Command::new(KIT);
+        command.args(["form", name, "--project"]).arg(root);
+        String::from_utf8(command.output().unwrap().stdout).unwrap()
+    };
 
     let port = provider.ports["honest"].to_string();
     let form = format!(
@@ -791,8 +772,13 @@ fn the_kit_records_a_provider_that_nobody_described() {
         "gateway.search",
         "method: GET\npath: /v1/charges?delivery={delivery}\nreply: Page\naccept: 200\nrefuse: none\n",
     );
-    let inputs = "newtype Ticket String\nnewtype Order String\n\nrecord ChargeInput\n  key Ticket header idempotency-key\n  amount Int\n  currency String\n  order Order at metadata.order\n  delivery Ticket at metadata.delivery\n\nrecord SearchInput\n  delivery Ticket path\n";
-    fs::write(place("gateway.shape"), inputs).unwrap();
+    let inputs = "pub type Ticket { Ticket(String) }\npub type Order { Order(String) }\n\npub type ChargeInput { ChargeInput(key: Ticket, amount: Int, currency: String, order: Order, delivery: Ticket) }\npub type SearchInput { SearchInput(delivery: Ticket) }\n";
+    fs::write(place("gateway.aivl"), inputs).unwrap();
+    fill_form(
+        root,
+        "gateway.ChargeInput",
+        "key: header idempotency-key\norder: metadata.order\ndelivery: metadata.delivery\n",
+    );
     let charge = |sample: &str, order: &str, key: &str| -> Vec<String> {
         let mut args = vec![
             "contract".into(),
@@ -829,20 +815,21 @@ fn the_kit_records_a_provider_that_nobody_described() {
         "{said}"
     );
     assert!(samples().contains(&format!("origin = \"recorded localhost:{port} ")));
-    assert!(
-        said.contains("\n  order String at metadata.order\n")
-            && said.contains("record Charge · Replace ? with the lines that the program needs"),
-        "{said}"
-    );
-    let block =
-        "\nrecord Charge\n  ?\n  amount, currency, id, livemode, metadata, object, status unread\n";
-    assert!(shape().ends_with(block), "{}", shape());
+    let whole = "\nCharge is not declared. Keep what the program reads of charge.paid, in contracts/outbound/gateway.aivl:\npub type Charge { Charge(amount: Int, currency: String, id: String, livemode: Bool, delivery: String, order: String, object: String, status: String) }\n";
+    assert!(said.contains(whole), "{said}");
 
-    // The author chooses. The Kit keeps the rest of the list.
-    edit(
-        "gateway.shape",
-        "record Charge\n  ?\n",
-        "set Status\n  succeeded\n  failed\n\nrecord Charge\n  id String\n  status Status\n  amount Int\n  currency String\n  order String at metadata.order\n",
+    // The author keeps what the program reads. The Kit finds where it is.
+    let declare = |more: &str| {
+        let text = fs::read_to_string(place("gateway.aivl")).unwrap();
+        fs::write(place("gateway.aivl"), text + more).unwrap();
+    };
+    declare(
+        "\npub type Status { Succeeded Failed }\npub type Charge { Charge(id: String, status: Status, amount: Int, currency: String, order: String) }\n",
+    );
+    let said = done(&provider, &["contract", "fill", "gateway"]);
+    assert!(
+        said.starts_with("Filled contracts/outbound/gateway.aivf from 1 recording:\nCharge.order=metadata.order · from charge.paid\n"),
+        "{said}"
     );
     fill_form(root, "gateway.charge", "accept: 200\nrefuse: 402");
     let declined = charge("declined", "declined-2", "t-2");
@@ -858,25 +845,19 @@ fn the_kit_records_a_provider_that_nobody_described() {
             "delivery=t-1",
         ],
     );
-    done(&provider, &["contract", "fill", "gateway"]);
-    edit(
-        "gateway.shape",
-        "record ApiError\n  ?\n",
-        "record ApiError\n  kind String at error.type\n  code Result(String, Nil) at error.code\n",
+    // One place has no name that the Kit could find, so the author gives it.
+    declare(
+        "pub type ApiError { ApiError(error_type: String, code: Result(String, Nil)) }\npub type Page { Page(charges: List(Charge)) }\n",
     );
-    edit(
-        "gateway.shape",
-        "record Page\n  ?\n",
-        "record Page\n  charges List(Charge) at data\n",
+    fill_form(root, "gateway.Page", "charges: data");
+    assert_eq!(
+        listed("gateway.ApiError"),
+        "error_type=error.type · from charge.declined\ncode=error.code · from charge.declined\nNot read by ApiError · error.message String\n"
     );
-    done(&provider, &["contract", "fill", "gateway"]);
-    for line in [
-        "\n  livemode, metadata.delivery, object unread\n",
-        "\n  error.message unread\n",
-        "\n  has_more, object unread\n",
-    ] {
-        assert!(shape().contains(line), "{}", shape());
-    }
+    assert_eq!(
+        listed("gateway.Page"),
+        "charges=data\nNot read by Page · has_more Bool, object String\n"
+    );
     // One thing is left that this provider never sent. The author is done, and
     // an operator decides on it.
     let said = done(&provider, &["check"]);
@@ -966,7 +947,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
     assert_eq!(seen["authorized"], rehearsed);
     operator.approve(root, "gateway");
     // They serve no other contract, also for the same place and call.
-    fs::copy(place("gateway.shape"), place("twin.shape")).unwrap();
+    fs::copy(place("gateway.aivl"), place("twin.aivl")).unwrap();
     fill_form(root, "twin", &form);
     fill_form(
         root,
@@ -989,7 +970,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
         "{said}"
     );
     fs::remove_file(twin).unwrap();
-    for file in ["twin.aivf", "twin.shape"] {
+    for file in ["twin.aivf", "twin.aivl"] {
         fs::remove_file(place(file)).unwrap();
     }
     // The same recordings serve no other project of the same recorder.
@@ -1112,18 +1093,18 @@ each all:List(parts.Fact) = case all
   [fact, ..rest] -> datum(fact.datum) <> "," <> each(rest)
 
 datum value:parts.Datum = case value
-  parts.DatumQuantity(unit) -> unit
-  parts.DatumString(text) -> text
-  parts.DatumUnknown -> "?"
+  parts.Quantity(unit) -> unit
+  parts.Note(text) -> text
+  parts.Unknown -> "?"
 "#
         );
         fs::write(root.join("src/main.aivl"), main).unwrap();
     };
     program("44469");
-    let shape = "record FindInput\n  ids String path\n\nrecord Found\n  parts List(Part)\n\nrecord Part\n  id String key\n  facts Result(List(Fact), Nil)\n\nrecord Fact\n  datum Datum\n\nchoice Datum by type\n  quantity\n    unit String at value.unit\n  string\n    text String at value\n  unknown\n";
+    let types = "pub type FindInput { FindInput(ids: String) }\n\npub type Found { Found(parts: List(Part)) }\npub type Part { Part(id: String, facts: Result(List(Fact), Nil)) }\npub type Fact { Fact(datum: Datum) }\npub type Datum { Quantity(unit: String) Note(text: String) Unknown }\n";
     for (file, text) in [
         ("aiv.toml", "edition = 4\nentry = \"main\"\n\n[modules.main]\nimports = [\"aiv/console\"]\nexports = [\"main\"]\ngrants = [\"Print\", \"Http<parts>\"]\n".to_owned()),
-        ("contracts/outbound/parts.shape", shape.into()),
+        ("contracts/outbound/parts.aivl", types.into()),
     ] {
         fs::write(root.join(file), text).unwrap();
     }
@@ -1137,6 +1118,12 @@ datum value:parts.Datum = case value
         "parts.find",
         "method: GET\npath: /v1/parts?ids={ids}\nreply: Found\naccept: 200\nrefuse: none\n",
     );
+    fill_form(root, "parts.Part", "id: {key}\n");
+    fill_form(
+        root,
+        "parts.Datum",
+        "by: type\nNote: string\nNote.text: value\n",
+    );
     let kit = |args: &[&str]| {
         let mut command = Command::new(KIT);
         provider.host(command.args(args).current_dir(root))
@@ -1149,20 +1136,13 @@ datum value:parts.Datum = case value
         "ids=44469",
     ]);
     assert!(out.status.success(), "{out:?}");
-    // The Kit adds what nobody reads, and nothing is left to claim.
-    let filled = fs::read_to_string(root.join("contracts/outbound/parts.shape")).unwrap();
-    for line in [
-        "  batch unread",
-        "  label, missing unread",
-        "  name unread",
-        "    value.amount unread",
-    ] {
-        assert!(
-            filled.lines().any(|found| found == line),
-            "{line} · {filled}"
-        );
-    }
-    assert!(!filled.contains("claimed"), "{filled}");
+    // The Kit finds the last place, and nothing is left to claim.
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        said.contains("\nDatum.Quantity.unit=value.unit · from find.two\n")
+            && !said.contains("Claimed"),
+        "{said}"
+    );
     for (id, printed) in [
         ("44469", "-1:none 44469:g,zinc,?, .\n"),
         ("absent", "-1:none .\n"),
@@ -1182,12 +1162,12 @@ datum value:parts.Datum = case value
     }
     // Now an item that does not fit is lost alone. A credential is no such item
     // and still refuses the whole reply.
-    let shape = root.join("contracts/outbound/parts.shape");
-    let mut text = fs::read_to_string(&shape).unwrap();
+    let types = root.join("contracts/outbound/parts.aivl");
+    let mut text = fs::read_to_string(&types).unwrap();
     for ty in ["Part", "Fact"] {
         text = text.replace(&format!("List({ty})"), &format!("List(Result({ty}, Nil))"));
     }
-    fs::write(&shape, text).unwrap();
+    fs::write(&types, text).unwrap();
     for (id, printed) in [
         ("44469", "-1:none 44469:g,zinc,?, .\n"),
         ("7", "7:lost, .\n"),

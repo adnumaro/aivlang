@@ -218,7 +218,7 @@ pub fn review(root: &Path, app: &Checked) -> Result<(), Diagnostic> {
         if !issues.is_empty() {
             continue;
         }
-        if destination.prefixed {
+        if destination.constructors.is_some() {
             // A contract file declares it, and nobody states anything by hand.
             list.line(shown![
                 "An operator approves these replies with aivk contract seal ",
@@ -606,7 +606,7 @@ fn compare(
         let (destination, tag) = (text("destination"), text("type"));
         // In a contract such a field is marked as a claim, and an approver
         // decides on it.
-        if declared[destination].prefixed {
+        if declared[destination].constructors.is_some() {
             continue;
         }
         let mut types = declared[destination].types.keys();

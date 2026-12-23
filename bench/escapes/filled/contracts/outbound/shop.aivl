@@ -1,0 +1,5 @@
+pub type Found { Found(parts: List(Part), datum: Datum) }
+pub type Part { Part(id: String, label: String, state: Result(State, Nil)) }
+pub type State { Open }
+pub type Datum { Note(text: String) }
+pub type FindInput { FindInput(key: String) }
