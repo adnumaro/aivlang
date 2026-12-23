@@ -1,2 +1,2 @@
-pub type Order { Order(id: String) }
-pub type FindInput { FindInput(key: String) }
+Order(id String)
+FindInput(key String)

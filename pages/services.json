@@ -287,7 +287,7 @@
     "method": "Route HTTPS through a TCP proxy to three Linux service containers. Replace PostgreSQL 19 at a new IP with its data and certified DNS name intact.",
     "result": "PostgreSQL saw three distinct TLS clients. Each service handled requests before and after the change without restarting. The original task, an update and the retried creation receipt verified against two revisions.",
     "limit": "This local Docker trial checked reconnection after readiness. It excludes interruption duration, replication and volume loss.",
-    "source": "evidence-database-address-changes"
+    "source": "changelog-0-2-0-dev-30"
   },
   {
     "version": "0.2.0-dev.30",
@@ -297,7 +297,7 @@
     "method": "Supply a different trust root to the administrative client. Present an untrusted issuer and an uncertified DNS alias to the bundled host, then change the HTTP authority.",
     "result": "The clients rejected the database trust and name substitutions. The incorrect HTTP authority returned 400.",
     "limit": "These controls apply to the historical Postgrex build on a local Docker network.",
-    "source": "evidence-database-address-changes"
+    "source": "changelog-0-2-0-dev-30"
   },
   {
     "version": "0.2.0-dev.30",
@@ -487,7 +487,7 @@
     "method": "Terminate migration during destination readback with two projects and five source revisions. Reuse the same destination name and grant epoch, then roll back.",
     "result": "The interruption returned in 3,543 ms with no target schema and unchanged source history. The retry produced 458 rows in 4,086 ms. Verified rollback took 2,692 ms and preserved both histories.",
     "limit": "This was one local run with other tests in progress. The CLI times include compilation and are separate from the three final trials.",
-    "source": "repartition-verification"
+    "source": "changelog-0-2-0-dev-28"
   },
   {
     "version": "0.2.0-dev.28",
@@ -657,7 +657,7 @@
     "method": "Compile a small task service with all three new implementations and again with manifest-based selection on OTP 29. Inspect the packaged task and aggregate modules.",
     "result": "The generated program shrank from 48,172 to 32,428 bytes. The task omitted all three implementations. The aggregate kept relationships and omitted the document index writer.",
     "limit": "The size comparison used two integration builds on one host before bundling the database driver.",
-    "source": "evidence-integration-findings"
+    "source": "changelog-0-2-0-dev-27"
   },
   {
     "version": "0.2.0-dev.27",
@@ -667,7 +667,7 @@
     "method": "Package on an ARM64 Mac and run the 1,910,669-byte archive as an unprivileged user on Linux ARM64. Create metadata and a flow, retry, list and read presence.",
     "result": "The first client stopped before sending a request because its image lacked a CA bundle. With a read-only system bundle, every request returned 200 and a separate count found three ledger frames.",
     "limit": "The historical archive carried Postgrex and used database loopback. The check covered the generated application on ARM64.",
-    "source": "linux-independent-documents-on-linux-arm64"
+    "source": "changelog-0-2-0-dev-27"
   },
   {
     "version": "0.2.0-dev.27",

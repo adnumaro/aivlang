@@ -142,3 +142,15 @@ fn negated_binop_is_parenthesised() {
 fn negated_binop_is_parenthesised_2() {
     assert_erl!("pub fn wibble(a, b, c) { !{ a && b || c } }")
 }
+
+// `/=` compares numbers by value and `=:=` by type and sign. With it 0.0 and
+// -0.0, or the JSON numbers 1 and 1.0, were neither equal nor different.
+#[test]
+fn not_equal_is_the_opposite_of_equal() {
+    assert_erl!("pub fn main(a, b) { #(a == b, a != b) }")
+}
+
+#[test]
+fn assert_not_equal_is_the_opposite_of_equal() {
+    assert_erl!("pub fn main(a, b) { assert a != b }")
+}

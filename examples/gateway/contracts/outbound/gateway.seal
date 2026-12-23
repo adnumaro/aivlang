@@ -1,4 +1,4 @@
-digest 97ee9cb2cd924d07216ad6d1c9c60d83aeff6f2fa7fe0dba54f0e8a6900eaeac
+digest 6c0332522df6e7c7122bbd09d820f4cea3d6fb7afaf251eccc7228a222cc6a2a
 
 authority
   host=localhost
@@ -36,14 +36,14 @@ places
   Page.charges=data
 
 types
-  pub type ApiError { ApiError(kind: String, code: Result(String, Nil)) }
-  pub type Charge { Charge(id: String, status: Status, amount: Int, currency: String, order: String) }
-  pub type ChargeInput { ChargeInput(key: Ticket, amount: Int, currency: String, order: Order, delivery: Ticket) }
-  pub type Order { Order(String) }
-  pub type Page { Page(charges: List(Charge)) }
-  pub type SearchInput { SearchInput(delivery: Ticket) }
-  pub type Status { Succeeded Failed }
-  pub type Ticket { Ticket(String) }
+  ApiError(kind String, code Result(String, Nil))
+  Charge(id String, status Status, amount Int, currency String, order String)
+  ChargeInput(key Ticket, amount Int, currency String, order Order, delivery Ticket)
+  Order(String)
+  Page(charges List(Charge))
+  SearchInput(delivery Ticket)
+  Status = Succeeded | Failed
+  Ticket(String)
 
 project
   dispatch.on stage=Pending

@@ -1,0 +1,12 @@
+main _key next Parcel prior = case prior
+  Error(Nil) -> validate_new(next)
+  Ok(_) -> Reject("exists")
+
+validate_new next Parcel =
+  next.weight > 0 && next.destination != "" -> Commit
+  _ -> Reject("invalid")
+
+quote view ParcelView request QuoteRequest =
+  let kilograms = (view.weight + 999) / 1000
+  request.rate <= 0 -> Error(FieldError("rate"))
+  _ -> Ok(Quote(kilograms * request.rate))

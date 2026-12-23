@@ -4,7 +4,7 @@
 
 A project without `contracts/` declares its destinations in `aiv.toml`. The [gateway example](../../examples/gateway/contracts/outbound/gateway.seal) declares the same destination as the [payments example](../../examples/payments/aiv.toml). Every key, provider and reply is synthetic. No real provider was contacted, and who holds the keys of a real project is not decided.
 
-**One gap is known.** A project in edition 4 can declare a real place in `aiv.toml` without a signature, see the [limits](#limits). Where a key is trusted, no review found a way to send without a trusted signature. No fresh reviewer has tried [what an approver reads](#the-approver). What reviewers and tests found is in the [record of escapes](escapes.md#a-contract-that-nobody-approved).
+**One gap is known.** A project can declare a real place in `aiv.toml` without a signature, see the [limits](#limits). Where a key is trusted, no review found a way to send without a trusted signature. No fresh reviewer has tried [what an approver reads](#the-approver). What reviewers and tests found is in the [record of escapes](escapes.md#a-contract-that-nobody-approved).
 
 ## Files
 
@@ -72,15 +72,15 @@ U005 · 1 open, first Charge.order · Written, but nothing builds until it is cl
 
 ### Types are Aiv
 
-The types of a contract are Aiv declarations, because a second spelling for a type would be a second thing to learn. **The compiler reads the file as it reads a module of `src/` that holds types, and its refusal stands with its own code**: `P001` for the syntax, `P007` for anything that is no `pub type`, `T001` for two declarations of one name. A name that nobody has declared yet is `T001` too, and counts as open: `aivk contract fill` says what a recording has for it.
+The types of a contract are Aiv declarations, because a second spelling for a type would be a second thing to learn. **The compiler reads the file as it reads a module of `src/` that holds types, and its refusal stands with its own code**: `P003` for the syntax, `P009` for fields without names, `T001` for two declarations of one name. A name that nobody has declared yet is `T001` too, and counts as open: `aivk contract fill` says what a recording has for it.
 
 ```text
-pub type Order { Order(String) }
-pub type Status { Succeeded Failed }
-pub type Charge { Charge(id: String, status: Status, amount: Int, order: String) }
+Order(String)
+Status = Succeeded | Failed
+Charge(id String, status Status, amount Int, order String)
 ```
 
-Two inputs of one call never share `String`, `Int` or `Bool`, because Aiv passes them by position. `Order(String)` keeps an order from taking the place of a key. The provider sees no difference.
+Two inputs of one call never share `String`, `Int` or `Bool`, because a call takes them by position. `Order(String)` keeps an order from taking the place of a key. The provider sees no difference.
 
 **The host cannot decode or send every type that the compiler accepts.** Everything that it cannot is here, and U004 names one of these lines:
 
@@ -88,7 +88,7 @@ Two inputs of one call never share `String`, `Int` or `Bool`, because Aiv passes
 - A constructor has at most 64 letters and digits.
 - A field has at most 64 characters, and none is called `by`.
 - A type has no parameters.
-- The file imports nothing.
+- The file holds types and no equation.
 - The type of a field is String, Int, Bool, a type of this file, `List(T)`, or `Result(T, Nil)` for a value that may be missing.
 - Each field has a name. Two go without: the one value of a type that keeps inputs apart, as `Order(String)`, and one `Other(String)`, which carries any other text.
 - A type has 1 to 64 fields, or 1 to 64 constructors beside `Other(String)`.
@@ -127,10 +127,10 @@ With two such keys, or with none, the author says it. A place that the author ga
 Two forms of a reply are common, and `aiv.toml` can declare neither. Each becomes an ordinary Aiv type. `aivk teach --alternatives` is the lesson.
 
 ```text
-pub type Found { Found(parts: List(Part)) }
-pub type Part { Part(id: String, facts: List(Fact)) }
-pub type Fact { Fact(name: String, datum: Datum) }
-pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
+Found(parts List(Part))
+Part(id String, facts List(Fact))
+Fact(name String, datum Datum)
+Datum = Quantity(amount Int) | Note(text String) | Unknown
 
 aivk form parts Part.id={key}
 aivk form parts Datum.by=type Datum.Quantity.amount=value.amount Datum.Note=string Datum.Note.text=value
@@ -154,10 +154,10 @@ U005 · contracts/outbound/parts.aivl · line 1 · Found.parts · find.two has a
 A new text of the provider makes the whole reply `Unknown`, until somebody declares a constructor for it. Then the compiler asks each `case` that decides by the type. A row `_` would answer in its place, and a disputed charge could count as a paid one. So `T007` refuses such a row where another row names a constructor of the type:
 
 ```text
-T007 · This row would also take a form that the provider adds later, and nobody would decide about it. Name each one that has no row of its own: gateway.Quantity(_), gateway.Unknown.
+T007 · This row would also take a form that the provider adds later, and nobody would decide about it. Name each one that has no row of its own: Quantity(_), gateway.Unknown.
 ```
 
-- The question is whether the rows would still cover everything with one more constructor. So it also finds `[_, ..rest]` after `[gateway.Fact(_, gateway.Note(text)), ..rest]`, and it accepts `[_, _, ..]`, which is about the length of the list.
+- The question is whether the rows would still cover everything with one more constructor. So it also finds `[_, ..rest]` after `[Fact(datum: Note(text), ..), ..rest]`, and it accepts `[_, _, ..]`, which is about the length of the list.
 - A `case` that only passes the value on is free, and so is a type that only the program sends.
 - It holds for the types of a contract, closed sets too, and not for a table in `aiv.toml`.
 - A comparison with a constructor, as `charge.status == gateway.Failed`, is refused as such. To it a new form is one of the others, and there is no row to add. Two values that arrived can be compared.
@@ -204,10 +204,8 @@ There is one rule, and the host's client is generated from its answer. It does n
 |---|---|
 | A trusted approval covers the contract and the program | Reach the place, with the credential from the environment |
 | No key is trusted here, and the place is a loopback test double | Reach the double, with the credential `aiv-test-credential` that the Kit makes up |
-| No key is trusted here, and `aiv.toml` declares the place in edition 4 | What it always could. `check` says that nobody signed for a real place |
+| No key is trusted here, and `aiv.toml` declares the place | Reach it, with the credential from the environment. `check` says that nobody signed for a real place |
 | Anything else | Nothing. The client holds no address, and each call is `Unsent` |
-
-From edition 5 on, `aiv.toml` asks like a contract does. That edition is not part of this Kit yet.
 
 `run`, `build`, `bundle`, a delivering `dispatch` and `record` say why before they refuse. A refused `build` also removes the artifact of an earlier one, so nobody ships it by mistake. It stays in three cases: `aiv.toml` does not parse, it names another `entry`, or `contracts/` is gone. A command that forgot to ask would still produce a program without an address. `check` never needs an approval. It ends with `Advisory` when the author's part is done.
 
@@ -236,19 +234,19 @@ The review is what an approver decides on, and an approver can be an agent that 
 Review · shop · changes since your last approval
 What may leave the program, and where to:
   port · Sealed as 8443, now 9000.
-Types. A program passes and matches the fields of a constructor by position:
-  MoveInput · Sealed as pub type MoveInput { MoveInput(from: Place, to: Place, units: Int) }, now pub type MoveInput { MoveInput(to: Place, from: Place, units: Int) }. Its values go by position: MoveInput had from, to, units and has to, from, units.
-    These lines have shop.move or MoveInput. Each value has to stand in its new place:
-    src/stock.aivl line 2 "  let result = shop.move(shop.Place(from), shop.Place(to), 3)"
+Types. A call takes its inputs by position:
+  MoveInput · Sealed as MoveInput(from Place, to Place, units Int), now MoveInput(to Place, from Place, units Int). A call takes them by position: MoveInput had from, to, units and has to, from, units.
+    These lines have shop.move. Each value has to stand in its new place:
+    src/stock.aivl line 2 "  let result = shop.move(Place(from), Place(to), 3)"
 The program:
   src/main.aivl · changed
-    - 1 "main!Print = ~p\"x\""
-    + 1 "main!Print = ~p\"y\""
-The review has 10 lines above this one. If you see fewer, your view is cut: write it to a file and read all of it.
+    - 1 "main!Print = print(\"x\")"
+    + 1 "main!Print = print(\"y\")"
+The review has 11 lines above this one. If you see fewer, your view is cut: write it to a file and read all of it.
 ```
 
 - **A change has its old and its new text.** One function says what differs. A key reads it before it signs, an author reads the same words in U006, and `aivk contract record` asks it before it sends. No line has a digest in the place of a change.
-- **An order of fields is said in words**, with each line of `src/` that uses the constructor or the call. For `MoveInput(from, to)` a new order reverses the values that are sent, and no compiler says so.
+- **An order of inputs is said in words**, with each line of `src/` that makes the call. For `MoveInput(from Place, to Place)` a new order reverses the values that are sent, and no compiler says so. Every other value names its fields, so their order says nothing.
 - **A changed file shows its lines.** The Kit keeps the files that a key signed last beside that key, for this account alone. A copy counts only if it has the digest in the last seal that this key signed, so nobody gains by changing one. Without a copy the review asks to open the file. Deleting the folder is safe.
 - **A long change names two files to compare**, the one of the project and the copy. Together the lines of changed files have at most 16,000 characters, so one long line cannot push the rest out of view.
 - **A recorded reply that is new or changed is shown whole.** None is copied beside the key. The review also says which claims it ends.
@@ -310,30 +308,16 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 
 The types of the gateway take 123 tokens, and an author writes 49 more for the places that the Kit cannot find.
 
-### Two fresh authors
+### What two authors needed
 
-On 22 December 2026 one Opus 5.6 agent got the Kit, a page of documentation of the synthetic gateway and no other source. It wrote the forms as text. On 23 December another one got the same words with the Kit of the `.aivf` and of the types in Aiv. A wrapper logged each command. Both ran in the harness of this repository and were told to ignore its instructions, so these are pilots and no audited trial. **One author each proves nothing about the next one.**
-
-| Up to the first accepted `check` | Text forms | `.aivf` |
-|---|---|---|
-| Rounds of `check` | 4 | 2 |
-| Refusals, of `record` or `form` too | 4 | 2 |
-| Tokens of everything read | 4,429 | 4,256 |
-| Tokens written | 1,690 | 1,501 |
-| Tokens of output from the Kit | 2,166 | 2,590 |
-
-**The format has not earned its place by these numbers.** Rounds fell by half, and the output of the Kit rose by a fifth. The three failed checks of the first author were all in the program: `match` for `case`, an invented import and a missing annotation. The second one had none of them, because it pasted what `aivk form gateway.charge --use` prints. That help does not need the format. The second author read 264 tokens of `teach --alternatives` and 268 of `teach --approval` that the task did not need.
-
-Both met the same refusal: one value that goes to two places. The lesson, the refusal and the details of `inputs` say it.
-
-The second author's report led to a row for each state in the printed example, and to the order of its two effects. No fresh author has tried these texts. The second author never opened the raw `.aivf`. It saw the form only through `aivk form`.
+Two fresh agents each described the synthetic gateway with a page of documentation and no other source. The one with this format needed two rounds of `check`, and the other one, who wrote the forms as text, four. The Kit printed a fifth more for it. [One author each proves nothing about the next one](evidence.md#two-fresh-authors-of-a-contract), and no fresh author has tried the present texts. **The format has not earned its place by these numbers.**
 
 ## Limits
 
-- In edition 4 the author chooses which form to use. Without a trust file, a project can still declare a real place in `aiv.toml` and send there. An operator who wants the guarantee sets a trust file, and then every form is refused without a signature.
+- The author chooses which form to use. Without a trust file, a project can declare a real place in `aiv.toml` and send there. An operator who wants the guarantee sets a trust file, and then every form is refused without a signature.
 - A mark on a recording has no key. An author can compute one, which passes the author's own check and no environment that trusts a key.
 - An approval has no order. Restoring an older tree with its seal passes.
-- The review shows the lines that name a constructor or a call. If a program passes values on through a function of its own, only the line inside that function is among them.
+- The review shows the lines that make a call whose inputs have a new order. If a program passes values on through a function of its own, only the line inside that function is among them.
 - Another contract of the same program is named when it changes, with the file and the command that show it. Its values are in its own review.
 - A contract cannot state a limit on a value. The approver has to find `amount` in the program.
 - The program that the Kit prints with `--use` has no row for a state in a list or in a record that may be missing.

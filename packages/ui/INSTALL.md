@@ -2,7 +2,7 @@
 
 The source package consists of [install.sh](install.sh), [modules.toml](modules.toml) and the `src/` directory. Keep them together when copying the library. The first line of `modules.toml` gives the library version. Installation uses Bash and standard macOS or Linux tools. It runs offline without the Kit, Node.js or a native backend. The optional `web/` directory contains the browser packer and its own dependency lock.
 
-From the package directory, point the installer at an existing Edition 4 project with `src/`, an explicit `entry` and ordinary `[modules.NAME]` tables.
+From the package directory, point the installer at an existing project with `src/`, an explicit `entry` and ordinary `[modules.NAME]` tables.
 
 ```sh
 bash ./install.sh PROJECT

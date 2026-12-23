@@ -51,6 +51,28 @@ pub(crate) fn service_command(inputs: &[&str]) -> std::process::Command {
     cmd
 }
 
+/// Aiv prints and traces with functions that give their value back. A checked Gleam
+/// source sees the plain modules instead.
+pub const WORDS: &[(&str, &str)] = &[
+    (
+        "aiv/console",
+        r#"@external(erlang, "aiv_rt", "println")
+fn println(text: String) -> Nil
+pub fn print(text: String) -> String {
+  println(text)
+  text
+}
+"#,
+    ),
+    (
+        "aiv/observe",
+        r#"@external(erlang, "aiv_rt", "tap")
+fn tap(site: String, value: a) -> a
+pub fn trace(value: a, site: String) -> a { tap(site, value) }
+"#,
+    ),
+];
+
 pub const BUILTINS: &[(&str, &str)] = &[
     #[cfg(feature = "native")]
     (

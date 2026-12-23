@@ -23,7 +23,7 @@ use std::{
     fs,
     io::ErrorKind,
     path::Path,
-    sync::Mutex,
+    sync::{Arc, Mutex},
 };
 
 const DIR: &str = "samples";
@@ -288,7 +288,8 @@ fn show(
     found: &Sample,
     headers: &BTreeMap<String, String>,
     result: &Value,
-) {
+    rows: impl Iterator<Item = Result<Value, Diagnostic>>,
+) -> Result<(), Diagnostic> {
     let outcome = result["outcome"].as_str().unwrap_or_default();
     let mut title = vec![shown!["  ", Name(name), " · ", Name(outcome)]];
     if !outcome.starts_with(&found.expect) {
@@ -303,7 +304,9 @@ fn show(
     for (name, value) in headers {
         list.line(shown!["    header ", Name(name), " = ", Foreign(value)]);
     }
-    for field in result["fields"].as_array().into_iter().flatten() {
+    // A reply can have 500,000 values, so each is gone before the next.
+    for field in rows {
+        let field = field?;
         let place = match field["path"].as_array() {
             Some(steps) if steps.is_empty() => "JSON body".into(),
             Some(steps) => Shown::place(steps),
@@ -322,7 +325,7 @@ fn show(
         list.line(shown!["    ", place, " = ", value, mark]);
     }
     let Some(request) = &found.request else {
-        return;
+        return Ok(());
     };
     for (name, input) in &request.inputs {
         let value = input
@@ -361,6 +364,7 @@ fn show(
             list.line(shown!["    request ", name, " = ", Foreign(part), sent]);
         }
     }
+    Ok(())
 }
 
 /// Compare every sample with the declaration. The manifest states each sample
@@ -563,28 +567,42 @@ fn compare(
         };
         return Ok((replies, Vec::new()));
     }
-    let observed = observe(declared, &json!({"list": !approved, "samples": requests}))?;
-    if let Some(stopped) = observed.get("stopped") {
+    // A line for each reply, then one about all of them or only the reason to stop.
+    let mut asked = json!({"list": !approved}).to_string();
+    for request in requests {
+        asked = asked + "\n" + &request.to_string();
+    }
+    let observed = observe(declared, asked, approved)?;
+    let incomplete = || Diagnostic::project("B002", "samples.escript left no complete result.");
+    let read = |text| serde_json::from_str::<Value>(text).map_err(|_| incomplete());
+    let (results, end) = observed.rsplit_once('\n').unwrap_or(("", &observed));
+    let end = read(end)?;
+    if let Some(stopped) = end.get("stopped") {
         let own = stopped.as_u64().and_then(|i| expected.get(i as usize));
         let at = own.map_or(DIR.into(), |(at, ..)| at.clone());
         return Err(invalid(
             at,
-            match observed["why"].as_str() {
+            match end["why"].as_str() {
                 Some("time") => {
                     "The comparison of these replies takes more than two minutes. Record fewer or smaller ones."
                 }
-                _ => "Reading this takes more than 256 MB of memory. Record a smaller reply.",
+                Some("listing") => {
+                    "With this reply the list of values takes more than 128 MB. Record fewer or smaller ones."
+                }
+                _ => {
+                    "Reading this takes more than 256 MB of memory. Record fewer or smaller replies."
+                }
             },
         ));
     }
-    let results = observed["samples"]
-        .as_array()
-        .filter(|results| results.len() == expected.len())
-        .ok_or_else(|| Diagnostic::project("B002", "samples.escript left no complete result."))?;
+    let unseen = end["unseen"].as_array().ok_or_else(incomplete)?;
+    let mut lines = results.lines();
     let mut issues = Vec::new();
     let mut landed = BTreeMap::new();
     let mut shown = BTreeMap::<String, Listing>::new();
-    for ((at, name, sample, found, reply), result) in expected.iter().zip(results) {
+    for (at, name, sample, found, reply) in &expected {
+        let result = &read(lines.next().ok_or_else(incomplete)?)?;
+        let rows = result["rows"].as_u64().ok_or_else(incomplete)?;
         let expect = &found.expect;
         let outcome = result["outcome"].as_str().unwrap_or_default();
         if outcome == "Answered" || outcome == "Refused" {
@@ -597,7 +615,8 @@ fn compare(
             found,
             reply,
             result,
-        );
+            lines.by_ref().take(rows as usize).map(read),
+        )?;
         // The cause in brackets belongs to the report. Only the outcome is expected.
         if outcome.split('(').next() != Some(expect.as_str()) {
             issues.push(shown![
@@ -616,9 +635,12 @@ fn compare(
             issues.push(shown![at.clone(), " · request · ", difference]);
         }
     }
+    if lines.next().is_some() {
+        return Err(incomplete());
+    }
     // A required field that no reply has fails above. These would pass, and the
     // program would read them as absent.
-    for claim in observed["unseen"].as_array().into_iter().flatten() {
+    for claim in unseen {
         let text = |name: &str| claim[name].as_str().unwrap_or_default();
         let (destination, tag) = (text("destination"), text("type"));
         // In a contract such a field is marked as a claim, and an approver
@@ -647,11 +669,14 @@ fn compare(
 /// Run the samples through the generated host module. A command can check
 /// many candidates of one project, and none of them changes the samples or the
 /// declaration, so the last answer is kept.
-fn observe(declared: &Destinations, requests: &Value) -> Result<Value, Diagnostic> {
-    static LAST: Mutex<Option<(String, String, Value)>> = Mutex::new(None);
+fn observe(
+    declared: &Destinations,
+    requests: String,
+    keep: bool,
+) -> Result<Arc<String>, Diagnostic> {
+    static LAST: Mutex<Option<(String, String, Arc<String>)>> = Mutex::new(None);
     let mut last = LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let host = outbound::host(declared, &|_| May::Send);
-    let requests = requests.to_string();
     if let Some((module, asked, answer)) = &*last
         && (module, asked) == (&host, &requests)
     {
@@ -667,8 +692,10 @@ fn observe(declared: &Destinations, requests: &Value) -> Result<Value, Diagnosti
         fs::write(temp.path().join(name), text)?;
     }
     runtime::beam("escript", true, temp.path(), &["samples.escript".into()])?;
-    let answer: Value = serde_json::from_slice(&fs::read(temp.path().join("results.json"))?)
-        .map_err(|_| Diagnostic::project("B002", "samples.escript left no complete result."))?;
-    *last = Some((host, requests, answer.clone()));
+    let answer = Arc::new(fs::read_to_string(temp.path().join("results.json"))?);
+    // A listing is long and is asked for once.
+    if keep {
+        *last = Some((host, requests, answer.clone()));
+    }
     Ok(answer)
 }

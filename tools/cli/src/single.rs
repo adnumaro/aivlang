@@ -1,7 +1,7 @@
 //! A bounded, stdin-only equation module under a fixed console policy.
-use aiv_transition::show;
 use crate::{Diagnostic, equations, project, runtime};
 use aiv_core::ast::Definition;
+use aiv_transition::show;
 use serde_json::json;
 use std::{
     collections::BTreeMap,
@@ -10,9 +10,7 @@ use std::{
 };
 
 const LIMIT: usize = 64 * 1024;
-const CONFIG: &str = r#"
-edition = 4
-entry = "main"
+const CONFIG: &str = r#"entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/console"]
@@ -25,7 +23,9 @@ calls = []
 fn require_profile(source: &str) -> Result<(), Diagnostic> {
     let manifest = aiv_transition::manifest(CONFIG)?;
     let policy = &manifest.modules["main"];
-    let Some((module, rows)) = equations::parse("main", source, policy, None, true)? else {
+    // The only approved import declares no types.
+    let names = equations::names::Index::default();
+    let Some((module, rows)) = equations::parse("main", source, policy, None, &names)? else {
         return Err(Diagnostic::at(
             if source.trim().is_empty() {
                 "P003"
@@ -34,7 +34,7 @@ fn require_profile(source: &str) -> Result<(), Diagnostic> {
             },
             "main",
             0,
-            "Single input requires edition 4 equations. Start with main = 1.",
+            "Single input holds equations. Start with main = 1.",
         ));
     };
     for def in &module.definitions {
@@ -75,14 +75,21 @@ pub fn run(
     let source = String::from_utf8(bytes)
         .map_err(|_| Diagnostic::project("P003", "Single input must be UTF-8."))?;
     sources.insert("main".into(), source);
-    require_profile(&sources["main"])?;
+    if let Err(error) = require_profile(&sources["main"]) {
+        // The project check knows the finished line of a refused spelling.
+        let finished = project::check_config(CONFIG, &mut sources.clone(), &Default::default());
+        return Err(match finished {
+            Err(finished) if finished.code == error.code => finished,
+            _ => error,
+        });
+    }
     let app = project::check_config(CONFIG, sources, &Default::default())?;
     if check {
         if json {
-            show::json(&json!({"ok":true,"profile":"single","edition":4,"entry":app.entry,
+            show::json(&json!({"ok":true,"profile":"single","entry":app.entry,
                                  "modules":app.modules.len(),"effects":app.effects}));
         } else {
-            show::say("OK · single · edition 4 · main · Print ceiling".into());
+            show::say("OK · single · main · Print ceiling".into());
         }
         return Ok(());
     }

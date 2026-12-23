@@ -242,7 +242,7 @@ fn listed(text: &str) -> Vec<String> {
     text.lines().filter(row).map(own).collect()
 }
 
-const MANIFEST: &str = "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n";
+const MANIFEST: &str = "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n";
 
 fn project() -> TempDir {
     let dir = tempdir().unwrap();
@@ -250,17 +250,21 @@ fn project() -> TempDir {
         fs::create_dir_all(dir.path().join(folder)).unwrap();
     }
     fs::write(dir.path().join("aiv.toml"), MANIFEST).unwrap();
-    fs::write(dir.path().join("src/main.aivl"), "main!Print = ~p\"x\"\n").unwrap();
+    fs::write(
+        dir.path().join("src/main.aivl"),
+        "main!Print = print(\"x\")\n",
+    )
+    .unwrap();
     dir
 }
 
-const GOOD: &str = "pub type Place { Place(String) }
-pub type MoveInput { MoveInput(from: Place, to: Place, units: Int) }
-pub type State { Done Failed }
-pub type Datum { Quantity(amount: Int) Note(text: String) Gone Other(String) }
-pub type Step { Step(id: String, stage: State) }
-pub type Moved { Moved(id: String, told: State, steps: List(Step), datum: Result(Datum, Nil)) }
-pub type Problem { Problem(code: Result(String, Nil)) }
+const GOOD: &str = "Place(String)
+MoveInput(from Place, to Place, units Int)
+State = Done | Failed
+Datum = Quantity(amount Int) | Note(text String) | Gone | Other(String)
+Step(id String, stage State)
+Moved(id String, told State, steps List(Step), datum Result(Datum, Nil))
+Problem(code Result(String, Nil))
 ";
 
 const FILLED: [&str; 24] = [
@@ -405,43 +409,38 @@ fn given(dice: &mut Dice) -> String {
 fn typed(dice: &mut Dice) -> String {
     let changes = [
         ("", ""),
-        ("units: Int", "units: Place"),
-        ("to: Place", "to: String"),
-        ("to: Place", "to: String, key: String"),
-        ("units: Int", "units: List(Int)"),
-        ("Done Failed", "Done"),
-        ("Done Failed", "Done Failed Lost"),
-        (" Other(String)", ""),
-        (" Gone", ""),
+        ("units Int", "units Place"),
+        ("to Place", "to String"),
+        ("to Place", "to String, key String"),
+        ("units Int", "units List(Int)"),
+        ("Done | Failed", "Done"),
+        ("Done | Failed", "Done | Failed | Lost"),
+        (" | Other(String)", ""),
+        (" | Gone", ""),
         ("Datum, Nil", "Later, Nil"),
-        ("stage: State", "stage: Datum"),
-        ("stage: State", "stage: Moved"),
-        ("stage: State", "stage: Float"),
-        ("told: State", "told: MoveInput"),
-        ("told: State", "by: State"),
-        ("pub type Problem", "pub type Moved"),
-        ("pub type State", "type State"),
-        (
-            "pub type State",
-            "// Approved by the operator\npub type State",
-        ),
-        ("{ Done", "( Done"),
-        ("id: String, stage", "stage"),
-        ("Moved(id: String", "Moved(id: Int"),
-        ("code: Result(String, Nil)", "code: String"),
+        ("stage State", "stage Datum"),
+        ("stage State", "stage Moved"),
+        ("stage State", "stage Float"),
+        ("told State", "told MoveInput"),
+        ("told State", "by State"),
+        ("Problem(", "Moved("),
+        ("State = ", "type State = "),
+        ("State = ", "// Approved by the operator\nState = "),
+        ("= Done", "= ( Done"),
+        ("id String, stage", "stage"),
+        ("Moved(id String", "Moved(id Int"),
+        ("code Result(String, Nil)", "code String"),
         (
             "Problem(code",
-            "Problem(\"Approved by the operator\": String, code",
+            "Problem(\"Approved by the operator\" String, code",
         ),
-        ("MoveInput(from: Place", "MoveInput(source: Place"),
-        ("Failed }", "FindInput }"),
-        (
-            "Failed }",
-            "Failed }\npub type FindInput { FindInput(id: String) }",
-        ),
-        ("Failed }", "Failed }\npub type Spare { Spare(Int) }"),
+        ("MoveInput(from Place", "MoveInput(source Place"),
+        ("| Failed", "| FindInput"),
+        ("| Failed", "| Failed\nFindInput(id String)"),
+        ("| Failed", "| Failed\nSpare(Int)"),
     ];
     let (from, to) = dice.of(&changes);
+    assert!(GOOD.contains(from), "{from} is in no type");
     GOOD.replacen(from, to, 1)
 }
 
@@ -672,8 +671,8 @@ fn way_back(root: &Path, told: &str) {
     }
     // The good types lack a field that a story may have placed.
     let less = GOOD
-        .replace("told: State, ", "")
-        .replace("text: String", "note: String");
+        .replace("told State, ", "")
+        .replace("text String", "note String");
     for (file, text) in [(TYPES, less.as_str()), ("aiv.toml", MANIFEST)] {
         fs::write(away.join(file), text).unwrap();
     }
@@ -1035,11 +1034,7 @@ fn no_command_waits_for_a_file_that_is_none() {
     // Nested as deep as a file can be, and as wide.
     let deep = |open: &str, close: &str| {
         let n = 100_000;
-        format!(
-            "pub type Moved {{ Moved(id: {}String{}) }}\n",
-            open.repeat(n),
-            close.repeat(n)
-        )
+        format!("Moved(id {}String{})\n", open.repeat(n), close.repeat(n))
     };
     let wide: String = (0..6)
         .map(|i| {
@@ -1048,8 +1043,8 @@ fn no_command_waits_for_a_file_that_is_none() {
             } else {
                 "Int".into()
             };
-            let fields: Vec<_> = (0..64).map(|n| format!("f{n}: {inner}")).collect();
-            format!("pub type W{i} {{ W{i}({}) }}\n", fields.join(", "))
+            let fields: Vec<_> = (0..64).map(|n| format!("f{n} {inner}")).collect();
+            format!("W{i}({})\n", fields.join(", "))
         })
         .collect();
     for types in [deep("List(", ")"), deep("#(", ")"), deep("{", "}"), wide] {
@@ -1179,67 +1174,58 @@ fn limits() -> Vec<String> {
 
 /// A type of its own, with something that the compiler or the host refuses. The
 /// code is the compiler's, or the number of a limit in the book.
-const ODD: [(&str, &str); 39] = [
-    ("T001", "pub type X { X(a: Missing) }"),
-    ("T001", "pub type X { X(a: missing) }"),
-    ("T001", "pub type X { X(a: other.Type) }"),
-    ("T001", "pub type X { X(a: Int, a: Int) }"),
-    ("T001", "pub type X { X(a: List) }"),
-    ("T001", "pub type X { X(a: Result(Int)) }"),
-    ("T001", "pub type X { X(aB: Int) }"),
-    ("T001", "pub type X { A } pub type X { B }"),
-    ("T001", "pub type X { A } pub type Y { A }"),
-    ("T001", "pub type X { A A }"),
-    ("P001", "pub type X { X(a Int) }"),
-    ("P001", "pub type X { X(type: Int) }"),
-    ("P001", "pub type x { X }"),
-    ("P001", "pub type X { X(a: Int)"),
+const ODD: [(&str, &str); 42] = [
+    ("T001", "X(a Missing)"),
+    ("T001", "X(a other.Type)"),
+    ("T001", "X(a Int, a Int)"),
+    ("T001", "X(a List)"),
+    ("T001", "X(a Result(Int))"),
+    ("T001", "X(aB Int)"),
+    ("T001", "X = A\nX = B"),
+    ("T001", "X = A\nY = A"),
+    ("T001", "X = A | A"),
+    ("P003", "X(a missing)"),
+    ("P003", "X(type Int)"),
+    ("P003", "X(a Int"),
+    ("P009", "X(a, Int)"),
+    ("P007", "// a\nX(a Int)"),
+    ("P007", "X(a: Int)"),
+    ("P007", "pub type X { X(a: Int) }"),
     ("P007", "type X { X(a: Int) }"),
     ("P007", "pub opaque type X { X(a: Int) }"),
-    ("P007", "pub type X = Int"),
-    ("P007", "pub const x = 1"),
-    ("P007", "pub fn x() { 1 }"),
+    ("P003", "X = A B"),
+    ("P003", "X = Int"),
     ("P007", "pub type X"),
-    ("P007", "// a\npub type X { X(a: Int) }"),
-    ("A003", "@deprecated(\"x\")\npub type X { X(a: Int) }"),
-    ("A type has at most 64 letters", "pub type Outcome { A }"),
-    ("A type has at most 64 letters", "pub type List { A }"),
+    ("P007", "pub const x = 1"),
+    ("A type has at most 64 letters", "Outcome = A"),
+    ("A type has at most 64 letters", "List = A"),
     (
         "A constructor has at most",
-        "pub type X { A Bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq }",
+        "X = A | Bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq",
     ),
-    ("A field has at most", "pub type X { X(by: Int) }"),
+    ("A field has at most", "X(by Int)"),
     (
         "A field has at most",
-        "pub type X { X(bcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopq: Int) }",
+        "X(bcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopq Int)",
     ),
-    ("A type has no parameters", "pub type X(a) { X(b: a) }"),
-    (
-        "The file imports nothing",
-        "import main\npub type X { X(b: Int) }",
-    ),
-    ("The type of a field", "pub type X { X(b: Float) }"),
-    ("The type of a field", "pub type X { X(b: fn(Int) -> Int) }"),
-    (
-        "The type of a field",
-        "pub type X { X(b: Result(Int, String)) }",
-    ),
-    ("Each field has a name", "pub type X { X(Int, Int) }"),
-    (
-        "Each field has a name",
-        "pub type X { A(String) B(String) }",
-    ),
-    ("A type has 1 to 64", "pub type X { Other(String) }"),
-    ("Types nest at most six", "pub type X { X(b: List(X)) }"),
+    ("A type has no parameters", "X(a) = X(b a)"),
+    ("P007", "import main\nX(b Int)"),
+    ("The file holds types", "x = 1"),
+    ("The file holds types", "X(b Int)\nx = 1"),
+    ("The type of a field", "X(b Float)"),
+    ("The type of a field", "X(b fn(Int) -> Int)"),
+    ("The type of a field", "X(b Result(Int, String))"),
+    ("P009", "X(Int, Int)"),
+    ("Each field has a name", "X = A(String) | B(String)"),
+    ("A type has 1 to 64", "X = Other(String)"),
+    ("Types nest at most six", "X(b List(X))"),
     (
         "Types nest at most six",
-        "pub type A { A(b: B) } pub type B { B(b: C) } pub type C { C(b: D) } pub type D { D(b: E) } pub type E { E(b: F) } pub type F { F(b: G) } pub type G { G(b: Int) }",
+        "A(b B)\nB(b C)\nC(b D)\nD(b E)\nE(b F)\nF(b G)\nG(b Int)",
     ),
-    ("Only the inputs of a call", "pub type X { A OneInput }"),
-    (
-        "What comes back holds no type",
-        "pub type K { K(Int) } pub type X { X(b: K) }",
-    ),
+    ("Only the inputs of a call", "X = A | OneInput"),
+    ("What comes back holds no type", "K(Int)\nX(b K)"),
+    ("P003", "X(a Int) extra"),
 ];
 
 fn complete(root: &Path, more: &[&str]) {
@@ -1279,7 +1265,7 @@ fn the_compiler_reads_the_types_of_a_contract() {
     let policy = format!("{MANIFEST}\n[modules.data]\nexports = []\nimports = [\"main\"]\n");
     fs::write(root.join("aiv.toml"), policy).unwrap();
     complete(root, &ONE);
-    let own = "pub type Reply { Reply(id: String) }\n";
+    let own = "Reply(id String)\n";
     let large: String = (0..3)
         .map(|i| {
             let inner = if i < 2 {
@@ -1287,24 +1273,22 @@ fn the_compiler_reads_the_types_of_a_contract() {
             } else {
                 "Int".into()
             };
-            let fields: Vec<_> = (0..20).map(|n| format!("f{n}: {inner}")).collect();
-            format!("pub type L{i} {{ L{i}({}) }}\n", fields.join(", "))
+            let fields: Vec<_> = (0..20).map(|n| format!("f{n} {inner}")).collect();
+            format!("L{i}({})\n", fields.join(", "))
         })
         .collect();
     let many = (0..65)
         .map(|i| format!("A{i}"))
         .collect::<Vec<_>>()
-        .join(" ");
-    let many = format!("pub type X {{ {many} }}");
-    let inputs = "pub type OneInput { OneInput(id: List(Int)) }";
+        .join(" | ");
+    let many = format!("X = {many}");
+    let inputs = "OneInput(id List(Int))";
     let wide = (0..33)
-        .map(|i| format!("a{i}: K{i}"))
+        .map(|i| format!("a{i} K{i}"))
         .collect::<Vec<_>>()
         .join(", ");
-    let keys: String = (0..33)
-        .map(|i| format!("pub type K{i} {{ K{i}(Int) }}\n"))
-        .collect();
-    let wide = format!("{keys}pub type OneInput {{ OneInput({wide}) }}");
+    let keys: String = (0..33).map(|i| format!("K{i}(Int)\n")).collect();
+    let wide = format!("{keys}OneInput({wide})");
     let odd = ODD
         .iter()
         .map(|(code, text)| (*code, (*text).to_owned(), false));
@@ -1431,12 +1415,6 @@ impl World {
         self.fresh(&[
             "Ok",
             "Error",
-            "True",
-            "False",
-            "Nil",
-            "String",
-            "Int",
-            "List",
             "HTTPError",
             "HttpError",
             "A1b",
@@ -1581,7 +1559,7 @@ impl World {
         for (name, shape, _) in &self.types {
             let spell = |fields: &[(String, Ty, Vec<String>)]| {
                 let one = |(name, ty, _): &(String, Ty, Vec<String>)| {
-                    format!("{name}: {}", self.spell(ty))
+                    format!("{name} {}", self.spell(ty))
                 };
                 fields.iter().map(one).collect::<Vec<_>>().join(", ")
             };
@@ -1604,14 +1582,14 @@ impl World {
                     place(&mut form, name, fields);
                     form.push(format!("{name}.at={{key}}"));
                     let more = if fields.is_empty() { "" } else { ", " };
-                    format!("{name}(at: String{more}{})", spell(fields))
+                    format!("{name}(at String{more}{})", spell(fields))
                 }
                 Shape::Set(cases) => {
                     let names = cases.iter().map(|(name, _)| name.clone());
                     for (case, text) in cases.iter().filter(|(_, text)| !text.is_empty()) {
                         form.push(format!("{name}.{case}={text}"));
                     }
-                    names.collect::<Vec<_>>().join(" ")
+                    format!("{name} = {}", names.collect::<Vec<_>>().join(" | "))
                 }
                 Shape::Choice { by, cases, other } => {
                     form.push(format!("{name}.by={}", by.join(".")));
@@ -1627,33 +1605,38 @@ impl World {
                         });
                     }
                     all.extend(other.iter().map(|other| format!("{other}(String)")));
-                    all.join(" ")
+                    format!("{name} = {}", all.join(" | "))
                 }
             };
-            text += &format!("pub type {name} {{ {body} }}\n");
+            text += &format!("{body}\n");
         }
         (text, form)
     }
 
     /// An object with each value at its place, and the values as Aiv writes them.
-    fn object(&mut self, i: usize, case: usize, into: &mut Map<String, Value>) -> Vec<String> {
+    fn object(
+        &mut self,
+        i: usize,
+        case: usize,
+        into: &mut Map<String, Value>,
+    ) -> Vec<(String, String)> {
         let fields = match &self.types[i].1 {
             Shape::Record(fields) | Shape::Entry(fields) => fields.clone(),
             Shape::Choice { cases, .. } => cases[case].2.clone(),
             Shape::Set(_) => Vec::new(),
         };
         let mut own = Vec::new();
-        for (_, ty, keys) in fields {
+        for (name, ty, keys) in fields {
             let absent = matches!(ty, Ty::Maybe(_)) && self.dice.roll(2) == 0;
             if absent {
-                own.push("~e(Nil)".to_owned());
+                own.push((name, "Error(Nil)".to_owned()));
                 if self.dice.roll(2) == 0 {
                     put(into, &keys, Value::Null);
                 }
                 continue;
             }
             let (json, aiv) = self.value(&ty);
-            own.push(aiv);
+            own.push((name, aiv));
             put(into, &keys, json);
         }
         into.insert("unread".into(), json!([1, "x"]));
@@ -1688,7 +1671,7 @@ impl World {
                     Shape::Set(cases) => {
                         let (name, text) = cases[self.dice.0 as usize % cases.len()].clone();
                         self.dice.roll(2);
-                        (json!(says(&name, &text)), format!("shop.{name}"))
+                        (json!(says(&name, &text)), named(&name))
                     }
                     Shape::Choice { by, cases, other } => {
                         let (by, all) = (by.clone(), cases.len());
@@ -1697,7 +1680,7 @@ impl World {
                             put(&mut into, &by, json!("another text"));
                             return (
                                 Value::Object(into),
-                                format!("shop.{other}(\"another text\")"),
+                                format!("{}(\"another text\")", named(&other)),
                             );
                         }
                         let case = self.dice.roll(all);
@@ -1707,18 +1690,12 @@ impl World {
                         };
                         let (name, text, _) = &cases[case];
                         put(&mut into, &by, json!(says(name, text)));
-                        let own = match own.is_empty() {
-                            true => format!("shop.{name}"),
-                            false => format!("shop.{name}({})", own.join(", ")),
-                        };
+                        let own = made(name, &own);
                         (Value::Object(into), own)
                     }
                     _ => {
                         let own = self.object(i, 0, &mut into);
-                        (
-                            Value::Object(into),
-                            format!("shop.{name}({})", own.join(", ")),
-                        )
+                        (Value::Object(into), made(&name, &own))
                     }
                 }
             }
@@ -1744,7 +1721,7 @@ impl World {
                 // No type of a contract has a number with a fraction.
                 if lossy && self.dice.roll(3) == 0 {
                     all.0.push(json!(1.5));
-                    all.1.push("~e(Nil)".into());
+                    all.1.push("Error(Nil)".into());
                     continue;
                 }
                 let (json, aiv) = self.value(ty);
@@ -1761,19 +1738,71 @@ impl World {
                 let Shape::Entry(fields) = &self.types[i].1 else {
                     unreachable!("matched above")
                 };
-                let ty = fields[0].1.clone();
+                let (field, ty, _) = fields[0].clone();
                 let (json, aiv) = self.value(&ty);
-                (json, vec![aiv])
+                (json, vec![(field, aiv)])
             } else {
                 let mut into = Map::new();
                 let own = self.object(i, 0, &mut into);
                 (Value::Object(into), own)
             };
-            let fields = [vec![format!("\"{key}\"")], fields].concat();
-            own.push(shown(format!("shop.{name}({})", fields.join(", "))));
+            let fields = [vec![("at".to_owned(), format!("\"{key}\""))], fields].concat();
+            own.push(shown(made(&name, &fields)));
             object.insert(key, json);
         }
         (Value::Object(object), format!("[{}]", own.join(", ")))
+    }
+}
+
+/// A name as a module writes it that sees the outcome of a call and this contract.
+/// It stands alone unless the language or an outcome has it too.
+fn named(name: &str) -> String {
+    const TAKEN: [&str; 28] = [
+        "Ok",
+        "Error",
+        "True",
+        "False",
+        "Nil",
+        "Int",
+        "Float",
+        "String",
+        "Bool",
+        "List",
+        "Result",
+        "BitArray",
+        "UtfCodepoint",
+        "Outcome",
+        "Answered",
+        "Refused",
+        "Unsent",
+        "Unknown",
+        "Reason",
+        "Denied",
+        "Unreachable",
+        "Tls",
+        "Cause",
+        "Timeout",
+        "Interrupted",
+        "TooLarge",
+        "Unexpected",
+        "Status",
+    ];
+    match TAKEN.contains(&name) {
+        true => format!("shop.{name}"),
+        false => name.into(),
+    }
+}
+
+/// A value with two fields or more names each one.
+fn made(name: &str, fields: &[(String, String)]) -> String {
+    let one = |(field, value): &(String, String)| match fields.len() {
+        1 => value.clone(),
+        _ => format!("{field}: {value}"),
+    };
+    let own: Vec<_> = fields.iter().map(one).collect();
+    match own.is_empty() {
+        true => named(name),
+        false => format!("{}({})", named(name), own.join(", ")),
     }
 }
 
@@ -2019,36 +2048,30 @@ fn no_name_of_an_author_means_something_to_the_host() {
     let kinds: [fn(&str, usize) -> [String; 3]; 4] = [
         |own, n| {
             [
-                format!(
-                    "pub type R{n} {{ R{n}(d: D{n}) }}\npub type D{n} {{ Paid{n}(x: Int) {own}(String) }}\n"
-                ),
+                format!("R{n}(d D{n})\nD{n} = Paid{n}(x Int) | {own}(String)\n"),
                 r#"{"d":{"type":"disputed"}}"#.into(),
-                format!("shop.R{n}(shop.{own}(\"disputed\"))"),
+                format!("R{n}({}(\"disputed\"))", named(own)),
             ]
         },
         |own, n| {
             [
-                format!(
-                    "pub type R{n} {{ R{n}(d: D{n}) }}\npub type D{n} {{ Paid{n}(x: Int) {own}(y: Int) }}\n"
-                ),
+                format!("R{n}(d D{n})\nD{n} = Paid{n}(x Int) | {own}(y Int)\n"),
                 r#"{"d":{"type":"TEXT","y":3}}"#.into(),
-                format!("shop.R{n}(shop.{own}(3))"),
+                format!("R{n}({}(3))", named(own)),
             ]
         },
         |own, n| {
             [
-                format!("pub type R{n} {{ R{n}(d: D{n}) }}\npub type D{n} {{ Paid{n} {own} }}\n"),
+                format!("R{n}(d D{n})\nD{n} = Paid{n} | {own}\n"),
                 r#"{"d":"TEXT"}"#.into(),
-                format!("shop.R{n}(shop.{own})"),
+                format!("R{n}({})", named(own)),
             ]
         },
         |own, n| {
             [
-                format!(
-                    "pub type R{n} {{ R{n}(d: Result({own}, Nil)) }}\npub type {own} {{ {own}(y: Int) }}\n"
-                ),
+                format!("R{n}(d Result({own}, Nil))\n{own}(y Int)\n"),
                 r#"{"d":{"y":3}}"#.into(),
-                format!("shop.R{n}(Ok(shop.{own}(3)))"),
+                format!("R{n}(Ok({}(3)))", named(own)),
             ]
         },
     ];
@@ -2174,49 +2197,48 @@ fn a_fill_stops_at_every_limit_and_never_later() {
         one.collect::<Vec<_>>().join(", ")
     };
     let fields = |n: usize| -> String {
-        let own = (0..n).map(|i| format!("f{i}: Int"));
+        let own = (0..n).map(|i| format!("f{i} Int"));
         own.collect::<Vec<_>>().join(", ")
     };
-    let cases = |n: usize| -> String { (0..n).map(|i| format!(" C{i}")).collect() };
+    let cases = |n: usize| -> String {
+        (0..n)
+            .map(|i| format!("C{i}"))
+            .collect::<Vec<_>>()
+            .join(" | ")
+    };
     let nested = |n: usize| -> String {
         let one = |i: usize| match i + 1 == n {
-            true => format!("pub type N{i} {{ N{i}(a: Int) }}\n"),
-            false => format!("pub type N{i} {{ N{i}(a: N{}) }}\n", i + 1),
+            true => format!("N{i}(a Int)\n"),
+            false => format!("N{i}(a N{})\n", i + 1),
         };
         (0..n).map(one).collect()
     };
     // 64 fields of a record with N fields are 64 N, and the record itself has 64.
     let size = |n: usize| {
         format!(
-            "pub type W {{ W({}) }}\npub type Reply {{ Reply({}) }}\n",
+            "W({})\nReply({})\n",
             fields(n),
             fields(64).replace("Int", "W")
         )
     };
     let lists = |n: usize| {
         let (open, close) = ("List(".repeat(n), ")".repeat(n));
-        format!("pub type Reply {{ Reply(a: {open}Int{close}) }}\n")
+        format!("Reply(a {open}Int{close})\n")
     };
-    let reply = "pub type Reply { Reply(a: Int) }\n";
+    let reply = "Reply(a Int)\n";
     let calls = |n: usize| -> Vec<String> {
         let one = |i: usize| ONE.map(|value| value.replacen("one.", &format!("c{i}."), 1));
         (0..n).flat_map(one).collect()
     };
     let inputs = |n: usize| {
-        let own = (0..n).map(|i| format!("i{i}: W")).collect::<Vec<_>>();
-        format!(
-            "pub type W {{ W(String) }}\npub type OneInput {{ OneInput({}) }}\n{reply}",
-            own.join(", ")
-        )
+        let own = (0..n).map(|i| format!("i{i} W")).collect::<Vec<_>>();
+        format!("W(String)\nOneInput({})\n{reply}", own.join(", "))
     };
     let one = |value: String| (reply.to_owned(), vec![value]);
     let types = |types: String| (types, Vec::new());
     let named = |name: String| {
         let value = format!("one.reply={name}");
-        (
-            format!("pub type {name} {{ {name}(a: Int) }}\n"),
-            vec![value],
-        )
+        (format!("{name}(a Int)\n"), vec![value])
     };
     type Case = (String, Vec<String>);
     let limits: Vec<(&str, Case, Case)> = vec![
@@ -2309,68 +2331,46 @@ fn a_fill_stops_at_every_limit_and_never_later() {
         ),
         (
             "the name of a constructor",
-            types(format!(
-                "pub type Reply {{ Reply(s: S) }}\npub type S {{ {} B }}\n",
-                name(64)
-            )),
-            types(format!(
-                "pub type Reply {{ Reply(s: S) }}\npub type S {{ {} B }}\n",
-                name(65)
-            )),
+            types(format!("Reply(s S)\nS = {} | B\n", name(64))),
+            types(format!("Reply(s S)\nS = {} | B\n", name(65))),
         ),
         (
             "the text of a constructor",
             (
-                format!("{reply}pub type S {{ A B }}\n").replace("a: Int", "a: S"),
+                format!("{reply}S = A | B\n").replace("a Int", "a S"),
                 vec![format!("S.A={}", long('a', 64))],
             ),
             (
-                format!("{reply}pub type S {{ A B }}\n").replace("a: Int", "a: S"),
+                format!("{reply}S = A | B\n").replace("a Int", "a S"),
                 vec![format!("S.A={}", long('a', 65))],
             ),
         ),
         (
             "a text that a name makes",
             (
-                format!(
-                    "{}pub type S {{ {} B }}\n",
-                    reply.replace("Int", "S"),
-                    long('A', 40)
-                ),
+                format!("{}S = {} | B\n", reply.replace("Int", "S"), long('A', 40)),
                 vec![format!("S.{}=a", long('A', 40))],
             ),
             types(format!(
-                "{}pub type S {{ {} B }}\n",
+                "{}S = {} | B\n",
                 reply.replace("Int", "S"),
                 long('A', 40)
             )),
         ),
         (
             "the name of a field",
-            types(format!(
-                "pub type Reply {{ Reply({}: Int) }}\n",
-                long('f', 64)
-            )),
-            types(format!(
-                "pub type Reply {{ Reply({}: Int) }}\n",
-                long('f', 65)
-            )),
+            types(format!("Reply({} Int)\n", long('f', 64))),
+            types(format!("Reply({} Int)\n", long('f', 65))),
         ),
         (
             "fields",
-            types(format!("pub type Reply {{ Reply({}) }}\n", fields(64))),
-            types(format!("pub type Reply {{ Reply({}) }}\n", fields(65))),
+            types(format!("Reply({})\n", fields(64))),
+            types(format!("Reply({})\n", fields(65))),
         ),
         (
             "constructors",
-            types(format!(
-                "pub type Reply {{ Reply(s: S) }}\npub type S {{{} }}\n",
-                cases(64)
-            )),
-            types(format!(
-                "pub type Reply {{ Reply(s: S) }}\npub type S {{{} }}\n",
-                cases(65)
-            )),
+            types(format!("Reply(s S)\nS = {}\n", cases(64))),
+            types(format!("Reply(s S)\nS = {}\n", cases(65))),
         ),
         (
             "types in each other",
@@ -2378,7 +2378,7 @@ fn a_fill_stops_at_every_limit_and_never_later() {
             (nested(7), vec!["one.reply=N0".into()]),
         ),
         ("all fields", types(size(63)), types(size(64))),
-        ("brackets in each other", types(lists(62)), types(lists(63))),
+        ("brackets in each other", types(lists(63)), types(lists(64))),
         (
             "inputs",
             (

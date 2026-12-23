@@ -58,11 +58,17 @@ fn judge(payment: &str, adapter: &str) -> String {
     let manifest = swap(head, "entry = \"payment\"", "entry = \"oracle\"")
         + "[modules.oracle]\nexports = ['main']\ngrants = ['Print']\nimports = ['aiv/console', 'aiv/tx', 'aiv/outbound/gateway', 'domain', 'payment', 'adapter']\n[outbound.gateway]"
         + outbound;
+    // The entry of a console program gets no types from the host.
+    let payment = swap(
+        payment,
+        "main key next Payment prior =",
+        "main key next prior Result(Payment,Nil) =",
+    );
     let dir = project(
         &manifest,
         &[
             ("domain", DOMAIN),
-            ("payment", payment),
+            ("payment", &payment),
             ("adapter", adapter),
             ("oracle", ORACLE),
         ],
@@ -80,19 +86,19 @@ fn the_adapter_matches_an_independent_oracle() {
 /// A test that no wrong program can fail proves nothing.
 #[test]
 fn the_oracle_detects_each_planted_defect() {
-    const UNKNOWN: &str = "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)";
+    const UNKNOWN: &str = "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)";
     let mutants = [
         // The checker accepts an explicit wrong row. Only a test can reject it.
         (
             "adapter",
             UNKNOWN,
-            "outbound.Unknown(_, _) -> failed(p,\"assumed\")",
+            "outbound.Unknown(..) -> failed(p,\"assumed\")",
             "doubt",
         ),
         (
             "adapter",
-            "outbound.Unsent(_) -> failed(p,\"not_sent\")",
-            "outbound.Unsent(_) -> domain.Payment(..p, stage: domain.Unknown)",
+            "Unsent(_) -> failed(p,\"not_sent\")",
+            "Unsent(_) -> Payment(..p, stage: domain.Unknown)",
             "unsent",
         ),
         (
@@ -109,37 +115,37 @@ fn the_oracle_detects_each_planted_defect() {
         ),
         (
             "adapter",
-            "gateway.Page([charge])",
-            "gateway.Page([charge, .._])",
+            "Page([charge])",
+            "Page([charge, .._])",
             "ambiguous",
         ),
         (
             "adapter",
-            "gateway.ChargeInput(key,p.amount,p.currency,p.order,key)",
-            "gateway.ChargeInput(key,p.amount,p.currency,key,p.order)",
+            "ChargeInput(key,amount: p.amount,currency: p.currency,order: p.order,delivery: key)",
+            "ChargeInput(key,amount: p.amount,currency: p.currency,order: key,delivery: p.order)",
             "request",
         ),
         (
             "payment",
-            "old == domain.Confirmed || old == domain.Failed",
-            "old == domain.Failed",
+            "old == Confirmed || old == Failed",
+            "old == Failed",
             "transition",
         ),
         (
             "payment",
-            " && next == domain.Payment(..old, stage: next.stage, reference: next.reference, reason: next.reason)",
+            " && next == Payment(..old, stage: next.stage, reference: next.reference, reason: next.reason)",
             "",
             "payload",
         ),
         (
             "payment",
-            "next.stage == domain.Confirmed && next.reference == \"\"",
+            "next.stage == Confirmed && next.reference == \"\"",
             "next.amount == 0",
             "unproven",
         ),
         (
             "payment",
-            "p.stage == domain.Pending && empty",
+            "p.stage == Pending && empty",
             "empty",
             "opening",
         ),
@@ -185,11 +191,12 @@ fn refused(manifest: &str, adapter: &str, code: &str) -> String {
 fn a_wildcard_cannot_turn_a_lost_reply_into_a_failure() {
     let wildcard = swap(
         ADAPTER,
-        "  outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)\n",
+        "  outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)\n",
         "  _ -> failed(p,\"other\")\n",
     );
     let message = refused(MANIFEST, &wildcard, "T005");
-    assert!(message.contains("outbound.Unknown(_, _)"), "{message}");
+    // The domain has an Unknown too, so the row has to name its module.
+    assert!(message.contains("the row outbound.Unknown(..)"), "{message}");
     // A status that the operator adds later needs its own decision.
     let extended = swap(
         MANIFEST,
@@ -197,7 +204,7 @@ fn a_wildcard_cannot_turn_a_lost_reply_into_a_failure() {
         r#"["succeeded", "failed", "disputed"]"#,
     );
     let message = refused(&extended, ADAPTER, "T001");
-    assert!(message.contains("gateway.Disputed"), "{message}");
+    assert!(message.contains("  Disputed -> ?"), "{message}");
 }
 
 #[test]
@@ -262,8 +269,8 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
     // A program that ignores the outcome does not have the required type.
     let blind = swap(
         ADAPTER,
-        "charged p:domain.Payment result = case result",
-        "charged p:domain.Payment _ = failed(p,\"x\")\n\nother p:domain.Payment result = case result",
+        "charged p result = case result",
+        "charged p _ = failed(p,\"x\")\n\nother p result = case result",
     );
     refused(MANIFEST, &blind, "N201");
     // The queue and the member directory are separate for now.

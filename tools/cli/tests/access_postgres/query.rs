@@ -22,15 +22,15 @@ fn add_preview(project: &Path) {
     };
     append(
         "src/domain.aivl",
-        "pub type Stage { InProgress Finished }
-pub type Step { Step(stage: Stage, note: Result(String, Nil)) }
-pub type Preview { Preview(ticks: Int, steps: List(Result(Step, Nil))) }
-pub type PreviewResult { PreviewResult(status: Status, steps: List(Result(Step, Nil))) }",
+        "Stage = InProgress | Finished
+Step(stage Stage, note Result(String, Nil))
+Preview(ticks Int, steps List(Result(Step, Nil)))
+PreviewResult(status Status, steps List(Result(Step, Nil)))",
     );
     // A finite tail call keeps the timeout probe independent of heap exhaustion.
     append(
         "src/task.aivl",
-        "module_info task:domain.Summary request:domain.Preview = count_down(request.ticks,domain.PreviewResult(task.status,request.steps))
+        "module_info task Summary request Preview = count_down(request.ticks,PreviewResult(status: task.status,steps: request.steps))
 
 count_down ticks result =
   ticks > 0 -> count_down(ticks - 1,result)

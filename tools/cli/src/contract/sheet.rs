@@ -15,7 +15,7 @@ use super::{
     seal::Seal,
     types::{self, Decl, Item},
 };
-use crate::{Diagnostic, MANIFEST};
+use crate::{Diagnostic, MANIFEST, equations::names::Index, outbound};
 use aiv_transition::{Call, input_type, show::Message, type_name};
 use std::{collections::BTreeMap, collections::BTreeSet, path::Path};
 
@@ -415,57 +415,75 @@ pub fn usage(root: &Path, name: &str) -> Result<(), Diagnostic> {
     let Some(spec) = d.calls.get(call) else {
         return Err(wrong("Name one call, as aivk form gateway.charge --use."));
     };
+    // The compiler says which names need their module.
+    let own = format!("{}{destination}", outbound::PREFIX);
+    let policy = aiv_transition::Policy {
+        imports: [own.clone(), outbound::OUTCOME.to_owned()].into(),
+        ..Default::default()
+    };
+    let known = BTreeMap::from([(destination.to_owned(), d.clone())]);
+    let policies = BTreeMap::from([("main".to_owned(), policy)]);
+    let names = Index::build(&BTreeMap::new(), &policies, &known)?;
+    let of = |name: &str| names.spelled(&policies["main"], &own, name);
+    let host = |name: &str| names.spelled(&policies["main"], outbound::OUTCOME, name);
     let record = input_type(call);
     let inputs = lowered.decls.iter().find(|decl| decl.name == record);
     let inputs = inputs.map_or(&[][..], |decl| &decl.items);
-    let given = inputs.iter().map(|item| {
-        let name = item.name.clone();
-        match spec.distinct.get(&item.name) {
-            Some(own) => format!("{destination}.{own}({name})"),
-            None => name,
-        }
+    let own = |item: &Item| spec.distinct.get(&item.name).map(|own| of(own));
+    let given = inputs.iter().map(|item| match own(item) {
+        Some(own) => format!("{own}({})", item.name),
+        None => item.name.clone(),
     });
     let given: Vec<_> = given.collect();
-    let names = inputs.iter().map(|item| format!(" {}", item.name));
-    let names: String = names.collect();
+    let sent = format!("{destination}.{call}({})", given.join(","));
+    let sent = crate::equations::chained(&sent).unwrap_or(sent);
+    let names: String = inputs
+        .iter()
+        .map(|item| format!(" {}", item.name))
+        .collect();
     // One text of the record, so that the row shows how to read it.
-    let reads = |ty: &str, name: &str| {
-        let decl = lowered.decls.iter().find(|decl| decl.name == ty);
-        let mut items = decl.into_iter().flat_map(|decl| &decl.items);
-        let text = items.find(|item| item.single() && item.base == "String");
-        text.map(|item| (name.to_owned(), format!("{name}.{}", item.name)))
+    let text = |ty: &str| {
+        let decl = lowered.decls.iter().find(|decl| decl.name == ty)?;
+        let text = decl
+            .items
+            .iter()
+            .find(|i| i.single() && i.base == "String")?;
+        let rest = if decl.items.len() > 1 { ", .." } else { "" };
+        Some((
+            text.name.clone(),
+            format!("{}({}{rest})", of(ty), text.name),
+        ))
     };
-    let blank = |text: &str| ("_".to_owned(), format!("{text:?}"));
-    let text = reads(&spec.reply, "reply");
-    let states = states(destination, call, spec, &lowered.decls, text.as_ref());
+    let read = text(&spec.reply);
+    let field = read.as_ref().map(|(name, _)| format!("reply.{name}"));
+    let reply = format!("reply {}", of(&spec.reply));
+    let states = states(call, &reply, &of, spec, &lowered.decls, field.as_deref());
     let asked: Vec<_> = states
         .iter()
         .map(|(name, _)| format!("{name}(reply)"))
         .collect();
-    let (reply, answered) = match asked.is_empty() {
-        false => ("reply".into(), asked.join(" <> \", \" <> ")),
-        true => text.unwrap_or_else(|| blank("answered")),
+    let blank = |text: &str| (String::new(), format!("{text:?}"));
+    let (reply, answered) = match (asked.is_empty(), read) {
+        (false, _) => ("reply, ".into(), asked.join(" <> \", \" <> ")),
+        (true, Some((name, row))) => (format!("reply: {row}, "), name),
+        (true, None) => blank("answered"),
     };
-    let error = d.error.as_deref();
-    let problem = error.and_then(|error| reads(error, "problem"));
-    let (problem, refused) = problem.unwrap_or_else(|| blank("refused"));
-    let error = error.map_or("Nil".into(), |error| format!("{destination}.{error}"));
+    let refusal = d.error.as_deref().and_then(text);
+    let refusal = refusal.map(|(name, row)| (format!("refusal: {row}, "), name));
+    let (refusal, refused) = refusal.unwrap_or_else(|| blank("refused"));
     for line in [
         format!(
-            "In aiv.toml the module that calls it needs grants = [\"Http<{destination}>\"]. That brings {destination} and outbound, without an import. A function that also prints declares !Http<{destination}>,Print."
+            "In aiv.toml the module that calls it needs grants = [\"Http<{destination}>\"]. That brings {destination} and outbound, without an import. A function that also prints declares !Http<{destination}>,Print. aivk check says if another module shares one of these names."
         ),
         format!("{call}{names}!Http<{destination}> ="),
-        format!("  let result = {destination}.{call}({})", given.join(",")),
+        format!("  let result = {sent}"),
         format!("  {call}_told(result)"),
         String::new(),
-        format!(
-            "{call}_told result:outbound.Outcome({destination}.{},{error}) = case result",
-            spec.reply
-        ),
-        format!("  outbound.Answered({reply}, _) -> {answered}"),
-        format!("  outbound.Refused(_, {problem}, _) -> {refused}"),
-        "  outbound.Unsent(_) -> \"not sent\"".into(),
-        "  outbound.Unknown(_, _) -> \"unknown\"".into(),
+        format!("{call}_told result = case result"),
+        format!("  {}({reply}..) -> {answered}", host("Answered")),
+        format!("  {}({refusal}..) -> {refused}", host("Refused")),
+        format!("  {}(_) -> \"not sent\"", host("Unsent")),
+        format!("  {}(..) -> \"unknown\"", host("Unknown")),
     ] {
         say(line);
     }
@@ -502,16 +520,17 @@ fn found<'a>(of: &Decl, decls: &'a [Decl], path: &[&'a str]) -> Vec<(Vec<&'a str
 /// example asks for each state that the reply has, also one that may be missing.
 /// The name of each function, and its lines.
 fn states(
-    destination: &str,
     call: &str,
+    reply: &str,
+    of: &dyn Fn(&str) -> String,
     spec: &Call,
     decls: &[Decl],
-    text: Option<&(String, String)>,
+    text: Option<&str>,
 ) -> Vec<(String, Vec<String>)> {
     let find = |name: &str| decls.iter().find(|decl| decl.name == name);
-    let reply = find(&spec.reply);
+    let whole = find(&spec.reply);
     let mut used = BTreeSet::new();
-    let all = reply.map_or(Vec::new(), |reply| found(reply, decls, &[]));
+    let all = whole.map_or(Vec::new(), |reply| found(reply, decls, &[]));
     let one = |(path, item): (Vec<&str>, &Item)| {
         let decl = find(&item.base).expect("found above");
         let set = decl.items.iter().map(|item| (item.constructor.clone(), 0));
@@ -525,13 +544,9 @@ fn states(
         let name = name.expect("a number that is free");
         let mut lines = vec![
             String::new(),
-            format!(
-                "{name} reply:{destination}.{} = case reply.{}",
-                spec.reply,
-                path.join(".")
-            ),
+            format!("{name} {reply} = case reply.{}", path.join(".")),
         ];
-        let rest = text.map_or(String::new(), |(_, read)| format!(" <> {read}"));
+        let rest = text.map_or(String::new(), |read| format!(" <> {read}"));
         let mut row = |pattern: String, word: String| {
             let word = if rest.is_empty() { word } else { word + " " };
             lines.push(format!("  {pattern} -> {word:?}{rest}"));
@@ -540,9 +555,10 @@ fn states(
         for (constructor, fields) in set.chain(cases).chain(other) {
             let fields = match fields {
                 0 => String::new(),
-                n => format!("({})", vec!["_"; n].join(", ")),
+                1 => "(_)".into(),
+                _ => "(..)".into(),
             };
-            let form = format!("{destination}.{constructor}{fields}");
+            let form = format!("{}{fields}", of(&constructor));
             let form = if item.optional() {
                 format!("Ok({form})")
             } else {

@@ -1,7 +1,7 @@
-pub type Ticket { Ticket(project: Int, key: Int, visit: Int, serial: Int) }
-pub type Model { Model(ticket: Ticket, pending: Bool, value: String, focus: Int) }
-pub type Owner { Owner(generation: Int, mounted: Bool) }
-pub type Callback { Callback(generation: Int, ticket: Ticket) }
-pub type Port { Left Right NewLeft }
-pub type Mail { Empty Reply(port: Port, callback: Callback, value: String) }
-pub type Inbox { Inbox(port: Port, owner: Owner, editor: Model, queued: Mail) }
+Ticket(project Int, key Int, visit Int, serial Int)
+Model(ticket Ticket, pending Bool, value String, focus Int)
+Owner(generation Int, mounted Bool)
+Callback(generation Int, ticket Ticket)
+Port = Left | Right | NewLeft
+Mail = Empty | Reply(port Port, callback Callback, value String)
+Inbox(port Port, owner Owner, editor Model, queued Mail)

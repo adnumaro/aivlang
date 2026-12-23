@@ -1,14 +1,14 @@
 main!Print =
-  let left = json.split(pairs.left(),"|")
-  let right = json.split(pairs.right(),"|")
-  let newer = json.split(pairs.later_left(),"|")
-  let targets = json.split(pairs.later_right(),"|")
-  verify(left,right,True,0) != 1484 -> ~p"missing simple mapping"
-  verify(newer,targets,False,0) != 28 -> ~p"unexpected later mapping"
-  !controls() -> ~p"control failure"
-  _ -> ~p"1484 simple folds, 28 excluded pairs, brackets and controls passed"
+  let left = json.split(pairs.left,"|")
+  let right = json.split(pairs.right,"|")
+  let newer = json.split(pairs.later_left,"|")
+  let targets = json.split(pairs.later_right,"|")
+  verify(left,right,True,0) != 1484 -> print("missing simple mapping")
+  verify(newer,targets,False,0) != 28 -> print("unexpected later mapping")
+  !controls -> print("control failure")
+  _ -> print("1484 simple folds, 28 excluded pairs, brackets and controls passed")
 
-verify left:List(String) right:List(String) same:Bool count:Int = case left, right
+verify left right same count = case left, right
   [], [] -> count
   [x, ..xs], [y, ..ys] -> check(x,y,xs,ys,same,count)
   _, _ -> 0-1

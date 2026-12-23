@@ -1,5 +1,0 @@
-pub type Inventory { Inventory(name: String units: Int cost: Int) }
-pub type InventoryView { InventoryView(name: String units: Int) }
-pub type QuoteRequest { QuoteRequest(amount: Int) }
-pub type Quote { Quote(available: Bool left: Int) }
-pub type Issue { Issue(field: String) }

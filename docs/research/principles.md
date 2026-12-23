@@ -20,7 +20,7 @@ In the [context experiment](results.md), authorizing just one function kept the 
 
 **Working rule.** Derive each consequence of the approved contract once. Make the generated result, its origin and the way to verify it [available on demand](#5-generate-information-on-demand).
 
-The [architecture experiment](../architecture-by-goal.md) expanded a list of operations into a manifest with the same effective permissions in the editorial example. The compact representation took 71 tokens instead of 109. A script performed the expansion. The current CLI does not yet accept the shorthand.
+The [architecture experiment](../architecture-by-goal.md) expanded a list of operations into a manifest with the same effective permissions in the editorial example. The compact representation took 71 tokens instead of 109. A script performed the expansion. The CLI derives the module graph for the [two-module service form](web.md#start-with-two-modules). It accepts no shorthand for other programs.
 
 **Limit.** Deriving permissions from imports the AI just added would also be deterministic. Importing the store would be enough to grant itself access. Authorization must come from a protected policy. If the request allows manual or automatic publication, [a product example](specification.md) must settle the difference before generating the operation.
 
@@ -42,13 +42,13 @@ Aiv [rejects a query that writes through a helper](../../examples/rejected/src/m
 
 > **For the same operation with the same guarantees, minimize the number of valid spellings and the tokens required to produce a correct change.**
 
-**Working rule.** When two spellings express the same checked operation, choose one for the project edition. Teach it, generate it and enforce it on both complete files and scoped edits. Prefer a shorter form that keeps inputs, order, effects and failure handling explicit. Count the cost of the rule itself. An author should never have to choose a syntax by running a tokenizer.
+**Working rule.** When two spellings express the same checked operation, choose one. Teach it, generate it and enforce it on both complete files and scoped edits. Aiv has one syntax. A change of syntax rewrites every Aiv source of the tree in the same version. Prefer a shorter form that keeps inputs, order, effects and failure handling explicit. Count the cost of the rule itself. An author should never have to choose a syntax by running a tokenizer.
 
 **Example.** A sequence of named functions has one direction of evaluation. In `x |> clean scale(2)` the compiler supplies the previous result as the first argument of `scale`. A single call stays `clean(x)`. The [paired measurements](innovation.md#call-order-and-token-cost) track source length and how many calls the author must keep open at once.
 
 **Limit.** Fewer tokens can remove opportunities for mismatched delimiters. They can also conceal a missing check or a swapped argument. A shorter program that drops an obligation fails admission. The compiler can reject specific alternative spellings. General equivalence of arbitrary implementations lies outside this rule. The [single-deletion experiment](evidence.md#can-a-shorter-chain-hide-a-missing-step) kept the same six wrong outputs after removing eleven syntactic deletion sites.
 
-**Test.** Submit equivalent and invalid examples to the same edition. Require the accepted form to run and the alternatives to produce a local repair. Compare token counts with a declared tokenizer and newline policy. For fresh author trials, include instructions, tool responses, errors and retries. Track syntax failures separately from wrong behavior that compiled.
+**Test.** Submit equivalent and invalid examples to the same Kit. Require the accepted form to run and the alternatives to produce a local repair. Compare token counts with a declared tokenizer and newline policy. For fresh author trials, include instructions, tool responses, errors and retries. Track syntax failures separately from wrong behavior that compiled.
 
 ## 5. Generate information on demand
 
@@ -92,7 +92,7 @@ A violation of a required guarantee blocks adoption of that solution. When infor
 
 ### Two decisions applied to the prototype
 
-**Indirect writes from a query.** Keep effect checking in the core. Inspecting the private helper's signature would be insufficient. Aiv follows the call chain and emits `E201`. A read-only query remains valid. This capability exists in 0.1.0 with the [limits of the current analysis](language.md).
+**Indirect writes from a query.** Keep effect checking in the core. Inspecting the private helper's signature would be insufficient. Aiv follows the call chain and emits `E201`. A read-only query remains valid. The [reference](reference.md#effects-and-failures) describes effect rows and grants.
 
 **Mandatory directories for every program.** Defer a universal requirement. Moving files to `domain/` and `ops/` increased the original example from 472 to 483 tokens. The English rerun went from 461 to 472. Another variant with three roles and an opaque type still allowed writes to a membership. Try an Aiv Kit template first. Require roles in a profile only if they reduce errors or lookups under the same permissions without exposing protected constructors. That comparison remains open.
 

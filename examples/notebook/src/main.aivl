@@ -1,9 +1,3 @@
-import aiv/json as j
-
-pub pure main(request: j.Value) -> j.Value {
-  let action = case j.text(j.get(request, "path"), "") {
-    "books" -> "list"
-    _ -> "missing"
-  }
-  j.obj([#("action", j.str(action))])
-}
+main request = case request@path("")
+  "books" -> #{action: "list"}
+  _ -> #{action: "missing"}

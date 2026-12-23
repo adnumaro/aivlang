@@ -944,12 +944,12 @@ mod tests {
         {"name":"note","state":"new","datum":{"type":"string","value":"zinc"}},
         {"name":"origin","datum":{"type":"unknown"}}]}},"names":{"en":"Bolt","de":"Bolzen"}}"#;
 
-    const DATA: &str = "pub type Found { Found(batch: String, parts: List(Part), names: List(Spot)) }
-pub type Part { Part(id: String, label: Result(String, Nil), size: Result(Int, Nil), facts: Result(List(Fact), Nil)) }
-pub type Spot { Spot(language: String, text: String) }
-pub type State { New Used }
-pub type Fact { Fact(name: String, state: Result(State, Nil), datum: Datum) }
-pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
+    const DATA: &str = "Found(batch String, parts List(Part), names List(Spot))
+Part(id String, label Result(String, Nil), size Result(Int, Nil), facts Result(List(Fact), Nil))
+Spot(language String, text String)
+State = New | Used
+Fact(name String, state Result(State, Nil), datum Datum)
+Datum = Quantity(amount Int) | Note(text String) | Unknown
 ";
 
     const PLACES: [(&str, &str); 7] = [
@@ -1023,7 +1023,7 @@ pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
             .replace("List(Part)", "List(Result(Part, Nil))")
             .replace("List(Fact)", "List(Result(Fact, Nil))")
             .replace("List(Spot)", "List(Result(Spot, Nil))");
-        let other = DATA.replace(" Unknown }", " Unknown Other(String) }");
+        let other = DATA.replace(" | Unknown", " | Unknown | Other(String)");
         assert!(alone != DATA && other != DATA);
         for types in [DATA.to_owned(), alone, other] {
             let form = [

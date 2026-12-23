@@ -6,7 +6,7 @@ Research preview. AI agents write and review this code, and it changes every day
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). It is for software that an AI agent writes from product requirements. Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.3.0-dev.3** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
+**Aiv 0.3.0-dev.8** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 This branch is for development. [Download the stable 0.2.0 release](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) for its verified book and observation.
 
@@ -44,21 +44,21 @@ No model has been trained on Aiv. Today an agent learns the language from the Ki
 This is the complete [rule module](examples/records/src/project.aivl) of a task service.
 
 ```aiv
-main project:domain.Project = project.quota >= 0 && project.closes_at > 0
+main project Project = project.quota >= 0 && project.closes_at > 0
 
-open project:domain.Project now = !project.archived && now < project.closes_at
+open project Project now = !project.archived && now < project.closes_at
 
-create ctx:domain.Time project:domain.Project input:domain.Title =
-  open(project, ctx.now) && input.title != "" -> Ok(domain.Task(input.title, False))
-  _ -> ~e(Nil)
+create ctx Time project input Title =
+  open(project, ctx.now) && input.title != "" -> Ok(Task(title: input.title, approved: False))
+  _ -> Error(Nil)
 
-edit ctx:domain.Review project:domain.Project old:domain.Task input:domain.Title =
-  open(project, ctx.now) && ctx.actor == ctx.author && !old.approved && input.title != "" -> Ok(domain.Task(..old, title: input.title))
-  _ -> ~e(Nil)
+edit ctx Review project old Task input Title =
+  open(project, ctx.now) && ctx.actor == ctx.author && !old.approved && input.title != "" -> Ok(Task(..old, title: input.title))
+  _ -> Error(Nil)
 
-approve ctx:domain.Review project:domain.Project old:domain.Task input:domain.Approval =
-  open(project, ctx.now) && ctx.actor != ctx.author && !old.approved && input.confirm -> Ok(domain.Task(..old, approved: True))
-  _ -> ~e(Nil)
+approve ctx Review project old Task input Approval =
+  open(project, ctx.now) && ctx.actor != ctx.author && !old.approved && input.confirm -> Ok(Task(..old, approved: True))
+  _ -> Error(Nil)
 ```
 
 The functions are pure. Each rule receives the current project, the input and trusted facts about the time and the caller. An update also receives the stored task. A rule returns the new task or a refusal. Only the author can edit a task. The author cannot approve it. Nothing changes after the project closes or is archived.
@@ -82,7 +82,7 @@ Tests in this repository exercise each item. A passing check says which behavior
 
 ### What is trusted
 
-- **The compiler and the Kit.** A defect in the parser, the checks or a code generator can run a decision that differs from the source. Before dev.34 the BEAM backend took a wrong branch in some string guards without a diagnostic. `just guard-check` now tests [that defect family](docs/research/evidence.md#literal-emission-and-string-guards) with six deliberately incorrect programs. It tests no other family.
+- **The compiler and the Kit.** A defect in the parser, the checks or a code generator can run a decision that differs from the source. `just guard-check` tests [one defect family, wrong branches in string guards](docs/research/evidence.md#literal-emission-and-string-guards), with six deliberately incorrect programs. It tests no other family.
 - **The host.** The [HTTP listener](packages/http/), the [transaction code](packages/server/) and the [PostgreSQL client](packages/postgres/README.md) hold the keys and the decoded records. A compromised host with the key can read the records. The service drops its key and database URL from the BEAM environment after opening storage. This cannot guarantee erasure from memory or stop a privileged OS user.
 - **The manifest and the contract.** Aiv trusts the manifest, the code that issues requests and the runtime. An issuer can choose the wrong target. A caller can skip confirmation or print a misleading message. Aiv cannot infer intent. It cannot tell whether a contract grants a right to the wrong person.
 - **The operator.** The operator attests the grants and approvals and protects the keys, the identity file and the CA bundle. Token issuance, expiry and SSO verification belong to the identity provider. See the [limits of trust](docs/research/access.md#limits-of-trust).
@@ -96,7 +96,7 @@ Tests in this repository exercise each item. A passing check says which behavior
 - **Audit.** A valid audit describes the observed snapshot only. It does not replay business rules or prove a rule correct. Open pools do not monitor later policy changes. Private events can be lost and do not form a durable access log.
 - **Keys.** Keys arrive through the environment. KMS support, automatic lifetime limits, client certificates and independent history checkpoints remain open. No production security certification is implied.
 - **Profiles.** Each service profile covers one shape. The [records profile](docs/research/records.md) has one family and no listing, named queries, related lists, documents, shards or child deletion. The [UI profile](docs/research/ssr.md) edits one existing record at a time. Rich-text editing, account provisioning, rate limiting, availability under sustained load, multiple listener session sharing and public deployment are outside its tests.
-- **Operation.** External channels, general online schema evolution and automatic failover remain open.
+- **Operation.** Inbound events, general online schema evolution and automatic failover remain open.
 - **Language.** Closures and functions passed as values are currently restricted.
 - **The first example.** In the volatile chapters example, one owner serializes requests on a BEAM node and retains their history in memory. An owner failure blocks operations and a VM restart loses all records.
 - **Evidence.** A lower cost per accepted delivery is unproven. See [what is still unproven](docs/research/status.md#still-unproven).
@@ -108,7 +108,7 @@ Tests in this repository exercise each item. A passing check says which behavior
 - **Who checks the contract?** The owner approves a contract, not the code. How can a product owner who is not an engineer read a contract and see every right that it grants?
 - **Who checks the Kit?** The Kit generates the service, the database policy and the browser module. `aivk audit` checks the installed policy and `just guard-check` runs deliberately incorrect programs. Which other outputs can a small independent check verify, so that a Kit defect cannot pass in silence?
 - **One application, several profiles.** How should single records, records under a project, documents and shards combine in one application?
-- **Operation.** How should a service handle external channels, online schema changes, failover and keys held in a KMS?
+- **Operation.** How should a service handle inbound events, online schema changes, failover and keys held in a KMS?
 
 The [roadmap](docs/research/roadmap.md) says what would justify the next step.
 
@@ -168,29 +168,23 @@ After [building the Kit](#build-and-run), pipe a program to the fixed console pr
 
 ```sh
 ./bin/aivk single <<'AIV'
-main!Print = ~p(greeting("Aiv"))
+main!Print = "Aiv" |> greeting print
 greeting name = f"Hello, $name!"
 AIV
 ```
 
 This prints `Hello, Aiv!`. Use `./bin/aivk single --check --json` to validate stdin without execution. Only printing is available. Inspect the same program in project mode with `./bin/aivk describe main.greeting examples/equations`.
 
-New projects use [edition 4](docs/research/reference.md#functions-and-decisions). Keep one expression on a line. Indent pattern arms, bindings and decision rows by two spaces. Write a whole chain with a single `|>`. Try `./bin/aivk teach --pipe`. A saved project keeps its manifest edition. Run `just chain-check` to replay [three first attempts](docs/research/evidence.md#first-use-of-a-parameterized-chain).
+Aiv has [one syntax](docs/research/reference.md#functions-and-decisions). Keep one expression on a line. Indent pattern arms, bindings and decision rows by two spaces. Write a whole chain with a single `|>`. Try `./bin/aivk teach --syntax` and `./bin/aivk teach --pipe`. Read what [three first attempts](docs/research/evidence.md#first-use-of-a-parameterized-chain) with a chain did.
 
 ## What does Aiv catch?
 
-A query may read data. What happens when a helper quietly starts writing it?
+A function without declared effects is pure. What happens when a helper quietly starts writing?
 
-```gleam
-import aiv/store
+```aiv
+main = remember()
 
-pub query main() -> Nil {
-  remember()
-}
-
-fn remember() -> Nil {
-  store.put("last_chapter", "42")
-}
+remember!Write = store.put("last_chapter","42")
 ```
 
 Aiv rejects [this program](examples/rejected/src/main.aivl) before it runs and shows the path to the write.
@@ -203,12 +197,8 @@ E201 · Write exceeds the contract of main.main (main.main → main.remember →
 
 The [entry point](examples/intent/src/main.aivl) supplies the draft and creates a request for chapter 42, revision 7. The [service](examples/intent/src/narrative/publish.aivl) receives that request as a single opaque value.
 
-```gleam
-import aiv/once/chapters
-
-pub command run(request: chapters.Request) -> Result(chapters.Receipt, chapters.Failure) ! {Read<chapters>, Write<chapters>} {
-  chapters.commit(request)
-}
+```aiv
+run request!Read<chapters>,Write<chapters> = chapters.commit(request)
 ```
 
 **At compile time**, the [policy](examples/intent/aiv.toml) lets the service call only `commit`. It cannot issue a request for another chapter or change the draft. Its contract records the read and write effects of calling the library.
@@ -219,19 +209,19 @@ Run `./bin/aivk context narrative/publish examples/intent --json` to see the ser
 
 ## Check a rule and observe a result
 
-[Approval](examples/approval/src/main.aivl) takes a `domain.Chapter` and a `domain.Policy`. The [project contract](examples/approval/aiv.toml) fixes both types even if the body stops reading their fields. Two copies of the same approver ID count once. The result is a Boolean. A final `~p` makes the caller return `Nil`. [Sigils](examples/sigils/src/main.aivl) shows a typed error and an optional trace without the payload.
+[Approval](examples/approval/src/main.aivl) takes a `Chapter` and a `Policy`. The [project contract](examples/approval/aiv.toml) fixes both types even if the body stops reading their fields. Two copies of the same approver ID count once. The result is a Boolean.
 
 ```sh
 ./bin/aivk describe main.allowed examples/approval --signature
 ./bin/aivk run examples/approval
-AIV_TRACE=1 ./bin/aivk run examples/sigils
+AIV_TRACE=1 ./bin/aivk run examples/intent
 ```
 
-The first program prints `allowed`. The second prints `rejected` and emits one JSON event on stderr. Trace sites include the operation and its byte offset in this revision. A project must explicitly authorize tracing.
+The second command prints `allowed`. The third emits one JSON event on stderr for each operation of the store. `trace(value)` emits one for any expression, with its place and shape and never the value. A project must authorize it. See [trace one expression](docs/research/observability.md#trace-one-expression).
 
 ## Return a domain error
 
-Run `./bin/aivk run examples/errors`. The [username rule](examples/errors/src/main.aivl) returns `Result(String, domain.SignupError)`. Both `~e(domain.Missing)` and `Error(domain.Missing)` construct that failure value. A structured case can include named fields. The caller must handle each variant when matching without a catch-all. A discarded intermediate Result raises T004. Use `./bin/aivk teach --payload` for a minimal example.
+Run `./bin/aivk run examples/errors`. The [username rule](examples/errors/src/main.aivl) returns `Result(String, SignupError)`. `Error(Missing)` builds a failure without fields. A failure with two or more fields names each one, as in `Error(domain.Error(field: "Username", reason: "reserved"))`. The caller must handle each variant when matching without a catch-all. A discarded intermediate Result raises T004. Use `./bin/aivk teach --payload` for a minimal example.
 
 ## Find a function by type
 
@@ -239,11 +229,11 @@ Run these in the repository after [building the Kit](#build-and-run).
 
 ```sh
 ./bin/aivk discover reserve.main examples/booking --from next.items --to Bool
-./bin/aivk discover main.route bench/discovery/project --args crate --to Int
+./bin/aivk discover main.allowed examples/approval --to Int
 ./bin/aivk teach --print --trace --failure
 ```
 
-The first command returns `valid(List(domain.Item))->Bool`. The second shows five measurements. A compatible type cannot tell you which measurement implements your requirement.
+The first command returns `valid(List(Item))->Bool`. The second shows three calls that give an Int. A compatible type cannot tell you which one implements your requirement.
 
 ## Try one scoped change
 
@@ -254,9 +244,9 @@ echo 'chapters.commit(request)' | ./bin/aivk fill narrative/publish.run examples
 ./bin/aivk run examples/stream
 ```
 
-`teach` returns the signature, constraints and relevant direct calls. Add `--reference` for the full import reference. `focus` returns the function and its permissions. `fill` checks a replacement body without changing the source. The last command runs ten assertions about retries and rejected operations. New projects select edition 4. Set `--edition` to 1, 2 or 3 for older console templates. Existing manifests without an edition keep edition 1.
+`teach` returns the signature, constraints and relevant direct calls. Add `--reference` for the full import reference. `focus` returns the function and its permissions. `fill` checks a replacement body without changing the source. The last command runs ten assertions about retries and rejected operations.
 
-For a team, issue one `aivk ticket` per operation from the same project. Keep the revision and policy with the controller. Send only the product request and the ticket's Markdown to each author. Use `aivk compose` to validate all responses in memory. The [working example](bench/team/README.md) checks two edits in the same file plus a third in another module, then tests the returned program against an independent model.
+For a team, issue one `aivk ticket` per operation from the same project. Keep the revision and policy with the controller. Send only the product request and the ticket's Markdown to each author. Use `aivk compose` to validate all responses in memory. A [recorded trial](bench/team/README.md) checked two edits in the same file plus a third in another module, then tested the returned program against an independent model.
 
 For an existing Gleam package in the [supported subset](docs/research/language.md), add a policy in `aiv.toml`, then run `aivk check-gleam .` before `gleam build --target erlang`. Gleam still compiles the original files.
 
@@ -281,9 +271,9 @@ bin/aivk derive examples/review --change "Require 3 approvals."
 bin/aivk inspect examples/review --json
 ```
 
-Compare the [product choices](examples/review/product.toml) with the [unsafe example](examples/review/unsafe.toml). The advisor checks declared choices. The preview shows the decision that changes with two reviewers. Follow the [decision workflow](docs/research/advice.md) to generate a service and check it against an approved revision.
+Compare the [product choices](examples/review/product.toml) with the [unsafe example](examples/review/unsafe.toml). The advisor checks declared choices. The preview shows the decision that changes with two reviewers. Follow the [decision workflow](docs/research/advice.md) to generate a service and check it against an approved revision. Use `aivk reading` to [compare several readings of one request](docs/research/ideas.md#read-a-request-before-implementing-it) before any code enters a project. Use `aivk check-rule` to [run a rule against cases that somebody other than its author wrote](docs/research/records.md#check-the-rule-with-independent-cases).
 
-The [document service](docs/research/access.md) checks an operator-issued credential and [activated grants](docs/research/access.md#activate-a-directory). Fresh gated ledgers deny all requests until the operator activates a directory. [Single-use votes](docs/research/protocol.md) constrain what a function can do with a proposal. [Delivery](docs/research/dispatch.md) records opaque local inbox items. All three are opt-in experiments.
+The [document service](docs/research/access.md) checks an operator-issued credential and [activated grants](docs/research/access.md#activate-a-directory). Fresh gated ledgers deny all requests until the operator activates a directory. [Single-use votes](docs/research/protocol.md) constrain what a function can do with a proposal. [Delivery](docs/research/dispatch.md) records opaque local inbox items. All three are opt-in experiments. A project can also call an approved external HTTPS service through an [outbound declaration](docs/research/outbound.md), where an unknown outcome has its own type.
 
 ## Try a transaction
 
@@ -316,7 +306,7 @@ The [starter](docs/research/starter.md) contains a typed task service, a domain 
 
 After [installing the toolchain](#build-and-run), start Docker and check that `jq`, `curl` and `openssl` are on your path. Run `just tasks` to create a disposable PostgreSQL 19 database and serve the [task tracker](examples/tasks/) on loopback. Copy the printed commands into another terminal. Compare the owner and member responses, then calculate a delivery estimate. Ctrl-C removes the service and its temporary data.
 
-Run `just tasks-check` for the automated version. For a new service, `bin/aivk teach --service --encryption` shows the [two-module form](docs/research/web.md#start-with-two-modules). Run `just stock-check` to exercise the [inventory API](bench/web/stock-d/) and an earlier repaired version. The [web guide](docs/research/web.md) covers routes, typed errors, access, recovery and limits. Export the API locally with `bin/aivk inspect examples/tasks --web` after building.
+Run `just tasks-check` for the automated version. For a new service, `bin/aivk teach --service --encryption` shows the [two-module form](docs/research/web.md#start-with-two-modules). The [inventory trial](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) records what fresh authors needed for a second service. The [web guide](docs/research/web.md) covers routes, typed errors, access, recovery and limits. Export the API locally with `bin/aivk inspect examples/tasks --web` after building.
 
 ### Choose the scope of a change
 
@@ -375,7 +365,7 @@ For a separate public read projection, use a different test database with its ow
 
 ## Rotate keys or change the cipher
 
-Back up and test recovery first. Stop the service and keep the previous manifest. Update `key_id`, `key_env` and optionally `cipher`. Supply both keys under distinct variable names and the deployment URL. Run `./bin/aivk migrate examples/booking --postgres reservations --from previous.toml`. This rewrites all revisions and receipts for one namespace under an exclusive lock in one transaction. Other namespaces and arbitrary tables stay untouched. For trusted dev.12 PostgreSQL histories use `--import-v1` instead of `--from`, with all old services stopped and their credentials retired.
+Back up and test recovery first. Stop the service and keep the previous manifest. Update `key_id`, `key_env` and optionally `cipher`. Supply both keys under distinct variable names and the deployment URL. Run `./bin/aivk migrate examples/booking --postgres reservations --from previous.toml`. This rewrites all revisions and receipts for one namespace under an exclusive lock in one transaction. Other namespaces and arbitrary tables stay untouched. For trusted 0.2.0-dev.12 PostgreSQL histories use `--import-v1` instead of `--from`, with all old services stopped and their credentials retired.
 
 Switch to the service URL and the new key alone. Run `audit --deep` before restarting. Retain the old key while backups require it. Read [recovery and limitations](docs/research/storage.md#changing-keys-and-algorithms) before using either migration command.
 
@@ -403,7 +393,7 @@ bin/aivk inspect examples/external --json
 bin/aivk run examples/external
 ```
 
-Expect `STRASSE 0.3 cba`. The [external package guide](docs/research/external.md) describes the two pins, three functions, the required `External` grant and the `strict`, `warn` and `skip` policies. Strict builds query Hex by default. All policies keep Aiv type, effect and artifact checks. This version supports these imports in edition 4 console programs only.
+Expect `STRASSE 0.3 cba`. The [external package guide](docs/research/external.md) describes the two pins, three functions, the required `External` grant and the `strict`, `warn` and `skip` policies. Strict builds query Hex by default. All policies keep Aiv type, effect and artifact checks. This version supports these imports in console programs only.
 
 ## Run a native transition
 
@@ -448,12 +438,11 @@ Use `bin/aivk evidence examples/review --profile soc2` for a [redacted project r
 For a guarded service, [check the identity file](docs/research/access.md#verify-the-local-directory) in the service environment with `bin/aivk audit examples/review --postgres chapters --active --json`. Add `--deep` to authenticate the retained history. See [what operators still need to verify](docs/research/evidence.md#evidence-for-a-service-operator).
 
 - `./bin/aivk context narrative/publish examples/intent --types --json` includes the public types visible to a service.
-- `./bin/aivk suggest examples/intent` checks a possible grouping repair in memory. A valid program returns no edits.
+- `./bin/aivk repair examples/intent` lists each fault with the edit that removes it. A valid program has none, and the preview never writes.
 - `AIV_TRACE=1 ./bin/aivk run examples/intent` writes conditional operations to standard error without draft text.
 - `just acceptance` checks [document votes and readers](docs/research/advice.md), in-memory publication decisions and [queue priority](bench/priority/README.md) with local OTP and cached crates. The fixtures are public.
-- `just decision-check` needs `jq` and `shasum`. It replays [two gallery edits](bench/decisions/README.md), including the exact input missed by one submission and the correction. No model or database is required.
-- `just offline` runs the compiler and Kit suites that need no sockets using cached dependencies. `just cold-check` replays the saved Luna and Astra programs with Aiv and OTP.
-- `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` for a disposable database or let Docker start a temporary PostgreSQL 19 container. `just bench-check` also needs Go and stock Gleam.
+- `just offline` runs the compiler and Kit suites that need no sockets using cached dependencies. `just cold-check` compares [two decisions](bench/cold/oracle/README.md) with independent references. The old author trials [replay from their tag](bench/README.md#replay-an-old-trial).
+- `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` for a disposable database or let Docker start a temporary PostgreSQL 19 container.
 - `just guard-check` runs the [string decision comparison](docs/research/evidence.md#literal-emission-and-string-guards) with six deliberately incorrect programs. See the [limits of each measurement](docs/research/evidence.md#which-objectives-have-evidence).
 - `just records-bench` exercises the 10,000-record upgrade. `just records-contention` compares eight clients writing to one or eight projects. Both create isolated PostgreSQL clusters. See [measurements](docs/research/evidence.md#project-contention).
 - `just observe` runs four [public document cases](bench/observer/README.md) on a fresh PostgreSQL 19 cluster with Docker. It compares responses, private traces, encrypted rows and retries. The same runner accepts a precommitted package and revealed cases.
@@ -463,7 +452,7 @@ Use `just postgres-grants-bench` to time authorized reads and disable the active
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.3.0-dev.2` for this development build. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.3.0-dev.8` for this development build. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
 
 ## Acknowledgments
 
@@ -475,10 +464,10 @@ These two targets are experiments.
 
 ### Build a client
 
-[Aiv UI](packages/ui/INSTALL.md) is a standalone Edition 4 source package. Run `bash packages/ui/install.sh PROJECT` in a checkout to install the library offline. The console and server Kits can check the model on OTP.
+[Aiv UI](packages/ui/INSTALL.md) is a standalone source package. Run `bash packages/ui/install.sh PROJECT` in a checkout to install the library offline. The console and server Kits can check the model on OTP.
 
 Run `just kit-for examples/savia /tmp/aiv-savia-kit javascript` to [prepare a browser client](docs/research/workspace.md#build-a-browser-client) in a fresh Kit directory. For local development, run `just javascript-kit` to build a separate Kit with the optional [JavaScript backend](backends/javascript/README.md). Compile a client with `bin/javascript/aivk build PROJECT --target javascript`. For the [Prisma browser demo](docs/research/ui.md#try-prisma), `just ui` builds this Kit and packages the pages with Node and npm.
 
 ### Build for Linux ARM64
 
-The experimental [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. Use `just kit-for examples/arm64 /tmp/aiv-arm64-kit` for a fresh installation with notices, or `just native-kit` for a local compiler in `bin/native/`. Run `bin/native/aivk build examples/arm64 --target aarch64-linux --freestanding`. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.
+The experimental [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Aiv. Use `just kit-for examples/arm64 /tmp/aiv-arm64-kit` for a fresh installation with notices, or `just native-kit` for a local compiler in `bin/native/`. Run `bin/native/aivk build examples/arm64 --target aarch64-linux --freestanding`. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.

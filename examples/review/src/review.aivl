@@ -1,4 +1,4 @@
-main key:String next:domain.Document prior:Result(domain.Document,Nil) =
+main key next Document prior =
   let t = protocol.begin(next)
   next.title == "" || next.content == "" -> protocol.cancel(t,"empty")
   _ -> protocol.commit(t)

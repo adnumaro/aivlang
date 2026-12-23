@@ -62,10 +62,7 @@ enum Part {
 const PARTS: [(Part, &str); 3] = [
     (Part::Sends, "What may leave the program, and where to:"),
     (Part::Reads, "What the program reads of a reply:"),
-    (
-        Part::Types,
-        "Types. A program passes and matches the fields of a constructor by position:",
-    ),
+    (Part::Types, "Types. A call takes its inputs by position:"),
 ];
 
 /// One thing that is not as the seal has it.
@@ -154,7 +151,13 @@ pub fn changes(name: &str, seal: &Seal, now: &Said) -> Vec<Change> {
         // An author knows of a field that they put between two others.
         let mut turned = false;
         let mut moved = Vec::new();
-        for (title, before) in old.iter().flat_map(|ty| &ty.fields) {
+        // Every other value names its fields, so their order says nothing.
+        let sent = seal
+            .sheet
+            .calls()
+            .iter()
+            .any(|call| input_type(call) == *ty);
+        for (title, before) in old.iter().filter(|_| sent).flat_map(|ty| &ty.fields) {
             let after = now_ty.iter().flat_map(|ty| &ty.fields);
             let after = after.into_iter().find(|(other, _)| other == title);
             if let Some((_, after)) = after.filter(|(_, after)| after != before) {
@@ -164,8 +167,9 @@ pub fn changes(name: &str, seal: &Seal, now: &Said) -> Vec<Change> {
                 };
                 turned |= both(before, after) != both(after, before);
                 let (before, after) = (before.join(", "), after.join(", "));
-                why +=
-                    &format!(" Its values go by position: {title} had {before} and has {after}.");
+                why += &format!(
+                    " A call takes them by position: {title} had {before} and has {after}."
+                );
                 moved.push(title.clone());
             }
         }
@@ -318,13 +322,11 @@ fn told(now: &Now, change: &Change, approver: bool) -> Vec<Shown> {
     let mut out = vec![line(format!("  {} · {}", change.name, change.why))];
     let texts = now.program.map(|program| &program.texts);
     for title in change.moved.iter().filter(|_| approver) {
-        let constructor = title.rsplit('.').next().unwrap_or(title);
         let calls = now.seal.sheet.calls().iter();
-        let mut names: Vec<_> = calls
+        let names: Vec<_> = calls
             .filter(|call| input_type(call) == *title)
             .map(|call| format!("{}.{call}", now.name))
             .collect();
-        names.push(constructor.into());
         let sources = texts.into_iter().flatten();
         let sources = sources.filter(|(file, _)| file.starts_with("src/"));
         let mut lines: Vec<Shown> = Vec::new();

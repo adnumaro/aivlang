@@ -43,11 +43,7 @@ fn malformed_resource_names_are_rejected_before_module_generation() {
             format!(r#"grants = ["Write<{name}>"]"#),
             format!(r#"imports = ["aiv/store/{name}"]"#),
         ] {
-            report(
-                &project(&setting, "pub pure main() { Nil }"),
-                &["check"],
-                Some("A008"),
-            );
+            report(&project(&setting, "main = Nil"), &["check"], Some("A008"));
         }
     }
 }
@@ -56,43 +52,22 @@ fn malformed_resource_names_are_rejected_before_module_generation() {
 fn a_contract_cannot_introduce_a_misspelled_store() {
     let dir = project(
         r#"grants = ["Write<chapters>"]"#,
-        "pub command main() ! {Write<chatpers>} { Nil }",
+        "main!Write<chatpers> = Nil",
     );
     let error = report(&dir, &["check"], Some("E206"));
     assert!(error["message"].as_str().unwrap().contains("chatpers"));
 }
 
 #[test]
-fn context_distinguishes_an_alias_from_an_unimported_store_with_the_same_name() {
-    let dir = project(
-        r#"grants = ["Write<chapters>", "Read<memberships>"]"#,
-        r#"import aiv/store/chapters as memberships
-pub pure main() { memberships.key("42") }"#,
-    );
-    let data = report(&dir, &["context", "main"], None);
-    let available = &data["available"];
-    assert_eq!(
-        available["aiv/store/chapters.key"]["signature"],
-        "fn(String) -> memberships.Key"
-    );
-    assert_eq!(
-        available["aiv/store/memberships.key"]["signature"],
-        "fn(String) -> aiv/store/memberships.Key"
-    );
-}
-
-#[test]
 fn a_scoped_query_needs_its_read_grant_and_cannot_access_the_adapter() {
-    let source = r#"import aiv/store/chapters
-pub query main() ! {Read<chapters>} { chapters.get(chapters.key("42")) }"#;
+    let source = r#"main!Read<chapters> = "42" |> chapters.key chapters.get"#;
     let policy = r#"grants = ["Read<chapters>"]"#;
     report(&project(policy, source), &["check"], None);
     let restricted = project(r#"imports = ["aiv/store/chapters"]"#, source);
     report(&restricted, &["check"], Some("E301"));
     let bypass = project(
         policy,
-        r#"import aiv/store/chapters
-pub pure main() { chapters.write("memberships", "42", "active") }"#,
+        r#"main = chapters.write("memberships", "42", "active")"#,
     );
     let error = report(&bypass, &["check"], Some("T001"));
     assert!(error["message"].as_str().unwrap().contains("private"));
@@ -104,8 +79,7 @@ fn context_exposes_pure_accessors_and_only_authorized_store_operations() {
         r#"imports = ["aiv/store/memberships"]
 grants = ["Read<chapters>"]
 calls = []"#,
-        r#"import aiv/store/memberships
-pub pure main() { memberships.key("42") }"#,
+        r#"main = memberships.key("42")"#,
     );
     let data = report(&dir, &["context", "main"], None);
     let available = data["available"].as_object().unwrap();
@@ -131,8 +105,8 @@ fn aliases_and_unscoped_grants_cannot_expand_authority() {
     let dir = project(
         r#"imports = ["aiv/store", "aiv/store/memberships"]
 grants = ["Write", "Write<chapters>"]"#,
-        r#"import aiv/store/memberships.{put as save, key as id}
-pub command main() ! {Write<memberships>} { save(id("42"), "member") }"#,
+        r#"member = memberships.key("42")
+main!Write<memberships> = memberships.put(member, "member")"#,
     );
     let error = report(&dir, &["check"], Some("E301"));
     assert!(
@@ -146,8 +120,7 @@ pub command main() ! {Write<memberships>} { save(id("42"), "member") }"#,
     let dir = project(
         r#"imports = ["aiv/store"]
 grants = ["Write<chapters>"]"#,
-        r#"import aiv/store
-pub command main() ! {Write} { store.put("42", "live") }"#,
+        r#"main!Write = store.put("42", "live")"#,
     );
     report(&dir, &["check"], Some("E301"));
 }
@@ -156,24 +129,21 @@ pub command main() ! {Write} { store.put("42", "live") }"#,
 fn scoped_keys_and_receipts_are_nominal_and_receipts_are_opaque() {
     for body in [
         r#"chapters.put("42", "live")"#,
-        r#"chapters.put(memberships.key("42"), "live")"#,
-        r#"memberships.put(memberships.key("42"), "member")"#,
+        r#"chapters.put(member, "live")"#,
+        r#"member, "member" |> memberships.put chapters.value"#,
         r#"chapters.Receipt(chapters.key("42"), "live")"#,
     ] {
         let dir = project(
             r#"grants = ["Write<chapters>", "Write<memberships>"]"#,
             &format!(
-                r#"import aiv/store/chapters
-import aiv/store/memberships
-pub command main() -> chapters.Receipt ! {{Write<chapters>, Write<memberships>}} {{
-  {body}
-}}"#
+                r#"member = memberships.key("42")
+main!Write<chapters>,Write<memberships> = {body}"#
             ),
         );
         let error = report(&dir, &["check"], Some("T001"));
         assert_eq!(error["file"], "src/main.aivl", "{body}");
-        assert_eq!(error["line"], 4, "{body}");
-        if body.starts_with("chapters.put(memberships.") {
+        assert_eq!(error["line"], 2, "{body}");
+        if body.starts_with("chapters.put(member,") {
             let message = error["message"].as_str().unwrap();
             assert!(message.contains("chapters.Key") && message.contains("memberships.Key"));
         }
@@ -188,17 +158,11 @@ calls = ["service.publish"]
 exports = ["publish"]
 grants = ["Write<chapters>"]"#;
     for effect in ["Write<chapters>", "Write<memberships>", "Write"] {
-        let dir = project(
-            policy,
-            &format!(
-                "import service as svc\npub command main() ! {{{effect}}} {{ svc.publish() }}"
-            ),
-        );
+        let dir = project(policy, &format!("main!{effect} = service.publish()"));
         fs::write(
             dir.path().join("src/service.aivl"),
-            r#"import aiv/store/chapters
-pub command publish() ! {Write<chapters>} { save() }
-fn save() { chapters.put(chapters.key("42"), "live") }"#,
+            r#"publish!Write<chapters> = save()
+save!Write<chapters> = "42" |> chapters.key chapters.put("live")"#,
         )
         .unwrap();
         if effect == "Write<chapters>" {
@@ -223,25 +187,17 @@ fn beam_keeps_equal_ids_separate_and_returns_the_written_key_and_value() {
     let dir = project(
         r#"imports = ["aiv/store", "aiv/console"]
 grants = ["Read", "Write", "Print", "Read<chapters>", "Write<chapters>", "Read<memberships>", "Write<memberships>"]"#,
-        r#"import aiv/store
-import aiv/store/chapters
-import aiv/store/memberships
-import aiv/console
-pub command main() ! {Read, Write, Print, Read<chapters>, Write<chapters>, Read<memberships>, Write<memberships>} {
+        r#"main!Print,Read,Read<chapters>,Read<memberships>,Write,Write<chapters>,Write<memberships> =
   let chapter = chapters.key("42")
   let member = memberships.key("42")
   let receipt = chapters.put(chapter, "live")
   let _ = memberships.put(member, "active")
-  store.put("42", "legacy")
-  case chapters.get(chapter), memberships.get(member), store.get("42") {
-    Ok(a), Ok(b), Ok(c) -> console.println(a <> "|" <> b <> "|" <> c)
-    _, _, _ -> console.println("missing")
-  }
-  case chapters.key_of(receipt) == chapter {
-    True -> console.println(chapters.value(receipt))
-    False -> console.println("wrong key")
-  }
-}"#,
+  let _ = store.put("42", "legacy")
+  let _ = case chapters.get(chapter), memberships.get(member), store.get("42")
+    Ok(a), Ok(b), Ok(c) -> print(a <> "|" <> b <> "|" <> c)
+    _, _, _ -> print("missing")
+  chapters.key_of(receipt) == chapter -> receipt |> chapters.value print
+  _ -> print("wrong key")"#,
     );
     let output = Command::new(CLI)
         .arg("run")
@@ -257,32 +213,36 @@ calls = ["aiv/once/chapters.commit"]"#;
 
 #[test]
 fn the_publisher_cannot_issue_or_retarget_a_request_even_through_an_alias() {
+    // An equation states no result type. The comparison with a real commit gives publish one.
+    let source = |publish: &str| {
+        format!(
+            "main = Nil\n{publish}\nagree req!Read<chapters>,Write<chapters> = publish(req) == chapters.commit(req)"
+        )
+    };
+    let valid = source("publish req!Read<chapters>,Write<chapters> = chapters.commit(req)");
+    report(&project(COMMIT_ONLY, &valid), &["check"], None);
     for (body, code) in [
-        (r#"apply(issue("43", 7, "other"))"#, "A010"),
         (
-            r#"let _ = chapters.stage("43", 7, "other")
-  apply(req)"#,
+            r#" "43", 7, "other" |> chapters.request chapters.commit"#,
             "A010",
         ),
-        (r#"apply(chapters.Request("43", 7, "other"))"#, "T001"),
-        (r#"apply("43:7")"#, "T001"),
-        (r#"Ok(chapters.Receipt(req, "other"))"#, "T001"),
-        (r#"Ok("published")"#, "T001"),
         (
-            r#"chapters.commit_once("chapters", "43", 7, "other")"#,
+            r#"
+  let _ = chapters.stage("43", 7, "other")
+  chapters.commit(req)"#,
+            "A010",
+        ),
+        (r#" chapters.commit(Request("43", 7, "other"))"#, "T001"),
+        (r#" chapters.commit("43:7")"#, "T001"),
+        (r#" Ok(Receipt(req, "other"))"#, "T001"),
+        (r#" Ok("published")"#, "T001"),
+        (
+            r#" chapters.commit_once("chapters", "43", 7, "other")"#,
             "T001",
         ),
     ] {
-        let dir = project(
-            COMMIT_ONLY,
-            &format!(
-                r#"import aiv/once/chapters.{{commit as apply, request as issue}}
-pub pure main() {{ Nil }}
-command publish(req: chapters.Request) -> Result(chapters.Receipt, chapters.Failure) ! {{Read<chapters>, Write<chapters>}} {{
-  {body}
-}}"#
-            ),
-        );
+        let publish = format!("publish req Request!Read<chapters>,Write<chapters> ={body}");
+        let dir = project(COMMIT_ONLY, &source(&publish));
         let error = report(&dir, &["check"], Some(code));
         if code == "A010" {
             assert!(
@@ -326,23 +286,20 @@ exports = ["request"]"#,
             "A005",
         ),
     ] {
-        let dir = project(policy, "pub pure main() { Nil }");
+        let dir = project(policy, "main = Nil");
         report(&dir, &["check"], Some(code));
     }
     let dir = project(
         COMMIT_ONLY,
-        "import aiv/store/chapters\npub pure main() { Nil }",
+        r#"main!Write<chapters> = "42" |> chapters.key chapters.put("live")"#,
     );
-    report(&dir, &["check"], Some("A002"));
+    let error = report(&dir, &["check"], Some("T001"));
+    assert!(error["message"].as_str().unwrap().contains("key"));
 }
 
 #[test]
 fn conditional_store_effects_and_context_follow_exact_permissions() {
-    let dir = project(
-        COMMIT_ONLY,
-        r#"import aiv/once/chapters
-pub pure main() { Nil }"#,
-    );
+    let dir = project(COMMIT_ONLY, "main = Nil");
     let response = report(&dir, &["context", "main"], None);
     assert_eq!(response["grants"], json!([]));
     let available = response["available"].as_object().unwrap();
@@ -361,9 +318,7 @@ pub pure main() { Nil }"#,
     );
     let restricted = project(
         COMMIT_ONLY,
-        r#"import aiv/once/chapters
-pub pure main() { Nil }
-query peek(req: chapters.Request) ! {Read<chapters>} { chapters.commit(req) }"#,
+        "main = Nil\npeek req!Read<chapters> = chapters.commit(req)",
     );
     let error = report(&restricted, &["check"], Some("E201"));
     assert!(
@@ -381,10 +336,7 @@ fn requests_and_receipts_are_distinct_between_conditional_stores() {
             r#"imports = ["aiv/once/chapters", "aiv/once/members"]
 calls = ["aiv/once/members.commit", "aiv/once/members.confirm"]"#,
             &format!(
-                r#"import aiv/once/chapters
-import aiv/once/members
-pub pure main() {{ Nil }}
-fn mix(req: chapters.Request, other: members.Request, receipt: chapters.Receipt) {{ {body} }}"#
+                "main = Nil\nmix req chapters.Request other members.Request receipt chapters.Receipt!Read<members>,Write<members> = {body}"
             ),
         );
         let error = report(&dir, &["check"], Some("T001"));

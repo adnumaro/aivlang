@@ -1,5 +1,5 @@
 {
-  "code": "main who:domain.Person expense:domain.Expense =\n  !who.manager -> False\n  expense.approved -> False\n  _ -> True",
+  "code": "main who Person expense Expense =\n  !who.manager -> False\n  expense.approved -> False\n  _ -> True",
   "why": [
     {
       "row": 1,

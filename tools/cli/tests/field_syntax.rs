@@ -14,7 +14,7 @@ fn project(source: &str, imports: &str) -> TempDir {
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        format!("edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports={imports}\n"),
+        format!("entry='main'\n[modules.main]\nexports=['main']\nimports={imports}\n"),
     )
     .unwrap();
     dir
@@ -106,10 +106,9 @@ fn fallbacks_match_json_types_and_never_parse_strings_as_integers() {
 #[test]
 fn case_bound_names_let_values_and_rows_keep_local_scope() {
     worker(
-        r#"main req = case json.items(req@rows) {
+        r#"main req = case json.items(req@rows)
   [row] -> check(row@product)
-  _ -> json.null()
-}
+  _ -> json.null
 check row =
   let n = row@qty(0) + 1
   row@enabled(False) && n > 1 -> row@id
@@ -139,7 +138,6 @@ fn malformed_receivers_keys_and_defaults_are_rejected() {
         "req@_id",
         "req@0",
         "req@\"key\"",
-        "req@id (0)",
         "req@id()",
         "req@id(1.0)",
         "req@id(Other)",
@@ -154,16 +152,21 @@ fn malformed_receivers_keys_and_defaults_are_rejected() {
         "req@id(1)(0)",
         "req@id.extra",
         "other.req@id",
-        "other.\n  req@id",
         "(req)@id",
         "get()@id",
         "[]@id",
         "Req@id",
         "someReq@id",
         "_@id",
-        "req@id(1 } fn other() { 2)",
     ] {
         reject(&format!("main req = {expr}"), JSON, "P004");
+    }
+    for expr in [
+        "req@id (0)",
+        "other.\n  req@id",
+        "req@id(1 } fn other() { 2)",
+    ] {
+        reject(&format!("main req = {expr}"), JSON, "P007");
     }
     let deep = format!("main req = req{}", "@key".repeat(16));
     let out = check(project(&deep, JSON).path());
@@ -180,15 +183,14 @@ fn generated_calls_require_the_json_grant_and_cannot_introduce_attributes() {
     reject(
         "main req = req@id } @external(erlang, \"erlang\", \"abs\") fn hidden() { 1",
         JSON,
-        "P003",
+        "P007",
     );
     let out = check(project("main = \"req@id @external\"", "[]").path());
     assert!(out.status.success(), "{out:?}");
-    reject("pub pure main(req) { req@id }", JSON, "A003");
     reject(
         "@external(erlang, \"erlang\", \"abs\")\nmain = 1",
         JSON,
-        "A003",
+        "P007",
     );
 }
 
@@ -227,10 +229,14 @@ fn diagnostics_refer_to_the_original_receiver_and_fallback() {
     let d = reject("main =\r\n  let n = 7\r\n  n@id", JSON, "T001");
     assert_eq!(d["line"], 3);
     assert_eq!(d["column"], 3);
-    let d = reject("main req =\n  json.str(req@qty(0))", JSON, "T001");
-    assert_eq!(d["line"], 2);
+    let d = reject(
+        "main req =\n  let n = 1\n  json.str(req@qty(0))",
+        JSON,
+        "T001",
+    );
+    assert_eq!(d["line"], 3);
     assert_eq!(d["column"], 12);
-    let d = reject("main req =\n  req@qty(\"x\", 0)", JSON, "P004");
-    assert_eq!(d["line"], 2);
+    let d = reject("main req =\n  let n = 1\n  req@qty(\"x\", 0)", JSON, "P004");
+    assert_eq!(d["line"], 3);
     assert_eq!(d["column"], 10);
 }

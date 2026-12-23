@@ -1,10 +1,10 @@
-pub type Ticket { Ticket(String) }
-pub type Order { Order(String) }
+Ticket(String)
+Order(String)
 
-pub type Status { Succeeded Failed }
-pub type Charge { Charge(id: String, status: Status, amount: Int, currency: String, order: String) }
-pub type Page { Page(charges: List(Charge)) }
-pub type ApiError { ApiError(kind: String, code: Result(String, Nil)) }
+Status = Succeeded | Failed
+Charge(id String, status Status, amount Int, currency String, order String)
+Page(charges List(Charge))
+ApiError(kind String, code Result(String, Nil))
 
-pub type ChargeInput { ChargeInput(key: Ticket, amount: Int, currency: String, order: Order, delivery: Ticket) }
-pub type SearchInput { SearchInput(delivery: Ticket) }
+ChargeInput(key Ticket, amount Int, currency String, order Order, delivery Ticket)
+SearchInput(delivery Ticket)

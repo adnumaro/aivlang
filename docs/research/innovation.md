@@ -2,23 +2,23 @@
 
 ## Call order and token cost
 
-The [spelling test](../../tools/cli/tests/pipes.rs) counts complete equations in o200k_base and cl100k_base. Both agree. Costs include the final newline. The edition 3 alternatives are saved controls. The [edition 4 tests](../../tools/cli/tests/chains.rs) check execution, scoped edits, effects and type errors.
+**Dev.21 result.** The [spelling test](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/pipes.rs) counted complete equations in o200k_base and cl100k_base. Both agree. Costs include the final newline. The first three forms are controls in the syntax of that release, where `~p` printed. The [chain tests](../../tools/cli/tests/chains.rs) check execution, scoped edits, effects and type errors.
 
 | Form | Two operations | Five operations |
 |---|---:|---:|
 | Nested calls inside `~p(...)` | 15 | 22 |
 | Ordinary pipes inside `~p(...)` | 19 | 25 |
 | Ordinary pipes ending in `console.println` | 20 | 26 |
-| Edition 4 chain with a trailing sigil | 16 | 19 |
+| Chain that ends in `~p` | 16 | 19 |
 | Unimplemented prefix spelling with an explicit innermost call | 15 | 18 |
 
-The [dev.21 prototype](../../bench/pipes/compact.patch) preceded the [edition 4 implementation](../../tools/cli/src/equations/chain.rs). The live grammar uses `main!Print = [1,2],0 |> sum label ~p`. A single physical separator starts a series of two or more named functions. Grouping and stage order are deterministic. The Kit lowers the expression to checked calls. The final sigil still needs the Print capability.
+The [dev.21 prototype](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/compact.patch) preceded the [chain of the language](../../tools/cli/src/equations/chain.rs). Today it is written `main!Print = [1,2],0 |> sum label print`. That costs 15 tokens with its newline, one less than with `~p`, and 18 for five operations. A single physical separator starts a series of two or more stages. Grouping and stage order are deterministic. The Kit lowers the expression to checked calls. The final `print` still needs the Print capability.
 
-The short chain ties the nested form before LF and costs one more token with LF. Five functions save three with LF. Edition 4 chooses a stable rule across both lengths. Keep a single stage as a direct call. Line breaks delimit bindings and decisions. No experiment here establishes that a model would implement or repair the program faster. Compare fresh authors on unseen cases before claiming a net gain.
+In dev.21 the short chain tied the nested form before LF and cost one more token with LF. Five functions saved three with LF. Aiv keeps one rule across both lengths. Keep a single stage as a direct call. Line breaks delimit bindings and decisions. No experiment here establishes that a model would implement or repair the program faster. Compare fresh authors on unseen cases before claiming a net gain.
 
 ### How much nesting disappears?
 
-The [source fixtures](../../tools/cli/tests/pipes.rs) keep function names, input names and literals identical within each pair. With LF included, o200k_base and cl100k_base agree on all four counts. Depth counts open call parentheses in the written expression, excluding quoted text.
+The source fixtures in the same test keep function names, input names and literals identical within each pair. With LF included, o200k_base and cl100k_base agree on all four counts. Depth counts open call parentheses in the written expression, excluding quoted text.
 
 | Operation shape | Nested tokens | Chain tokens | Peak depth before | Peak depth after |
 |---|---:|---:|---:|---:|
@@ -376,7 +376,7 @@ Missing Retry
 Cancel Defer
 ```
 
-These are equivalent conventional Aiv decisions for those answers.
+These are equivalent conventional Aiv decisions for those answers, in the syntax of that release.
 
 ```aiv
 pub type State { Queued Sending Unknown Done Stopped }

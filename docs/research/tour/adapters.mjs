@@ -15,8 +15,6 @@ export function adapterProjects(read) {
   }
   const external = project('external'), privacy = project('privacy');
   assert.match(external.manifest,/policy = "strict"/);
-  assert.match(privacy.manifest,/^edition = 3\n/);
-  privacy.manifest = privacy.manifest.replace('edition = 3','edition = 4');
   const hash = createHash('sha256').update(JSON.stringify({privacy,external}));
   for (const f of [directory+'adapters.mjs','packages/adapters/aiv_bridge.erl',
     'packages/core/privacy.gleam','tools/cli/src/privacy.rs','tools/cli/src/effects.rs'])
@@ -50,9 +48,10 @@ function verify() {
     const api = JSON.parse(run(['context','main','--types','--json']));
     assert(Object.values(api.types).every(x=>x.opaque));
     const checks = {};
-    for (const [vote,expected] of [['privacy.deny()','ok'],['privacy.reply(email,viewer)','T001'],
-      ['privacy.Principal("operator")','T001'],['email','P410']]) {
-      save(main,privacy.source.replace('privacy.reply(viewer,email)',vote));
+    for (const [vote,expected] of [['privacy.deny','ok'],['privacy.reply(email,viewer)','T001'],
+      ['Principal("operator")','T001'],['email','P410']]) {
+      // Without the right reply, only the header says what the two inputs are.
+      save(main,privacy.source.replace('viewer email','viewer Principal email Email').replace('privacy.reply(viewer,email)',vote));
       const diagnostic = JSON.parse(run(['check','--json'],expected==='ok'));
       assert.equal(diagnostic.code || (diagnostic.ok?'ok':''),expected);
       checks[vote] = diagnostic;

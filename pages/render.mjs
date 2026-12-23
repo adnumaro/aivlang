@@ -2,10 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.3',
-  edition: 4,
+  version: '0.3.0-dev.8',
   status: 'Development build',
-  notesDigest: 'ac86b45ce921a44ad04893aa8e06274bcc15cf4619f97d291ce5944897586620'
+  notesDigest: '9cf975c905195edea916ddfd5d7cf3968c1cb66d50262d385a944fd125a50068'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -96,7 +95,7 @@ function home(version, date, pilot) {
   if (version !== homeRelease.version) throw Error('Review the home page summary for ' + version)
   return `<section class="hero wrap" aria-labelledby="headline">
   <div>
-    <p class="label">Edition ${homeRelease.edition} <span>·</span> ${version}</p>
+    <p class="label">${version}</p>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
@@ -121,12 +120,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>Outbound calls</h3>
-        <p>Call an approved destination and receive one of four outcomes. The compiler rejects every use that could hide Unknown. The host keeps the credential out of the program’s environment.</p>
+        <h3>One syntax</h3>
+        <p>Aiv has one syntax and no editions. A record is <code>Order(id String, total Int)</code> and alternatives are <code>Stage = Paid | Held(String)</code>. <code>print</code>, <code>trace</code> and <code>Error</code> are ordinary calls, and a <code>?</code> marks an expression that is still missing. A manifest with an <code>edition</code> key is refused.</p>
       </div>
       <div>
-        <h3>Repair and rule checks</h3>
-        <p>List prechecked repairs for a failing project and apply one. Run independent cases against a business rule and require them to notice a removed or inverted actor check.</p>
+        <h3>What nobody has tried</h3>
+        <p>No fresh author has written in this syntax, so nothing says that it costs less. The Kit does not migrate a project of an earlier version: <code>aivk check</code> prints the finished rows. One review found six cases before the syntax landed. Five are fixed and nobody has reviewed the corrected tree.</p>
       </div>
     </div>
   </div>

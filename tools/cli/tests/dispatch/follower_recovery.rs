@@ -62,7 +62,7 @@ fn interrupt(fx: &Followers, after_commit: bool) {
     });
 }
 
-const RECOVERY: &str = r#"main r:json.Value =
+const RECOVERY: &str = r#"main r =
   let retried = r@retry
   let pending = r@crash@pending(99) == 2 && r@crash@sent(99) == 0 && r@empty(99) == 0
   let accepted = r@before@delivered(False) && r@before@revision(99) == 2 && r@rows(99) == 2
@@ -115,7 +115,7 @@ fn crash_then_lost_ack_and_rejoin_close_with_the_original_receipt() {
     f.exec(fx.command("status"), false);
 }
 
-const WITHDRAWAL: &str = r#"main r:json.Value =
+const WITHDRAWAL: &str = r#"main r =
   let first = r@first
   let retry = r@retry
   let cancelled = first@withdrawn(99) == 1 && first@inserted(99) == 0 && first@sent(99) == 0

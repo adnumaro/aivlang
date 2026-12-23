@@ -31,7 +31,7 @@ editors original removed =
   removed -> json.array([json.str("ana"),json.str("luis"),json.str("sol")])
   _ -> json.array([json.str("ana"),json.str("luis"),json.str("sol"),json.str("eva")])
 
-record readers:json.Value writers:json.Value reviews:json.Value = #{owner: "author",members: readers,editors: writers,revision: 1,approvals: reviews}
+record readers Value writers Value reviews Value = #{owner: "author",members: readers,editors: writers,revision: 1,approvals: reviews}
 
 opening a b c =
   let drafts = json.array([save(a,"save-a"),save(b,"save-b"),save(c,"save-c")])
@@ -57,28 +57,28 @@ lowered a b c =
   let reads = json.array([view("author",a,True,True),view("author",b,True,True),view("author",c,True,True)])
   #{inactive: publish("renewed",b,"stale_directory"),retry: retry,late: late,reads: reads}
 
-save chapter id:String =
+save chapter id String =
   let value = #{title: chapter@title,content: chapter@content,status: "Draft"}
   let request = #{id: id,key: chapter@key,version: 0,value: value}
   commit("author",request,1,"Draft")
 
-publish caller:String chapter outcome:String =
+publish caller chapter outcome =
   let request = #{key: chapter@key,id: chapter@id,version: 1,publish: True}
   outcome == "commit" -> commit(caller,request,2,"Published")
   outcome == "replay" -> #{caller: caller,request: request,status: 200,outcome: "replay",body: receipt(request,2)}
   _ -> #{caller: caller,request: request,status: 403,outcome: outcome,body: #{error: "denied"}}
 
-commit caller:String request version:Int state:String =
+commit caller String request version state String =
   let append = #{revision: version,visible: #{status: state}}
   #{caller: caller,request: request,status: 200,outcome: "commit",body: receipt(request,version),append: append}
 
-receipt request version:Int = #{commit: True,id: request@id,key: request@key,version: version}
+receipt request version Int = #{commit: True,id: request@id,key: request@key,version: version}
 
-view caller:String chapter published full =
+view caller String chapter published full =
   let body = #{key: chapter@key,version: version(published),value: fields(chapter,state(published),full)}
   #{caller: caller,request: #{key: chapter@key},status: 200,outcome: "read",body: body}
 
-fields chapter state:String full =
+fields chapter state String full =
   full -> #{status: state,title: chapter@title,content: chapter@content}
   _ -> #{status: state,title: chapter@title}
 

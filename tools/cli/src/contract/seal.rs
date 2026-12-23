@@ -246,7 +246,8 @@ impl Seal {
         let starts = [
             format!("  {name}="),
             format!("  {name} "),
-            format!("  pub type {owner} "),
+            format!("  {owner}("),
+            format!("  {owner} = "),
         ];
         let text = self.text();
         let find = |start: &String| text.lines().position(|line| line.starts_with(start));
@@ -498,9 +499,9 @@ mod tests {
             ("  port=8443\n", "  port=8443\n  port=8443\n"),
             ("  port=8443\n", "  port=?\n  port=8443\n"),
             ("  Charge.order=metadata.order\n", "  Charge.order=order\n"),
-            ("{ Ticket(String) }", "{ Ticket(String) } // approved"),
-            ("{ Ticket(String) }", "{ Ticket(Float) }"),
-            ("{ Ticket(String) }", "{  Ticket(String) }"),
+            ("  Ticket(String)", "  Ticket(String) // approved"),
+            ("  Ticket(String)", "  Ticket(Float)"),
+            ("  Ticket(String)", "   Ticket(String)"),
             (
                 "  dispatch.on stage=Pending\n",
                 "  dispatch.on stage=Pending and approved\n",
@@ -547,7 +548,7 @@ mod tests {
         for (name, start) in [
             ("port", "  port=8443"),
             ("charge.path", "  charge.path="),
-            ("ChargeInput.amount", "  pub type ChargeInput "),
+            ("ChargeInput.amount", "  ChargeInput("),
             ("dispatch.on", "  dispatch.on stage"),
         ] {
             assert!(line(seal.line(name)).starts_with(start), "{name}");

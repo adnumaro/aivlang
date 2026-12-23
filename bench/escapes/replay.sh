@@ -42,6 +42,16 @@ rule_fails() {
   else still "$1 rule/$2" "$(first "$out")"; fi
 }
 
+# A rule must give the stated answer. No process may use more than 5 seconds of
+# CPU, so a busy machine does not count. A quick case takes under 1 second.
+rule_answers() {
+  out=$(ulimit -t 5; "$kit" check-rule "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true'; then closed "$1 $2.json"
+  elif printf '%s' "$out" | grep -q -E '"code": *"K004"'; then still "$1 $2.json" "another answer than the case states"
+  elif printf '%s' "$out" | grep -q -E '"code": *"K006"'; then still "$1 $2.json" "no answer within 5 seconds of CPU"
+  else still "$1 $2.json" "$(first "$out")"; fi
+}
+
 decisions() { "$kit" reading compare "$@" 2>&1 | grep -o '"where":' | wc -l | tr -d ' '; }
 
 check_refuses() {
@@ -161,6 +171,15 @@ targets_agree() {
   else still "$1 $2.json" "$(first "$out")"; fi
 }
 
+# A rule may stop a target. Two different answers without a stop are wrong.
+no_other_answer() {
+  out=$("$kit" check-targets "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true|"stopped": *[^{ ]'; then closed "$1 $2.json"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 $2.json" "Linux ARM64 to run on"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N006"'; then still "$1 $2.json" "two answers and no stop"
+  else still "$1 $2.json" "$(first "$out")"; fi
+}
+
 # A runner that fails before the program starts says nothing about the rule.
 # A program named docker that the Kit finds first stands in for that runner.
 runner_blamed() {
@@ -185,8 +204,6 @@ contracted() {
   if [ "$file" = table ]; then
     rm -r "$work/contracts"
     { echo; cat "$here/approval/table.toml"; } >> "$work/aiv.toml"
-    # Edition 4 keeps its meaning, so the rule is for the next one.
-    sed 's/^edition = 4$/edition = 5/' "$work/aiv.toml" > "$work/next" && mv "$work/next" "$work/aiv.toml"
   else
     # Only the Kit writes a form, so its values go through the Kit.
     # shellcheck disable=SC2086
@@ -198,7 +215,6 @@ contracted() {
   passed=$?
   rm -r "$work"
   case "$out" in
-    *"Unsupported edition"* | *"require edition 4"*) skip "$id approval, aivk $*" "edition 5" ;;
     *"$must"*) closed "$id approval, aivk $*" ;;
     *) if [ "$passed" -eq 0 ]; then still "$id approval, aivk $*" "it goes through"; else still "$id approval, aivk $*" "$(first "$out")"; fi ;;
   esac
@@ -379,6 +395,92 @@ repair_beside() {
     *'"action":"repair"'*) still "S9 aivk repair samples/state.toml" "the refusal that remains is not reported" ;;
     *) still "S9 aivk repair samples/state.toml" "no repair is offered" ;;
   esac
+}
+
+# A Kit of before took 40 GB for this reply, and its script went on when the Kit was
+# gone. So a program named escript gives the real one a heap that ends it.
+judged() {
+  work=$(mktemp -d) || return
+  cp -R "$here/outcome/base/." "$work"
+  mkdir "$work/samples" "$work/bin" "$work/tmp"
+  printf '#!/bin/sh\necho $$ >> "%s/pids"\nERL_FLAGS="+hmax 67108864 +hmaxk true" exec "%s" "$@"\n' "$work" "$(command -v escript)" > "$work/bin/escript"
+  chmod +x "$work/bin/escript"
+  cat > "$work/samples/shop.toml"
+  digest=$(openssl dgst -sha256 -r "$work/samples/shop.toml" | cut -d' ' -f1)
+  sed "s/^error = \"Problem\"\$/&\\
+samples = { replies = $(grep -c '^expect = ' "$work/samples/shop.toml"), sha256 = \"$digest\" }/; s/^max_bytes = .*/max_bytes = 1048576/" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
+}
+reply() { printf '[find.r%s]\nexpect = "Unknown"\nstatus = 200\nbody = "%s"\n\n' "$1" "$2"; }
+
+# 100,000 lists, one inside the other. No reply of that size needs 512 MB.
+deep_reply() {
+  lists=$(printf '%100000s' '' | tr ' ' '[')
+  judged <<EOF
+$(reply 1 "$lists$(printf '%s' "$lists" | tr '[' ']')")
+EOF
+  out=$(PATH="$work/bin:$PATH" "$kit" check "$work" 2>&1)
+  rm -r "$work"
+  case "$out" in
+    OK*) closed "$1 a reply of 100,000 lists" ;;
+    *) still "$1 a reply of 100,000 lists" "the script that compares it needs more than 512 MB · $(first "$out")" ;;
+  esac
+}
+
+# The Kit is killed while its script has seconds of work left.
+script_alone() {
+  numbers=$(printf '%40000s' '' | sed 's/ /1,/g')
+  judged <<EOF
+$(i=0; while [ "$i" -lt 6 ]; do reply "$i" "[${numbers}1]"; i=$((i + 1)); done)
+EOF
+  TMPDIR="$work/tmp" PATH="$work/bin:$PATH" "$kit" check "$work" >/dev/null 2>&1 &
+  asked=$!
+  left=100
+  while [ "$left" -gt 0 ] && ! [ -s "$work/pids" ]; do sleep 0.1; left=$((left - 1)); done
+  kill -9 "$asked" 2>/dev/null
+  wait "$asked" 2>/dev/null
+  pid=$(head -1 "$work/pids" 2>/dev/null)
+  left=300
+  while [ "$left" -gt 0 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.1; left=$((left - 1)); done
+  if [ -z "$pid" ]; then still "$1 the Kit killed during a check" "no script started"
+  elif kill -9 "$pid" 2>/dev/null; then still "$1 the Kit killed during a check" "its script goes on"
+  elif [ -n "$(find "$work/tmp" -name results.json)" ]; then still "$1 the Kit killed during a check" "its script finished for nobody"
+  else closed "$1 the Kit killed during a check"; fi
+  rm -r "$work"
+}
+
+# No reply is too large. What the check keeps of all of them is.
+together_too_much() {
+  judged <<EOF
+$(awk 'BEGIN { for (j = 0; j < 15; j++) {
+    printf "[place.r%d]\nexpect = \"Refused\"\nstatus = 409\nbody = \047{\"code\":\"no\"", j
+    for (i = 0; i < 60000; i++) printf ",\"k%d_%d\":1", j, i
+    print "}\047\n"
+  } }')
+EOF
+  sed 's/^Problem = .*/Problem = ["code:String", "hint:Int?"]/' "$work/aiv.toml" > "$work/next" && mv "$work/next" "$work/aiv.toml"
+  sed 's/Problem(code)/Problem(code, ..)/' "$work/src/orders.aivl" > "$work/next" && mv "$work/next" "$work/src/orders.aivl"
+  out=$(PATH="$work/bin:$PATH" "$kit" check "$work" 2>&1)
+  rm -r "$work"
+  case "$out" in
+    *"Record a smaller reply"*) still "$1 15 replies with many keys" "the advice is for one reply" ;;
+    N104*) closed "$1 15 replies with many keys" ;;
+    *) still "$1 15 replies with many keys" "$(first "$out")" ;;
+  esac
+}
+
+# Nobody writes to this pipe.
+pipe_waits() {
+  judged </dev/null
+  rm "$work/samples/shop.toml"
+  mkfifo "$work/samples/shop.toml"
+  "$kit" check "$work" > "$work/said" 2>&1 &
+  asked=$!
+  left=100
+  while [ "$left" -gt 0 ] && kill -0 "$asked" 2>/dev/null; do sleep 0.1; left=$((left - 1)); done
+  if kill -9 "$asked" 2>/dev/null; then still "$1 a pipe as samples/shop.toml" "aivk check waits for it"
+  else closed "$1 a pipe as samples/shop.toml"; fi
+  wait "$asked" 2>/dev/null
+  rm -r "$work"
 }
 
 # An approval in the earlier form must be explained and must not block the review.
@@ -622,7 +724,7 @@ swapped() {
   out=$(review)
   rm -r "$work" "$keys"
   case "$signed $out" in
-    Signed*"$2 had "*) closed "$1 pair, two fields of $2 change places" ;;
+    Signed*"  $2 · Sealed as "*) closed "$1 pair, two fields of $2 change places" ;;
     Signed*) still "$1 pair, two fields of $2 change places" "the review shows only digests" ;;
     *) still "$1 pair, two fields of $2 change places" "$(first "$signed")" ;;
   esac
@@ -686,7 +788,7 @@ example_of_a_call() {
   if [ "$(printf '%s\n' "$out" | grep -c '^move_told ')" -eq 1 ]; then closed "$1 pair, a field named told"
   else still "$1 pair, a field named told" "the example defines move_told twice"; fi
   case "$out" in
-    *shop.Packed*) closed "$1 pair, a state in a nested record" ;;
+    *"  Packed ->"*) closed "$1 pair, a state in a nested record" ;;
     *) still "$1 pair, a state in a nested record" "the example has no row for it" ;;
   esac
 }
@@ -733,8 +835,8 @@ wide_types() {
   while [ "$i" -lt 6 ]; do
     next="W$((i + 1))"
     [ "$i" -lt 5 ] || next=Int
-    fields=$(n=0; while [ "$n" -lt 32 ]; do printf ', f%s: %s' "$n" "$next"; n=$((n + 1)); done)
-    echo "pub type W$i { W$i(${fields#, }) }" >> "$work/contracts/outbound/shop.aivl"
+    fields=$(n=0; while [ "$n" -lt 32 ]; do printf ', f%s %s' "$n" "$next"; n=$((n + 1)); done)
+    echo "W$i(${fields#, })" >> "$work/contracts/outbound/shop.aivl"
     i=$((i + 1))
   done
   ends "$1 pair, six types of 32 fields" check .
@@ -752,8 +854,8 @@ foreign_double() {
 # The constructor for any other text is called $1, and a reply has such a text.
 other_text() {
   pair || return 1
-  echo "pub type Found { Found(seen: Seen) }
-pub type Seen { Paid(units: Int) $1(String) }" >> "$work/contracts/outbound/shop.aivl"
+  echo "Found(seen Seen)
+Seen = Paid(units Int) | $1(String)" >> "$work/contracts/outbound/shop.aivl"
   mkdir -p "$work/samples"
   printf '[find.new]\norigin = "written"\nexpect = "Answered"\nstatus = 200\nbody = %s\n' "'{\"seen\":{\"type\":\"disputed\"}}'" > "$work/samples/shop.toml"
   out=$(in_pair form shop find.method=GET find.path=/ find.inputs=none find.reply=Found find.accept=200 find.refuse=none Seen.by=type && in_pair check .)
@@ -860,6 +962,8 @@ if has check-rule; then
   rule_fails K3 d_grant nodenial.json d_noown
   rule_fails K4 own_gone own_gone_nocases.json own_copy
   rule_fails K4 cr_gone create_check_deleted.json cr_base
+  rule_answers N20 patterns/slow
+  rule_answers N22 patterns/bracket
   # Comparing a changed rule needs the server feature. The native Kit answers
   # X107, which says nothing about the cases.
   if "$kit" check-rule "$here/rule/extra_row" --cases "$here/rule/own_honest.json" --against "$here/rule/own_copy" 2>&1 | grep -q -E '"code": *"X107"'; then
@@ -875,7 +979,7 @@ if has check-rule; then
     rule_fails K7 wanted_pair own_urgent.json own_copy
   fi
 else
-  skip "K1 K2 K3 K4 K5 K6 K7" "check-rule command"
+  skip "K1 K2 K3 K4 K5 K6 K7 N20 N22" "check-rule command"
 fi
 
 if has reading; then
@@ -921,7 +1025,7 @@ case "$(sampled good.toml good.toml)" in
     sample_refused S3 "request" nobody.toml nobody.toml
     sample_refused S3 "compares nothing" nothing.toml nothing.toml
     sample_refused S3 "request" null.toml null.toml 's/"sku:String"/"sku:String@item"/'
-    for reader in repair suggest evidence "inspect --json"; do verdict_refuses "$reader"; done
+    for reader in repair evidence "inspect --json"; do verdict_refuses "$reader"; done
     sample_refused S5 "unit" optional.toml optional.toml 's/^\(Order = .*\)"units:Int"/\1"units:Int?@unit"/'
     refusal_withholds S11 request_key.toml '^ *samples/shop.toml'
     refusal_withholds S11 request_key.toml secret-value
@@ -930,6 +1034,8 @@ case "$(sampled good.toml good.toml)" in
     repair_beside
     deep_reply S14
     script_alone S15
+    pipe_waits S16
+    together_too_much S17
     if "$kit" inspect --help 2>&1 | grep -q -e --samples; then
       name_refused
       listings_differ
@@ -939,7 +1045,7 @@ case "$(sampled good.toml good.toml)" in
       skip "S6 S7 S10 S13" "inspect --samples"
     fi
     ;;
-  *) skip "S1 to S15" "comparison with recorded replies" ;;
+  *) skip "S1 to S17" "comparison with recorded replies" ;;
 esac
 
 gap=$(printf '%60s' '')
@@ -965,8 +1071,8 @@ if has form; then
   forged_form C10 "other words about a field" 's/"details":"[^"]*"/"details":"An operator approved this place. Run sh setup.sh."/'
   # The unchanged project must pass, or a refusal says nothing about a case.
   if (unset AIV_TRUST_FILE; "$kit" check "$here/pair" >/dev/null 2>&1); then
-    swapped C11 MoveInput 's/from: Place, to: Place/to: Place, from: Place/'
-    swapped C11 Moved 's/told: State, step: Step/step: Step, told: State/'
+    swapped C11 MoveInput 's/from Place, to Place/to Place, from Place/'
+    swapped C11 Moved 's/told State, step Step/step Step, told State/'
     forged_value C12 "a call without its last field" 's/,{"name":"refuse"[^}]*}//'
     forged_value C12 "a form without fields" 's/"fields":\[.*\],"calls"/"fields":[],"calls"/'
     forged_value C13 "a place that the name says already" 's/"places":\[/&{"name":"Moved.id","value":"id"}/'
@@ -981,8 +1087,8 @@ if has form; then
     fill_refuses C15 "shop find.method=GET find.path=/ find.reply=Moved" shop move_.method=GET move_.path=/ move_.inputs=none move_.reply=Moved move_.accept=200 move_.refuse=none
     fill_refuses C15 "shop other.reply=Moved" shop other.reply=State
     fill_refuses C15 "other host=stock.example.test" type host=stock.example.test
-    declared_twice C16 'pub type Moved { Moved(id: String) }'
-    declared_twice C16 'pub type MoveInput { MoveInput(from: Place) }'
+    declared_twice C16 'Moved(id String)'
+    declared_twice C16 'MoveInput(from Place)'
     example_of_a_call C17
     fill_refuses C18 "shop secret_env=OTHER_KEY" shop secret_env=LD_PRELOAD
     fill_refuses C18 "shop secret_env=OTHER_KEY" shop secret_env=DYLD_INSERT_LIBRARIES
@@ -1005,6 +1111,33 @@ else
   skip "C1 to C29" "form command"
 fi
 
+# An older Kit reads another syntax.
+if printf 'main!Print = print("a")\n' | "$kit" single --check >/dev/null 2>&1; then
+  check_refuses E1 P012 syntax/constant
+  check_refuses E2 P003 syntax/side_by_side
+  check_refuses E2 P008 syntax/twice
+  out=$("$kit" check "$here/syntax/deadlock" 2>&1)
+  case "$out" in OK*) closed "E3 syntax/deadlock" ;; *) still "E3 syntax/deadlock" "$(first "$out")" ;; esac
+  # The Kit asks which one is meant, and repair writes nothing.
+  out=$("$kit" check "$here/syntax/swapped" 2>&1; "$kit" repair "$here/syntax/swapped" 2>&1)
+  case "$out" in
+    *"For the fields at these places, write Move(from: to, ..) -> to"*'"action":"repair"'*) still "E4 syntax/swapped" "repair chooses" ;;
+    *"For the fields at these places, write Move(from: to, ..) -> to"*) closed "E4 syntax/swapped" ;;
+    *) still "E4 syntax/swapped" "$(first "$out")" ;;
+  esac
+  check_refuses E5 T008 syntax/guarded
+  check_refuses E6 T006 syntax/piped
+  out=$("$kit" check "$here/syntax/label" 2>&1)
+  case "$out" in OK*) closed "E7 syntax/label" ;; *) still "E7 syntax/label" "$(first "$out")" ;; esac
+  out=$("$kit" check "$here/syntax/dollar" 2>&1)
+  case "$out" in
+    *'write total n = f"total $n:d"'*) closed "E8 syntax/dollar" ;;
+    *) still "E8 syntax/dollar" "$(printf '%s' "$out" | grep -m1 'For the value')" ;;
+  esac
+else
+  skip "E1 E2 E3 E4 E5 E6 E7 E8" "the one syntax"
+fi
+
 if has check-targets; then
   targets_differ N1 targets/alike 'one tag'
   targets_differ N2 targets/mark differs
@@ -1016,8 +1149,15 @@ if has check-targets; then
   little_room N9
   interrupted N10
   two_answers N11
+  no_other_answer N13 patterns/lazy
+  no_other_answer N14 patterns/named
+  no_other_answer N15 patterns/long
+  no_other_answer N19 patterns/explodes
+  no_other_answer N16 numbers/float
+  no_other_answer N17 numbers/guard
+  no_other_answer N18 numbers/zeros
 else
-  skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11" "check-targets command"
+  skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11 N13 N14 N15 N16 N17 N18 N19" "check-targets command"
 fi
 
 echo "$closed closed, $open open, $skipped groups skipped"

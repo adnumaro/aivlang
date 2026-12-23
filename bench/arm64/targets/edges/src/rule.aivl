@@ -1,41 +1,42 @@
-affordable order:domain.Order = order.units * order.cents <= 100000000
+affordable order Order = order.units * order.cents <= 100000000
 
-balanced order:domain.Order = share(order.units) +. share(order.cents) == 0.3
+balanced order Order = share(order.units) +. share(order.cents) == 0.3
 
-over order:domain.Order = limit(order.units) >. 16777216.0
+over order Order = limit(order.units) >. 16777216.0
 
-coded order:domain.Order = json.matches(order.code, "^[[:digit:]]+$")
+coded order Order = json.matches(order.code, shape(2))
 
-spelled order:domain.Order = json.matches(order.code, shape(order.units))
+spelled order Order = json.matches(order.code, shape(order.units))
 
-counted order:domain.Order = json.matches(order.code, quantifier(order.units))
+counted order Order = json.matches(order.code, quantifier(order.units))
 
-split order:domain.Order = share(order.units) /. parts(order.cents) >. 1.0
+split order Order = share(order.units) /. parts(order.cents) >. 1.0
 
-nested order:domain.Order = depth(order.units) > 5
+nested order Order = depth(order.units) > 5
 
-share tier:Int = case tier
+share tier = case tier
   1 -> 0.1
   2 -> 0.2
   _ -> 0.5
 
-limit tier:Int = case tier
+limit tier = case tier
   1 -> 16777217.0
   _ -> 1.0
 
-shape kind:Int = case kind
+shape kind = case kind
   1 -> "^\\w+$"
+  2 -> "^[[:digit:]]+$"
   _ -> "^[a-z]+$"
 
-parts count:Int = case count
+parts count = case count
   0 -> 0.0
   _ -> 2.0
 
-depth n:Int =
+depth n =
   n == 0 -> 0
   _ -> 1 + depth(n - 1)
 
-quantifier kind:Int = case kind
+quantifier kind = case kind
   1 -> "^a+?b$"
   2 -> "^a*+b$"
   _ -> "^a{,2}$"

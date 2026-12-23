@@ -22,46 +22,68 @@ main([]) ->
     {module, ssl} = code:load_binary(ssl, "", Socket),
     %% A report of a fault would print the reply that led to it.
     ok = logger:set_primary_config(level, none),
-    {ok, Request} = file:read_file("request.json"),
     %% The Kit holds the other end of this pipe and never writes. It closes when
     %% the Kit ends, however that happens, and then nobody waits for an answer.
     Kit = open_port({fd, 0, 0}, [in, eof]),
-    {Pid, Ref} = bounded(fun() -> answer(M, json:decode(Request)) end),
-    Answer = receive
-        {'DOWN', Ref, process, Pid, {answer, Found}} -> Found;
-        {'DOWN', Ref, process, Pid, {stopped, I}} -> json:encode(#{stopped => I, why => memory});
-        {'DOWN', Ref, process, Pid, killed} -> json:encode(#{stopped => null, why => memory});
-        {'DOWN', Ref, process, Pid, Why} -> io:format(standard_error, "~0tP~n", [Why, 40]), halt(1);
+    {Pid, Ref} = bounded(fun() -> answer(M) end),
+    receive
+        {'DOWN', Ref, process, Pid, answered} -> ok = file:rename("results.part", "results.json");
+        {'DOWN', Ref, process, Pid, {stopped, I, Why}} -> stopped(I, Why);
+        {'DOWN', Ref, process, Pid, killed} -> stopped(null, memory);
+        {'DOWN', Ref, process, Pid, Why} -> io:format(standard_error, "~0p~n", [fault(Why)]), halt(1);
         {Kit, eof} -> halt(70)
-    after 120000 -> json:encode(#{stopped => null, why => time})
-    end,
-    ok = file:write_file("results.json", Answer, [exclusive]).
+    after 120000 -> stopped(null, time)
+    end.
 
-%% A file can hold any reply, also one that no program would accept. 256 MB are
-%% enough for the largest that a contract allows, 1 MiB, in every form.
+%% Where the script itself failed. The reason can hold a text of the reply.
+fault({_, [{M, F, A, At} | _]}) when is_integer(A) -> {M, F, A, proplists:get_value(line, At)};
+fault(_) -> unknown.
+
+stopped(I, Why) -> ok = file:write_file("results.json", json:encode(#{stopped => I, why => Why}), [exclusive]).
+
+%% The heap of one process. A file can hold any reply, also one that no program
+%% would accept. This is enough to compare most of 1 MiB, the largest that a
+%% declaration allows. The book has those that need more. The process that waits
+%% for the others has the same limit, for what it keeps of all replies.
+-define(MOST, 268435456).
+
 bounded(Work) ->
-    Heap = #{size => 268435456 div erlang:system_info(wordsize), kill => true,
+    Heap = #{size => ?MOST div erlang:system_info(wordsize), kill => true,
              error_logger => false, include_shared_binaries => true},
     spawn_opt(Work, [monitor, {max_heap_size, Heap}]).
 
-%% One reply for each process, so that a refusal can name it.
-answer(M, #{<<"list">> := List, <<"samples">> := Samples}) ->
-    {Results, Read} = lists:unzip([alone(I, fun() -> encoded(sample(M, List, Sample)) end)
-                                   || {I, Sample} <- lists:enumerate(0, Samples)]),
-    exit({answer, [<<"{\"samples\":[">>, lists:join($,, Results), <<"],\"unseen\":">>,
-                   json:encode(unseen(M, lists:append(Read))), $}]}).
+%% The request has a line for each reply. The answer has one too, with a line for
+%% each value after it. One reply is in memory at a time, in a process of its own,
+%% so a refusal can name it.
+answer(M) ->
+    {ok, In} = file:open("request.json", [raw, binary, read, {read_ahead, 65536}]),
+    {ok, First} = file:read_line(In),
+    #{<<"list">> := List} = json:decode(First),
+    Noted = replies(M, List, In, 0, 0, #{}),
+    part(json:encode(#{unseen => unseen(Noted)})),
+    exit(answered).
 
-%% As text it leaves the process that made it, and a large one is not copied.
-encoded({Result, Read}) ->
-    Text = json:encode(Result, fun({encoded, Rows}, _) -> Rows;
-                                  (Value, Encode) -> json:encode_value(Value, Encode) end),
-    {iolist_to_binary(Text), Read}.
+part(Text) -> ok = file:write_file("results.part", Text, [append]).
+
+replies(M, List, In, I, Written, Noted) ->
+    case file:read_line(In) of
+        eof -> Noted;
+        {ok, Line} ->
+            {Size, New} = alone(I, fun() ->
+                {Result, Rows, Notes} = sample(M, List, json:decode(Line)),
+                All = Written + byte_size(Rows),
+                All =< ?MOST div 2 orelse exit({stopped, I, listing}),
+                part([json:encode(Result), Rows, $\n]),
+                {All, Notes}
+            end),
+            replies(M, List, In, I + 1, Size, maps:merge_with(fun noted/3, Noted, New))
+    end.
 
 alone(I, Work) ->
     {Pid, Ref} = bounded(fun() -> exit({done, Work()}) end),
     receive
         {'DOWN', Ref, process, Pid, {done, Result}} -> Result;
-        {'DOWN', Ref, process, Pid, killed} -> exit({stopped, I});
+        {'DOWN', Ref, process, Pid, killed} -> exit({stopped, I, memory});
         {'DOWN', Ref, process, Pid, Why} -> exit(Why)
     end.
 
@@ -101,21 +123,20 @@ sample(M, List, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := H
                    integer_to_list(map_size(Headers)), " header lines."])}
     end,
     [To, _] = binary:split(Call, <<".">>),
-    Shown = case Result of
-        {answered, _, _} -> records(M, maps:get(reply, Plan), M:out_json(Body));
-        {refused, _, _, _} -> records(M, maps:get(error, Plan), M:out_json(Body));
-        _ -> []
+    Notes = case Result of
+        {answered, _, _} -> notes(M, To, maps:get(reply, Plan), M:out_json(Body), #{});
+        {refused, _, _, _} -> notes(M, To, maps:get(error, Plan), M:out_json(Body), #{});
+        _ -> #{}
     end,
     %% Only somebody who reads the replies gets every value of them.
-    Fields = case Result of
-        _ when not List -> [];
+    {Count, Rows} = case Result of
+        _ when not List -> {0, <<>>};
         {answered, _, _} -> shown(M, maps:get(reply, Plan), Body);
         {refused, _, _, _} -> shown(M, maps:get(error, Plan), Body);
         _ -> shown(M, none, Body)
     end,
     {Difference, Built} = request(M, Plan, Request),
-    {#{outcome => Outcome, why => say(Why), request => Difference, built => Built, fields => Fields},
-     [{{To, Tag}, Record} || {Tag, Record} <- Shown]}.
+    {#{outcome => Outcome, why => say(Why), request => Difference, built => Built, rows => Count}, Rows, Notes}.
 
 %% The words of this script as they are, and everything else marked.
 say(Text) when is_binary(Text) -> [#{f => Text}];
@@ -130,25 +151,22 @@ shown(M, Type, Body) ->
         Json ->
             Read = maps:from_list(reads(M, Type, Json, [])),
             Absent = maps:filter(fun(_, How) -> How =:= absent end, Read),
-            {Rows, Missing} = lists:foldl(fun({Back, Value}, {Before, Left}) ->
-                Path = lists:reverse(Back),
+            {Rows, Missing} = leaves(written(Body), [], {{0, <<>>}, Absent}, fun(Value, Path, {Before, Left}) ->
                 Mark = case Read of
                     #{Path := How} -> How;
-                    _ when Type =:= none -> read;
+                    _ when Type =:= none; map_get(tl(Path), Read) =:= items -> read;
                     _ -> unread
                 end,
-                {row(Before, value(Path, Value, Mark)), maps:remove(Path, Left)}
-            end, {<<>>, Absent}, lists:reverse(leaves(written(Body), [], []))),
-            All = lists:foldl(fun(Path, Before) -> row(Before, value(Path, none, absent)) end,
-                              Rows, lists:sort(maps:keys(Missing))),
-            {encoded, [$[, All, $]]}
-    catch _:_ -> [value(none, Body, read)]
+                {row(Before, value(lists:reverse(Path), Value, Mark)), maps:remove(Path, Left)}
+            end),
+            lists:foldl(fun(Path, Before) -> row(Before, value(Path, none, absent)) end,
+                        Rows, lists:sort([lists:reverse(Path) || Path <- maps:keys(Missing)]))
+    catch _:_ -> row({0, <<>>}, value(none, Body, read))
     end.
 
 %% One row after another, as the text that the Kit reads. A list of 500,000 of
 %% them as terms needs more memory than the reply allows for itself.
-row(<<>>, Row) -> iolist_to_binary(json:encode(Row));
-row(Before, Row) -> <<Before/binary, $,, (iolist_to_binary(json:encode(Row)))/binary>>.
+row({Count, Before}, Row) -> {Count + 1, <<Before/binary, $\n, (iolist_to_binary(json:encode(Row)))/binary>>}.
 
 %% A text, a number as the file wrote it, or a word of JSON.
 value(Path, Text, Mark) when is_binary(Text) -> #{path => Path, text => Text, mark => Mark};
@@ -164,34 +182,38 @@ written(Body) ->
     {Json, _, _} = json:decode(Body, ok, #{integer => Digits, float => Digits}),
     Json.
 
-%% The last leaf first, and each path from the inside out. So every level shares
-%% the path above it. A copy for each took 40 GB for 100,000 lists in a list.
-leaves(Object, Path, Seen) when is_map(Object), map_size(Object) > 0 ->
-    lists:foldl(fun({Key, Value}, Found) -> leaves(Value, [Key | Path], Found) end,
-                Seen, maps:to_list(maps:iterator(Object, ordered)));
-leaves([_ | _] = Values, Path, Seen) ->
-    lists:foldl(fun({I, Value}, Found) -> leaves(Value, [I | Path], Found) end,
-                Seen, lists:enumerate(0, Values));
-leaves(Value, Path, Seen) -> [{Path, Value} | Seen].
+%% One leaf after another, none kept. A path goes from the inside out, so every
+%% level shares the one above it. A copy for each level took 40 GB for 100,000
+%% lists in a list.
+leaves(Object, Path, Seen, Each) when is_map(Object), map_size(Object) > 0 ->
+    maps:fold(fun(Key, Value, Found) -> leaves(Value, [Key | Path], Found, Each) end,
+              Seen, maps:iterator(Object, ordered));
+leaves([_ | _] = Values, Path, Seen, Each) ->
+    {_, Last} = lists:foldl(fun(Value, {I, Found}) -> {I + 1, leaves(Value, [I | Path], Found, Each)} end,
+                            {0, Seen}, Values),
+    Last;
+leaves(Value, Path, Seen, Each) -> Each(Value, Path, Seen).
 
-%% The places that the declaration reads, found with the decoder's out_at.
+%% The places that the declaration reads, found with the decoder's out_at, each
+%% from the inside out too.
 reads(M, {record, _, Fields}, Object, Path) ->
     lists:append([case M:out_at(Keys, Object) of
-                      none -> [{Path ++ Keys, absent}];
-                      {ok, Value} -> reads(M, Type, Value, Path ++ Keys)
+                      none -> [{lists:reverse(Keys, Path), absent}];
+                      {ok, Value} -> reads(M, Type, Value, lists:reverse(Keys, Path))
                   end || {Keys, Type} <- Fields, Keys =/= key]);
 reads(M, {optional, Type}, Value, Path) -> reads(M, Type, Value, Path);
+reads(_, {list, Type}, [_ | _], Path) when is_atom(Type); element(1, Type) =:= set -> [{Path, items}];
 reads(M, {list, Type}, [_ | _] = Values, Path) ->
-    lists:append([reads(M, Type, Value, Path ++ [I - 1]) || {I, Value} <- lists:enumerate(Values)]);
+    lists:append([reads(M, Type, Value, [I | Path]) || {I, Value} <- lists:enumerate(0, Values)]);
 %% The key of an entry is data and stands in the place of its value.
 reads(M, {entries, Type}, Object, Path) when is_map(Object) ->
-    lists:append([reads(M, Type, Value, Path ++ [Key]) || Key := Value <- maps:iterator(Object, ordered)]);
+    lists:append([reads(M, Type, Value, [Key | Path]) || Key := Value <- maps:iterator(Object, ordered)]);
 reads(M, {item, Type}, Value, Path) ->
     %% The program gets nothing of an item that is lost.
     try reads(M, Type, Value, Path) catch _:_ -> [] end;
 reads(M, {choice, By, Cases, _}, Object, Path) ->
     {ok, Text} = M:out_at(By, Object),
-    [{Path ++ By, read} | case lists:keyfind(Text, 1, Cases) of
+    [{lists:reverse(By, Path), read} | case lists:keyfind(Text, 1, Cases) of
         {_, _, Fields} -> reads(M, {record, none, Fields}, Object, Path);
         false -> []
     end];
@@ -206,39 +228,55 @@ named(Keys) ->
     lists:join(", ", lists:sublist(Words, 8)
                ++ [[integer_to_list(length(Others)), " that a declaration cannot name"] || Others =/= []]).
 
-%% Every declared record that the host read from an accepted reply, with the
-%% object it came from. out_at finds each value, as it does for the host.
-records(M, {record, Tag, Fields}, Object) ->
-    [{Tag, {Fields, Object}}
-     | lists:append([records(M, Type, Value) || {Keys, Type} <- Fields,
-                                                {ok, Value} <- [M:out_at(Keys, Object)]])];
-records(M, {optional, Type}, Value) -> records(M, Type, Value);
-records(M, {list, Type}, Values) -> lists:append([records(M, Type, Value) || Value <- Values]);
-records(_, _, _) -> [].
+%% What the declared records that the host read from an accepted reply say about
+%% each of their fields: that it has a value, that this is an empty list, or which
+%% keys stand there that no field reads. out_at finds each value, as it does for
+%% the host. No record is kept, for a reply can have 350,000 of them.
+notes(M, To, {record, Tag, Fields}, Object, Noted) ->
+    Found = [{Keys, Type, M:out_at(Keys, Object)} || {Keys, Type} <- Fields],
+    New = #{Keys => case Value of
+                        {ok, []} -> empty;
+                        {ok, _} -> filled;
+                        %% A key as decoded holds the whole reply.
+                        none -> {none, #{binary:copy(Key) => []
+                                         || Key <- unread(Keys, Object, [K || {K, _} <- Fields])}}
+                    end || {Keys, _, Value} <- Found},
+    lists:foldl(fun({_, Type, {ok, Value}}, Before) -> notes(M, To, Type, Value, Before);
+                   (_, Before) -> Before
+                end, maps:merge_with(fun noted/3, Noted, #{{To, Tag} => {Fields, New}}), Found);
+notes(M, To, {optional, Type}, Value, Noted) -> notes(M, To, Type, Value, Noted);
+notes(M, To, {list, Type}, Values, Noted) ->
+    lists:foldl(fun(Value, Before) -> notes(M, To, Type, Value, Before) end, Noted, Values);
+notes(_, _, _, _, Noted) -> Noted.
+
+noted(_, {Fields, Old}, {_, New}) -> {Fields, maps:merge_with(fun(_, One, Two) -> both(One, Two) end, Old, New)}.
+
+both(filled, _) -> filled;
+both(_, filled) -> filled;
+both(empty, _) -> empty;
+both(_, empty) -> empty;
+both({none, One}, {none, Two}) -> {none, maps:merge(One, Two)}.
 
 %% A field that no accepted reply fills passes every sample, whatever its path
 %% says. So does the item type of a list that is always empty.
-unseen(M, Read) ->
-    Groups = maps:groups_from_list(fun({Key, _}) -> Key end, fun({_, Record}) -> Record end, Read),
+unseen(Noted) ->
     [#{destination => To, type => Tag, why => say(Why)}
-     || {To, Tag} := [{Fields, _} | _] = Records <- maps:iterator(Groups, ordered),
+     || {To, Tag} := {Fields, Notes} <- maps:iterator(Noted, ordered),
         {Keys, Type} <- Fields,
-        Why <- claim(Groups, To, Keys, Type,
-                     [Value || {_, Object} <- Records, {ok, Value} <- [M:out_at(Keys, Object)]],
-                     [Object || {_, Object} <- Records], Fields)].
+        Why <- claim(Noted, To, Keys, Type, maps:get(Keys, Notes))].
 
-claim(_, _, Keys, _, [], Objects, Fields) ->
-    Unread = lists:usort(lists:append([unread(Keys, Object, [K || {K, _} <- Fields]) || Object <- Objects])),
+claim(_, _, Keys, _, {none, Found}) ->
+    Unread = lists:sort(maps:keys(Found)),
     [["No recorded reply has a value at ", name(Keys), ".",
       [[" Keys there that the declaration does not read: ",
         named(Unread), "."] || Unread =/= []],
       " Correct the path, record a reply that has it or remove the field."]];
-claim(Groups, To, Keys, Type, Values, _, _) ->
+claim(Noted, To, Keys, Type, Note) ->
     Item = item(Type),
-    Known = case Item of {record, Inner, _} -> is_map_key({To, Inner}, Groups); _ -> false end,
+    Known = case Item of {record, Inner, _} -> is_map_key({To, Inner}, Noted); _ -> false end,
     [["No recorded reply has an item in ", name(Keys),
       ". Record a reply that has one or remove the field."]
-     || Item =/= none, not Known, lists:all(fun(Value) -> Value =:= [] end, Values)].
+     || Item =/= none, not Known, Note =:= empty].
 
 item({optional, Type}) -> item(Type);
 item({list, Type}) -> Type;
@@ -298,7 +336,15 @@ body(M, Type, Body) ->
 text(none, Default) -> Default;
 text(Found, _) -> Found.
 
-first(Found) -> hd([Text || Text <- Found, Text =/= none] ++ [none]).
+first(Found) -> until(fun(Text) -> Text end, Found).
+
+%% The first text. The next 350,000 can be wrong too, and nobody reads those.
+until(_, []) -> none;
+until(Look, [One | Rest]) ->
+    case Look(One) of
+        none -> until(Look, Rest);
+        Text -> Text
+    end.
 
 %% Narrow a refusal to the first declared place. Each verdict is out_field's
 %% or out_at's own, so this names a place and can never change an outcome.
@@ -310,12 +356,13 @@ place(M, Type, Value, Path) ->
 
 inside(M, {record, _, Fields}, Object, Path) when is_map(Object) ->
     Read = [Key || {[Key | _], _} <- Fields],
-    first([field(M, Keys, Type, Object, Path, Read) || {Keys, Type} <- Fields]);
+    until(fun({Keys, Type}) -> field(M, Keys, Type, Object, Path, Read) end, Fields);
 %% An entry has a number and not its key, which is data.
 inside(M, {entries, {record, _, Fields}}, Object, Path) when is_map(Object) ->
-    first([first([field(M, Keys, Type, Value, Path ++ [I - 1], [])
-                  || {Keys, Type} <- Fields, Keys =/= key])
-           || {I, {_, Value}} <- lists:enumerate(lists:sort(maps:to_list(Object)))]);
+    Own = [Field || {Keys, _} = Field <- Fields, Keys =/= key],
+    until(fun({I, {_, Value}}) ->
+              until(fun({Keys, Type}) -> field(M, Keys, Type, Value, Path ++ [I], []) end, Own)
+          end, lists:enumerate(0, lists:sort(maps:to_list(Object))));
 inside(M, {choice, By, Cases, Other}, Object, Path) when is_map(Object) ->
     Text = try M:out_at(By, Object) of {ok, Found} -> Found; none -> null catch _:_ -> null end,
     case lists:keyfind(Text, 1, Cases) of
@@ -327,8 +374,7 @@ inside(M, {choice, By, Cases, Other}, Object, Path) when is_map(Object) ->
         false -> [name(Path ++ By), " chooses the form of the object and the sample has no text there."]
     end;
 inside(M, {list, Type}, Values, Path) when is_list(Values) ->
-    first([place(M, Type, Value, Path ++ [I - 1])
-           || {I, Value} <- lists:enumerate(Values)]);
+    until(fun({I, Value}) -> place(M, Type, Value, Path ++ [I]) end, lists:enumerate(0, Values));
 inside(_, {set, Pairs}, Text, Path) when is_binary(Text) ->
     [name(Path), " is declared one of ", lists:join(", ", [Wire || {Wire, _} <- Pairs]),
      " and the sample has another text."];

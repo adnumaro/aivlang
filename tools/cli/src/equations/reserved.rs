@@ -1,0 +1,142 @@
+//! Aiv reserves only the words that its equations use. The other words of the
+//! core are names like any other, and a refusal says which word is taken.
+use super::{Diagnostic, Spanned, Token, declarations, words::respelled};
+use aiv_core::parse::lexer::string_to_keyword;
+
+fn keyword(source: &str, (start, token, end): &Spanned) -> Option<std::string::String> {
+    let text = source.get(*start as usize..*end as usize)?;
+    (string_to_keyword(text).as_ref() == Some(token)).then(|| text.to_owned())
+}
+
+/// Turn each word without a meaning here into a name. A key of an object or a field of
+/// JSON belongs to somebody else, so there every word is free.
+pub(super) fn free(source: &str, tokens: &mut [Spanned]) {
+    use Token::*;
+    let mut braces = Vec::new();
+    for i in 0..tokens.len() {
+        match &tokens[i].1 {
+            LeftBrace => braces.push(i > 0 && tokens[i - 1].1 == Hash),
+            LeftParen | LeftSquare => braces.push(false),
+            RightBrace | RightParen | RightSquare => {
+                braces.pop();
+            }
+            _ => {}
+        }
+        let Some(name) = keyword(source, &tokens[i]) else {
+            continue;
+        };
+        let before = tokens[..i].iter().rev().find(|t| t.1 != NewLine);
+        let before = before.map(|t| &t.1);
+        let unused = matches!(
+            tokens[i].1,
+            Auto | Delegate | Derive | Echo | Else | Implement | Macro | Test
+        );
+        let key = braces.last() == Some(&true)
+            && matches!(before, Some(LeftBrace | Comma))
+            && matches!(tokens.get(i + 1), Some((_, Colon, _)));
+        if unused || key || before == Some(&At) {
+            tokens[i].1 = Name { name: name.into() };
+        }
+    }
+}
+
+/// Refuse a word that the author used as a name, with every use renamed.
+pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
+    use Token::*;
+    let mut changes = Vec::new();
+    let mut first: Option<(u32, std::string::String)> = None;
+    let lines = declarations(source, tokens);
+    let own = |word: &str| {
+        lines
+            .iter()
+            .any(|line| matches!(&line[0].1, Name { name } if name == word))
+    };
+    for line in &lines {
+        let kind = matches!(line[0].1, UpName { .. } | Pub | Opaque)
+            || matches!(line, [(_, Type, _), (_, UpName { .. }, _), ..]);
+        // The body starts at = or, in another language, at a brace.
+        let body = line
+            .iter()
+            .enumerate()
+            .position(|(i, t)| t.1 == Equal || t.1 == LeftBrace && i > 0 && line[i - 1].1 != Bang);
+        let equal = body.unwrap_or(line.len());
+        let (_, bound, _) = super::words::bindings(line);
+        for (i, token) in line.iter().enumerate() {
+            // Python writes {name} in a template and JavaScript ${name}.
+            let (at, end) = (token.0 as usize, token.2 as usize);
+            let template = matches!(token.1, String { .. })
+                && i > 0
+                && matches!(&line[i - 1], (_, Name { name }, stop) if name == "f" && *stop == token.0);
+            for (open, _) in source[at..end].match_indices('{').filter(|_| template) {
+                let open = at + open;
+                let Some(close) = source[open..end].find('}').map(|close| open + close) else {
+                    continue;
+                };
+                let name = &source[open + 1..close];
+                if bound.contains(name.split('.').next().unwrap_or(name)) {
+                    let dollar = usize::from(source[..open].ends_with('$'));
+                    first.get_or_insert_with(|| {
+                        (token.0, format!("A template names a value as ${name}."))
+                    });
+                    changes.push((open - dollar..close + 1, format!("${name}")));
+                }
+            }
+            let arrow = |i: usize| {
+                let pair = line.get(i..i + 2);
+                matches!(pair, Some([(_, Equal, end), (at, Greater, _)]) if end == at)
+            };
+            // Rust, JavaScript and Scala write => in a row.
+            if arrow(i) {
+                first.get_or_insert_with(|| (token.0, "A row has -> before its result.".into()));
+                changes.push((token.0 as usize..line[i + 1].2 as usize, "->".into()));
+            }
+            // The row for the rest. As a name it would be a condition.
+            let rest = matches!(&token.1, Name { name }
+                if matches!(name.as_str(), "else" | "otherwise" | "default") && !own(name));
+            let row = i > 0 && matches!(line[i - 1].1, NewLine | LeftBrace | Comma);
+            let result = matches!(line.get(i + 1), Some((_, RArrow, _))) || arrow(i + 1);
+            if rest && row && result {
+                first.get_or_insert_with(|| (token.0, "The last row starts with _.".into()));
+                changes.push((token.0 as usize..token.2 as usize, "_".into()));
+                continue;
+            }
+            let Some(name) = keyword(source, token) else {
+                continue;
+            };
+            // Gleam writes todo where Aiv writes a hole.
+            if token.1 == Todo && i > equal && !matches!(line[i - 1].1, Let | Dot) {
+                first.get_or_insert_with(|| (token.0, "A missing expression is a hole.".into()));
+                changes.push((token.0 as usize..token.2 as usize, "?".into()));
+                continue;
+            }
+            let before = i.checked_sub(1).map(|i| &line[i].1);
+            let after = line.get(i + 1).map(|t| &t.1);
+            let named = matches!(before, Some(Let | Dot))
+                || matches!(before, Some(LeftParen | Comma))
+                    && matches!(after, Some(Colon | UpName { .. }))
+                || kind && matches!(before, Some(LeftParen | Comma)) && after != Some(&LeftParen);
+            // These words mean nothing inside an equation.
+            let alien = matches!(token.1, Type | Use | Const | Opaque | Assert | Import | Pub);
+            let taken = match i {
+                0 => !kind && alien && matches!(after, Some(Equal | Bang | Name { .. })),
+                _ if kind => named,
+                _ => named || alien || i < equal && !(token.1 == Fn && after == Some(&LeftParen)),
+            };
+            // `pub f x = x` starts an equation. The pass for types drops the word.
+            let head = i == 0 && token.1 == Pub;
+            if taken && !head {
+                first.get_or_insert_with(|| {
+                    (
+                        token.0,
+                        format!("{name} is a reserved word, so it is no name."),
+                    )
+                });
+                changes.push((token.0 as usize..token.2 as usize, format!("{name}_")));
+            }
+        }
+    }
+    match first {
+        Some((at, why)) => Err(respelled("P003", module, source, at as usize, why, changes)),
+        None => Ok(()),
+    }
+}

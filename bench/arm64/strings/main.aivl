@@ -1,13 +1,13 @@
 main!Print =
-  let _ = emit(cases.rows())
-  let _ = ~p(json.trim(" \u{301}e "))
-  json.matches("Ω","(?i)^ω$") -> ~p"match"
-  _ -> ~p"miss"
+  let _ = emit(cases.rows)
+  let _ = " \u{301}e " |> json.trim print
+  json.matches("Ω","(?i)^ω$") -> print("match")
+  _ -> print("miss")
 
-emit rows:List(String)!Print = case rows
+emit rows!Print = case rows
   [] -> 0
   [text, ..rest] -> line(text,rest)
 
-line text:String rest:List(String)!Print =
-  let _ = ~p(text)
+line text rest!Print =
+  let _ = print(text)
   emit(rest)

@@ -1,6 +1,0 @@
-main who:domain.Person expense:domain.Expense =
-  who.name == expense.author -> False
-  expense.approved -> False
-  who.manager -> True
-  expense.amount < 1000 -> True
-  _ -> False

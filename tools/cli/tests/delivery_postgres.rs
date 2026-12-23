@@ -142,6 +142,7 @@ impl Trial {
         let root = self.dir.path().join(name);
         fs::create_dir_all(root.join("src")).unwrap();
         let example = Path::new("../../examples/payments");
+        let mut edited = name == "app";
         for file in [
             "aiv.toml",
             "src/adapter.aivl",
@@ -159,9 +160,12 @@ impl Trial {
                 .lines()
                 .filter(|line| !line.starts_with("samples = "))
                 .map(|line| format!("{line}\n"))
-                .collect();
-            fs::write(root.join(file), edit(text)).unwrap();
+                .collect::<String>();
+            let changed = edit(text.clone());
+            edited |= changed != text;
+            fs::write(root.join(file), changed).unwrap();
         }
+        assert!(edited, "{name} is the example itself");
         root
     }
 
@@ -666,8 +670,8 @@ fn a_wrong_program_is_caught_by_the_queue() {
     trial.commit(&[("p1", "lost-1")]);
     let wrong = trial.variant("wrong", |text| {
         text.replacen(
-            "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
-            "outbound.Unknown(_, _) -> failed(p,\"assumed\")",
+            "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)",
+            "outbound.Unknown(..) -> failed(p,\"assumed\")",
             1,
         )
     });
@@ -691,11 +695,11 @@ fn a_wrong_program_is_caught_by_the_queue() {
 fn a_conclusion_cannot_ask_for_a_second_send() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "lost-1")]);
-    let doubt = "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)";
+    let doubt = "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)";
     let permissive = |text: String| {
         text.replacen(
-            "  _ -> next != old && next != domain.Pending",
-            "  _ -> old == domain.Pending",
+            "  _ -> next != old && next != Pending",
+            "  _ -> old == Pending",
             1,
         )
     };
@@ -703,7 +707,7 @@ fn a_conclusion_cannot_ask_for_a_second_send() {
     let retry = trial.variant("retry", |text| {
         without_lookup(permissive(text)).replacen(
             doubt,
-            "outbound.Unknown(_, _) -> domain.Payment(..p, reason: \"retry\")",
+            "outbound.Unknown(..) -> Payment(..p, reason: \"retry\")",
             1,
         )
     });
@@ -722,7 +726,7 @@ fn a_conclusion_cannot_ask_for_a_second_send() {
     let spin = trial.variant("spin", |text| {
         text.replacen(
             doubt,
-            "outbound.Unknown(_, _) -> spin(p)\n\nspin p:domain.Payment = spin(p)",
+            "outbound.Unknown(..) -> spin(p)\n\nspin p Payment = around(p)\n\naround p = spin(p)",
             1,
         )
     });
@@ -745,8 +749,8 @@ fn only_the_current_revision_is_sent_with_the_ticket_as_its_key() {
     // This program puts the order where the key belongs.
     let swapped = trial.variant("swapped", |text| {
         text.replacen(
-            "gateway.ChargeInput(key,p.amount",
-            "gateway.ChargeInput(p.order,p.amount",
+            "ChargeInput(key,amount: p.amount",
+            "ChargeInput(key: p.order,amount: p.amount",
             1,
         )
     });
@@ -973,10 +977,11 @@ fn contract_files_deliver_what_their_seal_approves() {
     // the program in the process that holds no credential.
     let types = root.join("contracts/outbound/gateway.aivl");
     let text = fs::read_to_string(&types).unwrap();
-    let order = "currency: String, order: String)";
+    let order = "currency String, order String)";
     assert_eq!(text.matches(order).count(), 1);
-    let more = "currency: String, order: String, tags: List(Tag), source: Result(Source, Nil))";
-    let own = "\npub type Tag { Tag(name: String, text: String) }\npub type Source { Card(digits: String) Bank(house: String) }\n";
+    let more = "currency String, order String, tags List(Tag), source Result(Source, Nil))";
+    let own =
+        "\nTag(name String, text String)\nSource = Card(digits String) | Bank(house String)\n";
     fs::write(&types, text.replace(order, more) + own).unwrap();
     let places = [
         "Charge.tags=metadata",
@@ -992,19 +997,17 @@ fn contract_files_deliver_what_their_seal_approves() {
     assert!(out.status.success(), "{out:?}");
     let adapter = root.join("src/adapter.aivl");
     let code = fs::read_to_string(&adapter).unwrap();
-    let confirmed = "stage: domain.Confirmed, reference: charge.id)";
+    let confirmed = "stage: Confirmed, reference: charge.id)";
     assert_eq!(code.matches(confirmed).count(), 1);
-    let code = code.replace(
-        confirmed,
-        "stage: domain.Confirmed, reference: paid(charge))",
-    ) + r#"
-paid charge:gateway.Charge = case charge.source
-  Ok(gateway.Card(digits)) -> named_tag(charge.tags) <> " card " <> digits
-  Ok(gateway.Bank(house)) -> named_tag(charge.tags) <> " bank " <> house
+    let code = code.replace(confirmed, "stage: Confirmed, reference: paid(charge))")
+        + r#"
+paid charge Charge = case charge.source
+  Ok(Card(digits)) -> named_tag(charge.tags) <> " card " <> digits
+  Ok(Bank(house)) -> named_tag(charge.tags) <> " bank " <> house
   Error(_) -> charge.id
 
-named_tag tags:List(gateway.Tag) = case tags
-  [_, tag] -> tag.name <> "=" <> tag.text
+named_tag tags = case tags
+  [_, Tag(name, text)] -> name <> "=" <> text
   _ -> "none"
 "#;
     fs::write(&adapter, code).unwrap();
@@ -1073,7 +1076,7 @@ named_tag tags:List(gateway.Tag) = case tags
     // The approval is of this program and of no other.
     let adapter = root.join("src/adapter.aivl");
     let code = fs::read_to_string(&adapter).unwrap();
-    let greedy = code.replacen("p.amount,p.currency", "p.amount * 100,p.currency", 1);
+    let greedy = code.replacen("amount: p.amount,", "amount: p.amount * 100,", 1);
     assert_ne!(greedy, code);
     fs::write(&adapter, greedy).unwrap();
     let refused = trial.quiet(dispatch(&trial).output().unwrap());

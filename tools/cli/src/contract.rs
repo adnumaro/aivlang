@@ -47,11 +47,6 @@ const FORM: &str = file::AIVF;
 const TYPES: &str = "aivl";
 const SEAL: &str = "seal";
 
-/// From this edition on every real place needs an approval, wherever a project
-/// declares it. A contract asks for one in every edition, because a project
-/// opts into it. An older table keeps what it had.
-const ASKS_SINCE: i64 = 5;
-
 /// What the host sends to a test double before anybody approved the contract.
 /// A contract that nobody approved never reads a variable that it names.
 pub const DOUBLE: &str = "aiv-test-credential";
@@ -627,7 +622,7 @@ fn reads(name: &str, lowered: &Lowered) -> Vec<Read> {
 }
 
 /// A destination of aiv.toml that uses the key which only a contract lowers to.
-/// Edition 4 refused that key before contracts existed, and still does.
+/// It has no such key.
 fn named_inputs(manifest: &toml::Table) -> Option<String> {
     using(manifest, |destination| {
         let calls = destination.get("calls").and_then(|calls| calls.as_table());
@@ -734,12 +729,6 @@ impl Contracts {
         Ok(config)
     }
 
-    fn edition(&self) -> i64 {
-        let manifest = self.manifest.parse::<toml::Table>().ok();
-        let edition = manifest.and_then(|table| table.get("edition")?.as_integer());
-        edition.unwrap_or(1)
-    }
-
     /// Say for each destination of a checked program what it may do here.
     pub fn verdict(&self, app: &crate::project::Checked) -> Result<Verdict, Diagnostic> {
         // Another manifest makes another program, and nobody signed for it.
@@ -748,7 +737,6 @@ impl Contracts {
         }
         let trust = Trust::here(&self.root)?;
         let mut standings = BTreeMap::new();
-        let edition = self.edition();
         for (name, d) in app.outbound.iter().filter(|_| self.parts.is_empty()) {
             let nobody = Err(trust::wrong(format!(
                 "{MANIFEST} · outbound.{name} · Nobody can sign for a destination that is declared here. Declare it in {DIR}/."
@@ -756,7 +744,7 @@ impl Contracts {
             standings.insert(
                 name.clone(),
                 Standing {
-                    may: May::of(&nobody, trust.as_ref(), d, edition >= ASKS_SINCE),
+                    may: May::of(&nobody, trust.as_ref(), d, false),
                     table: true,
                     real: !d.test_loopback,
                     claims: Vec::new(),
@@ -823,8 +811,8 @@ pub enum May {
 
 impl May {
     /// The one definition of what may send. Where keys are trusted, only an
-    /// approval counts, in every edition. Elsewhere a declaration that asks for
-    /// one reaches nothing real, and one that does not is as it always was.
+    /// approval counts. Elsewhere a contract reaches nothing real without one, and
+    /// a table of aiv.toml does not ask.
     fn of(
         approval: &Result<Vec<String>, Diagnostic>,
         trust: Option<&Trust>,
@@ -902,8 +890,8 @@ impl Verdict {
         self.standings.iter().filter(move |(_, s)| told(s))
     }
 
-    /// Real places that a program reaches without a signature, because its
-    /// edition asks for none.
+    /// Real places that a program reaches without a signature, because aiv.toml
+    /// declares them.
     fn unsigned(&self) -> Vec<&str> {
         let bare = |s: &Standing| s.may == May::Send && s.by.is_empty() && s.real;
         let bare = self.standings.iter().filter(|(_, s)| bare(s));
@@ -918,7 +906,7 @@ impl Verdict {
             shown![
                 "Advisory · ",
                 names,
-                " · This program sends to a real place that nobody signed for. This edition does not ask. A contract does, see aivk teach --contract."
+                " · This program sends to a real place that nobody signed for. aiv.toml does not ask. A contract does, see aivk teach --contract."
             ]
         })
     }
@@ -1744,68 +1732,60 @@ mod tests {
     /// host, in the words of the book.
     #[test]
     fn types_hold_data_and_nothing_else() {
-        let (id, order) = ("id: String", "order: Order");
-        let status = "pub type Status { Succeeded Failed }";
+        let (id, order) = ("id String", "order Order");
+        let status = "Status = Succeeded | Failed";
         for (from, to, line, code, field) in [
             // Code, constants, aliases, parameters and secrets have no place here.
             (status, "pub const x = 1", 4, "P007", ""),
-            (status, "pub fn f() { 1 }", 4, "P007", ""),
-            (status, "pub type Status = String", 4, "P007", ""),
-            (status, "pub opaque type Status { Failed }", 4, "P007", ""),
-            (status, "pub type Status {", 5, "P001", ""),
-            (id, "id String", 5, "P001", ""),
-            (status, "pub type Page { Failed }", 6, "T001", ""),
-            (id, "id: String, id: Int", 5, "T001", ""),
-            (id, "id: domain.Id", 5, "T001", ""),
-            // References resolve and each declaration is one.
-            ("status: Status", "status: Missing", 5, "T001", "Missing"),
-            // The limits of the host.
-            (status, "import domain", 4, "U004", ""),
+            (status, "f = 1", 4, "U004", ""),
+            (status, "Status = String", 4, "P003", ""),
             (
                 status,
-                "pub type Status(a) { Status(a: a) }",
+                "pub type Status { Succeeded Failed }",
+                4,
+                "P007",
+                "",
+            ),
+            (status, "import domain", 4, "P007", ""),
+            (status, "Page = Failed", 6, "T001", ""),
+            (id, "id String, id Int", 5, "T001", ""),
+            (id, "id domain.Id", 5, "T001", ""),
+            // References resolve and each declaration is one.
+            ("status Status", "status Missing", 5, "T001", "Missing"),
+            // The limits of the host.
+            (status, "Status(a) = Status(a a)", 4, "U004", "Status"),
+            (id, "id Float", 5, "U004", "Charge.id"),
+            (id, "id Result(String, Int)", 5, "U004", "Charge.id"),
+            (id, "id #(String, Int)", 5, "U004", "Charge.id"),
+            (id, "by String", 5, "U004", "Charge"),
+            ("Page(charges List(Charge))", "List = A", 6, "U004", "List"),
+            (id, "String", 5, "P009", ""),
+            (
+                "Succeeded | Failed",
+                "A(String) | B(String)",
                 4,
                 "U004",
                 "Status",
             ),
-            (id, "id: Float", 5, "U004", "Charge.id"),
-            (id, "id: Result(String, Int)", 5, "U004", "Charge.id"),
-            (id, "id: #(String, Int)", 5, "U004", "Charge.id"),
-            (id, "by: String", 5, "U004", "Charge"),
             (
-                "pub type Page { Page",
-                "pub type List { List",
-                6,
-                "U004",
-                "List",
-            ),
-            (id, "String", 5, "U004", "Charge"),
-            (
-                "Succeeded Failed",
-                "A(String) B(String)",
-                4,
-                "U004",
-                "Status",
-            ),
-            (
-                "status: Status",
-                "status: ChargeInput",
+                "status Status",
+                "status ChargeInput",
                 5,
                 "U004",
                 "Charge.status",
             ),
-            (id, "id: Order", 5, "U004", "Charge.id"),
+            (id, "id Order", 5, "U004", "Charge.id"),
             ("List(Charge)", "List(Page)", 6, "U004", "Page"),
             (
-                "SearchInput(delivery: Ticket)",
-                "SearchInput(delivery: List(Ticket))",
+                "SearchInput(delivery Ticket)",
+                "SearchInput(delivery List(Ticket))",
                 10,
                 "U004",
                 "SearchInput.delivery",
             ),
             ("Order(String)", "Order(Charge)", 2, "U004", "Order"),
             // Two inputs of one plain type could change places unseen.
-            (order, "order: String", 9, "U008", "ChargeInput.order"),
+            (order, "order String", 9, "U008", "ChargeInput.order"),
         ] {
             let at = format!("{TYPES}:{line}");
             let why = said(lowered(&[], from, to), code, &at, field);
@@ -1819,7 +1799,7 @@ mod tests {
             }
         }
         // A type that wraps a value waits for an input that has it.
-        let spare = format!("{status}\npub type Spare {{ Spare(String) }}");
+        let spare = format!("{status}\nSpare(String)");
         said(
             lowered(&[], status, &spare),
             "U001",
@@ -1827,12 +1807,12 @@ mod tests {
             "Spare",
         );
         let why = said(
-            lowered(&[], order, "order: String"),
+            lowered(&[], order, "order String"),
             "U008",
             &format!("{TYPES}:9"),
             "ChargeInput.order",
         );
-        assert!(why.contains("pub type Order { Order(String) }"), "{why}");
+        assert!(why.contains("Order(String)"), "{why}");
         // An input that is no String travels in the body.
         let ticket = lowered(&[], "Ticket(String)", "Ticket(Int)");
         let why = said(ticket, "U003", FORM, "ChargeInput.key");
@@ -1868,8 +1848,8 @@ mod tests {
     /// constructor that carries any other.
     #[test]
     fn a_type_with_fields_says_where_its_text_is() {
-        let status = "pub type Status { Succeeded Failed }";
-        let datum = "pub type Status { Paid(at: Int) Gone Other(String) }";
+        let status = "Status = Succeeded | Failed";
+        let datum = "Status = Paid(at Int) | Gone | Other(String)";
         let why = said(lowered(&[], status, datum), "U001", FORM, "Status.by");
         assert!(why.contains("Still open. It takes key.key,"), "{why}");
         let read = |given: &[(&str, &str)]| lowered(given, status, datum);
@@ -1960,7 +1940,7 @@ mod tests {
         assert!(other.set("host", "pay.example.test").is_ok());
         fs::write(&form, file::write("gateway", &other)).unwrap();
         fs::remove_file(root.join(place("gateway", SEAL))).unwrap();
-        fs::write(root.join(MANIFEST), "edition = 4").unwrap();
+        fs::write(root.join(MANIFEST), "# nothing").unwrap();
         fs::create_dir_all(root.join("samples")).unwrap();
         fs::write(root.join("samples/gateway.toml"), "no sample").unwrap();
         let config = contracts.config(true).ok().expect("what was read");
@@ -1982,10 +1962,10 @@ mod tests {
         assert!(app.contracts.may("gateway") == May::Nothing);
     }
 
-    /// Edition 5 is not in this Kit yet. The rule reads the edition from the
-    /// manifest and nothing else, so it can be asked about one now.
+    /// aiv.toml can declare a real place, and no command asks for a signature. The
+    /// check says so.
     #[test]
-    fn a_table_asks_for_an_approval_from_edition_five_on() {
+    fn a_table_sends_without_an_approval_and_the_check_says_so() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         fs::create_dir(root.join("src")).unwrap();
@@ -1999,30 +1979,22 @@ mod tests {
             .replace("host = \"localhost\"", "host = \"pay.example.test\"")
             .replace("test_loopback = true", "test_loopback = false");
         assert_ne!(table, real);
-        let asked = |edition: u8, table: &str| {
+        let asked = |table: &str| {
             let mut sources = crate::project::load(root).unwrap();
             let app = crate::project::check_config(table, &mut sources, &Default::default());
-            let mut app = app.ok().expect("a program of edition 4");
-            let manifest = table.replace("edition = 4", &format!("edition = {edition}"));
-            app.manifest_hash = crate::runtime::shape_id(&manifest);
-            let contracts = Contracts::read(root, manifest).ok().unwrap();
+            let app = app.ok().expect("a program");
+            let contracts = Contracts::read(root, table.to_owned()).ok().unwrap();
             contracts.verdict(&app).ok().unwrap()
         };
-        for (edition, table, may) in [
-            (4, &table, May::Send),
-            (4, &real, May::Send),
-            (5, &table, May::Rehearse),
-            (5, &real, May::Nothing),
-            (6, &real, May::Nothing),
-        ] {
-            let verdict = asked(edition, table);
-            assert!(verdict.may("shop") == may, "edition {edition}");
-            assert_eq!(verdict.release().is_err(), may == May::Nothing);
-            // Only the older edition sends without a signature, and says so.
-            let bare = edition == 4 && table.contains("pay.example.test");
-            assert_eq!(verdict.advice().is_some(), bare, "edition {edition}");
+        for table in [&table, &real] {
+            let verdict = asked(table);
+            assert!(verdict.may("shop") == May::Send && verdict.release().is_ok());
+            assert_eq!(
+                verdict.advice().is_some(),
+                table.contains("pay.example.test")
+            );
         }
-        let advice = asked(4, &real).advice().unwrap();
+        let advice = asked(&real).advice().unwrap();
         assert!(
             !advice.as_str().to_lowercase().contains("approv"),
             "{advice}"

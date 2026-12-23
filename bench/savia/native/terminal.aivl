@@ -1,4 +1,4 @@
-Binding = Missing | Press(String,Int,String,Bool)
+Binding = Missing | Press(name String, key Int, value String, on Bool)
 
 main!Machine,Print =
   let m = app.start(20807)
@@ -15,7 +15,7 @@ replay m!Print =
   _ -> 0
 
 fail!Print =
-  let _ = ~p"Native UI check failed"
+  let _ = print("Native UI check failed")
   1
 
 check first next final =
@@ -23,31 +23,31 @@ check first next final =
   let after = command(next,"toggle 1")
   let final_rows = rows(final,[])
   let filter = command(final,"filter done")
-  let toggled = before == Press("toggle",1,"",False) && after == Press("toggle",1,"",True)
+  let toggled = before == Press(name: "toggle",key: 1,value: "",on: False) && after == Press(name: "toggle",key: 1,value: "",on: True)
   let filtered = selected(filter) && final_rows == [1,4,8] && command(final,"toggle 2") == Missing
   toggled && filtered && progress(first) == 2 && progress(next) == 3
 
-rows node:ui.Node tail = case node
-  ui.Box(_,children) -> collect(children,tail)
-  ui.Action(_,_,"toggle",id,_,_,_) -> [id, ..tail]
+rows node tail = case node
+  Box(children, ..) -> collect(children,tail)
+  Action(name: "toggle",key: id,..) -> [id, ..tail]
   _ -> tail
 
 collect children tail = case children
   [] -> tail
   [x, ..xs] -> rows(x,collect(xs,tail))
 
-selected binding:Binding = case binding
-  Press(_,_,_,True) -> True
+selected binding = case binding
+  Press(on: True, ..) -> True
   _ -> False
 
-progress node:ui.Node = case node
-  ui.Meter(n,_) -> n
-  ui.Box(_,children) -> meter(children)
+progress node = case node
+  Meter(completed: n,..) -> n
+  Box(children, ..) -> meter(children)
   _ -> 0-1
 
 meter nodes = case nodes
   [] -> 0-1
-  [x,..xs] -> keep(progress(x),xs)
+  [x,..xs] -> x |> progress keep(xs)
 
 keep amount rest =
   amount < 0 -> meter(rest)
@@ -63,9 +63,9 @@ prompt m buf n!Machine,Print =
   key == "" || key == "q" -> 0
   _ -> session(activate(m,command(tree,key)),buf,n-1)
 
-activate m:domain.Model binding:Binding = case binding
+activate m binding = case binding
   Missing -> m
-  Press(name,id,value,_) -> app.receive(m,name,id,value,[])
+  Press(name,key: id,value,..) -> app.receive(m,name,id,value,[])
 
 line buf n!Machine =
   n >= 80 -> ""
@@ -84,22 +84,23 @@ finish buf n!Machine =
 
 display m label!Print =
   let node = app.view(m)
-  let _ = ~p("\n──── " <> label <> " ────")
-  let _ = ~p(render(node))
+  let _ = print("\n──── " <> label <> " ────")
+  let _ = node |> render print
   node
 
-render node:ui.Node = case node
-  ui.Box(style,children) -> box(style,join(children))
-  ui.Text(_,s) -> s
-  ui.Icon(_) -> ""
-  ui.Action(_,label,name,id,value,on,children) -> control(label,name,id,value,on,join(children))
-  ui.Field(_,_,label,value,_) -> label <> " " <> value
-  ui.Select(_,name,label,value,options) -> choices(name,label,value,options)
-  ui.Date(_,day,"") -> date(day)
-  ui.Date(_,_,label) -> label
-  ui.Meter(done,total) -> bar(done,total,0)
-  ui.Picture(_) -> ""
-  ui.Empty -> ""
+render node = case node
+  Box(style,children) -> box(style,join(children))
+  Text(value: s, ..) -> s
+  Icon(_) -> ""
+  Action(label,name,key: id,value,pressed: on,children, ..) -> control(label,name,id,value,on,join(children))
+  Field(label,value,..) | Area(label,value,..) -> label <> " " <> value
+  Select(name,label,value,options, ..) -> choices(name,label,value,options)
+  Date(day,label: "", ..) -> date(day)
+  Date(label, ..) -> label
+  Details(label,children) -> together(label,join(children))
+  Meter(completed: done,total) -> bar(done,total,0)
+  Picture(_) -> ""
+  Empty -> ""
 
 join nodes = case nodes
   [] -> ""
@@ -139,7 +140,7 @@ choices name label value options =
   name == "order" -> "\n" <> label <> "  " <> menu(name,value,options)
   _ -> ""
 
-menu name value options:List(ui.Option) = case options
+menu name value options List(Option) = case options
   [] -> ""
   [o,..rest] -> control(o.label,name,0,o.value,o.value == value,"") <> "  " <> menu(name,value,rest)
 
@@ -153,30 +154,30 @@ token name id value =
   name == "filter" || name == "scope" || name == "order" -> name <> " " <> value
   _ -> ""
 
-command node:ui.Node key = case node
-  ui.Box(_,children) -> find(children,key)
-  ui.Action(_,_,name,id,value,on,_) -> choose(key,name,id,value,on)
-  ui.Select(_,"order",_,value,options) -> pick(value,options,key)
+command node key = case node
+  Box(children, ..) | Details(children, ..) -> find(children,key)
+  Action(name,key: id,value,pressed: on,..) -> choose(key,name,id,value,on)
+  Select(name: "order",value,options, ..) -> pick(value,options,key)
   _ -> Missing
 
 find nodes key = case nodes
   [] -> Missing
-  [x,..xs] -> more(command(x,key),xs,key)
+  [x,..xs] -> x,key |> command more(xs,key)
 
-more e:Binding rest key =
+more e rest key =
   e == Missing -> find(rest,key)
   _ -> e
 
-pick value options:List(ui.Option) key = case options
+pick value options List(Option) key = case options
   [] -> Missing
   [o,..rest] -> check_option(value,o.value,rest,key)
 
 check_option current value rest key =
-  token("order",0,value) == key -> Press("order",0,value,current == value)
+  token("order",0,value) == key -> Press(name: "order",key: 0,value,on: current == value)
   _ -> pick(current,rest,key)
 
 choose key name id value on =
-  key != "" && key == token(name,id,value) -> Press(name,id,value,on)
+  key != "" && key == token(name,id,value) -> Press(name,key: id,value,on)
   _ -> Missing
 
 date day = calendar(1970,day)

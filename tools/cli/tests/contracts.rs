@@ -250,7 +250,7 @@ fn filled_contracts_report_what_the_manifest_reported() {
     assert!(out.status.success(), "{out:?}");
     assert!(String::from_utf8_lossy(&out.stdout).contains("8 outbound samples"));
     assert!(!String::from_utf8_lossy(&out.stderr).contains("Unsealed"));
-    // Edition 4 wrote the same destination in aiv.toml. Only the names that
+    // aiv.toml can declare the same destination. Only the names that
     // keep two inputs apart are new.
     let inspect = |root: &Path| -> Value {
         let out = kit(&["inspect", "--json"], root);
@@ -325,13 +325,13 @@ fn one_answer_points_at_every_mistake() {
     assert!(!said.contains("gateway-key"), "{said}");
     // Nothing wrong was written, and one check says the rest at once.
     assert_eq!(fs::read(root.join(FORM)).unwrap(), FORMS);
-    edit(root, TYPES, "order: Order", "order: String");
-    edit(root, TYPES, "id: String", "id: string");
+    edit(root, TYPES, "order Order", "order String");
+    edit(root, TYPES, "id String", "id Result(String)");
     edit(
         root,
         TYPES,
-        "amount: Int, currency",
-        "amount: Float, currency",
+        "amount Int, currency",
+        "amount Float, currency",
     );
     // The compiler's own words come with the limits of the host.
     let issue = issue(root, "T001");
@@ -433,15 +433,8 @@ fn one_answer_points_at_every_mistake() {
     for part in ["· port · ", "  body · "] {
         assert!(said.contains(part), "{said}");
     }
-    // A file of types holds no value, and Aiv's own parser says so.
-    refused(
-        TYPES,
-        "pub type Status",
-        "host = 1\npub type Status",
-        "P001",
-        4,
-        "",
-    );
+    // A file of types holds no value.
+    refused(TYPES, "Status = ", "host = 1\nStatus = ", "U004", 4, "");
 }
 
 /// What a fresh author met and could not explain on 22 December 2026.
@@ -481,8 +474,8 @@ fn a_refusal_says_what_a_fresh_author_asked() {
     edit(
         root,
         TYPES,
-        "amount: Int, currency: String, order: String",
-        "amount: Bool, currency: String, order: String",
+        "amount Int, currency String, order String",
+        "amount Bool, currency String, order String",
     );
     let out = kit(&["form", "gateway", "port=8443", "--project"], root);
     let back = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
@@ -506,12 +499,12 @@ fn a_refusal_says_what_a_fresh_author_asked() {
 /// says what lies beside it.
 const PARTS: &str = r#"{"batch":"b-1","parts":{"-1":{"missing":true},"44469":{"label":"Bolt","facts":[{"name":"mass","datum":{"type":"quantity","value":{"amount":12,"unit":"g"}}},{"name":"note","datum":{"type":"string","value":"zinc"}},{"name":"origin","datum":{"type":"unknown"}}]}}}"#;
 
-const CATALOGUE: &str = "pub type FindInput { FindInput(ids: String) }
+const CATALOGUE: &str = "FindInput(ids String)
 
-pub type Found { Found(parts: List(Part)) }
-pub type Part { Part(id: String, label: Result(String, Nil), facts: Result(List(Fact), Nil)) }
-pub type Fact { Fact(name: String, datum: Datum) }
-pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
+Found(parts List(Part))
+Part(id String, label Result(String, Nil), facts Result(List(Fact), Nil))
+Fact(name String, datum Datum)
+Datum = Quantity(amount Int) | Note(text String) | Unknown
 ";
 
 /// What the names of `CATALOGUE` do not say.
@@ -525,29 +518,33 @@ const PLACES: [&str; 5] = [
 
 const READER: &str = r#"main!Http<gateway>,Print =
   let result = gateway.find("44469")
-  ~p(told(result))
+  result |> told print
 
-told result:outbound.Outcome(gateway.Found,Nil) = case result
-  outbound.Answered(gateway.Found(all), _) -> listed(all)
-  outbound.Refused(_, _, _) -> "refused"
-  outbound.Unsent(_) -> "not sent"
-  outbound.Unknown(_, _) -> "unknown"
+told result = case result
+  Answered(reply: Found(all), ..) -> listed(all)
+  Refused(..) -> "refused"
+  Unsent(_) -> "not sent"
+  outbound.Unknown(..) -> "unknown"
 
-listed all:List(gateway.Part) = case all
+listed all = case all
   [] -> "."
-  [part, ..rest] -> part.id <> ":" <> facts(part.facts) <> " " <> listed(rest)
+  [part, ..rest] -> one(part) <> listed(rest)
 
-facts found:Result(List(gateway.Fact), Nil) = case found
+one part Part = part.id <> ":" <> facts(part.facts) <> " "
+
+facts found = case found
   Ok(all) -> each(all)
   Error(_) -> "missing"
 
-each all:List(gateway.Fact) = case all
+each all = case all
   [] -> ""
-  [fact, ..rest] -> fact.name <> "=" <> datum(fact.datum) <> "," <> each(rest)
+  [fact, ..rest] -> said(fact) <> each(rest)
 
-datum value:gateway.Datum = case value
-  gateway.Quantity(amount) -> size(amount)
-  gateway.Note(text) -> text
+said fact Fact = fact.name <> "=" <> datum(fact.datum) <> ","
+
+datum value = case value
+  Quantity(amount) -> size(amount)
+  Note(text) -> text
   gateway.Unknown -> "?"
 
 size amount =
@@ -569,7 +566,7 @@ fn catalogue(body: &str, recorded: bool) -> TempDir {
     for (file, text) in [
         (
             "aiv.toml",
-            "edition = 4\nentry = \"main\"\n\n[modules.main]\nimports = [\"aiv/console\"]\nexports = [\"main\"]\ngrants = [\"Print\", \"Http<gateway>\"]\n",
+            "entry = \"main\"\n\n[modules.main]\nimports = [\"aiv/console\"]\nexports = [\"main\"]\ngrants = [\"Print\", \"Http<gateway>\"]\n",
         ),
         ("src/main.aivl", READER),
         (TYPES, CATALOGUE),
@@ -666,21 +663,18 @@ fn types_say_what_the_provider_really_sends() {
     );
 
     // The compiler asks for each alternative.
-    for gone in [
-        "  gateway.Unknown -> \"?\"\n",
-        "  gateway.Note(text) -> text\n",
-    ] {
+    for gone in ["  gateway.Unknown -> \"?\"\n", "  Note(text) -> text\n"] {
         let dir = catalogue(PARTS, true);
         edit(dir.path(), "src/main.aivl", gone, "");
         let missing = self::said(dir.path(), "T001");
-        assert!(missing.contains("missing patterns"), "{missing}");
+        assert!(missing.contains("This case lacks rows."), "{missing}");
     }
 
     // An alternative that only the documentation has is a claim.
-    edit(root, TYPES, " Unknown }", " Unknown Date(day: String) }");
+    edit(root, TYPES, " | Unknown", " | Unknown | Date(day String)");
     set(root, &["Datum.Date.day=value"]);
     let row = "  gateway.Unknown -> \"?\"\n";
-    let date = format!("{row}  gateway.Date(day) -> day\n");
+    let date = format!("{row}  Date(day) -> day\n");
     edit(root, "src/main.aivl", row, &date);
     let (ok, said) = environment(root, &["check"], None);
     assert!(
@@ -695,11 +689,11 @@ fn types_say_what_the_provider_really_sends() {
     );
     let dir = catalogue(&more, true);
     let root = dir.path();
-    let label = "label: Result(String, Nil)";
-    let with = format!("{label}, names: Result(List(Name), Nil), tags: Result(List(Tag), Nil)");
+    let label = "label Result(String, Nil)";
+    let with = format!("{label}, names Result(List(Name), Nil), tags Result(List(Tag), Nil)");
     edit(root, TYPES, label, &with);
-    let own = "pub type Name { Name(language: String, text: String) }\npub type Tag { Tag(kind: String, words: List(String)) }\n";
-    edit(root, TYPES, "pub type Fact", &format!("{own}pub type Fact"));
+    let own = "Name(language String, text String)\nTag(kind String, words List(String))\n";
+    edit(root, TYPES, "\nFact(", &format!("\n{own}Fact("));
     let keys = [
         "Name.language={key}",
         "Name.text={value}",
@@ -709,12 +703,7 @@ fn types_say_what_the_provider_really_sends() {
     set(root, &keys);
     let (ok, said) = environment(root, &["check"], None);
     assert!(ok && !said.contains("Claimed"), "{said}");
-    edit(
-        root,
-        TYPES,
-        "text: String) }\npub type Tag",
-        "text: Int) }\npub type Tag",
-    );
+    edit(root, TYPES, "text String)\nTag(", "text Int)\nTag(");
     let wrong = placed(root, "U005", FORM, 0, "Name.text");
     assert!(
         wrong.contains("find.two has a String, and this field is Int."),
@@ -762,7 +751,7 @@ fn a_recording_fills_the_places_that_it_shows() {
     fs::write(root.join(TYPES), inputs).unwrap();
     let said = fill(root);
     assert!(said.starts_with("Datum.Note=string · dropped, the types have no such name.\n"));
-    let found = "Found is not declared. Keep what the program reads of find.two, in contracts/outbound/gateway.aivl:\npub type Found { Found(batch: String, parts: List(Parts)) }\nThe keys of parts look like data.";
+    let found = "Found is not declared. Keep what the program reads of find.two, in contracts/outbound/gateway.aivl:\nFound(batch String, parts List(Parts))\nThe keys of parts look like data.";
     assert!(said.contains(found), "{said}");
     assert!(form(&["gateway.Found"]).starts_with(found));
     // What no type can hold is named and not left out in silence.
@@ -771,11 +760,11 @@ fn a_recording_fills_the_places_that_it_shows() {
     fs::write(other.path().join(TYPES), inputs).unwrap();
     let said = fill(other.path());
     assert!(
-        said.contains("{ Found(parts: List(Parts)) }\nNo type fits: \"a b\" Int, batch a number with a fraction, none an empty object\n"),
+        said.contains("\nFound(parts List(Parts))\nNo type fits: \"a b\" Int, batch a number with a fraction, none an empty object\n"),
         "{said}"
     );
     // A draft may lack a type, and a wrong one is still no crash of the Kit.
-    let float = format!("{inputs}\npub type Found {{ Found(price: Float) }}\n");
+    let float = format!("{inputs}\nFound(price Float)\n");
     fs::write(root.join(TYPES), float).unwrap();
     for command in ["fill", "seal"] {
         let out = kit(&["contract", command, "gateway"], root);
@@ -784,14 +773,11 @@ fn a_recording_fills_the_places_that_it_shows() {
         assert!(said.starts_with(&start), "{said}");
     }
     // Each type uncovers the next one.
-    let own = "pub type Found { Found(parts: List(Part)) }\npub type Part { Part(id: String, facts: Result(List(Fact), Nil)) }\n";
+    let own = "Found(parts List(Part))\nPart(id String, facts Result(List(Fact), Nil))\n";
     fs::write(root.join(TYPES), format!("{inputs}\n{own}")).unwrap();
     set(root, &["Part.id={key}"]);
     let said = fill(root);
-    assert!(
-        said.contains("pub type Fact { Fact(datum_type: String, "),
-        "{said}"
-    );
+    assert!(said.contains("\nFact(datum_type String, "), "{said}");
     assert!(
         form(&["gateway.Part"])
             .ends_with("Not read by Part · label Result(String, Nil), missing Result(Bool, Nil)\n")
@@ -804,10 +790,11 @@ fn a_recording_fills_the_places_that_it_shows() {
         .replace("\"string\"", "\"note\"");
     let dir = catalogue(&quoted, true);
     let root = dir.path();
-    let (types, _) = CATALOGUE.split_once("pub type Datum").unwrap();
-    let datum = "pub type Datum { Quantity(amount: Int) Note(value: String) UnKnown }\n";
+    let (types, _) = CATALOGUE.split_once("Datum = ").unwrap();
+    let datum = "Datum = Quantity(amount Int) | Note(value String) | UnKnown\n";
     fs::write(root.join(TYPES), format!("{types}{datum}")).unwrap();
-    edit(root, "src/main.aivl", "gateway.Unknown", "gateway.UnKnown");
+    edit(root, "src/main.aivl", "gateway.Unknown", "UnKnown");
+    edit(root, "src/main.aivl", "outbound.Unknown", "Unknown");
     fs::remove_file(root.join(FORM)).unwrap();
     let given = [
         "host=localhost",
@@ -888,7 +875,7 @@ fn a_recording_fills_the_places_that_it_shows() {
     assert!(places().contains("\nDatum.by=type\n"), "{}", places());
     fs::write(root.join(SAMPLES), replies).unwrap();
     // A name that the types do not have is wrong until it goes.
-    edit(root, TYPES, "UnKnown }", "}");
+    edit(root, TYPES, " | UnKnown", "");
     let gone = crate::said(root, "U002");
     assert!(
         gone.contains("Datum.UnKnown · There is no such name."),
@@ -944,28 +931,28 @@ fn a_reply_that_does_not_fit_names_the_field() {
             "find.two has an object and no list. If its keys are data, give the field of Part that holds one the place {key}.",
         ),
         (
-            Box::new(types("label: Result(String, Nil)", "label: String")),
+            Box::new(types("label Result(String, Nil)", "label String")),
             (TYPES, 4),
             "Part.label",
             "find.two has no value at label. Say where it is, as aivk form gateway Part.label=key.key. If it can be absent, its type is Result(T, Nil).",
         ),
         (
-            Box::new(types("amount: Int", "amount: Bool")),
+            Box::new(types("amount Int", "amount Bool")),
             (FORM, 0),
             "Datum.Quantity.amount",
             "find.two has an Int, and this field is Bool.",
         ),
         (
             Box::new(types(
-                "Found(parts: List(Part))",
-                "Found(parts: List(Part), batch: List(String))",
+                "Found(parts List(Part))",
+                "Found(parts List(Part), batch List(String))",
             )),
             (TYPES, 3),
             "Found.batch",
             "find.two has a String, and this field is List(String).",
         ),
         (
-            Box::new(types(" Unknown }", " }")),
+            Box::new(types(" | Unknown", "")),
             (TYPES, 6),
             "Datum",
             "find.two has a text that no constructor of it has: \"unknown\".",
@@ -1051,11 +1038,11 @@ fn other(root: &Path) {
     edit(
         root,
         TYPES,
-        "Note(text: String)",
-        "Note(text: String) Other(String)",
+        "Note(text String)",
+        "Note(text String) | Other(String)",
     );
-    let row = "  gateway.Note(text) -> text\n";
-    let more = format!("{row}  gateway.Other(kind) -> kind\n");
+    let row = "  Note(text) -> text\n";
+    let more = format!("{row}  Other(kind) -> kind\n");
     edit(root, "src/main.aivl", row, &more);
 }
 
@@ -1065,35 +1052,26 @@ fn a_type_says_how_far_a_mismatch_reaches() {
     // The third fact has a form that nobody described.
     let mixed = PARTS.replace("\"unknown\"", "\"colour\"");
     let known = |dir: &TempDir| {
-        edit(dir.path(), TYPES, " Unknown }", " }");
+        edit(dir.path(), TYPES, " | Unknown", "");
         edit(
             dir.path(),
             "src/main.aivl",
             "  gateway.Unknown -> \"?\"\n",
             "",
         );
+        edit(dir.path(), "src/main.aivl", "outbound.Unknown", "Unknown");
     };
     let alone = |dir: &TempDir| {
         edit(
             dir.path(),
             TYPES,
-            "facts: Result(List(Fact), Nil)",
-            "facts: Result(List(Result(Fact, Nil)), Nil)",
+            "facts Result(List(Fact), Nil)",
+            "facts Result(List(Result(Fact, Nil)), Nil)",
         );
-        for (from, to) in [
-            (
-                "Result(List(gateway.Fact), Nil)",
-                "Result(List(Result(gateway.Fact, Nil)), Nil)",
-            ),
-            (
-                "each all:List(gateway.Fact)",
-                "each all:List(Result(gateway.Fact, Nil))",
-            ),
-            (
-                "  [fact, ..rest] ->",
-                "  [Error(_), ..rest] -> \"lost,\" <> each(rest)\n  [Ok(fact), ..rest] ->",
-            ),
-        ] {
+        for (from, to) in [(
+            "  [fact, ..rest] ->",
+            "  [Error(_), ..rest] -> \"lost,\" <> each(rest)\n  [Ok(fact), ..rest] ->",
+        )] {
             edit(dir.path(), "src/main.aivl", from, to);
         }
     };
@@ -1133,7 +1111,7 @@ fn a_type_says_how_far_a_mismatch_reaches() {
     let dir = catalogue(&mixed, true);
     known(&dir);
     alone(&dir);
-    edit(dir.path(), TYPES, "name: String", "name: Int");
+    edit(dir.path(), TYPES, "name String", "name Int");
     let wrong = placed(dir.path(), "U005", TYPES, 4, "Part.facts");
     assert!(wrong.contains("find.two has 3 of these and none fits. In the first, Fact.name has a String, and this field is Int."), "{wrong}");
     assert!(
@@ -1154,19 +1132,13 @@ fn a_type_says_how_far_a_mismatch_reaches() {
         edit(
             dir.path(),
             TYPES,
-            "parts: List(Part)",
-            "parts: List(Result(Part, Nil))",
+            "parts List(Part)",
+            "parts List(Result(Part, Nil))",
         );
-        for (from, to) in [
-            (
-                "listed all:List(gateway.Part)",
-                "listed all:List(Result(gateway.Part, Nil))",
-            ),
-            (
-                "  [part, ..rest] ->",
-                "  [Error(_), ..rest] -> listed(rest)\n  [Ok(part), ..rest] ->",
-            ),
-        ] {
+        for (from, to) in [(
+            "  [part, ..rest] ->",
+            "  [Error(_), ..rest] -> listed(rest)\n  [Ok(part), ..rest] ->",
+        )] {
             edit(dir.path(), "src/main.aivl", from, to);
         }
         let (ok, said) = environment(dir.path(), &["check"], None);
@@ -1184,12 +1156,12 @@ fn a_type_says_how_far_a_mismatch_reaches() {
 /// by the type has to ask what it means, so no row answers for it in advance.
 #[test]
 fn no_row_answers_for_a_form_that_the_provider_adds() {
-    let old = "  gateway.Quantity(amount) -> size(amount)\n  gateway.Note(text) -> text\n  gateway.Unknown -> \"?\"\n";
-    let body =
-        "  [fact, ..rest] -> fact.name <> \"=\" <> datum(fact.datum) <> \",\" <> each(rest)\n";
+    let old =
+        "  Quantity(amount) -> size(amount)\n  Note(text) -> text\n  gateway.Unknown -> \"?\"\n";
+    let body = "  [fact, ..rest] -> said(fact) <> each(rest)\n";
     let try_ = |from: &str, to: &str| {
         let dir = catalogue(PARTS, true);
-        let named = "\nnamed _value:gateway.Datum = \"?\"\n\nsize amount =\n";
+        let named = "\nnamed _value Datum = \"?\"\n\nsize amount =\n";
         edit(dir.path(), "src/main.aivl", "\nsize amount =\n", named);
         edit(dir.path(), "src/main.aivl", from, to);
         let (ok, said) = environment(dir.path(), &["check", "--json"], None);
@@ -1199,51 +1171,47 @@ fn no_row_answers_for_a_form_that_the_provider_adds() {
         (code, said)
     };
     // What a row takes today is named, whatever stands around it.
-    let quantity = "gateway.Quantity(_)";
+    let quantity = "Quantity(_)";
     let unknown = "gateway.Unknown";
-    let both = "gateway.Quantity(_), gateway.Unknown";
+    let both = "Quantity(_), gateway.Unknown";
     for (from, to, open) in [
-        (old, "  gateway.Note(text) -> text\n  _ -> \"?\"\n", both),
+        (old, "  Note(text) -> text\n  _ -> \"?\"\n", both),
+        (old, "  Note(text) -> text\n  other -> named(other)\n", both),
         (
             old,
-            "  gateway.Note(text) -> text\n  other -> named(other)\n",
+            "  Note(text) | Note(text) -> text\n  _ -> \"?\"\n",
             both,
         ),
         (
             old,
-            "  gateway.Note(text) | gateway.Note(text) -> text\n  _ -> \"?\"\n",
-            both,
-        ),
-        (
-            old,
-            "  gateway.Note(\"zinc\") -> \"zinc\"\n  _ -> \"?\"\n",
-            "gateway.Quantity(_), gateway.Note(_), gateway.Unknown",
+            "  Note(\"zinc\") -> \"zinc\"\n  _ -> \"?\"\n",
+            "Quantity(_), Note(_), gateway.Unknown",
         ),
         // Each one is named, and the row still takes the next one.
         (
             old,
-            "  gateway.Quantity(12) -> \"twelve\"\n  gateway.Note(text) -> text\n  gateway.Unknown -> \"?\"\n  _ -> \"other\"\n",
+            "  Quantity(12) -> \"twelve\"\n  Note(text) -> text\n  gateway.Unknown -> \"?\"\n  _ -> \"other\"\n",
             quantity,
         ),
         // Inside a list and a record, also where the row takes the whole.
         (
             body,
-            "  [gateway.Fact(_, gateway.Note(text)), ..rest] -> text <> each(rest)\n  [gateway.Fact(_, _), ..rest] -> each(rest)\n",
+            "  [Fact(datum: Note(text), ..), ..rest] -> text <> each(rest)\n  [Fact(..), ..rest] -> each(rest)\n",
             both,
         ),
         (
             body,
-            "  [gateway.Fact(_, gateway.Note(text)), ..rest] -> text <> each(rest)\n  [_, ..rest] -> each(rest)\n",
+            "  [Fact(datum: Note(text), ..), ..rest] -> text <> each(rest)\n  [_, ..rest] -> each(rest)\n",
             both,
         ),
         (
             body,
-            "  [gateway.Fact(_, gateway.Note(text))] -> text\n  [gateway.Fact(_, gateway.Quantity(_))] -> \"q\"\n  _ -> \"many\"\n",
+            "  [Fact(datum: Note(text), ..)] -> text\n  [Fact(datum: Quantity(_), ..)] -> \"q\"\n  _ -> \"many\"\n",
             unknown,
         ),
         (
             body,
-            "  [gateway.Fact(\"mass\", gateway.Note(text)), ..rest] -> text <> each(rest)\n  [_, ..rest] -> each(rest)\n",
+            "  [Fact(name: \"mass\", datum: Note(text)), ..rest] -> text <> each(rest)\n  [_, ..rest] -> each(rest)\n",
             both,
         ),
     ] {
@@ -1255,21 +1223,22 @@ fn no_row_answers_for_a_form_that_the_provider_adds() {
         );
     }
     // To a comparison a new form is one of the others.
-    let every = "Match the value with case and a row for each one: gateway.Quantity(_), gateway.Note(_), gateway.Unknown.";
-    let head = "datum value:gateway.Datum = case value\n";
+    let every =
+        "Match the value with case and a row for each one: Quantity(_), Note(_), gateway.Unknown.";
+    let head = "datum value = case value\n";
     let rows = format!("{head}{old}");
     for to in [
-        "datum value:gateway.Datum =\n  value == gateway.Unknown -> \"?\"\n  _ -> \"known\"\n",
-        "datum value:gateway.Datum =\n  gateway.Note(\"zinc\") != value -> \"other\"\n  _ -> \"zinc\"\n",
-        "datum value:gateway.Datum =\n  Ok(gateway.Unknown) == Ok(value) || False -> \"?\"\n  _ -> \"known\"\n",
-        "datum value:gateway.Datum =\n  [value] == [gateway.Unknown] -> \"?\"\n  _ -> \"known\"\n",
+        "datum value =\n  value == gateway.Unknown -> \"?\"\n  _ -> \"known\"\n",
+        "datum value =\n  Note(\"zinc\") != value -> \"other\"\n  _ -> \"zinc\"\n",
+        "datum value =\n  Ok(gateway.Unknown) == Ok(value) || False -> \"?\"\n  _ -> \"known\"\n",
+        "datum value =\n  [value] == [gateway.Unknown] -> \"?\"\n  _ -> \"known\"\n",
     ] {
         let (code, said) = try_(&rows, to);
         assert_eq!(code, "T007", "{to}\n{said}");
         assert!(said.contains(every), "{to}\n{said}");
     }
     // Two values that arrived say nothing about a form.
-    let same = "datum value:gateway.Datum =\n  value == value -> \"same\"\n  _ -> \"other\"\n";
+    let same = "datum value =\n  value == value -> \"same\"\n  _ -> \"other\"\n";
     let (code, told) = try_(&rows, same);
     assert_eq!(code, "", "{told}");
     // Free: nothing decides by the type, or a new form would not compile.
@@ -1278,20 +1247,17 @@ fn no_row_answers_for_a_form_that_the_provider_adds() {
         (old, "  other -> named(other)\n"),
         (
             old,
-            "  gateway.Quantity(12) -> \"twelve\"\n  gateway.Quantity(_) -> \"other\"\n  gateway.Note(_) -> \"note\"\n  gateway.Unknown -> \"?\"\n",
+            "  Quantity(12) -> \"twelve\"\n  Quantity(_) -> \"other\"\n  Note(_) -> \"note\"\n  gateway.Unknown -> \"?\"\n",
         ),
+        (body, "  [Fact(name, ..), ..rest] -> name <> each(rest)\n"),
         (
             body,
-            "  [gateway.Fact(name, _), ..rest] -> name <> each(rest)\n",
-        ),
-        (
-            body,
-            "  [gateway.Fact(_, gateway.Note(text)), ..rest] -> text <> each(rest)\n  [gateway.Fact(_, gateway.Quantity(_)), ..rest] -> each(rest)\n  [gateway.Fact(_, gateway.Unknown), ..rest] -> each(rest)\n",
+            "  [Fact(datum: Note(text), ..), ..rest] -> text <> each(rest)\n  [Fact(datum: Quantity(_), ..), ..rest] -> each(rest)\n  [Fact(datum: gateway.Unknown, ..), ..rest] -> each(rest)\n",
         ),
         // One fact is decided by its form, and two are no such question.
         (
             body,
-            "  [gateway.Fact(_, gateway.Note(text))] -> text\n  [gateway.Fact(_, gateway.Quantity(_))] -> \"q\"\n  [gateway.Fact(_, gateway.Unknown)] -> \"?\"\n  [_, _, ..] -> \"many\"\n",
+            "  [Fact(datum: Note(text), ..)] -> text\n  [Fact(datum: Quantity(_), ..)] -> \"q\"\n  [Fact(datum: gateway.Unknown, ..)] -> \"?\"\n  [_, _, ..] -> \"many\"\n",
         ),
     ] {
         let (code, said) = try_(from, to);
@@ -1311,19 +1277,19 @@ fn no_row_answers_for_a_form_that_the_provider_adds() {
     edit(
         root,
         TYPES,
-        "currency: String, order: Order",
-        "currency: Currency, order: Order",
+        "currency String, order Order",
+        "currency Currency, order Order",
     );
-    let own = "pub type Currency { Eur Usd }\npub type SearchInput";
-    edit(root, TYPES, "pub type SearchInput", own);
+    let own = "Currency = Eur | Usd\nSearchInput(";
+    edit(root, TYPES, "SearchInput(", own);
     edit(
         root,
         "src/adapter.aivl",
-        "p.amount,p.currency,",
-        "p.amount,currency(p.currency),",
+        "currency: p.currency,",
+        "currency: currency(p.currency),",
     );
     let code = fs::read_to_string(root.join("src/adapter.aivl")).unwrap();
-    let more = "\ncurrency text = case text\n  \"usd\" -> gateway.Usd\n  _ -> gateway.Eur\n\neuro value:gateway.Currency = case value\n  gateway.Eur -> True\n  _ -> False\n";
+    let more = "\ncurrency text = case text\n  \"usd\" -> Usd\n  _ -> Eur\n\neuro value = case value\n  Eur -> True\n  _ -> False\n";
     fs::write(root.join("src/adapter.aivl"), code + more).unwrap();
     let (ok, told) = environment(root, &["check"], None);
     assert!(ok, "{told}");
@@ -1342,13 +1308,13 @@ fn entries_and_choices_have_one_spelling() {
             "Datum.Unknown",
         ),
         (
-            " Unknown }",
-            " Unknown FindInput }",
+            " | Unknown",
+            " | Unknown | FindInput",
             &[],
             (TYPES, 6),
             "T001",
         ),
-        ("id: String", "id: Int", &[], (FORM, 0), "Part.id"),
+        ("id String", "id Int", &[], (FORM, 0), "Part.id"),
         ("", "", &["Fact.name={value}"], (FORM, 0), "Fact.name"),
         (
             "",
@@ -1392,10 +1358,21 @@ fn entries_and_choices_have_one_spelling() {
     );
     // A text can say what the language or an outcome says.
     let dir = catalogue(&PARTS.replace("\"unknown\"", "\"ok\""), true);
-    edit(dir.path(), TYPES, " Unknown }", " Fine Nothing Answered }");
+    edit(
+        dir.path(),
+        TYPES,
+        " | Unknown",
+        " | Fine | Nothing | Answered",
+    );
     set(dir.path(), &["Datum.Fine=ok", "Datum.Nothing=nil"]);
-    let rows =
-        "  gateway.Fine -> \"ok\"\n  gateway.Nothing -> \"nil\"\n  gateway.Answered -> \"a\"\n";
+    edit(
+        dir.path(),
+        "src/main.aivl",
+        "  Answered(",
+        "  outbound.Answered(",
+    );
+    edit(dir.path(), "src/main.aivl", "outbound.Unknown", "Unknown");
+    let rows = "  Fine -> \"ok\"\n  Nothing -> \"nil\"\n  gateway.Answered -> \"a\"\n";
     edit(
         dir.path(),
         "src/main.aivl",
@@ -1411,7 +1388,7 @@ fn entries_and_choices_have_one_spelling() {
     let main = fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), main + "\nbatch = 1\n").unwrap();
     let said = fill(dir.path());
-    assert!(said.contains("Found(parts: List(Parts))"), "{said}");
+    assert!(said.contains("Found(parts List(Parts))"), "{said}");
     // aiv.toml gains neither.
     let table = "\n[outbound.gateway.types]\nPart = ['id:String@{key}']\n";
     let choice = "\n[outbound.gateway.choices.Datum]\nby = 'type'\ncases = []\n";
@@ -1596,8 +1573,8 @@ fn a_sample_says_where_it_came_from() {
 /// that somebody wrote. To drop one, or to record more, needs nobody.
 #[test]
 fn a_new_claim_waits_for_an_approval() {
-    let reason = "amount: Int, reason: Result(String, Nil)";
-    refused(TYPES, "amount: Int", reason, "U006", 5, "Charge.reason");
+    let reason = "amount Int, reason Result(String, Nil)";
+    refused(TYPES, "amount Int", reason, "U006", 5, "Charge.reason");
     // A constructor that is not called like its text says something that no
     // recording can show.
     let swapped = [
@@ -1623,8 +1600,8 @@ fn a_new_claim_waits_for_an_approval() {
     edit(root, SAMPLES, amount, &more);
     record(root, "charge.succeeded", "localhost:8443");
     seal(root);
-    let last = "order: String) }\npub type Page";
-    let fee = "order: String, fee: Result(Int, Nil)) }\npub type Page";
+    let last = "order String)\nPage(";
+    let fee = "order String, fee Result(Int, Nil))\nPage(";
     edit(root, TYPES, last, fee);
     let said = fill(root);
     let found = "\nCharge.fee=balance.fee · shown by charge.succeeded\n";
@@ -1682,13 +1659,20 @@ const REVIEW: &str = "[charge.review]\norigin = \"written\"\nexpect = \"Unknown\
 /// different arguments of a payment.
 #[test]
 fn no_two_inputs_of_a_call_can_change_places() {
-    let build = |arguments: &[&str]| format!("gateway.ChargeInput({})", arguments.join(","));
+    let labels = ["key", "amount", "currency", "order", "delivery"];
+    let build = |values: &[&str]| {
+        let given = labels.iter().zip(values);
+        let given: Vec<_> = given
+            .map(|(label, value)| format!("{label}: {value}"))
+            .collect();
+        format!("ChargeInput({})", given.join(","))
+    };
     let given = [
-        "gateway.Ticket(key)",
+        "Ticket(key)",
         "p.amount",
         "p.currency",
-        "gateway.Order(p.order)",
-        "gateway.Ticket(key)",
+        "Order(p.order)",
+        "Ticket(key)",
     ];
     let mut tried = 0;
     for i in 0..given.len() {
@@ -1712,25 +1696,20 @@ fn no_two_inputs_of_a_call_can_change_places() {
     assert_eq!(tried, 9);
     // A text without its type is refused too.
     let dir = project();
-    edit(
-        dir.path(),
-        "src/adapter.aivl",
-        "gateway.Order(p.order)",
-        "p.order",
-    );
+    edit(dir.path(), "src/adapter.aivl", "Order(p.order)", "p.order");
     issue(dir.path(), "T001");
 
     // The types cannot leave two of them alike, and name each at once.
     let dir = project();
-    edit(dir.path(), TYPES, "key: Ticket", "key: String");
-    edit(dir.path(), TYPES, "order: Order", "order: String");
+    edit(dir.path(), TYPES, "key Ticket", "key String");
+    edit(dir.path(), TYPES, "order Order", "order String");
     let issue = issue(dir.path(), "U008");
     let all = issue["details"]["all"].as_array().unwrap();
     assert_eq!(all.iter().filter(|one| one["open"] == false).count(), 2);
     assert_eq!(issue["details"]["field"], "ChargeInput.currency");
 }
 
-/// Edition 4 has no such key and gains none.
+/// aiv.toml has no such key.
 #[test]
 fn the_manifest_declares_no_distinct_inputs() {
     let dir = tempdir().unwrap();
@@ -1913,13 +1892,18 @@ fn stated(two: bool) -> TempDir {
     edit(
         dir.path(),
         TYPES,
-        "Found(parts: List(Part))",
+        "Found(parts List(Part))",
         match two {
-            true => "Found(name: String, state: Datum, later: Result(Datum, Nil))",
-            false => "Found(state: Datum)",
+            true => "Found(name String, state Datum, later Result(Datum, Nil))",
+            false => "Found(state Datum)",
         },
     );
-    edit(dir.path(), TYPES, " Unknown }", " Unknown Other(String) }");
+    edit(
+        dir.path(),
+        TYPES,
+        " | Unknown",
+        " | Unknown | Other(String)",
+    );
     dir
 }
 
@@ -1927,7 +1911,7 @@ fn stated(two: bool) -> TempDir {
 /// program that checks, whether the reply has a text to read or not.
 #[test]
 fn the_example_of_a_call_checks_as_it_stands() {
-    let manifest = "edition = 4\nentry = \"main\"\n\n[modules.main]\nimports = [\"aiv/console\"]\nexports = [\"main\"]\ngrants = [\"Print\", \"Http<gateway>\"]\n";
+    let manifest = "entry = \"main\"\n\n[modules.main]\nimports = [\"aiv/console\"]\nexports = [\"main\"]\ngrants = [\"Print\", \"Http<gateway>\"]\n";
     for (dir, call, given) in [
         (project(), "charge", "\"k\",1250,\"eur\",\"o\",\"k\""),
         (project(), "search", "\"k\""),
@@ -1942,28 +1926,31 @@ fn the_example_of_a_call_checks_as_it_stands() {
         let (grant, program) = text.split_once('\n').unwrap();
         assert!(grant.contains("grants = [\"Http<gateway>\"]"), "{grant}");
         for row in ["Answered(", "Refused(", "Unsent(", "Unknown("] {
-            assert_eq!(program.matches(&format!("\n  outbound.{row}")).count(), 1);
+            let alone = program.matches(&format!("\n  {row}")).count();
+            let named = program.matches(&format!("\n  outbound.{row}")).count();
+            assert_eq!(alone + named, 1, "{row} {program}");
         }
         // An answer is no success. A fresh author pasted an example that printed
         // the id of a failed charge.
         if text.contains("find_told_later") {
             for row in [
-                "\n  outbound.Answered(reply, _) -> find_told_state(reply) <> \", \" <> find_told_later(reply)\n",
-                "\n  Ok(gateway.Other(_)) -> \"other \" <> reply.name\n",
+                "\n  Answered(reply, ..) -> find_told_state(reply) <> \", \" <> find_told_later(reply)\n",
+                "\n  Ok(Other(_)) -> \"other \" <> reply.name\n",
                 "\n  Error(Nil) -> \"no later \" <> reply.name\n",
             ] {
                 assert!(program.contains(row), "{program}");
             }
         }
         if call == "charge" {
-            let rows = "  gateway.Succeeded -> \"succeeded \" <> reply.id\n  gateway.Failed -> \"failed \" <> reply.id\n";
+            let rows =
+                "  Succeeded -> \"succeeded \" <> reply.id\n  Failed -> \"failed \" <> reply.id\n";
             assert!(program.ends_with(rows), "{program}");
         }
         fs::remove_dir_all(root.join("src")).unwrap();
         fs::create_dir(root.join("src")).unwrap();
         fs::write(root.join("aiv.toml"), manifest).unwrap();
         let main = format!(
-            "main!Http<gateway>,Print =\n  let result = {call}({given})\n  ~p(result)\n\n{program}"
+            "main!Http<gateway>,Print =\n  let result = {call}({given})\n  print(result)\n\n{program}"
         );
         fs::write(root.join("src/main.aivl"), &main).unwrap();
         let (ok, said) = environment(root, &["check"], None);
@@ -1973,12 +1960,12 @@ fn the_example_of_a_call_checks_as_it_stands() {
     // called like the modules that the example names.
     let dir = catalogue(PARTS, false);
     let root = dir.path();
-    let types = "pub type A { A(String) }
-pub type FindInput { FindInput(gateway: A, outbound: Int) }
-pub type State { Done Failed }
-pub type Stage { Packed Shipped }
-pub type Step { Step(stage: Stage) }
-pub type Moved { Moved(id: String, told: State, step: Step) }
+    let types = "A(String)
+FindInput(gateway A, outbound Int)
+State = Done | Failed
+Stage = Packed | Shipped
+Step(stage Stage)
+Moved(id String, told State, step Step)
 ";
     fs::write(root.join(TYPES), types).unwrap();
     fs::remove_dir_all(root.join("samples")).unwrap();
@@ -2006,7 +1993,7 @@ pub type Moved { Moved(id: String, told: State, step: Step) }
     let asked = "-> find_told_told(reply) <> \", \" <> find_told_step_stage(reply)\n";
     assert!(program.contains(asked), "{program}");
     let main = format!(
-        "main!Http<gateway>,Print =\n  let result = find(\"a\",1)\n  ~p(result)\n\n{program}"
+        "main!Http<gateway>,Print =\n  let result = find(\"a\",1)\n  print(result)\n\n{program}"
     );
     fs::write(root.join("src/main.aivl"), &main).unwrap();
     let (ok, said) = environment(root, &["check"], None);
@@ -2299,31 +2286,31 @@ fn a_review_shows_each_changed_value() {
         fs::write(root.join(FORM), &form).unwrap();
     }
     for (from, to, shown) in [
-        ("id: String, ", "", "Charge.id · Sealed as String and gone."),
+        ("id String, ", "", "Charge.id · Sealed as String and gone."),
         (
-            "amount: Int, currency: String, order: String",
-            "amount: Bool, currency: String, order: String",
+            "amount Int, currency String, order String",
+            "amount Bool, currency String, order String",
             "Charge.amount · Sealed as Int, now Bool.",
         ),
         (
-            "Succeeded Failed",
-            "Succeeded Failed Lost",
+            "Succeeded | Failed",
+            "Succeeded | Failed | Lost",
             "Status.Lost · Not in the seal: the text lost.",
         ),
         (
-            "code: Result(String, Nil)",
-            "code: String",
+            "code Result(String, Nil)",
+            "code String",
             "ApiError.code · Sealed as Result(String, Nil) at error.code, now String at error.code.",
         ),
         // Nothing uses this one, and it is a change of a declaration all the same.
         (
-            "pub type Order ",
-            "pub type Spare { Spare(a: Int) }\npub type Order ",
-            "Spare · Not in the seal: pub type Spare { Spare(a: Int) }.",
+            "Order(String)",
+            "Spare(a Int)\nOrder(String)",
+            "Spare · Not in the seal: Spare(a Int).",
         ),
         (
-            "amount: Int, currency: String, order: Order",
-            "amount: String, currency: String, order: Order",
+            "amount Int, currency String, order Order",
+            "amount String, currency String, order Order",
             "",
         ),
     ] {
@@ -2476,9 +2463,9 @@ fn a_change_of_authority_waits_for_an_approval() {
         ),
         (
             TYPES,
-            "key: Ticket, amount: Int, currency: String, order: Order, delivery: Ticket",
+            "key Ticket, amount Int, currency String, order Order, delivery Ticket",
             // Both are tickets, so only the seal sees that they change places.
-            "delivery: Ticket, amount: Int, currency: String, order: Order, key: Ticket",
+            "delivery Ticket, amount Int, currency String, order Order, key Ticket",
             Some(9),
             "ChargeInput",
         ),
@@ -2500,13 +2487,16 @@ fn a_change_of_authority_waits_for_an_approval() {
         (
             "aiv.toml",
             "[modules.domain]\n",
-            "[modules.domain]\ngrants = [\"Http<gateway>\"]\nimports = [\"aiv/outbound/gateway\"]\n",
+            "[modules.other]\ngrants = [\"Http<gateway>\"]\nimports = [\"aiv/outbound/gateway\"]\nexports = [\"one\"]\n\n[modules.domain]\n",
             None,
-            "modules.domain.grants",
+            "modules.other.grants",
         ),
     ] {
         let dir = project();
         edit(dir.path(), file, from, to);
+        if field == "modules.other.grants" {
+            fs::write(dir.path().join("src/other.aivl"), "one = 1\n").unwrap();
+        }
         // The version is a value of the recorded request too.
         if field == "fixed" {
             edit(dir.path(), SAMPLES, "2026-11-01", "2026-12-01");
@@ -2533,15 +2523,15 @@ fn a_change_of_authority_waits_for_an_approval() {
     edit(
         dir.path(),
         TYPES,
-        "currency: String, order: Order",
-        "currency: Order, order: Order",
+        "currency String, order Order",
+        "currency Order, order Order",
     );
     let adapter = "src/adapter.aivl";
     edit(
         dir.path(),
         adapter,
-        "p.amount,p.currency,",
-        "p.amount,gateway.Order(p.currency),",
+        "currency: p.currency,",
+        "currency: Order(p.currency),",
     );
     placed(dir.path(), "U006", TYPES, 9, "ChargeInput.currency");
 
@@ -2551,8 +2541,8 @@ fn a_change_of_authority_waits_for_an_approval() {
     edit(
         root,
         TYPES,
-        "pub type SearchInput",
-        "pub type AgainInput { AgainInput(delivery: Ticket) }\npub type SearchInput",
+        "SearchInput(",
+        "AgainInput(delivery Ticket)\nSearchInput(",
     );
     let given = [
         "again.method=GET",
@@ -2577,12 +2567,7 @@ fn a_change_of_authority_waits_for_an_approval() {
     assert!(!changes.contains("host"), "{changes}");
     let removed = kit(&["form", "gateway.again", "--remove", "--project"], root);
     assert!(removed.status.success(), "{removed:?}");
-    edit(
-        root,
-        TYPES,
-        "pub type AgainInput { AgainInput(delivery: Ticket) }\n",
-        "",
-    );
+    edit(root, TYPES, "AgainInput(delivery Ticket)\n", "");
     let gone = said(root, "U006");
     assert!(
         gone.starts_with(&format!("{SEAL} · line ")) && gone.contains("again.path"),
@@ -2855,8 +2840,8 @@ fn an_approval_is_of_one_project_by_enough_listed_keys() {
     edit(
         root,
         adapter,
-        "p.amount,p.currency",
-        "p.amount * 100,p.currency",
+        "amount: p.amount,",
+        "amount: p.amount * 100,",
     );
     held(
         operator.run(root, &SEND),
@@ -2867,8 +2852,8 @@ fn an_approval_is_of_one_project_by_enough_listed_keys() {
     edit(
         root,
         adapter,
-        "p.amount * 100,p.currency",
-        "p.amount,p.currency",
+        "amount: p.amount * 100,",
+        "amount: p.amount,",
     );
     for name in ["alice", "bob"] {
         operator.sign(root, name);
@@ -2935,15 +2920,15 @@ fn an_approval_covers_the_program_that_runs() {
     for (file, from, to, named, how) in [
         (
             "src/adapter.aivl",
-            "p.amount,p.currency",
-            "p.amount * 100,p.currency",
+            "amount: p.amount,",
+            "amount: p.amount * 100,",
             "src/adapter.aivl",
             "changed",
         ),
         (
             "src/domain.aivl",
-            "pub type Stage",
-            "\npub type Stage",
+            "Stage = ",
+            "\nStage = ",
             "src/domain.aivl",
             "changed",
         ),
@@ -2980,7 +2965,7 @@ fn an_approval_covers_the_program_that_runs() {
         );
         let shown = match named {
             "src/adapter.aivl" => {
-                "\nThe program:\n  src/adapter.aivl · changed\n    - 1 \"charge key p:domain.Payment = "
+                "\nThe program:\n  src/adapter.aivl · changed\n    - 1 \"charge key p Payment = "
             }
             "src/domain.aivl" => "\nThe program:\n  src/domain.aivl · changed\n    + 1 \"\"\n",
             "aiv.toml" => "\nThe program:\n  aiv.toml · changed\n    - ",
@@ -3033,8 +3018,8 @@ fn an_approval_covers_the_program_that_runs() {
     edit(
         root,
         "src/adapter.aivl",
-        "p.amount,p.currency",
-        "p.amount * 100,p.currency",
+        "amount: p.amount,",
+        "amount: p.amount * 100,",
     );
     let late = [&args[..], &["--expect", &expect]].concat();
     held(
@@ -3178,7 +3163,7 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
             fs::create_dir(r.join(format!("contracts/a{}", x.replace('/', "_")))).unwrap();
         }),
         ("a field of a type", |r, x| {
-            edit(r, TYPES, "id: String", &format!("id{x}: String"))
+            edit(r, TYPES, "id String", &format!("id{x}: String"))
         }),
         ("a type", |r, x| {
             edit(r, TYPES, "Succeeded", &format!("A \"{x}\""))
@@ -3381,24 +3366,24 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
         }
     }
     // A key of the provider becomes no field of a type that nobody wrote.
-    let key = r#""batch":"b-1","x\npub type Evil { Evil }\u001b":1"#;
+    let key = r#""batch":"b-1","x\nEvil = Harm\u001b":1"#;
     let dir = catalogue(&PARTS.replace("\"batch\":\"b-1\"", key), true);
     let (inputs, _) = CATALOGUE.split_once("\n\n").unwrap();
     fs::write(dir.path().join(TYPES), inputs).unwrap();
     let said = fill(dir.path());
     assert!(
-        said.contains("Found(batch: String, parts: List(Parts))"),
+        said.contains("Found(batch String, parts List(Parts))"),
         "{said}"
     );
     assert!(
-        !said.contains("\npub type Evil") && said.chars().all(known),
+        !said.contains("\nEvil = ") && said.chars().all(known),
         "{said:?}"
     );
     fs::write(dir.path().join(TYPES), CATALOGUE).unwrap();
     let out = kit(&["form", "gateway.Found", "--project"], dir.path());
     let said = String::from_utf8(out.stdout).unwrap();
-    assert!(said.contains(r#""x\npub type Evil"#), "{said:?}");
-    let evil = |line: &str| line.trim_start().starts_with("pub type");
+    assert!(said.contains(r#""x\nEvil = Harm"#), "{said:?}");
+    let evil = |line: &str| line.trim_start().starts_with("Evil");
     assert!(
         said.chars().all(known) && !said.lines().any(evil),
         "{said:?}"
@@ -3557,7 +3542,7 @@ fn a_forged_recording_proves_nothing_to_an_operator() {
     held(operator.run(root, &SEND), why);
 }
 
-/// Edition 4 declares a destination in aiv.toml, where nobody can approve it.
+/// A destination can stand in aiv.toml, where nobody can approve it.
 /// That keeps its meaning, except where an environment trusts only signatures.
 #[cfg(feature = "server")]
 #[test]
@@ -3622,7 +3607,7 @@ fn the_manifest_is_no_way_around_a_key() {
     let report: Value = serde_json::from_str(&said).unwrap();
     assert_eq!(report["unsigned"], json!(["gateway"]));
     assert!(report.get("contracts").is_none(), "{said}");
-    // The edition keeps its meaning: the program is made as before.
+    // The program is made all the same.
     let (ok, said) = environment(root, &["build"], None);
     assert!(ok && !said.contains("Advisory"), "{said}");
 }
@@ -3728,8 +3713,8 @@ fn no_command_calls_a_contradicted_contract_fine() {
     edit(
         root,
         TYPES,
-        "amount: Int, currency: String, order: String",
-        "amount: Bool, currency: String, order: String",
+        "amount Int, currency String, order String",
+        "amount Bool, currency String, order String",
     );
     contradicted_everywhere(root);
 }
@@ -3842,7 +3827,7 @@ fn a_destination_has_one_declaration_and_the_folder_holds_only_contracts() {
     for name in ["gateway", "gateway.charge", "gateway.other"] {
         assert!(!without(name).status.success(), "{name}");
     }
-    // Without any of them the import has no destination, as in Edition 4.
+    // Without any of them the import has no destination.
     let dir = project();
     fs::remove_dir_all(dir.path().join("contracts")).unwrap();
     issue(dir.path(), "N102");
@@ -4065,9 +4050,9 @@ fn a_place_without_a_name_locks_nobody_out() {
     let root = dir.path();
     set(root, &["charge.path=/v1/charges/{currency}"]);
     let types = fs::read_to_string(root.join(TYPES)).unwrap();
-    let less = types.replace("currency: String, order: Order,", "currency: Currency,");
+    let less = types.replace("currency String, order Order,", "currency Currency,");
     assert_ne!(less, types);
-    let less = less + "pub type Currency { Currency(Int) }\n";
+    let less = less + "Currency(Int)\n";
     fs::write(root.join(TYPES), less).unwrap();
     // The path is wrong now, so nothing is written and nothing dropped.
     let form = fs::read(root.join(FORM)).unwrap();

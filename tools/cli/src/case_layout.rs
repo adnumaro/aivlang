@@ -91,9 +91,18 @@ pub(crate) fn lower(
             .iter()
             .position(|t| t.1 == NewLine)
             .unwrap_or(tokens.len() - start);
-        let line = &tokens[start..start + len];
+        // The end of a block below an arrow. It closes every match inside it.
+        let closing = tokens[start..start + len].iter().rev();
+        let closing = closing.take_while(|(at, token, end)| at == end && *token == RightBrace);
+        let closing = closing.count();
+        // The value of such a block opens a group of its own.
+        let opening = tokens[start..start + len].iter();
+        let opening = opening.take_while(|(at, token, end)| at == end && *token == LeftBrace);
+        let opening = opening.count();
+        let line = &tokens[start + opening..start + len - closing];
+        let len = line.len();
         let at = line[0].0;
-        let row = inspect(line, depth);
+        let row = inspect(line, depth + opening);
         let prefix = indent(source, at);
         let column = prefix.len();
         let spaces = prefix.bytes().all(|c| c == b' ');
@@ -115,6 +124,12 @@ pub(crate) fn lower(
                 at,
                 "A delimiter cannot close a layout arm. Dedent first.",
             ));
+        }
+        let start = start + opening;
+        if opening > 0 {
+            out.extend_from_slice(&tokens[last..start]);
+            last = start;
+            depth += opening;
         }
         let mut from = last;
         if let Some(frame) = stack.last_mut().filter(|f| depth == f.depth) {
@@ -141,9 +156,17 @@ pub(crate) fn lower(
             }
         }
         out.extend_from_slice(&tokens[from..start + len]);
-        last = start + len;
+        last = start + len + closing;
         end = line[len - 1].2;
         depth = row.depth;
+        for _ in 0..closing {
+            while stack.last().is_some_and(|f| f.depth == depth) {
+                out.extend([(end, RightParen, end), (end, RightBrace, end)]);
+                stack.pop();
+            }
+            out.push((end, RightBrace, end));
+            depth -= 1;
+        }
 
         if row.header
             && let Some(next) = tokens[last..].split(|t| t.1 == NewLine).find(|line| !line.is_empty())

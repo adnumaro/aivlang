@@ -36,9 +36,9 @@ invalid() {
         cp "$fixture/aiv.toml" "$where/"
         file="$where/src/main.aivl"
         if [[ $expected == P001 ]]; then
-            printf 'main!Print = ~p"%s"\n' "$3" > "$file"
+            printf 'main!Print = print("%s")\n' "$3" > "$file"
         else
-            printf 'main!Print = ~p"%b"\n' "$3" > "$file"
+            printf 'main!Print = print("%b")\n' "$3" > "$file"
         fi
         local build=("$kit" build "$where")
         if [[ $target == arm ]]; then build+=("${flags[@]}"); fi
@@ -64,7 +64,6 @@ prefix="$dir/prefix"
 mkdir -p "$prefix/src"
 cp "$fixture/prefix.aivl" "$prefix/src/main.aivl"
 cat > "$prefix/aiv.toml" <<'END'
-edition = 4
 entry = "main"
 [modules.main]
 imports = ["aiv/console"]
@@ -82,4 +81,16 @@ escript "$prefix/build/main.escript" > "$prefix/otp"
 run_arm "$prefix/build/main.elf" > "$prefix/arm"
 cmp "$prefix/otp" "$prefix/arm"
 echo 'All 19 prefix pattern cases match OTP.'
+
+# The bytes of a text, literal by literal.
+cp "$fixture/bytes.aivl" "$prefix/src/main.aivl"
+"$kit" build "$prefix"
+escript "$prefix/build/main.escript" > "$prefix/otp"
+test "$(sed -n 6p "$prefix/otp")" = 'tag more any'
+test "$(sed -n 8p "$prefix/otp")" = 'other more any'
+test "$(wc -l < "$prefix/otp")" -eq 12
+"$kit" build "$prefix" "${flags[@]}"
+run_arm "$prefix/build/main.elf" > "$prefix/arm"
+cmp "$prefix/otp" "$prefix/arm"
+echo 'All 12 texts match the same byte patterns on both targets.'
 (cd "$dir" && shasum -a 256 otp.raw arm.raw prefix/otp prefix/arm)

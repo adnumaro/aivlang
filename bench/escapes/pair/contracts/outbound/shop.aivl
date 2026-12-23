@@ -1,6 +1,6 @@
-pub type Place { Place(String) }
-pub type MoveInput { MoveInput(from: Place, to: Place, units: Int) }
-pub type State { Done Failed }
-pub type Stage { Packed Shipped }
-pub type Step { Step(stage: Stage) }
-pub type Moved { Moved(id: String, told: State, step: Step) }
+Place(String)
+MoveInput(from Place, to Place, units Int)
+State = Done | Failed
+Stage = Packed | Shipped
+Step(stage Stage)
+Moved(id String, told State, step Step)

@@ -1,4 +1,4 @@
-join left:String right:String = left <> right
+join left right = left <> right
 
 rows =
   let composed = "é"
@@ -15,9 +15,9 @@ rows =
   !sizes(composed,1,1) || !sizes(decomposed,2,2) || !sizes(emoji,3,5) -> []
   _ -> [composed,decomposed,boundary,"東京","😀",emoji,jamo,unaligned,"\u{fffd}","\u{10ffff}"]
 
-sizes text:String scalars:Int units:Int = json.size(json.str(text)) == scalars && json.utf16(text) == units
+sizes text scalars units = json.size(json.str(text)) == scalars && json.utf16(text) == units
 
 
-same text:String = case text
+same text = case text
   "1234567\u{0}🌍abcd" -> True
   _ -> False

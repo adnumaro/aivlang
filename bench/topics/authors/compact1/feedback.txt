@@ -1,1 +1,0 @@
-{"code":"P004","column":133,"file":"src/main.aivl","line":14,"message":"Start a field read with a local variable.","ok":false}

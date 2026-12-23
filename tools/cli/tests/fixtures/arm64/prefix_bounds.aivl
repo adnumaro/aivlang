@@ -5,15 +5,15 @@ main!Machine,Print =
   let m = machine.mark()
   let ok = accepts(machine.str(p)) && !accepts("1234567") && drop("12345678") == "" && drop("123456") == "miss"
   let middle = machine.mark()
-  let tail = machine.ptr(drop(machine.str(p)))
+  let tail = p |> machine.str drop machine.ptr
   let result = ok && middle == m && tail == m && machine.mark() == m+24
-  result && machine.load(tail) == 11 && machine.byte(tail+19) == 0 && machine.str(tail) == "💻\u{0}東京" && machine.load(p) == 19 -> ~p"bounds-ok"
-  _ -> ~p"bounds-failed"
+  result && machine.load(tail) == 11 && machine.byte(tail+19) == 0 && machine.str(tail) == "💻\u{0}東京" && machine.load(p) == 19 -> print("bounds-ok")
+  _ -> print("bounds-failed")
 
-accepts text:String = case text
+accepts text = case text
   "12345678" <> _ -> True
   _ -> False
 
-drop text:String = case text
+drop text = case text
   "12345678" <> tail -> tail
   _ -> "miss"

@@ -1,6 +1,6 @@
 # What could a program leave undecided?
 
-**Ideas to explore · 22 December 2026 · Edition 4 prototype.** Nothing on this page is language syntax or a promised language feature. One idea has a [small prototype](../../bench/readings/README.md), one has a [first step in the Kit](#read-a-request-before-implementing-it) and one failed its first attempt. The rest are proposals.
+**Ideas to explore · 22 December 2026.** Nothing on this page is language syntax or a promised language feature. One idea has a [small prototype](../../bench/readings/README.md), one has a [first step in the Kit](#read-a-request-before-implementing-it) and one failed its first attempt. The rest are proposals.
 
 Objects model things. Functions model transformations. These ideas start from something an AI author changes. Writing six versions of a rule costs a person six times the work. For an AI it is cheap. So a program could hold **decisions**, including the ones that nobody has made yet.
 
@@ -12,6 +12,8 @@ Objects model things. Functions model transformations. These ideas start from so
 | [Forget the code every night](#forget-the-code-every-night) | Decisions persist and code is rewritten | Proposal |
 | [Born with an opponent](#born-with-an-opponent) | Each operation grows up with its attacker | Proposal |
 | [A language without text](#a-language-without-text) | The compiler offers legal moves and the author picks | First attempt failed |
+| [Five forms for a list](#five-forms-for-a-list) | A list question names its rule instead of its recursion | Measured by hand |
+| [A control that nobody can reach](#a-control-that-nobody-can-reach) | The build presses every button and refuses one that is never live | Proposal |
 
 ## Keep every reading alive
 
@@ -31,7 +33,7 @@ The request had three sentences. The team should approve expenses without the st
 
 Six authors from three model families received the request and a few lines of Aiv. They used no manual and no tool. All six rules passed the check on the first attempt. They agree in 153 of 160 situations. The other seven come from three open points: amounts from 501 to 999, exactly 1,000, and zero or less.
 
-The [live program](../../bench/readings/live/src/live.aivl) keeps the five different rules and runs on the current Kit.
+The [live program](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/live/src/live.aivl) keeps the five different rules and runs on the current Kit.
 
 | Who approves an expense written by Ana | Answer |
 |---|---|
@@ -42,7 +44,7 @@ The [live program](../../bench/readings/live/src/live.aivl) keeps the five diffe
 | Ana, 20 | Refuse |
 | Luis, −5 | Hold and record the doubt |
 
-**A wrong reading was contained.** Another author, working with [legal moves](#a-language-without-text), returned the rule upside down. Anyone except a manager could approve a big expense. The Kit accepted it, because its types are correct. With that reading [inside the group](../../bench/readings/inverted/src/live.aivl), the 5,000 expense is held. On its own it would have been approved.
+**A wrong reading was contained.** Another author, working with [legal moves](#a-language-without-text), returned the rule upside down. Anyone except a manager could approve a big expense. The Kit accepted it, because its types are correct. With that reading [inside the group](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/readings/inverted/src/live.aivl), the 5,000 expense is held. On its own it would have been approved.
 
 ### What it does not show
 
@@ -64,7 +66,7 @@ The report to the operator then needs no invention. It lists the assumptions tha
 
 ### Read a request before implementing it
 
-`aivk reading` joins this idea with the previous one, before any code enters a project. It is a tool of the Kit. Edition 4 has no new syntax and open choices exist only in the reports. No step calls a model.
+`aivk reading` joins this idea with the previous one, before any code enters a project. It is a tool of the Kit. It adds no syntax to Aiv, and open choices exist only in the reports. No step calls a model.
 
 | Step | What it does |
 |---|---|
@@ -83,7 +85,7 @@ On the [stored answers](../../bench/readings/README.md#read-a-request-with-the-k
 Six complete rules repeat almost everything. The difference is one number. The [reading step](#read-a-request-before-implementing-it) lists such choices in a report. The program itself still cannot hold one. Give the open choice a name, keep its candidates and let it flow through the program.
 
 ```text
-Sketch only. Edition 4 rejects this.
+Sketch only. The Kit refuses this.
 
 large = ? 500 | 1000
 
@@ -129,6 +131,44 @@ An agent spends effort learning syntax. Remove the syntax. The compiler shows th
 Every fact was legal and the result was still wrong. Single letters removed the names that help an author notice a mistake. The third reply is interesting for another reason. The request gives no amount, and that author left it open. That led to [not knowing as a value](#not-knowing-is-a-value).
 
 **Next attempt.** Offer the same moves with words. After each move, show one concrete case that it just decided.
+
+## Five forms for a list
+
+An equation that asks something of a list is a recursion of three or four rows. Only one of them holds the rule. The examples have 25 of these recursions, outside the model runtime.
+
+| Shape | Count |
+|---|---|
+| Every element holds | 6 |
+| One of them holds | 4 |
+| The first that holds | 4 |
+| How many hold | 3 |
+| Keep or change each one | 2 |
+| Carry a state or look at the rest | 6 |
+
+Five forms with a named function would write 17 of the 25 with little change: `all`, `any`, `count`, `keep` and `first`. The Kit would write each one as a direct recursion, so no function value would exist. In 12 of the 17 the rule needs more than the element, so the function takes its other arguments the way a stage does.
+
+```text
+in_flow id flow nodes = any(nodes,holds(id,flow))
+holds node Node id flow = node.id == id && node.flow == flow
+```
+
+Six equations rewritten by hand go from 225 to 122 tokens in o200k_base. That is the case for it. Against it, an author must learn five more names, and no recorded diagnostic comes from a wrong recursion.
+
+Nothing of this is built. The Kit refuses [a recursion that cannot end](reference.md#a-recursion-that-cannot-end), which needs no new name. The next author trial counts how many list recursions an author writes, how many are wrong and what they cost. That number decides.
+
+## A control that nobody can reach
+
+A view in [Aiv UI](ui.md#covered-controls) can declare a control that a cover always hides. It is a mistake. `layout.faults` reports it for one view at one size, and nothing reports it across the states of a program. Looking at the first screen alone is the wrong check. It would refuse a page that opens with a dialog, and it would miss most real cases, which appear after a press.
+
+The view and the update are pure functions. So the build can walk. Start from the first model. Press every live control, keep each new model and repeat. A control that some view declares and that is live in no visited view fails the build.
+
+**The limit.** Models can be too many. Prisma combines two themes, three shapes, four palettes, nine layer counts and 99 editions. The walk needs a limit, and past it the answer must be "not proven". It must never be a pass.
+
+**Two correct views that it would refuse.** One control is uncovered only by a reply from a server, which no press produces. Another is uncovered only at a screen size that the walk did not try.
+
+**Why it is not built.** No recorded defect stands behind it, and it is a model checker rather than a fix.
+
+**First experiment.** Run the walk on Prisma and on the [keyboard fixture](../../bench/ui/activation/src/app.aivl). Count the states and the time. That number decides.
 
 ## Is this quantum programming?
 

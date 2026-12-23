@@ -1,6 +1,6 @@
 # Freestanding Linux ARM64
 
-This experiment adds an independent output path to `aivk build`. It compiles standalone Edition 4 programs to static little-endian Linux AArch64 ELF executables. The existing Kit commands still target OTP by default. The [independent transition compiler](native.md) is a separate tool for one integer transition.
+This experiment adds an independent output path to `aivk build`. It compiles standalone programs to static little-endian Linux AArch64 ELF executables. The existing Kit commands still target OTP by default. The [independent transition compiler](native.md) is a separate tool for one integer transition.
 
 ## Build a program
 
@@ -26,10 +26,10 @@ The compiler emits `_start`, records the initial stack pointer, initializes the 
 
 ## Aiv runtime
 
-- [Memory](../../runtime/native/mem.aivl) manages a 128 MiB arena per process. Allocation rounds up to eight bytes. Mark and reset allow a long-running loop to reclaim temporary data. Persist any surviving values outside a reclaimed region. Memory after reset can contain previous bytes. The runtime has no tracing collector.
+- [Memory](../../runtime/native/mem.aivl) manages a 128 MiB arena per process. Allocation rounds up to eight bytes. Mark and reset allow a long-running loop to reclaim temporary data. Persist any surviving values outside a reclaimed region. Memory after reset can contain previous bytes. The runtime has no tracing collector. When an allocation does not fit, the program writes `Out of memory. An Aiv process on ARM64 can hold 128 MiB.` to stderr and exits with status 120.
 - [Values](../../runtime/native/compare.aivl) compare records and lists structurally. Strings carry a 64-bit byte count followed by UTF-8 bytes and a zero terminator. Integers and Booleans occupy one word. An empty list is zero. A cons cell holds a head and a tail pointer.
 - [JSON](../../runtime/native/codec.aivl) implements integer JSON values, validation, serialization, UTF-8 handling, Unicode escapes and field access. Malformed input, duplicate object keys and unsupported decimals produce a null result from `machine.parse`. A valid JSON null is indistinguishable from this failure. The parser bounds nesting at 64.
-- [Pattern matching](../../runtime/native/pattern.aivl) implements a bounded subset including alternatives, groups, ASCII ranges, character sets, anchors, word boundaries and common quantifiers. A leading `(?i)` enables [simple Unicode case folding](#regression-cases). See [pattern limits](#pattern-limits) for the shared pattern size policy and native resource diagnostics. Avoid using this subset to enforce security policy.
+- [Pattern matching](../../runtime/native/pattern.aivl) implements the [listed forms](#supported-patterns) and refuses every other one. A leading `(?i)` enables [simple Unicode case folding](#regression-cases). See [pattern limits](#pattern-limits) for the shared pattern size policy and native resource diagnostics. Avoid using this subset to enforce security policy.
 
 ## Machine access
 
@@ -39,7 +39,27 @@ The [primitive signatures](../../runtime/native/machine.gleam) supply types only
 
 ## Native arithmetic
 
-A native Float occupies the low 32 bits of a word. Binary32 arithmetic uses the AArch64 floating-point instructions and IEEE comparisons. Float division by zero can produce infinities or NaN. This target can differ from OTP in precision, exceptional values and evaluation. Finite literals outside binary32 range are rejected. Numeric intrinsics expose square roots, integer conversions, bit reinterpretation and raw reads or writes. Dot products accumulate full 128-element NEON blocks in registers before handling the [remainder in Aiv](../../runtime/native/numeric.aivl). A literal 64-element FP32 dot product is inlined. BF16 is expanded into binary32 by shifting the high bytes into place. The instructions use standard AArch64 Advanced SIMD, with no BF16 extension requirement.
+### The Float of a rule
+
+**A program without the `Machine` grant computes with the Float of OTP.** It is a binary64 number, and every result has the same bits on both targets:
+
+| Expression | Both targets |
+| --- | --- |
+| `0.1 +. 0.2 == 0.3` | `False` |
+| `x /. 0.0` | The divisor, so `0.0` or `-0.0`. `0.0` when the divisor is written as a literal zero |
+| A result beyond the range | A stop, `badarith` on OTP and status 123 on ARM64 |
+| `0.0 == -0.0` | `False`, and `!=` is `True`. The order operators call them equal |
+| An error in a guard, such as `n /. b` with `b` zero | The clause does not apply |
+
+When the divisor is zero, OTP does not evaluate a left side without effects, so an overflow there does not stop the rule. ARM64 does the same. The [frontend](../../compiler/core/src/ast/typed.rs) decides for both what has no effects.
+
+`just targets-check` compares [4,551 rows](../../bench/arm64/targets/floats.escript): every pair of 21 awkward numbers, 250 pairs of random bit patterns and 250 pairs of one size, with four operations and six comparisons. Each row compares all bits of the result with what Erlang gives. [Written cases](../../bench/arm64/targets/floats/src/rule.aivl) cover the table above, lists and records.
+
+On both targets `!=` is the opposite of `==`, also for these two zeros. [N18](escapes.md#patterns-that-missed) is the record.
+
+### The Float of a Machine program
+
+A program in which any module has the `Machine` grant cannot run on OTP and computes with binary32. Its Float occupies the low 32 bits of a word. Binary32 arithmetic uses the AArch64 floating-point instructions and IEEE comparisons. Division by zero can produce infinities or NaN. Finite literals outside binary32 range are rejected. Numeric intrinsics expose square roots, integer conversions, bit reinterpretation and raw reads or writes. Dot products accumulate full 128-element NEON blocks in registers before handling the [remainder in Aiv](../../runtime/native/numeric.aivl). A literal 64-element FP32 dot product is inlined. BF16 is expanded into binary32 by shifting the high bytes into place. The instructions use standard AArch64 Advanced SIMD, with no BF16 extension requirement.
 
 `machine.weighted_sum64(dst,weights,rows,stride_bytes,count)` computes the sum of `count` weighted FP32 rows into 64 contiguous FP32 components at `dst` and returns that pointer. Each row starts `stride_bytes` after the previous row. Weights occupy contiguous FP32 words. Each column accumulates in order with separate multiply and add operations. The caller must supply valid storage. The [kernel benchmark](../../bench/arm64/README.md) checks the result bytes and measures these operations separately.
 
@@ -55,7 +75,7 @@ Treat the `Machine` grant as full process authority. A profile relying on constr
 
 ## String parity
 
-Run `just arm64-strings` with OTP 29, stable Rust and Linux ARM64 or Docker with the pinned image already cached. The first run downloads two checksummed Unicode data files for the host tests. Set `AIV_OFFLINE=1` to require the local `target/ucd16` cache or supply `UCD_FOLD_CACHE`. Building the Kit alone requires neither download.
+Run `just arm64-strings` with OTP 29, stable Rust and Linux ARM64 or Docker with the pinned image already cached. The last check compares case folding with two Unicode data files in `target/ucd16`, or in the directory that `UCD_FOLD_CACHE` names. It fetches them only with `AIV_FETCH=1`, as in `AIV_FETCH=1 bash bench/arm64/unicode/fold/check.sh`. Without the files and without that word it stops with their addresses. With `AIV_OFFLINE=1` it reports that it skipped the check. Building the Kit needs neither file. See [which checks fetch files](workspace.md#checks-that-fetch-files).
 
 For a quick check with an existing Kit, run [`bash bench/arm64/strings.sh`](../../bench/arm64/strings.sh). It saves outputs and diagnostics under the printed `target/string-parity.*` path. Only `Print` is granted to the [portable entry](../../bench/arm64/strings/main.aivl). The shared [cases](../../bench/arm64/strings/cases.aivl) have no grants. The two targets run identical source and must match the independent expected bytes as well as each other.
 
@@ -80,33 +100,33 @@ Both builds rejected surrogate escapes U+D800 and U+DFFF and the out-of-range U+
 
 `text.bytes(s: String) -> Int` returns the exact byte count of the current UTF-8 representation. It counts embedded NULs and excludes the private string header and terminator. It does not normalize or copy the text. For composed é, decomposed e followed by U+0301 and the emoji 🌍 the results are 2, 3 and 4. `text.length` counts Unicode scalars and `json.utf16` counts UTF-16 code units.
 
-This branch adds one [pure operation](../../tools/cli/src/effects.rs) to `aiv/text`. The [OTP binding](../../tools/cli/src/runtime.rs) calls `erlang:byte_size/1`. The [ARM64 emitter](../../tools/cli/src/arm64/emit.rs) loads the first word of the checked String with `ldr x0,[x0]`. No machine grant, new syntax or JSON alias is involved. Run `bin/native/aivk discover gate.main bench/arm64/pattern/recovery --from String --to Int` to inspect the available measurements.
+`text.bytes` is a [pure operation](../../tools/cli/src/effects.rs). The [OTP binding](../../tools/cli/src/runtime.rs) calls `erlang:byte_size/1`. The [ARM64 emitter](../../tools/cli/src/arm64/emit.rs) loads the first word of the checked String with `ldr x0,[x0]`. No machine grant, new syntax or JSON alias is involved. Run `bin/native/aivk discover gate.main bench/arm64/pattern/recovery --from String --to Int` to inspect the available measurements.
 
 The [differential check](../../bench/arm64/bytes/check.sh) compares 27 byte and scalar counts against independent expected values on both targets. ASCII, Latin, CJK, emoji and decomposed accents each cross 4,095, 4,096 and 4,097 bytes. Additional cases include an empty string, NUL, a combining mark across a concatenation boundary, a joiner and U+10FFFF.
 
 ### Erlang string literals
 
-At `6ac2646`, `main!Print = ~p"\u{ffff}"` failed with `B002` on OTP 28.4.1 and 29.0.6. The failure preceded any call to `text.bytes`. The Erlang scanner rejected U+FFFE and U+FFFF in both raw and escaped strings. A worker could already read both from JSON.
+The Erlang scanner rejects U+FFFE and U+FFFF in both raw and escaped strings.
 
-The [source emitter](../../backends/beam/src/lib.rs) writes `<<65534/utf8>>` and `<<65535/utf8>>` for the two scalars. Each yields three bytes, `ef bf be` and `ef bf bf` respectively. Surrounding text keeps its original encoding. A doubled backslash before `u{ffff}` still denotes literal text. Neither the grammar nor the JSON decoder changed.
+The [source emitter](../../backends/beam/src/lib.rs) writes `<<65534/utf8>>` and `<<65535/utf8>>` for the two scalars. Each yields three bytes, `ef bf be` and `ef bf bf` respectively. Surrounding text keeps its original encoding. A doubled backslash before `u{ffff}` still denotes literal text.
 
 Run `cargo test --locked --offline --test worker erlang_literals_preserve` for the [worker regression](../../tools/cli/tests/worker.rs). It compares literals with JSON values, checks a prefix, a guard and concatenation, and distinguishes decomposed and composed accents. Run `bash bench/arm64/bytes/check.sh` after `just native-kit` for the separate byte and scalar counts on both targets.
 
 ### Regression cases
 
-Replaying `b88734f` reproduced three differences. The portable check now fails on any of them.
+The portable check fails on a difference in any of these three operations.
 
-| Operation | Previous ARM64 result | Required result on both targets |
-| --- | --- | --- |
-| `json.trim` on space, U+0301, e, space | Removed both spaces | Keep the space carrying the mark and remove the final space |
-| `json.matches` on Ω with `(?i)^ω$` | Miss | Match |
-| [String prefix pattern](../../bench/arm64/strings/prefix.aivl) `"é" <> rest` | Build error `N003` | Bind the suffix of `é💻` to `💻` and reject the decomposed prefix |
+| Operation | Required result on both targets |
+| --- | --- |
+| `json.trim` on space, U+0301, e, space | Keep the space carrying the mark and remove the final space |
+| `json.matches` on Ω with `(?i)^ω$` | Match |
+| [String prefix pattern](../../bench/arm64/strings/prefix.aivl) `"é" <> rest` | Bind the suffix of `é💻` to `💻` and reject the decomposed prefix |
 
 The [trim generator](../../bench/arm64/unicode/trim/generate.escript) derives the separators from OTP 29 and checks all Unicode scalar values next to a space using binary `string:trim`. With Unicode 17 it finds 2,619 scalars in 334 ranges that keep a leading space. The native scanner uses one scalar of lookahead and scans backward over trailing separators. The [trim suite](../../bench/arm64/unicode/trim/check.aivl) compares 3,217 scalars including adjacent gaps at three boundaries, plus 12 controls covering CRLF, joiners, spacing marks, interior bytes and runs of 65,536 spaces. This table is specific to trimming.
 
 The [fold generator](../../bench/arm64/unicode/fold/data.rs) packs the 1,484 common and simple mappings from [Unicode 16](https://www.unicode.org/Public/16.0.0/ucd/CaseFolding.txt) into 210 ranges. On this host OTP uses PCRE2 10.47. Its Unicode regex mode matched all those pairs in both directions and excluded all 28 additional simple pairs in [Unicode 17](https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt). The [same Aiv checks](../../bench/arm64/unicode/fold/check.aivl) cover positive and negative brackets, case-sensitive literals, final sigma, sharp S, Turkish I and ASCII word boundaries. Word boundaries use the original scalars. No multi-scalar expansion or locale tailoring occurs. Both data tables ship under the [Unicode license](../../runtime/native/UNICODE-LICENSE.txt).
 
-The 19 prefix cases include empty and discarded suffixes, multibyte strings, interior NULs, aliases, failed guards, alternatives, lists and tuples. At `6ac2646`, the guard in `"Ω" as first <> rest if first <> rest == text` failed on BEAM for `Ωx`. ARM64 matched. The [Erlang generator](../../compiler/core/src/erlang.rs) substitutes literal aliases inside guards and now uses `/utf8` for those segments. The [regression](../../tools/cli/tests/string_syntax.rs) exercises an alias on either side of concatenation.
+The 19 prefix cases include empty and discarded suffixes, multibyte strings, interior NULs, aliases, failed guards, alternatives, lists and tuples. The [Erlang generator](../../compiler/core/src/erlang.rs) substitutes literal aliases inside guards and uses `/utf8` for those segments. The [regression](../../tools/cli/tests/string_syntax.rs) exercises an alias on either side of concatenation.
 
 The guard and JSON regressions passed on macOS with OTP 28.4.1 and 29.0.6. A separate mixed input with a decomposed prefix ending in U+FFFF gave the same bytes on both versions, on Linux ARM64 with OTP 29.2 running the packaged script, and in the native ARM64 ELF.
 
@@ -116,17 +136,143 @@ The [native comparison](../../runtime/native/compare.aivl) checks length before 
 
 Run [`bash bench/arm64/strings-nfc.sh`](../../bench/arm64/strings-nfc.sh) separately. It calls OTP's Unicode normalizer on the ordinary output and the existing [native NFC lab](../../bench/arm64/strings/lab.aivl) on the same strings. All ten rows matched after normalization. Only the lab needs machine access. No public normalization operation is introduced. Composed and decomposed keys remain distinct. Preserve original bytes for receipts, authenticated inputs and vocabularies.
 
+## Supported patterns
+
+This is the only list. The [matcher](../../runtime/native/pattern.aivl) and the [check of literals](../../tools/cli/src/arm64/emit.rs) both follow it.
+
+| Form | What ARM64 reads |
+| --- | --- |
+| Character | Any character for itself, except `\ ^ $ . [ ] ( ) ? * + { }` and the vertical bar, which need a backslash |
+| Escape | `\n`, `\r`, `\t`, `\d`, and a backslash before a space or ASCII punctuation other than `_` |
+| Any character | `.`, except a line feed |
+| Anchor | `^` or `\A` at the start, `\z` at the end, `$` at the end or before a last line feed, `\b` at the edge of an ASCII word |
+| Quantifier | `?`, `*` or `+` after a character, an escape, `.`, a class or a group. `{n}` or `{n,m}` up to 128 after the same, except a group |
+| Alternatives | Separated by the vertical bar, also empty ones |
+| Group | `(...)` and `(?:...)`, up to 32 deep |
+| Class | `[...]` and `[^...]` with characters, `\d`, the other escapes above and ascending ranges that end in ASCII. `[` and `]` need a backslash. A dash at the start, at the end or after a range stands for itself. A class that begins and ends with the same `:`, `.` or `=`, as in `[:a:]`, is refused, because OTP rejects it |
+| Flag | One `(?i)` at the very start |
+| Size | 2,048 states and an input of 4,096 bytes |
+
+**A pattern outside this list never answers.** A direct literal is refused at build time with `N005`. A computed pattern, or one that a helper receives, stops the program with `R118`. This includes a pattern that is malformed on OTP, where it answers `False` for every text, because the matcher cannot tell a malformed pattern from one it does not know. A pattern on the list gives the answer of OTP, with [one exception that lies on OTP](#where-otp-gives-up).
+
+A pattern of more than 1,024 bytes is not read at all. [Aiv's own limit](../../packages/json/aiv_json.erl) answers `False` for it on both targets.
+
+Common forms outside the list, with a spelling inside it where there is one:
+
+| Refused | Write |
+| --- | --- |
+| `a+?`, `a*?`, `a??`, a lazy quantifier | `a+`, `a*`, `a?`. Laziness cannot change a Bool |
+| `a{2,}` and `a{,2}` | `aaa*` and `a{0,2}` |
+| `(ab){2}` | `(ab)(ab)` |
+| `[[:digit:]]`, `\w`, `\s`, `\D` | `[0-9]`, `[A-Za-z0-9_]`, the characters, `[^0-9]` |
+| `[]a]`, `a]`, `a}` | `[\]a]`, `a\]`, `a\}` |
+| `a++` and other possessive quantifiers, lookaround, backreferences, `\x41`, `\p{L}`, flags inside a pattern | Nothing on ARM64. Use OTP |
+
+`\A` is on the list because it costs one line and opens 86 of the 95 pattern literals that a search found in this repository outside the ARM64 tests. No recorded rule uses any form of the second table except `\x`, in two service examples, so these are refused and not built.
+
+### How the list is checked
+
+`just targets-check` runs both checks. No path of the parser answers `False` when it gives up.
+
+- **[The matrix](../../bench/arm64/targets/patterns.json)** holds 48 supported and 87 refused forms, each with a text that it matches and one that it does not. [patterns.sh](../../bench/arm64/targets/patterns.sh) asks each one computed, through a helper and as a literal. `check-rule` confirms the stated answers on OTP. `check-targets` must agree on every supported row and find status 118 on every other one. Each refused literal must fail its build with `N005`.
+- **[The sweep](../../bench/arm64/pattern/sweep.escript)** writes every pattern of up to three of 46 tokens and asks both targets about 51 texts, two of them of 4 KB. It adds each group of two tokens that repeats from the start to the end. A refusal passes and a different answer fails. There are 102,889 patterns. Without the groups and the long texts it found 3,552 wrong patterns on the matcher of `7b4d1867`. It finds none on the matcher of this version.
+- **Failed attempts.** `[A-\n]` matched `A` because the backslash was read as the upper bound, and `^[é-\d]$` matched `1` because the dash after é was read as a literal. [check.sh](../../bench/arm64/pattern/check.sh) keeps both as cases.
+
+The matrix can only hold forms that somebody thought of. The sweep found [one that nobody had](escapes.md#patterns-that-missed). Once, outside the gate, longer patterns were tried the same way: 617,644 made of classes, quantifiers and random parts, with no wrong answer. The check of literals refused exactly those that stopped the program.
+
+### Where OTP gives up
+
+The OTP binding gives each match [two limits](../../packages/json/aiv_json.erl): 100,000 steps for each position of the text where it can begin, and 16 MB of memory. Past either one, `matches` answers `False`, as if the text did not fit. That is the convention of `re:run/3`, which reports a limit as `nomatch` unless it is asked for errors, and Aiv keeps it. The numbers are Aiv's own. OTP allows 10,000,000 steps by default and any memory. On one Mac a pattern that passes the limit at the first position ends after 1.5 ms instead of 150 ms. [The whole match has no limit of time](#time-of-one-match).
+
+The engine counts memory in levels. A level takes 144 bytes and 16 for each group, and three times that while its block doubles. So the binding allows `16777216 div (3 * (144 + 16 * groups))` levels, where `groups` counts every `(` in the pattern. A pattern of 1,024 bytes holds at most 512 groups:
+
+| Groups | 0 | 1 | 5 | 30 | 150 | 512 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Levels | 38,836 | 34,952 | 24,966 | 8,962 | 2,198 | 670 |
+
+A literal `(` in a class or after a backslash counts too, although it needs no memory. That only lowers the limit. With 1,022 of them it is 338 levels. So `^(ab)+$|[`, 900 `(` and `]x` gets 384 levels and refuses 2 KB of `ab`. This is open as [N22](escapes.md#patterns-that-missed).
+
+One number for every pattern would have to be the one for 512 groups. Until 23 December 2026 Aiv had such a number, 1,000, and refused ordinary long texts with it, such as 499 copies of `ab` for `^(ab)+$`. With 4,000 generated patterns full of repeated groups and 63 texts of up to 4,000 bytes, 96,877 pairs fit:
+
+| Limits | Largest peak measured | `False` for a text that fits | Patterns affected |
+| --- | ---: | ---: | ---: |
+| 1,000 levels and 100,000 steps for each position | 17 MB | 8,955 | 1,085 |
+| 100,000 steps for each position | 641 MB | 422 | 63 |
+| **The same and 16 MB, the current limits** | 16 MB | 422 | 63 |
+
+The 422 pairs are the same in the last two rows, and all of them reach the step limit. The two targets agreed on every other pair. A match on 4 KB that needed more than 1,000 levels took between 0.05 and 1.4 ms in nine measured patterns. With the old limit it was refused after 0.03 ms.
+
+#### Time of one match
+
+**The limit does not bound the time of a match.** The engine tries a pattern at the first position of the text, then at the second, and so on. It starts its count again each time. A search that passes 100,000 steps at one position ends the match. A search that stays below them at every position goes on through the whole text. A pattern in which every alternative begins with `^` or `\A` has one position only. It is open as [N20](escapes.md#patterns-that-missed).
+
+CPU time of one call through the shipped binding on one Mac. None of these texts fits:
+
+| Pattern | Text | As written | With `^` in front |
+| --- | ---: | ---: | ---: |
+| `\d+[-,]\d+` | 4 KB of `1` | 11 ms | 0 to 1 ms |
+| `\d+[-,]\d+` | 64 KB of `1` | 2.7 to 2.9 s | 1 ms |
+| Fourteen `(?:a\|a)`, then `[bc]` | 512 bytes of `a` | 0.35 s | 1 ms |
+| The same | 4 KB of `a` | 2.8 to 3.1 s | 1 ms |
+| The same | 64 KB of `a` | 51 s | 1 ms |
+
+**An anchor alone is not enough for a long text.** The steps do not count the letters that a repetition scans. These two patterns have one position, and the scans repeat inside it:
+
+| Pattern | 200 bytes of `1` | 4 KB | 64 KB |
+| --- | ---: | ---: | ---: |
+| `^(?:\d+x\|\d)*$` | 0 ms | 10 ms | 2.0 to 2.4 s, and `False` although it fits |
+| `^(?:\d+a\|\d+b\|…\|\d+z\|\d)*$` | 1 ms | 0.26 to 0.32 s, and `False` although it fits | 8.1 to 8.9 s, and `False` although it fits |
+
+The reviewer who found this measured by the clock on a busy machine. `\d+[-,]\d+` took 3.7 to 10.3 s on 64 KB, and the fourteen groups 56 and 82 s. A worker that reads the pattern from a row spent more than 3 s of CPU on one row of 4 KB. The call gives way to other processes while it runs, but it keeps its own process and its share of a core.
+
+ARM64 goes through the text once, with at most 4,096 bytes and 2,048 states. No pattern makes it start again.
+
+Until the call has a limit of its own:
+
+- **Bound the text first.** This is the one that always helps. Write `text.bytes(x) <= 200 && text.matches(x, …)` with the length that the field needs.
+- **Anchor the pattern**, each alternative of it, with `\A` or `^`. A rule about a whole field needs that anyway.
+- **Never take a pattern from a caller**, a row or a reply. Write it as a literal of the project.
+
+#### Memory of one match
+
+The size of a level is exact. The heap limit of the engine itself gave 160, 304, 800, 2,560 and 8,160 bytes for 1, 10, 41, 151 and 501 groups. A [test](../../tools/cli/tests/text_bytes.rs) fails if a level grows in another version of OTP.
+
+The table shows the peak resident memory of one match in a fresh VM, above the same VM without it. The last column is the highest of three runs through the shipped binding. Two runs of one case differ by up to 3 MB:
+
+| Pattern | Text | 1,000 levels | Steps only | Current limits |
+| --- | ---: | ---: | ---: | ---: |
+| `^(ab)+$` | 4 KB | up to 2 MB, refused | up to 2 MB | 2 MB |
+| `^(ab)+$` | 32 KB | under 1 MB, refused | 9 MB | 16 MB |
+| `^([a-z]+ ?)+$` | 90 KB | 1 MB, refused | 36 MB, refused | 16 MB, refused |
+| `^(((((a)))))+$` | 4 KB | 1 MB, refused | 15 MB | 15 MB |
+| 30 nested groups | 60 KB | 1 MB, refused | 139 MB, refused | 16 MB, refused |
+| `^(a)+$` beside 150 unused groups | 4 KB | 5 MB, refused | 44 MB | 11 MB, refused |
+| The same | 60 KB | 5 MB, refused | **641 MB**, refused | 11 MB, refused |
+| `^(a)+$` beside 500 empty groups | 20 KB | 17 MB, refused | 629 MB | 15 MB, refused |
+
+The limit holds for each match. A service that runs a hundred at once can still need a hundred times 16 MB.
+
+**ARM64 has no levels, so it cannot take the same number.** Its matcher holds at most 2,048 states and never more than one entry for each, whatever the text. The largest of five patterns written to fill it used 0.54 MB. The budget therefore cuts some matches on OTP that ARM64 finishes. In a text of 4 KB that begins at 6 nested groups, or at 33 groups beside `^(a)+$`. None of the 4,000 patterns has more than 7 groups, so the table above does not show it. `^(ab)+$` fits up to 34,948 bytes on OTP, and ARM64 stops at 4,096.
+
+#### What still differs
+
+This is open as [N19](escapes.md#patterns-that-missed). **63 of the 4,000 generated patterns differ and none of the 95 recorded ones does.** All 63 repeat a group whose content can itself match in more than one way, because it holds a repetition or an alternative. One text can then be split in a great many ways. OTP tries them one after the other and reaches 100,000 steps before it comes to the one that fits. ARM64 follows all of them at once and finds it. An example is `((a+))*$` on 30 letters a and an exclamation mark. It fits, because the group may occur zero times at the end. OTP answers `False` and ARM64 `True`.
+
+ARM64 cannot count the steps of OTP without a copy of its engine. The count depends on the order in which the engine tries and on what its compiler optimizes away. Refusing the form would catch all 63 and refuse 1,699 others on which both targets agree, such as `^([a-z]+ ?)+$`. It would not be enough either. **A pattern without a group differs on a short text too.** `^.*a.*b.*$` on `ab` and 450 letters a, 452 bytes, is `False` on OTP and `True` on ARM64. With ten letters fewer both say `True`.
+
+On both targets, check `text.bytes` before `matches` in a rule that forbids a pattern. A `False` from a limit would let the text through.
+
 ## Pattern limits
 
 Run [`bash bench/arm64/pattern/check.sh`](../../bench/arm64/pattern/check.sh) after `just native-kit`, or run `just arm64-strings` for the full suite. Each [probe](../../bench/arm64/pattern/probe.aivl) runs as a separate process with only the `Print` grant. The test compares normal output with OTP and checks the native exit status and exact standard error separately. It saves the source and captures under `target/pattern-limit.*`.
 
 The input limit probes construct strings at run time. `json.matches` uses ASCII input. `text.matches` uses 2,047 copies of é plus one, two or three ASCII letters. Both inputs end in `a`. The two patterns are `a$` and `b$`. The table shows both answers in that order.
 
-| Input bytes | OTP 29.0.6 | ARM64 at `5ae6ec0` | ARM64 now |
-| --- | --- | --- | --- |
-| 4,095 | True / False | True / False | True / False |
-| 4,096 | True / False | True / False | True / False |
-| 4,097 | True / False | False / False | R118 for both |
+| Input bytes | OTP 29.0.6 | ARM64 |
+| --- | --- | --- |
+| 4,095 | True / False | True / False |
+| 4,096 | True / False | True / False |
+| 4,097 | True / False | R118 for both |
 
 The [OTP implementation](../../packages/json/aiv_json.erl) returns `False` when the **pattern** exceeds 1,024 bytes. ARM64 preserves that check first, even if the input is also too long. Otherwise the native engine checks the **input** before allocating matcher state. When an evaluated call exceeds a native resource limit, the runtime writes a fixed line to standard error and terminates the process with status 118. It returns no Boolean and includes neither argument in the diagnostic.
 
@@ -134,13 +280,13 @@ The [OTP implementation](../../packages/json/aiv_json.erl) returns `False` when 
 ARM64 R118 · matches() supports at most 4096 input bytes.
 ```
 
-The same diagnostic code names the other native limits when reached. The tests exercise 32 and 33 nested groups, 128 and 129 counted repetitions on one atom, and 2,048 and 2,049 pattern states including the accepting state. They also check short-circuit evaluation, malformed patterns and the shared pattern size policy at 1,023, 1,024 and 1,025 bytes.
+The same diagnostic code names the other native limits when reached. The tests exercise 32 and 33 nested groups, 128 and 129 counted repetitions on one atom, and 2,048 and 2,049 pattern states including the accepting state. A literal beyond the last three limits is refused at build time. The tests also check short-circuit evaluation, malformed patterns and the shared pattern size policy at 1,023, 1,024 and 1,025 bytes.
 
 `R118` is a terminal runtime error. A supervisor must check process status. Keep calls on unbounded input and unreviewed patterns out of long-lived critical processes such as PID 1.
 
 ### Pattern escapes
 
-At `a623f25`, `json.matches("1","^\\d$")` returned `True` on OTP and `False` on ARM64. Both `json.matches` and `text.matches` now interpret the pattern escape `\d` as `[0-9]` on ARM64, including inside character classes. This matches the [OTP options](../../packages/json/aiv_json.erl) used by Aiv. Arabic-Indic ١ and fullwidth １ fall outside this set.
+Both `json.matches` and `text.matches` interpret the pattern escape `\d` as `[0-9]` on ARM64, including inside character classes. This matches the [OTP options](../../packages/json/aiv_json.erl) used by Aiv. Arabic-Indic ١ and fullwidth １ fall outside this set.
 
 | Aiv expression | Result on both targets |
 | --- | --- |
@@ -148,23 +294,27 @@ At `a623f25`, `json.matches("1","^\\d$")` returned `True` on OTP and `False` on 
 | `text.matches("d","^\\d$")` | `False` |
 | `json.matches("\\d","^\\\\d$")` | `True` for a literal backslash followed by d |
 
-The [ARM64 emitter](../../tools/cli/src/arm64/emit.rs) checks escapes and ranges in the decoded second argument when it is a direct string literal. For example, `"^\\w$"` produces `N005` at that argument without printing the source line. Run `bin/native/aivk teach --error N005` for repair guidance. The [runtime](../../runtime/native/pattern.aivl) reports `R118` if it reaches an unsupported escape or non-ASCII range in a computed pattern. It leaves standard output empty for that call and excludes both arguments from the error. The 1,024-byte pattern policy still takes precedence.
+The [ARM64 emitter](../../tools/cli/src/arm64/emit.rs) checks the decoded second argument when it is a direct string literal. For example, `"^\\w$"` produces `N005` at that argument without printing the source line. Run `bin/native/aivk teach --error N005` for repair guidance. The [runtime](../../runtime/native/pattern.aivl) reports `R118` for a computed one. It leaves standard output empty for that call and excludes both arguments from the error. The 1,024-byte pattern policy still takes precedence.
 
-The [probes](../../bench/arm64/pattern/check.sh) also caught a range parser error. The first implementation read the backslash as the upper bound in `[A-\n]` and matched `A`. The runtime now consumes a complete escaped character at either end of a range. A descending range or a range with `\d` as an endpoint returns `False`, as on OTP.
+The runtime consumes a complete escaped character at either end of a range. The [probes](../../bench/arm64/pattern/check.sh) cover both ends. A descending range or a range with `\d` as an endpoint is malformed on OTP and is refused.
 
-A second probe, `json.matches("1","^[é-\\d]$")`, initially matched because the parser treated the dash after é as a literal. The parser now recognizes a range after any scalar and rejects that invalid endpoint. Valid ranges must use ASCII endpoints on ARM64. For example, `[é-ë]` triggers the unsupported range diagnostic. Use `[éêë]` for those three characters. Individual Unicode characters can share a class with ASCII ranges, as in `[éA-C]`.
+The parser recognizes a range after any scalar and refuses the invalid endpoint in `[é-\d]`. Valid ranges must use ASCII endpoints on ARM64. For example, `[é-ë]` triggers the unsupported range diagnostic. Use `[éêë]` for those three characters. Individual Unicode characters can share a class with ASCII ranges, as in `[éA-C]`.
+
+### Byte patterns
+
+The bytes of a text can be matched on all targets with `case <<text:utf8>>`. ARM64 takes up to 64 literals from 0 to 255 or `_`, then an optional `_:bytes` for the rest. For example, `<<243, 160, _, _, _:bytes>>` matches a text that begins with a character from U+E0000 to U+E0FFF. A byte bound to a name, a named rest and other sizes stop the build with N003. [Twelve texts](../../bench/arm64/strings/bytes.aivl) gave the same answers on OTP and ARM64. [Aiv UI](ui.md#limits-of-the-rule) uses it for characters that draw nothing.
 
 ### Group prefixes
 
-On `371abc3`, `json.matches("ab","^a(?=b)")` and a computed `text.matches("ac","^a(?!b)")` both returned `True` on OTP and `False` on ARM64. The native parser treated the question mark as an invalid first term. Lookahead checks the following text without consuming it. Replacing it with an ordinary group can change the answer.
+Lookahead checks the following text without consuming it. Replacing it with an ordinary group can change the answer.
 
-ARM64 accepts ordinary groups, noncapturing groups `(?:...)` and one leading `(?i)` flag. Other `(?` and `(*` prefixes now produce `N005` at a direct pattern literal. If the runtime encounters one in a computed pattern, it exits with `R118` and a fixed diagnostic. Escaped opening parentheses and parentheses inside character classes remain literal. The [probes](../../bench/arm64/pattern/check.sh) cover both outcomes on OTP for positive and negative lookahead, plus supported groups, quoted text and resource limits.
+ARM64 refuses every `(?` and `(*` prefix that is not [on the list](#supported-patterns). Escaped opening parentheses and parentheses inside character classes remain literal. The [probes](../../bench/arm64/pattern/check.sh) cover both outcomes on OTP for positive and negative lookahead, plus supported groups, quoted text and resource limits.
 
-Use OTP for lookaround. Other unsupported regex constructs can still produce ordinary misses. A recoverable result for dynamic patterns remains open.
+Use OTP for lookaround. A recoverable result for dynamic patterns remains open.
 
 ### Recoverable input check
 
-An Edition 4 [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) checks `text.bytes(s) > 4096` on the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity.
+A [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) checks `text.bytes(s) > 4096` on the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity. Critical processes need per-request reclamation even with the constant-time size check. **Failed attempt.** A gate that computed its bounds from scalar and UTF-16 counts could scan the text 2,048 times with `json.split`, and a run at `289cc61` exhausted the arena after 15 complete rejections. [memory.sh](../../bench/arm64/pattern/recovery/memory.sh) builds both gates and compares them. It needs commit `00098a3` in the local repository.
 
 | Decoded text | UTF-8 bytes | Worker response |
 | --- | --- | --- |
@@ -178,22 +328,6 @@ The last two long strings have identical scalar and UTF-16 counts. Their UTF-8 l
 
 - [Worker test](../../tools/cli/tests/arm64_recovery.rs) · `cargo test --locked --no-default-features --features native --test arm64_recovery` sends 21 requests to one OTP worker over a private pipe, reading each reply before sending the next. Cases include escaped JSON, false length claims, embedded NUL, all one- and two-byte scalars, and a wrong field type. The existing [worker frame limit](../../runtime/beam/worker.erl) still applies before this rule runs.
 - [Native replay](../../bench/arm64/pattern/recovery/check.sh) · `bash bench/arm64/pattern/recovery/check.sh` compares 39 ordered calls to the same rule on OTP and in one ARM64 ELF. Twenty consecutive oversize rejections are followed by a hit and a miss. The freestanding target only supports a console entry. The replay supplies decoded values in memory and grants `Print` only to its test harness.
-
-### Memory comparison
-
-Run [`bash bench/arm64/pattern/recovery/memory.sh`](../../bench/arm64/pattern/recovery/memory.sh) with the pinned Linux ARM64 image cached and commit `00098a3` available locally. It builds both gates using one Kit. The old gate computed bounds from scalar and UTF-16 counts and could scan the text 2,048 times with `json.split`. The current gate checks `text.bytes(s) > 4096` directly. The old lookup tables are only needed for the comparison and come from that commit.
-
-Each fresh process reuses the same 4,098-byte string (1,366 copies of 中) and checks every reply, then verifies a short hit and a miss. The [harness](../../bench/arm64/pattern/recovery/pressure.aivl) prints a marker and writes a fixed literal until the output pipe fills. The parent samples the guest process's `/proc/PID/smaps_rollup` before draining the pipe and checking clean exit. The table shows resident memory at that point across two runs, in KiB.
-
-| Rejections before the two valid requests | Previous RSS | Current RSS | Previous anonymous | Current anonymous |
-| --- | ---: | ---: | ---: | ---: |
-| 1 | 220 | 76 | 164 | 36 |
-| 20 | 2,668–2,684 | 92–96 | 2,612–2,628 | 52–56 |
-| 64 | 8,316–8,320 | 108–112 | 8,260–8,264 | 68–72 |
-
-At 64 rejections the anonymous footprint fell by 8 MiB in both runs. These are endpoint measurements of the guest process. They exclude the container supervisor and do not measure peak usage. The 128 MiB arena reservation remains unchanged. Building requests and replies still allocates memory. Critical processes need per-request reclamation even with the constant-time size check.
-
-An earlier pre-optimization run at `289cc61` exhausted the arena after 15 complete rejections. [Native split](../../runtime/native/codec.aivl) began reusing the original string for absent separators in `00098a3`, before the measurements above.
 
 ## Compare a rule on both targets
 
@@ -245,16 +379,15 @@ An input has no size limit of its own. A case file can hold 256 KiB, and a list 
 
 ### What it costs
 
-Seconds on one Mac with other work, at a load between 50 and 90 on ten cores. The runs followed each other, old and new in turn.
+One Mac with other work, at a load between 50 and 90 on ten cores.
 
-| Run | `c8bda64` | Now |
-| --- | ---: | ---: |
-| 32 small cases | 33.4 and 52.7 | 2.4 and 1.4 |
-| 80 cases with 1,001 texts each | 49.5 | 1.8 and 1.9 |
-| [check.sh](../../bench/arm64/targets/check.sh) as it was in `c8bda64` | 28.8 | 6.4 |
-| [count.sh](../../bench/arm64/targets/count.sh) | 72.2 | 17.7 |
+| Run | Seconds |
+| --- | ---: |
+| 32 small cases | 2.4 and 1.4 |
+| 80 cases with 1,001 texts each | 1.8 and 1.9 |
+| [count.sh](../../bench/arm64/targets/count.sh) | 17.7 |
 
-A build for ARM64 takes about 20 milliseconds, so each case can have its own. The time went into starting a container and three Erlang VMs for each case. `docker exec` was no way out. Ten of them took 2.6 seconds against 2.9 for ten `docker run`.
+A build for ARM64 takes about 20 milliseconds, so each case can have its own. Starting a container for each case costs more. `docker exec` was no way out. Ten of them took 2.6 seconds against 2.9 for ten `docker run`.
 
 ### Projects the backend accepts
 
@@ -276,54 +409,51 @@ The 97 cases are not 97 independent trials. Most of the escape projects are one 
 
 ### Planted differences
 
-The [edge rule](../../bench/arm64/targets/edges/src/rule.aivl) and its [18 cases](../../bench/arm64/targets/edges.json) sit on the differences this chapter documents. `check-rule` passes all 18 on OTP 29.0.6. `check-targets` reports ten. `just targets-check` replays this against the [expected rows](../../bench/arm64/targets/edges.txt).
+The [edge rule](../../bench/arm64/targets/edges/src/rule.aivl) and its [18 cases](../../bench/arm64/targets/edges.json) sit on the differences this chapter documents. `check-rule` passes all 18 on OTP 29.0.6. `check-targets` reports eight. `just targets-check` replays this against the [expected rows](../../bench/arm64/targets/edges.txt).
 
 | Rule | Input | OTP | ARM64 |
 | --- | --- | --- | --- |
 | `units * cents <= 100000000` | 4294967296 and 4294967296 | `false` | stopped, status 123 |
-| `share(1) +. share(2) == 0.3` | constants 0.1 and 0.2 | `false` | `true` |
-| `limit(1) >. 16777216.0` | constant 16777217.0 | `true` | `false` |
-| `json.matches(code, "^[[:digit:]]+$")` | `123` | `true` | `false` |
-| `json.matches(code, shape(1))` | computed `^\\w+$` on `AB` | `true` | stopped, status 118 with `R118` |
-| `json.matches(code, quantifier(1))` | computed `^a+?b$` on `aab` | `true` | `false` |
-| `json.matches(code, quantifier(2))` | computed `^a*+b$` on `ab` | `true` | `false` |
-| `json.matches(code, quantifier(3))` | computed `^a{,2}$` on `aa` | `true` | `false` |
-| `share(1) /. parts(0) >. 1.0` | divisor 0.0 | `false` | `true` |
+| `json.matches(code, shape(2))` | computed `^[[:digit:]]+$` on `123` and on `abc` | `true` and `false` | stopped, status 118 with `R118` |
+| `json.matches(code, shape(1))` | computed `^\\w+$` on `AB` | `true` | stopped, status 118 |
+| `json.matches(code, quantifier(1))` | computed `^a+?b$` on `aab` | `true` | stopped, status 118 |
+| `json.matches(code, quantifier(2))` | computed `^a*+b$` on `ab` | `true` | stopped, status 118 |
+| `json.matches(code, quantifier(3))` | computed `^a{,2}$` on `aa` | `true` | stopped, status 118 |
 | `depth(units) > 5` | 400,000 nested calls | `true` | stopped, status 139 |
 
-The other eight cases agree. A [direct literal](../../bench/arm64/targets/refused/src/rule.aivl) `"^\\w+$"` is refused with `N005` at its line, while `check-rule` accepts the same rule on OTP.
+The other ten cases agree. Three of them compute with Float, and [both targets have one Float](#the-float-of-a-rule). A [direct literal](../../bench/arm64/targets/refused/src/rule.aivl) `"^\\w+$"` is refused with `N005` at its line, while `check-rule` accepts the same rule on OTP.
 
-A [record rule](../../bench/arm64/targets/shapes/src/project.aivl) returns every shape the check can print: both 64-bit limits, lists, an enum, a nested record and text with quotes and a line break. One Float constant makes its answers differ, so the replay compares [both printed texts](../../bench/arm64/targets/shapes.txt) in full.
+A [record rule](../../bench/arm64/targets/shapes/src/project.aivl) returns every shape the check can print: both 64-bit limits, lists, an enum, a nested record and text with quotes and a line break. A match that [OTP gives up](#where-otp-gives-up) makes its answers differ, so the replay compares [both printed texts](../../bench/arm64/targets/shapes.txt) in full. The inputs of N1, N2 and N11 differ for the same reason. If N19 is ever closed they need another one.
 
-Seven of the ten are silent on ARM64. The process exits 0 and prints the other answer. This chapter already warned that unsupported pattern syntax can return an ordinary miss. The check names four such constructs. The [literal check](#pattern-escapes) does not diagnose the POSIX class `[[:digit:]]`, and the matcher reads it as an ordinary class followed by `]`. A lazy quantifier, a possessive quantifier and a repetition without a lower bound each miss as well. OTP divides a Float by zero to 0.0 and ARM64 to infinity. A Float that overflows stops OTP with an arithmetic error, while ARM64 goes on with infinity. The [escape input](../../bench/escapes/targets/src/project.aivl) that must stop on both targets uses that.
+All eight stop on ARM64. None is silent.
 
 ### What the check cannot see
 
-- **Only the supplied cases.** A Float that rounds differently without changing the decision on a case stays unseen.
-- **No Float in a case or an answer.** The case format has no Float, so `check-rule` and `check-targets` both refuse it with `D004`. The Float rows above use constants inside the rule.
+- **Only the supplied cases.** A difference that does not change the decision on a case stays unseen.
+- **No Float in a case or an answer.** The case format has no Float, so `check-rule` and `check-targets` both refuse it with `D004`. A rule can still compute with constants.
 - **A failed `machine.parse`.** It needs the `Machine` grant and `check-rule` accepts pure operations only. A rule that tries is refused with `E301`. This difference was not tried.
 - **The record host.** The rule runs under a generated console entry on both targets. Decoding, actor binding and time stay with OTP and are not compared.
-- **A rule that never ends, or is only slow.** An ARM64 program has 60 seconds of CPU. On OTP a case has 4,000 million reductions and 512 MiB. These count work, so the load of the machine does not change them. The case is unfinished. `c8bda64` gave OTP 120 seconds by the clock, and at a load near 80 a case with 150,000 texts reached them once.
+- **A rule that never ends, or is only slow.** An ARM64 program has 60 seconds of CPU. On OTP a case has 4,000 million reductions and 512 MiB. These count work, so the load of the machine does not change them. The case is unfinished.
 - **More than fits in five minutes.** Four rules that never end take one minute of the five that ARM64 has. With more than twenty of them, or on a very busy machine, other cases can be left unfinished.
 - **The packaged program.** OTP runs the compiled modules in one VM and not the escript that `aivk build` writes.
 - **The arena of the target.** A freestanding program has 128 MiB and never frees. A rule that needs more stops on ARM64 with status 120 and is reported as a difference, because the same rule stops in any freestanding program.
 - **A fault that looks like the program's own.** A runner can die before the rule has answered and leave a status that the ARM64 runtime also uses. That is taken for a stop of the rule. It is reported as a difference and never as agreement.
 - **A fault shared by both targets.** Both answers are written by the same Aiv source. An error in the rule that both targets repeat agrees. `check-rule` compares with the expected answer and this command does not.
 
-The first version, `3c9445d`, printed text without its length and separated cases with a mark. It accepted two targets that disagreed in two ways and blamed the rule for a container that never started. A reviewer found this, not its author. The second, `c6eecb1`, still ran every case in one process and built each answer in memory. It blamed the rule when its own writer filled the arena: with 80 cases that each return 1,001 short texts it reported two stops, and one case with 5,778 texts was enough for one. The third, `c8bda64`, let one case erase the others and refused a valid project. The fourth, `9b00640`, let cases take room from each other. The fifth, `ba9c198`, could leave a container after Ctrl-C and dropped the first of two different answers. The inputs are kept as [N1 to N12](escapes.md#comparing-two-targets). The count above was run again after each fix and every row is the same.
+The inputs that broke this check in review are kept as [N1 to N12](escapes.md#comparing-two-targets).
 
-The first harness called every case from one body. Edition 4 refused it with `P003` at nine bindings, so each case called the next until each became its own program. The first long input built the list in one function and passed the 4,080 bytes of an ARM64 frame. Split into parts, 32,000 items gave `N004`, because the code that builds them put the rule more than 1 MiB away from its overflow handler. That code now comes first in the program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
+The first harness called every case from one body. The syntax of that time refused it with `P003` at nine bindings, so each case called the next until each became its own program. The first long input built the list in one function and passed the 4,080 bytes of an ARM64 frame. Split into parts, 32,000 items gave `N004`, because the code that builds them put the rule more than 1 MiB away from its overflow handler. That code comes first in the program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
 
 ## Local Qwen inference
 
-The [worked example](../../examples/qwen/README.md) implements a restricted Qwen2.5-0.5B-Instruct engine in Edition 4. It loads the pinned BF16 tensors through a read-only Linux mapping, reads the byte-pair vocabulary and merge ranks, and runs all 24 layers. It normalizes input to NFC, reserves 48 MiB for a 2,048-position key/value cache and returns incremental UTF-8 output on a pipe. Generation can select the maximum or sample with a seed, temperature, top-k and top-p. The compiler supplies machine operations and has no model-specific path.
+The [worked example](../../examples/qwen/README.md) implements a restricted Qwen2.5-0.5B-Instruct engine in Aiv. It loads the pinned BF16 tensors through a read-only Linux mapping, reads the byte-pair vocabulary and merge ranks, and runs all 24 layers. It normalizes input to NFC, reserves 48 MiB for a 2,048-position key/value cache and returns incremental UTF-8 output on a pipe. Generation can select the maximum or sample with a seed, temperature, top-k and top-p. The compiler supplies machine operations and has no model-specific path.
 
-Run `just arm64-check` for arithmetic and model-independent layer tests. Run `just qwen-check` with Docker for the full check, including the tokenizer and checkpoint. The latter downloads about one gigabyte on the first run. Set `QWEN_CACHE` to an existing directory and `AIV_OFFLINE=1` for a cached run. The test needs the pinned ARM64 container image in the local Docker cache for offline use.
+Run `just arm64-check` for arithmetic and model-independent layer tests. Run `just qwen-check` with Docker for the full check, including the tokenizer and checkpoint. The first run of the latter needs `AIV_FETCH=1` and downloads about one gigabyte. Set `QWEN_CACHE` to an existing directory and `AIV_OFFLINE=1` for a cached run. The test needs the pinned ARM64 container image in the local Docker cache for offline use.
 
 Use [`just qwen-nfc-check`](../../bench/qwen/nfc/README.md) for the Unicode suites. [`just qwen-parity`](../../bench/qwen/parity/README.md) compares both the unmodified stream and a temporary instrumented build with a separate Candle CPU reference. It checks generated IDs and logits at equal prefixes. The special-marker case preserves two distinct policies for user input, with an additional literal control. Use `just qwen-bench SAVED_ELF` to time the original executable and a fresh build on identical prompts. Reference tools stay on the host.
 
 ## Scope and verification
 
-The subset covers integer and Boolean expressions, strings, records, direct calls, cases, list patterns, selected guards and selected library operations. Only concrete representable types support structural equality. Decimal JSON, general floating-point library functions, callbacks, OTP services, transitions, external adapters and arbitrary library calls are outside the target. Native integers are signed 64-bit. Arithmetic overflow exits with status 123. A bad arena reset exits with 119, exhaustion with 120, console write failure with 121 and a failed pattern with 122. Deep non-tail recursion can exhaust the process stack.
+The subset covers integer, Float and Boolean expressions, strings, records, tuples, direct calls, cases, list patterns, selected guards and selected library operations. Only concrete representable types support structural equality. Decimal JSON, general floating-point library functions, callbacks, OTP services, transitions, external adapters and arbitrary library calls are outside the target. Native integers are signed 64-bit. Arithmetic overflow exits with status 123. A bad arena reset exits with 119, exhaustion with 120, console write failure with 121 and a failed pattern with 122. A computed `matches` pattern outside [the list](#supported-patterns), or a text over 4,096 bytes, exits with 118 (`R118`). A pattern over 1,024 bytes answers `False`. Deep non-tail recursion can fill the process stack, which ends the program with 139.
 
 Run `just arm64-check` to check grants, rejected constructs, static ELF headers, reproducible compilation and execution. [Compiler tests](../../tools/cli/tests/arm64.rs) run without sockets. The [execution tests](../../bench/arm64/check.sh) use the local Linux ARM64 kernel or a read-only ARM64 container with networking disabled. The latter requires Docker and a pinned image. These tests cover the example, JSON and Unicode, overlapping memory copies, 200,000 recursive steps, patterns and signed overflow. They do not prove equivalence for all Aiv programs.

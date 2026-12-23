@@ -9,7 +9,7 @@ fn text_bytes_counts_utf8_without_normalizing_or_counting_scalars() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
     )
     .unwrap();
     let file = root.join("src/main.aivl");
@@ -94,13 +94,13 @@ fn text_bytes_counts_utf8_without_normalizing_or_counting_scalars() {
 }
 
 #[test]
-fn literal_and_decoded_noncharacters_agree_in_edition_four() {
+fn literal_and_decoded_noncharacters_agree() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
     )
     .unwrap();
     let source = r#"main row =
@@ -108,7 +108,7 @@ fn literal_and_decoded_noncharacters_agree_in_edition_four() {
   let pair = "\u{fffe}\u{ffff}"
   #{same:s == pair,width:text.bytes(pair),result:tag(s),escaped:"\\u{ffff}"}
 
-tag s:String = case s
+tag s = case s
   "\u{fffe}\u{ffff}" -> "pair"
   "\u{ffff}" as prefix <> tail if prefix <> tail == s -> "last"
   "X" as prefix <> tail if prefix <> tail == s -> "ascii"
@@ -145,4 +145,75 @@ tag s:String = case s
         |result| json!({"same": result=="pair", "width":6, "result":result, "escaped":r"\u{ffff}"}),
     );
     assert_eq!(replies, expected);
+}
+
+/// `False` past a limit is the convention of re:run/3. A pattern that explodes
+/// reaches the step limit. A long text reaches the level limit where the levels
+/// would take more than 16 MB, which depends on the groups of the pattern.
+#[test]
+fn a_long_text_fits_a_repeated_group_and_an_explosion_is_cut() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(
+        root.join("aiv.toml"),
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/main.aivl"),
+        "main row =\n  let s = row@text(\"\")\n  let pattern = row@pattern(\"\")\n  #{fits:text.matches(s,pattern)}\n",
+    )
+    .unwrap();
+    let groups = |count| format!("^(a)+$|{}", "()".repeat(count));
+    let (inside, outside) = (groups(30), groups(40));
+    // The engine raises if the levels take more than these KiB. So a level that
+    // grows in another version of OTP ends the program instead of passing 16 MB.
+    let measured = format!("(*LIMIT_HEAP=5430){}", groups(150));
+    let cases = [
+        ("^(ab)+$", "ab".repeat(16 * 1024), true),
+        ("^(ab)+$", "ab".repeat(20 * 1024), false),
+        (inside.as_str(), "a".repeat(4096), true),
+        (outside.as_str(), "a".repeat(4096), false),
+        ("(*LIMIT_HEAP=4966)^(a)+$", "a".repeat(60_000), false),
+        (measured.as_str(), "a".repeat(60_000), false),
+        ("^(ab)+$", "ab".repeat(2048), true),
+        ("^(a|b)+$", "ab".repeat(2048), true),
+        ("^([a-z]+ ?)+$", "ab ".repeat(1365), true),
+        (r"^([a-z]+\.)*[a-z]+$", "ab.a".repeat(1024), true),
+        ("^(((((a)))))+$", "a".repeat(4096), true),
+        ("^(ab)+$", "ab".repeat(2048) + "a", false),
+        ("^(a+)+$", "a".repeat(30) + "!", false),
+        // The last a fits. The step limit ends the search before it is tried,
+        // and OTP's own limit of ten million steps would not.
+        ("(a+)+b|a$", "a".repeat(20), false),
+    ];
+    let mut child = aivlang::beam_command(env!("CARGO_BIN_EXE_aivk"), &[])
+        .arg("run")
+        .current_dir(root)
+        .env("ERL_FLAGS", "+S 1:1 +A 1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    for (pattern, text, _) in &cases {
+        // A program that died cannot read. Its status and output say why below.
+        let _ = writeln!(input, "{}", json!({"pattern":pattern, "text":text}));
+    }
+    drop(input);
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let rows = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(rows.lines().count(), cases.len());
+    for (line, (pattern, text, fits)) in rows.lines().zip(cases) {
+        let row: Value = serde_json::from_str(line).unwrap();
+        assert_eq!(
+            row,
+            json!({"fits":fits}),
+            "{pattern} on {} bytes",
+            text.len()
+        );
+    }
 }

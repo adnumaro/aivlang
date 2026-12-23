@@ -6,7 +6,7 @@ use super::{Checked, Diagnostic, Result};
 use aiv_core::{
     analyse::Inferred,
     ast::{
-        BinOp, Constant, Pattern, Statement, TypedClauseGuard as Guard, TypedExpr as E,
+        BinOp, BitArrayOption, Constant, Pattern, Statement, TypedClauseGuard as Guard, TypedExpr as E,
         TypedPattern, TypedStatement,
     },
     type_::{ModuleValueConstructor as MC, Type, ValueConstructorVariant as VC},
@@ -22,6 +22,10 @@ fn error(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("N003", message)
 }
 
+fn byte_pattern() -> Diagnostic {
+    error("ARM64 matches the bytes of a text against at most 64 literals from 0 to 255 or `_`, then an optional `_:bytes`.")
+}
+
 fn symbol(rt: bool, module: &str, name: &str) -> String {
     // Module names can have path separators. The encoded length prevents
     // collisions between module/function splits.
@@ -30,9 +34,11 @@ fn symbol(rt: bool, module: &str, name: &str) -> String {
     format!("{prefix}_{}_{m}_{name}", m.len())
 }
 
-fn kind(t: &Type) -> Result<u32> {
+fn kind(t: &Type, wide: bool) -> Result<u32> {
     if t.is_float() {
-        return Ok(4);
+        // Every binary64 value is finite, and OTP tells -0.0 from 0.0. So equal
+        // means the same bits.
+        return Ok(if wide { 0 } else { 4 });
     }
     if t.is_string() {
         return Ok(1);
@@ -45,7 +51,7 @@ fn kind(t: &Type) -> Result<u32> {
         && n == "List"
         && args.len() == 1
     {
-        return Ok(10 + kind(&args[0])?);
+        return Ok(10 + kind(&args[0], wide)?);
     }
     if let Some((m, n)) = t.named_type_name() {
         if m == "aiv/json" && n == "Value" {
@@ -89,70 +95,151 @@ fn decode_string(source: &str) -> Result<String> {
     Ok(decoded)
 }
 
-// Mirror escapes, group prefixes and range endpoints after Aiv string decoding.
-// Malformed ranges still return false. Only valid non-ASCII ranges need a diagnostic.
-fn pattern_issue(pattern: &str) -> Option<&'static str> {
+const PATTERN_FORM: &str =
+    "Unsupported ARM64 pattern form in matches(). Use a supported pattern or build for OTP.";
+const PATTERN_ESCAPE: &str = "Unsupported ARM64 pattern escape in matches(). Use an explicit character class or build for OTP.";
+
+// Accept the forms of docs/research/arm64.md#supported-patterns and no other,
+// after Aiv string decoding. runtime/native/pattern.aivl reads the same list, so
+// a literal is refused here exactly when a computed pattern would stop there.
+fn check_pattern(pattern: &str) -> std::result::Result<(), &'static str> {
     if pattern.len() > 1024 {
-        return None; // Both targets reject oversized patterns before parsing.
+        return Ok(()); // Both targets answer False before parsing.
     }
-    let mut in_class = false;
-    let mut first = None;
-    let mut chars = pattern
-        .strip_prefix("(?i)")
-        .unwrap_or(pattern)
-        .chars()
-        .peekable();
-    while let Some(c) = chars.next() {
-        let scalar = match c {
-            '(' if !in_class => match chars.next_if(|c| matches!(*c, '?' | '*')) {
-                None => continue,
-                Some('?') if chars.next_if_eq(&':').is_some() => continue,
-                _ => {
-                    return Some(
+    let mut rest = pattern.strip_prefix("(?i)").unwrap_or(pattern).chars();
+    let (mut depth, mut states) = (0, 1);
+    while let Some(c) = rest.next() {
+        // A group already counted its own state at the opening parenthesis.
+        let single = match c {
+            '(' => {
+                let text = rest.as_str();
+                if text.starts_with("?:") {
+                    rest = text[2..].chars();
+                } else if text.starts_with(['?', '*']) {
+                    return Err(
                         "Unsupported ARM64 group prefix in matches(). Use OTP for lookaround or other group extensions.",
                     );
                 }
-            },
-            '[' if !in_class => {
-                in_class = true;
-                chars.next_if_eq(&'^');
+                depth += 1;
+                if depth > 32 {
+                    return Err("ARM64 matches() supports at most 32 nested groups.");
+                }
+                states += 1;
                 continue;
             }
-            ']' => {
-                in_class = false;
-                first = None;
+            '|' | '^' | '$' => {
+                states += 1;
                 continue;
             }
-            '\\' => match chars.next()? {
-                'd' => {
-                    first = None; // A digit class cannot be a range endpoint.
-                    continue;
-                }
-                'b' | 'z' if !in_class => continue,
-                'n' => '\n',
-                'r' => '\r',
-                't' => '\t',
-                ' ' => ' ',
-                c if c.is_ascii_punctuation() && c != '_' => c,
-                _ => {
-                    return Some(
-                        "Unsupported ARM64 pattern escape in matches(). Use an explicit character class or build for OTP.",
-                    );
-                }
-            },
-            _ => c,
+            ')' if depth > 0 => {
+                depth -= 1;
+                false
+            }
+            ')' | '?' | '*' | '+' | '{' | '}' | ']' => return Err(PATTERN_FORM),
+            '[' => {
+                check_class(&mut rest)?;
+                true
+            }
+            '\\' if rest.as_str().starts_with(['A', 'b', 'z']) => {
+                rest.next();
+                states += 1;
+                continue;
+            }
+            '\\' if rest.as_str().starts_with('d') => rest.next().is_some(),
+            '\\' => escaped(&mut rest).map(|_| true)?,
+            _ => true,
         };
-        if let Some(start) = first.take() {
-            if !scalar.is_ascii() && scalar >= start {
-                return Some(
+        let text = rest.as_str();
+        states += if single && text.starts_with('{') {
+            let (bounds, after) = text[1..].split_once('}').ok_or(PATTERN_FORM)?;
+            let (low, high) = bounds.split_once(',').unwrap_or((bounds, bounds));
+            let count = |digits: &str| {
+                (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+                    .then(|| digits.parse().unwrap_or(usize::MAX))
+                    .ok_or(PATTERN_FORM)
+            };
+            let (low, high) = (count(low)?, count(high)?);
+            if high < low {
+                return Err(PATTERN_FORM);
+            }
+            if high > 128 {
+                return Err("ARM64 matches() supports at most 128 repetitions.");
+            }
+            rest = after.chars();
+            low + 2 * (high - low)
+        } else if text.starts_with(['?', '*', '+']) {
+            rest.next();
+            1 + usize::from(single)
+        } else {
+            usize::from(single)
+        };
+    }
+    if depth > 0 {
+        return Err(PATTERN_FORM);
+    }
+    if states > 2048 {
+        return Err("ARM64 matches() supports at most 2048 pattern states.");
+    }
+    Ok(())
+}
+
+fn check_class(rest: &mut std::str::Chars) -> std::result::Result<(), &'static str> {
+    let text = rest.as_str();
+    let mut empty = true;
+    if text.starts_with('^') {
+        rest.next();
+    }
+    loop {
+        let first = match rest.next().ok_or(PATTERN_FORM)? {
+            ']' => {
+                // [:x:], [.x.] and [=x=] are errors in PCRE, not sets of characters.
+                let body = &text[..text.len() - rest.as_str().len() - 1];
+                let named = [':', '.', '=']
+                    .iter()
+                    .any(|c| body.len() > 1 && body.starts_with(*c) && body.ends_with(*c));
+                return if empty || named {
+                    Err(PATTERN_FORM)
+                } else {
+                    Ok(())
+                };
+            }
+            '[' => return Err(PATTERN_FORM),
+            '\\' if rest.as_str().starts_with('d') => {
+                rest.next();
+                None // A digit class cannot be a range endpoint.
+            }
+            '\\' => Some(escaped(rest)?),
+            c => Some(c),
+        };
+        empty = false;
+        let text = rest.as_str();
+        if text.len() > 1 && text.starts_with('-') && !text.starts_with("-]") {
+            rest.next();
+            let last = match rest.next().ok_or(PATTERN_FORM)? {
+                '[' => return Err(PATTERN_FORM),
+                '\\' => escaped(rest)?,
+                c => c,
+            };
+            if first.is_none_or(|first| last < first) {
+                return Err(PATTERN_FORM);
+            }
+            if !last.is_ascii() {
+                return Err(
                     "ARM64 matches() supports only ASCII ranges. List the characters explicitly or build for OTP.",
                 );
             }
-        } else if in_class && chars.next_if_eq(&'-').is_some() {
-            first = Some(scalar);
         }
     }
-    None
+}
+
+fn escaped(rest: &mut std::str::Chars) -> std::result::Result<char, &'static str> {
+    match rest.next().ok_or(PATTERN_ESCAPE)? {
+        'n' => Ok('\n'),
+        'r' => Ok('\r'),
+        't' => Ok('\t'),
+        c if c == ' ' || c.is_ascii_punctuation() && c != '_' => Ok(c),
+        _ => Err(PATTERN_ESCAPE),
+    }
 }
 
 const BOOT: &str = r#"
@@ -180,7 +267,9 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
         .ok_or_else(|| error("Missing entry"))?;
     writeln!(assembly, "bl {}", symbol(false, &app.entry, "main")).unwrap();
     if !main.return_type.is_int() {
-        if !main.return_type.is_nil() {
+        // A program can end with the text that it printed.
+        let text = main.return_type.is_string();
+        if !main.return_type.is_nil() && !text {
             return Err(error("Native main() returns Int (exit status) or Nil."));
         }
         assembly.push_str("mov x0,#0\n");
@@ -193,6 +282,12 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
         kernel.dot_function(mixed);
         assembly.push_str(&kernel.code);
     }
+    // A program with the Machine grant cannot run on OTP and keeps binary32.
+    // Every other one gets the Float of OTP.
+    let wide = !app
+        .policies
+        .values()
+        .any(|policy| policy.grants.contains("Machine"));
     let mut serial = 0;
     for (rt, project) in [(true, lib), (false, app)] {
         for (module, ast) in &project.modules {
@@ -208,6 +303,8 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
                 let mut c = Code {
                     module,
                     rt,
+                    wide,
+                    skip: None,
                     code: String::new(),
                     literals: String::new(),
                     serial,
@@ -246,6 +343,10 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
 struct Code<'a> {
     module: &'a str,
     rt: bool,
+    /// Float is binary64 and follows OTP.
+    wide: bool,
+    /// Inside a guard, the next clause. An error there is a guard that fails.
+    skip: Option<String>,
     code: String,
     literals: String,
     serial: usize,
@@ -299,8 +400,15 @@ impl Code<'_> {
         Ok(())
     }
     fn decimal(&mut self, value: &str) -> Result<()> {
+        let value = value.replace('_', "");
+        if self.wide {
+            // The type checker has refused a literal out of range.
+            let value = value
+                .parse::<f64>()
+                .map_err(|_| error("Invalid Float literal"))?;
+            return self.number(&(value.to_bits() as i64).to_string());
+        }
         let value = value
-            .replace('_', "")
             .parse::<f32>()
             .map_err(|_| error("Invalid Float literal"))?;
         if !value.is_finite() {
@@ -361,6 +469,13 @@ impl Code<'_> {
             E::Int { int_value, .. } => self.number(&int_value.to_string())?,
             E::Float { value, .. } => self.decimal(value)?,
             E::String { value, .. } => self.literal(value)?,
+            // The bytes of a text are the text itself: a length and UTF-8.
+            E::BitArray { segments, .. }
+                if matches!(&segments[..], [text] if text.value.type_().is_string()
+                    && matches!(text.options[..], [] | [BitArrayOption::Utf8 { .. }])) =>
+            {
+                self.expr(&segments[0].value, tail)?
+            }
             E::Var {
                 name, constructor, ..
             } if constructor.variant.is_local_variable() => self.var(name)?,
@@ -449,6 +564,12 @@ impl Code<'_> {
                 op!(self, "negs x0,x0\nb.vs .Loverflow");
             }
             E::BinOp {
+                operator: BinOp::DivFloat,
+                left,
+                right,
+                ..
+            } if self.wide => self.divide(left, right)?,
+            E::BinOp {
                 operator,
                 left,
                 right,
@@ -483,7 +604,10 @@ impl Code<'_> {
                             self.pattern(p, *s, &next)?;
                         }
                         if let Some(g) = &clause.guard {
-                            self.guard(g)?;
+                            self.skip = Some(next.clone());
+                            let held = self.guard(g);
+                            self.skip = None;
+                            held?;
                             op!(self, "cbz x0,{next}");
                         }
                         self.expr(&clause.then, tail)?;
@@ -556,7 +680,7 @@ impl Code<'_> {
         let mut kinds = Vec::new();
         for arg in args {
             values.push(self.arg(arg)?);
-            kinds.push(kind(&arg.type_())?);
+            kinds.push(kind(&arg.type_(), self.wide)?);
         }
         self.allocate(&values, Some((tag, &kinds)))
     }
@@ -630,6 +754,11 @@ impl Code<'_> {
                 }
             }
             "aiv/console" if name == "println" => symbol(true, "mem", "println"),
+            "aiv/console" if name == "print" => {
+                self.call(&symbol(true, "mem", "println"), false);
+                self.load(0, slots[0]);
+                return Ok(());
+            }
             "aiv/list" if name == "length" => symbol(true, "mem", "length"),
             "aiv/text" if name == "bytes" => {
                 // A checked String starts with its UTF-8 byte count.
@@ -653,7 +782,7 @@ impl Code<'_> {
                     if let E::String {
                         value, location, ..
                     } = args[1]
-                        && let Some(message) = pattern_issue(&decode_string(value)?)
+                        && let Err(message) = check_pattern(&decode_string(value)?)
                     {
                         return Err(Diagnostic::at("N005", self.module, location.start, message));
                     }
@@ -677,6 +806,11 @@ impl Code<'_> {
                 "length" => symbol(true, "codec", "units_of_string"),
                 _ => symbol(true, "codec", name),
             },
+            // A slot such as $0:d writes a number as JSON does.
+            "aiv/$template" if name == "decimal" => {
+                self.call(&symbol(true, "codec", "num"), false);
+                symbol(true, "codec", "dump")
+            }
             _ if module.starts_with("aiv/") => {
                 return Err(error(format!("No freestanding implementation of {key}")));
             }
@@ -788,6 +922,41 @@ impl Code<'_> {
         );
     }
 
+    // x0 and x1 hold finite binary64 values. OTP raises an error for a result
+    // that is not finite, and the difference of such a result with itself is NaN.
+    fn float(&mut self, ins: &str) {
+        let fail = self.skip.as_deref().unwrap_or(".Loverflow");
+        op!(
+            self,
+            "fmov d0,x0\nfmov d1,x1\n{ins} d0,d0,d1\nfsub d1,d0,d0\nfcmp d1,d1\nb.vs {fail}\nfmov x0,d0"
+        );
+    }
+
+    // Outside a guard x/0.0 is the zero itself, and 0.0 for a literal of either
+    // sign. OTP then evaluates the left side only if it might have an effect.
+    fn divide(&mut self, left: &E, right: &E) -> Result<()> {
+        let done = self.label();
+        let left_first = if left.is_pure_value_constructor() {
+            None
+        } else {
+            Some(self.arg(left)?)
+        };
+        if right.is_zero_compile_time_number() {
+            return self.number("0");
+        }
+        self.expr(right, false)?;
+        op!(self, "adds x2,x0,x0\nb.eq {done}");
+        let divisor = self.save(0);
+        match left_first {
+            Some(slot) => self.load(0, slot),
+            None => self.expr(left, false)?,
+        }
+        self.load(1, divisor);
+        self.float("fdiv");
+        op!(self, "{done}:");
+        Ok(())
+    }
+
     fn begin(&mut self, operator: BinOp) -> (usize, String) {
         let done = self.label();
         let offset = match operator {
@@ -817,6 +986,11 @@ impl Code<'_> {
         }
         op!(self, "mov x1,x0");
         self.load(0, slot);
+        if let Some(next) = &self.skip
+            && matches!(operator, DivInt | RemainderInt)
+        {
+            op!(self, "cbz x1,{next}");
+        }
         match operator {
             AddInt => op!(self, "adds x0,x0,x1\nb.vs .Loverflow"),
             SubInt => op!(self, "subs x0,x0,x1\nb.vs .Loverflow"),
@@ -842,6 +1016,10 @@ impl Code<'_> {
                     MultFloat => "fmul",
                     _ => "fdiv",
                 };
+                if self.wide {
+                    self.float(ins);
+                    return Ok(());
+                }
                 op!(self, "fmov s0,w0\nfmov s1,w1\n{ins} s0,s0,s1\nfmov w0,s0");
             }
             LtFloat | LtEqFloat | GtFloat | GtEqFloat => {
@@ -851,14 +1029,18 @@ impl Code<'_> {
                     GtFloat => "gt",
                     _ => "ge",
                 };
-                op!(self, "fmov s0,w0\nfmov s1,w1\nfcmp s0,s1\ncset x0,{cond}");
+                if self.wide {
+                    op!(self, "fmov d0,x0\nfmov d1,x1\nfcmp d0,d1\ncset x0,{cond}");
+                } else {
+                    op!(self, "fmov s0,w0\nfmov s1,w1\nfcmp s0,s1\ncset x0,{cond}");
+                }
             }
-            Eq | NotEq if t.is_float() => {
+            Eq | NotEq if t.is_float() && !self.wide => {
                 let cond = if operator == Eq { "eq" } else { "ne" };
                 op!(self, "fmov s0,w0\nfmov s1,w1\nfcmp s0,s1\ncset x0,{cond}");
             }
             Eq | NotEq => {
-                let k = kind(t)?;
+                let k = kind(t, self.wide)?;
                 if k == 0 {
                     op!(self, "cmp x0,x1\ncset x0,eq");
                 } else {
@@ -942,6 +1124,32 @@ impl Code<'_> {
                 self.load(1, slot);
                 self.call("rt_7_compare_same_text", false);
                 op!(self, "cbz x0,{next}");
+            }
+            Pattern::BitArray { segments, .. } => {
+                let (open, bytes) = match segments.split_last() {
+                    Some((last, first))
+                        if last.value.is_discard()
+                            && matches!(last.options[..], [BitArrayOption::Bytes { .. }]) =>
+                    {
+                        (true, first)
+                    }
+                    _ => (false, &segments[..]),
+                };
+                let short = if open { "lt" } else { "ne" };
+                self.load(1, slot);
+                op!(self, "ldr x2,[x1]\ncmp x2,#{}\nb.{short} {next}", bytes.len());
+                for (i, byte) in bytes.iter().enumerate() {
+                    match &*byte.value {
+                        _ if !byte.options.is_empty() || i > 63 => return Err(byte_pattern()),
+                        Pattern::Discard { .. } => {}
+                        Pattern::Int { int_value, .. } => {
+                            let value: u8 =
+                                int_value.to_string().parse().map_err(|_| byte_pattern())?;
+                            op!(self, "ldrb w0,[x1,#{}]\ncmp x0,#{value}\nb.ne {next}", 8 + i);
+                        }
+                        _ => return Err(byte_pattern()),
+                    }
+                }
             }
             Pattern::StringPrefix {
                 left_side_string,

@@ -24,14 +24,14 @@ Use one editing tab. If another tab changes the snapshot, the older copy warns a
 
 ## What the author writes
 
-The [client manifest](../../examples/savia/aiv.toml) declares five Aiv modules. They use ordinary edition 4 types and functions. The [entry module](../../examples/savia/src/app.aivl) exposes the application to each host.
+The [client manifest](../../examples/savia/aiv.toml) declares five Aiv modules. They use ordinary Aiv types and functions. The [entry module](../../examples/savia/src/app.aivl) exposes the application to each host.
 
 ```aiv
-update model:domain.Model event:domain.Event = logic.update(model,event)
+update model event = logic.update(model,event)
 
-view model:domain.Model = screen.render(model)
+view model = screen.render(model)
 
-snapshot model:domain.Model = domain.Snapshot(model.tasks,model.next)
+snapshot model Model = Snapshot(tasks: model.tasks,next: model.next)
 ```
 
 1. The host supplies a civil day as a count of days since 1970-01-01. Aiv initializes a [model](../../examples/savia/src/domain.aivl) or restores a snapshot. The application rejects duplicate IDs and invalid dates, bounds the list at 300 tasks and falls back to the initial data on an invalid typed snapshot.
@@ -66,27 +66,13 @@ bin/javascript/aivk build examples/savia --target javascript
 node runtime/surface/pack.mjs examples/savia
 ```
 
-The [Kit](../../tools/cli/src/javascript.rs) checks the standalone project for Edition 4 syntax, imports, types and effects. The [Rust backend](../../backends/javascript/src/lib.rs) emits readable modules and redirects only the leading static imports of the root prelude to `aiv-runtime.mjs`. The Kit writes the modules to `build/js`. The runtime bytes match the [upstream prelude](../../compiler/README.md) and its license travels in `build/js/LICENCE`. The default `aivk build` still targets OTP.
+The [Kit](../../tools/cli/src/javascript.rs) checks the standalone project for syntax, imports, types and effects. The [Rust backend](../../backends/javascript/src/lib.rs) emits readable modules and redirects only the leading static imports of the root prelude to `aiv-runtime.mjs`. The Kit writes the modules to `build/js`. The runtime bytes match the [upstream prelude](../../compiler/README.md) and its license travels in `build/js/LICENCE`. The default `aivk build` still targets OTP.
 
 The [packager](../../runtime/surface/pack.mjs) uses pinned esbuild 0.28.2 for bundling, unused code elimination and JS and CSS minification. The web distribution has a single script, a stylesheet and pre-rendered HTML with integrity checks. The upstream notice and [Apache 2.0 license](../../compiler/LICENCE) reside in `LICENSES.txt`. The standalone file embeds the same license as a script comment and authorizes the inline assets by digest. Neither format needs a hidden attribution template, import map or base64 module graph.
 
-### Distribution sizes
-
-The local build on 20 December 2026 used the same date and eight seed rows for both versions. These are file sizes. The last column sums per-file gzip at level 9 without HTTP headers.
-
-| Output | Raw bytes | Gzip bytes |
-|---|---:|---:|
-| Original standalone at `b9409e0` | 183,444 | 48,391 |
-| Minified standalone, including license | 72,492 | 21,743 |
-| Site index | 23,851 | 5,349 |
-| Site JavaScript | 24,483 | 8,504 |
-| Site CSS | 12,529 | 4,062 |
-| Site initial requests combined | 60,863 | 17,915 |
-| Separate site license, distributed with the site | 11,778 | 4,158 |
-
 Review **every module** before distributing a client. Generated code can include private helpers and constants. Keep service code, secrets and private records in a separate project. J001 rejects service declarations, infrastructure plans, transitions, external adapters, grants, effects and `aiv/` imports. Give the client a pure, zero-argument `main`. B003 protects edited or unmanaged output. Preserve those edits elsewhere before regenerating the directory.
 
-The JavaScript backend uses `Number`. J002 rejects integer literals the core identifies outside the safe range of −9,007,199,254,740,991 through 9,007,199,254,740,991. Inputs and intermediate results still need bounds. [Native arithmetic](arm64.md#native-arithmetic) uses signed 64-bit integers and binary32 floats. A successful build alone cannot establish equal results for arbitrary inputs.
+The JavaScript backend uses `Number`. J002 rejects integer literals the core identifies outside the safe range of −9,007,199,254,740,991 through 9,007,199,254,740,991. Inputs and intermediate results still need bounds. [Native arithmetic](arm64.md#native-arithmetic) uses signed 64-bit integers. Floats are binary64, or binary32 in a program with the `Machine` grant. A successful build alone cannot establish equal results for arbitrary inputs.
 
 ## Try the terminal
 
@@ -111,8 +97,8 @@ In the browser trial on a loopback origin, the first check moved progress from 2
 
 ## Costs and failed attempts
 
-The five client files total 5,622 source tokens. The screen accounts for 2,674, logic 2,270, the entry 322, UI types 225 and domain types 131. The manifest adds 136. The terminal adapter adds 1,912. The four graphics modules add 8,701 including the font and artwork. Counts use `o200k_base` in tiktoken 0.14.0, summing UTF-8 files independently with final newlines. Compiler work, web assets, test programs, prompts and repairs are outside the client count. Total authoring cost was not measured.
+Source tokens and total authoring cost were not measured for this version.
 
 The first offline run during the linker edit detected a mismatch between the running Kit and its changed sources. Rebuilding with the final inputs passed both identity checks and the offline suite.
 
-An early dialog exceeded the edition's limit on leading bindings and needed a helper. An untyped terminal option list failed with T001. A deliberately broken checked state produced `screen-failed` on a temporary copy. The first language run caught missing repair cards for the new J001 and J002 diagnostics. The cards now describe the client boundary and number limits. This prototype provides no fresh author trial, token savings, performance comparison or WebAssembly implementation.
+An early dialog exceeded the limit that Aiv then had on leading bindings and needed a helper. An untyped terminal option list failed with T001. A deliberately broken checked state produced `screen-failed` on a temporary copy. The first language run caught missing repair cards for the new J001 and J002 diagnostics. The cards now describe the client boundary and number limits. This prototype provides no fresh author trial, token savings, performance comparison or WebAssembly implementation.

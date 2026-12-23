@@ -15,7 +15,7 @@ use aiv_core::{
     build::Target,
     strings::to_snake_case,
 };
-use aiv_transition::{body_place, input_type, limit, type_name};
+use aiv_transition::{body_place, input_type, limit, show::Message, type_name};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Where a value travels. Only an input of a call uses a header or the path.
@@ -237,13 +237,13 @@ fn spelled(kind: &str) -> String {
 
 /// A declaration as the author would write it. The one place that spells it.
 pub fn declaration(name: &str, fields: &[(String, String)]) -> String {
-    let fields: Vec<_> = fields.iter().map(|(n, ty)| format!("{n}: {ty}")).collect();
-    format!("pub type {name} {{ {name}({}) }}", fields.join(", "))
+    let fields: Vec<_> = fields.iter().map(|(n, ty)| format!("{n} {ty}")).collect();
+    format!("{name}({})", fields.join(", "))
 }
 
 /// A type that keeps one input from being mistaken for another.
 pub fn wrapper(name: &str, plain: &str) -> String {
-    format!("pub type {name} {{ {name}({plain}) }}")
+    format!("{name}({plain})")
 }
 
 /// One declaration in the one spelling that a seal and a review have, whatever the
@@ -252,8 +252,8 @@ pub struct Written {
     pub name: String,
     pub text: String,
     pub line: usize,
-    /// The fields of each constructor that has some, in their order. The program
-    /// passes and matches them by position.
+    /// The fields of each constructor that has some, in their order. A call takes
+    /// its inputs in that one.
     pub fields: Vec<(String, Vec<String>)>,
 }
 
@@ -267,7 +267,7 @@ pub fn written(name: &str, source: &str) -> Vec<Written> {
         let mut fields = Vec::new();
         let constructor = |c: &RecordConstructor<()>| {
             let own = c.arguments.iter().map(|argument| match &argument.label {
-                Some((_, label)) => format!("{label}: {}", shown(&argument.ast)),
+                Some((_, label)) => format!("{label} {}", shown(&argument.ast)),
                 None => shown(&argument.ast),
             });
             let own: Vec<_> = own.collect();
@@ -286,9 +286,14 @@ pub fn written(name: &str, source: &str) -> Vec<Written> {
             }
         };
         let all: Vec<_> = ty.constructors.iter().map(constructor).collect();
+        // A record is its name with its fields.
+        let record = matches!(&ty.constructors[..], [one] if one.name == ty.name && !one.arguments.is_empty());
         Written {
             name: ty.name.to_string(),
-            text: format!("pub type {} {{ {} }}", ty.name, all.join(" ")),
+            text: match record {
+                true => all.concat(),
+                false => format!("{} = {}", ty.name, all.join(" | ")),
+            },
             line: line(ty.name_location.start),
             fields,
         }
@@ -355,9 +360,6 @@ fn complete(ty: &TypeAst) -> Option<(String, String)> {
         _ => None,
     }
 }
-
-/// P007 of the compiler, for a file that has nothing but types.
-const HOLDS: &str = "This file holds pub type declarations and nothing else: no function, constant or alias, no private or opaque type, no attribute and no comment.";
 
 /// A place as an author gives it.
 pub fn placed(text: &str) -> Option<Place> {
@@ -487,7 +489,7 @@ pub fn read(name: &str, source: &str, sheet: &Sheet) -> (Vec<Decl>, Vec<Fault>) 
     }
     let sources = BTreeMap::from([(name.to_owned(), source.to_owned())]);
     let alone = BTreeMap::from([(name.to_owned(), alone)]);
-    if let Err(why) = crate::backend::infer(&[name.into()], alone, &sources, Target::Erlang) {
+    if let Err(why) = crate::backend::infer(&[name.into()], alone, &sources, Target::Erlang, None) {
         let others = why.cause.as_ref().map_or(&[][..], |cause| &cause.others);
         for why in std::iter::once(&why).chain(others) {
             reader.compiler(why);
@@ -496,12 +498,6 @@ pub fn read(name: &str, source: &str, sheet: &Sheet) -> (Vec<Decl>, Vec<Fault>) 
     for ty in &own {
         if let Err(why) = reader.declare(ty) {
             reader.wrong(why);
-        }
-    }
-    for item in &module.definitions {
-        if let Definition::Import(import) = &item.definition {
-            let line = reader.line(import.location.start);
-            reader.refuse(line, "", limit::IMPORT);
         }
     }
     (reader.decls, reader.found)
@@ -550,11 +546,21 @@ impl Reader<'_> {
         }
         self.refused.push(why.offset);
         let words: Vec<_> = why.message.lines().map(str::trim).collect();
-        let why = match why.code.as_str() {
-            "P007" => problem("P007", line, "", HOLDS),
-            code => problem(code, line, "", words.join(" ")),
-        };
-        self.wrong(why);
+        let mut said = Message::from(words.join(" "));
+        if let Some(row) = self.respelled(why).as_deref().and_then(Message::row) {
+            said = said.more(" Write ").more(row);
+        }
+        self.wrong(problem(&why.code, line, "", said));
+    }
+
+    /// The row that the compiler wants, if there is one way to write it.
+    fn respelled(&self, why: &Diagnostic) -> Option<String> {
+        let mut edits = crate::project::mechanical(why)?.to_vec();
+        edits.sort_by_key(|edit| std::cmp::Reverse(edit.start));
+        let mut source = self.source.to_owned();
+        edits.iter().for_each(|edit| edit.apply(&mut source));
+        let row = source.lines().nth(self.line(why.offset) - 1)?;
+        Some(row.trim().to_owned())
     }
 
     /// Remember each name of a type that this file does not declare.

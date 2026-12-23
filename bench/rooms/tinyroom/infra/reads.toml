@@ -1,3 +1,0 @@
-[read.rooms]
-fields="id name=title readings"
-many.readings="samples.room position value"

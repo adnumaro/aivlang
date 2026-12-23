@@ -12,31 +12,25 @@ There is no dependency on the Kit or the application runtime.
 
 ## Calling the frontend
 
-The caller selects the edition, tokenizes the original source with
-`make_equation_tokenizer`, checks the surface grammar and lowers case layout
-and any edition 4 chains. Give [lower_expressions](src/lib.rs) the logical
-module name, the same source, those tokens and the approved imports for
-that module. Token spans must refer to UTF-8 byte boundaries in that source.
+The caller tokenizes the original source, checks the surface grammar and
+lowers layout, names, types and chains. Give [lower_expressions](src/lib.rs)
+the logical module name, the same source, those tokens and the approved
+imports for that module. Token spans must refer to UTF-8 byte boundaries in
+that source.
 
 The order of the passes matters.
 
-1. [Sigils](src/sigils.rs) expand first. A print can introduce interpolation.
-   A trace site uses the enclosing equation and the original byte offset.
-2. [Interpolation](src/string_syntax.rs) preserves the spans of variable names.
-3. [Field reads](src/field_syntax.rs) expand before [object literals](src/object_syntax.rs)
+1. [Interpolation](src/string_syntax.rs) preserves the spans of variable names.
+2. [Field reads](src/field_syntax.rs) expand before [object literals](src/object_syntax.rs)
    so that nested values reach the core expression parser in ordinary syntax.
-4. The first compact JSON use needs an approved `aiv/json` import.
+3. The first compact JSON use needs an approved `aiv/json` import.
    Malformed fields and objects retain their original syntax diagnostics.
 
-The result carries the expanded tokens and an `error_sigil` flag. The
-caller uses that flag to reject a local `Error` constructor that would
-capture `~e`. It also resolves imports, checks effects, validates types
-and enforces the project policy. Passing the import check alone cannot
-authorize an effect.
+The result is the list of expanded tokens. The caller resolves imports, checks
+effects, validates types and enforces the project policy. Passing the import
+check alone cannot authorize an effect.
 
-The Kit shares `declarations` with the trace pass and `boolean` with field
-fallbacks. A lowercase Boolean spelling can still be a bound identifier
-where the project's edition permits one.
+The Kit shares `declarations` with its other passes.
 
 ## Verify
 

@@ -1,5 +1,5 @@
 {
-  "code": "main amount:Int weight:Int checked:Bool vip:Bool paid:Bool =\n  weight > 20 -> checked\n  amount <= 1000 -> paid\n  _ -> vip",
+  "code": "main amount Int weight Int checked Bool vip Bool paid Bool =\n  weight > 20 -> checked\n  amount <= 1000 -> paid\n  _ -> vip",
   "why": [
     {
       "row": 1,

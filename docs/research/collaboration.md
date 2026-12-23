@@ -1,6 +1,6 @@
 # Collaborative rooms and concurrent edits
 
-Use the [shared Aiv UI editor](ssr.md#edit-together) for server-rendered forms with live revision updates, shared cursors and a script-free fallback. This chapter covers live collection clients. The [room broker](../../packages/server/collaboration.hrl) now uses one dedicated Aiv PostgreSQL connection per primary for [LISTEN](https://www.postgresql.org/docs/19/sql-listen.html). It resubscribes on reconnect. An authenticated notification triggers a refresh. The service rechecks grants and persisted state before returning data.
+Use the [shared Aiv UI editor](ssr.md#edit-together) for server-rendered forms with live revision updates, shared cursors and a script-free fallback. This chapter covers live collection clients. The [room broker](../../packages/server/collaboration.hrl) uses one dedicated Aiv PostgreSQL connection per primary for [LISTEN](https://www.postgresql.org/docs/19/sql-listen.html). It resubscribes on reconnect. An authenticated notification triggers a refresh. The service rechecks grants and persisted state before returning data.
 
 Two editors can open the same flow, see each other's cursors and change different fields of the same node concurrently. The host checks membership, enforces each field's type and runs the existing Aiv vote on the merged project. The author declares which records have rooms in one line under `[web]` in a [related collection service](related.md).
 
@@ -8,7 +8,7 @@ Two editors can open the same flow, see each other's cursors and change differen
 collaborate = ["flows", "scenes"]
 ```
 
-The [example](../../examples/narrative/aiv.toml) needs no cursor handlers in application code. The compiler creates a room for each existing item in the selected lists. It also enables partial edits on every declared list containing fields beyond `id`, with the existing write rules. Omission preserves prior behavior. The list must be nonempty and contain unique, declared fields visible to editors or members. Shared rooms require `collection = true` and per-project grants. Private allocation, publication approvals and SQL projections are incompatible. Adding a room changes the access policy. Activate a matching directory. The related storage contract stays the same.
+The [example](../../examples/narrative/aiv.toml) needs no cursor handlers in application code. The compiler creates a room for each existing item in the selected lists. It also enables partial edits on every declared list containing fields beyond `id`, with the existing write rules. Omission leaves rooms and partial edits off. The list must be nonempty and contain unique, declared fields visible to editors or members. Shared rooms require `collection = true` and per-project grants. Private allocation, publication approvals and SQL projections are incompatible. Adding a room changes the access policy. Activate a matching directory. The related storage contract stays the same.
 
 For a short authoring guide run `aivk teach --collaborate`. Check the normalized declaration with `aivk inspect examples/narrative --json` and generate the complete OpenAPI contract with `aivk inspect examples/narrative --web`.
 

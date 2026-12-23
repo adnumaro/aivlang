@@ -1,6 +1,6 @@
 //! Generate small, versioned instructions from the compiler that will check
 //! the submission. Do not copy project comments, examples or answers into a card.
-use crate::{Diagnostic, context, gleam, operation, project};
+use crate::{Diagnostic, context, equations::names, gleam, operation, project};
 use aiv_core::{
     ast::{
         TypedClauseGuard, TypedExpr,
@@ -13,10 +13,10 @@ use std::fmt::Write;
 use std::path::Path;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const PRINT_SIGIL: &str = "~p(String)->Nil\n";
-const TRACE_SIGIL: &str = "~t(a)->a\n";
+const TRACE: &str = "trace(a)->a\n";
+const TEMPLATE: &str = "name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.\n";
 
-pub const BOOTSTRAP: &str = "Keep the edition, policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures and `aivk teach` for topics, such as --contract for an external service. Test behavior.\n";
+pub const BOOTSTRAP: &str = "Keep the policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run` and, for a rule about who may act, `aivk check-rule --cases FILE`.\n";
 
 // Define each selector and its example together. Clap validates the entire
 // request before we print anything, even when only the last filter is invalid.
@@ -25,8 +25,11 @@ macro_rules! topics {
         $($choice:ident => $example:literal),+ $(,)?
     }),+ $(,)?) => {
         #[derive(clap::Args)]
-        #[group(id = "topic", multiple = true, conflicts_with_all = ["bootstrap", "operation", "error", "gleam", "reference"])]
+        #[group(id = "topic", multiple = true, conflicts_with_all = ["bootstrap", "operation", "gleam", "reference"])]
         pub struct Topic {
+            /// Show the rules of the syntax in one page.
+            #[arg(long)]
+            pub syntax: bool,
             $(#[arg(long, num_args = 0, default_missing_value = "true", action = clap::ArgAction::Append)]
               $name: Vec<bool>,)+
             $(#[arg(long, value_parser = [$(stringify!($choice)),+], num_args = 0..=1, require_equals = true,
@@ -43,7 +46,9 @@ macro_rules! topics {
                 $(for (i, choice) in positions(stringify!($group)).zip(&self.$group) {
                     selected.push((i, match choice.as_str() { $(stringify!($choice) => $example,)+ _ => unreachable!("validated filter") }));
                 })+
-                if selected.is_empty() { return None; }
+                if selected.is_empty() {
+                    return self.syntax.then(|| SYNTAX.to_string());
+                }
                 selected.sort_by_key(|(i, _)| *i);
                 let mut seen = std::collections::BTreeSet::new();
                 let mut card = String::new();
@@ -55,23 +60,50 @@ macro_rules! topics {
                 Some(card)
             }
         }
+        /// The first program, and then the topics.
         pub fn intro() -> String {
-            concat!($("--", stringify!($name), " ",)+
+            let topics = concat!($("--", stringify!($name), " ",)+
                 $("--", stringify!($group), "[=", stringify!($($choice),+), "] ",)+
-                "MODULE.FUNCTION --error CODE\n").replace(", ",",")
+                "MODULE.FUNCTION --error CODE\n").replace(", ",",");
+            // Every author pays for these lines at every start. A program shows what no
+            // refusal can, and the topics need no dashes to be read.
+            let topics = topics.replace("--", "");
+            let topics: Vec<_> = topics
+                .split_whitespace()
+                .map(|topic| match topic.split_once('[') {
+                    Some((name, _)) if name != "records" => name,
+                    _ => topic,
+                })
+                .collect();
+            format!("{FIRST}aivk teach --TOPIC: {}\n", topics.join(" "))
         }
     };
 }
+
+/// The first lines that an author reads. A test runs this program.
+const FIRST: &str = r#"Order(id String, stage Stage)
+Stage = Paid | Held(Int)
+main!Print = Order(id: "a7", stage: Held(3)) |> label print
+label o Order = case o.stage
+  Held(days) if days > 2 -> o.id <> f" late by $days:d days"
+  _ -> o.id
+ratio a b =
+  b == 0 -> Error("zero")
+  _ -> Ok(a / b)
+aivk skeleton MODULE drafts missing equations
+"#;
+
+pub(crate) const SYNTAX: &str = "Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
 
 topics! {
     layout => "Start snake_case equations in column 1. Keep a lone expression or case header on the = line. Indent let bindings and their result, Boolean rows and case arms two spaces. No comments, explicit imports or block braces.",
     function => "add x y = x + y",
     discover => "aivk discover MODULE.FUNCTION --from arg.field | --args arg,Int --to Bool. none = no authorized match.",
     repair => "aivk repair PROJECT lists each diagnostic with its expected contract and one action. ok:false and exit 1 mean the project still fails, as in check. On repair, run aivk repair PROJECT --base BASE --apply ID to write that edit and print the next preview. On decide, edit the sources. Never edit aiv.toml. Ask its operator for a missing entry.",
-    vote => "Start with main. Imports implicit. Use this body shape, && || !, no if:\n  let ok = case prior\n    Error(Nil) -> next.n == 1\n    Ok(old) -> old.n < next.n\n  key == \"\" -> tx.Reject(\"key\")\n  !ok -> tx.Reject(\"order\")\n  _ -> tx.Commit",
-    access => "[access] # edition 4\npublish='status'\nminimum=2\nmember=['status','title']\neditor=['content']\nsql_plaintext=['status']\nOwner writes. Omitted fields owner only. Publish by id, key, version, publish:true.",
+    vote => "Start with main. Imports implicit. Use this body shape, && || !, no if:\n  let ok = case prior\n    Error(Nil) -> next.n == 1\n    Ok(old) -> old.n < next.n\n  key == \"\" -> Reject(\"key\")\n  !ok -> Reject(\"order\")\n  _ -> Commit",
+    access => "[access]\npublish='status'\nminimum=2\nmember=['status','title']\neditor=['content']\nsql_plaintext=['status']\nOwner writes. Omitted fields owner only. Publish by id, key, version, publish:true.",
     document => "[document]\n# Review read roles. status_exp exposes status to SQL.\ntitle='member'\ncontent='editor'\nstatus='member'\nstatus_exp=true\nlocal_inbox=true\nnonempty_title=true\nnonempty_content=true\n# Nonempty accepts spaces. To reject whitespace-only values:\n# reject_blank=['title','content']",
-    transaction => "main key next:domain.Item prior = tx.Commit\nError(Nil) = absent. Return tx.Reject(reason) to refuse.",
+    transaction => "main key next Item prior = Commit\nError(Nil) = absent. Return Reject(reason) to refuse.",
     entity => "infra/entities.aivl\nentity Document\n  id Id\n  title String(160) Exp\n  body String PII\nExp = SQL plaintext. PII and unmarked data omitted. PII classifies only. No private storage, access rules or audit.",
     spec => "product.toml\nrequirement='Publish reviewed drafts.'\n[publication]\nminimum=2\ndistinct=true\ncurrent=true\nauthor_vote=false\ndelivery='inbox'\nReview decisions with aivk advise . --strict.",
     identity => "[identity]\nprovider='oidc'\nlogin='provider'\naccount_key='issuer_subject'\nlink='never'\nemail='omit'\npurpose='none'\npassword='none'\ngeneric_errors=true\nrate_limit=true\nDescribe decisions only. Never include credentials.",
@@ -81,7 +113,7 @@ topics! {
     ids => "id Id = UUIDv7. id Id(UUID) = UUIDv4. id Id(Incremental) = BIGINT identity. owner UserId references entity User. IDs are visible.",
     columns => "String String(n) Bool Bytes Int16 Int32 Int64 or Draft | Published. One optional suffix, Exp for SQL plaintext or PII for omitted personal data. n counts Unicode characters.",
     provision => "aivk provision PROJECT --postgres NS. Deployment owner only. One stdin line {\"id\":\"r1\",\"key\":\"alice\",\"version\":0,\"value\":{\"email\":\"a@example.invalid\"}} then EOF.",
-    privacy => "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)\nRequires aiv/privacy in the manifest. Owner only. privacy.deny() refuses. No effects.",
+    privacy => "main viewer Principal email Email = privacy.reply(viewer,email)\nRequires aiv/privacy in the manifest. Owner only. privacy.deny refuses. No effects.",
     encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
     postgres => "Inject AIV_DATABASE_URL for the service or AIV_ADMIN_DATABASE_URL for deployment. postgresql://USER:$PASSWORD@db.example.org:5432/DB\nDNS requires AIV_PG_CA_FILE=/absolute/ca.pem. TLS verifies that name. No URL options. Without CA only 127.0.0.1 or localhost.",
     audit => "aivk audit PROJECT --postgres NS --json. --deep verifies history. --active checks AIV_IDENTITY_FILE against enabled grants.",
@@ -99,9 +131,9 @@ For each operation with both identities, include one action allowed for one acto
     grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all.",
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
-    pipe => "main!Print = [1,2],0 |> sum label ~p\nWhole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p.",
+    pipe => "main!Print = [1,2],0 |> sum label print\nWhole result. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. print and constructors with one field are stages too.",
     starter => "aivk new app --web\naivk prepare app\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
-    ui => "aivk new app --ui\naivk prepare app --plan\naivk inspect app --web\n[web.ui] view: member projection -> ui.Node, update: (same projection, form) -> same projection. Pure. Import aiv/ui. One guarded PostgreSQL resource, HTTPS only. shared=true lets editors submit matching String fields. Shared views stream committed edits and UTF-16 cursors, and restore encrypted drafts in the same authenticated tab. Declare multiline=[\"body\"] for ui.Area. Optional row=\"screen.row\", a member projection -> ui.Node of text, meters and boxes, lists readable records at the web base in pages of 20. Layout adapts automatically. Optional compatibility=\"modern\" adds CSS container queries to the baseline layout. Preview from the checkout with just editor app.",
+    ui => "aivk new app --ui\naivk prepare app --plan\naivk inspect app --web\n[web.ui] view: member projection -> Node, update: (same projection, form) -> same projection. Pure. Import aiv/ui. One guarded PostgreSQL resource, HTTPS only. shared=true lets editors submit matching String fields. Shared views stream committed edits and UTF-16 cursors, and restore encrypted drafts in the same authenticated tab. Declare multiline=[\"body\"] for Area. Optional row=\"screen.row\", a member projection -> Node of text, meters and boxes, lists readable records at the web base in pages of 20. Layout adapts automatically. Optional compatibility=\"modern\" adds CSS container queries to the baseline layout. Preview from the checkout with just editor app.",
     bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime.",
     collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. Lists: --related. Rooms: --collaborate. Independent revisions: --documents.",
     related => r#"[web]
@@ -113,7 +145,7 @@ limit=128
 write='editor'
 refs={flow='flows'}
 
-Extend an existing web service in a new namespace. Use List records with id: String. Reference fields: String or Result(String,Nil). Writers need read access. Default writer: owner. PUT the full project first.
+Extend an existing web service in a new namespace. Use List records with id String. Reference fields: String or Result(String,Nil). Writers need read access. Default writer: owner. PUT the full project first.
 POST /base/{key}/changes
 {"id":"r1","version":1,"changes":[{"collection":"nodes","remove":"a"}]}
 Use the current project version. One complete put or remove per item. All references must resolve after the batch. GET /base/{key}/nodes?flow=main or /base/{key}/flows/main/references."#,
@@ -128,7 +160,6 @@ Use the same service URLs, key and directory as serve. Omit --watch-seconds for 
 aivk repartition AGGREGATE DOCUMENTS --postgres SOURCE --into FRESH --expect DISABLED_EPOCH
 Audit both before activating only one. Roll back an unchanged split with the same command using current disabled epochs and --rollback --expect-documents EPOCH. One PostgreSQL primary."#,
     documents => r#"aiv.toml (+ --encryption)
-edition=4
 [access]
 member=['flows','nodes','sheets']
 [web]
@@ -148,13 +179,12 @@ refs={flow='flows',speaker='sheets'}
 limit=64
 write='editor'
 
-Use a new namespace. Each root item has its own version. Each list item has id: String. A single required reference to a root determines ownership. With several, set within='flow' on the child list. Use identical roles inside each document. Keep optional links like speaker: Result(String, Nil) in refs.
+Use a new namespace. Each root item has its own version. Each list item has id String. A single required reference to a root determines ownership. With several, set within='flow' on the child list. Use identical roles inside each document. Keep optional links like speaker Result(String, Nil) in refs.
 PUT /projects/demo once as owner at version 0 with metadata only. Omit lists. main checks metadata plus one document at a time. Other lists are empty.
 POST /projects/demo/flows/main/changes
 {"id":"create","version":0,"changes":[{"collection":"flows","put":{"id":"main","name":"Opening"}},{"collection":"nodes","put":{"id":"a","flow":"main","text":"Hello","speaker":null}}]}
 GET the document before editing. On 409 reload just that document. GET /projects/demo/sheets/captain/references lists visible links from other documents. See examples/documents and aivk inspect --web."#,
     collaborate => r#"aiv.toml (+ --encryption)
-edition=4
 [access]
 member=['flows','scenes','nodes']
 [web]
@@ -173,37 +203,37 @@ limit=64
 write='editor'
 refs={flow='flows'}
 
-Use List records with id: String. Rooms apply to selected lists. Partial edits apply to all writable lists. Omit owned, publish and Exp.
+Use List records with id String. Rooms apply to selected lists. Partial edits apply to all writable lists. Omit owned, publish and Exp.
 aivk dev examples/narrative prints owner, editor and member config paths. First PUT the full project as owner at version 0.
 GET /projects/{key}/flows/{item}/presence for an existing flow. Readers can POST {"session":"tab1","cursor":{"x":1,"y":2}} there. Use a distinct session per tab and integer coordinates or a null cursor. Renew before 15s. POST {"session":"tab1","leave":true} to exit.
 GET /projects/{key}/flows/{item}/events streams SSE snapshots of key, version, self and peers. Reread the project when version changes.
 POST /projects/{key}/changes
 {"id":"r1","version":1,"changes":[{"collection":"nodes","edit":"a","set":{"text":"Hello"}}]}
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
-    beam => "Edition 4 console. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
+    beam => "A console program. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
     contract => r#"An external HTTPS service, in a project without [outbound]. You name things and choose what to read.
 1. aivk form shop lists the fields of the destination and of each call, and aivk form shop.place those of one. Give all you know in one command, each with its whole name: aivk form shop place.method=POST place.path=/v1/orders place.reply=Order place.accept=200 place.refuse=402. aivk form shop place.refuse tells about one field. An operator gives you the host, the limits and the credential's name.
 2. contracts/outbound/shop.aivl declares what you send. Two inputs of a call never share String, Int or Bool:
-pub type Key { Key(String) }
-pub type PlaceInput { PlaceInput(key: Key, sku: String) }
+Key(String)
+PlaceInput(key Key, sku String)
 The Kit finds a value under the name of its field. If it is elsewhere: aivk form shop PlaceInput.key="header idempotency-key" PlaceInput.sku=meta.sku. An input in the path, as /v1/orders/{id}, is in no other place. A value that goes to two places is two fields of one type.
 3. Stop. An operator records real replies: aivk teach --approval. Against a local test double (test_loopback=true) you can. It gets the credential aiv-test-credential:
 aivk contract record shop.place.paid --input key=k1 --input sku=a
 4. The Kit prints a declaration of what arrived. Keep the fields that the program reads:
-pub type Status { Paid Failed }
-pub type Order { Order(id: String, status: Status, note: Result(String, Nil), lines: List(Line)) }
+Status = Paid | Failed
+Order(id String, status Status, note Result(String, Nil), lines List(Line))
 A constructor stands for the provider's text in lowercase. aivk contract fill shop finds the values that are elsewhere and declares the next type. If the keys of an object are data, or a text says which form it has, see --alternatives.
 5. aivk form shop.place --use prints the grant and the call with a row for each outcome.
-Unsent: nothing left the host. Unknown: it may have happened, never send it again. Refused has the status first. The last value of Answered and Refused holds kept headers. For a committed queue see --queue.
+Unsent: nothing left the host. Unknown: it may have happened, never send it again. Refused has status too, and kept of Answered and Refused holds the headers. For a committed queue see --queue.
 6. aivk check ends with Advisory. Then your part is done."#,
     alternatives => r#"In contracts/outbound/shop.aivl, for replies that no plain record holds.
 An object whose keys are data is a List. One field of its type gets the place {key}:
-pub type Found { Found(parts: List(Part)) }
-pub type Part { Part(id: String, label: String) }
+Found(parts List(Part))
+Part(id String, label String)
 aivk form shop Part.id={key}
 If the value beside the key is no object, the field that reads it whole gets {value}. The entries are sorted by key.
 A text that says which form an object has:
-pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
+Datum = Quantity(amount Int) | Note(text String) | Unknown
 aivk form shop Datum.by=type Datum.Quantity.amount=value.amount Datum.Note=string Datum.Note.text=value
 by is the place of that text. aivk contract fill finds it and the other places if a recording shows them and the names agree. No row _ stands in for a constructor: it would hide a form that comes later (T007).
 A text without a constructor makes the whole reply Unknown. With one more, Other(String), the program gets the text.
@@ -220,11 +250,10 @@ approvals 1
 3. Approve the draft before anybody knows the reply. Then aivk contract record shop.place.paid PROJECT --key /secure/rita --input key=k1 --input sku=a sends one real request with the credential in the environment. Never repeat a request that left without asking the provider.
 4. The author chooses what to read. Review and sign again.
 Where a trust file is set, nothing is sent and no program is made without the approval. A changed file needs a new one. A new recording does not."#,
-    outbound => "In aiv.toml. A new project can use contracts/ instead, see --contract.\n[outbound.shop] # edition 4, nobody signs it\nhost='shop.example.com'\ntimeout_ms=3000\nmax_bytes=16384\nsecret_env='SHOP_TOKEN'\nbody='form' # default json\nfixed={api-version='2026-11-01'}\nkeep=['request-id']\nerror='Problem'\n[outbound.shop.types]\nStatus=['paid','failed']\nOrder=['id:String','status:Status','note:String?@meta.note','lines:List(Line)']\nLine=['units:Int']\nProblem=['code:String@error.code']\n[outbound.shop.calls.place]\nmethod='POST'\npath='/v1/orders'\nheaders={idempotency-key='key'}\ninputs=['key:String','sku:String@meta.sku']\nreply='Order'\nrefuse=[402]\nGrant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns outbound.Outcome(shop.Order,shop.Problem):\n  outbound.Answered(order, kept)\n  outbound.Refused(status, problem, kept)\n  outbound.Unsent(_) nothing left the host\n  outbound.Unknown(_, _) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nRecord replies in samples/shop.toml:\n[place.paid]\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\naivk check reads each reply with the host's client and reports the first place that disagrees (N104). An operator reviews them with aivk inspect --samples and states them in [outbound.shop].",
-    queue => "[dispatch] # with outbound, encryption, postgres\non='stage=Pending'\nsend={call='shop.place',key='key',request='order.place',settle='order.placed'}\nlookup={call='shop.search',key='delivery',request='order.search',settle='order.found'} # optional, GET\ndeadline_seconds=86400\nrequest: (String,T)->shop.PlaceInput. settle: (T,outbound.Outcome(shop.Order,shop.Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. settle must leave the selected tag. Only the current revision is sent.\nWarning: a new selector, call, dispatch key or record type needs a new queue. It skips older commits, because an earlier queue may have sent them. --include-history sends them again.",
-    web => "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nEdition 4. Pure (generated member view,request)->reply or Result(reply,reason). Public records. Keep [access].\naivk inspect --web",
+    outbound => "In aiv.toml. A new project can use contracts/ instead, see --contract.\n[outbound.shop] # nobody signs it\nhost='shop.example.com'\ntimeout_ms=3000\nmax_bytes=16384\nsecret_env='SHOP_TOKEN'\nbody='form' # default json\nfixed={api-version='2026-11-01'}\nkeep=['request-id']\nerror='Problem'\n[outbound.shop.types]\nStatus=['paid','failed']\nOrder=['id:String','status:Status','note:String?@meta.note','lines:List(Line)']\nLine=['units:Int']\nProblem=['code:String@error.code']\n[outbound.shop.calls.place]\nmethod='POST'\npath='/v1/orders'\nheaders={idempotency-key='key'}\ninputs=['key:String','sku:String@meta.sku']\nreply='Order'\nrefuse=[402]\nGrant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns Outcome(Order,Problem):\n  Answered(reply: order, kept)\n  Refused(status, refusal: problem, kept)\n  Unsent(_) nothing left the host\n  Unknown(..) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nRecord replies in samples/shop.toml:\n[place.paid]\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\naivk check reads each reply with the host's client and reports the first place that disagrees (N104). An operator reviews them with aivk inspect --samples and states them in [outbound.shop].",
+    queue => "[dispatch] # with outbound, encryption, postgres\non='stage=Pending'\nsend={call='shop.place',key='key',request='order.place',settle='order.placed'}\nlookup={call='shop.search',key='delivery',request='order.search',settle='order.found'} # optional, GET\ndeadline_seconds=86400\nrequest: (String,T)->PlaceInput. settle: (T,Outcome(Order,Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. settle must leave the selected tag. Only the current revision is sent.\nWarning: a new selector, call, dispatch key or record type needs a new queue. It skips older commits, because an earlier queue may have sent them. --include-history sends them again.",
+    web => "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nPure (generated member view,request)->reply or Result(reply,reason). Public records. Keep [access].\naivk inspect --web",
     service => r#"aiv.toml (+ --encryption)
-edition=4
 [web]
 service='item'
 base='/items'
@@ -232,60 +261,61 @@ queries.add=['n']
 [access]
 member=['n'] # Use approved fields. Omitted=owner. Owner writes. No write key.
 src/domain.aivl
-pub type Item { Item(n: Int, note: String) }
-pub type Issue { Issue(field: String) }
+Item(n Int, note String)
+Issue(field String)
 src/item.aivl
-main key next:domain.Item prior =
+main key next Item prior =
   let ok = case prior
     Error(Nil) -> True
-    Ok(old) -> old.n < next.n && next == domain.Item(..old, n: next.n)
-  !ok -> tx.Reject("order")
-  _ -> tx.Commit
-add view:domain.View body:domain.View =
-  body.n < 0 -> ~e(domain.Issue("n"))
-  _ -> Ok(domain.View(view.n + body.n))"#,
-    print => r#"show name!Print = ~p"Hello $name!""#,
-    trace => "run x!Trace = ~t(x)",
-    failure => r#"fail = ~e"missing""#,
-    constructor => "aivk discover MODULE.FUNCTION --name domain.Error\n~e(domain.Error(\"Username\",\"reserved\"))",
-    payload => "Issue = Missing | Invalid(String)\nparse s =\n  s == \"\" -> ~e(Missing)\n  s == \"?\" -> ~e(Invalid(s))\n  _ -> Ok(s)",
-    returns => "Last expression sets return type. Ending in ~p(s) returns Nil.",
+    Ok(old) -> old.n < next.n && next == Item(..old, n: next.n)
+  !ok -> Reject("order")
+  _ -> Commit
+add view View body View =
+  body.n < 0 -> Error(Issue("n"))
+  _ -> Ok(View(view.n + body.n))"#,
+    print => r#"show name!Print = print(f"Hello $name!")
+count n!Print = print(f"$n:d items")"#,
+    trace => "run x!Trace = trace(x)",
+    failure => r#"fail = Error("missing")"#,
+    constructor => "aivk discover MODULE.FUNCTION --name domain.Error\nError(domain.Error(field: \"Username\", reason: \"reserved\"))",
+    payload => "Issue = Missing | Invalid(String)\nparse s =\n  s == \"\" -> Error(Missing)\n  s == \"?\" -> Error(Invalid(s))\n  _ -> Ok(s)",
+    returns => "Last expression sets return type. print(s) returns s, also at the end of a chain.",
     boolean => "flag b =\n  b -> False\n  _ -> True",
-    parameter => "identity x:String = x",
-    bind => "twice x =\n  let y = x + 1\n  y * 2",
-    variant => "Signal = Idle | Sample(Int)",
-    effect => "log s!Print = ~p(s)",
+    parameter => "identity x String = x",
+    bind => "main!Print =\n  let s = \"Aiv\" |> print\n  print(s)\ntwice x =\n  let y = x + 1\n  y * 2",
+    variant => "Signal = Idle | Sample(Int) | Span(low Int, high Int)\nOrder(id String, total Int)",
+    effect => "log s!Print = print(s)",
     string => r#"greet name = f"Hello, $name!""#,
     presence => r#"json.has(r,"id") is True even for null."#,
-    object => r#"result n:Int s:String = #{ok:True,count:n,label:s}"#,
+    object => r#"result n Int s String = #{ok:True,count:n,label:s}"#,
     logic => "x != 0 && (x < 2 || x >= 5)",
     matches => r#"json.matches(s,"\\A[a-z]+\\z")"#,
     kind => r#"json.kind(v) == "array""#,
     size => "json.size(r@items)",
-    items => "json.items(r@items) converts json.Value to List(json.Value). Pattern match lists. json.size and json.kind need raw JSON.",
-    single => r#"main!Print = ~p"ok""#,
-    worker => "main r:json.Value = r",
+    items => "json.items(r@items) converts Value to List(Value). Pattern match lists. json.size and json.kind need raw JSON.",
+    single => r#"main!Print = print("ok")"#,
+    worker => "main r Value = r",
     decode => r#"text v k = v,k |> json.get json.text("")
 number v k = v,k |> json.get json.integer(-1)
 Use json.get for dynamic keys and v@key for literal fields. Missing yields null. text and integer use strict defaults."#,
     array => r#"main req =
   let raw = req@rows
-  json.kind(raw) == "array" && json.size(raw) > 0 -> sum(json.items(raw),0)
+  json.kind(raw) == "array" && json.size(raw) > 0 -> raw |> json.items sum(0)
   _ -> #{error:"empty"}
-sum xs n:Int = case xs
+sum xs n = case xs
   [] -> #{total:n}
   [x, ..rest] -> step(rest,n,x@value(-1))
 step rest n v =
   v < 0 -> #{error:"invalid"}
   _ -> sum(rest,n+v)"#,
     batch => r#"main r = r@rows |> json.items total(0)
-total xs n:Int = case xs
+total xs n = case xs
   [] -> #{total:n}
   [x, ..rest] -> step(rest,n,x@value(-1))
 step rest n v =
   v < 0 -> #{error:"invalid"}
   _ -> total(rest,n+v)"#,
-    fallback => r#"r@key is json.Value, missing becomes null. Only r@key(-1) Int, r@key("") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults."#,
+    fallback => r#"r@key is Value, missing becomes null. Only r@key(-1) Int, r@key("") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults."#,
     matching => "first xs = case xs\n  [] -> 0\n  [x, .._] -> x",
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
@@ -315,8 +345,8 @@ create='project.create'
 write='editor'
 capacity='quota'
 update={edit='project.edit',approve='project.approve'}
-Edition 4, explicit modules, [access], web.base only. Export pure create(ctx,parent,input) and edit(ctx,parent,old,input) returning Result(Task,Nil). Use public records. Parent matches main. Writer reads parent and tasks. quota is a parent Int."#,
-        context => r#"pub type Review { Review(now: Int, actor: String, author: String) }
+Explicit modules, [access], web.base only. Export pure create(ctx,parent,input) and edit(ctx,parent,old,input) returning Result(Task,Nil). Use public records. Parent matches main. Writer reads parent and tasks. quota is a parent Int."#,
+        context => r#"Review(now Int, actor String, author String)
 Select only needed context fields. actor, author, key are String. now, created, position are Int. For creator edits use ctx.actor == ctx.author. For independent approval use ctx.actor != ctx.author. Keep context out of client input. inspect --web may infer x-aiv-requires. Absence means unknown."#,
         capacity => "capacity='quota' counts child records against parent Int quota. Add units='weight' to sum the stored child Int weight (0..2^63-1) after each whole batch. A weighted layout requires a fresh namespace.",
         clock => "ctx.now is Unix seconds, fixed per batch. For an isolated fixture set test_clock=true under [web.records.tasks], activate its own grants and serve with AIV_TEST_RECORD_TIME=64800. Omit both settings in production.",
@@ -330,7 +360,7 @@ One atomic operation for 1–512 items. Update each key once. Use returned keys 
         evolve => r#"Extend [web.records.tasks]
 nullable=['note']
 defaults={priority=3}
-Add note: Result(String, Nil) and priority: Int to Task. Supply both in new constructors. Activate the new policy with grants. Keep every previously adopted addition and default."#,
+Add note Result(String, Nil) and priority Int to Task. Supply both in new constructors. Activate the new policy with grants. Keep every previously adopted addition and default."#,
     },
 }
 
@@ -410,7 +440,7 @@ fn scoped(
     text.push_str(if is_gleam {
         "\nGleam body only.\n"
     } else {
-        "\nBody only.\n"
+        "\nBody only. A declaration without parameters is a value. With effects write ().\n"
     });
     let fun = app.modules[module]
         .definitions
@@ -419,6 +449,7 @@ fn scoped(
         .find(|f| f.name.as_ref().is_some_and(|(_, n)| n == name))
         .expect("checked function");
     if equation {
+        text.push_str(TEMPLATE);
         let mut fields = InputFields::default();
         fields.visit_typed_function(fun);
         if !fields.0.is_empty() {
@@ -429,7 +460,7 @@ fn scoped(
             }
             let _ = printer.print_type(&fun.return_type);
             for (field, ty) in fields.0 {
-                writeln!(text, "{field}:{}", compact(&printer.print_type(ty))).unwrap();
+                writeln!(text, "{field} {}", compact(&printer.print_type(ty))).unwrap();
             }
         }
     }
@@ -451,6 +482,10 @@ fn scoped(
                     .iter()
                     .find(|v| v.name == name)
                     .map(|v| v.used_name().to_string())
+                    .or_else(|| {
+                        app.canonical
+                            .then(|| names::written(&app.bare, module, "aiv/tx", name))
+                    })
                     .or_else(|| import.used_name().map(|alias| format!("{alias}.{name}")))?;
                 Some(format!("{spelling}{suffix}"))
             })
@@ -461,14 +496,10 @@ fn scoped(
     }
     let interface = context::interface(app, module, false)?;
     if app.canonical && (row.contains("Print") || row.contains("Trace")) {
-        // Generated sigil callees have zero-width spans, so written_calls
-        // omits them. Show only direct uses, never a helper's permissions.
+        // Show only direct uses, never a helper's permissions.
         let calls = crate::describe::calls(fun);
-        if calls.contains("aiv/console.println") {
-            text.push_str(PRINT_SIGIL);
-        }
-        if calls.contains("aiv/observe.tap") {
-            text.push_str(TRACE_SIGIL);
+        if calls.contains("aiv/observe.trace") {
+            text.push_str(TRACE);
         }
     }
     for (key, spelling) in crate::describe::written_calls(fun) {
@@ -490,6 +521,11 @@ fn scoped(
             && info.effects.is_subset(row)
         {
             let sig = info.signature.strip_prefix("fn").unwrap_or(&info.signature);
+            let sig = if app.canonical && info.effects.is_empty() {
+                sig.strip_prefix("()").unwrap_or(sig)
+            } else {
+                sig
+            };
             writeln!(text, "{spelling}{}", compact(sig)).unwrap();
         }
     }
@@ -503,29 +539,26 @@ pub fn card(
     reference: bool,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<String, Diagnostic> {
-    let (app, config) = if is_gleam {
+    let app = if is_gleam {
         *sources = project::load_sources(root, gleam::EXT)?;
         let config = gleam::config(root)?;
         let beside = operation::beside(root, true)?;
-        (operation::check(&config, true, sources, &beside)?, config)
+        operation::check(&config, true, sources, &beside)?
     } else {
         let config = project::config(root)?;
-        if let Some(schema) = project::contract(&config, op)?.1 {
+        if let Some(schema) = project::contract(&config, op)? {
             return Ok(schema.lesson(op));
         }
         *sources = project::load(root)?;
-        (
-            operation::check(&config, false, sources, &project::Beside::read(root)?)?,
-            config,
-        )
+        let beside = project::Beside::read(root)?;
+        project::check_open(&config, &mut sources.clone(), &beside)?
     };
-    checked_card(&app, op, &config, is_gleam, reference, sources)
+    checked_card(&app, op, is_gleam, reference, sources)
 }
 
 pub(crate) fn checked_card(
     app: &project::Checked,
     op: &str,
-    config: &str,
     is_gleam: bool,
     reference: bool,
     sources: &BTreeMap<String, String>,
@@ -543,35 +576,28 @@ pub(crate) fn checked_card(
     if !reference {
         return scoped(app, op, &signature, is_gleam);
     }
-    let braces = "Group with braces, never parentheses.";
-    let (language, grouping) = if is_gleam {
-        ("Gleam with Aiv policy".to_string(), braces)
+    let language = if is_gleam {
+        "Gleam with Aiv policy"
     } else {
-        let edition = project::contract(config, op)?.0;
-        (
-            format!("Aiv edition {edition}"),
-            if edition >= 2 {
-                "Parentheses can group expressions."
-            } else {
-                braces
-            },
-        )
+        "Aiv"
     };
     let row = &app.effects[op];
     let mut text = format!("# {language} · Kit {VERSION} · {op}\n");
+    if app.canonical {
+        text.push_str("Use a declaration without parameters by name. With effects write (). Write f(x) for one call or x,y |> f g print for two or more.\n");
+    }
     let equation = matches!(&signature, operation::Signature::Equation(_));
+    if equation {
+        text.push_str(TEMPLATE);
+    }
     match signature {
-        operation::Signature::Equation(header) if app.canonical => writeln!(
-            text,
-            "Checked signature · {header}\nBody only. Preserve types. No leading =, comments or declarations. Optional let bindings, then one expression or Boolean rows. Use positional constructors and aligned case arms. Indent two spaces per level. Whole chains take one line, as in x,y |> f g. First matching row wins. End with a fallback.\n```\nn < 0 -> 0\n_ -> n\n```"
-        ),
         operation::Signature::Equation(header) => writeln!(
             text,
-            "Checked signature · {header}\nReturn only a single expression or decision rows. No comment, declaration or leading =. Indent continuation lines. Preserve all function types. {grouping} No closures. First match wins. End with a fallback.\n```\nn < 0 -> 0\n_ -> n\n```"
+            "Checked signature · {header}\nBody only. Preserve types. No leading =, comments or declarations. Optional let bindings, then one expression or Boolean rows. Name constructor fields and use aligned case arms. Indent two spaces per level. Whole chains take one line, as in x,y |> f g. First matching row wins. End with a fallback.\n```\nn < 0 -> 0\n_ -> n\n```"
         ),
         operation::Signature::Function(header) => writeln!(
             text,
-            "{header}\nReturn only the body. Use Gleam expressions. {grouping} Use let for bindings, #(a, b) for tuples and case n {{ 0 -> 1 _ -> n }} for branches. Last expression returns. No closures or new imports."
+            "{header}\nReturn only the body. Use Gleam expressions. Group with braces, never parentheses. Use let for bindings, #(a, b) for tuples and case n {{ 0 -> 1 _ -> n }} for branches. Last expression returns. No closures or new imports."
         ),
     }.unwrap();
     if row.is_empty() {
@@ -603,7 +629,14 @@ pub(crate) fn checked_card(
             continue;
         }
         match import.module.as_str() {
-            "aiv/observe" if app.canonical && row.contains("Trace") => text.push_str(TRACE_SIGIL),
+            "aiv/observe" if app.canonical && row.contains("Trace") => {
+                text.push_str(TRACE);
+            }
+            "aiv/tx" if app.canonical => {
+                let [commit, reject] = ["Commit", "Reject"]
+                    .map(|name| names::written(&app.bare, module, "aiv/tx", name));
+                writeln!(text, "Return {commit} or {reject}(reason). The host checks expected revision and can apply only the original intent.").unwrap();
+            }
             "aiv/tx" => writeln!(text, "Return {alias}.Commit or {alias}.Reject(reason). The host checks expected revision and can apply only the original intent.").unwrap(),
             "aiv/json" => writeln!(text, "Missing fields return null. Check {alias}.kind(v) for string, number, boolean, array, object or null. int also accepts decimal strings.").unwrap(),
             _ => {}
@@ -632,14 +665,18 @@ pub(crate) fn checked_card(
         if let Some(spelling) = spelling
             && info.effects.is_subset(row)
         {
-            if app.canonical && symbol == "aiv/console.println" {
-                text.push_str(PRINT_SIGIL);
+            if symbol == "aiv/console.print" {
+                text.push_str("print(String)->String\n");
                 continue;
             }
             if dep == "aiv/json" {
                 // Use the spelling in scope once. Retain the checked type and
                 // argument order, including unqualified or renamed imports.
                 let signature = info.signature.strip_prefix("fn").unwrap_or(&info.signature);
+                let signature = match app.canonical {
+                    true => signature.strip_prefix("()").unwrap_or(signature),
+                    false => signature,
+                };
                 writeln!(text, "{spelling}{signature}").unwrap();
                 continue;
             }
@@ -664,13 +701,24 @@ pub(crate) fn checked_card(
 
 /// Hints are fixed compiler text. Never splice source or product prose into a lesson.
 pub fn hint(code: &str, message: &str) -> Option<&'static str> {
+    let message = &message.replace("json.Value", "Value");
+    // The rows to choose from say all.
+    if message.contains("\n  For ") || message.contains("\n  To compare") {
+        return None;
+    }
     match code {
         "P003" if message.contains("decision") || message.contains("condition") => {
             Some("Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.")
         }
         "P003" => Some("Run aivk teach --error P003 for equation syntax."),
         "P006" => Some("Align arms with spaces. See aivk teach --matching."),
-        "P007" => Some("Keep edition 4. See aivk teach --error P007 for canonical syntax."),
+        "P007" => Some("See aivk teach --error P007 for the layout of a source."),
+        "P008" => Some("See aivk teach --error P008 and aivk repair PROJECT."),
+        "P009" => Some(
+            "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        ),
+        "P012" => Some("See aivk teach --error P012."),
+        "P010" => Some("aivk repair PROJECT removes every one. See aivk teach --error P010."),
         "D002" => {
             Some("Match the ordered input contract in aiv.toml. See aivk teach --error D002.")
         }
@@ -689,24 +737,33 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
         ),
         "D001" => Some("Check the operation, parameter and required call in the intent contract."),
         "T001"
-            if message.contains("List(#(String, json.Value))")
+            if message.contains("List(#(String, Value))")
                 && message.contains("List(#(String, Bool))") =>
         {
             Some(
                 "Each field in json.obj needs a JSON value. Use json.flag(b) to wrap a Bool. json.bool(v,False) reads one.",
             )
         }
-        "T001" if message.contains("    json.Value\n") && message.contains("    List(") => Some(
-            "json.size takes a JSON value. For a list use xs == [] to test emptiness or json.array(xs) to wrap it.",
-        ),
+        "T001"
+            if message.contains("Expected Value and found List(")
+                || message.contains("Expected fn(Value) ")
+                    && message.contains("found fn(List(Value)) ") =>
+        {
+            Some(
+                "json.size takes a JSON value. For a list use xs == [] to test emptiness or json.array(xs) to wrap it.",
+            )
+        }
         _ => None,
     }
 }
 
 pub fn repair(code: &str) -> Result<String, Diagnostic> {
     let help = match code {
+        "T006" => {
+            "A call to itself gets the same values that led to it, so it takes the same row again and never ends. Pass the tail of the list, as in [x, ..rest] -> x + sum(rest), or change the number that a row compares. The check looks at pure equations and only refuses what cannot end."
+        }
         "T005" => {
-            "Match the outcome with case and a row outbound.Unknown(_, _), pass it to a parameter declared as outbound.Outcome(reply, refusal), or return it, on every path. A timeout or an unexpected reply can follow a request that worked. Never treat it as a failure and never send it again. Bind the outcome after the decisions that do not need it."
+            "Match the outcome with case and a row Unknown(..), or outbound.Unknown(..) when another module declares Unknown, pass it to a parameter declared as Outcome(reply, refusal), or return it, on every path. A timeout or an unexpected reply can follow a request that worked. Never treat it as a failure and never send it again. Bind the outcome after the decisions that do not need it."
         }
         "T007" => {
             "The provider can add a form to a type of its reply. Where one row names a constructor of that type, write a row for each other one in place of _ or a name, also inside a list or a record. Write case in place of == with a constructor. Then the compiler asks for the new one. A name that only passes the value on is fine."
@@ -733,7 +790,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Write a value that the message lists. A reference names a record of the destination's types. Do not widen a destination, path or status to satisfy a call. An operator approves it."
         }
         "U004" => {
-            "The host cannot decode or send this type. NAME.aivl holds records as pub type Order { Order(id: String) }, closed sets as pub type Status { Paid Failed }, and pub type Key { Key(String) } for an input. Where a value is stands in the form: aivk form NAME Order.id=a.b. See aivk teach --alternatives for keys that are data and texts that choose."
+            "The host cannot decode or send this type. NAME.aivl holds records as Order(id String), closed sets as Status = Paid | Failed, and Key(String) for an input. Where a value is stands in the form: aivk form NAME Order.id=a.b. See aivk teach --alternatives for keys that are data and texts that choose."
         }
         "U005" => {
             "A recording has something else there. Run aivk contract fill NAME: it takes a value that sits under another key. If the type is wrong, correct it in NAME.aivl. If the place is wrong, give it with aivk form NAME TYPE.FIELD=PLACE. Declare only what the program reads."
@@ -745,7 +802,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Restore the sealed sample as it was. A new recording needs no approval, so it can stand beside it. To remove one, stop and ask."
         }
         "U008" => {
-            "Aiv passes inputs by position. Give each named input its own type: pub type Order { Order(String) } and order: Order in the record, module.Order(text) in the program. Share one only between inputs that hold the same kind of value."
+            "Aiv passes inputs by position. Give each named input its own type: Order(String) and order Order in the record, Order(text) in the program. Share one only between inputs that hold the same kind of value."
         }
         "U009" => {
             "Only the Kit writes an origin. For a reply that you or a document supplied, leave it out. Such a reply proves nothing. Restore a recording that was edited, or record again."
@@ -769,7 +826,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A pinned dependency is retired or has a published advisory. Update the Kit or remove the affected import."
         }
         "X105" => {
-            "Use aivk teach --beam. Only edition 4 console programs with approved imports and External grants can link these adapters."
+            "Use aivk teach --beam. Only console programs with approved imports and External grants can link these adapters."
         }
         "X106" => {
             "Run aivk prepare PROJECT to install missing adapters in the trusted Kit. Never load a project-supplied BEAM."
@@ -778,7 +835,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Run aivk prepare PROJECT --plan. Check the trusted Kit directory and required build tools. Repair an invalid installation separately before retrying."
         }
         "A000" | "A001" | "A004" | "A005" => {
-            "Check edition, source names and manifest declarations. Aiv uses .aivl and checked Gleam uses .gleam."
+            "Check source names and manifest declarations. Aiv uses .aivl and checked Gleam uses .gleam."
         }
         "A002" | "A010" | "E301" => {
             "Use an allowed operation from aivk context MODULE. Keep grants and call restrictions fixed."
@@ -811,7 +868,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Restore reachable effects, including delegated writes. Test the actual outcome. A matching effect set alone cannot prove execution."
         }
         "C008" => {
-            "Keep all public types fixed. A new recursive call can narrow an inferred type in an untouched function."
+            "Keep all public types fixed. A new recursive call can narrow an inferred type in an untouched function. No header states the type of a result, so a body that gives Ok(n) alone leaves the type of its Error open. Keep a row that gives it, or edit the module itself."
         }
         "F001" => {
             "The source, contract or Kit changed after the preview. Run aivk repair PROJECT again and choose from the new base. Nothing was written."
@@ -856,7 +913,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk discover MODULE.FUNCTION --from arg.field or --args arg,Int --to Bool. none means no authorized match."
         }
         "D004" => {
-            "Edition 4 · main key next:domain.Item prior = tx.Commit or tx.Reject(reason). Use a public labelled record. Key is String. Prior is Ok(old) or Error(Nil) when absent."
+            "main key next Item prior = Commit or Reject(reason). Use a public labelled record. Key is String. Prior is Ok(old) or Error(Nil) when absent."
         }
         "D005" => {
             "Validate each snapshot locally. Check product.toml and decision.json if present. A failed comparison requires full review."
@@ -865,7 +922,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Check intent in aiv.toml against the approved specification. Name an existing module.function and supply at least one property. Match params to parameter names and via to a required direct call. Give goal and each parameter a nonempty single line of at most 240 characters. Review stale properties with the owner before changing policy."
         }
         "J001" => {
-            "Use a separate pure edition 4 client with main(), local imports and no grants. Keep services, adapters, infrastructure and secrets outside the client."
+            "Use a separate pure client with main(), local imports and no grants. Keep services, adapters, infrastructure and secrets outside the client."
         }
         "J002" => {
             "Bound integer literals, inputs and intermediate results to ±9007199254740991 for JavaScript. Use BEAM for unrestricted integers."
@@ -881,10 +938,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Inspect the failing input. Native execution rejects overflowing intermediates. Use BEAM for unrestricted integers."
         }
         "N005" => {
-            "Check the pattern in json.matches or text.matches. ARM64 accepts ASCII ranges, ordinary groups, (?:...) and a leading (?i). Use OTP for lookaround and other unsupported pattern syntax."
+            r"ARM64 accepts the Supported patterns of docs/research/arm64.md and no others. Write [[:digit:]] as [0-9], \w as [A-Za-z0-9_], a{2,} as aaa*, a{,2} as a{0,2} and (ab){2} as (ab)(ab). Escape a literal ], { or }. Drop a lazy ? after a quantifier, which cannot change a Bool. Use OTP for lookaround, possessive quantifiers and backreferences."
         }
         "N006" => {
-            "Read details.differences. Each row names a case and what each target did with it. A case that stops on both targets is listed too, because no answer was compared. Keep the rule on OTP, or change it until both agree: bound integers to signed 64 bits, avoid Float comparisons near binary32 precision and use pattern syntax that ARM64 implements."
+            "Read details.differences. Each row names a case and what each target did with it. A case that stops on both targets is listed too, because no answer was compared. Keep the rule on OTP, or change it until both agree: bound integers to signed 64 bits and use pattern syntax that ARM64 implements."
         }
         "N007" => {
             "Start Docker with the pinned Linux ARM64 image already in its cache, or run check-targets on a Linux ARM64 host. The Kit never pulls the image."
@@ -932,7 +989,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Owner writes are built in. Remove access.write only if this matches the requirement. List approved read roles in [access]. Omitted fields are owner-only."
         }
         "H005" => {
-            "Edition 4 web.service generates a fresh domain record per query. Name it on the first parameter. Keep the approved field list fixed. See aivk teach --service."
+            "web.service generates a fresh domain record per query. Name it on the first parameter. Keep the approved field list fixed. See aivk teach --service."
         }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."
@@ -1047,7 +1104,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Check both layouts, votes, disabled grant epochs and keys. Rollback requires the exact original copy. Audit both namespaces before retrying. See aivk teach --repartition."
         }
         "P427" => {
-            "Restore approved member, editor and owner lists in edition 4. Each field occurs once. Check sql_plaintext separately. Do not mix with access.read."
+            "Restore approved member, editor and owner lists. Each field occurs once. Check sql_plaintext separately. Do not mix with access.read."
         }
         "P420" => {
             "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."
@@ -1072,7 +1129,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Run audit --deep with the service login. Use a private 0600 token directory file for protected reads. Never put tokens on the command line."
         }
         "P410" => {
-            "Accept privacy.Principal and privacy.Email and return only privacy.Reply. Remove all effects. See aivk teach --privacy."
+            "Accept Principal and Email and return only Reply. Remove all effects. See aivk teach --privacy."
         }
         "P401" => {
             "Transactions need an approved key reference and dedicated role. See aivk teach --encryption. Existing SQL plans require explicit per-column visibility."
@@ -1092,32 +1149,54 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "P407" => {
             "Check deployment permissions and the approved login. Existing plaintext needs an explicit offline import."
         }
-        "P001" => {
-            "Check delimiters and commas. Use #(a,b) for tuples and f(x) for calls. Try aivk suggest on an Aiv project."
-        }
+        "P001" => "Check delimiters and commas. Use #(a,b) for tuples and f(x) for calls.",
         "P006" => {
             "Indent pattern -> result rows two spaces under case and align them. Keep each pattern on one line. Move complex arms to helpers."
         }
         "P007" => {
-            "Edition 4 starts equations in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, positional constructors, True/False and ~p, ~t, ~e."
+            "Start equations in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, constructor fields by name, declarations without parameters by name unless they have effects, True/False. List effects once, in alphabetical order, as in main!Print,Read."
+        }
+        "P008" => {
+            "Write a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. A module cannot declare a name that a module in its imports declares. aivk repair rewrites every use in a module at once. Functions always keep their module."
+        }
+        "T008" => {
+            "A type beside equations belongs to its module, and only that module builds one. Call an exported equation that gives one, as the refusal says. If every module may build it, declare the type in a module that holds only types."
+        }
+        "T009" => {
+            "A type beside equations belongs to its module. Another module can hold a value, compare it and pass it on, but not read a field or match a constructor. Call an exported equation that reads it, as the refusal says, or export one."
+        }
+        "P012" => {
+            "A name in a pattern is new and takes any value. To compare with a value, name it in a guard, as in User(id, ..) if id == admin -> result. To bind, choose a name that no parameter, let, outer pattern or value of the module has."
+        }
+        "C010" => {
+            "aivk skeleton MODULE.FUNCTION needs something that determines the equation: its header, its inputs in aiv.toml or a call to it. Name another parameter with --case. aivk skeleton MODULE drafts every equation that the module calls and lacks."
+        }
+        "P011" => {
+            "A ? stands for an expression that is still missing. It checks as the type that its place needs. A program with one never builds, runs or ships. aivk skeleton MODULE.FUNCTION writes the header, one row per alternative and a hole in each."
+        }
+        "P010" => {
+            "Write the type of a parameter only where its equation needs it. Reading a field does, as in across p Point = p.x. Arithmetic does not, as in twice n = n * 2. A new body can change that. fill and compose adjust the header by themselves."
+        }
+        "P009" => {
+            "Write two or more fields by name, as in Order(id, amount: total). A variable with the field's name stands alone. Order(total, id) could mean the names or the places, so give bare names in the declared order, or a label to each value. A pattern skips fields with a final .. and one field stays positional, as in Ok(x). Declare the names too, as in Range(low Int, high Int)."
         }
         "P005" => {
-            r#"Print literals with ~p"Hello $name!" and variables with ~p(s). Trace with ~t(value). Use ~e"missing" for a code and ~e(domain.Missing) for a typed payload."#
+            r#"Aiv has no sigils. Print with print("Hello"), print(f"Hello $name!") print(f"total $n:d") for an Int or a last stage, as in s |> loud print. Trace with trace(value). Fail with Error("missing") for a code or Error(Missing) for a typed payload."#
         }
         "P004" => {
-            "Write r@id or r@qty(0) without spaces. Use one literal fallback on the last field. Separate unique object keys with commas, as in #{id:r@id,ok:True}. In f\"$name\", use a String variable or $$ for a dollar."
+            "Write r@id or r@qty(0) without spaces. Use one literal fallback on the last field. Separate unique object keys with commas, as in #{id:r@id,ok:True}. In f\"$name\", use a String variable with :d for an Int, as in $n:d, or $$ for a dollar. A pipe template takes $0 and $0:d."
         }
         "T004" => {
-            "Make the Result the last expression or match both outcomes with case. ~e(reason) constructs Error(reason) and never exits early."
+            "Make the Result the last expression or match both outcomes with case. Error(reason) constructs Error(reason) and never exits early."
         }
         "T003" => {
-            "Object fields accept String, Int, Bool or json.Value. Type unresolved parameters, as in n:Int. Wrap a List(json.Value) with json.array(xs)."
+            "Object fields accept String, Int, Bool or Value. Type unresolved parameters, as in n Int. Wrap a List(Value) with json.array(xs)."
         }
         "P003" => {
             "Write name x y = expression on one line. Indent continuation lines for case arms, leading let bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm."
         }
         "P002" | "E202" | "E205" => {
-            "Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = ~p\"ok\"."
+            "Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = print(\"ok\")."
         }
         "T001" | "T002" => {
             "Compare argument order and result types with the checked interface. Verify every case branch returns the same type. Preview fixes with aivk repair PROJECT."
@@ -1136,7 +1215,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Policy fixes the quantity, selector and routes. Use move invalid CODE short CODE with no route lines."
         }
         "R010" => {
-            "Use a dedicated module with one export, edition 2 and a valid transition schema. Ask the owner to resolve invalid policy."
+            "Use a dedicated module with one export and a valid transition schema. Ask the owner to resolve invalid policy."
         }
         "R002" | "R009" => {
             "Use one clause per line. Write optional stop CODE if CONDITION (use && and ||), one move and optional set FIELD = EXPRESSION clauses. Use move invalid CODE short CODE if policy fixes the routes. Otherwise use move AMOUNT by SELECTOR invalid CODE short CODE followed by VALUE: SOURCE -> DESTINATION routes."

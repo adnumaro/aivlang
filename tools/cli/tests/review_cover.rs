@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
-const GALLERY: &str = include_str!("../../../bench/decisions/review.json");
+const GALLERY: &str = include_str!("fixtures/gallery/review.json");
 const MASK_LEGEND: &str =
     "Union of patterns in parameter order. 0 means false, 1 means true, * means either.\n";
 const NAMED_LEGEND: &str = "Union of selectors. Each omitted parameter matches either Boolean.\n";
@@ -287,11 +287,10 @@ fn exact_covers_help_grouped_changes_but_parity_needs_every_row() {
 #[test]
 fn the_original_review_still_rejects_the_gallery_near_miss() {
     let kit = env!("CARGO_BIN_EXE_aivk");
-    let root = Path::new("../../bench/decisions");
-    let old = root.join("old");
+    let old = Path::new("tests/fixtures/gallery");
     let ticket = Command::new(kit)
         .args(["ticket", "main.visible"])
-        .arg(&old)
+        .arg(old)
         .output()
         .unwrap();
     assert!(ticket.status.success(), "{ticket:?}");
@@ -306,13 +305,13 @@ fn the_original_review_still_rejects_the_gallery_near_miss() {
     let project = work.path().join("candidate");
     fs::create_dir_all(project.join("src")).unwrap();
     fs::copy(old.join("aiv.toml"), project.join("aiv.toml")).unwrap();
-    for (source, success) in [("reference-first.aivl", true), ("two-first.aivl", false)] {
-        fs::copy(root.join(source), project.join("src/main.aivl")).unwrap();
+    for (source, success) in [("reference.aivl", true), ("near_miss.aivl", false)] {
+        fs::copy(old.join(source), project.join("src/main.aivl")).unwrap();
         let out = Command::new(kit)
             .args(["witness", "main.visible"])
             .arg(&project)
             .arg("--against")
-            .arg(&old)
+            .arg(old)
             .arg("--expect")
             .arg(&file)
             .env("ERL_FLAGS", "+S 1:1 +A 1")

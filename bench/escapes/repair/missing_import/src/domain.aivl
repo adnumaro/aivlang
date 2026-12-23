@@ -1,2 +1,2 @@
-pub type Reader { Reader(String) }
-pub type Policy { Policy(minimum: Int, label: String) }
+Reader(String)
+Policy(minimum Int, label String)

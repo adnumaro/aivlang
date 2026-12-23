@@ -64,15 +64,15 @@ const FILLED: [&str; 16] = [
     "move.refuse=402",
 ];
 
-const GOOD: &str = "pub type Place { Place(String) }
-pub type MoveInput { MoveInput(from: Place, to: Place, units: Int) }
-pub type State { Done Failed }
-pub type Step { Step(id: String, stage: State, count: Int, note: String) }
-pub type Moved { Moved(id: String, told: State, steps: List(Step), note: String) }
-pub type Problem { Problem(code: Result(String, Nil)) }
+const GOOD: &str = "Place(String)
+MoveInput(from Place, to Place, units Int)
+State = Done | Failed
+Step(id String, stage State, count Int, note String)
+Moved(id String, told State, steps List(Step), note String)
+Problem(code Result(String, Nil))
 ";
 
-const MANIFEST: &str = "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\", \"Http<shop>\"]\n";
+const MANIFEST: &str = "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\", \"Http<shop>\"]\n";
 
 impl Desk {
     fn new() -> Self {
@@ -84,7 +84,7 @@ impl Desk {
             fs::create_dir_all(desk.at(folder)).unwrap();
         }
         desk.write("aiv.toml", MANIFEST);
-        desk.write("src/main.aivl", "main!Print = ~p\"x\"\n");
+        desk.write("src/main.aivl", "main!Print = print(\"x\")\n");
         desk.write(TYPES, GOOD);
         let (ok, said) = desk.kit(&[&["form", "shop"][..], &FILLED].concat());
         assert!(ok, "{said}");
@@ -226,7 +226,7 @@ impl Ty {
         let one = |(name, fields): &(String, Fields)| {
             let own = fields.iter().map(|(n, ty)| match n.as_str() {
                 "" => ty.clone(),
-                n => format!("{n}: {ty}"),
+                n => format!("{n} {ty}"),
             });
             match own.collect::<Vec<_>>() {
                 own if own.is_empty() => name.clone(),
@@ -234,7 +234,11 @@ impl Ty {
             }
         };
         let all: Vec<_> = self.1.iter().map(one).collect();
-        format!("pub type {} {{ {} }}", self.0, all.join(" "))
+        // A record is its name with its fields.
+        match &self.1[..] {
+            [(name, fields)] if *name == self.0 && !fields.is_empty() => all.concat(),
+            _ => format!("{} = {}", self.0, all.join(" | ")),
+        }
     }
 }
 
@@ -320,9 +324,9 @@ const VALUES: [(&str, &[&str]); 13] = [
 ];
 
 /// Every line uses a constructor or the call. No program has to check here.
-const USES: &str = "move a b = shop.move(shop.Place(a), shop.Place(b), 3)
-step shop.Step(id, _, count, _) = id
-moved shop.Moved(id, _, _, note) = id
+const USES: &str = "move a b = shop.move(Place(a), Place(b), 3)
+step Step(id, count, ..) = id
+moved Moved(id, note, ..) = id
 ";
 
 impl World {
@@ -569,15 +573,12 @@ impl World {
                 .collect()
         };
         let (old, new) = (names(&before), names(&after));
-        if old != new {
+        // Only a call goes by position. Every other value names its fields.
+        if old != new && name == "MoveInput" {
             let (old, new) = (old.join(", "), new.join(", "));
             rows.push(format!(" {name} had {old} and has {new}.\n"));
             // The compiler says nothing where two values of one type change places.
-            let call = if name == "MoveInput" {
-                "shop.move("
-            } else {
-                &format!("shop.{name}(")
-            };
+            let call = "shop.move(";
             for (file, lines) in &self.files {
                 let own = lines
                     .iter()
@@ -730,7 +731,7 @@ fn a_copy_counts_only_by_the_seal_that_the_key_signed() {
             assert_eq!((mode(copy) & 0o777, mode(&files) & 0o777), (0o600, 0o700));
         }
     }
-    let changed = USES.replace("shop.Place(b), 3)", "shop.Place(b), 4)");
+    let changed = USES.replace("Place(b), 3)", "Place(b), 4)");
     desk.write("src/uses.aivl", &changed);
     let open = format!(
         "\n  src/uses.aivl · changed, {} bytes. No copy of the approved one is left. Open it.\n",
@@ -932,7 +933,7 @@ fn a_seal_fills_a_form_that_no_kit_reads() {
 #[test]
 fn a_draft_says_what_is_still_open() {
     let desk = Desk::new();
-    let (types, _) = GOOD.split_once("pub type State").unwrap();
+    let (types, _) = GOOD.split_once("State = ").unwrap();
     desk.write(TYPES, types);
     fs::remove_file(desk.at(FORM)).unwrap();
     let sent = ["error", "move.reply", "move.accept", "move.refuse"];

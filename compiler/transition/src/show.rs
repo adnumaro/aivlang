@@ -325,10 +325,28 @@ impl Message {
         Self(out)
     }
 
-    pub fn and(mut self, line: &'static str) -> Self {
-        self.0.push('\n');
-        self.0 += line;
+    /// A row of source that the reader copies. It appears as it is or not at all,
+    /// because a character that is written out makes another program.
+    pub fn row(text: &str) -> Option<Self> {
+        let rest = text.trim_start_matches(' ');
+        (text.len() - rest.len() <= 40 && one_line(rest) == rest).then(|| Self(text.into()))
+    }
+
+    /// Go on in the same line.
+    pub fn more(mut self, text: impl Into<Message>) -> Self {
+        self.0 += &text.into().0;
         self
+    }
+
+    /// Go on with another message, whose further lines are indented.
+    pub fn nest(mut self, other: &Message) -> Self {
+        self.0 += &other.0.replace('\n', "\n  ");
+        self
+    }
+
+    pub fn and(mut self, line: impl Into<Message>) -> Self {
+        self.0.push('\n');
+        self.more(line)
     }
 }
 
@@ -579,6 +597,25 @@ mod tests {
         assert_eq!(Shown::from(Name("src/main.aivl")).as_str(), "src/main.aivl");
         assert_eq!(Shown::from(Name("a\nb")).as_str(), "\"a\\nb\"");
         assert_eq!(Shown::from(Name("a  b")).as_str(), "\"a  b\"");
+    }
+
+    #[test]
+    fn a_row_of_source_is_shown_as_it_is_or_not_at_all() {
+        let row = |text: &str| Message::row(text).map(|row| row.to_string());
+        for text in ["  _ -> \"ñ\"", "", "            x"] {
+            assert_eq!(row(text).as_deref(), Some(text));
+        }
+        for text in [
+            "a\nOK",
+            "\"\u{202e}\"",
+            "\"a     b\"",
+            "\"\t\"",
+            "\"\u{200b}\"",
+        ] {
+            assert_eq!(row(text), None, "{text:?}");
+        }
+        let message = Message::from("Write ").more(Message::row("a").unwrap());
+        assert_eq!(&*message.and("b\nc".to_owned()), "Write a\nb\\u000ac");
     }
 
     #[test]

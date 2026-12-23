@@ -5,7 +5,7 @@
 
 # Aiv core
 
-The implementation in this directory defines Aiv. Change it in place when a language decision changes. The compiler crate and the Kit share the Aiv release version from the [workspace](../Cargo.toml). The standard Gleam CLI builds the alternative profile from unchanged `.gleam` sources. `aivk check-gleam` runs our type and effect checks over that source independently. `parse_module` preserves the original grammar. `parse_aiv_module` enables experimental grouping for Aiv edition 2. New projects use edition 4. The equation frontend introduced in edition 3 opts into sigil tokenization. A missing edition retains edition 1.
+The implementation in this directory defines Aiv. Change it in place when a language decision changes. The compiler crate and the Kit share the Aiv release version from the [workspace](../Cargo.toml). The standard Gleam CLI builds the alternative profile from unchanged `.gleam` sources. `aivk check-gleam` runs our type and effect checks over that source independently. `parse_module` preserves the original grammar and reads those sources. `parse_aiv_module` adds grouping with parentheses and reads the libraries that the Kit writes in that form. The equation front end of the Kit reads Aiv.
 
 | Component | Responsibility |
 |---|---|
@@ -18,7 +18,7 @@ The implementation in this directory defines Aiv. Change it in place when a lang
 | [pretty-arena](pretty-arena/Cargo.toml) | Document layout and rendering |
 | [hexpm](hexpm/Cargo.toml) | Package metadata and dependency support |
 
-The [Kit](../tools/cli/src/main.rs) reads the project and its policies. Its [syntax layer](../tools/cli/src/syntax.rs) handles Aiv declarations before [calling the core](../tools/cli/src/backend.rs). [Effect analysis](../tools/cli/src/effects.rs) checks the typed tree before emission. The [runtime](../tools/cli/src/runtime.rs) compiles and packages the result. A language change may involve more than one of these stages.
+The [Kit](../tools/cli/src/main.rs) reads the project and its policies. Its [syntax layer](../tools/cli/src/syntax.rs) handles Aiv declarations before [calling the core](../tools/cli/src/backend.rs). [Effect analysis](../tools/cli/src/effects.rs) checks the typed tree before emission. The [runtime](../tools/cli/src/runtime.rs) compiles and packages the result. Optional Kit builds add the [JavaScript backend](../backends/javascript/README.md) and the [native ARM64 backend](../docs/research/arm64.md). A language change may involve more than one of these stages.
 
 ## Working on the compiler
 
@@ -37,12 +37,12 @@ just test
 
 The original six crates started from [Gleam 1.19.2 at ed41eace2dd89054eb2d744c33925261d1eff32e](https://github.com/gleam-lang/gleam/tree/ed41eace2dd89054eb2d744c33925261d1eff32e). We retain the [Apache 2.0 licence](LICENCE), copyright notices, dependency licences, tests and fixtures. That revision had no separate NOTICE file. The original CLI, language server, formatter and WebAssembly wrapper are outside this workspace.
 
-Aiv changed the crate layout, package identity, workspace dependency declarations, documentation example, template check, build fingerprint, formatting and snapshot paths. The retained test expectations are unchanged. In dev.6 we removed the unused HTML documentation generator, its site assets, its 60 tests and the pulldown-cmark dependency. The product guide has its own source under docs/research. The JavaScript target in the general compiler remains covered by inherited tests. Aiv applications ship only the selected BEAM modules. [Gleam compatibility](core/src/version.rs) is independent of the Aiv release number. The shared [lockfile](../Cargo.lock) pins registry dependencies. No Git checkout of Gleam is required.
+Aiv changed the crate layout, package identity, workspace dependency declarations, documentation example, template check, build fingerprint, formatting and snapshot paths. The retained test expectations are unchanged. Aiv removed the unused HTML documentation generator, its site assets, its 60 tests and the pulldown-cmark dependency. The product guide has its own source under docs/research. The JavaScript target in the general compiler remains covered by inherited tests. A BEAM application ships only the selected modules. [Gleam compatibility](core/src/version.rs) is independent of the Aiv release number. The shared [lockfile](../Cargo.lock) pins registry dependencies. No Git checkout of Gleam is required.
 
 Aiv removed unused `lsp-server` and build-time `serde_derive` from the compiler manifest and unused `url`, `http-auth-basic` and `prost-build` from `hexpm`. Generated protobuf sources are present. Restore the build dependency before using the optional regeneration instructions in `hexpm/build.rs`. The local ignore rule includes `core/src/build/` in version control.
 
 The [transition compiler](transition/src/lib.rs) shares the release version, manifest and transition grammar with Kit. It has no dependency on the Gleam-derived crates. Run `cargo tree -p aiv-transition --locked` to see the complete build graph. `cargo build -p aiv-transition --locked --release` builds the standalone compiler without the Kit or Erlang. Clang is needed to compile its generated C++23.
 
-## Edition 3
+## The equation parser
 
-[The token entry point](core/src/parse.rs) accepts spanned tokens from the [equation parser](../tools/cli/src/equations.rs). It preserves source byte coordinates when the Kit supplies visibility, imports and punctuation. [The manifest](transition/src/manifest.rs) carries optional intent. The Kit checks its parameter and call references after inference. See the [language reference](../docs/research/equations.md).
+[The token entry point](core/src/parse.rs) accepts spanned tokens from the [equation parser](../tools/cli/src/equations.rs). It preserves source byte coordinates when the Kit supplies visibility, imports and punctuation. [The manifest](transition/src/manifest.rs) carries optional intent. The Kit checks its parameter and call references after inference. See the [language reference](../docs/research/reference.md).

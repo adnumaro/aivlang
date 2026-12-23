@@ -1,9 +1,9 @@
 move from to!Http<shop> =
-  let result = shop.move(shop.Place(from), shop.Place(to), 3)
+  let result = shop.move(Place(from), Place(to), 3)
   describe(result)
 
-describe result:outbound.Outcome(shop.Moved, Nil) = case result
-  outbound.Answered(moved, _) -> moved.id
-  outbound.Refused(_, _, _) -> "refused"
-  outbound.Unsent(_) -> "not sent"
-  outbound.Unknown(_, _) -> "unknown"
+describe result = case result
+  Answered(reply: Moved(id, ..), ..) -> id
+  Refused(..) -> "refused"
+  Unsent(_) -> "not sent"
+  Unknown(..) -> "unknown"

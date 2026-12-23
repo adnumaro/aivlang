@@ -1,4 +1,4 @@
-normalize text:String!Machine =
+normalize text!Machine =
   let p = machine.ptr(text)
   let n = machine.load(p)
   n > 16384 -> 0
@@ -32,7 +32,7 @@ digit p!Machine =
 
 field p!Machine = digit(p)*262144+digit(p+1)*4096+digit(p+2)*64+digit(p+3)
 
-lookup text:String stride key pair!Machine =
+lookup text stride key pair!Machine =
   let table = machine.ptr(text)
   search(table+8,stride,key,pair,0,machine.load(table)/stride)
 
@@ -51,7 +51,7 @@ midpoint base stride key pair lo hi i!Machine =
 
 combining c!Machine =
   c < 768 -> 0
-  _ -> class_value(lookup(nfc_data.classes(),8,c,False))
+  _ -> nfc_data.classes,8,c,False |> lookup class_value
 
 class_value row!Machine =
   row == 0 -> 0
@@ -60,7 +60,7 @@ class_value row!Machine =
 decompose c dst!Machine =
   c >= 44032 && c < 55204 -> syllable(c-44032,dst)
   c < 192 -> push(dst,c,0)
-  _ -> mapping(c,dst,lookup(nfc_data.decompositions(),12,c,False))
+  _ -> mapping(c,dst,lookup(nfc_data.decompositions,12,c,False))
 
 mapping c dst row!Machine =
   row == 0 -> push(dst,c,combining(c))
@@ -165,7 +165,7 @@ combine first c!Machine =
   c < 768 -> 0
   first >= 4352 && first <= 4370 && c >= 4449 && c <= 4469 -> 44032+((first-4352)*21+c-4449)*28
   first >= 44032 && first < 55204 && (first-44032)%28 == 0 && c > 4519 && c < 4547 -> first+c-4519
-  _ -> pair_value(lookup(nfc_data.compositions(),12,first*16777216+c,True))
+  _ -> nfc_data.compositions,12,first*16777216+c,True |> lookup pair_value
 
 pair_value row!Machine =
   row == 0 -> 0
@@ -177,9 +177,9 @@ encode p end dst!Machine =
 
 write_scalar dst c!Machine =
   c < 128 -> write_byte(dst,c)
-  c < 2048 -> continuation(write_byte(dst,192+c/64),c)
-  c < 65536 -> tail(write_byte(dst,224+c/4096),c)
-  _ -> tail(continuation(write_byte(dst,240+c/262144),c/4096),c)
+  c < 2048 -> dst,192+c/64 |> write_byte continuation(c)
+  c < 65536 -> dst,224+c/4096 |> write_byte tail(c)
+  _ -> write_byte(dst,240+c/262144),c/4096 |> continuation tail(c)
 
 tail dst c!Machine =
   let after = continuation(dst,c/64)
@@ -191,7 +191,7 @@ write_byte dst b!Machine =
   let _ = machine.put(dst,b)
   dst+1
 
-complete text:String!Machine =
+complete text!Machine =
   let p = machine.ptr(text)
   valid(p+8,p+8+machine.load(p))
 

@@ -1,45 +1,49 @@
-main project:domain.Project = project.quota >= 0 && project.closes_at > 0
+main project Project = project.quota >= 0 && project.closes_at > 0
 
-create ctx:domain.Time project:domain.Project input:domain.Title =
-  ctx.now < project.closes_at && alive(input.effort) -> Ok(domain.Task(input.title, tags(input.effort), label(input.effort)))
-  _ -> ~e(Nil)
+create ctx Time project Project input Title =
+  ctx.now < project.closes_at && alive(input.effort) -> Ok(Task(title: input.title, tags: tags(input.effort), label: label(input.effort)))
+  _ -> Error(Nil)
 
-tags effort:Int =
-  effort == 3 && binary32(1) -> ["a", "b"]
+tags effort =
+  effort == 3 && arm64(30) -> ["a", "b"]
   effort == 3 -> ["a\",\"b"]
   effort > 100 -> many(effort, [])
   _ -> []
 
-many n:Int found:List(String) =
+many n found =
   n == 0 -> found
   _ -> many(n - 1, ["hello", ..found])
 
-label effort:Int =
-  effort == 9 && binary32(1) -> "binary32"
-  effort == 9 -> "double"
+label effort =
+  effort == 9 && arm64(30) -> "ARM64"
+  effort == 9 -> "OTP"
   _ -> "same"
 
-alive effort:Int =
+alive effort =
   effort == 7 -> wide(1) * wide(1) > 0 && huge(far(1)) >. 1.0
   effort == 8 -> never(1) == 0
   _ -> True
 
-binary32 n:Int = share(n) +. share(n + 1) == 0.3
+arm64 copies =
+  let long = repeated("a", copies)
+  json.matches(long, "(a+)+b|a$")
 
-share tier:Int = case tier
-  1 -> 0.1
-  _ -> 0.2
+repeated unit copies =
+  copies == 0 -> ""
+  _ -> unit <> repeated(unit, copies - 1)
 
-wide n:Int = n * 4294967296
+wide n = n * 4294967296
 
-far n:Int = case n
+far n = case n
   1 -> 1.0e30
   _ -> 1.0
 
-square x:Float = x *. x
+square x = x *. x
 
-quad x:Float = square(x) *. square(x)
+quad x = square(x) *. square(x)
 
-huge x:Float = quad(x) *. quad(x) *. quad(x) *. quad(x)
+huge x = quad(x) *. quad(x) *. quad(x) *. quad(x)
 
-never n:Int = never(0 - n)
+never n = again(0 - n)
+
+again n = never(n)

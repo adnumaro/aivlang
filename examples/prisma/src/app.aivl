@@ -1,20 +1,20 @@
 main = start(0)
 
-start theme_id:Int = domain.Model(theme_id == 1,1,1,9,1)
+start theme_id = Model(night: theme_id == 1,form: 1,palette: 1,layers: 9,edition: 1)
 
-receive m:domain.Model name:String key:Int value:String =
-  name == "theme" && key == 1 && value == "paper" -> domain.Model(..m,night: False)
-  name == "theme" && key == 2 && value == "space" -> domain.Model(..m,night: True)
-  name == "form" && key >= 1 && key <= 3 -> domain.Model(..m,form: key)
-  name == "palette" && key >= 1 && key <= 4 -> domain.Model(..m,palette: key)
-  name == "depth" && key >= 4 && key <= 12 -> domain.Model(..m,layers: key)
+receive m name key value =
+  name == "theme" && key == 1 && value == "paper" -> Model(..m,night: False)
+  name == "theme" && key == 2 && value == "space" -> Model(..m,night: True)
+  name == "form" && key >= 1 && key <= 3 -> Model(..m,form: key)
+  name == "palette" && key >= 1 && key <= 4 -> Model(..m,palette: key)
+  name == "depth" && key >= 4 && key <= 12 -> Model(..m,layers: key)
   name == "mix" && key == 1 -> vary(m,m.edition%99+1)
   _ -> m
 
-vary m:domain.Model next = domain.Model(m.night,m.form%3+1,(m.palette+next%3)%4+1,(m.layers+next)%9+4,next)
+vary m Model next = Model(night: m.night,form: m.form%3+1,palette: (m.palette+next%3)%4+1,layers: (m.layers+next)%9+4,edition: next)
 
-view m:domain.Model width:Int = screen.view(m,width >= 900)
+view m width = screen.view(m,width >= 900)
 
-styles m:domain.Model width:Int height:Int = theme.styles(m,width,height)
+styles m width height = theme.styles(m,width,height)
 
-draw m:domain.Model width:Int height:Int = layout.project(view(m,width),styles(m,width,height),width,height)
+draw m width height = layout.project(view(m,width),styles(m,width,height),width,height)

@@ -232,7 +232,7 @@ pub mod limit {
     pub const CONSTRUCTOR: &str = "A constructor has at most 64 letters and digits.";
     pub const FIELD: &str = "A field has at most 64 characters, and none is called by.";
     pub const PARAMETERS: &str = "A type has no parameters.";
-    pub const IMPORT: &str = "The file imports nothing.";
+    pub const EQUATION: &str = "The file holds types and no equation.";
     pub const KIND: &str = "The type of a field is String, Int, Bool, a type of this file, List(T), or Result(T, Nil) for a value that may be missing.";
     pub const UNNAMED: &str = "Each field has a name. Two go without: the one value of a type that keeps inputs apart, as Order(String), and one Other(String), which carries any other text.";
     pub const COUNT: &str =
@@ -250,7 +250,7 @@ pub mod limit {
         CONSTRUCTOR,
         FIELD,
         PARAMETERS,
-        IMPORT,
+        EQUATION,
         KIND,
         UNNAMED,
         COUNT,
@@ -1046,7 +1046,7 @@ mod tests {
 
     fn check(outbound: &str) -> Result<crate::Manifest, crate::Diagnostic> {
         manifest(&format!(
-            "edition = 4\nentry = 'main'\n[modules.main]\nexports = ['main']\n{outbound}"
+            "entry = 'main'\n[modules.main]\nexports = ['main']\n{outbound}"
         ))
     }
 
@@ -1156,13 +1156,6 @@ mod tests {
             assert!(!error.message.contains("synthetic"), "{error:?}");
             assert!(!error.message.contains("PAY_TOKEN"), "{error:?}");
         }
-    }
-
-    #[test]
-    fn outbound_requires_edition_four() {
-        let source =
-            format!("edition = 3\nentry = 'main'\n[modules.main]\nexports = ['main']\n{PAYMENTS}");
-        assert_eq!(manifest(&source).err().unwrap().code, "N101");
     }
 
     /// Entries and choices come from a contract file, never from aiv.toml. This

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compile identical Edition 4 sources for OTP and freestanding Linux ARM64.
+# Compile identical sources for OTP and freestanding Linux ARM64.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 kit=${AIVK:-"$PWD/bin/native/aivk"}
@@ -24,7 +24,6 @@ pair() {
     mkdir -p "$project/src"
     cp "bench/arm64/portable/$1.aivl" "$project/src/main.aivl"
     cat > "$project/aiv.toml" <<'END'
-edition = 4
 entry = "main"
 [modules.main]
 exports = ["main"]

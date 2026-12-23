@@ -1,9 +1,8 @@
-edition = 4
 entry = "project"
 
 [modules.project]
 exports = ["main", "create", "edit", "approve"]
-imports = ["domain"]
+imports = ["domain", "aiv/json"]
 
 [modules.domain]
 exports = []

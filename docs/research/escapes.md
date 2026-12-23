@@ -1,6 +1,6 @@
 # What did passing tests miss?
 
-**Review record · 22 December 2026 · Edition 4.** Five agents each built one roadmap item on its own branch. Every branch arrived with a passing suite and a confident report. Reviewers who had not written the code then found 16 defects that sent a branch back, and a seventeenth in the released Kit. All five branches merged after a third round. The [reproductions](../../bench/escapes/README.md) are kept with the commit where each one escaped. A sixth command was reviewed later the same day and is recorded under [Comparing two targets](#comparing-two-targets). The counts and scores on this page cover the first 17 only.
+**Review record · 22 December 2026 · Edition 4.** Five agents each built one roadmap item on its own branch. Every branch arrived with a passing suite and a confident report. Reviewers who had not written the code then found 16 defects that sent a branch back, and a seventeenth in the released Kit. All five branches merged after a third round. The [reproductions](../../bench/escapes/README.md) are kept with the commit where each one escaped. A sixth command was reviewed later the same day and is recorded under [Comparing two targets](#comparing-two-targets). The counts and scores on this page cover the first 17 only. Programs on this page keep the syntax of the commit that was reviewed.
 
 This page records what escaped, sorts it into five patterns and asks what Aiv could do about each. The sorting and the scores are one reviewer's judgement. No fresh author trial was run.
 
@@ -16,9 +16,12 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Branches merged after round three | 5 of 5 |
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
-| Found later, in the comparison with recorded replies | 15, all fixed |
+| Found later, in the comparison with recorded replies | 19, and S19 is open |
 | Found after that, in what the Kit prints | 3, and P3 is open |
-| Found in the contract files | 29, C1 to C29. C2 waits, and the others are fixed |
+| Found in the contract files | 29, C1 to C29. C2 is open, and the others are fixed |
+| Found later, in the unreleased Edition 5 | 3, all fixed |
+| Found in the same syntax before it landed | 6, all fixed |
+| Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 
 ## What happened
 
@@ -166,6 +169,10 @@ After the fix the script prints `25 closed, 4 open`: T1 three times and K7.
 | S13 | `aivk inspect --samples` | `ord` and `ord` with an invisible letter had the same listing, and so had `1.0` and `1.00000000000000000001`. 150 blanks moved the rest of a value to what looked like a new line | Yes without looking | Fixed |
 | S14 | `aivk check` and every command that compares samples | A reply of 100,000 nested lists took more memory than the machine had | Unlisted event | Fixed |
 | S15 | The same commands | The script that compares went on after the Kit had been killed | Unlisted event | Fixed |
+| S16 | The same commands | A named pipe in `samples/` made the Kit wait for ever | Unlisted event | Fixed |
+| S17 | `aivk check` | 15 replies, none too large, were refused with the advice to record a smaller reply. An author who follows it never gets done | Another shape | Fixed |
+| S18 | The book | It said that every reply of 1 MiB is compared and every flat one listed. Ordinary rows with many optional fields are not | Yes without looking | Corrected |
+| S19 | `aivk check` and every command that compares samples | The Kit reads a file of `samples/` whole, of any size, before a limit counts | Unlisted event | Open |
 
 **S1.** The chapter had a section named "One decoder". Its author had split the host's reply function and called the second half, so the first half never saw a sample. One sentence said that framing stayed outside. The sample format still accepted the headers that the check ignored. The fix removes the split. The check now writes the sample as the bytes of a response and enters where a live call enters. A test compares 20 replies on both paths.
 
@@ -221,15 +228,33 @@ Three fixes in a row had closed the reported place. Each author had asked where 
 - **What may appear is a list, and what may not is everything else.** S13 got through a list of forbidden characters. Unicode has invisible characters that count as letters, so a rule by category lets them in too.
 - **The test walks the places and not the findings.** It puts the same hostile text wherever text can stand. While it was written it failed on this fix as well: a long value that went on in the next line began that line with the forged row. Each piece now has its own quotes.
 
-**S14 and S15 were found by the machine and by no reviewer.** On 23 December 2026 the disk of the development machine filled up. Five processes had taken 21 to 43 GB each. All five were the script that compares samples, all five had lost the Kit that started them, and each had the same reply: 100,000 lists, one inside the other, in 200 KB. That reply came from the test of contract files that asks whether any file can stop a command.
+**S14 and S15 were found by the machine and by no reviewer.** On 23 December 2026 three runs took the development machine down. Its disk was full of swap. Five processes had taken 21 to 43 GB each. All five were the script that compares samples, all five had lost the Kit that started them, and each had the same reply: 100,000 lists, one inside the other, in 200 KB. That reply came from a test of contract files that asks whether any file can stop a command.
 
-- **The line that grew** gave each value its path, and copied the path at each level. For a list that is 100,000 deep these are 5,000,000,000 numbers. The line came with the listing for whoever approves replies, `a00c04da`, one day before. So dev.3 and dev.4 have it too. A first trial of dev.4 passed, because its reply had only the open brackets. That is no JSON, and the parser stopped before the line.
-- **`max_bytes` was no limit.** The list of values was made for `inspect --samples`, by every command and also for a reply that the host refuses as too large.
-- **No test had a bound.** The author had timed the command by hand with an alarm that ends the Kit after eight seconds. It ended the Kit and nothing else, and the author did not look at what was left. Three other scripts of the Kit already ran their work in a process with a limit on its heap. This one did not, and nobody had asked.
-- **Now** the paths are shared, the list is made only for whoever reads the replies, each reply has 256 MB and all of them two minutes. A pipe that the Kit holds ends the script with the Kit. The recorder has the same limits. Past a limit the answer is `N104` with the name of the reply.
-- **A built service was never at risk.** A live reply goes through the host's decoder, which grows with the length of the reply: the worst 1 MiB needs a heap of less than 128 MB and 114 ms.
+- **The line that grew** gave each value its path, and copied the path at each level. For a list that is 100,000 deep these are 5,000,000,000 numbers. The line came with the listing for whoever approves replies, `a00c04da`, one day before, and is in dev.3, dev.4 and dev.5. A file of 20 KB takes 2 GB.
+- **`max_bytes` was no limit.** The list of values was made for `inspect --samples`, by every command, and also for a reply that the host refuses as too large.
+- **The author did not look at what was left.** An alarm ended the Kit after eight seconds. It ended the Kit and nothing else. No test looked for the children of a Kit that had been killed.
+- **The first check of the released Kit was wrong.** The lead wrote the reply again instead of taking the saved file, with the open brackets only. That is no JSON, the parser stopped before the line, and the released Kit seemed to be safe. The saved file showed the truth. A finding is checked with the input that made it.
+- **The first fix refused good replies.** Each reply had 256 MB, and `check` refused an accepted one with 350,000 small records in 1 MiB, because it kept a note for each record. The listing refused a flat list of 520,000 numbers. Replies of other shapes than the reported one showed both before the fix was reviewed. The script now keeps one note for each declared field and writes each value as it finds it.
 
-What would have found this is one question for each program that the Kit starts: what ends it if its input is hostile, and what ends it if the Kit is gone?
+S16 came from the question that S14 left: what else can stop a command? Two questions for each program that the Kit starts would have found all three: what ends it if its input is hostile, and what ends it if the Kit is gone? These are the answers now. "Killed" is the time that the program went on after `kill -9` of the Kit.
+
+| Program | Started by | Memory | Time | Killed |
+|---|---|---|---|---|
+| `samples.escript` | Every command that reads a project with samples | 256 MB of heap for a reply, and 256 MB for what is kept of all | 2 minutes | Ends at once |
+| `cases.escript` | `aivk check-rule` | 8 MB | 400,000,000 steps for each run of the cases, and 60 seconds and more in all | 1.4 seconds |
+| `witness.escript` | `aivk witness`, `aivk decide` | 8 MB | 2 seconds, and 8 with its start | 1.6 seconds |
+| `apply.escript` | The dispatcher, for each operation of a delivery | 32 MB, **without texts** | 1 second, and 5 with its start | Not measured |
+| `targets.escript` and the ARM64 programs | `aivk check-targets` | 512 MB for each case on OTP | 10 minutes in all | Ends at once |
+| `curl` | The Hex checks and `aivk prepare` | 1 MiB of reply | 10 and 60 seconds | Goes on until then |
+| The compiled comparisons of `aivk reading` | `aivk reading` | None | None. They hold comparisons only and always end | Not measured |
+| `erlc`, `package.escript`, `link.escript`, `crypto_check.escript`, `docker` | `build`, `run`, `inspect --crypto` and the local database | None | None. Their input is written by the Kit | Not measured |
+| The program of the author | `aivk run`, `aivk dispatch` | None | None | Not measured |
+
+`cases`, `witness` and `apply` were run with a rule that never ends, one that grows a list and one that grows a text. `cases` and `witness` ended all three with their own refusal, and no run passed 110 MB. **`apply` is open:** its limit does not count texts, and a rule that doubles one took more than 3 GB before its second was over. The rule has to be in the deployed program for that.
+
+**S17 to S19 came from the review of the fix for S14 to S16.** A fresh reviewer compared 476 pairs of commands with dev.5 and found no other difference, no hang and no script that stayed. What they found was in the words. S17 and S18 share a cause: **a limit was stated for one process, and it binds another one too.** The author had asked which reply is too large. Nobody had asked what the process that waits keeps of all of them, so one sentence stood for two causes and gave the advice for the wrong one. The book then repeated what the tests had shown and left out that the tests chose the shapes. S19 is the same question one step earlier: the Kit reads the file before the bounded process starts.
+
+A sentence about a limit now says what has it, what else counts against it, and what a reader does then. The numbers in [the chapter](outbound.md#limits-of-the-comparison) were measured for it.
 
 ## Three more, in what the Kit prints
 
@@ -248,6 +273,107 @@ All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The
 - **P3 stays open because about 200 messages are built as strings.** Each needs its fixed words and its quoted parts apart. Several branches touch the same lines, so the change waits until they are merged.
 
 **The guard had not been attacked.** The test that forbids other prints missed `println![`, a renamed `stdout`, `/dev/stdout`, `Box::leak`, `show::exact`, `panic!` and three crates. Two conversions had no test: with either removed, all 17 tests passed. The reviewer found both by breaking the code on purpose. An author can do the same before claiming a guard: remove it, and see which test fails.
+
+## Eight in the Aiv UI library
+
+The review of the UI pull request pressed a button that nobody could see. The library is an Aiv source package with a web host in JavaScript. The first two defects were in the shared layout and in that host, from `75cfa72`, where they were first written down, to `7b4d186`. A question of the owner found the third while the fix was in review.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U1 | Tab and Enter activated a button under an opaque layer of the same size | Yes without looking | Fixed |
+| U2 | A click on a panel without an action activated the button below it, in the browser and on ARM64 | Yes without looking | Fixed |
+| U3 | A button that paints nothing took the click meant for the visible button under it | Unlisted event | Fixed |
+| U4 | A button whose only text is under a panel or outside the canvas still took that click. Found by the independent review of `4c33dde` | Another shape | Fixed |
+
+Think of `Delete` under a confirmation panel. `layout.hit` looked for the last control at a point and skipped every layer that was not a control. The web host asked only whether a button had area inside the canvas.
+
+**The author had seen both.** The browser check printed them as observations and passed, and the [chapter](ui.md#covered-controls) listed them in a table as a known limit. This is [K5, N1 and N2](#comparing-two-targets) again: a declared limit that accepts something wrong is an escape that its author has already found. A check that prints a wrong result and exits 0 is the same thing in code. The two observations are now assertions.
+
+**The rule existed twice.** The canvas limit was in the web host and the hit test was in Aiv, so neither could see that a control was half outside and half covered. Each host would have needed the same fix. Now the shared layout computes the open part of a control and both hosts read it.
+
+**U3 is one step away from U2.** The fix asked what a person can see below a layer. It did not ask whether the layer itself can be seen, and its author wrote "a control always covers" as a rule. The owner asked whether the model allows a control that paints nothing. It did, in five spellings.
+
+**U4 is U3 again.** The fix for U3 asked whether a control paints something in its rectangle. The rule needed another question, whether it paints something in the part that shows. The book already promised the second one. The author checked the promise with one scene, a child without room, and the reviewer tried two others.
+
+Two things would have refused it.
+
+- **A type.** The rectangle of a control and its open part are made of the same `design.Rect`. If only the covering rule could build a value of a type `Open`, and the test for paint asked for that type, the version with the whole rectangle would not have compiled. This is not built.
+- **The promise as a check.** "No control is live unless its own paint shows" can be run on random views without knowing any scene. A fuzzer found the whole rectangle at view 45 of its first seed. The next escape shows what was wrong with it.
+
+The same review found that ARM64 dropped texts that the browser drew. The [layout now decides](ui.md#controls-that-paint-nothing) for both.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U5 | An unfilled button whose letters were hidden still took the click meant for the visible `Delete`, on both surfaces. A second reviewer broke `a5d1d12` in three minutes | Wrong model | Fixed |
+
+**U5 is U4 a second time.** The fix for U4 asked whether the paint shows, and took the box of a text for its paint. `Go` fills 20 pixels of a box of 200. Its letters were under a panel or off the canvas, and the rest of the box was open and empty. The fix closed the two scenes that had been reported and left their class open.
+
+**The oracle was built from the code's own model.** The fuzzer had a painter of its own, written apart from the layout. It also took the box of a text for its paint. So 7,500 views agreed, and the agreement was reported as evidence. Two programs with one false idea agree on every input. A check must ask something that does not share the idea. Here that is the frame: the pixels of each surface. The new check failed on `a5d1d12` in 102 of its first 480 views.
+
+What Aiv could have refused:
+
+- One proposal is to compute the area that takes a press from the same list that is drawn, so that the two cannot disagree. They already came from one list. The list said "this text in this box", and nobody can tell from it which pixels change. A shared list is not enough. **Every item in it must say exactly what it paints.** A fill does. A text did not.
+- A type can say that. If only a fill or a letter box could be used as paint, and a caption gave neither until its letters were measured, the test against its box would not have compiled. This is not built.
+- The pixel check cannot be fooled in this way, but it needs a surface. It belongs beside any rule about what a person sees.
+
+The attack on this fix, before review, found five more holes of the same class. Three were colors: a white button on white, letters in the color of the button below and a child that hid the only visible part of its own button. One was a root without a fill. One was a browser that drew a padded text wider than its box. All are fixed and have a case. A label made only of tag characters was a sixth, first declared as a limit and then closed for the whole range. Labels of 23 unassigned code points [stay open](ui.md#limits-of-the-rule).
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U6a | Letters under other text of the same color. Unfilled `Delete` over filled `Delete all` took every press, on both surfaces | Wrong model | The rule was replaced |
+| U6b | Letters painted over by a later text without a fill, on both surfaces | Wrong model | The rule was replaced |
+| U6c | A page without a fill. The layout assumed white paper and ARM64 cleared to black | Boundary | Fixed. The paper is one constant |
+| U6d | `#000019` on black and `#ffffe6` on white counted as visible | Wrong model | The rule was replaced |
+
+A third reviewer broke `bab757b` in minutes. That version also cut short labels on ARM64, because its table gave the letter `I` less room than the font needs.
+
+**Three fixes, three breaks.** U4, U5 and U6 are one mistake at three depths: first the box of a control, then the box of a text, then the letters. Each fix answered "can a person see it?" a little better, and each passed its own oracle. The question was wrong. Ink of the same color, near colors, the shapes of letters and fonts are perception, and no layout computes perception. The [rule](ui.md#covered-controls) now decides by boxes, fills and order, and an ambiguous point has no owner. It gives up more buttons than a person would, and it names each one.
+
+What Aiv could have refused:
+
+- **A promise that the program cannot compute.** "What a person cannot see, they cannot activate" reads like a rule and has no function behind it. Each check tested a stand-in for it. A rule in the book should name the function that decides it, and the check should be a second way to compute that same function. Here [the oracle](ui.md#an-oracle-that-shares-nothing) does that. The pixels are a third.
+- **A view with two owners.** The layout knows that two controls share a point. If `layout.project` returned its faults with the items, and a host had to handle them the way a caller must handle `Unknown`, a view like that could not be drawn in silence. Today `layout.faults` is a separate function that a test has to call. This is not built.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U7a | With the canvas on half a pixel, or scaled down, the pixel between two buttons showed one and activated the other. Chromium only, and in `v0.3.0-dev.3` too | Boundary | Fixed |
+| U7b | A finger on a large button, five pixels from a thin one, activated the thin one. Chromium only, and in `v0.3.0-dev.3` too | Boundary | Fixed |
+| U7c | A visible button under a text owned nothing, and `layout.faults` was empty | Missing case | Fixed |
+| U7d | The book said that a view with 200 controls runs a whole session on ARM64. With 200 that overlap it stopped after 48 of 65 frames | Untested claim | The limit is now a size |
+| U7e | The ARM64 stop had no message, and `faults` was empty for a refused view | Missing case | Fixed |
+
+A fourth reviewer read `7cfeac49`. The rule held in 740 random scenes on both surfaces. What failed was around it. The author found U7b while testing the fix for U7a.
+
+**U7a is a check at one width.** The pixel check of U6 was a good question asked in one place: 412 wide, scale 1, whole pixels. There the units of the layout and the pixels of the screen are the same thing. The code had two judges, the browser and the layout, and used only the first. The [new check](ui.md#the-painted-pixel) asks at 28 combinations of window and scale.
+
+**U7c is a list of causes.** `faults` was filled where the code retired a control for a known reason. A control that lost its points in another way was not in the list. It now starts from the result and looks for a reason afterwards.
+
+**U7d was a sample told as a limit.** The author tried 200 buttons in a grid and wrote "a view with 200 controls". The cost depends on how many overlap.
+
+What Aiv could have refused:
+
+- **Two units with one type.** A position in the layout and a position on the screen are both an `Int` or a number. With a type for each, the browser could not have used its own point to pick a control of the layout without a conversion, and the conversion is where the half pixel is. The host is JavaScript today, so Aiv sees none of this. This is not built.
+- **A result with a hole.** "Every control either owns a point or has a fault" is a law over two results of the layout. A test of laws on random views finds a break at once. The [independent oracle](../../bench/ui/activation/oracle.mjs) states it now. Aiv has no form for such a law in the module itself. This is not built.
+- **A number without a command.** The sentence about 200 controls had no check behind it. [One script](../../bench/ui/frame/memory.sh) now prints the numbers of the book.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U8a | The book said that a control of one or two units can take no pointer. It happens up to 4 units alone and 7 between two others, in ordinary windows with a browser zoom of 90 % or less. `layout.faults` does not list it | Untested claim | Open. The book has the sizes |
+| U8b | An ARM64 view of 60,000 empty panels stops with status 139, without a frame and without a line | Boundary | Open |
+| U8c | Six lines of the browser host and one of the packer can be removed and every check still passes. One of them matters: without it, a click on the white of a page at scale 1.1 activated a button | Missing case | Open |
+
+A fifth reviewer read `887b0657` and found no press on another control in 855,000 presses and 3,293 taps on ARM64. `faults` was right in 440 views, on 61 million points. What was wrong was what the book and the author said about the edges.
+
+**U8a is U7d again.** The author wrote the limit from one case in mind, a canvas scaled or on half a pixel, and did not measure it. A window of 412 with a zoom of 90 % is neither. The number of units came from reading the code. A limit in the book needs a command that prints it, as the memory limit has since U7d. [The replay](../../bench/escapes/ui.sh) has three of the cases.
+
+**U8c is a check that never stood on the line.** The edge check aims at the start, the middle and the end of a pixel, and never exactly at its border. The line that nobody protects is the one that handles the border. The author broke eight parts of the host by hand and did not break these.
+
+What Aiv could have refused:
+
+- **A limit without a source.** "One or two units" is a number in a sentence. If the book took its limits from the output of a named command, as it takes its digests, a guess could not stand there. This is not built.
+- **A line that no check needs.** The Kit could remove each line of a host in a copy and run its checks, as the author did by hand for some. It costs one run of the checks for each line. This is not built.
+
+The author of the fix removed each guard and looked for the check that fails. One removal was accepted at first, because the fixture had no button without a fill. [The record](ui.md#covered-controls) keeps it.
 
 ## Comparing two targets
 
@@ -303,13 +429,13 @@ The same review read two promises that nothing kept. A container went on after t
 | Id | Command | What was accepted | Pattern | State |
 |---|---|---|---|---|
 | C1 | `aivk build` | A console program for a real place without a signature. `run` refused the same project, and the built file sent | Boundary | Fixed |
-| C2 | `aivk run`, `build`, `bundle` | The same place declared in `aiv.toml`, where nobody can approve it and no command asks | Another shape | Decided, waits for edition 5 |
+| C2 | `aivk run`, `build`, `bundle` | The same place declared in `aiv.toml`, where nobody can approve it and no command asks | Another shape | Open |
 | C3 | `aivk run` | An unapproved contract named any variable of the environment, and the host sent its value to a loopback listener | Unlisted event | Fixed |
 | C4 | `deploy --dry-run`, `evidence`, `repair`, `ticket`, `discover` | A contract that its recordings contradict, which `check` refused | Another shape | Fixed |
 
 **C1.** The rule was a list of commands: `check` and `build` advise, `run` asks for a real place, `bundle` always asks. The list described what each command is for and not what its output can do. `bundle`, which asked, ships no sender for a console program. The permission is now part of the checked program, and the client is generated from it. A command that forgets to ask produces a program without an address.
 
-**C2** stays as it is in edition 4. An edition means the same for a project that already exists, and where no key is trusted no operator is there to protect. `aivk check` now says that nobody signed. The rule reads the edition in one place and asks from 5 on. A Kit with edition 5 is not merged here, so only a unit test has asked it.
+**C2** is open. `aivk check` says that nobody signed, and no command asks. The owner has decided that a real place always needs a signature, wherever a project declares it.
 
 **C4** is the third time that commands disagreed about what a checked project is. The author fixed `check`, `build`, `bundle`, `run` and `dispatch` one by one, and the reviewer tried the sixth. The judgment moved to the function through which every command reads the manifest.
 
@@ -437,9 +563,98 @@ The new questions found two more on their first runs. A constructor whose own na
 | C27 | A write names the revision that it read, and [the host refuses an old one](collaboration.md) |
 | C24, C26, C29 | Nothing. That a reader has a limit, that another file has a say and that a listing is also an input are facts that somebody has to state |
 
+## The Edition 5 candidate
+
+Edition 5, which became [the one syntax of Aiv](reference.md#functions-and-decisions), was reviewed at `f23b6ecc`, before any release, with 4,584 passing offline tests. The reviewer had not written it and used it as an author would. The verdict was "sound with fixes".
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| E1 | `User(id: admin, ..) -> "admin"` under `admin = "root"`. It reads as a comparison and it bound a new name, so every user was the administrator | Wrong model | Fixed |
+| E2 | `data Shape = Round Paid \| Flat` was refused with the finished line `Shape = Round \| Paid \| Flat`. The author meant a `Paid` inside `Round`. The new `Paid` then hid the one of an imported module | Yes without looking | Fixed |
+| E3 | No program passed. P010 refused the annotation of a query view because its equation did without, and H005 refused the query without it | Yes without looking | Fixed |
+
+**E1 is a program that checks and means something else.** Aiv can refuse it without a loss, because the author can always choose another name. The refusal prints the row that compares and the row that binds, since only the author knows which one was meant. The first version of the fix computed the value of a guard before its equation started. A value that calls that equation then never ended, with every test green. The Kit now refuses such a guard.
+
+**E2 is a promise that nobody had written down.** A finished line saves a round only if the author can paste it without reading it again. So it has to keep the meaning, and a line that merely parses does not. The search for its neighbours found six more lines that guessed. Two were in the reviewed commit: `print (s) <> "!"` chose what to print, and a result type that the header stated was dropped without a word. Its author had written the other four after it, before reading the review: `not x == 1` became `!x == 1`, `f"$n.txt"` was read as a field, `++` between two lists became `<>`, and a chain on one long row lost its first input or took the next condition for a stage. Only the native Kit converts the example that shows the last one, so every run on the server Kit was green.
+
+**E3 is a rule that asked one judge.** P010 compared the signatures that the compiler infers. The host reads the same annotation for another reason and was never asked. The rule now fires only if the whole project passes every rule without the annotation. A test takes every starter and example, adds, respells and removes its annotations, writes only what each refusal prints and expects the source back.
+
+Two more defects of the same review stopped a command and hid nothing. `fill` and `compose` refused a body that said less about a parameter than the old one. `check-targets` wrote its programs in Edition 4 for a project of Edition 5. One test then took a project through every command of each Kit and compared how each one ended with its Edition 4 twin. Today the [same test](../../tools/cli/tests/every_command.rs) states how each command ends, and a new command fails it until it has a step.
+
+## The syntax before it landed
+
+The tree of the one syntax was reviewed again at `83a3b5aa`, with 4,578 passing offline tests and dev.5 as the reference for the old meaning. The verdict was "do not publish". 99 old programs had no different answer when both Kits accepted them. What failed was the way from one Kit to the other, and three rules that did not reach every place.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| E4 | `domain.Move(to,from)` gave the first value to the first field. The Kit printed `Move(to,from)` as a finished row, which takes fields by name. After two repairs a program that said "alice pays bob" said "bob pays alice" | Yes without looking | Fixed |
+| E5 | A guard outside the module built an owned value, as in `q if q == Reviewed("pin!")`, and learned a secret by asking | Another shape | Fixed |
+| E6 | `[x, ..rest] -> xs \|> sum add(x)` never ends and T006 did not see it, while `sum(xs)` was refused | Another shape | Fixed |
+| E7 | P012 printed `User(id: value, by) if value == id`, and the Kit refused that row for a reason that was false | Yes without looking | Fixed |
+| E8 | `"total $n"` with an Int got the row `f"total $n"`, which the Kit refuses | Yes without looking | Fixed |
+| E9 | `examples/worker` answered `{"page":"3"}` in another way after it was converted. Nobody had compared the answers | Wrong model | Kept, and in the changelog |
+
+**E4, E7 and E8 have one cause.** A row counted as finished because it parsed, and nobody ran the program before and after. Now a refusal with several readings holds each one as an edit. The Kit places it, applies what needs no decision, and prints the row only if the program accepts it. If not, it says why. `aivk repair` writes none of them.
+
+**E4 is wider than its report.** The rule for the fix named the evidence: a module in front, or a `_` in a place. `Move(to, from)` without either is accepted as well, and an author who counts places writes exactly that. So a value for each field has to stand in the declared order or have a label. That is a new refusal of the syntax and no program of this tree needed a change for it. `Move(to, ..)` stays the field `to`, because nothing else says so in one word.
+
+**E5 and E6 are not three more cases.** Every other expression asked whether a name of another module is private. A guard and a constant found the name in a second place of the compiler that did not ask. There is one answer now, so T008 and T009 need no list of positions. T006 already read the typed program, where a pipe is a list of bindings, but it stopped at the first name. It follows a name back to its value now.
+
+**What Aiv itself could have prevented.** E4 needed a language in which a position never means anything, which is the rule that this syntax had written down and the repair had not kept. E5 would not exist if the compiler had one function that finds a name, and nothing in Aiv can say that about Rust. E6 to E8 are properties that a program can check and a reader cannot: every spelling of one program gets one verdict, and every row that is offered is accepted. Three tests hold them now. They try 2,232 orders of field names, 600 programs of the editions before and 244 readings, and their answers never come from the Kit. While they were written they found three more faults that nobody had reported. In `User(id: by, by: id)` the printed row used `by` twice. Where a module has to stay in front, dropping a `_` moved a name to another place, and the row that was offered asked the same question again.
+
+**E9 came from a claim that was too wide.** The author had said that every converted project compiles to the same instructions. Compared function by function with the Kit of dev.5, that holds for 19 examples: approval, booking, catalog, documents, editor, entities, equations, errors, external, narrative, outbound, payments, privacy, protocol, records, review, savia, shipments and tasks. Nine were written again, because the converter does not read their edition or because the old form has no counterpart:
+
+| Written again | What shows that it answers the same |
+|---|---|
+| chapters, hello, intent, publishing, stream, transfer | Both Kits print the same text. These programs take no input |
+| reservation | The same vote on 331,776 pairs of request and state, from 24 awkward values in each of four fields |
+| notebook | The same answer to 47 requests with the same values |
+| worker | The same answer to 46 of 47. A page as text was read as a number and is now refused, as everywhere else in Aiv |
+
+arm64, prisma, qwen and selector need another Kit or a library beside them, and `rejected` is refused on purpose. Their own checks run them.
+
+A replacement in a test can also match nothing after a conversion, and then the test passes on an unchanged program. One in `delivery_postgres` did. The reviewer instrumented 1,909 replacements and found no other.
+
+## Patterns that missed
+
+`json.matches` on ARM64 has its own matcher. N13 to N15 are older than [the comparison](#comparing-two-targets) that showed them. N16 to N18 are about numbers.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| N13 | `^a+?b$` on `aab` is `true` on OTP and was `false` on ARM64. So was every other form that the matcher does not read, as a literal or computed | Unlisted event | Fixed after `7b4d1867` |
+| N14 | `^[:digit:]$` on `d` is `false` on OTP, which rejects a class name outside a class. ARM64 read a set of characters and answered `true` | Wrong model | Fixed after `7b4d1867` |
+| N15 | `^(ab)+$` on 499 copies of `ab` was `false` on OTP and `true` on ARM64. A limit that Aiv had added gave up on ordinary long texts | Wrong model | Fixed after `f1d24ec` |
+| N16 | `0.1 +. 0.2 == 0.3` was `true` on ARM64 and is `false` on OTP. ARM64 computed in binary32, divided by zero to infinity, went on after an overflow and took `-0.0` for `0.0` | Wrong model | Fixed after `009f922` |
+| N17 | `n if n / b == 0` with `b` zero took the clause on ARM64. On OTP the guard fails and the next clause applies | Unlisted event | Fixed after `009f922` |
+| N18 | `0.0 != -0.0` was `false` on OTP, where `==` is `false` as well. So were `==` and `!=` on the JSON numbers `1` and `1.0`, in every service | Wrong model | Fixed after `be4b7b1` |
+| N19 | `(a+)+b\|a$` on 30 letters a is `false` on OTP, which gives up at its step limit, and `true` on ARM64 | Unlisted event | Open on ARM64 |
+| N20 | The book and the changelog said that a match ends after 100,000 steps. OTP counts them again at each position of the text. Fourteen `(?:a\|a)` and `[bc]` took 3 seconds of CPU on 4 KB | Wrong model | Open on OTP |
+| N21 | Three lines of the ARM64 compiler can go and every check still passes. Without one of them a division by zero in the body of a clause moves on to the next clause | Yes without looking | Open, the lines are right |
+| N22 | `^(ab)+$\|[`, 900 `(` and `]x` is `false` on 2 KB of `ab`. The memory limit counts every `(` as a group, also a literal one | Wrong model | Open on OTP |
+
+**N13 is a declared limit once more.** The chapter said that unsupported syntax can return an ordinary miss, and a review of the native branch had refused it for that. Three rounds each added a diagnostic for the forms that somebody had named: escapes, then ranges, then group prefixes. The parser kept one word, zero, for "malformed" and for "I do not know this", and the caller read zero as "does not match". So the default was an answer. Now the parser has no way to give one. The [list of forms](arm64.md#supported-patterns) says what it reads, and everything else stops.
+
+**N14 was found by a sweep and by no reader.** The brief, the reviews and the chapter all spoke of misses. This one is a false hit, the worse of the two in a rule that allows. A program wrote every pattern of up to three tokens and asked both targets. It took 24 seconds. The sweep is part of `just targets-check` now, because a list of forms can only be tested with the forms that somebody listed.
+
+**N15 was blamed on the wrong thing twice.** The first version of this entry called the `false` a fault of OTP and proposed to stop instead. The owner answered that Aiv follows the conventions of OTP. The second version then called it a convention of OTP and left ARM64 to adapt. Nobody had measured which limit was reached. `re:run/3` does report a limit as `nomatch`, but the limit of 1,000 levels was Aiv's own, and OTP allows 10,000,000. The question "how do others do this" led to the measurement. Without that limit the convention stays, explosions are still cut, and 21 times fewer texts that fit are refused. The third version was incomplete too. The limit had also bounded the memory of a match, and nobody had measured that until the lead asked. Without it one match reached [641 MB](arm64.md#memory-of-one-match). The limit is now 16 MB, and the number of levels follows from the groups of the pattern. It refuses the same 422 texts of 96,877 as the step limit alone.
+
+**N19 is what is left of it.** A pattern that explodes before it fits is cut on OTP and not on ARM64. [63 of 4,000 generated patterns](arm64.md#what-still-differs) do that and none of the 95 recorded ones. The memory limit adds patterns with many groups, from 6 nested ones on 4 KB. A rule that forbids a pattern needs a bound on its text first, or a text that explodes gets through. The class is not only about repeated groups. `^.*a.*b.*$` has none and differs on 452 bytes.
+
+**N20 is a number that nobody had multiplied.** The time in the chapter came from a pattern that passes the limit at the first position. That one ends in about a millisecond. The expensive search is the one that stays just under the limit and begins again at the next letter. The steps also leave out the letters that a repetition scans, so a pattern with `^` can take 8 seconds on 64 KB. The review, and this entry at first, took an anchor for enough. The review asked for it by looking for the longest time and not for a wrong answer. The code is older than the claim. `7b4d1867` and the released 0.3.0-dev.2 and dev.3 behave the same. [The chapter](arm64.md#time-of-one-match) now gives the times and what to do. A bound on the whole call is not built.
+
+**N21 is N12 once more.** The review removed lines one at a time and ran the checks. Without `self.skip = None` after a guard, `n if n > 0 -> n / b` with `b` zero moves on to the next clause. On OTP this clause answers. Without either count of an anchor in the size of a literal pattern, `^` before fifteen `a{128}` and `a{127}` builds, and the program stops when it runs. No test divided in the body after a guard, and the pattern at the limit of 2,048 states had no anchor.
+
+**N22 lowers the limit and never raises it.** The formula was written from the memory of a group and counted characters. A text of 1,024 bytes can hold 512 groups, and the chapter took that for the largest count. With literal brackets the count reaches 1,022.
+
+**N16 was declared and still silent.** The chapter named precision, division by zero and overflow as differences. Nobody had named negative zero. The fix does not list the cases. It gives a rule the numbers of OTP and compares every bit of 4,551 results.
+
+**N17 is about integers and came out of the work on Float.** The question was what OTP does with an error inside a guard. The chapter had said nothing about guards, and the integer row was one line away.
+
+**N18 was on OTP, in every service, and the comparison with ARM64 found it.** The backend wrote `==` as `=:=` and `!=` as `/=`, as the Gleam compiler does that it comes from. The first asks for the same number, the second for the same value. So two numbers could be neither equal nor different, and a rule that rejects on `!=` let one through that `==` did not accept. Before the fix for N16 both targets said `false`, each for its own reason. None of the 3,506 compiler tests covered `!=` outside a guard, where it was right. Now two do, and the pair of zeros is back in the rows that both targets compare.
+
 ## Where the defects lived
 
-All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U8](#eight-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
 
 Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
 

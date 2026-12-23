@@ -13,6 +13,7 @@
 //! values that arrived can be compared.
 use crate::{
     Diagnostic,
+    equations::names,
     outbound::{Destinations, PREFIX},
 };
 use aiv_core::{
@@ -62,6 +63,9 @@ enum Head<'a> {
 struct Check<'a> {
     forms: &'a BTreeMap<Name, Forms>,
     modules: [&'a Modules; 2],
+    /// The module, and the names that it writes alone.
+    module: &'a str,
+    bare: &'a names::Bare,
     /// The first row that hides a form, and the forms that it takes now.
     found: Option<(u32, String)>,
     /// shortcut: a table that needs more steps is accepted without an answer.
@@ -189,11 +193,24 @@ impl<'a> Check<'a> {
 
     fn compared(&mut self, at: u32, ty: Option<Name>) {
         let Some(ty) = ty else { return };
-        let forms = listed(&ty.0[PREFIX.len()..], self.forms[&ty].iter());
+        let forms = self.listed(&ty.0, self.forms[&ty].iter());
         let why = format!(
             "A form that the provider adds later would count here as every other one, and nobody would decide about it. Match the value with case and a row for each one: {forms}."
         );
         self.note(at, why);
+    }
+
+    /// The constructors as patterns, as this module writes them.
+    fn listed<'b>(&self, path: &str, forms: impl Iterator<Item = &'b (String, usize)>) -> String {
+        let form = |(name, count): &(String, usize)| {
+            let name = names::written(self.bare, self.module, path, name);
+            match count {
+                0 => name,
+                1 => name + "(_)",
+                _ => name + "(..)",
+            }
+        };
+        forms.map(form).collect::<Vec<_>>().join(", ")
     }
 
     /// How many keys a type has, if they can all be named.
@@ -284,7 +301,7 @@ impl<'a> Check<'a> {
             };
             let open: Vec<_> = forms.iter().filter(|(form, _)| !whole(form)).collect();
             let (module, _) = ty.as_ref().expect("a type with forms");
-            let open = listed(&module[PREFIX.len()..], open.into_iter());
+            let open = self.listed(module, open.into_iter());
             self.note(at, format!(
                 "This row would also take a form that the provider adds later, and nobody would decide about it. Name each one that has no row of its own: {open}."
             ));
@@ -294,15 +311,6 @@ impl<'a> Check<'a> {
             _ => named && unnamed,
         }
     }
-}
-
-/// The constructors as patterns, each with its module.
-fn listed<'a>(module: &str, forms: impl Iterator<Item = &'a (String, usize)>) -> String {
-    let form = |(name, count): &(String, usize)| match count {
-        0 => format!("{module}.{name}"),
-        n => format!("{module}.{name}({})", vec!["_"; *n].join(", ")),
-    };
-    forms.map(form).collect::<Vec<_>>().join(", ")
 }
 
 impl<'a> Visit<'a> for Check<'a> {
@@ -402,6 +410,7 @@ pub(crate) fn check(
     modules: &Modules,
     builtins: &Modules,
     destinations: &Destinations,
+    bare: &names::Bare,
 ) -> Result<(), Diagnostic> {
     let forms = received(destinations);
     if forms.is_empty() {
@@ -412,6 +421,8 @@ pub(crate) fn check(
             let mut check = Check {
                 forms: &forms,
                 modules: [modules, builtins],
+                module: name,
+                bare,
                 found: None,
                 left: STEPS,
             };

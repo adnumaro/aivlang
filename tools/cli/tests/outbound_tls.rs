@@ -134,17 +134,17 @@ refuse: none
     ),
     (
         ".aivl",
-        r#"pub type Key { Key(String) }
-pub type Order { Order(String) }
+        r#"Key(String)
+Order(String)
 
-pub type Status { Paid }
-pub type Line { Line(n: Int) }
-pub type Short { Short(id: String, amount: Int) }
-pub type Problem { Problem(code: String) }
-pub type Charge { Charge(id: String, status: Status, amount: Int, note: Result(String, Nil), lines: List(Line)) }
+Status = Paid
+Line(n Int)
+Short(id String, amount Int)
+Problem(code String)
+Charge(id String, status Status, amount Int, note Result(String, Nil), lines List(Line))
 
-pub type ProbeInput { ProbeInput(target: String) }
-pub type SendInput { SendInput(target: String, key: Key, order: Order, amount: Int) }
+ProbeInput(target String)
+SendInput(target String, key Key, order Order, amount Int)
 "#,
     ),
     (".Problem", "code: error.code\n"),
@@ -156,7 +156,7 @@ pub type SendInput { SendInput(target: String, key: Key, order: Order, amount: I
 ];
 
 /// One destination per transport condition. All share the reply projection.
-/// Edition 4 declares them in aiv.toml. Contract files declare the same.
+/// aiv.toml declares them, or contract files declare the same.
 fn project(root: &Path, ports: &Value, contracts: bool) {
     let destinations = [
         ("honest", "localhost", "honest", 10_000, true),
@@ -189,7 +189,7 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
         .map(|d| format!("Http<{}>", d.0))
         .collect();
     let mut manifest = format!(
-        "edition = 4\nentry = 'main'\n[modules.main]\nexports = ['main']\n[modules.gateway]\nexports = {:?}\ngrants = {grants:?}\n",
+        "entry = 'main'\n[modules.main]\nexports = ['main']\n[modules.gateway]\nexports = {:?}\ngrants = {grants:?}\n",
         destinations
             .iter()
             .flat_map(|d| [d.0.to_string(), format!("{}_write", d.0)])
@@ -729,6 +729,14 @@ fn the_kit_records_a_provider_that_nobody_described() {
     ] {
         fs::copy(example.join(file), root.join(file)).unwrap();
     }
+    // This author calls the kind of an error by another name.
+    let adapter = root.join("src/adapter.aivl");
+    let code = fs::read_to_string(&adapter).unwrap();
+    let own = code
+        .replace("ApiError(kind, code)", "ApiError(error_type, code)")
+        .replace("named(code,kind))", "named(code,error_type))");
+    assert_eq!(own.matches("error_type").count(), 2);
+    fs::write(&adapter, own).unwrap();
     let aivk = |provider: &Provider, args: &[&str]| {
         let mut command = Command::new(KIT);
         command
@@ -772,7 +780,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
         "gateway.search",
         "method: GET\npath: /v1/charges?delivery={delivery}\nreply: Page\naccept: 200\nrefuse: none\n",
     );
-    let inputs = "pub type Ticket { Ticket(String) }\npub type Order { Order(String) }\n\npub type ChargeInput { ChargeInput(key: Ticket, amount: Int, currency: String, order: Order, delivery: Ticket) }\npub type SearchInput { SearchInput(delivery: Ticket) }\n";
+    let inputs = "Ticket(String)\nOrder(String)\n\nChargeInput(key Ticket, amount Int, currency String, order Order, delivery Ticket)\nSearchInput(delivery Ticket)\n";
     fs::write(place("gateway.aivl"), inputs).unwrap();
     fill_form(
         root,
@@ -815,7 +823,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
         "{said}"
     );
     assert!(samples().contains(&format!("origin = \"recorded localhost:{port} ")));
-    let whole = "\nCharge is not declared. Keep what the program reads of charge.paid, in contracts/outbound/gateway.aivl:\npub type Charge { Charge(amount: Int, currency: String, id: String, livemode: Bool, delivery: String, order: String, object: String, status: String) }\n";
+    let whole = "\nCharge is not declared. Keep what the program reads of charge.paid, in contracts/outbound/gateway.aivl:\nCharge(amount Int, currency String, id String, livemode Bool, delivery String, order String, object String, status String)\n";
     assert!(said.contains(whole), "{said}");
 
     // The author keeps what the program reads. The Kit finds where it is.
@@ -824,7 +832,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
         fs::write(place("gateway.aivl"), text + more).unwrap();
     };
     declare(
-        "\npub type Status { Succeeded Failed }\npub type Charge { Charge(id: String, status: Status, amount: Int, currency: String, order: String) }\n",
+        "\nStatus = Succeeded | Failed\nCharge(id String, status Status, amount Int, currency String, order String)\n",
     );
     let said = done(&provider, &["contract", "fill", "gateway"]);
     assert!(
@@ -846,9 +854,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
         ],
     );
     // One place has no name that the Kit could find, so the author gives it.
-    declare(
-        "pub type ApiError { ApiError(error_type: String, code: Result(String, Nil)) }\npub type Page { Page(charges: List(Charge)) }\n",
-    );
+    declare("ApiError(error_type String, code Result(String, Nil))\nPage(charges List(Charge))\n");
     // The Kit writes what the recordings show and says what is left, and nothing
     // builds until then.
     let why = "Page.charges · search.one has no value at charges. Say where it is, as aivk form gateway Page.charges=key.key.";
@@ -1084,38 +1090,40 @@ fn data_keys_and_alternatives_arrive_as_types() {
         let main = format!(
             r#"main!Http<parts>,Print =
   let result = parts.find("{id}")
-  ~p(told(result))
+  result |> told print
 
-told result:outbound.Outcome(parts.Found,Nil) = case result
-  outbound.Answered(parts.Found(all), _) -> listed(all)
-  outbound.Refused(_, _, _) -> "refused"
-  outbound.Unsent(_) -> "not sent"
-  outbound.Unknown(_, _) -> "unknown"
+told result = case result
+  Answered(reply: Found(all), ..) -> listed(all)
+  Refused(..) -> "refused"
+  Unsent(_) -> "not sent"
+  outbound.Unknown(..) -> "unknown"
 
-listed all:List(parts.Part) = case all
+listed all = case all
   [] -> "."
-  [part, ..rest] -> part.id <> ":" <> facts(part.facts) <> " " <> listed(rest)
+  [part, ..rest] -> one(part) <> listed(rest)
 
-facts found:Result(List(parts.Fact), Nil) = case found
+one part Part = part.id <> ":" <> facts(part.facts) <> " "
+
+facts found = case found
   Ok(all) -> each(all)
   Error(_) -> "none"
 
-each all:List(parts.Fact) = case all
+each all = case all
   [] -> ""
-  [fact, ..rest] -> datum(fact.datum) <> "," <> each(rest)
+  [Fact(value), ..rest] -> datum(value) <> "," <> each(rest)
 
-datum value:parts.Datum = case value
-  parts.Quantity(unit) -> unit
-  parts.Note(text) -> text
+datum value = case value
+  Quantity(unit) -> unit
+  Note(text) -> text
   parts.Unknown -> "?"
 "#
         );
         fs::write(root.join("src/main.aivl"), main).unwrap();
     };
     program("44469");
-    let types = "pub type FindInput { FindInput(ids: String) }\n\npub type Found { Found(parts: List(Part)) }\npub type Part { Part(id: String, facts: Result(List(Fact), Nil)) }\npub type Fact { Fact(datum: Datum) }\npub type Datum { Quantity(unit: String) Note(text: String) Unknown }\n";
+    let types = "FindInput(ids String)\n\nFound(parts List(Part))\nPart(id String, facts Result(List(Fact), Nil))\nFact(datum Datum)\nDatum = Quantity(unit String) | Note(text String) | Unknown\n";
     for (file, text) in [
-        ("aiv.toml", "edition = 4\nentry = \"main\"\n\n[modules.main]\nimports = [\"aiv/console\"]\nexports = [\"main\"]\ngrants = [\"Print\", \"Http<parts>\"]\n".to_owned()),
+        ("aiv.toml", "entry = \"main\"\n\n[modules.main]\nimports = [\"aiv/console\"]\nexports = [\"main\"]\ngrants = [\"Print\", \"Http<parts>\"]\n".to_owned()),
         ("contracts/outbound/parts.aivl", types.into()),
     ] {
         fs::write(root.join(file), text).unwrap();
@@ -1176,14 +1184,12 @@ datum value:parts.Datum = case value
     // words have. The program takes its branch.
     let types = root.join("contracts/outbound/parts.aivl");
     let listed = fs::read_to_string(&types).unwrap();
-    fs::write(
-        &types,
-        listed.replace(" Unknown }", " Unknown None(String) }"),
-    )
-    .unwrap();
+    let more = listed.replace(" | Unknown", " | Unknown | None(String)");
+    assert_ne!(more, listed);
+    fs::write(&types, more).unwrap();
     program("7");
     let main = root.join("src/main.aivl");
-    let code = fs::read_to_string(&main).unwrap() + "  parts.None(text) -> \"other \" <> text\n";
+    let code = fs::read_to_string(&main).unwrap() + "  None(text) -> \"other \" <> text\n";
     fs::write(&main, code).unwrap();
     let out = kit(&["run"]);
     let said = String::from_utf8_lossy(&out.stdout);
@@ -1207,15 +1213,13 @@ datum value:parts.Datum = case value
         let main = root.join("src/main.aivl");
         let mut code = fs::read_to_string(&main).unwrap();
         for (from, to) in [
-            ("List(parts.Part)", "List(Result(parts.Part, Nil))"),
-            ("List(parts.Fact)", "List(Result(parts.Fact, Nil))"),
             (
                 "  [part, ..rest]",
                 "  [Error(_), ..rest] -> \"lost \" <> listed(rest)\n  [Ok(part), ..rest]",
             ),
             (
-                "  [fact, ..rest]",
-                "  [Error(_), ..rest] -> \"lost,\" <> each(rest)\n  [Ok(fact), ..rest]",
+                "  [Fact(value), ..rest]",
+                "  [Error(_), ..rest] -> \"lost,\" <> each(rest)\n  [Ok(Fact(value)), ..rest]",
             ),
         ] {
             assert!(code.contains(from), "{from}");

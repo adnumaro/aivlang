@@ -2,7 +2,7 @@
 
 See the [offline adapter example](Aiv-tour.html#tour-adapters) for the full program, its three signatures and the captured console output.
 
-An Aiv program can call selected functions from two Hex packages on BEAM. The compiler knows their Aiv signatures, requires an explicit effect and checks the published advisory status of the pinned releases by default. Application code never supplies a foreign symbol, a download URL or a BEAM file. This preview supports edition 4 console entries. A protected vote must remain pure.
+An Aiv program can call selected functions from two Hex packages on BEAM. The compiler knows their Aiv signatures, requires an explicit effect and checks the published advisory status of the pinned releases by default. Application code never supplies a foreign symbol, a download URL or a BEAM file. This preview supports console entries. A protected vote must remain pure.
 
 ## Prepare a project
 
@@ -28,7 +28,7 @@ For source installation use a POSIX host with OTP. Adapters also need curl, tar,
 
 The compiler considers typed references in all application functions, including helper bodies and operations called outside `main`. A private function still counts even when unreachable. The [installer](../../tools/cli/src/prepare.rs) accepts no project-supplied executable, package name, path or URL. It uses embedded installers and a trusted operator toolchain. Each component is published separately. A failure can leave an earlier verified component installed. An invalid cache blocks reuse. Repair it under operator control or prepare a clean Kit. The file checks cannot authenticate a compromised Kit or toolchain.
 
-Service commands ignore `ERL_LIBS`. The [bundle linker](../../runtime/beam/bundle.escript) checks that imports resolve to modules inside the archive or to OTP. A legacy `aiv-libs` directory beside the Kit is unnecessary.
+Service commands ignore `ERL_LIBS`. The [bundle linker](../../runtime/beam/bundle.escript) checks that imports resolve to modules inside the archive or to OTP.
 
 Choose a new output directory for a deployable [server bundle](bundle.md). Ship the resulting archive to a compatible OTP host. The server needs its own PostgreSQL configuration and credentials. It can start without the compiler or build tools.
 
@@ -48,10 +48,10 @@ The [program](../../examples/external/src/main.aivl) prints `STRASSE 0.3 cba`. D
 
 ```aiv
 main!External,Print =
-  let total = display(decimal.add("0.1","0.2"))
-  let label = display(gleam_string.uppercase("straße"))
-  let sample = display(gleam_string.reverse("abc"))
-  ~p"$label $total $sample"
+  let total = "0.1","0.2" |> decimal.add display
+  let label = "straße" |> gleam_string.uppercase display
+  let sample = "abc" |> gleam_string.reverse display
+  print(f"$label $total $sample")
 
 display result = case result
   Ok(text) -> text
@@ -61,7 +61,6 @@ display result = case result
 The [manifest](../../examples/external/aiv.toml) authorizes each import and grants the effects. Use `aivk teach --beam` for the compact author card.
 
 ```toml
-edition = 4
 entry = "main"
 
 [external]

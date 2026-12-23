@@ -25,8 +25,7 @@ For foreign calls, use `aivk teach --beam` and inspect the [release policy](exte
 ```sh
 just brief
 just chapters
-just chapter changelog 0.3.0-dev.3
-just chapter changelog 0.2.0-dev.16
+just chapter changelog 0.3.0-dev.8
 just chapter roadmap 0.2
 just chapter language
 ```
@@ -35,7 +34,7 @@ just chapter language
 
 ## First session
 
-Read `edition` in `aiv.toml` first. Keep the approved edition. [Edition 4](reference.md#functions-and-decisions) is the default for new work. Check a scoped reply with `aivk fill`. Use `aivk teach --error P007` for rejected spellings and `aivk teach --pipe` only for a complete chain.
+Read `aiv.toml` first. Aiv has [one syntax](reference.md#functions-and-decisions). For a project of an earlier preview, read [how to convert it](reference.md#what-to-expect). Check a scoped reply with `aivk fill`. Use `aivk teach --error P007` for rejected spellings and `aivk teach --pipe` only for a complete chain.
 
 For one resource with a pure write vote and named calculations, ask for `bin/aivk teach --service --encryption`. The [short form](web.md#start-with-two-modules) derives the module graph. Freeze the [query selections](web.md#generate-the-query-record) with the manifest and domain before editing any bodies. Compare the generated API, field lists, access policy and stored shape before activation.
 
@@ -46,7 +45,7 @@ For a change of compiler, keep the exact binary under reviewer control. The [sou
 1. Read [setup](../../README.md) and build with `just build`. Check the [example](../../examples/review/aiv.toml) with `bin/aivk check examples/review`. Use [the changelog](../../CHANGELOG.md) to identify changes since your last snapshot.
 2. Identify one acceptance case that would fail today and one valid control that should keep working. Write down what the independent observer must see even if the implementation reports success.
 3. For an existing operation, use `describe`, `discover` or `ticket` on the checked project. Use `teach` only for missing syntax. For a new document contract, [review decisions](advice.md) before deriving the service. Refuse an unsupported policy instead of granting extra authority to satisfy it.
-4. Compare a changed product contract with the independently approved baseline using `aivk advise NEW --against OLD --strict --json`. Check each scope. Check `email_delta`, `document_delta` and `decision_delta` separately. A mixed approval change has two witnesses. An unchanged approval count can accompany wider disclosure. Read [the policy examples](advice.md#distinguish-two-policies) for the unreleased fields.
+4. Compare a changed product contract with the independently approved baseline using `aivk advise NEW --against OLD --strict --json`. Check each scope. Check `email_delta`, `document_delta` and `decision_delta` separately. A mixed approval change has two witnesses. An unchanged approval count can accompany wider disclosure. Read [the policy examples](advice.md#distinguish-two-policies) for these fields.
 5. After the change, inspect [impact](impact.md). A shorter reading list never permits skipping verification. Compare the observed state and receipts. Check denial, retry, revision changes and failure before and after commitment.
 
 ## Ownership map
@@ -57,7 +56,7 @@ For service manifest changes, use `aiv_transition::manifest`. It normalizes the 
 |---|---|---|
 | Syntax or type inference | [Canonical forms](../../tools/cli/src/equations/canonical.rs), [chains](../../tools/cli/src/equations/chain.rs), [parser](../../compiler/core/src/parse.rs), [project](../../tools/cli/src/project.rs), [reference](reference.md) | `just aiv-check` and `just core-test` |
 | Effects or authorization | [Effect analysis](../../tools/cli/src/effects.rs), [access checks](../../tools/cli/src/access.rs), [runtime](../../packages/server/access.hrl) | `cargo test --locked --test advice --test protocol` plus authenticated PostgreSQL cases |
-| Agent guidance | [Lessons](../../tools/cli/src/teach.rs), [signatures](../../tools/cli/src/describe.rs), [type search](../../tools/cli/src/discover.rs) | `just bench-check` and `just cold-check` |
+| Agent guidance | [Lessons](../../tools/cli/src/teach.rs), [signatures](../../tools/cli/src/describe.rs), [type search](../../tools/cli/src/discover.rs) | `just aiv-check` and `just cold-check` |
 | Live editor | [UI](ssr.md), [Aiv decisions](../../packages/ui/src/live.aivl), [reader](../../packages/http/ssr_sync.hrl) | `just editor-check` and `just live-check` on a disposable primary with Chromium |
 | HTTP applications | [Service](web.md), [compiler](../../tools/cli/src/web.rs), [transport](../../packages/http/web.hrl) | `just tasks-check` and the live [query tests](../../tools/cli/tests/access_postgres/query.rs) |
 | Data or delivery | [PostgreSQL](../../tools/cli/src/database.rs), [catalog](../../packages/postgres/src/policy/catalog.rs), [worker](../../packages/server/dispatch_pool.hrl) | `just test` with disposable PostgreSQL, then targeted recovery trials |
@@ -70,7 +69,7 @@ Before editing a Boolean decision, ask the reviewer to fix the baseline and [exp
 
 For a pure Boolean edit, use [`witness`](reference.md#compare-a-boolean-decision) on frozen projects. Check both directions. Keep a separate expected outcome. For a service, [collect evidence](evidence.md#collect-a-record) with a retained base. A missing live check must remain visible. Inspect [the inbox](dispatch.md#inspect-without-delivery) without advancing work before any repair.
 
-Start from [0.2 acceptance](roadmap.md#0-2-authority-and-acceptance). The host retains draft authorship across transfer and binds receipts to the authenticated actor. Activate [the private directory](access.md#activate-a-directory) with `grants --expect 0` on a new guarded ledger. Existing dev.15 guarded ledgers require `deploy --upgrade-access` while stopped. Audit the epoch. Test an issuer disconnect and a change of policy across two hosts. Keep user identifiers stable and non-reassignable.
+Start from [0.2 acceptance](roadmap.md#0-2-authority-and-acceptance). The host retains draft authorship across transfer and binds receipts to the authenticated actor. Activate [the private directory](access.md#activate-a-directory) with `grants --expect 0` on a new guarded ledger. A guarded ledger of 0.2.0-dev.15 requires `deploy --upgrade-access` while stopped. Audit the epoch. Test an issuer disconnect and a change of policy across two hosts. Keep user identifiers stable and non-reassignable.
 
 Calibrate the [observer](../../bench/observer/README.md) with `just observe` and the [shared host](../../bench/vote_host/README.md) with `just vote-host`. Then test an unseen product change under the [evaluation plan](roadmap.md#what-would-change-the-investment). Freeze the package before revealing cases. Preserve failures, clarification requests, tool and repair costs and evidence of unintended effects. A short accepted example cannot justify a new language.
 

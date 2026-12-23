@@ -1,11 +1,9 @@
 //! A checked web service without local credentials or generated host code.
-use aiv_transition::show;
 use crate::{Diagnostic, MANIFEST, project, teach};
+use aiv_transition::show;
 use std::{fs, io::Write, path::Path};
 
-const WEB: &str = r#"edition = 4
-
-[encryption]
+const WEB: &str = r#"[encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
 key_env = "AIV_TASKS_KEY"
@@ -23,12 +21,12 @@ service = "task"
 queries.estimate = ["effort", "status"]
 "#;
 
-const DOMAIN: &str = r#"pub type Status { Open Done }
-pub type Task { Task(title: String, status: Status, effort: Int, notes: String) }
-pub type Estimate { Estimate(hours_per_day: Int) }
-pub type Plan { Plan(days: Int, completed: Bool) }
-pub type InvalidCapacity { InvalidCapacity(field: String) }
-"#;
+const DOMAIN: &str = "Status = Open | Done
+Task(title String, status Status, effort Int, notes String)
+Estimate(hours_per_day Int)
+Plan(days Int, completed Bool)
+InvalidCapacity(field String)
+";
 
 pub(crate) enum Profile {
     Tasks,
@@ -83,13 +81,7 @@ const COMMON: &[(&str, &str)] = &[
     ("GEMINI.md", "@AGENTS.md\n"),
 ];
 
-pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diagnostic> {
-    if edition != 4 {
-        return Err(Diagnostic::project(
-            "A000",
-            "The web starter requires edition 4. Omit --edition.",
-        ));
-    }
+pub(crate) fn web(path: &Path, profile: Profile) -> Result<(), Diagnostic> {
     let (files, message) = match profile {
         Profile::Tasks => (
             FILES,

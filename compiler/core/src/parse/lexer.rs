@@ -16,6 +16,8 @@ use super::error::InvalidUnicodeEscapeError;
 pub struct Lexer<'a> {
     source: &'a str,
     equation_sigils: bool,
+    /// Whether `?` stands for an expression that is still missing.
+    holes: bool,
     cursor: usize,
     pending: Vec<Spanned>,
     char0: Option<char>,
@@ -63,10 +65,18 @@ pub fn make_equation_tokenizer(source: &str) -> Lexer<'_> {
     lexer
 }
 
+/// Equations that can hold a `?` where an expression is missing.
+pub fn make_open_equation_tokenizer(source: &str) -> Lexer<'_> {
+    let mut lexer = make_equation_tokenizer(source);
+    lexer.holes = true;
+    lexer
+}
+
 pub fn make_tokenizer(source: &str) -> Lexer<'_> {
     let mut lexer = Lexer {
         source,
         equation_sigils: false,
+        holes: false,
         cursor: 0,
         pending: Vec::new(),
         char0: None,
@@ -166,6 +176,7 @@ impl<'a> Lexer<'a> {
     fn consume_character(&mut self, character: char) -> Result<(), LexicalError> {
         match character {
             '~' if self.equation_sigils => self.eat_single_char(Token::Tilde),
+            '?' if self.holes => self.eat_single_char(Token::Todo),
             '@' => {
                 self.eat_single_char(Token::At);
             }

@@ -1,11 +1,11 @@
 main!Machine,Print =
-  let base = weights.map("/vectors",spec.size())
+  let base = weights.map("/vectors",spec.size)
   base == 0 -> 71
-  _ -> check(base,base+spec.size(),machine.mark(),0)
+  _ -> check(base,base+spec.size,machine.mark(),0)
 
 check p end mark count!Machine,Print =
-  p == end && count == spec.count() -> 0
-  p+8 > end || count >= spec.count() -> 72
+  p == end && count == spec.count -> 0
+  p+8 > end || count >= spec.count -> 72
   _ -> next(p,end,mark,count,p+size(p))
 
 size p!Machine = (machine.load(p)+16)/8*8
@@ -20,5 +20,5 @@ compare p end mark count expected actual!Machine,Print =
   _ -> 74
 
 mismatch n!Machine,Print =
-  let _ = ~p(machine.dump(#{assertion:n+1}))
+  let _ = #{assertion: n+1} |> machine.dump print
   75

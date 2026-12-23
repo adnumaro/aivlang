@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0-dev.3",
-  "fingerprint": "e735062537f7e6d3d8f2540116ae186a18952442fb285dd54e18029a43fd61d7",
+  "version": "0.3.0-dev.8",
+  "fingerprint": "88d3a2b2c309efc219223ca61c8372629d5dedbfafdb0f0bd7b66ed8e19796ca",
   "policy": {
     "effects": [],
     "output": "Reply",
@@ -20,22 +20,22 @@
     }
   },
   "checks": {
-    "privacy.deny()": {
+    "privacy.deny": {
       "entry": "main",
       "modules": 1,
       "ok": true
     },
     "privacy.reply(email,viewer)": {
       "code": "T001",
-      "column": 67,
+      "column": 51,
       "file": "src/main.aivl",
       "line": 1,
-      "message": "Type mismatch\nExpected type:\n\n    privacy.Principal\n\nFound type:\n\n    privacy.Email",
+      "message": "Expected Principal and found Email.",
       "ok": false
     },
-    "privacy.Principal(\"operator\")": {
+    "Principal(\"operator\")": {
       "code": "T001",
-      "column": 61,
+      "column": 37,
       "file": "src/main.aivl",
       "line": 1,
       "message": "Use of private value\n`aiv/privacy` does define `Principal`, but it is private and cannot be\naccessed by other modules.",
@@ -47,7 +47,7 @@
       "file": "src/main.aivl",
       "hint": "Keep the protected operation pure. See aivk teach --privacy.",
       "line": 1,
-      "message": "Importing aiv/privacy requires a pure public main(privacy.Principal, privacy.Email) -> privacy.Reply.",
+      "message": "Importing aiv/privacy requires a public main viewer Principal email Email that is pure and returns a Reply.",
       "ok": false
     }
   },
@@ -74,11 +74,11 @@
       ],
       "signature": "fn(String) -> Result(String, Nil)"
     },
-    "~p": {
+    "print": {
       "effects": [
         "Print"
       ],
-      "signature": "fn(String) -> Nil"
+      "signature": "fn(String) -> String"
     }
   },
   "stdout": "STRASSE 0.3 cba\n"

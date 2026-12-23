@@ -1,0 +1,13 @@
+entry = "app"
+
+[modules.app]
+exports = ["main"]
+imports = ["aiv/console"]
+grants = ["Print"]
+
+[modules.rule]
+exports = ["agrees"]
+imports = ["domain"]
+
+[modules.domain]
+exports = []
