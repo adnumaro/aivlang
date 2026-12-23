@@ -18,7 +18,7 @@ const TRACE_SIGIL: &str = "~t(a)->a\n";
 const TRACE: &str = "trace(a)->a\n";
 const TEMPLATE: &str = "name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.\n";
 
-pub const BOOTSTRAP: &str = "Keep the edition, policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test behavior.\n";
+pub const BOOTSTRAP: &str = "Keep the edition, policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run` and, for a rule about who may act, `aivk check-rule --cases FILE`.\n";
 
 // Define each selector and its example together. Clap validates the entire
 // request before we print anything, even when only the last filter is invalid.
@@ -98,7 +98,7 @@ ratio a b =
 aivk skeleton MODULE drafts missing equations
 "#;
 
-pub(crate) const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). They are public in a module without equations and private beside them. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
+pub(crate) const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
 
 // Only compiler-owned, static lesson lines reach this formatter.
 fn edition5_lesson(sample: &str) -> String {
@@ -1267,10 +1267,16 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Indent pattern -> result rows two spaces under case and align them. Keep each pattern on one line. Move complex arms to helpers."
         }
         "P007" => {
-            "Edition 4 starts equations in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, positional constructors, True/False and ~p, ~t, ~e."
+            "Edition 4 starts equations in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, positional constructors, True/False and ~p, ~t, ~e. List effects once, in alphabetical order, as in main!Print,Read."
         }
         "P008" => {
             "Edition 5 writes a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. A module cannot declare a name that a module in its imports declares. aivk repair rewrites every use in a module at once. Functions always keep their module."
+        }
+        "T007" => {
+            "A type beside equations belongs to its module, and only that module builds one. Call an exported equation that gives one, as the refusal says. If every module may build it, declare the type in a module that holds only types."
+        }
+        "T008" => {
+            "A type beside equations belongs to its module. Another module can hold a value, compare it and pass it on, but not read a field or match a constructor. Call an exported equation that reads it, as the refusal says, or export one."
         }
         "P012" => {
             "A name in a pattern is new and takes any value. To compare with a value, name it in a guard, as in User(id, ..) if id == admin -> result. To bind, choose a name that no parameter, let, outer pattern or value of the module has."

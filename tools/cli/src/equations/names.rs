@@ -69,24 +69,16 @@ struct Mixed {
     types: Names,
     equations: Vec<String>,
     exports: bool,
-    imports: BTreeSet<String>,
 }
 
 impl Mixed {
-    /// Why a type is private, and the move that makes it public.
-    fn explain(&self, name: &str, path: &str, module: &str, home: Option<&str>) -> String {
+    /// Nothing outside the module can use an equation that it does not export, so nothing
+    /// could give or read a value of its types.
+    fn explain(&self, name: &str, path: &str, module: &str) -> String {
         let equations = self.equations.join(", ");
-        let why = format!(
-            "{name} is private, because {path} also holds {equations}. Only a module without equations publishes its types."
-        );
-        match home {
-            // Nothing outside the module can use an equation that it does not export.
-            _ if !self.exports => format!("{why} Move {equations} from {path} to {module}."),
-            Some(home) => format!("{why} Move {name} from {path} to {home}."),
-            None => {
-                format!("{why} Move {name} from {path} to a new module and list it in aiv.toml.")
-            }
-        }
+        format!(
+            "{name} belongs to {path}, because {path} also holds {equations}. Only a module without equations shares how to build its types. Move {equations} from {path} to {module}."
+        )
     }
 }
 
@@ -194,10 +186,13 @@ impl Index {
                     types: own,
                     equations: equations.collect(),
                     exports: policy.is_some_and(|policy| !policy.exports.is_empty()),
-                    imports: policy.map_or_else(BTreeSet::new, |policy| {
-                        policy.imports.iter().cloned().collect()
-                    }),
                 };
+                if mixed.exports {
+                    // Another module can name these types. It knows no way to build one.
+                    let types = lines.iter().filter_map(|line| declared_type(line));
+                    let types = types.map(|name| (name, Fields::new())).collect();
+                    index.0.insert(name.clone(), types);
+                }
                 index.1.insert(name.clone(), mixed);
             }
         }
@@ -307,12 +302,11 @@ impl Index {
         if own.contains_key(name) || PRELUDE.contains(&name) {
             return Found::Here;
         }
-        let mut paths: Vec<_> = policy
-            .imports
-            .iter()
-            .map(String::as_str)
-            .filter(|path| self.0.get(*path).is_some_and(|n| n.contains_key(name)))
-            .collect();
+        let declares = |path: &&str| self.0.get(*path).is_some_and(|n| n.contains_key(name));
+        let paths = policy.imports.iter().map(String::as_str).filter(declares);
+        // A type that belongs to its module can be a helper. It hides no shared one.
+        let (owned, shared): (Vec<_>, Vec<_>) = paths.partition(|path| self.1.contains_key(*path));
+        let mut paths = if shared.is_empty() { owned } else { shared };
         match paths.len() {
             0 => Found::Nowhere,
             1 => Found::One(paths.remove(0)),
@@ -482,6 +476,15 @@ fn records<'a>(lines: &'a [&[Spanned]]) -> impl Iterator<Item = String> + 'a {
     })
 }
 
+/// The name of the type that a line declares.
+fn declared_type(line: &[Spanned]) -> Option<String> {
+    let start = line.iter().position(|t| t.1 == Token::Type)?;
+    match line.get(start + 1) {
+        Some((_, Token::UpName { name }, _)) if start < 2 => Some(name.to_string()),
+        _ => None,
+    }
+}
+
 /// The types that these lines declare, after the pass that reads declarations.
 fn variants(source: &str, lines: &[&[Spanned]]) -> Names {
     use Token::*;
@@ -592,26 +595,25 @@ pub(super) fn lower(
     let mut before: BTreeMap<usize, [Spanned; 2]> = BTreeMap::new();
     let mut issues = Vec::new();
     let mut twice = BTreeSet::new();
-    let private = |name: &str, at: u32, qualifier: Option<&str>, issues: &mut Vec<Issue>| {
+    // The module whose equations keep this constructor. Inference knows which ones to call.
+    let owned = |name: &str, at: u32, qualifier: Option<&str>, issues: &mut Vec<Issue>| {
         let mixed = policy.imports.iter().find_map(|path| {
             let own = index.1.get(path)?;
             let named = qualifier.is_none_or(|q| last(path) == q);
             (named && own.types.contains_key(name)).then_some((path, own))
         });
-        if let Some((path, own)) = mixed {
-            let home = policy.imports.iter().find(|path| {
-                index.0.contains_key(*path)
-                    && own.imports.contains(*path)
-                    && !path.starts_with("aiv/")
-            });
-            issues.push(Issue {
-                code: "P008",
-                at,
-                message: own.explain(name, path, module, home.map(String::as_str)),
-                edit: None,
-                owners: vec![],
-            });
+        let (path, own) = mixed?;
+        if own.exports {
+            return Some(path.clone());
         }
+        issues.push(Issue {
+            code: "P008",
+            at,
+            message: own.explain(name, path, module),
+            edit: None,
+            owners: vec![],
+        });
+        None
     };
     for (i, (at, token, _)) in tokens.iter().enumerate() {
         let UpName { name } = token else { continue };
@@ -626,7 +628,10 @@ pub(super) fn lower(
         };
         let found = index.find(policy, &own, name);
         let owner = match (qualifier, found) {
-            (Some((start, q)), Found::One(path)) if last(path) == q => {
+            (Some((start, q)), Found::One(path))
+                if last(path) == q
+                    && !(places[i] == Place::Value && index.1.contains_key(path)) =>
+            {
                 issues.push(Issue {
                     code: "P008",
                     at: start,
@@ -647,7 +652,7 @@ pub(super) fn lower(
                             .is_some_and(|n| n.contains_key(name.as_str()))
                 };
                 let Some(path) = policy.imports.iter().find(declares) else {
-                    private(name, *at, Some(q), &mut issues);
+                    let _ = owned(name, *at, Some(q), &mut issues);
                     continue;
                 };
                 Some(path.as_str())
@@ -657,10 +662,11 @@ pub(super) fn lower(
                     let names = index.0.get(*path);
                     names.is_some_and(|names| names.contains_key(name.as_str()))
                 };
+                let shared = |path: &&String| !index.1.contains_key(*path) && declares(path);
                 // Nothing qualifies a name of this module, so its use could mean either.
                 if own.contains_key(name.as_str())
                     && !PRELUDE.contains(&name.as_str())
-                    && let Some(path) = policy.imports.iter().find(declares)
+                    && let Some(path) = policy.imports.iter().find(shared)
                     && twice.insert(name.as_str())
                 {
                     issues.push(Issue {
@@ -711,7 +717,12 @@ pub(super) fn lower(
                 continue;
             }
             (None, Found::Nowhere) => {
-                private(name, *at, None, &mut issues);
+                if let Some(path) = owned(name, *at, None, &mut issues) {
+                    let alias = Name {
+                        name: last(&path).into(),
+                    };
+                    before.insert(i, [(*at, alias, *at), (*at, Dot, *at)]);
+                }
                 continue;
             }
         };

@@ -204,9 +204,9 @@ fn a_type_follows_the_name_of_its_parameter() {
     }
 }
 
-/// The kind of module decides who sees a type, so no word does.
+/// The kind of module decides who builds a type, so no word does.
 #[test]
-fn types_are_public_alone_and_private_beside_equations() {
+fn types_are_shared_alone_and_owned_beside_equations() {
     let main = "main!Print = Box(value: Point(x: 1, y: 2), label: \"a\") |> show print
 across p Point = p.x
 show b = case b
@@ -360,5 +360,129 @@ fn every_command_prints_a_type_after_its_name() {
     assert!(
         types.contains("domain.Stage = Paid | Held(String)"),
         "{types}"
+    );
+}
+
+/// Only the editorial module can say that a chapter was reviewed. The others hold it.
+#[test]
+fn only_its_module_builds_an_owned_value_or_looks_inside() {
+    const CHAPTER: &str = "Reviewed(key String, title String)
+Stage = Open(Int) | Closed(Int)
+sample = Reviewed(key: \"c1\", title: \"The Threshold\")
+retitle item title = Reviewed(..item, title)
+load!Print =
+  let key = print(\"c2\")
+  Reviewed(key, title: \"Second\")
+key item Reviewed = item.key
+title item Reviewed = item.title
+open n = Open(n)
+count stage = case stage
+  Open(n) -> n
+  Closed(n) -> n
+";
+    let policy = "edition = 5\nentry = 'main'\n[modules.main]\nexports = ['main']\nimports = ['aiv/console', 'chapter']\ngrants = ['Print']\n[modules.chapter]\nexports = ['sample', 'retitle', 'load', 'key', 'title', 'open', 'count']\nimports = ['aiv/console']\ngrants = ['Print']\n";
+    let project = |main: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("src")).unwrap();
+        fs::write(dir.path().join("aiv.toml"), policy).unwrap();
+        fs::write(dir.path().join("src/chapter.aivl"), CHAPTER).unwrap();
+        fs::write(dir.path().join("src/main.aivl"), main).unwrap();
+        dir
+    };
+    // Any module names the type, holds its values, compares them and passes them on. A
+    // helper type can have the name of one that another module owns.
+    let holds = "Stage = Draft | Final
+Shelf(item Reviewed, stage Stage)
+main!Print =
+  let shelf = Shelf(item: chapter.sample, stage: Final)
+  let same = shelf.item == chapter.sample && shelf.stage == Final
+  let _ = shelf.item |> chapter.title print
+  same -> chapter.load() |> chapter.key print
+  _ -> print(\"changed\")
+";
+    let out = kit(project(holds).path(), &["run"], "");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "The Threshold\nc2\nc2\n",
+        "{out:?}"
+    );
+    let builds = "Only chapter builds Reviewed. Call chapter.sample, chapter.retitle(item,title) or chapter.load().";
+    let reads =
+        "Only chapter looks inside Reviewed. Call chapter.key(item) or chapter.title(item).";
+    let title = "Only chapter looks inside Reviewed. Call chapter.title(item).";
+    let stage = "Only chapter builds Stage. Call chapter.open(n).";
+    let inside = "main = inside(chapter.sample)\ninside item";
+    for (main, code, message) in [
+        (
+            "main =\n  let item = Reviewed(key: \"x\", title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
+            "T007",
+            builds,
+        ),
+        (
+            "main =\n  let item = chapter.Reviewed(key: \"x\", title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
+            "T007",
+            builds,
+        ),
+        (
+            "main =\n  let item = Reviewed(..chapter.sample, title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
+            "T007",
+            builds,
+        ),
+        // The equation that has the name of the field is the one to call.
+        (format!("{inside} Reviewed = item.title\n"), "T008", title),
+        (
+            format!("{inside} = case item\n  Reviewed(title, ..) -> title\n"),
+            "T008",
+            reads,
+        ),
+        (
+            format!("{inside} = case item\n  chapter.Reviewed(title, ..) -> title\n"),
+            "T008",
+            reads,
+        ),
+        // The constructors of a choice are owned like a record.
+        ("main = chapter.count(Closed(1))\n".to_owned(), "T007", stage),
+        (
+            "main = f(chapter.sample)\nf item = case item, chapter.open(1)\n  _, Closed(_) -> 1\n  _, _ -> 2\n".to_owned(),
+            "T008",
+            "Only chapter looks inside Stage. Call chapter.count(stage).",
+        ),
+    ] {
+        assert_eq!(refused(&project(&main), code), message, "{main}");
+    }
+    // One round names both attempts, each with its own code.
+    let both = "main = 1\nf stage = case stage\n  Closed(_) -> 1\n  _ -> 2\ng n = chapter.count(Open(n))\n";
+    let text = refused(&project(both), "T008");
+    assert!(
+        text.contains("Then T007 at 5: Only chapter builds Stage."),
+        "{text}"
+    );
+    let shown = kit(project(holds).path(), &["context", "main"], "");
+    let shown = String::from_utf8(shown.stdout).unwrap();
+    assert!(!shown.contains("key String"), "{shown}");
+}
+
+/// The host builds the values that it reads, so it accepts no owned type.
+#[test]
+fn the_kit_never_builds_an_owned_value() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("src")).unwrap();
+    fs::write(dir.path().join("aiv.toml"), "edition = 5\nentry = 'main'\n[modules.main]\nexports = ['main']\n[modules.chapter]\nexports = ['ready', 'sample']\n").unwrap();
+    fs::write(dir.path().join("src/main.aivl"), "main = Nil\n").unwrap();
+    fs::write(dir.path().join("src/chapter.aivl"), "Reviewed(key String, author String)\nsample = Reviewed(key: \"a\", author: \"ana\")\nready who item Reviewed =\n  who == item.author -> False\n  _ -> item.key != \"\"\n").unwrap();
+    let cases = r#"[{"operation":"chapter.ready","actor":"who","author":"item.author","cases":[{"name":"a","actor":"bo","author":"ana","given":{"item":{"key":"forged"}},"expect":true}]}]"#;
+    fs::write(dir.path().join("cases.json"), cases).unwrap();
+    let file = dir.path().join("cases.json");
+    let out = kit(
+        dir.path(),
+        &["check-rule", "--cases", file.to_str().unwrap()],
+        "",
+    );
+    let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(error["code"], "D004", "{error}");
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.contains("Reviewed belongs to chapter, and only its equations build one."),
+        "{message}"
     );
 }

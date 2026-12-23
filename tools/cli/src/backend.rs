@@ -2,9 +2,8 @@
 //! so Aiv can verify the typed tree before generating code.
 use crate::{
     Diagnostic,
-    equations::{annotations, names},
+    equations::{annotations, names, owned},
 };
-use aiv_transition::show::Message;
 use aiv_core::{
     Error,
     analyse::{ModuleAnalyzerConstructor, TargetSupport},
@@ -16,6 +15,7 @@ use aiv_core::{
     uid::UniqueIdGenerator,
     warning::{TypeWarningEmitter, WarningEmitter},
 };
+use aiv_transition::show::Message;
 use camino::{Utf8Path, Utf8PathBuf};
 use erlang_generation::{ErlangModuleName, ErlangSourceBuilder};
 use src_span::LineNumbers;
@@ -184,9 +184,21 @@ pub(crate) fn infer(
             names::print(&mut names, bare);
         }
         // Report the first error and keep the rest of this module for `aivk repair`.
+        let acts = |module: &str, equation: &str| {
+            let header = format!("{equation}!");
+            let mut lines = sources.get(module).into_iter().flat_map(|s| s.lines());
+            lines.any(|line| line.starts_with(&header))
+        };
         let mut found = errors.into_iter().map(|mut error| {
             if let Some(bare) = bare {
                 names::respell_patterns(&mut error, bare);
+            }
+            let owned = written
+                .as_ref()
+                .and_then(|ast| owned::explain(&error, ast, &modules, acts));
+            if let Some((code, message)) = owned {
+                let at = report(name, source, &names, error).offset;
+                return Diagnostic::at(code, name, at, message);
             }
             let cause = crate::repair::Cause {
                 evidence: crate::repair::evidence(&error, &names, bare),

@@ -5,6 +5,7 @@ mod blocks;
 pub(crate) mod canonical;
 mod chain;
 mod endless;
+pub(crate) mod owned;
 pub(crate) mod explain;
 pub(crate) mod names;
 mod patterns;
@@ -1198,6 +1199,13 @@ pub fn parse(
             extra.definition.location().start,
             "Unexpected extra declaration.",
         ));
+    }
+    if edition == 5 {
+        for item in &mut ast.definitions {
+            if let Definition::CustomType(t) = &mut item.definition {
+                (t.publicity, t.opaque) = (Publicity::Public, true);
+            }
+        }
     }
     if let Some(inputs) = inputs {
         if canonical {

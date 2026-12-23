@@ -269,16 +269,16 @@ fn first_line(dir: &TempDir, code: &str) -> String {
     message(dir, code).lines().next().unwrap().to_owned()
 }
 
+/// Nobody can use an equation that its module does not export, so it is what moves.
 #[test]
-fn a_type_that_an_equation_made_private_names_the_move() {
+fn a_type_beside_an_equation_that_nobody_can_call_names_the_move() {
     let types = "Order(id String, units Int)\ndouble n = n * 2\n";
     let main = "main = total(Order(id: \"a\", units: 3))\ntotal o Order = o.units\n";
-    let why = "Order is private, because domain also holds double. Only a module without equations publishes its types.";
     let alone = "imports = [\"domain\"]\n[modules.domain]\n";
     let dir = project(alone, &[("main", main), ("domain", types)]);
     assert_eq!(
         first_line(&dir, "P008"),
-        format!("{why} Move double from domain to main.")
+        "Order belongs to domain, because domain also holds double. Only a module without equations shares how to build its types. Move double from domain to main."
     );
     // The move works.
     let moved = [
@@ -290,20 +290,12 @@ fn a_type_that_an_equation_made_private_names_the_move() {
         &moved.each_ref().map(|(name, text)| (*name, text.as_str())),
     );
     assert!(kit(moved.path(), &["check"], "").status.success());
+    // With an export the type belongs to its module, and no export gives one.
     let shared = "imports = [\"domain\"]\n[modules.domain]\nexports = [\"double\"]\n";
     let dir = project(shared, &[("main", main), ("domain", types)]);
-    let new = "Move Order from domain to a new module and list it in aiv.toml.";
-    assert_eq!(first_line(&dir, "P008"), format!("{why} {new}"));
-    let home = "imports = [\"domain\", \"kinds\"]\n[modules.domain]\nexports = [\"double\"]\nimports = [\"kinds\"]\n[modules.kinds]\n";
-    let files = [
-        ("main", main),
-        ("domain", types),
-        ("kinds", "Kind = Big | Small\n"),
-    ];
-    let dir = project(home, &files);
     assert_eq!(
-        first_line(&dir, "P008"),
-        format!("{why} Move Order from domain to kinds.")
+        first_line(&dir, "T007"),
+        "Only domain builds Order. domain exports nothing that gives one. Export an equation that does, or declare Order in a module that holds only types."
     );
 }
 

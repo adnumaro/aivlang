@@ -77,9 +77,9 @@ size s = case s
   _ -> ""
 ```
 
-Name every field if a value has two or more. A type stands on one row or more. There is no `pub`. The types of a module that holds nothing else are public to the modules that may import it. Types beside equations are private. List type variables after the name, as in `Tree(a) = Leaf | Node(left Tree(a), value a)`. A record with type variables writes its name twice, as in `Box(a) = Box(value a)`. A type has no second name, so wrap a String as `Ticket(String)` instead of writing `Ticket = String`.
+Name every field if a value has two or more. A type stands on one row or more. There is no `pub`. The types of a module that holds nothing else are public to the modules that may import it. Types beside equations [belong to their module](#a-type-that-only-its-module-builds). List type variables after the name, as in `Tree(a) = Leaf | Node(left Tree(a), value a)`. A record with type variables writes its name twice, as in `Box(a) = Box(value a)`. A type has no second name, so wrap a String as `Ticket(String)` instead of writing `Ticket = String`.
 
-A name has one declaration in scope. If two imports declare it, write the module at each use. If this module declares a name that one of its imports declares, P008 refuses the declaration, because nothing could qualify it.
+A name has one declaration in scope. If two imports declare it, write the module at each use. If this module declares a name that one of its imports shares, P008 refuses the declaration, because nothing could qualify it. A type that belongs to an imported module can keep the name of a type here.
 
 Write the type of a parameter only where its equation needs it. Reading a field does, as in `label` above. The checker removes one annotation at a time and compares the inferred signature. If nothing changes and the project still passes every rule without it, P010 refuses the annotation and prints the shorter line. A service keeps the record that names the view of a query, even if the equation does without. In a scoped edit the author writes the body and the Kit keeps the header right, in both directions. If the new body says less about a parameter, the Kit writes its type. No header states the type of a result, so C008 refuses a body that leaves a part of it open and says which row to keep. If `[inputs]` supplies the type, write just the name in the equation.
 
@@ -144,6 +144,29 @@ label o Order = case o.stage
 
 `aivk skeleton MODULE.FUNCTION` writes an equation up to its decisions. The parameters come from its header, from `[inputs]` or from the first call. The rows come from the alternatives of a type, a list or a Bool. Choose the parameter with `--case NAME`. `aivk skeleton MODULE` drafts every equation that the module calls and lacks. It prints source and never writes a file.
 
+##### A type that only its module builds
+
+A type beside equations belongs to its module. Any module that imports it can name the type, hold a value, compare it and pass it on. Only its own module builds one, reads a field or matches a constructor. No word asks for this. The place of the type does.
+
+```text
+narrative/chapter
+  Reviewed(key String, title String)
+  sample = Reviewed(key: "c1", title: "The Threshold")
+  title item Reviewed = item.title
+```
+
+So no other module can say that a chapter was reviewed. The two attempts from outside have their own refusals, and each one names the exported equations to call.
+
+```text
+let item = Reviewed(key: "x", title: "Forged")
+T007 · Only narrative/chapter builds Reviewed. Call chapter.sample.
+
+item.title
+T008 · Only narrative/chapter looks inside Reviewed. Call chapter.title(item).
+```
+
+The host follows the same rule. A stored record, a request and a [rule case](records.md#check-the-rule-with-independent-cases) hold values that the Kit builds, so D004 refuses a type that belongs to a module with equations. Declare those types in a module that holds only types.
+
 ##### Bindings below an arrow
 
 A row can bind names before its value. End it with its arrow, give each `let` a row of its own, two spaces deeper, and put the value in the last one. The value can be a `case`. The names end with the row.
@@ -187,7 +210,6 @@ A finished line promises the meaning of its author. Where two readings fit, the 
 - C008 stops a scoped edit whose body leaves a part of the result type open.
 - `aivk decide` with a policy file and `aivk derive` write this edition. The followers of `[dispatch]` still write edition 4.
 - `[transitions]` works. A wrong clause ends the round, as a type declaration does. An editor of clauses uses `teach` and `fill`, never `repair`.
-- A type beside equations stays in its module. No other module can hold its values, so a type that only one module can build has no form yet.
 - The other chapters of this book and most examples show edition 4. `aivk teach` and every message follow the edition of the project.
 
 `echo`, `test`, `else` and five other words that mean nothing in an equation are ordinary names. A word that stays reserved is named in the refusal, with a name that works. There is no limit on bindings or conditions. A row of a decision can hold a `case`.
