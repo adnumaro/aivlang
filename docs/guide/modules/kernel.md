@@ -170,7 +170,7 @@ row seat = seat.0
 ```
 
 ```output
-T001 · Reading a part of seat needs the type of seat.
+T001 · Reading a part of seat needs the type of seat. Write it in the header, as in seat #(Int, String), or match the tuple with case.
 ```
 
 ### Result(a, b)

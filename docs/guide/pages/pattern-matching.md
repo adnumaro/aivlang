@@ -90,7 +90,7 @@ read code = case code
 ```
 
 ```output
-P003 · A pattern for text starts with a literal, as in "id-" <> rest.
+P003 · A pattern for text starts with a literal, as in "id-" <> rest. For one character of any kind, count or split the text first.
 ```
 
 ## Fields

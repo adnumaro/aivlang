@@ -100,12 +100,12 @@ async function mistyped({at, types}) {
   return bad.length ? `${at} shows another type for ${bad.map(([value]) => value).join(' and ')}` : null;
 }
 
-/** A refusal shows the first lines of the message, or the start of the first one. */
+/** A refusal shows the first lines of the message, each of them complete. */
 export async function wrong(program) {
   if (program.types) return mistyped(program);
   // A service needs its database to run, so the page shows what aivk check says.
   const {status, out, err} = await execute(program, program.expected.startsWith('OK · ') ? ['check'] : ['run']);
-  const fine = refused(program.expected) ? status !== 0 && err.startsWith(program.expected)
+  const fine = refused(program.expected) ? status !== 0 && err.startsWith(program.expected + '\n')
     : status === 0 && out === program.expected + '\n';
   return fine ? null : `${program.at} printed something else\n${(out + err).trimEnd().replace(/^/gm, '    ')}`;
 }
