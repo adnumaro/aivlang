@@ -6,9 +6,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Give patterns on ARM64 [one list of supported forms](docs/research/arm64.md#supported-patterns). A pattern outside it was an ordinary miss, or for `[:digit:]` a false hit. Now a direct literal is refused at build time with `N005` and a computed one stops the program with `R118`. This includes malformed patterns, which answer `False` on OTP. `\A` is supported. `just targets-check` compares 135 forms and 98,661 generated patterns on both targets.
 - Record that `json.matches` and `text.matches` on OTP answer `False` when a match [passes the limit of the engine](docs/research/arm64.md#where-otp-gives-up), for example `^(ab)+$` on 998 bytes. ARM64 answers `True`. This is open.
-- Give a program without the `Machine` grant [the Float of OTP](docs/research/arm64.md#the-float-of-a-rule) on ARM64: binary64, division by zero, a stop on overflow and negative zero. `just targets-check` compares 4,549 results bit by bit. A program with the grant keeps binary32.
+- Give a program without the `Machine` grant [the Float of OTP](docs/research/arm64.md#the-float-of-a-rule) on ARM64: binary64, division by zero, a stop on overflow and negative zero. `just targets-check` compares 4,551 results bit by bit. A program with the grant keeps binary32.
 - A division by zero in a guard now skips the clause on ARM64, as on OTP. An integer division answered 0 there and could take the clause.
-- Record that on OTP `0.0 == -0.0` and `0.0 != -0.0` are both `False`. This is open.
+- `!=` is now the opposite of `==` on OTP, for every program. It compared numbers by value, while `==` also compares their type and sign. So `0.0` and `-0.0`, and the JSON numbers `1` and `1.0`, were neither equal nor different. Both pairs are now different. A service that compares such JSON numbers with `!=` can answer differently after this change.
 
 ## 0.3.0-dev.3
 

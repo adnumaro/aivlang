@@ -4,14 +4,14 @@
     "actor": "order.buyer",
     "cases": [
       {
-        "name": "zero is not minus zero",
+        "name": "zero is different from minus zero",
         "actor": "ana",
         "given": {
           "order": {
             "probe": 5
           }
         },
-        "expect": false
+        "expect": true
       }
     ]
   }

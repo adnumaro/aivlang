@@ -50,8 +50,8 @@ denied a:Float b:Float = case a
   _ -> False
 
 alike order:domain.Order = case order.first
-  1 -> [zero(1) == zero(2), zero(2) == zero(2), zero(1) >=. zero(2), zero(1) <. zero(2)] == [False, True, True, False]
-  2 -> [[zero(1)] == [zero(2)], [zero(2)] == [zero(2)], [0.1] == [tenth(1)], [0.1, 0.2] == [0.1]] == [False, True, True, False]
+  1 -> [zero(1) == zero(2), zero(1) != zero(2), zero(1) >=. zero(2), zero(1) <. zero(2)] == [False, True, True, False]
+  2 -> [[zero(1)] == [zero(2)], [zero(1)] != [zero(2)], [0.1] == [tenth(1)], [0.1, 0.2] == [0.1]] == [False, True, True, False]
   3 -> [domain.Share(zero(1), "a") == domain.Share(zero(2), "a"), domain.Share(0.1, "a") == domain.Share(tenth(1), "a")] == [False, True]
   _ -> [0.1000000000000000055511151231257827 == 0.1, 9007199254740993.0 == 9007199254740992.0, 2.2250738585072011e-308 >. 0.0, 1.0e-400 == 0.0] == [True, True, True, True]
 

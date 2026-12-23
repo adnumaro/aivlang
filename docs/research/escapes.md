@@ -294,7 +294,7 @@ The same review read two promises that nothing kept. A container went on after t
 | N15 | `^(ab)+$` on 499 copies of `ab` is `false` on OTP and `true` on ARM64. OTP gives up at a limit and says that the text does not fit | Unlisted event | Open |
 | N16 | `0.1 +. 0.2 == 0.3` was `true` on ARM64 and is `false` on OTP. ARM64 computed in binary32, divided by zero to infinity, went on after an overflow and took `-0.0` for `0.0` | Wrong model | Fixed after `009f922` |
 | N17 | `n if n / b == 0` with `b` zero took the clause on ARM64. On OTP the guard fails and the next clause applies | Unlisted event | Fixed after `009f922` |
-| N18 | `0.0 != -0.0` is `true` on ARM64 and `false` on OTP, where `==` is `false` as well | Wrong model | Open |
+| N18 | `0.0 != -0.0` was `false` on OTP, where `==` is `false` as well. So were `==` and `!=` on the JSON numbers `1` and `1.0`, in every service | Wrong model | Fixed after `be4b7b1` |
 
 **N13 is a declared limit once more.** The chapter said that unsupported syntax can return an ordinary miss, and a review of the native branch had refused it for that. Three rounds each added a diagnostic for the forms that somebody had named: escapes, then ranges, then group prefixes. The parser kept one word, zero, for "malformed" and for "I do not know this", and the caller read zero as "does not match". So the default was an answer. Now the parser has no way to give one. The [list of forms](arm64.md#supported-patterns) says what it reads, and everything else stops.
 
@@ -302,11 +302,11 @@ The same review read two promises that nothing kept. A container went on after t
 
 **N15 lies on OTP.** The [matcher options](../../packages/json/aiv_json.erl) limit the depth and the steps of a match, and `re:run/3` reports a limit as `nomatch` unless it is asked to say which. The limits are as old as `491ef02`, so services have them too. A rule that asks for a pattern refuses a valid text of 1,000 bytes, and a rule that forbids one lets it through. The fix is one option and a stop with a reason. It changes what a running service does, so it is a decision of its own.
 
-**N16 was declared and still silent.** The chapter named precision, division by zero and overflow as differences. Nobody had named negative zero. The fix does not list the cases. It gives a rule the numbers of OTP and compares every bit of 4,549 results.
+**N16 was declared and still silent.** The chapter named precision, division by zero and overflow as differences. Nobody had named negative zero. The fix does not list the cases. It gives a rule the numbers of OTP and compares every bit of 4,551 results.
 
 **N17 is about integers and came out of the work on Float.** The question was what OTP does with an error inside a guard. The chapter had said nothing about guards, and the integer row was one line away.
 
-**N18 is a fault of the OTP backend that the fix for N16 made visible.** Before it both targets said `false`, each for its own reason. The backend writes `==` as `=:=` and `!=` as `/=`, so two numbers can be neither equal nor different. The generated Erlang shows the same for a JSON number `1` and `1.0`. A service has this today. The fix is two lines and one snapshot in the shared compiler, and it changes what services answer, so it was not made here.
+**N18 was on OTP, in every service, and the comparison with ARM64 found it.** The backend wrote `==` as `=:=` and `!=` as `/=`, as the Gleam compiler does that it comes from. The first asks for the same number, the second for the same value. So two numbers could be neither equal nor different, and a rule that rejects on `!=` let one through that `==` did not accept. Before the fix for N16 both targets said `false`, each for its own reason. None of the 3,506 compiler tests covered `!=` outside a guard, where it was right. Now two do, and the pair of zeros is back in the rows that both targets compare.
 
 ## Where the defects lived
 

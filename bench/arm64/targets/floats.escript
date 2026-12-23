@@ -14,9 +14,7 @@ main([File]) ->
         ++ [{near(), near()} || _ <- lists:seq(1, 250)],
     Results = [[Op, "(", text(A), ", ", text(B), ") == ", text(R)]
                || {A, B} <- Pairs, Op <- ["plus", "minus", "times", "over"], R <- result(Op, A, B)],
-    Relations = [["relate(", text(A), ", ", text(B), ") == ", integer_to_list(relation(A, B))]
-                 %% 0.0 != -0.0 is N18 in bench/escapes, a fault of the OTP backend.
-                 || {A, B} <- Pairs, A =:= B orelse A /= B],
+    Relations = [["relate(", text(A), ", ", text(B), ") == ", integer_to_list(relation(A, B))] || {A, B} <- Pairs],
     ok = file:write_file(File, [table("result", Results), table("relation", Relations),
         "plus a:Float b:Float = a +. b\n\nminus a:Float b:Float = a -. b\n\n",
         "times a:Float b:Float = a *. b\n\nover a:Float b:Float = a /. b\n\n",

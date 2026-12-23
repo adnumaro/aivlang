@@ -48,14 +48,14 @@ The [primitive signatures](../../runtime/native/machine.gleam) supply types only
 | `0.1 +. 0.2 == 0.3` | `False` |
 | `x /. 0.0` | The divisor, so `0.0` or `-0.0`. `0.0` when the divisor is written as a literal zero |
 | A result beyond the range | A stop, `badarith` on OTP and status 123 on ARM64 |
-| `0.0 == -0.0` | `False`. The order operators call them equal |
+| `0.0 == -0.0` | `False`, and `!=` is `True`. The order operators call them equal |
 | An error in a guard, such as `n /. b` with `b` zero | The clause does not apply |
 
 When the divisor is zero, OTP does not evaluate a left side without effects, so an overflow there does not stop the rule. ARM64 does the same. The [frontend](../../compiler/core/src/ast/typed.rs) decides for both what has no effects.
 
-`just targets-check` compares [4,549 rows](../../bench/arm64/targets/floats.escript): every pair of 21 awkward numbers, 250 pairs of random bit patterns and 250 pairs of one size, with four operations and six comparisons. Each row compares all bits of the result with what Erlang gives. [Written cases](../../bench/arm64/targets/floats/src/rule.aivl) cover the table above, lists and records.
+`just targets-check` compares [4,551 rows](../../bench/arm64/targets/floats.escript): every pair of 21 awkward numbers, 250 pairs of random bit patterns and 250 pairs of one size, with four operations and six comparisons. Each row compares all bits of the result with what Erlang gives. [Written cases](../../bench/arm64/targets/floats/src/rule.aivl) cover the table above, lists and records.
 
-One comparison differs and is open as [N18](escapes.md#patterns-that-missed). `0.0 != -0.0` is `False` on OTP, where `==` is `False` too. The OTP backend writes `==` as `=:=` and `!=` as `/=`. ARM64 answers `True`.
+This comparison found a fault on the other side. Until [N18](escapes.md#patterns-that-missed) was fixed, `0.0 != -0.0` was `False` on OTP, where `==` was `False` too.
 
 ### The Float of a Machine program
 
