@@ -1,0 +1,25 @@
+bench/ui/equivalence/dom/app.aivl
+  s_cbe35fd0f38c46::t_8c51cc03739ae1 1,5,11,15,22,24,26
+bench/arm64/README.md
+  s_cbe35fd0f38c46::t_280e8a1b2605e6 3
+bench/arm64/kernels.sh
+  s_cbe35fd0f38c46::t_2fbffd0ae199e8 6
+docs/research/Aiv.sha256
+  s_cbe35fd0f38c46::t_30538e6715453a 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8c8aa8e205f23dc6c2ced7b5009ea25d91e26371",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
