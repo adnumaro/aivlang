@@ -1,0 +1,69 @@
+bench/escapes/syntax/paired/aiv.toml
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 1-6
+tools/cli/src/contract/sheet.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 20-23,29-48,51-56,66-67,83,92-113,189-190,241-244,337,386-389,394-395,398-400,409-413
+tools/cli/tests/outbound_tls.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 1080-1082
+docs/research/escapes.md
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 22,738-758
+  s_99de0b69f91ee2::t_af29e05e62d9d3 759
+tools/cli/src/contract.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 31,844-845
+docs/research/contracts.md
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 52,84-87,198,268,275,278,283
+  s_99de0b69f91ee2::t_4b64fc76ae6eb5 286
+docs/research/language.md
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 9,205
+docs/research/current.md
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 5-6
+tools/cli/tests/refusals.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 243-275
+tools/cli/src/main.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 382,394-396,801,804,807
+compiler/transition/src/outbound.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 277,519
+tools/cli/src/contract/fill.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 343
+tools/cli/src/teach.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 65,94,97,216
+tools/cli/src/contract/judge.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 429-437,439
+tools/cli/tests/contract_stories.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 651-653
+tools/cli/tests/contracts.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 1634-1635,1637-1640,1644,1734-1832
+bench/escapes/syntax/paired/src/main.aivl
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 1-12
+CHANGELOG.md
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 5-22
+tools/cli/src/contract/form.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 8,46-51
+  s_99de0b69f91ee2::t_7a8c3190c9fe68 52-53
+tools/cli/tests/teaching.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 65-70
+docs/research/reference.md
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 245,312
+tools/cli/src/project.rs
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 650-658,661-670,702-710,729,738-739,814,819-825,885
+bench/escapes/replay.sh
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 954-1011,1179-1182,1184,1187,1213-1222,1224
+bench/escapes/README.md
+  s_99de0b69f91ee2::t_9fc4a17ec3080b 25,148-154,217
+  s_99de0b69f91ee2::t_fe195367a43af6 218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5b1ceb7e0b26217a0b88e3bbee14923739948839",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
