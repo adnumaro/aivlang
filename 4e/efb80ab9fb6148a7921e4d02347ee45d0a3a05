@@ -1,0 +1,181 @@
+docs/research/tour.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 3
+bench/escapes/ui/panels.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-18
+bench/ui/activation/text/profile.json
+  s_d7e74acac0c60d::t_29a53592a47a0c 1
+bench/ui/activation/focus/observe.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-38
+packages/postgres/README.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 3
+packages/ui/src/design.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 7,10-12
+bench/ui/activation/observe.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 2,10,20-23,25,57,76-77,79,85,87,120-124,127-144,146-148,150-158,160-161,169,173
+bench/ui/oracle/checks.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 7-11,13,41,44,47-48,52,54,61-287,299-331
+  s_d7e74acac0c60d::t_f44fb941ef298e 332-333
+docs/research/arm64.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 29,157-159
+  s_d7e74acac0c60d::t_cbaca936fc9981 160
+bench/arm64/strings.sh
+  s_d7e74acac0c60d::t_29a53592a47a0c 85-96
+runtime/native/mem.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 11,18-21
+  s_d7e74acac0c60d::t_1cb0218f69edcb 22
+bench/ui/activation/scenes/app.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-137
+bench/ui/activation/oracle.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-135
+docs/research/ideas.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 15,134-146
+  s_d7e74acac0c60d::t_ae5f20a56f05df 147
+docs/research/tour/evidence.json
+  s_d7e74acac0c60d::t_29a53592a47a0c 2
+  s_d7e74acac0c60d::t_ed3f7beb36c1cd 4
+bench/ui/reject.sh
+  s_d7e74acac0c60d::t_29a53592a47a0c 2,8-36
+packages/ui/web/project.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 32-39,48-49,55,59,66-67
+packages/ui/modules.toml
+  s_d7e74acac0c60d::t_29a53592a47a0c 15
+docs/research/linux.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 38,80
+docs/research/access.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 5
+packages/ui/src/layout.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 25-48,73-117,119-311,323-325,328-349,351,417-464
+docs/research/escapes.md
+  s_d7e74acac0c60d::t_6207c11ac87c1f 472,476
+  s_d7e74acac0c60d::t_29a53592a47a0c 21,240-340
+packages/ui/web/pack.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 16,59,75,77,79
+pages/README.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 66
+packages/ui/web/base.css
+  s_d7e74acac0c60d::t_29a53592a47a0c 8-10
+docs/research/handoff.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 28
+docs/research/Aiv-tour.sha256
+  s_d7e74acac0c60d::t_29a53592a47a0c 1
+bench/ui/equivalence/patch.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 22-23,43
+bench/ui/activation/focus/app.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-31
+bench/ui/activation/scenes/domain.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1
+bench/ui/activation/pixels/observe.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-132
+Cargo.toml
+  s_d7e74acac0c60d::t_29a53592a47a0c 8
+docs/research/roadmap.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 3,30
+bench/ui/activation/aiv.toml
+  s_d7e74acac0c60d::t_29a53592a47a0c 5-9
+bench/ui/equivalence/dom/observe.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 6,26
+bench/escapes/ui/thin.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-34
+justfile
+  s_d7e74acac0c60d::t_29a53592a47a0c 434-436,452-461
+docs/research/current.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 3,7-9,39
+docs/research/status.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 3,43
+docs/research/tour/native-evidence.json
+  s_d7e74acac0c60d::t_29a53592a47a0c 2
+docs/research/reference.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 3
+bench/escapes/ui/thin.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-24
+docs/research/ui.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 95,97,101,121,125,135,137,139-181,183-296,298-301,362,367-368
+bench/ui/activation/native/taps.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-27
+examples/savia/src/ui.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 9,11
+bench/ui/activation/scenes/observe.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-27
+packages/ui/web/browser.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 4,15-36,46,57-59,71-74,78,88-89,96-98,100-107
+bench/ui/activation/edges/observe.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-206
+bench/arm64/strings/bytes.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-25
+docs/research/savia.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 114
+bench/ui/activation/text/observe.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-48
+bench/ui/prisma/checks.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 26,48,71
+docs/research/tour/adapter-evidence.json
+  s_d7e74acac0c60d::t_29a53592a47a0c 2
+bench/ui/activation/text/app.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-73
+bench/ui/activation/src/app.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 3,5-14,18,22,30-51,57,64,68,73-94,108-122,124-137
+bench/ui/activation/check.sh
+  s_d7e74acac0c60d::t_29a53592a47a0c 2-10,14,17-206
+bench/ui/activation/src/domain.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1
+docs/research/README.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 29
+bench/savia/native/terminal.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 96,100,158
+bench/ui/activation/edges/profile.json
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-6
+README.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 9
+bench/ui/frame/README.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 29-31,33
+bench/escapes/README.md
+  s_d7e74acac0c60d::t_29a53592a47a0c 114-123,132-133,144-145
+  s_d7e74acac0c60d::t_67106892d82089 103
+bench/escapes/ui.sh
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-41
+bench/ui/frame/surface.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 15
+bench/ui/frame/memory/app.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-40
+pages/current.json
+  s_d7e74acac0c60d::t_29a53592a47a0c 3-11
+  s_d7e74acac0c60d::t_6b439a6455bb64 2
+pages/versions.json
+  s_d7e74acac0c60d::t_29a53592a47a0c 2
+bench/ui/activation/edges/app.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-120
+tools/cli/tests/arm64.rs
+  s_d7e74acac0c60d::t_29a53592a47a0c 147-166
+  s_d7e74acac0c60d::t_67209abd29de5f 146
+bench/ui/frame/memory.sh
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-31
+bench/ui/activation/pixels/app.aivl
+  s_d7e74acac0c60d::t_29a53592a47a0c 1-190
+CHANGELOG.md
+  s_d7e74acac0c60d::t_6207c11ac87c1f 23-24
+  s_d7e74acac0c60d::t_29a53592a47a0c 25-37,121
+pages/render.mjs
+  s_d7e74acac0c60d::t_29a53592a47a0c 5,8,124-125,128-129
+tools/cli/src/arm64/emit.rs
+  s_d7e74acac0c60d::t_29a53592a47a0c 9,25-28,368-374,957-982
+Cargo.lock
+  s_d7e74acac0c60d::t_203d05efee33fd 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+docs/research/Aiv.sha256
+  s_d7e74acac0c60d::t_440d435ca8a562 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4eefb80ab9fb6148a7921e4d02347ee45d0a3a05",
+  "prompts": {},
+  "sessions": {
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
