@@ -347,7 +347,7 @@ out_field({choice, By, Cases, Other}, Object, Secret) when is_map(Object) ->
     case lists:keyfind(Text, 1, Cases) of
         {_, Tag, []} -> Tag;
         {_, Tag, Fields} -> out_record(Tag, Fields, none, Object, Secret);
-        false when Other =/= none -> {Other, out_field(string, Text, Secret)}
+        false -> [Tag] = Other, {Tag, out_field(string, Text, Secret)}
     end;
 out_field({record, Tag, Fields}, Object, Secret) when is_map(Object) ->
     out_record(Tag, Fields, none, Object, Secret).

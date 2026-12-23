@@ -1665,6 +1665,42 @@ send(recorded, Request) ->
 /// C, the third line. Every type here is one that `check` accepts. What a program
 /// receives is the value that the same program writes in Aiv. The bytes of each
 /// reply take the way of a live one, but for the socket.
+/// Send each reply to the program that lies built in this project. For t1 its public
+/// function t1 makes the call, and same1 says what it has to give.
+fn answered(root: &Path, sent: Map<String, Value>, types: &str) -> Map<String, Value> {
+    fs::write(root.join("sent.json"), Value::Object(sent).to_string()).unwrap();
+    fs::write(root.join("ssl.erl"), socket()).unwrap();
+    // The client wants a root. The connection that nobody makes shows none.
+    let root_file = "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n";
+    fs::write(root.join("root.pem"), root_file).unwrap();
+    let script = fs::canonicalize("tests/contract_stories/replies.escript").unwrap();
+    let build = fs::read_dir(root.join("build")).unwrap();
+    let artifact = build
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.is_file())
+        .unwrap();
+    let mut out = Command::new("escript")
+        .arg(script)
+        .arg(artifact)
+        .arg("sent.json")
+        .current_dir(root)
+        .env(
+            "AIV_OUTBOUND_CA_FILE",
+            fs::canonicalize(root).unwrap().join("root.pem"),
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // The script ends when this pipe closes, so it does not outlive the test.
+    let held = out.stdin.take();
+    let out = out.wait_with_output().unwrap();
+    drop(held);
+    assert!(out.status.success(), "{out:?}\n{types}");
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
 #[test]
 fn a_reply_of_each_accepted_type_arrives_as_it_was_sent() {
     for world in 0..3 * more() as u64 {
@@ -1736,37 +1772,7 @@ fn a_reply_of_each_accepted_type_arrives_as_it_was_sent() {
         fs::write(root.join("aiv.toml"), policy).unwrap();
         let built = kit(root, &["build", "."]);
         assert!(built.ok, "{}\n{types}", built.all());
-        fs::write(root.join("sent.json"), Value::Object(sent).to_string()).unwrap();
-        fs::write(root.join("ssl.erl"), socket()).unwrap();
-        // The client wants a root. The connection that nobody makes shows none.
-        let root_file = "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n";
-        fs::write(root.join("root.pem"), root_file).unwrap();
-        let script = fs::canonicalize("tests/contract_stories/replies.escript").unwrap();
-        let build = fs::read_dir(root.join("build")).unwrap();
-        let artifact = build
-            .map(|entry| entry.unwrap().path())
-            .find(|path| path.is_file())
-            .unwrap();
-        let mut out = Command::new("escript")
-            .arg(script)
-            .arg(artifact)
-            .arg("sent.json")
-            .current_dir(root)
-            .env(
-                "AIV_OUTBOUND_CA_FILE",
-                fs::canonicalize(root).unwrap().join("root.pem"),
-            )
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        // The script ends when this pipe closes, so it does not outlive the test.
-        let held = out.stdin.take();
-        let out = out.wait_with_output().unwrap();
-        drop(held);
-        assert!(out.status.success(), "{out:?}\n{types}");
-        let seen: Map<String, Value> = serde_json::from_slice(&out.stdout).unwrap();
+        let seen = answered(root, sent, &types);
         assert_eq!(seen.len() * 2, exports.len());
         println!("{} replies of {} records", seen.len(), replies.len());
         let lost: Vec<_> = seen
@@ -1775,4 +1781,212 @@ fn a_reply_of_each_accepted_type_arrives_as_it_was_sent() {
             .collect();
         assert!(lost.is_empty(), "{lost:?}\n{types}\n{main}");
     }
+}
+
+/// A name that the author chose stands beside words that the host uses itself. Each
+/// word of the host's client is tried as such a name, in each place that a
+/// constructor can have. Either somebody refuses it, or it means what it says.
+#[test]
+fn no_name_of_an_author_means_something_to_the_host() {
+    let client = include_str!("../../../packages/outbound/client.hrl");
+    // Its atoms: no comment, no text and no name of a function.
+    let mut own = Vec::new();
+    for line in client
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('%'))
+    {
+        for code in line.split('"').step_by(2) {
+            let end = |c: char| !c.is_ascii_alphanumeric() && c != '_';
+            let mut at = 0;
+            for word in code.split(end) {
+                let after = &code[at + word.len()..];
+                if word.starts_with(|c: char| c.is_ascii_lowercase())
+                    && !after.starts_with(['(', ':'])
+                {
+                    own.push(word);
+                }
+                at += word.len() + 1;
+            }
+        }
+    }
+    let pascal = |word: &str| -> String {
+        let parts = word.split('_').filter(|part| !part.is_empty());
+        parts
+            .map(|part| part[..1].to_uppercase() + &part[1..])
+            .collect()
+    };
+    let written = [
+        "None",
+        "Ok",
+        "Error",
+        "Nil",
+        "True",
+        "False",
+        "Some",
+        "Undefined",
+        "Other",
+        "Key",
+        "Value",
+        "Item",
+        "Entries",
+        "Record",
+        "Choice",
+        "Optional",
+        "List",
+        "Set",
+        "Unit",
+        "Answered",
+        "Refused",
+        "Unknown",
+        "Unsent",
+        "Unrecorded",
+    ];
+    let own = own.into_iter().map(pascal);
+    let names: BTreeSet<String> = own.chain(written.map(str::to_owned)).collect();
+    assert!((80..160).contains(&names.len()), "{}", names.len());
+    let names: Vec<_> = names.into_iter().collect();
+    // The declaration of R1, the reply, and the same value in Aiv.
+    let kinds: [fn(&str, usize) -> [String; 3]; 4] = [
+        |own, n| {
+            [
+                format!(
+                    "pub type R{n} {{ R{n}(d: D{n}) }}\npub type D{n} {{ Paid{n}(x: Int) {own}(String) }}\n"
+                ),
+                r#"{"d":{"type":"disputed"}}"#.into(),
+                format!("shop.R{n}(shop.{own}(\"disputed\"))"),
+            ]
+        },
+        |own, n| {
+            [
+                format!(
+                    "pub type R{n} {{ R{n}(d: D{n}) }}\npub type D{n} {{ Paid{n}(x: Int) {own}(y: Int) }}\n"
+                ),
+                r#"{"d":{"type":"TEXT","y":3}}"#.into(),
+                format!("shop.R{n}(shop.{own}(3))"),
+            ]
+        },
+        |own, n| {
+            [
+                format!("pub type R{n} {{ R{n}(d: D{n}) }}\npub type D{n} {{ Paid{n} {own} }}\n"),
+                r#"{"d":"TEXT"}"#.into(),
+                format!("shop.R{n}(shop.{own})"),
+            ]
+        },
+        |own, n| {
+            [
+                format!(
+                    "pub type R{n} {{ R{n}(d: Result({own}, Nil)) }}\npub type {own} {{ {own}(y: Int) }}\n"
+                ),
+                r#"{"d":{"y":3}}"#.into(),
+                format!("shop.R{n}(Ok(shop.{own}(3)))"),
+            ]
+        },
+    ];
+    let form = |kind: usize, n: usize| -> Vec<String> {
+        let own = [
+            "method=GET",
+            &format!("path=/{n}"),
+            "inputs=none",
+            &format!("reply=R{n}"),
+            "accept=200",
+            "refuse=none",
+        ];
+        let mut form: Vec<_> = own.iter().map(|value| format!("c{n}.{value}")).collect();
+        form.extend((kind < 2).then(|| format!("D{n}.by=type")));
+        form
+    };
+    let give = |root: &Path, values: &[String]| {
+        let own = [
+            "host=localhost",
+            "port=8443",
+            "timeout_ms=2000",
+            "max_bytes=4096",
+            "secret_env=none",
+            "test_loopback=true",
+            "body=json",
+            "fixed=none",
+            "error=none",
+        ];
+        let values: Vec<_> = values.iter().map(String::as_str).collect();
+        kit(root, &[&["form", "shop"], &own[..], &values].concat())
+    };
+    // The text that the Kit says for the constructor.
+    let text = |root: &Path, own: &str, n: usize, kind: usize| {
+        if kind == 0 || kind == 3 {
+            return String::new();
+        }
+        let said = kit(root, &["form", &format!("shop.D{n}")]).out;
+        let row = format!("D{n}.{own}=");
+        let line = said.lines().find_map(|line| line.strip_prefix(&row));
+        line.unwrap_or_else(|| panic!("{own} {said}")).to_owned()
+    };
+    let told: Vec<_> = std::thread::scope(|scope| {
+        let some = (0..kinds.len()).map(|kind| {
+            let (names, give, form, text) = (&names, &give, &form, &text);
+            scope.spawn(move || {
+                // Whoever refuses a name says so before it is used. A group that
+                // passes has none of these.
+                let mut good = Vec::new();
+                let all: Vec<_> = names.iter().enumerate().collect();
+                let mut groups: Vec<_> = all.chunks(16).map(<[_]>::to_vec).collect();
+                while let Some(group) = groups.pop() {
+                    let dir = project();
+                    let of = |(n, own): &(usize, &String)| kinds[kind](own, *n)[0].clone();
+                    let types: String = group.iter().map(of).collect();
+                    fs::write(dir.path().join(TYPES), types).unwrap();
+                    let values = group.iter().flat_map(|(n, _)| form(kind, *n));
+                    let filled = give(dir.path(), &values.collect::<Vec<_>>());
+                    if !filled.ok || !check(dir.path()).ok {
+                        let (a, b) = group.split_at(group.len() / 2);
+                        groups.extend([a, b].into_iter().filter(|_| group.len() > 1).map(<[_]>::to_vec));
+                        continue;
+                    }
+                    for (n, own) in group {
+                        let [types, reply, same] = kinds[kind](own, n);
+                        let reply = reply.replace("TEXT", &text(dir.path(), own, n, kind));
+                        good.push((n, types, reply, same));
+                    }
+                }
+                let refused = names.len() - good.len();
+                assert!(refused < 40, "{kind} {refused}");
+                for some in good.chunks(32) {
+                    let dir = project();
+                    let root = dir.path();
+                    let types: String = some.iter().map(|one| one.1.as_str()).collect();
+                    fs::write(root.join(TYPES), &types).unwrap();
+                    let values: Vec<_> = some.iter().flat_map(|one| form(kind, one.0)).collect();
+                    let filled = give(root, &values);
+                    assert!(filled.ok, "{}", filled.all());
+                    let sample = |(n, _, reply, _): &(usize, String, String, String)| {
+                        format!("[c{n}.new]\norigin = \"written\"\nexpect = \"Answered\"\nstatus = 200\nbody = '{reply}'\n")
+                    };
+                    let samples: Vec<_> = some.iter().map(sample).collect();
+                    fs::write(root.join(SAMPLES), samples.join("\n")).unwrap();
+                    let judged = check(root);
+                    assert!(judged.ok, "{:?}", judged.lines);
+                    let (mut main, mut sent, mut exports) = (String::new(), Map::new(), Vec::new());
+                    for (n, _, reply, same) in some {
+                        sent.insert(format!("t{n}"), json!([format!("/{n}"), reply]));
+                        exports.extend([format!("t{n}"), format!("same{n}")]);
+                        main += &format!("\nt{n}!Http<shop> = shop.c{n}()\n\nsame{n} = {same}\n");
+                    }
+                    fs::write(root.join("src/shop_test.aivl"), main.trim_start()).unwrap();
+                    let policy = format!(
+                        "{MANIFEST}\n[modules.shop_test]\nexports = {}\ngrants = [\"Http<shop>\"]\n",
+                        json!(exports)
+                    );
+                    fs::write(root.join("aiv.toml"), policy).unwrap();
+                    let built = kit(root, &["build", "."]);
+                    assert!(built.ok, "{}", built.all());
+                    let seen = answered(root, sent, &types);
+                    let lost: Vec<_> = seen.iter().filter(|(_, same)| **same != json!(true)).collect();
+                    assert!(seen.len() == some.len() && lost.is_empty(), "{kind} {lost:?}");
+                }
+                (good.len(), refused)
+            })
+        });
+        let some: Vec<_> = some.collect();
+        some.into_iter().map(|some| some.join().unwrap()).collect()
+    });
+    println!("names that arrive, and names that somebody refuses: {told:?}");
 }

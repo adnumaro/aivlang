@@ -7,9 +7,7 @@ use crate::{
     project::Entry,
 };
 use aiv_core::strings::to_snake_case;
-use aiv_transition::{
-    Call, Destination, Encryption, Field, Kind, Piece, Shape, input_type,
-};
+use aiv_transition::{Call, Destination, Encryption, Field, Kind, Piece, Shape, input_type};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -255,10 +253,12 @@ pub(crate) fn shape(kind: &Kind, shapes: &Shapes) -> String {
                         format!("{{<<\"{text}\">>,'{tag}',[{}]}}", rows(fields, shapes))
                     })
                     .collect();
+                // A list of at most one. An atom for nobody could be a constructor's.
                 let other = other
-                    .as_ref()
-                    .map_or("none".into(), |name| format!("'{}'", to_snake_case(name)));
-                format!("{{choice,{},[{}],{other}}}", path(by), cases.join(","))
+                    .iter()
+                    .map(|name| format!("'{}'", to_snake_case(name)));
+                let other: String = other.collect();
+                format!("{{choice,{},[{}],[{other}]}}", path(by), cases.join(","))
             }
         },
     }

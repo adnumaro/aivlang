@@ -450,7 +450,9 @@ impl<'a> Slot<'a> {
         let rule = self.field.rule;
         let value = self.text();
         let good = |good: bool| good.then_some(()).ok_or_else(|| self.refuse());
-        if value == "none" && !self.field.accepts.ends_with(" | none") {
+        // For a type it is a word of the provider like any other.
+        let word = matches!(self.field.name, "place" | "text" | "by");
+        if value == "none" && !word && !self.field.accepts.ends_with(" | none") {
             return Err(self.refuse());
         }
         match self.field.name {

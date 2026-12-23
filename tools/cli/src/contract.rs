@@ -1759,6 +1759,11 @@ mod tests {
             .ok()
             .unwrap();
         assert_eq!(d.types["Status"], ["succeeded", "not-paid"]);
+        // The form says none for no value of its own. A provider can write that word.
+        let own = [("Status.Failed", "none"), ("Charge.order", "none")];
+        let d = lowered(&own, "", "").ok().unwrap();
+        assert_eq!(d.types["Status"], ["succeeded", "none"]);
+        assert!(d.types["Charge"].contains(&"order:String@none".to_owned()));
         let source = crate::outbound::source("gateway", &d);
         assert!(
             source.contains("pub type Status { Succeeded Failed }"),

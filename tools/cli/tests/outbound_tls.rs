@@ -1169,6 +1169,23 @@ datum value:parts.Datum = case value
         );
         assert!(!String::from_utf8_lossy(&out.stderr).contains("leak"));
     }
+    // A constructor for every other text has any name, also one that the host's own
+    // words have. The program takes its branch.
+    let types = root.join("contracts/outbound/parts.aivl");
+    let listed = fs::read_to_string(&types).unwrap();
+    fs::write(
+        &types,
+        listed.replace(" Unknown }", " Unknown None(String) }"),
+    )
+    .unwrap();
+    program("7");
+    let main = root.join("src/main.aivl");
+    let code = fs::read_to_string(&main).unwrap() + "  parts.None(text) -> \"other \" <> text\n";
+    fs::write(&main, code).unwrap();
+    let out = kit(&["run"]);
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(said, "7:other colour, .\n", "{out:?}");
+    fs::write(&types, listed).unwrap();
     // Now an item that does not fit is lost alone. A credential is no such item
     // and still refuses the whole reply.
     let types = root.join("contracts/outbound/parts.aivl");

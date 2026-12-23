@@ -320,7 +320,7 @@ inside(M, {choice, By, Cases, Other}, Object, Path) when is_map(Object) ->
     Text = try M:out_at(By, Object) of {ok, Found} -> Found; none -> null catch _:_ -> null end,
     case lists:keyfind(Text, 1, Cases) of
         {_, _, Fields} -> inside(M, {record, none, Fields}, Object, Path);
-        false when is_binary(Text), Other =:= none ->
+        false when is_binary(Text), Other =:= [] ->
             [name(Path ++ By), " chooses one of ", lists:join(", ", [Wire || {Wire, _, _} <- Cases]),
              " and the sample has ", string:slice(Text, 0, 64), "."];
         false when is_binary(Text) -> none;
