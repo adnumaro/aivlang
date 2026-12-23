@@ -122,7 +122,6 @@ mod native {
             "lib/aiv_writer0",
             "aiv0_w0_0",
         ] {
-            let last = name.rsplit('/').next().unwrap();
             let project = tempfile::tempdir().unwrap();
             let write = |file: &str, text: String| {
                 let path = project.path().join(file);
@@ -136,15 +135,15 @@ mod native {
                 config.replace("\"domain\"", &format!("{name:?}")),
             );
             write(&format!("src/{name}.aivl"), read("src/domain.aivl"));
-            let rule = read("src/project.aivl").replace("domain.", &format!("{last}."));
-            write("src/project.aivl", rule);
+            write("src/project.aivl", read("src/project.aivl"));
             let error = without_a_runner(project.path(), &root.join("plain.json"));
             assert_eq!(error["code"], "N007", "{name} · {error}");
         }
     }
 
     /// The rule and its types share a last name. In the second project so do
-    /// two types, and one holds the other.
+    /// two types, and one holds the other. P008 keeps them out of one module, so
+    /// a part stands between them.
     #[cfg(all(unix, not(all(target_os = "linux", target_arch = "aarch64"))))]
     #[test]
     fn modules_and_types_may_share_a_last_name() {
@@ -161,25 +160,23 @@ mod native {
         let config = std::fs::read_to_string(shop.join("aiv.toml")).unwrap();
         let config = config.replace(
             "[modules.\"lib/project\"]\nexports = []\n",
-            "[modules.\"lib/project\"]\nexports = []\nimports = [\"base/project\"]\n[modules.\"base/project\"]\nexports = []\n",
+            "[modules.\"lib/project\"]\nexports = []\nimports = [\"part/project\"]\n[modules.\"part/project\"]\nexports = []\nimports = [\"base/project\"]\n[modules.\"base/project\"]\nexports = []\n",
         );
         write("aiv.toml", &config);
         write("src/app.aivl", "main!Print = print(\"never started\")\n");
-        write(
-            "src/base/project.aivl",
-            "Order(units Int)\n",
-        );
+        write("src/base/project.aivl", "Order(units Int)\n");
         write(
             "src/lib/project.aivl",
-            "import base/project\n\npub type Order { Order(buyer: String, parts: List(project.Order)) }\n",
+            "Order(buyer String, parts List(Part))\n",
         );
+        write("src/part/project.aivl", "Part(order Order)\n");
         write(
             "src/shop/project.aivl",
-            "fits order:project.Order = order.buyer != \"\"\n",
+            "fits order Order = order.buyer != \"\"\n",
         );
         write(
             "cases.json",
-            r#"[{"operation":"shop/project.fits","actor":"order.buyer","cases":[{"name":"both","actor":"ana","given":{"order":{"parts":[{"units":1}]}},"expect":true}]}]"#,
+            r#"[{"operation":"shop/project.fits","actor":"order.buyer","cases":[{"name":"both","actor":"ana","given":{"order":{"parts":[{"order":{"units":1}}]}},"expect":true}]}]"#,
         );
         let error = without_a_runner(twins.path(), &twins.path().join("cases.json"));
         assert_eq!(error["code"], "N007", "{error}");

@@ -89,9 +89,9 @@ fn denied(config: &str, domain: &str, code: &str) {
 
 #[test]
 fn both_manifest_forms_bind_structure_and_roles_separately() {
-    let explicit = CONFIG.replace("service = \"catalog\"", "").replace(
-        "edition = 4",
-        "entry = 'catalog'\n[modules.domain]\n[modules.catalog]\nimports = ['domain', 'aiv/tx']\nexports = ['main']",
+    let explicit = format!(
+        "entry = 'catalog'\n[modules.domain]\n[modules.catalog]\nimports = ['domain', 'aiv/tx']\nexports = ['main']\n{}",
+        CONFIG.replace("service = \"catalog\"", "")
     );
     let original = report(CONFIG);
     assert_eq!(original["access"]["request_ids"], "per_actor_and_record");
@@ -315,7 +315,7 @@ fn reject_ambiguous_routes_unsafe_grants_and_malformed_references() {
     for field in ["limit", "after"] {
         denied(
             &CONFIG.replace("shelf =", &format!("{field} =")),
-            &DOMAIN.replace("shelf: ", &format!("{field}: ")),
+            &DOMAIN.replace("shelf String", &format!("{field} String")),
             "H001",
         );
     }
@@ -341,10 +341,10 @@ fn reject_invalid_declarations_and_list_shapes() {
     for (from, to, code) in [
         ("List(Book)", "List(String)", "D004"),
         ("List(Book)", "List(Status)", "D004"),
-        ("Book(id: String", "Book(no_id: String", "H001"),
-        ("Book(id: String", "Book(id: Int", "H001"),
-        ("Book(id: String", "Book(id: Result(String, Nil)", "H001"),
-        ("parent: Result(String", "parent: Result(Int", "H001"),
+        ("Book(id String", "Book(no_id String", "H001"),
+        ("Book(id String", "Book(id Int", "H001"),
+        ("Book(id String", "Book(id Result(String, Nil)", "H001"),
+        ("parent Result(String", "parent Result(Int", "H001"),
     ] {
         denied(CONFIG, &DOMAIN.replace(from, to), code);
     }

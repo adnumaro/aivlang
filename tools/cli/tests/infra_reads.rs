@@ -56,7 +56,7 @@ fn project() -> TempDir {
         "entry = \"main\"\n\n[encryption.visible]\nbooks = 'id title hidden author cover'\npages = 'id book position title body weight'\nremarks = 'id page message'\n[modules.main]\nexports = [\"main\"]\n",
     )
     .unwrap();
-    fs::write(root.join("src/main.aivl"), "pub pure main() { Nil }").unwrap();
+    fs::write(root.join("src/main.aivl"), "main = Nil").unwrap();
     fs::write(root.join("infra/storage.toml"), STORAGE).unwrap();
     dir
 }

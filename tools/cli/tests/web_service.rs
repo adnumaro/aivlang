@@ -340,14 +340,14 @@ fn service_never_infers_authority_from_application_code() {
     for (file, before, after, code) in [
         (
             "domain.aivl",
-            "Summary(effort:",
-            "Summary(notes: String, effort:",
+            "Summary(effort ",
+            "Summary(notes String, effort ",
             "H002",
         ),
         (
             "task.aivl",
             "let hours =",
-            "let _ = ~p\"leak\"\n  let hours =",
+            "let _ = print(\"leak\")\n  let hours =",
             "A002",
         ),
     ] {
@@ -403,13 +403,13 @@ fn compare_complete_programs_with_identical_sources() {
             "../../examples/tasks",
             "task",
             TASKS,
-            ((371, 371), (335, 335)),
+            ((318, 318), (282, 282)),
         ),
         (
             "../../bench/web/parcels",
             "parcel",
             PARCELS,
-            ((320, 319), (287, 286)),
+            ((320, 319), (282, 281)),
         ),
     ] {
         let source = fs::read_to_string(format!("{root}/src/domain.aivl")).unwrap()

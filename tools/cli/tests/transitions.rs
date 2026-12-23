@@ -16,7 +16,7 @@ by = "action"
 routes = {1 = ["free", "held"], 2 = ["held", "free"], 3 = ["held", "sent"]}
 "#;
 
-/// The same project with its console module in the new syntax.
+/// The same project with a shorter console module.
 const MAIN5: &str = r#"main!Print =
   let reserved = #(6,4,0,10,9)
   let shipped = inventory.step(reserved,3,4,10)
@@ -98,11 +98,7 @@ fn first_fill_can_replace_a_missing_or_malformed_transition_but_never_edits_file
         assert_eq!(ok(cli(p, &["fill", OP, "--emit"], Some(&body))), body);
         err(cli(p, &["fill", OP], Some(" ")), "C004");
         err(
-            cli(
-                p,
-                &["fill", OP],
-                Some(&format!("{body}pub pure extra() {{ 0 }}")),
-            ),
+            cli(p, &["fill", OP], Some(&format!("{body}extra = 0"))),
             "R002",
         );
         assert_eq!(
@@ -111,7 +107,7 @@ fn first_fill_can_replace_a_missing_or_malformed_transition_but_never_edits_file
                 .as_deref(),
             old
         );
-        fs::write(p.join("src/main.aivl"), "pub pure main() { 1 + True }").unwrap();
+        fs::write(p.join("src/main.aivl"), "main = 1 + True").unwrap();
         err(cli(p, &["fill", OP], Some(SOURCE)), "T001");
     }
 }
@@ -135,7 +131,6 @@ fn generated_offsets_never_leak_into_original_source() {
 #[test]
 fn schema_requires_a_single_closed_module_and_portable_identifiers() {
     for policy in [
-        POLICY.replace("edition = 2", "edition = 1"),
         POLICY.replace(
             "[modules.inventory]",
             "[modules.inventory]\ngrants=['Print']",
@@ -164,6 +159,14 @@ fn schema_requires_a_single_closed_module_and_portable_identifiers() {
         );
         assert!(ok(cli(dir.path(), &["teach", OP], None)).contains(expected));
     }
+}
+
+// This case exists only for a manifest with an older edition.
+#[test]
+fn the_first_edition_cannot_have_a_transition() {
+    let policy = POLICY.replace("edition = 2", "edition = 1");
+    let dir = fixture(&policy, Some(SOURCE));
+    err(cli(dir.path(), &["check", "--json"], None), "R010");
 }
 
 #[test]
@@ -198,7 +201,7 @@ fn trusted_policy_can_own_the_exact_movement() {
     let wrong = fixed.replace("qty <= 0", "qty <= 4");
     ok(cli(p, &["fill", OP], Some(&wrong)));
     fs::write(p.join("src/inventory.aivl"), wrong).unwrap();
-    assert!(!cli(p, &["run"], None).status.success());
+    assert_eq!(ok(cli(p, &["run"], None)), "Unexpected result.\n");
 }
 
 #[test]
@@ -218,10 +221,7 @@ fn policy_routes_use_real_balances_and_unambiguous_keys() {
 /// The clauses belong to the transition compiler, so no equation rule reads or writes them.
 #[test]
 fn edition_5_calls_a_transition_and_never_respells_its_clauses() {
-    let policy = POLICY
-        .replace("edition = 2", "edition = 5")
-        .replace(", \"Abort\"", "");
-    let dir = fixture(&policy, Some(SOURCE));
+    let dir = fixture(POLICY, Some(SOURCE));
     let p = dir.path();
     let main = |text: &str| fs::write(p.join("src/main.aivl"), text).unwrap();
     let clauses = |text: &str| fs::write(p.join("src/inventory.aivl"), text).unwrap();

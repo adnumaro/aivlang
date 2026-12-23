@@ -30,10 +30,9 @@ fn derive(root: &Path, args: &[&str]) -> Value {
 }
 
 fn run(root: &Path, main: &str, cases: &[Value]) -> Vec<Value> {
-    let mut manifest: toml::Table = toml::from_str(
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']",
-    )
-    .unwrap();
+    let mut manifest: toml::Table =
+        toml::from_str("entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']")
+            .unwrap();
     let src = root.join("src");
     fs::create_dir(&src).unwrap();
     fs::write(src.join("main.aivl"), main).unwrap();

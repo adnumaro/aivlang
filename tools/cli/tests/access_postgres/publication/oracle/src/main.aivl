@@ -8,18 +8,18 @@ main scenario =
   let history = "Draft Draft Draft Draft Draft Draft Draft Published"
   #{publish: publish(id),after: after(id),draft: draft,owner: owner,member: member,history: history}
 
-publish id:String = #{winner: confirm("commit",id),inactive: refusal("stale_directory"),insufficient: refusal("denied")}
+publish id = #{winner: confirm("commit",id),inactive: refusal("stale_directory"),insufficient: refusal("denied")}
 
-after id:String = #{recover: retry(id,True,7),other_actor: retry(id,False,7),changed: retry(id,True,6),loser: refusal("denied")}
+after id = #{recover: retry(id,True,7),other_actor: retry(id,False,7),changed: retry(id,True,6),loser: refusal("denied")}
 
 retry id same_actor revision =
   !same_actor || revision != 7 -> refusal("denied")
   _ -> confirm("replay",id)
 
-confirm outcome:String id:String = ok(outcome,#{commit: True,id: id,key: "42",version: 8})
+confirm outcome id String = ok(outcome,#{commit: True,id: id,key: "42",version: 8})
 
-view version:Int value:json.Value = ok("read",#{key: "42",version: version,value: value})
+view version Int value Value = ok("read",#{key: "42",version: version,value: value})
 
-ok outcome:String body:json.Value = #{status: 200,outcome: outcome,body: body}
+ok outcome String body Value = #{status: 200,outcome: outcome,body: body}
 
-refusal outcome:String = #{status: 403,outcome: outcome,body: #{error: "denied"}}
+refusal outcome String = #{status: 403,outcome: outcome,body: #{error: "denied"}}
