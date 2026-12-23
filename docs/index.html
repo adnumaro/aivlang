@@ -78,7 +78,7 @@
 <main id="main">
 <section class="hero wrap" aria-labelledby="headline">
   <div>
-    <p class="label">0.3.0-dev.8</p>
+    <p class="label">0.3.0-dev.9</p>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
@@ -113,18 +113,18 @@
     </div>
     <div class="release">
       <div class="release-id">
-        <h3>0.3.0-dev.8</h3>
+        <h3>0.3.0-dev.9</h3>
         <span>Development build</span>
         <time datetime="2026-12-23">23 Dec 2026</time>
-        <a href="Aiv.html#changelog-0-3-0-dev-8">Read version notes <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+        <a href="Aiv.html#changelog-0-3-0-dev-9">Read version notes <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
       </div>
       <div>
-        <h3>One syntax</h3>
-        <p>Aiv has one syntax and no editions. A record is <code>Order(id String, total Int)</code> and alternatives are <code>Stage = Paid | Held(String)</code>. <code>print</code>, <code>trace</code> and <code>Error</code> are ordinary calls, and a <code>?</code> marks an expression that is still missing. A manifest with an <code>edition</code> key is refused.</p>
+        <h3>A private name stops a publish</h3>
+        <p>The operator keeps a list of private terms outside every checkout and sets <code>AIV_PRIVATE_TERMS</code>. <code>aivk check</code>, <code>aivk build</code> and <code>aivk generate</code> search the project and what they write. A refusal is <code>P428</code>, and it names the place without printing the term. The book and this site are searched before they are written, and <code>just push-check</code> searches what a push sends.</p>
       </div>
       <div>
-        <h3>What nobody has tried</h3>
-        <p>No fresh author has written in this syntax, so nothing says that it costs less. The Kit does not migrate a project of an earlier version: <code>aivk check</code> prints the finished rows. One review found six cases before the syntax landed. Five are fixed and nobody has reviewed the corrected tree.</p>
+        <h3>What is not searched</h3>
+        <p>The search finds only the terms that somebody listed. The commands that print, most database commands, <code>aivc</code> and the Linux images are not searched, and neither is a push without the hook. An agent that can write the list or set the variable can pass. <code>aivk bundle</code>, <code>aivk deploy</code> and <code>aivk evidence</code> now refuse until the variable is set.</p>
       </div>
     </div>
   </div>

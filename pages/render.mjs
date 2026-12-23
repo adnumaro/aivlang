@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.8',
+  version: '0.3.0-dev.9',
   status: 'Development build',
-  notesDigest: '9cf975c905195edea916ddfd5d7cf3968c1cb66d50262d385a944fd125a50068'
+  notesDigest: 'c4ce8f92974488bcf5aa1d5033e89b6a1d4afa4ea0017c8cef3a62b8d215078e'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -120,12 +120,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>One syntax</h3>
-        <p>Aiv has one syntax and no editions. A record is <code>Order(id String, total Int)</code> and alternatives are <code>Stage = Paid | Held(String)</code>. <code>print</code>, <code>trace</code> and <code>Error</code> are ordinary calls, and a <code>?</code> marks an expression that is still missing. A manifest with an <code>edition</code> key is refused.</p>
+        <h3>A private name stops a publish</h3>
+        <p>The operator keeps a list of private terms outside every checkout and sets <code>AIV_PRIVATE_TERMS</code>. <code>aivk check</code>, <code>aivk build</code> and <code>aivk generate</code> search the project and what they write. A refusal is <code>P428</code>, and it names the place without printing the term. The book and this site are searched before they are written, and <code>just push-check</code> searches what a push sends.</p>
       </div>
       <div>
-        <h3>What nobody has tried</h3>
-        <p>No fresh author has written in this syntax, so nothing says that it costs less. The Kit does not migrate a project of an earlier version: <code>aivk check</code> prints the finished rows. One review found six cases before the syntax landed. Five are fixed and nobody has reviewed the corrected tree.</p>
+        <h3>What is not searched</h3>
+        <p>The search finds only the terms that somebody listed. The commands that print, most database commands, <code>aivc</code> and the Linux images are not searched, and neither is a push without the hook. An agent that can write the list or set the variable can pass. <code>aivk bundle</code>, <code>aivk deploy</code> and <code>aivk evidence</code> now refuse until the variable is set.</p>
       </div>
     </div>
   </div>
