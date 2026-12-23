@@ -64,24 +64,15 @@ main li { margin: 6px 0 }
 .anchor { font: 17px var(--serif); margin-left: 9px; opacity: 0; text-decoration: none }
 :is(h2, h3):hover .anchor, .anchor:focus-visible { opacity: .6 }
 code { font: .87em/1.5 var(--mono); background: #eaf0e9; padding: .12em .32em; border-radius: 4px; font-variant-ligatures: none }
-blockquote { margin: 24px 0; padding: 14px 20px; background: #f7ece5; border-left: 3px solid #bc542a; border-radius: 0 8px 8px 0; font-size: 16px }
-blockquote p { margin: 0 }
+blockquote { margin: 18px 0; padding: 2px 0 2px 20px; border-left: 3px solid #26806e; font: 20px/1.45 var(--serif); letter-spacing: -.012em; color: #19554b }
+main blockquote p { margin: 0 }
+.note { margin: 24px 0; padding: 14px 20px; background: #f7ece5; border-color: #bc542a; border-radius: 0 8px 8px 0; font: inherit; font-size: 16px; letter-spacing: 0; color: inherit }
 .table { overflow: auto; margin: 22px 0 }
 table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.5 }
 th, td { text-align: left; vertical-align: top; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line) }
 th { font: 600 11px/1.45 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: var(--muted) }
 td:first-child { min-width: 128px }
 .modules td:first-child { white-space: nowrap }
-
-.premise { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 37%; align-items: center; gap: 12px; margin: 26px 0 0; padding: 34px 20px 34px 34px; background: #e6f1e8; border: 1px solid #bed7c8; border-radius: 12px; overflow: hidden }
-main .premise h3 { font: 500 32px/1.14 var(--serif); letter-spacing: -.038em; margin: 0; text-wrap: balance }
-.premise p { font-size: 16px; line-height: 1.56; color: #324e46; margin: 16px 0 0 }
-.premise .figure { width: 112%; justify-self: center }
-.beliefs { display: grid; grid-template-columns: 1fr 1fr; column-gap: 44px; margin-top: 14px }
-.beliefs section { padding: 24px 0 26px }
-.beliefs section:nth-child(n + 3) { border-top: 1px solid var(--line) }
-main .beliefs h3 { font: 500 22px/1.22 var(--serif); letter-spacing: -.028em; color: var(--green); margin: 0; text-wrap: balance }
-.beliefs p { font-size: 16px; line-height: 1.56; color: #324e46; margin: 9px 0 0 }
 
 .example { position: relative; margin: 18px 0 24px; background: var(--deep); color: #f5fbf4; border-radius: 10px; overflow: hidden }
 .example pre { margin: 0; padding: 18px 22px; white-space: pre-wrap }
@@ -101,11 +92,6 @@ main .beliefs h3 { font: 500 22px/1.22 var(--serif); letter-spacing: -.028em; co
 .near a:hover { text-decoration: underline }
 .near small { display: block; color: var(--muted); font-weight: 400 }
 
-@media (max-width: 1020px) {
-  .premise { grid-template-columns: 1fr }
-  .premise .figure { display: none }
-  .premise { padding: 28px }
-}
 @media (max-width: 800px) {
   :root { --edge: 20px }
   .frame { display: block }
@@ -121,14 +107,8 @@ main .beliefs h3 { font: 500 22px/1.22 var(--serif); letter-spacing: -.028em; co
   .tabs, .filter { margin-right: 0 }
   :root.ready { scroll-padding-top: calc(var(--aiv-site-height) + 78px) }
   main { padding: 24px 0 48px }
-  .premise { padding: 24px 22px }
-  main .premise h3 { font-size: 27px }
   .example pre { padding: 16px }
   .result { padding-inline: 16px }
   .result pre { padding: 0 }
-}
-@media (max-width: 620px) {
-  .beliefs { grid-template-columns: 1fr }
-  .beliefs section:nth-child(n + 2) { border-top: 1px solid var(--line) }
 }
 @media print { #menu, .copy, .near { display: none } .frame { display: block } }

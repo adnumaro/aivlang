@@ -63,4 +63,4 @@ Each assumption has the same four parts. Here is one of ours in full.
 
 ## When an assumption leaves this group
 
-An assumption leaves when the last part has happened and somebody else can repeat it. If it held, it moves to the guide it belongs to. If it did not, we say so and change the language or the belief behind it. Either way, the trial stays in the [research archive](../research.html), with its method and its limits.
+An assumption leaves when the last part has happened and somebody else can repeat it. If it held, it moves to the guide it belongs to. If it did not, we say so and change the language or the principle behind it. Either way, the trial stays in the [research archive](../research.html), with its method and its limits.

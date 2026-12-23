@@ -6,7 +6,6 @@ import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync}
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {escape, renderCurrent} from '../research/portal/current.mjs';
-import {figure} from '../../pages/render.mjs';
 import {siteHeader, siteStyles} from '../../pages/shell.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -33,6 +32,7 @@ for (const [tab, groups] of Object.entries(menu)) {
 for (const tab of Object.keys(menu)) for (const file of readdirSync(join(here, tab))) {
   if (pages.get(file.replace(/\.md$/, ''))?.tab !== tab) problems.push(`${tab}/${file} is not in menu.json`);
 }
+const origins = ['principles', 'product'].map(name => read(`docs/research/${name}.md`)).join('\n').replaceAll('**', '');
 const written = [...pages.values()].filter(page => page.source);
 
 // Take the fenced blocks out before the Markdown is rendered. An aiv block is a whole
@@ -50,6 +50,9 @@ for (const page of written) {
       problems.push(`${at} does not follow a program`);
     if (block.kind === 'aiv' && page.blocks[i + 1]?.kind !== 'output') problems.push(`${at} does not show its output`);
   }
+  // A quote repeats the project's own words. A note starts with a bold title instead.
+  for (const [, quote] of page.text.matchAll(/^> (?!\*\*)(.+)$/gm))
+    if (!origins.includes(quote.replaceAll('**', ''))) problems.push(`${id} quotes "${quote.slice(0, 40)}...", which is not in the principles`);
   // What we assume has pages of its own.
   const hedge = page.group !== 'Assumptions' && page.text.match(/\b(unproven|probably|we (?:expect|hope|assume)|not (?:been )?measured|should be faster)\b/i);
   if (hedge) problems.push(`${id} says "${hedge[0]}". Move that statement to Assumptions`);
@@ -111,13 +114,6 @@ function example(blocks, i) {
   return `<div class="example">${pre(kind === 'values' ? highlight(code) : escape(code))}${kind === 'values' ? '<div class="result"><span>All true</span></div>' : ''}</div>`;
 }
 
-// The beliefs are ordinary sections in the source. The first one is the starting point of the others.
-function beliefs(html) {
-  return html.replace(/(<h2 id="what-aiv-believes">[\s\S]*?)(<h3[\s\S]*?)(?=<h2)/, (_, intro, rest) => {
-    const [first, ...others] = rest.split(/(?=<h3)/).map(text => `<section>${text}</section>`);
-    return `${intro}<div class="premise">${first}${figure()}</div><div class="beliefs">${others.join('')}</div>`;
-  });
-}
 for (const page of written) {
   const {body} = renderCurrent(page.text, href => {
     if (/^https:\/\//.test(href) || href === '../research.html') return href;
@@ -125,7 +121,8 @@ for (const page of written) {
     page.links = [...page.links ?? [], [id || page.id, anchor, href]];
     return (id && id !== page.id ? id + '.html' : '') + (anchor ? '#' + anchor : '');
   }, 'x');
-  page.body = beliefs(body.replaceAll('id="x-', 'id="').replaceAll('href="#x-', 'href="#'))
+  page.body = body.replaceAll('id="x-', 'id="').replaceAll('href="#x-', 'href="#')
+    .replaceAll('<blockquote><p><strong>', '<blockquote class="note"><p><strong>')
     .replace(/<p[^>]*>@@(\d+)@@<\/p>/g, (_, i) => example(page.blocks, +i));
   page.anchors = new Set(Array.from(page.body.matchAll(/ id="([^"]+)"/g), match => match[1]));
   page.sections = [];

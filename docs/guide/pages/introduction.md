@@ -1,42 +1,50 @@
 # Introduction
 
-In this guide we start with the beliefs behind Aiv. Then we install it, run a first program and look at one that Aiv refuses.
+In this guide we start with the ideas behind Aiv. Then we install it, run a first program and look at one that Aiv refuses.
 
 Aiv is an experimental programming language for software that an AI agent writes from the requirements of a person. It has static types and runs on the Erlang virtual machine. Its compiler checks which modules may call each other, and what each function may do besides computing a value, such as printing or writing to a database.
 
-> Aiv is a research preview. It changes often, and a new version can refuse a program that an older one accepted. Nobody has audited its security. Use it only with data that you can afford to lose.
+> **Research preview.** Aiv changes often, and a new version can refuse a program that an older one accepted. Nobody has audited its security. Use it only with data that you can afford to lose.
 
 ## What Aiv believes
 
-Aiv starts from a few beliefs about how software will be written. They explain choices that would look strange in a language for people. They are positions, not results.
+Aiv exists for one way of making software:
 
-### An agent writes all the code, and no person has to review it
+> The person responsible for the product describes **what should happen** in natural language. The AI writes all the software, tests it, delivers it within its granted permissions and maintains it.
 
-A person decides what the software must do. Aiv does not need to be easy for a person to write. It has no classes and no inheritance, and it leaves out constructs whose main purpose is to help a person organize a large program.
+We want one person to be able to direct a whole product like this, without writing or reviewing code. Whether that works is still [an assumption](what-counts-as-an-assumption.md).
 
-### People approve the contract
+Five principles follow from that goal and guide the design of the language. They are positions, not results.
 
-The contract says what each part of a program may read, write and call. The compiler holds the code to it.
+### Bound what the AI needs to understand
 
-### Choosing how is not permission to do more
+> The total complexity of an application can grow indefinitely, but the complexity the AI needs to understand to implement an operation should remain bounded whenever its contracts allow.
 
-The agent picks the implementation. It does not get to give itself new rights. Aiv refuses a function that [starts to print](#a-program-that-aiv-refuses) without saying so.
+When an application gains features that have nothing to do with an operation, changing that operation should not take more reading than before. There is a limit. If a new rule does affect the operation, the agent has to see it, even if it makes the context longer.
 
-### There should be one way to write each thing
+### Derive what the contract already determines
 
-A choice between two spellings costs the author something and gives nothing back. Of the 172 operations we have compared, 142 have a single spelling today.
+> Every decision the compiler can resolve correctly and deterministically should disappear from the code the AI needs to write.
 
-### Nobody should write what the contract already settles
+The author of a service does not write the access policies of its database, for example. Aiv generates them from the contract. Permissions are the exception: an agent does not gain a right by using it in the code. Somebody has to grant it.
 
-Aiv generates it, and shows it when somebody asks.
+### Separate implementation freedom from authority
 
-### An agent should read only what its change touches
+> The AI should be able to decide how to solve a problem within its domain, while the language determines which resources it may use, which boundaries it must respect and which guarantees it must satisfy.
 
-An application can grow without limit. What the agent has to understand to change one operation should not grow with it.
+A person decides the behavior and the limits. The agent decides how to get there, and Aiv checks what it can prove. That is why it refuses a function that [prints without saying so](#a-program-that-aiv-refuses).
 
-### Say what is not known
+### Prefer one concise spelling
 
-A call to an outside service can end without a clear answer, and a program has to handle that case by name. We do the same here: what we think but have not checked has [its own place](what-counts-as-an-assumption.md) in the menu.
+> For the same operation with the same guarantees, minimize the number of valid spellings and the tokens required to produce a correct change.
+
+When two spellings mean the same thing, we choose one and refuse the other. This is not finished: of the 172 operations we have compared, 142 have a single spelling. And shorter is not always better. A short form loses if it can hide a missing check or two swapped values.
+
+### Generate information on demand
+
+> Any information that can be reconstructed deterministically should be generated on demand and kept out of the agent’s context until it is needed.
+
+An agent that changes who may edit a document needs the rule about its owner. It does not need the generated SQL, but it can ask for it when the database rejects a write. If something cannot be reconstructed, Aiv has to say that it is unknown.
 
 ## How to read these pages
 

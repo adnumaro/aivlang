@@ -125,7 +125,7 @@ A module page has one sentence that says what the module is for, a short overvie
 
 ## The section on ideology
 
-It opens the Introduction, before anything else, and its text lives in `pages/introduction.md`. The first belief is the starting point and stands out. The other six follow in two columns. In the source they are ordinary sections, so each one has its own link.
+It opens the Introduction. It quotes the goal from `docs/research/product.md` and the five principles from `docs/research/principles.md`, word for word, with a short explanation under each one. The check fails if a quote differs from its source.
 
 ## First list of assumptions
 
@@ -133,6 +133,7 @@ All of them come from what the book already marks as open or unproven.
 
 | Assumption | What we have seen so far |
 |---|---|
+| One person can direct a whole product without writing or reviewing code | It is the design hypothesis of the project. No trial has covered a whole product |
 | An agent delivers an accepted change with less total work in Aiv than with a good library on an equivalent host | Unproven. Some source is shorter. The trials so far do not settle the total cost |
 | A model trained on Aiv would write it at a much lower cost | Nobody has measured it. No model has been trained on Aiv |
 | A single syntax makes the author cheaper or more accurate | The syntax exists. No fresh author has tried it |
@@ -201,6 +202,7 @@ The check fails in these cases.
 - The command or diagnostic pages differ from what the Kit prints. (Phase 3)
 - A page about services names no check, or names one that does not exist. (Phase 4)
 - A page outside Assumptions uses words such as "unproven", "we expect" or "probably".
+- A quote is not in the principles or the product definition, word for word.
 - A link or an anchor leads nowhere.
 
 The menu shows a page that nobody has written yet in gray. In phase 5 a missing page becomes an error.
