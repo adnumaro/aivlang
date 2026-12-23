@@ -26,7 +26,7 @@ The compiler emits `_start`, records the initial stack pointer, initializes the 
 
 ## Aiv runtime
 
-- [Memory](../../runtime/native/mem.aivl) manages a 128 MiB arena per process. Allocation rounds up to eight bytes. Mark and reset allow a long-running loop to reclaim temporary data. Persist any surviving values outside a reclaimed region. Memory after reset can contain previous bytes. The runtime has no tracing collector.
+- [Memory](../../runtime/native/mem.aivl) manages a 128 MiB arena per process. Allocation rounds up to eight bytes. Mark and reset allow a long-running loop to reclaim temporary data. Persist any surviving values outside a reclaimed region. Memory after reset can contain previous bytes. The runtime has no tracing collector. When an allocation does not fit, the program writes `Out of memory. An Aiv process on ARM64 can hold 128 MiB.` to stderr and exits with status 120.
 - [Values](../../runtime/native/compare.aivl) compare records and lists structurally. Strings carry a 64-bit byte count followed by UTF-8 bytes and a zero terminator. Integers and Booleans occupy one word. An empty list is zero. A cons cell holds a head and a tail pointer.
 - [JSON](../../runtime/native/codec.aivl) implements integer JSON values, validation, serialization, UTF-8 handling, Unicode escapes and field access. Malformed input, duplicate object keys and unsupported decimals produce a null result from `machine.parse`. A valid JSON null is indistinguishable from this failure. The parser bounds nesting at 64.
 - [Pattern matching](../../runtime/native/pattern.aivl) implements a bounded subset including alternatives, groups, ASCII ranges, character sets, anchors, word boundaries and common quantifiers. A leading `(?i)` enables [simple Unicode case folding](#regression-cases). See [pattern limits](#pattern-limits) for the shared pattern size policy and native resource diagnostics. Avoid using this subset to enforce security policy.
@@ -153,6 +153,10 @@ The [ARM64 emitter](../../tools/cli/src/arm64/emit.rs) checks escapes and ranges
 The [probes](../../bench/arm64/pattern/check.sh) also caught a range parser error. The first implementation read the backslash as the upper bound in `[A-\n]` and matched `A`. The runtime now consumes a complete escaped character at either end of a range. A descending range or a range with `\d` as an endpoint returns `False`, as on OTP.
 
 A second probe, `json.matches("1","^[é-\\d]$")`, initially matched because the parser treated the dash after é as a literal. The parser now recognizes a range after any scalar and rejects that invalid endpoint. Valid ranges must use ASCII endpoints on ARM64. For example, `[é-ë]` triggers the unsupported range diagnostic. Use `[éêë]` for those three characters. Individual Unicode characters can share a class with ASCII ranges, as in `[éA-C]`.
+
+### Byte patterns
+
+The bytes of a text can be matched on all targets with `case <<text:utf8>>`. ARM64 takes up to 64 literals from 0 to 255 or `_`, then an optional `_:bytes` for the rest. For example, `<<243, 160, _, _, _:bytes>>` matches a text that begins with a character from U+E0000 to U+E0FFF. A byte bound to a name, a named rest and other sizes stop the build with N003. [Twelve texts](../../bench/arm64/strings/bytes.aivl) gave the same answers on OTP and ARM64. [Aiv UI](ui.md#limits-of-the-rule) uses it for characters that draw nothing.
 
 ### Group prefixes
 

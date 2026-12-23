@@ -20,7 +20,21 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A reply that repeats the credential [as a number](docs/research/outbound.md#what-the-host-checks) no longer reaches the program. 0.3.0-dev.3 checked texts only, so a credential made only of digits could arrive in a field declared as `Int`. The filter catches the exact value and nothing else.
 
-- The [review record](docs/research/escapes.md) adds O5 to O24 and U1, which review, measurement and a test with made-up orders found in this work. U1 is open: a page whose action is not called `save` passes `aivk check` and answers 503.
+- The [review record](docs/research/escapes.md) adds O5 to O24 and W1, which review, measurement and a test with made-up orders found in this work. W1 is open: a page whose action is not called `save` passes `aivk check` and answers 503.
+
+## 0.3.0-dev.4
+
+- Give each point of an Aiv UI view [one owner or none](docs/research/ui.md#covered-controls). A press, Tab and Enter reach a control only where it is the only one, with nothing drawn over it. Before, a button under a panel still took Enter and a panel without an action let a click through. A control without a fill needs a whole label or filled child of its own, with a contrast of at least 3:1. The layout decides by boxes, fills and order, for the browser and for ARM64. `design.Control` has a new last field, `open`.
+- Add `layout.faults(tree,rules,width,height)`. It lists every control that owns no point, with the reason, the pairs that share points, and the refusal of a view without a projection, so that a test can refuse a view. Prisma's checks require an empty list.
+- Leave a [strip that nobody owns](docs/research/ui.md#covered-controls) between two controls of Aiv UI, one unit of the layout on each side.
+- Fix two presses that reached the wrong control in Chromium. Both are in `v0.3.0-dev.3`. With the canvas on half a pixel or scaled down, the pixel between two buttons showed one and activated the other. A finger on a large button near a thin one activated the thin one. The browser host now accepts a press only if the browser and the layout [name the same control](docs/research/ui.md#the-painted-pixel) in the painted pixel. A tap beside a small button no longer reaches it. A [thin control](docs/research/ui.md#limits-of-the-rule) can take keys and no pointer, up to 4 units wide when it is alone and 7 between two others, and `layout.faults` does not list it yet.
+- Say why an ARM64 program stops when its memory is full. It writes one line to stderr before status 120. The [limit is a size](docs/research/ui.md#limits-of-the-rule), 128 MiB for a process.
+- Use one paper on both surfaces. A page without a fill is white on ARM64 too.
+- Refuse a [control that paints nothing](docs/research/ui.md#controls-that-paint-nothing) in Aiv UI, and a control whose label has only characters that draw nothing. The list has every default-ignorable character below U+20000 and the range from U+E0000 to U+E0FFF.
+- Draw a text only where it has room, on both surfaces: a size of at least 5, a width of 0.6 of the size and a height of the size. A child of a control is cut to its rectangle. A filled text in Chromium no longer grows when its padding does not fit.
+- Match the bytes of a text on ARM64 with [literal byte patterns](docs/research/arm64.md#byte-patterns), such as `<<243, 160, _:bytes>>`. OTP and JavaScript already took them.
+- Replay two lists of 61 taps in Chromium and on Linux ARM64 with `just ui-chromium` and `just ui-native`, the second one with 20 scenes from three reviews. `bash bench/ui/activation/check.sh --edges` asks the painted pixels at 28 combinations of window and scale. `just ui-pixels` compares random views with an oracle that shares no code with the layout and asks the frames of both surfaces. `bash bench/ui/activation/check.sh --focus` records how much of the focus mark shows around a partly covered button. To upgrade a client, remove its copies of `design.aivl` and `layout.aivl` and the `[modules.layout]` table and run the installer again, which never replaces what differs.
+- Give Savia the same [view types](packages/ui/src/ui.aivl) as the library again. Its copy lacked `Area` and `Details` since the server-rendered forms added them, so `just ui-check` fails at the installer test on the tag `v0.3.0-dev.3` itself. It passes again. The Savia terminal now shows both types. Its output did not change.
 
 ## 0.3.0-dev.3
 
@@ -104,7 +118,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Run `just ui-equivalence` to [replay selector edits](docs/research/ui.md#replay-a-moving-control). Compare incremental changes with a fresh projection, seed three defects in temporary copies and check browser focus and ARM64 pixels separately.
 - Run `just ui-replies` to [replay delayed and duplicate completions](docs/research/ui.md#replay-out-of-order-replies) against a synthetic editor. Check [reopening an editor](docs/research/ui.md#closing-and-reopening-the-editor), [concurrent owners](docs/research/ui.md#two-owners-with-identical-local-tickets) and late deliveries to a reused local route.
 - Keep [rounded buttons](docs/research/ui.md#check-activation) rectangular for input on both surfaces. Disable DOM controls with no area inside the canvas and give the narrow Prisma wordmark more room. Run `just ui-chromium` for actual clicks and keyboard input. Add a negative control for editing before a pending reply.
-- Check focus after resizing and clipping at every canvas edge in Chromium. Record the [limits of fully covered controls](docs/research/ui.md#fully-covered-controls) for keyboard and pointer input.
+- Check focus after resizing and clipping at every canvas edge in Chromium. Record the [limits of fully covered controls](docs/research/ui.md#covered-controls) for keyboard and pointer input.
 
 ## 0.2.0-dev.34
 

@@ -144,6 +144,27 @@ fn string_prefix_bindings_build_without_machine_grants() {
 }
 
 #[test]
+fn byte_patterns_take_literals_and_refuse_the_rest() {
+    let source = |arm: &str| {
+        format!("main!Print = ~p(name(\"a\"))\n\nname text = case <<text:utf8>>\n  {arm} -> \"yes\"\n  _ -> \"no\"\n")
+    };
+    let build = |arm: &str| {
+        let p = example(&source(arm), false);
+        Command::new(KIT).arg("build").arg(p.path()).args(FLAGS).env("PATH", "").output().unwrap()
+    };
+    for arm in ["<<243, 160, _, _, _:bytes>>", "<<97>>", "<<_:bytes>>"] {
+        let out = build(arm);
+        assert!(out.status.success(), "{arm} {}", String::from_utf8_lossy(&out.stderr));
+    }
+    for arm in ["<<97:16>>", "<<b, _:bytes>>", "<<_, rest:bytes>>"] {
+        let out = build(arm);
+        let text = [out.stdout, out.stderr].concat();
+        assert!(!out.status.success(), "{arm}");
+        assert!(String::from_utf8_lossy(&text).contains("ARM64 matches the bytes of a text"), "{arm}");
+    }
+}
+
+#[test]
 fn freestanding_binary_is_reproducible_without_beam_and_has_static_headers() {
     let p = example(include_str!("../../../examples/arm64/src/main.aivl"), true);
     let build = || {

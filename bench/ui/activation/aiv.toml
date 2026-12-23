@@ -2,8 +2,11 @@ edition = 4
 entry = "app"
 
 [modules.app]
-imports = ["ui", "compose", "design", "layout"]
-exports = ["main", "start", "view", "draw", "receive", "keyboard"]
+imports = ["ui", "compose", "design", "layout", "domain"]
+exports = ["main", "start", "view", "draw", "receive", "keyboard", "probes"]
+
+[modules.domain]
+exports = []
 
 [modules.points]
 imports = ["design"]

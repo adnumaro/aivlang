@@ -4,6 +4,9 @@ pub type Rule {
   Rule(token: String, axis: Axis, width: Int, height: Int, pad: Int, gap: Int, radius: Int, fill: Int, ink: Int, size: Int, align: Align, dx: Int, dy: Int, weight: Int)
 }
 pub type Rect { Rect(x: Int, y: Int, w: Int, h: Int) }
-pub type Kind { Panel Caption(text: String) Control(label: String, name: String, key: Int, value: String, pressed: Bool) }
+pub type Kind { Panel Caption(text: String) Control(label: String, name: String, key: Int, value: String, pressed: Bool, open: List(Rect)) }
 pub type Item { Item(kind: Kind, rect: Rect, rule: Rule) }
 pub type Hit { Miss Press(name: String, key: Int, value: String) }
+pub type Debt { Debt(rect: Rect, name: String, key: Int) }
+pub type Piece { Piece(item: Item, own: Int, mine: Bool, flaw: String, shared: List(Debt)) }
+pub type Fault { Refused(reason: String) Retired(name: String, key: Int, reason: String) Shares(name: String, key: Int, other: String, other_key: Int) }

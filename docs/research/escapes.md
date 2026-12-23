@@ -18,6 +18,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 13, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
+| Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 
 ## What happened
 
@@ -236,6 +237,107 @@ All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The
 
 **The guard had not been attacked.** The test that forbids other prints missed `println![`, a renamed `stdout`, `/dev/stdout`, `Box::leak`, `show::exact`, `panic!` and three crates. Two conversions had no test: with either removed, all 17 tests passed. The reviewer found both by breaking the code on purpose. An author can do the same before claiming a guard: remove it, and see which test fails.
 
+## Eight in the Aiv UI library
+
+The review of the UI pull request pressed a button that nobody could see. The library is an Aiv source package with a web host in JavaScript. The first two defects were in the shared layout and in that host, from `75cfa72`, where they were first written down, to `7b4d186`. A question of the owner found the third while the fix was in review.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U1 | Tab and Enter activated a button under an opaque layer of the same size | Yes without looking | Fixed |
+| U2 | A click on a panel without an action activated the button below it, in the browser and on ARM64 | Yes without looking | Fixed |
+| U3 | A button that paints nothing took the click meant for the visible button under it | Unlisted event | Fixed |
+| U4 | A button whose only text is under a panel or outside the canvas still took that click. Found by the independent review of `4c33dde` | Another shape | Fixed |
+
+Think of `Delete` under a confirmation panel. `layout.hit` looked for the last control at a point and skipped every layer that was not a control. The web host asked only whether a button had area inside the canvas.
+
+**The author had seen both.** The browser check printed them as observations and passed, and the [chapter](ui.md#covered-controls) listed them in a table as a known limit. This is [K5, N1 and N2](#comparing-two-targets) again: a declared limit that accepts something wrong is an escape that its author has already found. A check that prints a wrong result and exits 0 is the same thing in code. The two observations are now assertions.
+
+**The rule existed twice.** The canvas limit was in the web host and the hit test was in Aiv, so neither could see that a control was half outside and half covered. Each host would have needed the same fix. Now the shared layout computes the open part of a control and both hosts read it.
+
+**U3 is one step away from U2.** The fix asked what a person can see below a layer. It did not ask whether the layer itself can be seen, and its author wrote "a control always covers" as a rule. The owner asked whether the model allows a control that paints nothing. It did, in five spellings.
+
+**U4 is U3 again.** The fix for U3 asked whether a control paints something in its rectangle. The rule needed another question, whether it paints something in the part that shows. The book already promised the second one. The author checked the promise with one scene, a child without room, and the reviewer tried two others.
+
+Two things would have refused it.
+
+- **A type.** The rectangle of a control and its open part are made of the same `design.Rect`. If only the covering rule could build a value of a type `Open`, and the test for paint asked for that type, the version with the whole rectangle would not have compiled. This is not built.
+- **The promise as a check.** "No control is live unless its own paint shows" can be run on random views without knowing any scene. A fuzzer found the whole rectangle at view 45 of its first seed. The next escape shows what was wrong with it.
+
+The same review found that ARM64 dropped texts that the browser drew. The [layout now decides](ui.md#controls-that-paint-nothing) for both.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U5 | An unfilled button whose letters were hidden still took the click meant for the visible `Delete`, on both surfaces. A second reviewer broke `a5d1d12` in three minutes | Wrong model | Fixed |
+
+**U5 is U4 a second time.** The fix for U4 asked whether the paint shows, and took the box of a text for its paint. `Go` fills 20 pixels of a box of 200. Its letters were under a panel or off the canvas, and the rest of the box was open and empty. The fix closed the two scenes that had been reported and left their class open.
+
+**The oracle was built from the code's own model.** The fuzzer had a painter of its own, written apart from the layout. It also took the box of a text for its paint. So 7,500 views agreed, and the agreement was reported as evidence. Two programs with one false idea agree on every input. A check must ask something that does not share the idea. Here that is the frame: the pixels of each surface. The new check failed on `a5d1d12` in 102 of its first 480 views.
+
+What Aiv could have refused:
+
+- One proposal is to compute the area that takes a press from the same list that is drawn, so that the two cannot disagree. They already came from one list. The list said "this text in this box", and nobody can tell from it which pixels change. A shared list is not enough. **Every item in it must say exactly what it paints.** A fill does. A text did not.
+- A type can say that. If only a fill or a letter box could be used as paint, and a caption gave neither until its letters were measured, the test against its box would not have compiled. This is not built.
+- The pixel check cannot be fooled in this way, but it needs a surface. It belongs beside any rule about what a person sees.
+
+The attack on this fix, before review, found five more holes of the same class. Three were colors: a white button on white, letters in the color of the button below and a child that hid the only visible part of its own button. One was a root without a fill. One was a browser that drew a padded text wider than its box. All are fixed and have a case. A label made only of tag characters was a sixth, first declared as a limit and then closed for the whole range. Labels of 23 unassigned code points [stay open](ui.md#limits-of-the-rule).
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U6a | Letters under other text of the same color. Unfilled `Delete` over filled `Delete all` took every press, on both surfaces | Wrong model | The rule was replaced |
+| U6b | Letters painted over by a later text without a fill, on both surfaces | Wrong model | The rule was replaced |
+| U6c | A page without a fill. The layout assumed white paper and ARM64 cleared to black | Boundary | Fixed. The paper is one constant |
+| U6d | `#000019` on black and `#ffffe6` on white counted as visible | Wrong model | The rule was replaced |
+
+A third reviewer broke `bab757b` in minutes. That version also cut short labels on ARM64, because its table gave the letter `I` less room than the font needs.
+
+**Three fixes, three breaks.** U4, U5 and U6 are one mistake at three depths: first the box of a control, then the box of a text, then the letters. Each fix answered "can a person see it?" a little better, and each passed its own oracle. The question was wrong. Ink of the same color, near colors, the shapes of letters and fonts are perception, and no layout computes perception. The [rule](ui.md#covered-controls) now decides by boxes, fills and order, and an ambiguous point has no owner. It gives up more buttons than a person would, and it names each one.
+
+What Aiv could have refused:
+
+- **A promise that the program cannot compute.** "What a person cannot see, they cannot activate" reads like a rule and has no function behind it. Each check tested a stand-in for it. A rule in the book should name the function that decides it, and the check should be a second way to compute that same function. Here [the oracle](ui.md#an-oracle-that-shares-nothing) does that. The pixels are a third.
+- **A view with two owners.** The layout knows that two controls share a point. If `layout.project` returned its faults with the items, and a host had to handle them the way a caller must handle `Unknown`, a view like that could not be drawn in silence. Today `layout.faults` is a separate function that a test has to call. This is not built.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U7a | With the canvas on half a pixel, or scaled down, the pixel between two buttons showed one and activated the other. Chromium only, and in `v0.3.0-dev.3` too | Boundary | Fixed |
+| U7b | A finger on a large button, five pixels from a thin one, activated the thin one. Chromium only, and in `v0.3.0-dev.3` too | Boundary | Fixed |
+| U7c | A visible button under a text owned nothing, and `layout.faults` was empty | Missing case | Fixed |
+| U7d | The book said that a view with 200 controls runs a whole session on ARM64. With 200 that overlap it stopped after 48 of 65 frames | Untested claim | The limit is now a size |
+| U7e | The ARM64 stop had no message, and `faults` was empty for a refused view | Missing case | Fixed |
+
+A fourth reviewer read `7cfeac49`. The rule held in 740 random scenes on both surfaces. What failed was around it. The author found U7b while testing the fix for U7a.
+
+**U7a is a check at one width.** The pixel check of U6 was a good question asked in one place: 412 wide, scale 1, whole pixels. There the units of the layout and the pixels of the screen are the same thing. The code had two judges, the browser and the layout, and used only the first. The [new check](ui.md#the-painted-pixel) asks at 28 combinations of window and scale.
+
+**U7c is a list of causes.** `faults` was filled where the code retired a control for a known reason. A control that lost its points in another way was not in the list. It now starts from the result and looks for a reason afterwards.
+
+**U7d was a sample told as a limit.** The author tried 200 buttons in a grid and wrote "a view with 200 controls". The cost depends on how many overlap.
+
+What Aiv could have refused:
+
+- **Two units with one type.** A position in the layout and a position on the screen are both an `Int` or a number. With a type for each, the browser could not have used its own point to pick a control of the layout without a conversion, and the conversion is where the half pixel is. The host is JavaScript today, so Aiv sees none of this. This is not built.
+- **A result with a hole.** "Every control either owns a point or has a fault" is a law over two results of the layout. A test of laws on random views finds a break at once. The [independent oracle](../../bench/ui/activation/oracle.mjs) states it now. Aiv has no form for such a law in the module itself. This is not built.
+- **A number without a command.** The sentence about 200 controls had no check behind it. [One script](../../bench/ui/frame/memory.sh) now prints the numbers of the book.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U8a | The book said that a control of one or two units can take no pointer. It happens up to 4 units alone and 7 between two others, in ordinary windows with a browser zoom of 90 % or less. `layout.faults` does not list it | Untested claim | Open. The book has the sizes |
+| U8b | An ARM64 view of 60,000 empty panels stops with status 139, without a frame and without a line | Boundary | Open |
+| U8c | Six lines of the browser host and one of the packer can be removed and every check still passes. One of them matters: without it, a click on the white of a page at scale 1.1 activated a button | Missing case | Open |
+
+A fifth reviewer read `887b0657` and found no press on another control in 855,000 presses and 3,293 taps on ARM64. `faults` was right in 440 views, on 61 million points. What was wrong was what the book and the author said about the edges.
+
+**U8a is U7d again.** The author wrote the limit from one case in mind, a canvas scaled or on half a pixel, and did not measure it. A window of 412 with a zoom of 90 % is neither. The number of units came from reading the code. A limit in the book needs a command that prints it, as the memory limit has since U7d. [The replay](../../bench/escapes/ui.sh) has three of the cases.
+
+**U8c is a check that never stood on the line.** The edge check aims at the start, the middle and the end of a pixel, and never exactly at its border. The line that nobody protects is the one that handles the border. The author broke eight parts of the host by hand and did not break these.
+
+What Aiv could have refused:
+
+- **A limit without a source.** "One or two units" is a number in a sentence. If the book took its limits from the output of a named command, as it takes its digests, a guess could not stand there. This is not built.
+- **A line that no check needs.** The Kit could remove each line of a host in a copy and run its checks, as the author did by hand for some. It costs one run of the checks for each line. This is not built.
+
+The author of the fix removed each guard and looked for the check that fails. One removal was accepted at first, because the fixture had no button without a fill. [The record](ui.md#covered-controls) keeps it.
+
 ## Comparing two targets
 
 [`aivk check-targets`](arm64.md#compare-a-rule-on-both-targets) runs the cases of a rule on OTP and on Linux ARM64 and reports each case that they answer differently. It was committed as `3c9445d` with 4,492 passing offline tests and ten planted differences, all reported. A reviewer who had not written it then made it accept two targets that disagree.
@@ -367,11 +469,11 @@ The first version of this fix had the old mistake in a new place. It took all an
 
 *What Aiv could have refused.* `closed` was a yes or no about a delivery, and "closed after seeing which answers" had no place to stand. A constructor `Closed(shown)` with the answers in it would have asked the question where the row is written. Nothing would have forced the author to write that constructor.
 
-**Found on the way, U1.** While a page got its first queue, its author called the form's button `send`. The host accepts one name, `save`. `aivk check` printed `OK` and each load of the page answered 503 without a reason. It is O11 in another place: the check of the source and the host that renders the page each decide what a valid page is. It is open. The page is a value that the program computes, so `check` would have to render it once with sample data, or the type of the action would have to allow nothing else.
+**Found on the way, W1.** While a page got its first queue, its author called the form's button `send`. The host accepts one name, `save`. `aivk check` printed `OK` and each load of the page answered 503 without a reason. It is O11 in another place: the check of the source and the host that renders the page each decide what a valid page is. It is open. The page is a value that the program computes, so `check` would have to render it once with sample data, or the type of the action would have to allow nothing else.
 
 ## Where the defects lived
 
-All 17, and those found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+All 17, and those found later in the Kit and in the queue, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U8](#eight-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
 
 Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
 

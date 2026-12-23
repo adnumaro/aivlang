@@ -8,12 +8,17 @@ reset p =
 
 alloc n =
   let p = mark()
-  n < 0 || n > machine.base()+134217728-p -> halt(120)
+  n < 0 || n > machine.base()+134217728-p -> full()
   _ -> reserve(p,(n+7)/8*8)
 
 reserve p n =
   let _ = machine.store(machine.base(),p+n)
   p
+
+full =
+  let note = machine.ptr("Out of memory. An Aiv process on ARM64 can hold 128 MiB.\n")
+  let _ = machine.sys(64,2,note+8,machine.load(note),0,0,0)
+  halt(120)
 
 halt code = machine.sys(94,code,0,0,0,0,0)
 

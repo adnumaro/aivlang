@@ -12,7 +12,7 @@ session p m buf n!Machine =
 
 present p m items buf n!Machine =
   let mark = machine.mark()
-  let _ = clear(p,1507920)
+  let _ = paint.box(p,0,0,412,915,layout.paper())
   let _ = render(p,items,machine.alloc(16480))
   let _ = machine.reset(mark)
   let _ = write(p,1507920)
@@ -77,7 +77,6 @@ caption p r:design.Rect style:design.Rule text mask!Machine =
   let length = font.width(text,1)
   let y = r.y+pad+(h-em)/2
   w <= 0 || h <= 0 || limit < 1 || length == 0 -> 0
-  length > limit && limit < 6 -> 0
   _ -> label(p,mask,text,style,r.x+pad,y,w,h,limit,em)
 
 label p mask text style:design.Rule left y w h limit em!Machine =

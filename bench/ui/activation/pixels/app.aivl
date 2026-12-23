@@ -1,0 +1,190 @@
+main = start(0)
+
+base = 0
+
+start initial:Int = domain.Model(looks(initial),0)
+
+looks n = case n
+  1 -> "flat"
+  _ -> ""
+
+receive m:domain.Model name:String key:Int value:String = domain.Model(m.value,m.step+1)
+
+roll seed:Int salt:Int n:Int = mix(seed,salt)/64%n
+
+mix seed:Int salt:Int = (seed+salt*7919)%2147483647*48271%2147483647*48271%2147483647
+
+seeds n:Int = mix(n+1,97)
+
+target seed = roll(seed,1,count(seed))
+
+count seed = 2+roll(seed,2,4)
+
+tree n:Int =
+  let seed = seeds(n)
+  ui.Box("page",pieces(seed,0,count(seed)))
+
+pieces seed i n =
+  i == n -> []
+  _ -> [piece(mix(seed,20+i),"n" <> digit(i),i), ..pieces(seed,i+1,n)]
+
+piece seed token i =
+  roll(seed,1,10) < 6 || i == 0 -> compose.button(token,"L" <> word(roll(seed,3,22)),"pick",i,"v",False,parts(seed,token,roll(seed,2,3)))
+  roll(seed,1,10) < 9 -> compose.group(token,parts(seed,token,roll(seed,2,2)))
+  _ -> compose.text(token,word(roll(seed,3,22)))
+
+parts seed token n =
+  n == 0 -> []
+  _ -> [part(mix(seed,40+n),token <> digit(n)), ..parts(seed,token,n-1)]
+
+part seed token =
+  roll(seed,1,3) == 0 -> compose.group(token,[compose.text(token <> "t",word(roll(seed,3,22)))])
+  roll(seed,1,3) == 1 -> compose.group(token,[])
+  _ -> compose.text(token,word(roll(seed,3,22)))
+
+word n = case n
+  0 -> "Go"
+  1 -> "i"
+  2 -> "Delete"
+  3 -> "WWW"
+  4 -> "."
+  5 -> "Tiny text"
+  6 -> "é"
+  7 -> "l l"
+  8 -> "12"
+  9 -> "Save all changes"
+  10 -> "_"
+  11 -> "漢字"
+  12 -> " x"
+  13 -> "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}x"
+  14 -> "'"
+  15 -> "^"
+  16 -> ","
+  17 -> "\u{1f642}"
+  18 -> "שלום"
+  19 -> "a        b"
+  20 -> "\u{1}"
+  _ -> "-"
+
+digit n = case n
+  0 -> "a"
+  1 -> "b"
+  2 -> "c"
+  3 -> "d"
+  4 -> "e"
+  _ -> "f"
+
+sheet n mode:Int =
+  let seed = seeds(n)
+  let page = design.Rule(..compose.rule("page"),axis: design.Layer,fill: 16777215)
+  [page, ..styles(seed,0,count(seed),target(seed),mode)]
+
+styles seed i n aim mode =
+  i == n -> []
+  _ -> group(mix(seed,20+i),"n" <> digit(i),paint(i == aim,i,mode),mode,styles(seed,i+1,n,aim,mode))
+
+paint chosen i mode =
+  mode == 1 -> (i+1)*36*65536+(i+1)*(i+1)*7*256
+  chosen -> 16711680
+  _ -> (8+i)*657930
+
+group seed token color mode tail =
+  let n = case roll(seed,1,10) < 6 || token == "na"
+    True -> roll(seed,2,3)
+    False -> roll(seed,2,2)
+  [outer(seed,token,color,mode), ..inner_styles(seed,token,n,color,mode,tail)]
+
+inner_styles seed token n color mode tail =
+  n == 0 -> tail
+  _ -> [child(mix(seed,40+n),token <> digit(n),color+shift(mode,n),mode),child(mix(seed,60+n),token <> digit(n) <> "t",color+shift(mode,n+3),mode), ..inner_styles(seed,token,n-1,color,mode,tail)]
+
+shift mode n =
+  mode == 1 -> n
+  _ -> 0
+
+outer seed token color mode =
+  let r = look(seed,token,color,mode)
+  design.Rule(..r,dx: roll(seed,5,170) - 60,dy: roll(seed,6,100) - 25,width: size(seed,7,150),height: size(seed,8,80))
+
+child seed token color mode =
+  let r = look(seed,token,color,mode)
+  design.Rule(..r,dx: roll(seed,5,60) - 20,dy: roll(seed,6,40) - 15,width: size(seed,7,90),height: size(seed,8,50))
+
+size seed salt n =
+  roll(seed,salt+30,4) == 0 -> 0
+  _ -> 6+roll(seed,salt,n)
+
+look seed token color mode =
+  let r = compose.rule(token)
+  let fill = case roll(seed,9,2) == 0
+    True -> color
+    False -> 0-1
+  design.Rule(..r,axis: axis(roll(seed,10,3)),pad: pads(roll(seed,11,5)),radius: radii(roll(seed,12,6)),fill: fill,ink: color,size: sizes(roll(seed,13,5)),align: align(roll(seed,14,3)),weight: 400+roll(seed,15,3)*250)
+
+axis n = case n
+  0 -> design.Down
+  1 -> design.Across
+  _ -> design.Layer
+
+align n = case n
+  0 -> design.Start
+  1 -> design.Center
+  _ -> design.End
+
+pads n = case n
+  0 -> 4
+  1 -> 10
+  _ -> 0
+
+radii n = case n
+  0 -> 4
+  1 -> 20
+  2 -> 60
+  _ -> 0
+
+sizes n = case n
+  0 -> 6
+  1 -> 10
+  2 -> 20
+  3 -> 32
+  _ -> 14
+
+tile n mode = layout.project(tree(n),sheet(n,mode),120,90)
+
+blame n:Int = layout.faults(tree(n),sheet(n,0),120,90)
+
+view m:domain.Model width:Int = compose.group("page",[])
+
+draw m:domain.Model w:Int h:Int =
+  let back = design.Rule(..compose.rule("page"),fill: 16777215)
+  let next = design.Rule(..compose.rule("next"),fill: 14540253)
+  let button = design.Item(design.Control("Next","next",1,"",False,[design.Rect(0,860,412,50)]),design.Rect(0,860,412,50),next)
+  [design.Item(design.Panel,design.Rect(0,0,w,h),back), ..tiles(base()+m.step*8,0,[button],m.value)]
+
+tiles n i tail kind =
+  i == 8 -> tail
+  _ -> near(chosen(n+i,kind),i%2*206+43,i/2*200+45,tiles(n,i+1,tail,kind))
+
+chosen n kind = case kind
+  "flat" -> plain(tile(n,1))
+  _ -> tile(n,0)
+
+plain items:List(design.Item) = case items
+  [] -> []
+  [item, ..rest] -> [design.Item(..item,kind: mute(item.kind)), ..plain(rest)]
+
+mute kind = case kind
+  design.Caption(_) -> design.Caption("")
+  _ -> kind
+
+near items x y tail =
+  small(items) -> move(items,x,y,tail)
+  _ -> tail
+
+small items:List(design.Item) = case items
+  [] -> True
+  [item, ..rest] -> item.rect.x > 0-80 && item.rect.y > 0-80 && item.rect.x+item.rect.w < 200 && item.rect.y+item.rect.h < 170 && small(rest)
+
+move items:List(design.Item) x y tail = case items
+  [] -> tail
+  [item, ..rest] -> [design.Item(..item,rect: design.Rect(item.rect.x+x,item.rect.y+y,item.rect.w,item.rect.h)), ..move(rest,x,y,tail)]

@@ -4,7 +4,13 @@ main =
   !across(base) -> "across-failed"
   !layers(base) -> "layer-failed"
   !hits(base) -> "hit-failed"
+  !fills(base) -> "fill-failed"
+  !labels(base) -> "label-failed"
+  !signs(base) -> "sign-failed"
+  !strip(base) -> "strip-failed"
+  !told(base) -> "fault-failed"
   !empty(base) -> "empty-failed"
+  !ghosts(base) -> "ghost-failed"
   !styles(base) -> "styles-failed"
   !nodes(base) -> "nodes-failed"
   !identities(base) -> "identity-failed"
@@ -32,24 +38,253 @@ across base:design.Rule =
 
 overlay base:design.Rule =
   let root = design.Rule(..base, axis: design.Layer, pad: 5, gap: 8)
-  let top = design.Rule(..base, token: "top", width: 20, height: 12, dx: 0-2, dy: 7, pad: 1, radius: 6)
+  let top = design.Rule(..base, token: "top", width: 20, height: 12, dx: 0-2, dy: 7, pad: 1, fill: shade(6))
   let back = ui.Action("back","Back","pick",1,"a",False,[ui.Empty])
   let front = ui.Action("top","Next","pick",2,"b",True,[ui.Text("text","→")])
-  let rules = [root,compose.rule("back"),top,compose.rule("text")]
+  let rules = [root,design.Rule(..compose.rule("back"),fill: shade(3)),top,arrow()]
   layout.project(ui.Box("root",[back,ui.Empty,front]),rules,60,40)
+
+arrow = design.Rule(..compose.rule("text"),size: 8)
 
 layers base =
   let lower = design.Rect(5,5,50,30)
   let upper = design.Rect(3,12,20,12)
+  let around = [design.Rect(5,5,50,7),design.Rect(23,12,32,12),design.Rect(5,24,50,11)]
   case overlay(base)
-    [panel,back,label,front,symbol] -> panel.kind == design.Panel && back.kind == design.Control("Back","pick",1,"a",False) && back.rect == lower && label == design.Item(design.Caption("Back"),lower,back.rule) && front.kind == design.Control("Next","pick",2,"b",True) && front.rect == upper && symbol == design.Item(design.Caption("→"),design.Rect(4,13,18,10),compose.rule("text"))
+    [panel,back,label,front,symbol] -> panel.kind == design.Panel && back.kind == design.Control("Back","pick",1,"a",False,around) && back.rect == lower && label == design.Item(design.Caption("Back"),lower,back.rule) && front.kind == design.Control("Next","pick",2,"b",True,[upper]) && front.rect == upper && symbol == design.Item(design.Caption("→"),design.Rect(4,13,18,10),arrow())
     _ -> False
 
 hits base =
   let items = overlay(base)
   let back = design.Press("pick",1,"a")
   let front = design.Press("pick",2,"b")
-  layout.hit(items,3,12) == front && layout.hit(items,22,23) == front && layout.hit(items,23,23) == back && layout.hit(items,22,24) == back && layout.hit(items,54,34) == back && layout.hit(items,55,34) == design.Miss && layout.hit(items,54,35) == design.Miss && layout.hit(items,2,12) == design.Miss
+  let edges = layout.hit(items,55,34) == design.Miss && layout.hit(items,54,35) == design.Miss && layout.hit(items,2,12) == design.Miss
+  let between = layout.hit(items,22,20) == design.Miss && layout.hit(items,23,20) == design.Miss && layout.hit(items,23,24) == design.Miss
+  layout.hit(items,3,12) == front && layout.hit(items,21,22) == front && layout.hit(items,24,23) == back && layout.hit(items,22,25) == back && layout.hit(items,54,34) == back && edges && between
+
+fills base:design.Rule =
+  let panel = [ui.Box("top",[])]
+  let half = points(base,panel,[area("top",2,2,4,6,7)],2) == middle("......1111..........")
+  let hole = points(base,panel,[area("top",4,2,2,6,7)],2) == middle("..11..1111..........")
+  let clear = points(base,panel,[area("top",2,2,8,6,0-1)],2) == middle("..11111111..........")
+  let words = points(base,[ui.Text("top","Go")],[area("top",2,2,4,6,0-1)],2) == middle("......1111..........")
+  let note = points(base,[ui.Text("top","Go")],[area("top",2,2,4,6,7)],2) == middle("......1111..........")
+  let edge = points(base,[],[],16) == middle("................1111")
+  half && hole && clear && words && note && edge && layout.hit(drawn(base,[],[],16),21,4) == design.Miss && stacked(base) && round(base)
+
+stacked base =
+  let next = [ui.Action("top","Go","run",2,"",False,[])]
+  let filled = points(base,next,[area("top",6,2,8,6,7)],2) == middle("..111122222222......")
+  let bare = points(base,next,[area("top",6,2,8,6,0-1)],2) == middle("..1111..............")
+  let beside = points(base,next,[area("top",11,2,8,6,0-1)],2) == middle("..11111111.22222222.")
+  filled && bare && beside
+
+round base =
+  let next = [ui.Action("top","Go","run",2,"",False,[])]
+  let pill = area("top",2,2,8,6,7)
+  let small = design.Rule(..pill,radius: 2)
+  let over = points(base,next,[small],2)
+  let alone = points(base,next,[design.Rule(..small,dx: 11)],2)
+  let lid = points(base,[ui.Box("top",[])],[small],2)
+  over == rows(2,blank(),["....2222............","...222222...........", ..rows(2,"..22222222..........",["...222222...........","....2222............", ..rows(2,blank(),[])])]) && alone == middle("..11111111.22222222.") && lid == rows(10,blank(),[])
+
+labels base =
+  let go = [ui.Action("top","Go","run",2,"",False,[])]
+  let lid = [ui.Action("top","Go","run",2,"",False,[]),ui.Box("lid",[])]
+  let clear = area("top",0,2,20,6,0-1)
+  let covered = points(base,lid,[clear,area("lid",0,2,3,6,7)],8) == middle("........11111111....")
+  let left = points(base,go,[design.Rule(..clear,dx: 0-1)],2) == middle("..11111111..........")
+  let right = points(base,go,[design.Rule(..clear,dx: 1)],2) == middle("..11111111..........")
+  let shared = points(base,go,[clear],2) == rows(10,blank(),[])
+  let low = points(base,go,[design.Rule(..clear,height: 4)],2) == middle("..11111111..........")
+  covered && left && right && shared && low && faint(base) && crowded(base)
+
+faint base =
+  let go = [ui.Action("top","Go","run",2,"",False,[])]
+  let clear = area("top",11,2,8,6,0-1)
+  let lone = middle("..11111111..........")
+  let gray = points(base,go,[design.Rule(..clear,ink: 9211020)],2) == middle("..11111111.22222222.")
+  let pale = points(base,go,[design.Rule(..clear,ink: 5921370)],2) == lone
+  let blue = points(base,go,[design.Rule(..clear,ink: 25)],2) == lone
+  gray && pale && blue && sheets(base,clear) && beneath(base)
+
+beneath base =
+  let root = design.Rule(..base,axis: design.Layer,fill: 16777215)
+  let go = ui.Action("top","Go","run",2,"",False,[])
+  let dark = area("lid",2,2,8,6,1)
+  let clear = area("top",2,2,8,6,0-1)
+  let square = layout.faults(ui.Box("root",[ui.Box("lid",[]),go]),[root,dark,clear],20,10)
+  let round = layout.faults(ui.Box("root",[ui.Box("lid",[]),go]),[root,design.Rule(..dark,radius: 2),clear],20,10)
+  let note = design.Rule(..clear,token: "note")
+  square == [] && round == [design.Retired("run",2,"faint")] && under_words(base,go,dark,clear,note)
+
+under_words base go dark clear note =
+  let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
+  let view = ui.Box("root",[ui.Text("note","I"),ui.Box("lid",[]),go])
+  let square = layout.faults(view,[root,note,design.Rule(..dark,fill: 0),clear],20,10)
+  let round = layout.faults(view,[root,note,design.Rule(..dark,fill: 0,radius: 2),clear],20,10)
+  square == [] && round == [design.Retired("run",2,"shared")]
+
+sheets base clear =
+  let root = design.Rule(..base,axis: design.Layer)
+  let black = design.Rule(..clear,ink: 0)
+  let view = ui.Box("root",[ui.Action("top","Go","run",2,"",False,[])])
+  let bare = layout.project(view,[root,black],20,10)
+  let white = layout.project(view,[root,clear],20,10)
+  layout.hit(white,12,4) == design.Miss && layout.hit(bare,12,4) == design.Press("run",2,"") && layout.paper() == 16777215
+
+crowded base =
+  let words = [ui.Text("note","I"),ui.Action("top","Go","run",2,"",False,[])]
+  let after = [ui.Action("top","Go","run",2,"",False,[]),ui.Text("note","I")]
+  let clear = area("top",11,2,8,6,0-1)
+  let note = area("note",11,2,3,6,0-1)
+  let lone = middle("..11111111..........")
+  let hidden = [ui.Text("note","I"),ui.Box("lid",[]),ui.Action("top","Go","run",2,"",False,[])]
+  let behind = points(base,hidden,[clear,note,area("lid",11,2,8,6,1)],2) == middle("..11111111.22222222.")
+  points(base,words,[clear,note],2) == lone && points(base,after,[clear,note],2) == lone && behind
+
+signs base =
+  let kid = [ui.Action("top","Go","run",2,"",False,[ui.Box("dot",[])])]
+  let clear = area("top",11,2,8,6,0-1)
+  let layer = design.Rule(..clear,axis: design.Layer)
+  let whole = points(base,kid,[layer,area("dot",2,2,3,2,7)],2) == middle("..11111111.22222222.")
+  let gone = points(base,kid,[layer,area("dot",8,0,3,3,7)],2) == middle("..11111111..........")
+  let cut = points(base,kid,[design.Rule(..layer,dx: 13),area("dot",5,0,3,6,7)],2)
+  let part = middle("..11111111........22")
+  whole && gone && cut == part && over(base) && clipped(base) && chipped(base,layer) && dotted(base)
+
+chipped base layer =
+  let kid = [ui.Action("top","Go","run",2,"",False,[ui.Box("dot",[])]),ui.Box("lid",[])]
+  let lone = "..11111111.........."
+  let left = points(base,kid,[layer,area("dot",2,2,3,2,7),area("lid",13,4,1,2,1)],2)
+  left == rows(2,blank(),rows(2,lone,rows(2,"..11111111....22....",rows(2,lone,rows(2,blank(),[])))))
+
+dotted base =
+  let kid = [ui.Action("top","Go","run",2,"",False,[ui.Box("dot",[])])]
+  let layer = design.Rule(..area("top",2,2,8,6,0-1),axis: design.Layer)
+  let dot = area("dot",0,0,6,6,7)
+  let cross = ["....22..............","...2222............."]
+  let back = ["...2222.............","....22..............", ..rows(2,blank(),[])]
+  let shape = rows(2,blank(),join(cross,rows(2,"..222222............",back)))
+  points(base,kid,[layer,design.Rule(..dot,radius: 2)],2) == shape && paled(base,layer,design.Rule(..dot,radius: 2),shape)
+
+paled base layer dot shape =
+  let wide = design.Rule(..layer,width: 16)
+  let pale = design.Rule(..area("note",9,0,6,6,0-1),ink: 25)
+  let two = [ui.Action("top","Go","run",2,"",False,[ui.Box("dot",[]),ui.Text("note","I")])]
+  points(base,two,[wide,dot,pale],2) == shape
+
+join first rest = case first
+  [] -> rest
+  [row, ..tail] -> [row, ..join(tail,rest)]
+
+over base =
+  let kid = [ui.Action("top","Go","run",2,"",False,[ui.Box("dot",[])])]
+  let layer = design.Rule(..area("top",2,2,8,6,0-1),axis: design.Layer)
+  points(base,kid,[layer,area("dot",0,0,3,6,7)],2) == middle("..222...............")
+
+strip base =
+  let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
+  let view = ui.Box("root",[ui.Action("a","A","run",1,"",False,[]),ui.Action("b","B","run",2,"",False,[])])
+  let one = area("a",0,0,8,6,2)
+  let items = layout.project(view,[root,one,area("b",8,0,8,6,3)],20,10)
+  let corner = layout.project(view,[root,one,area("b",8,6,8,4,3)],20,10)
+  let apart = layout.project(view,[root,one,area("b",9,0,8,6,3)],20,10)
+  let wide = layout.thin(items,3)
+  across_strip(items) && hits_row(corner,0,5) == "1111111............." && hits_row(corner,0,4) == "11111111............" && hits_row(corner,0,6) == ".........2222222...." && hits_row(apart,0,2) == "11111111.22222222..." && hits_row(wide,0,2) == "11111......22222...."
+
+across_strip items =
+  let first = design.Press("run",1,"")
+  let whole = layout.owner(items,design.Rect(0,0,8,6)) == first && layout.owner(items,design.Rect(0,0,9,6)) == design.Miss
+  let out = layout.owner(items,design.Rect(0-1,0,2,2)) == design.Miss && layout.owner(items,design.Rect(16,0,1,1)) == design.Miss
+  hits_row(items,0,2) == "1111111..2222222...." && whole && out
+
+hits_row items x y =
+  x == 20 -> ""
+  _ -> mark(layout.hit(items,x,y)) <> hits_row(items,x+1,y)
+
+refusals view rules =
+  let clear = compose.rule("root")
+  let twice = ui.Box("root",[ui.Action("a","A","run",1,"",False,[]),ui.Action("b","B","run",1,"",False,[])])
+  let size = refused(view,rules,0,"size") && refused(view,rules,65536,"size")
+  let sheet = refused(view,[clear, ..rules],20,"styles") && refused(view,[],20,"nodes")
+  size && sheet && refused(twice,rules,20,"names") && refused(ui.Empty,rules,20,"empty")
+
+refused view rules w reason:String = layout.faults(view,rules,w,10) == [design.Refused(reason)] && layout.faults(view,rules,20,w) == [design.Refused(reason)] || w == 20 && layout.faults(view,rules,20,10) == [design.Refused(reason)]
+
+told base =
+  let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
+  let clear = area("a",0,0,8,6,0-1)
+  let view = ui.Box("root",[ui.Action("a","A","run",1,"",False,[]),ui.Action("b","B","run",2,"",False,[]),ui.Action("c","C","run",3,"",False,[])])
+  let rules = [root,design.Rule(..clear,fill: shade(2)),area("b",4,0,8,6,0-1),area("c",15,0,8,6,0-1)]
+  let good = [root,clear,area("b",8,0,4,6,0-1),area("c",12,0,8,6,7)]
+  layout.faults(view,rules,20,10) == [design.Retired("run",2,"shared"),design.Shares("run",2,"run",1),design.Retired("run",3,"outside")] && layout.faults(view,good,20,10) == [] && three(view,root,clear) && reasons(root) && hidden(root) && refusals(view,good)
+
+hidden root =
+  let view = ui.Box("root",[ui.Action("a","A","run",1,"",False,[]),ui.Text("lid","Hello")])
+  let filled = area("a",2,2,8,6,2)
+  let thin = ui.Box("root",[ui.Action("a","A","run",1,"",False,[]),ui.Action("b","B","run",2,"",False,[]),ui.Action("c","C","run",3,"",False,[])])
+  let beside = layout.faults(thin,[root,area("a",0,0,8,6,2),area("b",8,0,2,6,3),area("c",10,0,8,6,4)],20,10) == [design.Retired("run",2,"beside")]
+  let words = layout.faults(view,[root,filled,area("lid",0,0,12,10,0-1)],20,10) == [design.Retired("run",1,"shared")]
+  let panel = layout.faults(view,[root,filled,area("lid",0,0,12,10,7)],20,10) == [design.Retired("run",1,"covered")]
+  let part = layout.faults(view,[root,filled,area("lid",3,0,12,10,0-1)],20,10) == []
+  beside && words && panel && part && layout.faults(view,[root,area("a",20,2,8,6,2),area("lid",0,0,12,10,7)],20,10) == [design.Retired("run",1,"outside")]
+
+reasons root =
+  let layer = design.Rule(..area("a",0,0,8,6,0-1),axis: design.Layer)
+  let kid = ui.Box("root",[ui.Action("a","A","run",1,"",False,[ui.Box("dot",[])]),ui.Box("lid",[])])
+  let word = ui.Box("root",[ui.Action("a","A","run",1,"",False,[]),ui.Box("lid",[])])
+  let lid = area("lid",3,3,1,1,7)
+  let covered = [design.Retired("run",1,"covered")]
+  let small = area("a",0,0,8,4,0-1)
+  let pale = design.Rule(..area("a",0,0,8,6,0-1),ink: 25)
+  let far = area("lid",12,0,4,4,7)
+  layout.faults(kid,[root,layer,area("dot",2,2,4,4,7),lid],20,10) == [] && layout.faults(kid,[root,layer,area("dot",3,3,1,1,7),lid],20,10) == covered && layout.faults(word,[root,layer,lid],20,10) == covered && layout.faults(word,[root,small,far],20,10) == [design.Retired("run",1,"empty")] && layout.faults(word,[root,pale,far],20,10) == [design.Retired("run",1,"faint")]
+
+three view root clear:design.Rule =
+  let filled = design.Rule(..clear,fill: shade(2))
+  let rules = [root,filled,design.Rule(..filled,token: "b",radius: 2),design.Rule(..clear,token: "c")]
+  layout.faults(view,rules,20,10) == [design.Retired("run",1,"covered"),design.Retired("run",2,"shared"),design.Shares("run",2,"run",1),design.Retired("run",3,"shared"),design.Shares("run",3,"run",2),design.Shares("run",3,"run",1)]
+
+points base above rules x =
+  let items = drawn(base,above,rules,x)
+  map(items,0)
+
+map items y =
+  y == 10 -> []
+  _ -> [line(items,0,y), ..map(items,y+1)]
+
+line items x y =
+  x == 20 -> ""
+  _ -> mark(layout.owner(items,design.Rect(x,y,1,1))) <> line(items,x+1,y)
+
+mark hit:design.Hit = case hit
+  design.Press(_,1,_) -> "1"
+  design.Press(_,_,_) -> "2"
+  design.Miss -> "."
+
+blank = "...................."
+
+middle row = rows(2,blank(),rows(6,row,rows(2,blank(),[])))
+
+rows n row:String tail =
+  n == 0 -> tail
+  _ -> [row, ..rows(n-1,row,tail)]
+
+shade color:Int =
+  color < 0 -> color
+  _ -> color*1973790
+
+area token x y w h color =
+  let base = compose.rule(token)
+  design.Rule(..base,dx: x,dy: y,width: w,height: h,fill: shade(color),ink: 16777215,size: 5)
+
+drawn base:design.Rule above rules x =
+  let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
+  let below = ui.Box("under",[])
+  let action = ui.Action("btn","Delete","run",1,"",False,[ui.Box("own",[])])
+  let sheet = [root,area("under",0,0,20,10,1),area("btn",x,2,8,6,2),area("own",0,0,8,6,3), ..rules]
+  layout.project(ui.Box("root",[below,action, ..above]),sheet,20,10)
 
 empty base:design.Rule =
   let root = design.Rule(..base, pad: 10)
@@ -59,6 +294,41 @@ empty base:design.Rule =
   let hidden = design.Rect(10,10,0,0)
   case small
     [_,button,label] -> button.rect == hidden && label.rect == hidden && layout.hit(small,10,10) == design.Miss && layout.valid(ui.Empty,[]) && layout.project(ui.Empty,[],12,14) == [] && layout.project(tree,rules,0,12) == [] && layout.project(tree,rules,12,65536) == []
+    _ -> False
+
+ghosts base:design.Rule =
+  let clear = ui.Box("clear",[])
+  let empty = [[clear],[ui.Text("clear","")],[ui.Text("clear"," \t\n\u{a0}\u{200b}")],[ui.Text("clear"," \u{e0041}\u{e0042}")],[ui.Text("clear","\u{e0100}")],[ui.Text("clear","\u{e0fff}")],[ui.Text("clear","\u{fff0}\u{1bca0}")],[clear,ui.Empty,ui.Box("clear",[clear])]]
+  let seen = [[],[ui.Empty],[ui.Text("clear"," x")],[ui.Text("clear","\u{f0000}")],[ui.Text("clear","\u{dffff}")],[ui.Text("clear","x\u{e0041}")],[clear,ui.Box("dot",[])],[ui.Box("clear",[ui.Text("clear","x")])],[ui.Text("dot"," ")]]
+  all_ghosts(base,empty,True) && all_ghosts(base,seen,False) && layout.valid(ghost("dot"," Go",[clear]),ghost_rules(base)) && rejected(ghost("dot"," ",[]),ghost_rules(base)) && texts(base)
+
+all_ghosts base children expected = case children
+  [] -> True
+  [parts, ..rest] -> rejected(ghost("clear","Go",parts),ghost_rules(base)) == expected && all_ghosts(base,rest,expected)
+
+ghost token label children = ui.Box("root",[ui.Action(token,label,"run",2,"",False,children)])
+
+ghost_rules base:design.Rule =
+  let clear = compose.rule("clear")
+  [design.Rule(..base,axis: design.Layer),design.Rule(..clear,pad: 2),area("dot",0,0,0,0,7)]
+
+texts base =
+  let rule = design.Rule(..base,token: "word",size: 20)
+  let plain = said(rule,12,20) && !said(rule,11,20) && !said(rule,12,19)
+  let padded = design.Rule(..rule,pad: 3)
+  let small = design.Rule(..rule,size: 4)
+  plain && said(padded,18,26) && !said(padded,17,26) && !said(padded,18,25) && !said(small,90,90) && said(design.Rule(..rule,size: 5),90,90)
+
+said rule:design.Rule w h = case layout.project(ui.Text("word","Go"),[rule],w,h)
+  [item] -> item.kind == design.Caption("Go")
+  _ -> False
+
+clipped base =
+  let root = design.Rule(..base,axis: design.Layer,fill: shade(1))
+  let clear = area("top",2,2,8,6,5)
+  let view = ui.Box("root",[ui.Action("top","Next","run",2,"",False,[ui.Box("dot",[]),ui.Box("off",[])])])
+  case layout.project(view,[root,design.Rule(..clear,axis: design.Layer),area("dot",0-1,4,20,9,7),area("off",9,0,3,3,8)],20,10)
+    [_,_,dot,off] -> dot.rect == design.Rect(2,6,8,2) && off.rect.w == 0
     _ -> False
 
 rejected tree rules = !layout.valid(tree,rules) && layout.project(tree,rules,80,40) == []

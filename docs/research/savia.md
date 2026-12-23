@@ -111,7 +111,7 @@ In the browser trial on a loopback origin, the first check moved progress from 2
 
 ## Costs and failed attempts
 
-The five client files total 5,622 source tokens. The screen accounts for 2,674, logic 2,270, the entry 322, UI types 225 and domain types 131. The manifest adds 136. The terminal adapter adds 1,912. The four graphics modules add 8,701 including the font and artwork. Counts use `o200k_base` in tiktoken 0.14.0, summing UTF-8 files independently with final newlines. Compiler work, web assets, test programs, prompts and repairs are outside the client count. Total authoring cost was not measured.
+The counts in this paragraph predate `Area` and `Details`, two view types that Savia carries because its copy must equal the library and that its screens do not use. The five client files total 5,622 source tokens. The screen accounts for 2,674, logic 2,270, the entry 322, UI types 225 and domain types 131. The manifest adds 136. The terminal adapter adds 1,912. The four graphics modules add 8,701 including the font and artwork. Counts use `o200k_base` in tiktoken 0.14.0, summing UTF-8 files independently with final newlines. Compiler work, web assets, test programs, prompts and repairs are outside the client count. Total authoring cost was not measured.
 
 The first offline run during the linker edit detected a mismatch between the running Kit and its changed sources. Rebuilding with the final inputs passed both identity checks and the offline suite.
 

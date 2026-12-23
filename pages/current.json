@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.0-dev.4",
+    "id": "painted-pixel",
+    "title": "Does a press reach the control that the pixel shows?",
+    "topic": "Interfaces",
+    "method": "A reviewer who had not written the library generated 72 views with controls that touch, overlap or land on a fraction of a pixel. It pressed them in Chromium at up to 69 window sizes and scales, and gave each control a colour of its own, so that a pixel names its control.",
+    "result": "Of 855,000 presses, 152,000 of them with a real mouse or finger, none activated a control other than the painted one. In 0.3.0-dev.3 the last pixel of a button could activate its neighbour, and a finger on a large button could activate a thin one beside it.",
+    "limit": "A thin control, up to 4 units wide alone and 7 between two others, can take keys and no pointer when the browser zoom is under 100 %, and the layout does not list it yet. Only Chromium was tried.",
+    "source": "escapes-eight-in-the-aiv-ui-library"
+  },
+  {
     "version": "0.3.0-dev.3",
     "id": "review-escapes",
     "title": "What did passing tests miss?",

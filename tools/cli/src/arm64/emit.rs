@@ -6,7 +6,7 @@ use super::{Checked, Diagnostic, Result};
 use aiv_core::{
     analyse::Inferred,
     ast::{
-        BinOp, Constant, Pattern, Statement, TypedClauseGuard as Guard, TypedExpr as E,
+        BinOp, BitArrayOption, Constant, Pattern, Statement, TypedClauseGuard as Guard, TypedExpr as E,
         TypedPattern, TypedStatement,
     },
     type_::{ModuleValueConstructor as MC, Type, ValueConstructorVariant as VC},
@@ -20,6 +20,10 @@ macro_rules! op {
 
 fn error(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("N003", message)
+}
+
+fn byte_pattern() -> Diagnostic {
+    error("ARM64 matches the bytes of a text against at most 64 literals from 0 to 255 or `_`, then an optional `_:bytes`.")
 }
 
 fn symbol(rt: bool, module: &str, name: &str) -> String {
@@ -361,6 +365,13 @@ impl Code<'_> {
             E::Int { int_value, .. } => self.number(&int_value.to_string())?,
             E::Float { value, .. } => self.decimal(value)?,
             E::String { value, .. } => self.literal(value)?,
+            // The bytes of a text are the text itself: a length and UTF-8.
+            E::BitArray { segments, .. }
+                if matches!(&segments[..], [text] if text.value.type_().is_string()
+                    && matches!(text.options[..], [] | [BitArrayOption::Utf8 { .. }])) =>
+            {
+                self.expr(&segments[0].value, tail)?
+            }
             E::Var {
                 name, constructor, ..
             } if constructor.variant.is_local_variable() => self.var(name)?,
@@ -942,6 +953,32 @@ impl Code<'_> {
                 self.load(1, slot);
                 self.call("rt_7_compare_same_text", false);
                 op!(self, "cbz x0,{next}");
+            }
+            Pattern::BitArray { segments, .. } => {
+                let (open, bytes) = match segments.split_last() {
+                    Some((last, first))
+                        if last.value.is_discard()
+                            && matches!(last.options[..], [BitArrayOption::Bytes { .. }]) =>
+                    {
+                        (true, first)
+                    }
+                    _ => (false, &segments[..]),
+                };
+                let short = if open { "lt" } else { "ne" };
+                self.load(1, slot);
+                op!(self, "ldr x2,[x1]\ncmp x2,#{}\nb.{short} {next}", bytes.len());
+                for (i, byte) in bytes.iter().enumerate() {
+                    match &*byte.value {
+                        _ if !byte.options.is_empty() || i > 63 => return Err(byte_pattern()),
+                        Pattern::Discard { .. } => {}
+                        Pattern::Int { int_value, .. } => {
+                            let value: u8 =
+                                int_value.to_string().parse().map_err(|_| byte_pattern())?;
+                            op!(self, "ldrb w0,[x1,#{}]\ncmp x0,#{value}\nb.ne {next}", 8 + i);
+                        }
+                        _ => return Err(byte_pattern()),
+                    }
+                }
             }
             Pattern::StringPrefix {
                 left_side_string,
