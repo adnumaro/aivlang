@@ -2,10 +2,10 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.5',
+  version: '0.3.0-dev.6',
   edition: 4,
   status: 'Development build',
-  notesDigest: 'c6cec72bdaa54a73fd85cbeabc7680a0da353ca4ceec9324f04fbef0e9290a98'
+  notesDigest: 'd702020a1a7f34a350077e4c0374c9cbceca73a93342b4853b6e77a2c4096adc'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -121,12 +121,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>One answer on both targets</h3>
-        <p>A rule computes the same Float on OTP and on Linux ARM64. On ARM64 a pattern outside one written list no longer answers: a literal is refused at build time and a computed one stops the program.</p>
+        <h3>A check that stays within its memory</h3>
+        <p>One recorded reply of 200 KB could take all the memory of a machine in <code>aivk check</code>. The comparison with recorded replies now has 256 MB of heap for a reply and two minutes for all of them. Past a limit the answer is <code>N104</code>, and no partial result is used.</p>
       </div>
       <div>
-        <h3>Long texts that fit</h3>
-        <p>On OTP <code>matches</code> accepts long texts within 16 MB for one match, and <code>!=</code> is the opposite of <code>==</code>. The step limit does not bound the time of a match, so bound the text first.</p>
+        <h3>What still meets a limit</h3>
+        <p>A very large honest reply can be refused, and <code>aivk inspect --samples</code> meets the limits sooner than <code>aivk check</code>. The Kit still reads each sample file whole before the comparison, so a file of 10 GB is not bounded yet.</p>
       </div>
     </div>
   </div>
