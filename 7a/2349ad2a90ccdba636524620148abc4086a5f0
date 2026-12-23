@@ -1,0 +1,82 @@
+tools/cli/tests/outbound/shared.escript
+  s_d7e74acac0c60d::t_229228566dabfa 30-31,40
+pages/render.mjs
+  s_99de0b69f91ee2::t_b5556effbc328f 7
+tools/cli/src/project.rs
+  s_d7e74acac0c60d::t_5c8165af6510d0 156
+CHANGELOG.md
+  s_d7e74acac0c60d::t_39a7b743f7ca52 27
+  s_d7e74acac0c60d::t_f380699da14713 28
+compiler/transition/src/manifest.rs
+  s_d7e74acac0c60d::t_5c8165af6510d0 528,823
+tools/cli/tests/outbound.rs
+  s_d7e74acac0c60d::t_229228566dabfa 330
+tools/cli/tests/delivery.rs
+  s_d7e74acac0c60d::t_dba4b2451a4da5 996-997
+  s_d7e74acac0c60d::t_13018dccb2c414 956,974,1027
+  s_d7e74acac0c60d::t_229228566dabfa 903-955,957-973,975-995,998-1026,1028-1035,1064
+compiler/transition/src/tests.rs
+  s_d7e74acac0c60d::t_5c8165af6510d0 95
+packages/json/src/lib.rs
+  s_d7e74acac0c60d::t_5c8165af6510d0 4-5
+packages/json/aiv_json.erl
+  s_d7e74acac0c60d::t_5c8165af6510d0 57
+docs/research/tour/model.mjs
+  s_d7e74acac0c60d::t_5c8165af6510d0 37
+tools/cli/src/runtime.rs
+  s_d7e74acac0c60d::t_5c8165af6510d0 540-541,543,549-551,553-556,563
+  s_d7e74acac0c60d::t_498f7f5f51777a 542,546
+  s_d7e74acac0c60d::t_4ee5f77661c59d 544-545,547-548,552
+runtime/beam/bundle.escript
+  s_d7e74acac0c60d::t_5c8165af6510d0 35
+tools/cli/tests/delivery/fits.aivl
+  s_d7e74acac0c60d::t_13018dccb2c414 1-9
+runtime/beam/apply.erl
+  s_d7e74acac0c60d::t_5c8165af6510d0 6-7,11-12,31,35,54-56,61-63,74-76,126-127
+runtime/beam/package.escript
+  s_d7e74acac0c60d::t_5c8165af6510d0 28,31-34,42,65
+tools/cli/tests/delivery_postgres.rs
+  s_d7e74acac0c60d::t_13018dccb2c414 1510-1569
+bench/arm64/pattern/sweep.escript
+  s_d7e74acac0c60d::t_229228566dabfa 31-34
+tools/cli/tests/kit_sources.rs
+  s_d7e74acac0c60d::t_5c8165af6510d0 33
+tools/cli/src/check_rule/targets.rs
+  s_d7e74acac0c60d::t_5c8165af6510d0 1138
+packages/json/aiv_search.erl
+  s_d7e74acac0c60d::t_4ee5f77661c59d 1-3
+  s_d7e74acac0c60d::t_5c8165af6510d0 4-38
+docs/research/outbound.md
+  s_d7e74acac0c60d::t_39a7b743f7ca52 862
+  s_d7e74acac0c60d::t_f380699da14713 574,743,762,770,776,785,807,814,880
+tools/cli/tests/delivery/programs.escript
+  s_d7e74acac0c60d::t_229228566dabfa 12-15,30
+docs/research/status.md
+  s_d7e74acac0c60d::t_f380699da14713 23
+tools/cli/tests/text_bytes.rs
+  s_d7e74acac0c60d::t_229228566dabfa 279-282,332-335,402-403,406-407,409-413,437,452,468-471
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7a2349ad2a90ccdba636524620148abc4086a5f0",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
