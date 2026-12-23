@@ -1,10 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.9 · 23 December 2026**
+**0.3.0-dev.10 · 23 December 2026**
 
-**Unreleased work** · One `matches` call has [a budget of work](arm64.md#time-of-one-match) and [16 MB of memory](arm64.md#where-otp-gives-up), and past either one the answer is `False`. The slowest pattern known takes 0.72 s. A recursion always answers `False`, and a pattern with a back reference does for a text of more than 2,048 bytes. The Kit refuses a file of [recorded replies](outbound.md#limits-of-the-comparison) above 64 MiB before it reads it. A killed Kit leaves no copy of the replies behind, except in the cases that the chapter names.
-
-**New in this build** · The Kit refuses a [private name](terms.md) before it leaves the machine. The operator sets `AIV_PRIVATE_TERMS` to a list outside every checkout. `aivk bundle`, `aivk deploy`, `aivk evidence` and `just docs` refuse without a declaration. See [every way out](terms.md#every-way-out).
+**New in this build** · One `matches` call has [a budget of work](arm64.md#time-of-one-match) and [16 MB of memory](arm64.md#where-otp-gives-up), and past either one the answer is `False`. The slowest pattern known takes 0.72 s. A recursion always answers `False`, and a pattern with a back reference does for a text of more than 2,048 bytes. The Kit refuses a file of [recorded replies](outbound.md#limits-of-the-comparison) above 64 MiB before it reads it. A killed Kit leaves no copy of the replies behind, except in the cases that the chapter names.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.0-dev.10",
+    "id": "a-budget-for-one-match",
+    "title": "Does one match end in bounded time on both targets?",
+    "topic": "Verification",
+    "method": "A review of the comparison between OTP and ARM64 found patterns whose search took 2 to 51 s on 64 KB. One `matches` call on OTP then got a budget of 1,000,000 reductions and a process of its own. Generated texts for 4,000 patterns, 96,877 in all, were answered on both targets.",
+    "result": "The searches that took 2 to 51 s end in about 0.1 s or less, and the slowest pattern known takes 0.72 s. Past the budget the answer is `False` and does not depend on the load of the machine. Of the 96,877 texts, 409 are refused.",
+    "limit": "When a search uses up its budget, OTP answers `False` and ARM64 `True`. OTP does not count all work, so a pattern with a back reference answers `False` for a text of more than 2,048 bytes, and nothing tells its author. No Linux ARM64 host was used, only a container.",
+    "source": "arm64-where-otp-gives-up"
+  },
+  {
     "version": "0.3.0-dev.9",
     "id": "private-terms-before-a-publish",
     "title": "Does a private name stop before it leaves the machine?",

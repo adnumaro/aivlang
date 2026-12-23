@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.9',
+  version: '0.3.0-dev.10',
   status: 'Development build',
-  notesDigest: 'c4ce8f92974488bcf5aa1d5033e89b6a1d4afa4ea0017c8cef3a62b8d215078e'
+  notesDigest: '969a8f3677936748f9c49c18260427479e78f9eaad4ebe2c64c8945d7f7bddae'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -120,12 +120,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>A private name stops a publish</h3>
-        <p>The operator keeps a list of private terms outside every checkout and sets <code>AIV_PRIVATE_TERMS</code>. <code>aivk check</code>, <code>aivk build</code> and <code>aivk generate</code> search the project and what they write. A refusal is <code>P428</code>, and it names the place without printing the term. The book and this site are searched before they are written, and <code>just push-check</code> searches what a push sends.</p>
+        <h3>One match has a budget</h3>
+        <p>One <code>matches</code> call on OTP may use 1,000,000 reductions and 16 MB of memory, and past either one it answers <code>False</code>. Searches that took 2 to 51 s on 64 KB now end in about 0.1 s or less. A pattern with a recursion always answers <code>False</code>.</p>
       </div>
       <div>
-        <h3>What is not searched</h3>
-        <p>The search finds only the terms that somebody listed. The commands that print, most database commands, <code>aivc</code> and the Linux images are not searched, and neither is a push without the hook. An agent that can write the list or set the variable can pass. <code>aivk bundle</code>, <code>aivk deploy</code> and <code>aivk evidence</code> now refuse until the variable is set.</p>
+        <h3>Where the limits end</h3>
+        <p>When a search uses up its budget, OTP answers <code>False</code> and ARM64 can answer <code>True</code>. A file of recorded replies above 64 MiB is refused before the Kit reads it, but the files together have no limit.</p>
       </div>
     </div>
   </div>

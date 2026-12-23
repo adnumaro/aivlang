@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.10
 
 - The memory limit of `matches` now counts only the groups that capture. A literal `(` or a `(?:...)` no longer lowers it, so a pattern with many of them fits longer texts. Aiv compiles the pattern a second time to count them, with documented calls of OTP. That adds 2 to 3 µs to each match, so a short one takes 3 to 5 µs. Only a pattern that begins with an item such as `(*UTF)` keeps the old count. A pattern with a lower count can also run longer, because the old count stopped it early by accident. `(?:\w{2})*\z|[`, 900 `(` and `]x` on 20 KB went from `False` in under 1 ms to `True` after 2.5 s of CPU. The time of a match is [still not bounded](docs/research/arm64.md#time-of-one-match).
 - **Behaviour change:** one `matches` call may use [1,000,000 reductions of OTP](docs/research/arm64.md#time-of-one-match) in place of 100,000 steps for each position of the text. Searches that took 2 to 51 s on 64 KB now end in about 0.1 s or less. The slowest pattern known takes 0.72 s. The answer past the limit stays `False` and does not depend on the load of the machine. **Some answers change in both directions.** Of 96,877 generated texts that fit, 409 are refused instead of 422. `^.*a.*b.*$` on `ab` and 450 letters a is now `True`. `(a*)a*\z` on 500 letters a and an exclamation mark is now `False`. A text over 200,000 bytes gets fewer reductions, and one pass over 1 MiB still fits.

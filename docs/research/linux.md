@@ -35,7 +35,7 @@ Run the build script from the repository root on the target architecture. These 
 
 ```sh
 packaging/linux/build.sh arm64
-image=aiv:0.3.0-dev.9-linux-arm64
+image=aiv:0.3.0-dev.10-linux-arm64
 docker run --rm --network none "$image" --version
 docker run --rm -i --network none "$image" single < examples/equations/src/main.aivl
 ```
@@ -71,7 +71,7 @@ On an x86-64 Linux host, build and run both checks with one command.
 packaging/linux/build.sh amd64 --service
 ```
 
-This loads `aiv:0.3.0-dev.9-linux-amd64` into the local engine. The [manual workflow](../../.github/workflows/linux.yml) runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing.
+This loads `aiv:0.3.0-dev.10-linux-amd64` into the local engine. The [manual workflow](../../.github/workflows/linux.yml) runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing.
 
 On Apple Silicon, amd64 emulation failed in OTP's `prim_tty`. Use the native runner for x86-64.
 

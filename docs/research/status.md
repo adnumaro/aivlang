@@ -1,12 +1,12 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.9.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.10.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
-## New in 0.3.0-dev.9
+## New in 0.3.0-dev.10
 
-[Private terms](terms.md) are searched in a project, in what it builds and in the book and the site of this repository. One table lists [every way out](terms.md#every-way-out) and whether it is searched. Encoded text, images and Git history are [not found](terms.md#what-is-not-found).
+One `matches` call has [a budget of work](arm64.md#time-of-one-match) and [16 MB of memory](arm64.md#where-otp-gives-up) on OTP, and past either one it answers `False`. When a search uses up its budget, OTP answers `False` and ARM64 can answer `True`. A file of [recorded replies](outbound.md#limits-of-the-comparison) above 64 MiB is refused before the Kit reads it, and the files together have no limit.
 
 ## What runs now
 
