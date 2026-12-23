@@ -59,7 +59,7 @@ for (const base of ['Aiv', 'Aiv-tour']) {
   const html = read(join(docs, base + '.html'))
   const sha = read(join(docs, base + '.sha256'))
   assert.equal(sha, digest(html) + '  ' + base + '.html\n', 'Review the upstream digest for ' + base)
-  const marker = base === 'Aiv' ? '"source_version":"' + order[0] + '"' : '·</b> ' + order[0] + '</span>'
+  const marker = base === 'Aiv' ? '"source_version":"' + order[0] + '"' : '<span class="tour-version">Aiv ' + order[0] + '</span>'
   assert(html.includes(marker), 'Check the upstream version in ' + base)
   inputs.set(base, html)
 }

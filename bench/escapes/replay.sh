@@ -395,7 +395,7 @@ $(awk 'BEGIN { for (j = 0; j < 15; j++) {
   } }')
 EOF
   sed 's/^Problem = .*/Problem = ["code:String", "hint:Int?"]/' "$work/aiv.toml" > "$work/next" && mv "$work/next" "$work/aiv.toml"
-  sed 's/shop.Problem(code)/shop.Problem(code, _)/' "$work/src/orders.aivl" > "$work/next" && mv "$work/next" "$work/src/orders.aivl"
+  sed 's/Problem(code)/Problem(code, ..)/' "$work/src/orders.aivl" > "$work/next" && mv "$work/next" "$work/src/orders.aivl"
   out=$(PATH="$work/bin:$PATH" "$kit" check "$work" 2>&1)
   rm -r "$work"
   case "$out" in
