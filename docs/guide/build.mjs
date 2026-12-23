@@ -8,7 +8,7 @@ import {extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {escape, renderCurrent} from '../research/portal/current.mjs';
 import {siteHeader, siteStyles} from '../../pages/shell.mjs';
-import {aivk, declaration, each, extract, library, programs, refused, signature, wrong} from './run.mjs';
+import {aivk, declaration, each, extract, kits, library, programs, refused, signature, wrong} from './run.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const here = join(root, 'docs/guide');
@@ -94,8 +94,13 @@ await each(codes.keys(), async code => {
   status ? codes.delete(code) : codes.set(code, out.split('\n').slice(1).join('\n').trim());
 });
 // A page about a service names the checks of the repository that exercise it. They have to exist.
-const recipes = new Set(Array.from(read('justfile').matchAll(/^([a-z][a-z-]*)(?: [^:]*)?:/gm), match => match[1]));
+const recipes = new Set(Array.from(read('justfile').matchAll(/^([a-z][a-z0-9-]*)(?: [^:]*)?:/gm), match => match[1]));
 function checks(page) {
+  page.text = page.text.replace(/^@kit (\w+)\n\n?/m, (_, name) => {
+    if (!kits[name]) problems.push(`${page.id} needs the unknown Kit ${name}`);
+    for (const program of page.programs) program.kit = name;
+    return '';
+  });
   let names;
   page.text = page.text.replace(/^@checks (.+)$/m, (_, line) => (names = line.split(', '), `@@${page.blocks.push({kind: 'checks', code: line}) - 1}@@`));
   if (!names && ['Services on PostgreSQL', 'Experimental targets'].includes(page.group)) problems.push(`${page.id} names no check`);
@@ -148,17 +153,17 @@ const memory = join(root, 'pages/build/guide-passed.json');
 const passed = new Set(!checkOnly && existsSync(memory) ? JSON.parse(readFileSync(memory, 'utf8')) : []);
 const now = new Set();
 // The examples with a live service ran with this version, or somebody has to run them again.
-const services = list.filter(item => item.steps?.some(step => step.live));
-const stamp = item => digest(version, JSON.stringify(item.steps));
+const services = list.filter(item => item.kit || item.steps?.some(step => step.live));
+const stamp = item => digest(version, JSON.stringify(item.kit ? item : item.steps));
 if (live) {
-  for (const item of services) {
+  await each(services, async item => {
     const problem = await wrong(item, true);
     if (problem) problems.push(problem);
-  }
+  }, 3);
   if (!problems.length) writeFileSync(join(here, 'live.json'), JSON.stringify(services.map(stamp), null, 2) + '\n');
 }
 const recorded = JSON.parse(read('docs/guide/live.json'));
-for (const item of services) if (!recorded.includes(stamp(item)) && !live) problems.push(`${item.at} has examples with a service that did not run with this version. Use just guide-live`);
+for (const item of services) if (!recorded.includes(stamp(item)) && !live) problems.push(`${item.at} has examples with a service or another Kit that did not run with this version. Use just guide-live`);
 await each(list, async program => {
   const {at, ...rest} = program, key = digest(same, JSON.stringify(rest).replace(/"at":"[^"]*"/g, ''));
   const problem = passed.has(key) ? null : await wrong(program);

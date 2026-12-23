@@ -31,7 +31,7 @@ Tasks
 
 ### Document
 
-What a page in the browser needs besides its content: a title, a language and some messages. It is for programs that run in the browser, not for a service.
+What a page in the browser needs besides its content: a title, a language and some messages. It is for [programs that run in the browser](browser-clients.md), not for a service.
 
 ### Input
 

@@ -217,6 +217,8 @@ After a `run` block, `…` in the output stands for a part of a line and `...` f
 
 `just guide-live` runs the `live` blocks. It needs Docker, and writes to `live.json` which pages passed with which version. After a change in one of those pages, or with a new version, `just guide` asks for it again.
 
+The line `@kit javascript`, `@kit native` or `@kit packages` marks a page whose examples need another Kit or installed packages. They also run only with `just guide-live`, which needs Node.js and the results of `just javascript-kit`, `just native-kit` and `just beam-libs`.
+
 The lines `@commands NAME NAME` and `@diagnostics T` fill the two references with the text of the Kit. `@checks` ends a page about services or targets with the tests of the repository that exercise it.
 
 The page of a module explains each function and type under its name. The builder adds the signature, the effects and the summary from what the Kit says.
@@ -244,7 +246,7 @@ The site build already searches everything it publishes for private terms. The n
 | 2. Language, done | The other 13 pages of Getting started, Kernel forms, the module pages for data, effects, streams and protocols, the changelog page and the references for syntax, operators and patterns | Every program and signature passes `just guide-check` |
 | 3. Kit, done | The seven Kit pages, `aiv.toml`, commands and diagnostics | The three references match the Kit |
 | 4a. Services, done | The ten pages on services and the modules `aiv/tx`, `aiv/privacy`, `aiv/outbound` and `aiv/ui` |
-| 4b. Targets and limits | The four pages on targets, the three experimental modules, the known limits and the three remaining pages of assumptions | Each page names a check, and that check has passed on this branch |
+| 4b. Targets and limits, done | The four pages on targets, the three experimental modules, the known limits and the three remaining pages of assumptions | Each page names a check. The scripts of those checks have passed on this branch. Their Rust tests, the browser checks and the lookup at Hex have not run here again |
 | 5. Change over | New header with Home, Docs and Research, a new home page, a shorter README and updated project instructions | The site builds, the old links work and this file is gone |
 
 Phases 2 to 4 only add files under `docs/guide`, so they do not collide with the work on the next version. Move the branch onto each new version before a phase starts, because it can add commands and diagnostics.

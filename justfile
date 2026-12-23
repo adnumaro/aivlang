@@ -347,7 +347,7 @@ docs-check:
 guide:
     node docs/guide/build.mjs
 
-# Run the examples of the new documentation that need a service. It needs Docker and starts its own PostgreSQL 19.
+# Run the examples of the new documentation that need a service or another Kit. It needs Docker, Node.js, javascript-kit, native-kit and beam-libs.
 guide-live:
     node docs/guide/build.mjs --live
 

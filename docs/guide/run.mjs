@@ -1,11 +1,14 @@
 // Take the fenced blocks out of a page and run its programs with the Kit.
 import {spawn} from 'node:child_process';
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const kit = fileURLToPath(new URL('../../bin/aivk', import.meta.url));
+const home = fileURLToPath(new URL('../../', import.meta.url));
+const kit = join(home, 'bin/aivk');
+/** A page with `@kit NAME` needs one of these besides, so its examples run only with --live. */
+export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit};
 const kinds = ['aiv', 'output', 'values', 'types', 'sh', 'toml', 'input', 'run', 'live', 'json', 'text'];
 const file = ({kind, name}) => kind === 'aiv' ? name : name?.includes('.') && ['toml', 'json', 'text'].includes(kind);
 export const refused = output => /^[A-Z]+\d+ · /.test(output);
@@ -70,7 +73,7 @@ export function programs(id, blocks, problems = []) {
 export const aivk = (args, input) => start(kit, args, input);
 function start(program, args, input = '', cwd) {
   return new Promise((resolve, reject) => {
-    const env = {PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'en_US.UTF-8', ERL_FLAGS: '+S 2:2', KIT: kit};
+    const env = {PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'en_US.UTF-8', ERL_FLAGS: '+S 2:2', AIV: home};
     const child = spawn(program, args, {env, cwd, timeout: 45000});
     let out = '', err = '';
     child.stdout.on('data', data => out += data);
@@ -116,7 +119,7 @@ async function serve(place) {
 
 /** Run the commands of a page in order, in one directory. The project of the page is in `shop`.
  * A live command needs the service, and runs only when `live` is set. */
-export async function play({steps}, check, live = false) {
+export async function play({steps, kit: other = 'packages'}, check, live = false) {
   const place = mkdtempSync(join(tmpdir(), 'aiv-guide-')), last = {};
   let service;
   // BASE, ID, REVISION, DIGEST, KEY and PUBLIC stand for the value in the answer before, as the reader would copy it.
@@ -132,7 +135,7 @@ export async function play({steps}, check, live = false) {
         continue;
       }
       if (rest.live) service ??= await serve(place);
-      const setup = `aivk() { "$KIT" "$@"; }\ncurl() { command curl -s "$@" && echo; }\n${rest.live ? service.names : ''}`;
+      const setup = `aivk() { '${kits[other]}' "$@"; }\ncurl() { command curl -s "$@" && echo; }\n${rest.live ? service.names : ''}`;
       const {out} = await start('sh', ['-c', `${setup}{ ${copied(command)}\n} 2>&1`], '', place);
       for (const [, name, value] of out.matchAll(/"(base|id|revision|key)": ?"([^"]+)"/g)) last[name.toUpperCase()] = value;
       last.DIGEST = out.match(/--expect ([0-9a-f]+)/)?.[1] ?? last.DIGEST;
@@ -157,9 +160,9 @@ export function fits(expected, actual) {
 }
 
 /** Run `work` over `items`, a few at a time. */
-export async function each(items, work) {
+export async function each(items, work, atOnce = 6) {
   const queue = [...items];
-  await Promise.all(Array.from({length: 6}, async () => {
+  await Promise.all(Array.from({length: atOnce}, async () => {
     for (let item; item = queue.shift();) await work(item);
   }));
 }
@@ -176,6 +179,7 @@ async function mistyped({at, types}) {
 
 /** A refusal shows the first lines of the message, each of them complete. */
 export async function wrong(program, live) {
+  if (program.kit && !live) return null;
   if (program.types) return mistyped(program);
   if (program.steps) return play(program, ({at, expected, out}) => fits(expected, out) ? null : `${at} answered something else\n${out.replace(/^/gm, '    ')}`, live);
   // A service needs its database to run, so the page shows what aivk check says.
@@ -212,6 +216,9 @@ export async function library() {
     for (const [key, value] of Object.entries(available)) add(key, 'functions', value);
     for (const [key, value] of Object.entries(types)) if (key.startsWith('aiv/')) add(key, 'types', value);
   }
+  // Only the native Kit lists this module, and its signatures are in this file.
+  for (const [, name, inputs, result] of readFileSync(join(home, 'runtime/native/machine.gleam'), 'utf8').matchAll(/^pub fn (\w+)\((.*)\) -> (.+)$/gm))
+    add('aiv/machine.' + name, 'functions', {signature: `fn(${inputs.replace(/\w+: /g, '')}) -> ${result}`.replaceAll('json.', ''), effects: ['Machine']});
   // The Kit leaves trace out of this list.
   add('aiv/observe.trace', 'functions', {signature: 'fn(a) -> a', effects: ['Trace']});
   return modules;

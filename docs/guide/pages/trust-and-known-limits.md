@@ -1,0 +1,69 @@
+# What you trust and known limits
+
+This page collects what Aiv does not check for you. Read it before you depend on a program.
+
+> **No security audit.** Nobody has audited Aiv. Use it with data that you can afford to lose or to see published.
+
+## What Aiv checks
+
+| Aiv makes sure that | More about it |
+|---|---|
+| a function has only the effects that it names | [Effects](effects.md) |
+| a module uses only what `aiv.toml` gives it | [Modules and permissions](modules-and-permissions.md) |
+| a `case` handles every alternative of a type | [Decision rows and case](decision-rows-and-case.md) |
+| a record is stored only as the rule accepted it, and encrypted | [Transactions and votes](transactions-and-votes.md) |
+| a person reads only the fields that they were given | [Access and roles](access-and-roles.md) |
+| a program calls a real service only with an approved contract | [Contracts](contracts.md) |
+
+None of this says that a program does what you wanted. A rule can have the right types and the wrong answer. For that you need cases that somebody else writes, as in the guide on [decisions](decisions.md#cases-that-somebody-else-writes).
+
+## What you trust
+
+**The compiler and the Kit.** If they have an error, the program that runs can differ from the one that you read. We test them, and tests do not find everything.
+
+**The host of a service.** It is the part that listens for requests and talks to the database. It has the key and sees the records without encryption. Somebody who controls that process can read them.
+
+**The person who runs it.** They protect the keys, the list of people and the logins of the database. Aiv does not check who a person is. It trusts the tokens that you give out.
+
+**`aiv.toml` and the contracts.** Aiv does what they say. It cannot know that you gave a permission to the wrong person.
+
+**PostgreSQL and its administrators.** An administrator can delete the last versions of a record or bring back an old copy of the whole database.
+
+**Everything it is built with.** This includes Rust, Erlang/OTP and the packages with fixed versions.
+
+## Known limits
+
+### The language
+
+- A function cannot be passed to another one or stored in a variable.
+- The check for ignored results has a gap. We show it in [Results and errors](results-and-errors.md).
+- A string is a string. Aiv does not know that one of them holds a password or a name, unless the type of a field in a service [says so](aiv-privacy.md).
+
+### Services
+
+- A service works with one PostgreSQL server for each project. If that server fails, nothing takes its place.
+- A service does not limit how many requests each person makes.
+- Each kind of service supports some shapes of data and not others. The guides say which.
+- The pages that a service renders edit one record at a time.
+- There is no page to sign up, and no command that creates accounts.
+
+### Data and keys
+
+- The database sees more than the encrypted record: its size, its version, when it is used and the columns that you ask for.
+- Keys arrive in environment variables. There is no connection with a service that keeps keys.
+- An audit describes one moment. It does not repeat the decisions.
+- Events that a service writes for its operator can be lost. They are not a record of who read what.
+
+### Outside services
+
+- The client speaks HTTP/1.1 over IPv4, with answers in JSON and a token as the credential.
+- A program can call a service. There is no support for notices that the service sends on its own, such as one about a payment.
+- Nothing starts the deliveries at a fixed time, and nobody is told when one needs a person. You have to run the command and read its answer.
+- A contract cannot limit a value, such as the highest amount of a payment.
+- Restoring an old version of a project together with its signature is accepted.
+
+### Other targets
+
+[Browser clients](browser-clients.md), [Linux ARM64](linux-arm64.md) and [Aiv UI](aiv-ui-library.md) are experiments, and each guide has its own limits.
+
+What we think and have not checked is in [What counts as an assumption](what-counts-as-an-assumption.md) and the pages after it.
