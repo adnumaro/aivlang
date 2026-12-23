@@ -1,0 +1,50 @@
+bench/escapes/pair/contracts/outbound/shop.aivl
+  s_9fe5af6fc45430::t_c38cf71335b7d9 1-6
+bench/escapes/README.md
+  s_9fe5af6fc45430::t_5de4f0d07a0cc5 122
+  s_9fe5af6fc45430::t_50aa89b92930da 93-103,120-121
+  s_9fe5af6fc45430::t_f9b5bcfde2f43e 123
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_3a1c92f9cbc8de 7,274,286
+  s_9fe5af6fc45430::t_370c94c6daf4c9 8,38,42-44,48,52,58,197,204,214,272-273,275-285,287-289,304,310
+docs/research/status.md
+  s_9fe5af6fc45430::t_3a1c92f9cbc8de 9
+bench/escapes/replay.sh
+  s_9fe5af6fc45430::t_091f3ed537f705 490-523,525-528,530,539-664,813
+  s_9fe5af6fc45430::t_50aa89b92930da 524,529,531-538,790
+  s_9fe5af6fc45430::t_c8ab2cde68edaa 783-789,791-811
+bench/escapes/pair/aiv.toml
+  s_9fe5af6fc45430::t_c38cf71335b7d9 1-12
+docs/research/current.md
+  s_9fe5af6fc45430::t_3a1c92f9cbc8de 5
+bench/escapes/pair/src/stock.aivl
+  s_9fe5af6fc45430::t_091f3ed537f705 1-3
+  s_9fe5af6fc45430::t_c38cf71335b7d9 4,6-9
+  s_9fe5af6fc45430::t_c8ab2cde68edaa 5
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_5de4f0d07a0cc5 1
+bench/escapes/pair/src/main.aivl
+  s_9fe5af6fc45430::t_c38cf71335b7d9 1-3
+CHANGELOG.md
+  s_9fe5af6fc45430::t_3a1c92f9cbc8de 7
+docs/research/escapes.md
+  s_9fe5af6fc45430::t_370c94c6daf4c9 21,340,346-347,349-373
+  s_9fe5af6fc45430::t_3a1c92f9cbc8de 348
+  s_9fe5af6fc45430::t_85b834466edc97 374
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "215cf9df864bd7c506a995cb75923dc8fd636f59",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
