@@ -301,6 +301,28 @@ fn a_repair_never_moves_a_value_to_another_field() {
     );
 }
 
+/// The repair of another row can hold a rewrite for the header of the row that asks. It
+/// leaves that row as it is, and the rows that the message prints have both.
+#[test]
+fn a_repair_leaves_a_row_with_two_readings_alone() {
+    let config = config(DOMAIN);
+    let asks = "swap b:String a:String = domain.Two(b, a)";
+    let main = format!("main!Print = print(\"a\")\nkeep s:String = s\n{asks}\n");
+    let start = sources(DOMAIN, &main);
+    let first = check(&config, &start).err().unwrap();
+    assert!(project::finished(&first), "{}", first.message);
+    for row in ["swap b a = Two(a, b)", "swap b a = Two(a: b, b: a)"] {
+        assert!(first.message.contains(&format!(", write {row}")), "{}", first.message);
+        let next = put(&main, 2, "keep s = s");
+        assert!(check(&config, &sources(DOMAIN, &put(&next, 3, row))).is_ok(), "{row}");
+    }
+    let mut end = start;
+    let left = repaired(&config, &mut end).expect("a question");
+    assert_eq!(end["main"], main.replace("keep s:String", "keep s String"));
+    assert_eq!(row_of(&main, left.offset), 3, "{}", left.message);
+    assert_eq!(offered(&left.message).len(), 2, "{}", left.message);
+}
+
 /// Whether the case ends in a question, with every program that it leads to and its answer.
 fn settled(case: &Case) -> (bool, Vec<(Text, Text)>) {
     let size = NAMES
@@ -918,6 +940,15 @@ fn a_printed_row_is_accepted_at_its_place() {
         (
             "f u n xs!Print = u |> g print\ng u =\n  let first = case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n  let id = \"!\"\n  first <> id\n",
             "yes!",
+        ),
+        // A binding cannot see its own name, and a name inside a row ends with the row.
+        (
+            "f u n xs!Print = u |> g print\ng u =\n  let id = case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n  id <> \"!\"\n",
+            "yes!",
+        ),
+        (
+            "f u n xs!Print = u,n |> g print\ng u n =\n  let first = case n\n    4 ->\n      let id = \"inner\"\n      id <> \" \"\n    _ -> \"\"\n  case u\n    User(id: a, ..) if a == id -> first <> \"yes\"\n    _ -> \"no\"\n",
+            "inner yes",
         ),
         (
             "f u n xs!Print = u |> g print\ng u =\n  let id = \"other\"\n  case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n",
