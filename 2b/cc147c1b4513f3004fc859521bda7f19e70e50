@@ -19,6 +19,7 @@ docs/research/escapes.md
   s_1917232f90adf5::t_684594e4badb1d 305
   s_1917232f90adf5::t_c7e2d525d55142 309
   s_1917232f90adf5::t_1ebff772edf4a3 297
+  s_9fe5af6fc45430::t_173c2d25325ce9 304
 docs/research/arm64.md
   s_1917232f90adf5::t_1ebff772edf4a3 51,58
   s_1917232f90adf5::t_684594e4badb1d 56
@@ -41,6 +42,14 @@ docs/research/Aiv.sha256
       "agent_id": {
         "tool": "claude",
         "id": "8bf1707a-6c52-4c6b-bbf5-2fc8db46df3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
         "model": "claude-opus-5-6"
       },
       "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"

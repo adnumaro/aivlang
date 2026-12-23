@@ -41,6 +41,10 @@ bench/ui/activation/observe.mjs
   s_375caf2c9b7946::t_09d65b00253405 57,122,124,129,135,137
 bench/ui/oracle/checks.aivl
   s_375caf2c9b7946::t_ced896288622d8 9,117-141
+tools/cli/src/main.rs
+  s_9fe5af6fc45430::t_31ff6f7a0a3a5f 797,799
+compiler/transition/src/lib.rs
+  s_9fe5af6fc45430::t_b4afa2c4dfca46 22,24
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -52,6 +56,14 @@ bench/ui/oracle/checks.aivl
       "agent_id": {
         "tool": "claude",
         "id": "7864d041-ef9b-48b3-8fba-cc3b41679157",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
         "model": "claude-opus-5-6"
       },
       "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"

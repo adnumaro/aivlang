@@ -85,6 +85,8 @@ bench/escapes/targets/src/project.aivl
 tools/cli/tests/arm64.rs
   s_1917232f90adf5::t_f3e8ea079fa6f7 95-114
   s_1917232f90adf5::t_10ad51d5366fa6 115
+compiler/transition/src/outbound.rs
+  s_9fe5af6fc45430::t_22b21f0520aa1f 53-54,57,61-62,309,311
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -96,6 +98,14 @@ tools/cli/tests/arm64.rs
       "agent_id": {
         "tool": "claude",
         "id": "8bf1707a-6c52-4c6b-bbf5-2fc8db46df3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
         "model": "claude-opus-5-6"
       },
       "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
