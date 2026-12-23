@@ -10,6 +10,29 @@ exports=['main']
 main=[]
 ";
 
+// Stock Gleam with the decision of examples/reservation, which is written in Aiv.
+const RESERVATION: &str = r#"import aiv/json as j
+import aiv/tx
+
+pub fn main(intent: j.Value, state: j.Value) -> tx.Decision {
+let action = j.get(intent, "action")
+let quantity = j.get(intent, "quantity")
+let enabled = j.get(state, "enabled")
+let available = j.get(state, "available")
+let requested = j.int(quantity, -1)
+let stock = j.int(available, -1)
+let valid_request = j.kind(action) == "string" && j.text(action, "") == "reserve" && j.kind(quantity) == "number" && requested >= 1 && requested <= 200
+let valid_state = j.kind(enabled) == "boolean" && j.kind(available) == "number" && stock >= 0 && stock <= 1000000
+case #(valid_request && valid_state, j.bool(enabled, False), requested > stock) {
+  #(False, _, _) -> tx.Reject("invalid")
+  #(True, False, _) -> tx.Reject("closed")
+  #(True, True, True) -> tx.Reject("short")
+  #(True, True, False) -> tx.Commit
+}
+
+}
+"#;
+
 fn project(source: &str, policy: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
@@ -43,9 +66,8 @@ fn service_checks_require_exact_library_sources_and_pure_effects() {
         "exports=",
         "imports=['aiv/json','aiv/tx']\ngrants=['Print']\nexports=",
     );
-    let source = include_str!("../../../examples/reservation/src/main.aivl")
-        .replace("pub pure main", "pub fn main");
-    let dir = project(&source, &policy);
+    let source = RESERVATION;
+    let dir = project(source, &policy);
     let path = dir.path();
     let lib = path.join("src/aiv");
     fs::create_dir(&lib).unwrap();
@@ -139,7 +161,7 @@ fn sidecar_has_exactly_one_valid_contract_per_public_function() {
         (POLICY.replace("main=[]", "main=['Unexpected']"), "A000"),
         (POLICY.replace("main=[]", "main=['Abort','Abort']"), "A000"),
         (POLICY.replace("exports", "export"), "A000"),
-        (format!("{POLICY}"), "A000"),
+        (format!("edition=2\n{POLICY}"), "A000"),
     ] {
         check(project(source, &config).path(), Some(code));
     }

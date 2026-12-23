@@ -94,8 +94,8 @@ fn compare(module: &str, generated: &Path, names: &[&str], explicit: &str, views
         count(&api)
     );
     let expected = match module {
-        "task" => ((335, 335), (325, 325), (21, 21), (11, 11)),
-        "shipment" => ((538, 538), (507, 506), (66, 66), (35, 34)),
+        "task" => ((282, 282), (279, 279), (14, 14), (11, 11)),
+        "shipment" => ((422, 424), (410, 411), (47, 47), (35, 34)),
         _ => unreachable!(),
     };
     assert_eq!((before, after, written, selected), expected);
@@ -103,7 +103,7 @@ fn compare(module: &str, generated: &Path, names: &[&str], explicit: &str, views
     // Try to add an existing owner-only field. Charge for the entire error
     // and the line that restores the reviewed selection, separately.
     let bad_config = manifest.replacen(" = [\"", " = [\"notes\", \"", 1);
-    let bad_manual = format!("{domain}{}", views.replacen('(', "(notes: String, ", 1));
+    let bad_manual = format!("{domain}{}", views.replacen('(', "(notes String, ", 1));
     let denied = |config: &str, domain: &str| {
         let bad = install(config, domain, module, &code);
         let text = cli(bad.path(), &["check", "--json"], false);
@@ -130,8 +130,8 @@ fn compare(module: &str, generated: &Path, names: &[&str], explicit: &str, views
     assert_eq!(
         (old.1, new.1),
         match module {
-            "task" => ((16, 16), (11, 11)),
-            "shipment" => ((30, 30), (23, 22)),
+            "task" => ((9, 9), (11, 11)),
+            "shipment" => ((19, 19), (23, 22)),
             _ => unreachable!(),
         }
     );
@@ -183,7 +183,7 @@ fn generation_is_closed_and_cannot_be_overridden_by_the_application() {
         reject(
             MANIFEST,
             DOMAIN,
-            &SERVICE.replace("domain.Requirements", &format!("domain.{target}")),
+            &SERVICE.replace("Requirements", target),
             "H005",
         );
     }
@@ -210,7 +210,7 @@ fn generation_is_closed_and_cannot_be_overridden_by_the_application() {
     reject(
         MANIFEST,
         DOMAIN,
-        &SERVICE.replace("track parcel:", "locate parcel:"),
+        &SERVICE.replace("track parcel ", "locate parcel "),
         "H005",
     );
     reject(
@@ -250,7 +250,10 @@ fn generation_is_closed_and_cannot_be_overridden_by_the_application() {
     reject(
         MANIFEST,
         DOMAIN,
-        &SERVICE.replace("let space =", "let _ = ~p\"unauthorized\"\n  let space ="),
+        &SERVICE.replace(
+            "let space =",
+            "let _ = print(\"unauthorized\")\n  let space =",
+        ),
         "A002",
     );
 }
@@ -284,7 +287,7 @@ fn even_wire_compatible_changes_require_a_new_authorization() {
         assert_eq!(report["web"]["queries"], *reads);
         report
     };
-    let extended = DOMAIN.replace("notes: String", "notes: String, extra: Int");
+    let extended = DOMAIN.replace("notes String", "notes String, extra Int");
     for config in [
         MANIFEST.to_string(),
         MANIFEST.replace("notes = \"owner\"", "notes = \"owner\", extra = \"member\""),
@@ -300,18 +303,18 @@ fn even_wire_compatible_changes_require_a_new_authorization() {
     // Keep even the constructor tag and all fields constant. Changing the
     // type name alone must invalidate both authorization and storage.
     let renamed = DOMAIN
-        .replace("Scan = Scan", "Receipt = Receipt")
+        .replace("Scan(location", "Receipt = Scan(location")
         .replace("Result(Scan,", "Result(Receipt,");
     let changed = change(MANIFEST, &renamed, SERVICE);
     assert_ne!(changed["transaction"], baseline["transaction"]);
     change(
         MANIFEST,
-        &DOMAIN.replace("zone: Int", "zone: Int, district: String"),
+        &DOMAIN.replace("zone Int", "zone Int, district String"),
         SERVICE,
     );
     // Same fields and constructor layout under a different nominal name,
     // nested inside List(Result(_, Nil)). The implementation still checks.
-    let copy = format!("{DOMAIN}pub type Receipt {{ Receipt(location: Depot, time: Int) }}\n");
+    let copy = format!("{DOMAIN}Receipt(location Depot, time Int)\n");
     assert_eq!(
         inspect(shipments(MANIFEST, &copy, SERVICE).path()),
         baseline
@@ -336,7 +339,7 @@ fn even_wire_compatible_changes_require_a_new_authorization() {
         card["markdown"]
             .as_str()
             .unwrap()
-            .contains("List(Result(domain.Receipt,Nil))")
+            .contains("List(Result(Receipt,Nil))")
     );
     // The explicit version retains its old annotation and fails locally.
     let config = format!(
@@ -344,11 +347,7 @@ fn even_wire_compatible_changes_require_a_new_authorization() {
         MANIFEST.split_once("queries.").unwrap().0
     );
     reject(&config, &format!("{switched}{VIEWS}"), SERVICE, "H002");
-    change(
-        MANIFEST,
-        DOMAIN,
-        &SERVICE.replace("domain.History", "domain.Timeline"),
-    );
+    change(MANIFEST, DOMAIN, &SERVICE.replace("History", "Timeline"));
     let sql = change(
         &MANIFEST.replace("weight = \"member\"", "weight = \"member Exp\""),
         DOMAIN,
@@ -393,9 +392,9 @@ fn identical_selections_generate_distinct_nominal_records() {
         "{}queries.one = [\"weight\"]\nqueries.two = [\"weight\"]\n",
         MANIFEST.split_once("queries.").unwrap().0
     );
-    let code = "main next:domain.Shipment = next.weight > 0
-one parcel:domain.First carrier:domain.Carrier = domain.Match(parcel.weight <= carrier.weight)
-two parcel:domain.Second carrier:domain.Carrier = domain.Match(parcel.weight <= carrier.weight)
+    let code = "main next Shipment = next.weight > 0
+one parcel First carrier Carrier = Match(parcel.weight <= carrier.weight)
+two parcel Second carrier Carrier = Match(parcel.weight <= carrier.weight)
 ";
     let dir = shipments(&config, DOMAIN, code);
     let report = inspect(dir.path());
@@ -404,16 +403,15 @@ two parcel:domain.Second carrier:domain.Carrier = domain.Match(parcel.weight <= 
         report["web"]["queries"]["one"]["read"],
         report["web"]["queries"]["two"]["read"]
     );
-    let wrong = code.replace("two parcel:domain.Second carrier:domain.Carrier = domain.Match(parcel.weight <= carrier.weight)",
-                             "two parcel:domain.Second carrier:domain.Carrier = one(parcel, carrier)");
+    let wrong = code.replace(
+        "two parcel Second carrier Carrier = Match(parcel.weight <= carrier.weight)",
+        "two parcel Second carrier Carrier = one(parcel, carrier)",
+    );
     reject(&config, DOMAIN, &wrong, "T001");
     let inputs = format!(
         "{config}\n[inputs]\n\"shipment.one\" = [\"parcel:domain.First\", \"carrier:domain.Carrier\"]\n"
     );
-    let bound = code.replace(
-        "one parcel:domain.First carrier:domain.Carrier",
-        "one parcel carrier",
-    );
+    let bound = code.replace("one parcel First carrier Carrier", "one parcel carrier");
     assert_eq!(inspect(shipments(&inputs, DOMAIN, &bound).path()), report);
 }
 
@@ -423,19 +421,14 @@ fn generated_types_never_supply_or_shadow_types_in_the_original_domain() {
         "{}queries.one = [\"weight\"]\n",
         MANIFEST.split_once("queries.").unwrap().0
     );
-    let code = "main next:domain.Shipment = next.weight > 0
-one parcel:domain.View carrier:domain.Carrier = domain.Match(parcel.weight <= carrier.weight)
+    let code = "main next Shipment = next.weight > 0
+one parcel View carrier Carrier = Match(parcel.weight <= carrier.weight)
 ";
     for shadow in ["String", "Float", "True", "Ok"] {
-        let err = reject(
-            &config,
-            DOMAIN,
-            &code.replace("domain.View", &format!("domain.{shadow}")),
-            "H005",
-        );
+        let err = reject(&config, DOMAIN, &code.replace("View", shadow), "H005");
         assert_eq!(err["file"], "src/shipment.aivl");
         assert_eq!(err["line"], 2);
     }
-    let missing = DOMAIN.replace("notes: String", "notes: List(Result(View, Nil))");
+    let missing = DOMAIN.replace("notes String", "notes List(Result(View, Nil))");
     reject(&config, &missing, code, "H005");
 }

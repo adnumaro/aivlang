@@ -48,11 +48,7 @@ imports = ["aiv/json"]
 "#,
     )
     .unwrap();
-    fs::write(
-        root.join("src/main.aivl"),
-        "import aiv/json as j\npub pure main(v: j.Value) -> j.Value { v }",
-    )
-    .unwrap();
+    fs::write(root.join("src/main.aivl"), "main v Value = v").unwrap();
     fs::write(root.join("infra/storage.toml"), STORE).unwrap();
     fs::write(root.join("infra/refresh.toml"), PLAN).unwrap();
     dir

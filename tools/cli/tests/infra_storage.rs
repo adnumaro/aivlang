@@ -51,7 +51,7 @@ fn project() -> TempDir {
         "entry = \"main\"\n\n[encryption.visible]\nusers = 'id name'\nnotes = 'id owner position title body weight data'\nevents = 'id owner position label'\nsessions = 'token user_id'\n[modules.main]\nexports = [\"main\"]\n",
     )
     .unwrap();
-    fs::write(root.join("src/main.aivl"), "pub pure main() { Nil }").unwrap();
+    fs::write(root.join("src/main.aivl"), "main = Nil").unwrap();
     dir
 }
 

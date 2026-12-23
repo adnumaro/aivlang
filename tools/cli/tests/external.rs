@@ -51,9 +51,7 @@ fn advisory_choice_cannot_relax_native_checks() {
         reject(&config, &SOURCE.replace("Error(Nil)", "Ok(Nil)"), &["T001"]);
         reject(
             &config,
-            &SOURCE
-                .replace("~p\"$label", "console.println(f\"$label")
-                .replace("$sample\"", "$sample\")"),
+            &SOURCE.replace("print(", "console.println("),
             &["P007"],
         );
         reject(
@@ -82,17 +80,22 @@ fn closed_catalog_and_explicit_policy_vocabulary() {
         SOURCE,
         &["A005"],
     );
-    reject(
-        &MANIFEST.replace("edition = 4", "edition = 3"),
-        SOURCE,
-        &["X105"],
-    );
     let root = project(&MANIFEST.replace("strict", "skip"), SOURCE);
     fs::write(root.path().join("src/aiv_bridge.aivl"), "main = 0").unwrap();
     let out = kit(&root, &["check", "--json"]);
     assert!(
         String::from_utf8_lossy(&out.stderr).contains("A004"),
         "{out:?}"
+    );
+}
+
+// This case exists only for a manifest with an older edition.
+#[test]
+fn an_older_edition_cannot_use_an_adapter() {
+    reject(
+        &MANIFEST.replace("edition = 4", "edition = 3"),
+        SOURCE,
+        &["X105"],
     );
 }
 

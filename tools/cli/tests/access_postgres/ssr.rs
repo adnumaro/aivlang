@@ -815,8 +815,8 @@ fn a_review_keeps_the_input_of_a_transforming_update() {
         let path = root.join("src/screen.aivl");
         let source = fs::read_to_string(&path).unwrap();
         let revised = source.replace(
-            "domain.Summary(edit.title,",
-            r#"domain.Summary("Edited " <> edit.title,"#,
+            "Summary(title: edit.title,",
+            r#"Summary(title: "Edited " <> edit.title,"#,
         );
         assert_ne!(source, revised);
         fs::write(path, revised).unwrap();

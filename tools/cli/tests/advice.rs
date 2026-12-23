@@ -401,7 +401,7 @@ fn text_policy_changes_the_vote_without_rewriting_history_or_disclosure() {
     let both = preview("['content','title']", true);
     assert_eq!(
         original["rule"],
-        r#"main next Document = next.title != "" && next.content != """#
+        r#"main next = next.title != "" && next.content != """#
     );
     assert_eq!(original["artifact"], empty["artifact"]);
     assert_ne!(original["revision"], empty["revision"]);

@@ -143,8 +143,8 @@ fn adding_a_member_field_and_renaming_its_nested_type_each_require_new_grants() 
         .push("events".into());
     let domain = root.join("workshop/src/domain.aivl");
     let extended = fs::read_to_string(&domain).unwrap().replace(
-        "notes: String",
-        "notes: String, events: List(Result(Scan, Nil))",
+        "notes String",
+        "notes String, events List(Result(Scan, Nil))",
     ) + "Scan(time Int)\n";
     fs::write(&domain, &extended).unwrap();
     let implicit = inspect(root);
@@ -162,7 +162,7 @@ fn adding_a_member_field_and_renaming_its_nested_type_each_require_new_grants() 
 
     // Keep the constructor tag, fields, nested wrappers and all roles unchanged.
     let renamed = extended
-        .replace("Scan = Scan", "Receipt = Receipt")
+        .replace("Scan(time", "Receipt = Scan(time")
         .replace("Result(Scan,", "Result(Receipt,");
     fs::write(domain, renamed).unwrap();
     let changed = inspect(root);
@@ -189,8 +189,8 @@ fn extending_a_selected_nested_record_requires_new_grants() {
     fs::write(path, config.to_string()).unwrap();
     let domain = root.join("workshop/src/domain.aivl");
     let initial = fs::read_to_string(&domain).unwrap().replace(
-        "notes: String",
-        "notes: String, events: List(Result(Scan, Nil))",
+        "notes String",
+        "notes String, events List(Result(Scan, Nil))",
     ) + "Scan(time Int)\n";
     fs::write(&domain, &initial).unwrap();
     let before = inspect(root);
@@ -198,7 +198,7 @@ fn extending_a_selected_nested_record_requires_new_grants() {
     // The owner-only label at the root does not restrict a field of Scan.
     fs::write(
         &domain,
-        initial.replace("time: Int", "time: Int, notes: String"),
+        initial.replace("time Int", "time Int, notes String"),
     )
     .unwrap();
     let after = inspect(root);

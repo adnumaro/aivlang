@@ -30,7 +30,7 @@ PreviewResult(status Status, steps List(Result(Step, Nil)))",
     // A finite tail call keeps the timeout probe independent of heap exhaustion.
     append(
         "src/task.aivl",
-        "module_info task domain.Summary request Preview = count_down(request.ticks,PreviewResult(status: task.status,steps: request.steps))
+        "module_info task Summary request Preview = count_down(request.ticks,PreviewResult(status: task.status,steps: request.steps))
 
 count_down ticks result =
   ticks > 0 -> count_down(ticks - 1,result)

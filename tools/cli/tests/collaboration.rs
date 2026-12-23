@@ -89,9 +89,9 @@ fn delayed_subscriptions_cannot_cross_room_deletion_and_reuse() {
 #[test]
 fn room_selection_binds_grants_in_both_manifest_forms_without_migrating_records() {
     let config = rooms("['labels','cards']");
-    let explicit = config.replace("service = \"board\"", "").replace(
-        "edition = 4",
-        "entry = 'board'\n[modules.domain]\n[modules.board]\nimports = ['domain', 'aiv/tx']\nexports = ['main']"
+    let explicit = format!(
+        "entry = 'board'\n[modules.domain]\n[modules.board]\nimports = ['domain', 'aiv/tx']\nexports = ['main']\n{}",
+        config.replace("service = \"board\"", "")
     );
     let report = |config: &str| inspect(config, "--json", true);
     let ordinary = report(BASE);

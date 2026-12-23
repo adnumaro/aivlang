@@ -19,16 +19,8 @@ fn client() -> TempDir {
     let root = dir.path();
     fs::create_dir_all(root.join("src/shared")).unwrap();
     fs::write(root.join("aiv.toml"), CLIENT).unwrap();
-    fs::write(
-        root.join("src/shared/domain.aivl"),
-        "Model(title String)\n",
-    )
-    .unwrap();
-    fs::write(
-        root.join("src/app.aivl"),
-        "main = Model(\"Ready\")\n",
-    )
-    .unwrap();
+    fs::write(root.join("src/shared/domain.aivl"), "Model(title String)\n").unwrap();
+    fs::write(root.join("src/app.aivl"), "main = Model(\"Ready\")\n").unwrap();
     dir
 }
 
@@ -176,7 +168,7 @@ exports=['literal']
     .unwrap();
     fs::write(
         root.join("src/app.aivl"),
-        r#"main = ["./gleam.mjs", ..aiv_runtime.literal()]
+        r#"main = ["./gleam.mjs", ..aiv_runtime.literal]
 "#,
     )
     .unwrap();
@@ -222,7 +214,6 @@ fn unapproved_targets_and_services_never_emit_a_client() {
         "--freestanding",
     );
     for spec in [
-        CLIENT.replace("edition=4", "edition=3"),
         CLIENT.replace("imports=", "grants=['Machine']\nimports="),
         CLIENT.replace("['shared/domain']", "['shared/domain','aiv/console']"),
         include_str!("../../../examples/tasks/aiv.toml").to_string(),
@@ -238,6 +229,20 @@ fn unapproved_targets_and_services_never_emit_a_client() {
     assert!(!root.join("build/js").exists());
 }
 
+// This case exists only for a manifest with an older edition.
+#[cfg(feature = "javascript")]
+#[test]
+fn an_older_edition_never_emits_a_client() {
+    let dir = client();
+    let root = dir.path();
+    fs::write(
+        root.join("aiv.toml"),
+        CLIENT.replace("edition=4", "edition=3"),
+    )
+    .unwrap();
+    refused(build(root).output().unwrap(), "J001");
+}
+
 #[cfg(feature = "javascript")]
 #[test]
 fn types_spelling_and_effects_are_checked_before_publishing() {
@@ -245,7 +250,7 @@ fn types_spelling_and_effects_are_checked_before_publishing() {
     let root = dir.path();
     for (body, code) in [
         ("main = Model(3)", "T001"),
-        ("main = True", "P007"),
+        ("main =\n  True", "P007"),
         ("main!Print = 1", "J001"),
         ("main = 9007199254740993", "J002"),
     ] {
@@ -296,12 +301,6 @@ fn preserve_previous_and_unmanaged_outputs() {
 fn a_decimal_slot_of_a_template_needs_no_module() {
     let dir = client();
     let root = dir.path();
-    fs::write(
-        root.join("aiv.toml"),
-        CLIENT.replace("edition=4", "edition=5"),
-    )
-    .unwrap();
-    fs::write(root.join("src/shared/domain.aivl"), "Model(title String)\n").unwrap();
     let source = "main = \"n\",3 |> f\"$0 ($1:d)\"\n";
     fs::write(root.join("src/app.aivl"), source).unwrap();
     success(root);

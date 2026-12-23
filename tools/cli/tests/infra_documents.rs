@@ -23,7 +23,7 @@ fn project() -> TempDir {
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::create_dir(root.join("infra")).unwrap();
-    fs::write(root.join("src/main.aivl"), "pub pure main() { Nil }").unwrap();
+    fs::write(root.join("src/main.aivl"), "main = Nil").unwrap();
     fs::write(
         root.join("aiv.toml"),
         "entry = \"main\"\n\n[encryption.visible]\narticles = 'slug category working version published created updated edited'\nunits = 'id label retired'\nfixed = 'id retired'\n[modules.main]\nexports = [\"main\"]\n",

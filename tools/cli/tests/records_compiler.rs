@@ -170,12 +170,12 @@ fn every_source_byte_is_bound_to_the_write_policy_but_not_to_the_storage_layout(
 fn storage_is_stable_only_for_declared_additions() {
     let before = inspect(MANIFEST, DOMAIN, PROJECT);
     let expanded = DOMAIN.replace(
-        "approved: Bool)",
-        "approved: Bool, note: Result(String, Nil), priority: Int)",
+        "approved Bool)",
+        "approved Bool, note Result(String, Nil), priority Int)",
     );
     let program = PROJECT.replace(
-        "domain.Task(input.title, False)",
-        "domain.Task(input.title, False, ~e(Nil), 3)",
+        "Task(title: input.title, approved: False)",
+        "Task(title: input.title, approved: False, note: Error(Nil), priority: 3)",
     );
     let config = MANIFEST.replace(
         "[web.records.tasks]",
@@ -210,12 +210,12 @@ fn storage_is_stable_only_for_declared_additions() {
 #[test]
 fn upgrades_never_omit_nested_fields_with_the_same_name() {
     let domain = DOMAIN.replace(
-        "approved: Bool)",
-        "approved: Bool, details: Details, priority: Int)",
+        "approved Bool)",
+        "approved Bool, details Details, priority Int)",
     ) + "\nDetails(priority Int)\n";
     let program = PROJECT.replace(
-        "domain.Task(input.title, False)",
-        "domain.Task(input.title, False, domain.Details(1), 0)",
+        "Task(title: input.title, approved: False)",
+        "Task(title: input.title, approved: False, details: Details(1), priority: 0)",
     );
     let manifest = MANIFEST.replace(
         "[web.records.tasks]",
@@ -224,7 +224,7 @@ fn upgrades_never_omit_nested_fields_with_the_same_name() {
     let before = inspect(&manifest, &domain, &program);
     let after = inspect(
         &manifest,
-        &domain.replace("Details(priority: Int)", "Details(priority: Bool)"),
+        &domain.replace("Details(priority Int)", "Details(priority Bool)"),
         &program.replace("Details(1)", "Details(True)"),
     );
     assert_ne!(
@@ -256,18 +256,15 @@ fn reject_ambiguous_authority_and_invalid_commands() {
 #[test]
 fn context_is_closed_and_cannot_be_submitted_by_the_client() {
     for bad in [
-        DOMAIN.replace("Time(now: Int)", "Time(now: Int, role: String)"),
-        DOMAIN.replace("actor: String, author: String", "actor: Int, author: Int"),
-        DOMAIN.replace(
-            "Title(title: String)",
-            "Title(title: String, actor: String)",
-        ),
+        DOMAIN.replace("Time(now Int)", "Time(now Int, role String)"),
+        DOMAIN.replace("actor String, author String", "actor Int, author Int"),
+        DOMAIN.replace("Title(title String)", "Title(title String, actor String)"),
     ] {
         reject(MANIFEST, &bad, PROJECT, "H001");
     }
     let all = DOMAIN.replace(
-        "Time(now: Int)",
-        "Time(now: Int, actor: String, author: String, key: String, created: Int, position: Int)",
+        "Time(now Int)",
+        "Time(now Int, actor String, author String, key String, created Int, position Int)",
     );
     let report = inspect(MANIFEST, &all, PROJECT);
     assert_eq!(
@@ -278,22 +275,20 @@ fn context_is_closed_and_cannot_be_submitted_by_the_client() {
 
 #[test]
 fn nominally_distinct_records_cannot_replace_the_stored_type() {
-    let domain = format!("{DOMAIN}\npub type Copy {{ Copy(title: String, approved: Bool) }}\n");
+    let domain = format!("{DOMAIN}\nCopy(title String, approved Bool)\n");
     // Both producers still type-check, but the edit cannot change the
     // nominal type even when its wire representation would be identical.
     let different_output = PROJECT.replace(
-        "domain.Task(..old, title: input.title)",
-        "domain.Copy(input.title, old.approved)",
+        "Task(..old, title: input.title)",
+        "Copy(title: input.title, approved: old.approved)",
     );
     reject(MANIFEST, &domain, &different_output, "H001");
-    let different_prior = PROJECT
-        .replacen("old Task", "old Copy", 1)
-        .replace(
-            "domain.Task(..old, title: input.title)",
-            "domain.Task(input.title, old.approved)",
-        );
+    let different_prior = PROJECT.replacen("old Task", "old Copy", 1).replace(
+        "Task(..old, title: input.title)",
+        "Task(title: input.title, approved: old.approved)",
+    );
     reject(MANIFEST, &domain, &different_prior, "H001");
-    let different_failure = PROJECT.replacen("~e(Nil)", "~e(3)", 1);
+    let different_failure = PROJECT.replacen("Error(Nil)", "Error(3)", 1);
     reject(MANIFEST, DOMAIN, &different_failure, "H001");
 }
 
@@ -366,8 +361,8 @@ fn record_lessons_are_selective_composable_and_match_the_compiler() {
 
 #[test]
 fn units_bind_the_original_weight_and_capacity_fields_to_the_storage_contract() {
-    let domain = DOMAIN.replace("approved: Bool)", "approved: Bool, weight: Int, size: Int)");
-    let program = PROJECT.replace("input.title, False)", "input.title, False, 1, 2)");
+    let domain = DOMAIN.replace("approved Bool)", "approved Bool, weight Int, size Int)");
+    let program = PROJECT.replace("approved: False)", "approved: False, weight: 1, size: 2)");
     let counted = inspect(MANIFEST, &domain, &program);
     let config = MANIFEST.replace(
         "capacity = \"quota\"",
@@ -418,7 +413,7 @@ fn only_emitted_alias_guards_change_the_source_based_rule_version() {
         (r#""X" <> tail == s && prefix == "X""#, false),
     ] {
         let program = format!(
-            "{}\nallowed s:String = case s\n  \"X\" as prefix <> tail if {guard} -> False\n  _ -> True\n",
+            "{}\nallowed s = case s\n  \"X\" as prefix <> tail if {guard} -> False\n  _ -> True\n",
             PROJECT.replacen(r#"input.title != """#, "allowed(input.title)", 1)
         );
         let report = inspect(MANIFEST, DOMAIN, &program);
