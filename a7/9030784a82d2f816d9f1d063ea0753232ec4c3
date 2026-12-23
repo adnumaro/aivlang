@@ -1,0 +1,24 @@
+bench/escapes/replay.sh
+  s_cbe35fd0f38c46::t_cf4a18f0f96b8e 451
+bench/ui/activation/check.sh
+  s_cbe35fd0f38c46::t_3e63a1ed37c1dc 85
+  s_cbe35fd0f38c46::t_926030a6795a2c 84,89
+bench/escapes/README.md
+  s_cbe35fd0f38c46::t_cf4a18f0f96b8e 68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a79030784a82d2f816d9f1d063ea0753232ec4c3",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
