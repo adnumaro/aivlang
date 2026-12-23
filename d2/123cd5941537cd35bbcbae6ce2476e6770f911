@@ -1,0 +1,210 @@
+tools/cli/tests/privacy_postgres.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 162
+bench/escapes/terms/generate/src/main.aivl
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1
+docs/research/shards.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 41
+tools/cli/src/javascript.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 4,44
+packaging/linux/portable.sh
+  s_d6e4b6bb587f68::t_978ba9c97ab921 10
+tools/cli/tests/history_import.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 99
+tools/cli/tests/javascript.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 297-310
+packages/postgres/remote.sh
+  s_d6e4b6bb587f68::t_978ba9c97ab921 11
+pages/build.mjs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 9,16-18,68-69,148
+  s_d6e4b6bb587f68::t_7fde62b70649bd 149
+tools/cli/src/assurance.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 4,425-428
+tools/cli/tests/shards/support.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 231
+pages/versions.json
+  s_d6e4b6bb587f68::t_978ba9c97ab921 2
+docs/research/bundle.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 7,16
+docs/research/portal/tour-deploy.mjs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 12,31
+bench/escapes/terms/book/quendrix.gleam
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1
+tools/cli/tests/dispatch.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 120
+tools/cli/src/arm64/mod.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 134
+docs/research/portal/tour.mjs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 40
+packages/postgres/web-demo.sh
+  s_d6e4b6bb587f68::t_978ba9c97ab921 8
+tools/cli/tests/grant_upgrade.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 183
+tools/cli/src/main.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 46,388-392,595-603,616,890
+docs/research/tour.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 3
+pages/render.mjs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 5,7,123-124,127-128
+tools/cli/tests/access_postgres.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 186
+bench/escapes/terms/generate/aiv.toml
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1-4
+tools/cli/tests/bundle.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 14
+docs/research/escapes.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 23-24,379-418
+  s_d6e4b6bb587f68::t_1219d556e6dc26 419
+tools/pre-push.sh
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1-110
+docs/research/terms.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1-135
+tools/cli/tests/arm64.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 336-353
+docs/research/access.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 5,147-148,150
+tools/cli/tests/assurance.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 31
+pages/README.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 9-10,68
+tools/cli/tests/prepare.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 137
+tools/cli/tests/verdicts.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 87,152-153
+packaging/linux/Dockerfile
+  s_d6e4b6bb587f68::t_978ba9c97ab921 90
+docs/research/Aiv-tour.sha256
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1
+tools/cli/src/terms.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1-354
+bench/escapes/replay.sh
+  s_d6e4b6bb587f68::t_978ba9c97ab921 9-12,657-698
+  s_d6e4b6bb587f68::t_0a917701e61d0e 699-700
+bench/postgres/restore.sh
+  s_d6e4b6bb587f68::t_978ba9c97ab921 4
+Cargo.toml
+  s_d6e4b6bb587f68::t_978ba9c97ab921 8
+tools/cli/tests/outbound_samples.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 705-710
+docs/research/evidence.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 659
+README.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 9,349-350,352,456
+docs/research/Aiv.sha256
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1
+docs/research/tour/adapter-evidence.json
+  s_d6e4b6bb587f68::t_978ba9c97ab921 2
+docs/research/reference.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 3,459
+docs/research/storage.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 106
+docs/research/tour/verify.mjs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 13
+packages/postgres/standby.sh
+  s_d6e4b6bb587f68::t_978ba9c97ab921 6
+pages/current.json
+  s_d6e4b6bb587f68::t_978ba9c97ab921 3-11
+  s_d6e4b6bb587f68::t_cb95ee5e06e467 2
+tools/cli/tests/every_command.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 39-40,73
+tools/cli/tests/terms.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1-528
+docs/research/README.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 29
+docs/research/tour/evidence.json
+  s_d6e4b6bb587f68::t_978ba9c97ab921 2-3
+docs/research/portal/pack.mjs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1-2,12,71,178,180-187,202-205,344,356,360-367,399,405
+tools/cli/src/runtime.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 561
+docs/research/handoff.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 28
+bench/escapes/terms/list.txt
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1-2
+packages/postgres/editor.sh
+  s_d6e4b6bb587f68::t_978ba9c97ab921 14
+tools/cli/tests/push.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1-263
+tools/cli/tests/access_postgres/issuer.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 136
+tools/cli/tests/access_postgres/transport.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 168
+packaging/linux/service-smoke.sh
+  s_d6e4b6bb587f68::t_978ba9c97ab921 77
+tools/cli/tests/advice.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 12-16
+docs/research/issuer.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 16
+docs/research/linux.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 38,74
+tools/cli/tests/native_host.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 46
+CHANGELOG.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 11-16
+  s_d6e4b6bb587f68::t_df0c064514c792 17
+tools/cli/tests/web.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 30
+docs/research/portal/terms.mjs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1-38
+packages/postgres/README.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 3
+tools/cli/tests/delivery_postgres.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 206
+docs/research/portal/base.html
+  s_d6e4b6bb587f68::t_978ba9c97ab921 8
+tools/cli/src/teach.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 121,137,1031-1036
+tools/cli/tests/projections.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 330
+AGENTS.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 11-13
+docs/research/ssr.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 216
+docs/research/status.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 3,7,9
+docs/research/tour/native-evidence.json
+  s_d6e4b6bb587f68::t_978ba9c97ab921 2
+bench/escapes/terms/page/index.html
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1
+docs/research/web.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 104-105
+docs/research/outbound.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 428-429
+justfile
+  s_d6e4b6bb587f68::t_978ba9c97ab921 342-351
+packaging/linux/build.sh
+  s_d6e4b6bb587f68::t_978ba9c97ab921 46
+docs/research/current.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 3,7
+tests/workspace.sh
+  s_d6e4b6bb587f68::t_978ba9c97ab921 117
+docs/research/roadmap.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 3,222-232
+  s_d6e4b6bb587f68::t_b4c1b141e785ad 233
+bench/escapes/README.md
+  s_d6e4b6bb587f68::t_978ba9c97ab921 129-139,164-165
+  s_d6e4b6bb587f68::t_270ed1ec3958d0 25
+bench/escapes/terms/generate/infra/entities.aivl
+  s_d6e4b6bb587f68::t_978ba9c97ab921 1-17
+tools/cli/src/bundle.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 3,44
+tools/cli/src/infra.rs
+  s_d6e4b6bb587f68::t_978ba9c97ab921 327
+Cargo.lock
+  s_d6e4b6bb587f68::t_e5fdf8aeae3869 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d2123cd5941537cd35bbcbae6ce2476e6770f911",
+  "prompts": {},
+  "sessions": {
+    "s_d6e4b6bb587f68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5a29b8b-3e6d-4796-a10c-aad09a3376f0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
