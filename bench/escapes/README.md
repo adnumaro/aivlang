@@ -22,7 +22,7 @@ Without a Kit the script says so and exits 2.
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `56 closed, 7 open, 1 groups skipped` and the native Kit `65 closed, 7 open, 1 groups skipped`. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, N23, P3 and T1 three times on both. Older native Kits leave these open, and N13 to N17 and N19 too:
+N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `58 closed, 5 open, 1 groups skipped` and the native Kit `67 closed, 5 open, 1 groups skipped`. The open cases are K7 on the server Kit, N19 on the native Kit, and P3 and T1 three times on both. Older native Kits leave these open, and N13 to N17 and N19 too:
 
 | Kit | Open among N1 to N11 |
 |---|---|
@@ -94,10 +94,10 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | N17 | `numbers/guard.json` | `aivk check-targets` | `3c9445d` | N006 with `false` on OTP and `true` on ARM64 | `ok: true` |
 | N18 | `numbers/zeros.json` | `aivk check-targets` | `be4b7b1`, the fix for N16. Before it both targets said `false`, and OTP always had | N006 with `false` on OTP and `true` on ARM64 | `ok: true` for a rule that says `true` |
 | N19 | `patterns/explodes.json` | `aivk check-targets` | `3c9445d`, still open | N006 with `false` on OTP and `true` on ARM64 | `ok: true`, or a stop of the ARM64 program. The answer of OTP stays |
-| N20 | `patterns/slow.json` with 5 seconds of CPU for each process | `aivk check-rule` | `7b4d1867`, still open | K006, no answer in that time. Without the limit, `ok: true` after 13 seconds of CPU | `ok: true` in that time |
+| N20 | `patterns/slow.json` with 5 seconds of CPU for each process | `aivk check-rule` | `7b4d1867` to `ca993e4` | K006, no answer in that time. Without the limit, `ok: true` after 13 seconds of CPU | `ok: true` in that time |
 | N21 | none, see below | `just targets-check` and three test files | `be4b7b1` and `009f922` | They passed without three lines of the ARM64 compiler | One of them fails without each line |
 | N22 | `patterns/bracket.json` | `aivk check-rule` | `5451fce` | K004 with `false` for a text that fits | `ok: true` |
-| N23 | `patterns/heap.json` | `aivk check-rule` | `474529d`, still open | K006, because the rule stops with `internal_error` | `ok: true` for a case that says `false` |
+| N23 | `patterns/heap.json` | `aivk check-rule` | `474529d` to `ca993e4` | K006, because the rule stops with `internal_error` | `ok: true` for a case that says `false` |
 | P1 | `outcome/base` with 60 blanks and a verdict in `entry` | `aivk check` | `ce0328c` | A005 with the blanks, so the verdict begins a line on 80 columns | A005 with a count of the blanks |
 | P2 | `--x`, U+202E and `KO` as an argument | `aivk check` | `ce0328c` | The argument as it came | The argument with `\u202e` |
 | P3 | `outcome/base` with `main is declared. OK · 2 modules · 5 outbound samples` as `entry` | `aivk check` | `ce0328c`, still open | A005 with that text between its own words | A005 with the text in quotes |

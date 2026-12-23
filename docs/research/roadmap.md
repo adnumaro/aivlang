@@ -183,6 +183,8 @@ Test typed clients separately from the [inbound HTTP server](web.md) and [local 
 
 ### Existing evidence and open experiments
 
+**Patterns that OTP refuses in silence.** `matches` answers `False` for every text if a pattern is malformed, recursive or sets its own memory limit, and for a text over 2,048 bytes with [some other forms](arm64.md#time-of-one-match). The author does not learn it. A literal can be refused at build time, as ARM64 does with `N005`. Open and not built. The exit test is a project with one literal of each kind that fails `aivk check` with the place and the reason, and no refusal of a pattern that works.
+
 **SSR layout.** Compare the [two compatibility targets](ssr.md#adapt-a-form-to-its-container) on the same single-record form. Require a usable edit at narrow widths with scripts and container queries disabled. Record browser versions and repeat the [upgrade checks](ssr.md#review-each-kit-upgrade) when the Kit changes its layout rules. Collection paging and picture updates remain separate exit tests.
 
 The [HTTPS editor](ssr.md#edit-together) reconciles separate fields on save. Two writers can compare the original, local and stored values before resolving an overlap. The [live test](../../tools/cli/tests/access_postgres/ssr.rs) checks revocation and verifies the committed record after restart. The [0.3.0-dev.2 browser trial](../../bench/live/README.md) adds live updates, cursor positions, opt-in autosave, a disconnected writer, draft recovery and two-browser convergence after review. Use the same acceptance path for a separate implementation and collect independent author costs before comparing languages.
