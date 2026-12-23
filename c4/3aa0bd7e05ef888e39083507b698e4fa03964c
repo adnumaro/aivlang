@@ -1,0 +1,26 @@
+tools/cli/src/samples.rs
+  s_d6e4b6bb587f68::t_b4a12a0cfcd319 130,666-669
+runtime/beam/samples.escript
+  s_d6e4b6bb587f68::t_b4a12a0cfcd319 46-47,50-57
+  s_d6e4b6bb587f68::t_a717fb2d1c97b7 58
+tools/cli/tests/outbound_samples.rs
+  s_d6e4b6bb587f68::t_b4a12a0cfcd319 1639,1732-1749,1760-1782,1784-1788,1790,1823-1830,1840
+docs/research/Aiv.sha256
+  s_d6e4b6bb587f68::t_d23204c3c55e13 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c43aa0bd7e05ef888e39083507b698e4fa03964c",
+  "prompts": {},
+  "sessions": {
+    "s_d6e4b6bb587f68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5a29b8b-3e6d-4796-a10c-aad09a3376f0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
