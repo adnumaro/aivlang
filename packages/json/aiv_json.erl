@@ -46,8 +46,7 @@ decimal(_, F) -> F.
 bool(B, _) when is_boolean(B) -> B;
 bool(_, F) -> F.
 matches(Text, Regex) when byte_size(Regex) =< 1024 ->
-    try re:run(Text, Regex, [unicode, {capture, none}, {match_limit, 100000},
-                             {match_limit_recursion, 1000}]) =:= match
+    try re:run(Text, Regex, [unicode, {capture, none}, {match_limit, 100000}]) =:= match
     catch error:badarg -> false end;
 matches(_, _) -> false.
 split(B, <<>>) -> [B];

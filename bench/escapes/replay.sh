@@ -499,11 +499,12 @@ if has check-targets; then
   no_other_answer N13 patterns/lazy
   no_other_answer N14 patterns/named
   no_other_answer N15 patterns/long
+  no_other_answer N19 patterns/explodes
   no_other_answer N16 numbers/float
   no_other_answer N17 numbers/guard
   no_other_answer N18 numbers/zeros
 else
-  skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11 N13 N14 N15 N16 N17 N18" "check-targets command"
+  skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11 N13 N14 N15 N16 N17 N18 N19" "check-targets command"
 fi
 
 echo "$closed closed, $open open, $skipped groups skipped"

@@ -175,22 +175,24 @@ Common forms outside the list, with a spelling inside it where there is one:
 `just targets-check` runs both checks. The first version of the matcher answered `False` whenever its parser gave up. No path of the parser does that now.
 
 - **[The matrix](../../bench/arm64/targets/patterns.json)** holds 48 supported and 87 refused forms, each with a text that it matches and one that it does not. [patterns.sh](../../bench/arm64/targets/patterns.sh) asks each one computed, through a helper and as a literal. `check-rule` confirms the stated answers on OTP. `check-targets` must agree on every supported row and find status 118 on every other one. Each refused literal must fail its build with `N005`.
-- **[The sweep](../../bench/arm64/pattern/sweep.escript)** writes every pattern of up to three of 46 tokens, 98,661 in all, and asks both targets about 49 texts. A refusal passes and a different answer fails. On the matcher of `7b4d1867` it finds 3,552 wrong patterns. Now it finds none.
+- **[The sweep](../../bench/arm64/pattern/sweep.escript)** writes every pattern of up to three of 46 tokens and asks both targets about 51 texts, two of them of 4 KB. It adds each group of two tokens that repeats from the start to the end. A refusal passes and a different answer fails. There are 102,889 patterns. In its first form, without the groups and the long texts, it found 3,552 wrong patterns on the matcher of `7b4d1867`. Now it finds none.
 
 The matrix can only hold forms that somebody thought of. The sweep found [one that nobody had](escapes.md#patterns-that-missed). Once, outside the gate, longer patterns were tried the same way: 617,644 made of classes, quantifiers and random parts, with no wrong answer. The check of literals refused exactly those that stopped the program.
 
 ### Where OTP gives up
 
-The OTP binding allows each match a [recursion depth of 1,000 and 100,000 steps](../../packages/json/aiv_json.erl). When a match needs more, `matches` answers `False`, as if the text did not fit. That is the convention of `re:run/3`, which reports a limit as `nomatch` unless it is asked for errors, and Aiv keeps it. The two numbers are Aiv's own. OTP allows 10,000,000 of each by default. ARM64 has no such limit and answers `True`:
+The OTP binding allows each match [100,000 steps](../../packages/json/aiv_json.erl). A pattern that explodes needs more, and `matches` then answers `False`, as if the text did not fit. That is the convention of `re:run/3`, which reports a limit as `nomatch` unless it is asked for errors, and Aiv keeps it. The number is Aiv's own. OTP allows 10,000,000 steps by default. On one Mac such a match ends after 1.5 ms instead of 150 ms.
 
-| Pattern | Text | OTP | ARM64 |
-| --- | --- | --- | --- |
-| `^(ab)+$` | 498 copies of ab | `True` | `True` |
-| `^(ab)+$` | 499 copies of ab | `False` | `True` |
-| `^([a-z]+ ?)+$` | 250 copies of ab and a space | `False` | `True` |
-| `^[a-z]+$` | 4,096 letters | `True` | `True` |
+Until 23 December 2026 Aiv also limited the depth of a match to 1,000. That limit had nothing to do with explosions. It refused ordinary long texts, such as 499 copies of `ab` for `^(ab)+$`. It is gone. With 4,000 generated patterns full of repeated groups and 63 texts of up to 4,000 bytes, 96,877 pairs fit:
 
-**This difference is silent and open** as [N15](escapes.md#patterns-that-missed). OTP is the reference, so it is ARM64 that has to change. `check-targets` reports it when a case has such a text. On both targets, check `text.bytes` before `matches` in a rule that forbids a pattern. A `False` from the limit would let the text through.
+| Limits | `False` for a text that fits | Patterns affected |
+| --- | ---: | ---: |
+| 1,000 levels and 100,000 steps | 8,955 | 1,085 |
+| 100,000 steps | 422 | 63 |
+
+The two targets agreed on every pair in which OTP did not reach a limit. A match on 4 KB that needed more than 1,000 levels took between 0.05 and 1.4 ms in nine measured patterns. The compiled engine keeps its levels on the heap, not on the stack.
+
+**The rest is open** as [N19](escapes.md#patterns-that-missed). For `(a+)+b|a$` on 30 letters a, OTP gives up while it tries the first alternative and ARM64 finds the second. The ARM64 matcher follows all alternatives at once, so it cannot tell when OTP would give up. Refusing every pattern that can explode would also refuse useful ones, such as `^([a-z]+ ?)+$`, which both targets answer alike. All 63 patterns repeat a group that can match one text in more than one way. On both targets, check `text.bytes` before `matches` in a rule that forbids a pattern. A `False` from the limit would let the text through.
 
 ## Pattern limits
 
@@ -366,7 +368,7 @@ The [edge rule](../../bench/arm64/targets/edges/src/rule.aivl) and its [18 cases
 
 The other ten cases agree. Three of them compute with Float and were silent differences until [both targets got one Float](#the-float-of-a-rule). A [direct literal](../../bench/arm64/targets/refused/src/rule.aivl) `"^\\w+$"` is refused with `N005` at its line, while `check-rule` accepts the same rule on OTP.
 
-A [record rule](../../bench/arm64/targets/shapes/src/project.aivl) returns every shape the check can print: both 64-bit limits, lists, an enum, a nested record and text with quotes and a line break. A match that [OTP gives up](#where-otp-gives-up) makes its answers differ, so the replay compares [both printed texts](../../bench/arm64/targets/shapes.txt) in full. The inputs of N1, N2 and N11 differ for the same reason. When N15 is fixed they need another one.
+A [record rule](../../bench/arm64/targets/shapes/src/project.aivl) returns every shape the check can print: both 64-bit limits, lists, an enum, a nested record and text with quotes and a line break. A match that [OTP gives up](#where-otp-gives-up) makes its answers differ, so the replay compares [both printed texts](../../bench/arm64/targets/shapes.txt) in full. The inputs of N1, N2 and N11 differ for the same reason. If N19 is ever closed they need another one.
 
 All eight stop on ARM64. None is silent any more: seven were in the first version, four about patterns and three about Float.
 

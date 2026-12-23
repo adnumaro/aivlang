@@ -12,7 +12,7 @@
             "pattern": "^(ab)+$"
           }
         },
-        "expect": false
+        "expect": true
       }
     ]
   }

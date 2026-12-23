@@ -1,6 +1,7 @@
 #!/usr/bin/env escript
 %%! +S 2:2
-%% write FILE        every pattern of up to three tokens, with the texts to try
+%% write FILE        every pattern of up to three tokens and every group of two that
+%%                   repeats from the start to the end, with the texts to try
 %% judge FILE OUT    compare what ARM64 printed with aiv_json:matches on OTP
 %% A record is its byte count, its bytes and zeros up to the next eight bytes,
 %% which is the memory layout of an ARM64 String. The last token is no UTF-8.
@@ -15,12 +16,14 @@ tokens() ->
 texts() ->
     ["", "a", "b", "z", "A", "aa", "ab", "ba", "aab", "abab", "aaaa", "1", "2", "12", "é", "_", " ",
      "\n", "a\n", "a\nb", "\r", "[", "]", "a]", "{", "}", "a{2}", "a{,2}", "a-b", "-", ",", ":", "=",
-     "<", "&&", "^", "$", ".", "|", "(", ")", "?", "*", "+", "a+", "\\", "s", "\u212a", "\u2028"].
+     "<", "&&", "^", "$", ".", "|", "(", ")", "?", "*", "+", "a+", "\\", "s", "\u212a", "\u2028",
+     lists:append(lists:duplicate(2048, "ab")), lists:duplicate(4095, $a) ++ "\n"].
 
 main(["write", File]) ->
     One = tokens(),
     Two = [[A, B] || A <- One, B <- One],
-    Patterns = [[] | One] ++ Two ++ [[A, B] || A <- One, B <- Two],
+    Patterns = [[] | One] ++ Two ++ [[A, B] || A <- One, B <- Two]
+        ++ [["^(", Body, End] || Body <- Two, End <- [")+$", ")*$"]],
     Texts = texts(),
     ok = file:write_file(File, [<<(length(Texts)):64/little>>, [record(T) || T <- Texts],
                                 [record(P) || P <- lists:usort([text(P) || P <- Patterns])]]);

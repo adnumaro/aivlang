@@ -29,7 +29,7 @@ jq -r '.details.differences[] | "\(.operation) · \(.case.name) · OTP \(.otp.an
 diff -u "$here/edges.txt" "$stage/differences"
 
 # One record answer holds every shape the check can print. A match that
-# OTP gives up (N15) makes the two answers differ, so the report shows both texts.
+# OTP gives up (N19) makes the two answers differ, so the report shows both texts.
 status=0
 "$kit" check-targets "$here/shapes" --cases "$here/shapes.json" 2> "$stage/shapes" || status=$?
 test "$status" = 1
