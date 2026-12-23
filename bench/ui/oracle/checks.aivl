@@ -130,8 +130,8 @@ empty base:design.Rule =
 
 ghosts base:design.Rule =
   let clear = ui.Box("clear",[])
-  let empty = [[clear],[ui.Text("clear","")],[ui.Text("clear"," \t\n\u{a0}\u{200b}")],[clear,ui.Empty,ui.Box("clear",[clear])]]
-  let seen = [[],[ui.Empty],[ui.Text("clear"," x")],[clear,ui.Box("dot",[])],[ui.Box("clear",[ui.Text("clear","x")])],[ui.Text("dot"," ")]]
+  let empty = [[clear],[ui.Text("clear","")],[ui.Text("clear"," \t\n\u{a0}\u{200b}")],[ui.Text("clear"," \u{e0041}\u{e0042}")],[ui.Text("clear","\u{e0100}")],[ui.Text("clear","\u{e0fff}")],[ui.Text("clear","\u{fff0}\u{1bca0}")],[clear,ui.Empty,ui.Box("clear",[clear])]]
+  let seen = [[],[ui.Empty],[ui.Text("clear"," x")],[ui.Text("clear","\u{f0000}")],[ui.Text("clear","\u{dffff}")],[ui.Text("clear","x\u{e0041}")],[clear,ui.Box("dot",[])],[ui.Box("clear",[ui.Text("clear","x")])],[ui.Text("dot"," ")]]
   all_ghosts(base,empty,True) && all_ghosts(base,seen,False) && layout.valid(ghost("dot"," Go",[clear]),ghost_rules(base)) && rejected(ghost("dot"," ",[]),ghost_rules(base)) && cramped(base) && hidden(base) && texts(base)
 
 all_ghosts base children expected = case children

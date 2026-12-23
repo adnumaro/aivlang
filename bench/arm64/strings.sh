@@ -82,4 +82,16 @@ escript "$prefix/build/main.escript" > "$prefix/otp"
 run_arm "$prefix/build/main.elf" > "$prefix/arm"
 cmp "$prefix/otp" "$prefix/arm"
 echo 'All 19 prefix pattern cases match OTP.'
+
+# The bytes of a text, literal by literal.
+cp "$fixture/bytes.aivl" "$prefix/src/main.aivl"
+"$kit" build "$prefix"
+escript "$prefix/build/main.escript" > "$prefix/otp"
+test "$(sed -n 6p "$prefix/otp")" = 'tag more any'
+test "$(sed -n 8p "$prefix/otp")" = 'other more any'
+test "$(wc -l < "$prefix/otp")" -eq 12
+"$kit" build "$prefix" "${flags[@]}"
+run_arm "$prefix/build/main.elf" > "$prefix/arm"
+cmp "$prefix/otp" "$prefix/arm"
+echo 'All 12 texts match the same byte patterns on both targets.'
 (cd "$dir" && shasum -a 256 otp.raw arm.raw prefix/otp prefix/arm)

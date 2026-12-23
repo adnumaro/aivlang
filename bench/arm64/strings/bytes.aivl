@@ -1,0 +1,25 @@
+main!Print = lines(["","a","aé","é","\u{e0000}","\u{e0041}x","\u{e0fff}","\u{e1000}","\u{dffff}","x\u{e0041}","\u{f0000}","\u{1f642}"])
+
+lines texts!Print = case texts
+  [] -> 0
+  [text, ..rest] -> line(tag(text) <> " " <> exact(text) <> " " <> any(text),rest)
+
+line text rest!Print =
+  let _ = ~p"$text"
+  lines(rest)
+
+tag text = case <<text:utf8>>
+  <<243, 160, _, _, _:bytes>> -> "tag"
+  <<195, _:bytes>> -> "latin"
+  _ -> "other"
+
+exact text = case <<text:utf8>>
+  <<>> -> "empty"
+  <<97>> -> "a"
+  <<_, _>> -> "two"
+  _ -> "more"
+
+any text = case <<text:utf8>>
+  <<_, 195, 169>> -> "second"
+  <<_:bytes>> -> "any"
+  _ -> "none"

@@ -154,6 +154,10 @@ The [probes](../../bench/arm64/pattern/check.sh) also caught a range parser erro
 
 A second probe, `json.matches("1","^[é-\\d]$")`, initially matched because the parser treated the dash after é as a literal. The parser now recognizes a range after any scalar and rejects that invalid endpoint. Valid ranges must use ASCII endpoints on ARM64. For example, `[é-ë]` triggers the unsupported range diagnostic. Use `[éêë]` for those three characters. Individual Unicode characters can share a class with ASCII ranges, as in `[éA-C]`.
 
+### Byte patterns
+
+The bytes of a text can be matched on all targets with `case <<text:utf8>>`. ARM64 takes up to 64 literals from 0 to 255 or `_`, then an optional `_:bytes` for the rest. For example, `<<243, 160, _, _, _:bytes>>` matches a text that begins with a character from U+E0000 to U+E0FFF. A byte bound to a name, a named rest and other sizes stop the build with N003. [Twelve texts](../../bench/arm64/strings/bytes.aivl) gave the same answers on OTP and ARM64. [Aiv UI](ui.md#limits-of-the-rule) uses it for characters that draw nothing.
+
 ### Group prefixes
 
 On `371abc3`, `json.matches("ab","^a(?=b)")` and a computed `text.matches("ac","^a(?!b)")` both returned `True` on OTP and `False` on ARM64. The native parser treated the question mark as an invalid first term. Lookahead checks the following text without consuming it. Replacing it with an ordinary group can change the answer.
