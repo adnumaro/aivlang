@@ -1,0 +1,29 @@
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_a3edc83527561a 1
+docs/research/portal/history.html
+  s_99de0b69f91ee2::t_4b1b7c5d80ea8d 7327,7526
+docs/research/precursor/EFFECTS.md
+  s_99de0b69f91ee2::t_06e70155afa111 111
+docs/research/precursor/README.md
+  s_99de0b69f91ee2::t_76990bd27f42a3 18
+docs/research/precursor/architecture.toml
+  s_99de0b69f91ee2::t_445225cb49970d 2,4
+docs/research/precursor/gleam.toml
+  s_99de0b69f91ee2::t_dd633344e4ff6e 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "707da3feedbaf3c5cc9d9585ce3c1e2e439f2755",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
