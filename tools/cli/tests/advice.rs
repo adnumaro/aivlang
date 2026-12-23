@@ -9,7 +9,11 @@ const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const SPEC: &str = include_str!("../../../examples/review/product.toml");
 
 fn run(args: &[&str], ok: bool) -> Output {
-    let output = Command::new(KIT).args(args).output().unwrap();
+    let output = Command::new(KIT)
+        .args(args)
+        .env("AIV_PRIVATE_TERMS", "none")
+        .output()
+        .unwrap();
     assert_eq!(output.status.success(), ok, "{args:?} {output:?}");
     output
 }

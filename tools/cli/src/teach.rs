@@ -118,7 +118,7 @@ topics! {
     postgres => "Inject AIV_DATABASE_URL for the service or AIV_ADMIN_DATABASE_URL for deployment. postgresql://USER:$PASSWORD@db.example.org:5432/DB\nDNS requires AIV_PG_CA_FILE=/absolute/ca.pem. TLS verifies that name. No URL options. Without CA only 127.0.0.1 or localhost.",
     audit => "aivk audit PROJECT --postgres NS --json. --deep verifies history. --active checks AIV_IDENTITY_FILE against enabled grants.",
     crypto => "aivk inspect PROJECT --crypto. Local provider and frame checks with a disposable key. Use audit --deep for stored data.",
-    evidence => "aivk evidence PROJECT --out FILE [--require-base BASE] [--postgres NS] [--profile soc2]. Keep stdout separately. aivk evidence --verify FILE --sha256 PIN. A point check only.",
+    evidence => "aivk evidence PROJECT --out FILE [--require-base BASE] [--postgres NS] [--profile soc2]. Keep stdout separately. aivk evidence --verify FILE --sha256 PIN. A point check only. The operator sets AIV_PRIVATE_TERMS.",
     witness => "aivk witness MODULE.FUNCTION PROJECT --against BASE [--expect FILE]. Public pure Bool result, 0-8 Bool or finite enum inputs, at most 256 rows. Keep signature and policy fixed.",
     rule => r#"aivk check-rule PROJECT --cases FILE --against APPROVED
 [{"operation":"project.edit","cases":[{"name":"another editor","actor":"bo","author":"ana","given":{"context":{"now":1},"parent":{"open":true},"old":{"title":"A"},"input":{"title":"B"}},"expect":null}]}]
@@ -134,7 +134,7 @@ For each operation with both identities, include one action allowed for one acto
     pipe => "main!Print = [1,2],0 |> sum label print\nWhole result. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. print and constructors with one field are stages too.",
     starter => "aivk new app --web\naivk prepare app\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
     ui => "aivk new app --ui\naivk prepare app --plan\naivk inspect app --web\n[web.ui] view: member projection -> Node, update: (same projection, form) -> same projection. Pure. Import aiv/ui. One guarded PostgreSQL resource, HTTPS only. shared=true lets editors submit matching String fields. Shared views stream committed edits and UTF-16 cursors, and restore encrypted drafts in the same authenticated tab. Declare multiline=[\"body\"] for Area. Optional row=\"screen.row\", a member projection -> Node of text, meters and boxes, lists readable records at the web base in pages of 20. Layout adapts automatically. Optional compatibility=\"modern\" adds CSS container queries to the baseline layout. Preview from the checkout with just editor app.",
-    bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime.",
+    bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime. The operator sets AIV_PRIVATE_TERMS.",
     collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. Lists: --related. Rooms: --collaborate. Independent revisions: --documents.",
     related => r#"[web]
 collection=true
@@ -1027,6 +1027,12 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P427" => {
             "Restore approved member, editor and owner lists. Each field occurs once. Check sql_plaintext separately. Do not mix with access.read."
+        }
+        "P428" => {
+            "Remove each private term at the named place, or rename the file. The number is a line of the operator's list. Never change the list to pass, and never publish what the search refused."
+        }
+        "P429" => {
+            "Stop and ask the operator. Never set AIV_PRIVATE_TERMS yourself. It names a regular UTF-8 file outside every checkout of the repository, with one term of 4 or more characters on each line. The search does not follow symbolic links."
         }
         "P420" => {
             "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."

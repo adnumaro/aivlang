@@ -6,6 +6,8 @@ The public documents use the reviewed **development checkout** with a site heade
 
 ## Package an existing book
 
+The builder searches its sources and every outgoing file for [private terms](../docs/research/terms.md), also with `--check`. It needs a built Kit and the list of the operator in `AIV_PRIVATE_TERMS`. It refuses `none`, and a book that was built with `none`.
+
 Use Node.js 22 in a **complete project checkout** with the corresponding Pages sources under `pages/`. The builder reads the current root changelog, the two complete HTML files and their matching SHA-256 files in `docs/research/`. Have the book maintainer supply a reviewed pair before packaging. The Pages scripts never run the compiler, execute studies, regenerate documentation, change branches or publish.
 
 ```sh
@@ -63,7 +65,7 @@ Look for a result with an empty errors array. The check covers widths from 320 t
 
 Keep the evidence and its outcomes distinct. Use only material cleared for the public book or an explicitly approved publication. Leave out personal paths, customer information, private applications, credentials, raw session logs and unpublished studies. Keep the original failed attempts and distinguish original submissions from later replays. Record source size, guidance, repairs and metered totals separately. State missing measurements and limitations.
 
-1. For a new version, add its exact changelog heading and ISO snapshot date to `versions.json` in newest-first changelog order. Use the date in the version notes when available. For versions from 0.2.0-dev.15 through 0.3.0-dev.8 the date is the local Git author date of the commit introducing the changelog heading. Review with `git log -p --format='%as %h' -- CHANGELOG.md`. Describe a differing observation or interim update date in the record. Never infer trial dates from build timestamps.
+1. For a new version, add its exact changelog heading and ISO snapshot date to `versions.json` in newest-first changelog order. Use the date in the version notes when available. For versions from 0.2.0-dev.15 through 0.3.0-dev.9 the date is the local Git author date of the commit introducing the changelog heading. Review with `git log -p --format='%as %h' -- CHANGELOG.md`. Describe a differing observation or interim update date in the record. Never infer trial dates from build timestamps.
 2. Add one object to `current.json` for each public question or control. The older tables cover 0.2.0-dev.27–34 in `services.json`, dev.15–26 in `experiments.json` and the earlier history in `history.json`. These are editorial records. One protocol can support several observations, and a suite can include previous tests.
 3. Pick a stable lowercase ID using letters, digits and hyphens. The permanent link is `research.html#study-ID`. Use a short title, plain English text for the method, measured result and limit, and one topic from Authoring, Interfaces, Language, Runtime, Storage or Verification. Use an existing book anchor without a hash as the source. Anchors starting with `tour-` open the standalone tour. The site adds the link to the matching version notes.
 4. Keep distinct observations separate when the task, budget or controls change. Corrections can keep their ID if the record explains the earlier failure. For a standalone feature, explicitly list its approved inputs and links in the builder and renderer. Freeze any required digests. Never copy a directory of experiment files into the output.

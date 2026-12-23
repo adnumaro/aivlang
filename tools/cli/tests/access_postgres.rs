@@ -183,6 +183,7 @@ impl Fixture {
             .arg(project)
             .args(["--postgres", &self.ns])
             .env("AIV_EDITORIAL_KEY", &self.key)
+            .env("AIV_PRIVATE_TERMS", "none")
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .env_remove("AIV_DATABASE_URL")
             .env_remove("AIV_ADMIN_DATABASE_URL")

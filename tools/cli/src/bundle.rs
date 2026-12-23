@@ -1,6 +1,6 @@
 //! Build from checked sources in a fresh directory. Only the verified archive
 //! crosses the boundary into the output directory.
-use crate::{Diagnostic, database, infra, project::Checked, runtime};
+use crate::{Diagnostic, database, infra, project::Checked, runtime, terms};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::{
@@ -41,6 +41,7 @@ pub(crate) fn build(
     let dir = stage.path();
     runtime::compile(app, dir)?;
     let archive = link(dir)?;
+    terms::output(dir, Path::new(APP))?;
     // Reserve the directory exclusively, even if a concurrent build won
     // the race after the original check. Never overwrite an existing file.
     fs::create_dir(out)?;

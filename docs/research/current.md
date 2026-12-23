@@ -1,10 +1,10 @@
 # Aiv today
 
-**0.3.0-dev.8 · 23 December 2026**
+**0.3.0-dev.9 · 23 December 2026**
 
 **Unreleased work** · The Kit refuses a file of [recorded replies](outbound.md#limits-of-the-comparison) above 64 MiB before it reads it. A killed Kit leaves no copy of the replies behind, except in the cases that the chapter names.
 
-**New in this build** · Aiv has [one syntax](reference.md#functions-and-decisions) and no editions. A record is `Order(id String, total Int)` and alternatives are `Stage = Paid | Held(String)`. `print(text)` and `trace(value)` are functions that give their argument back, and a failure is `Error(reason)`. `let s = "Aiv" |> print` stores the String and prints it. A `?` marks a missing expression, and `aivk skeleton` drafts an equation up to its decisions. Start with `bin/aivk teach`. A project from an earlier Kit has to be rewritten: remove its `edition` line and follow `bin/aivk check`, which prints the finished rows. Published binaries keep their own grammar.
+**New in this build** · The Kit refuses a [private name](terms.md) before it leaves the machine. The operator sets `AIV_PRIVATE_TERMS` to a list outside every checkout. `aivk bundle`, `aivk deploy`, `aivk evidence` and `just docs` refuse without a declaration. See [every way out](terms.md#every-way-out).
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

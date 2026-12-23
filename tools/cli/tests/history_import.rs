@@ -96,6 +96,7 @@ fn legacy_import_is_atomic_preserves_receipts_and_retires_plaintext() {
         c.arg(cmd)
             .arg(dir.path())
             .env("AIV_SECRET", KEY)
+            .env("AIV_PRIVATE_TERMS", "none")
             .env("ERL_FLAGS", "+S 1")
             .env_remove("AIV_TEST_DATABASE_URL")
             .env_remove("AIV_ADMIN_DATABASE_URL")

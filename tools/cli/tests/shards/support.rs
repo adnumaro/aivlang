@@ -228,6 +228,7 @@ impl Cluster {
             .arg(self.root.path())
             .args(["--postgres", &self.ns])
             .env("ERL_FLAGS", "+S 1:1 +A 1")
+            .env("AIV_PRIVATE_TERMS", "none")
             .env("AIV_DOCUMENTS_KEY", &self.key)
             .env("AIV_IDENTITY_FILE", self.root.path().join("directory"));
         cmd

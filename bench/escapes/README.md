@@ -22,7 +22,7 @@ Without a Kit the script says so and exits 2.
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `67 closed, 7 open, 1 groups skipped` and the native Kit `76 closed, 7 open, 1 groups skipped`. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, N22, P3 and T1 three times on both. E1 to E8 need a Kit with the one syntax. The counts of older Kits on this page were taken without them. Older native Kits leave these open, and N13 to N17 and N19 too:
+N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `74 closed, 7 open, 1 groups skipped` and the native Kit `83 closed, 7 open, 1 groups skipped`. S19 counts as closed there, because the script replays one large file. The rest of S19 is open and not replayed. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, N22, P3 and T1 three times on both. E1 to E8 need a Kit with the one syntax, and V1 to V10 one with `aivk check-private`. The counts of older Kits on this page were taken without them. Older native Kits leave these open, and N13 to N17 and N19 too:
 
 | Kit | Open among N1 to N11 |
 |---|---|
@@ -126,6 +126,17 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | E6 | `syntax/piped` | `aivk check` | `83a3b5aa`, unreleased | `OK`, and the program never ends | T006 |
 | E7 | `syntax/label`, with the row that P012 printed | `aivk check` | `83a3b5aa`, unreleased | T001, because a label counted as a name | `OK` |
 | E8 | `syntax/dollar` | `aivk check` | `83a3b5aa`, unreleased | P007 with `f"total $n"` for an Int | P007 with `f"total $n:d"` |
+| V1 | `terms/book`, `terms/list.txt` | `just docs`, now `aivk check-private` | `474529d3` and every book before it | The book, with the name of a private project as the name of a source file | P428 naming the place, without the name |
+| V2 | none here, `terms.rs` | `just docs`, `node pages/build.mjs` | `0d7ba142` | With `AIV_PRIVATE_TERMS=none` the summary of a searched book, and a site | `NOT SEARCHED`, and no site |
+| V3 | none here, `terms.rs` | `just docs` | `0d7ba142` | `Possible credential in` and the path that holds the private name | P428 without the name |
+| V4 | a repository with a linked worktree, made by the script | `aivk check-private` | `0d7ba142` | `OK` in one checkout for a list that lies in the other | P429 |
+| V5 | none here, `push.rs` | The command for a push in `terms.md` | `0d7ba142` | `OK` for a commit that holds the name while the file on disk does not | `just push-check` refuses |
+| V6 | `terms/generate` | `aivk generate` | `0d7ba142` | `"ok":true` for a project whose manifest holds the name | P428 naming `aiv.toml` |
+| V7 | a list made by the script | `aivk check-private` | `0d7ba142` | `OK` for a list whose lines end with a bare carriage return | P429 |
+| V8 | none here, `terms.rs` | `just docs` with a relative path of the list | `0d7ba142` | P429 after the first search had passed | The book |
+| V9 | `terms/page` | `aivk check-private` | `0d7ba142` | `OK` for `Zor &amp; Blat` in a page | P428 |
+| V10 | `terms/generate` | `aivk generate` | `0d7ba142` | P428 naming `build/manifest.json` | P428 naming `build/aiv_infra/manifest.json` |
+| V11 | none, see below | `terms.rs` | `0d7ba142` | The tests pass without eight lines of the search | A test fails without each line |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
 
@@ -150,4 +161,6 @@ Cases K1 to K7 use the base and approved projects under `rule/`. The case files 
 - The replay of N10 shows the first of its two causes. The second one, a container whose input falls silent, is a step of `bench/arm64/targets/check.sh`.
 - U8c has no input here. It is a list of lines to remove, and `bench/ui/activation/check.sh` is the place where a removed line must fail.
 - U1 to U8 are not in `replay.sh`. It judges a Kit, and the UI library comes from the checkout. `just ui-otp`, `just ui-chromium`, `just ui-native` and `just ui-pixels` judge them. On the library of `7b4d186` the new checks stop at `Keyboard step 9 focus=Covered value=Covered` and at `Tap at 270,250 did not draw Flex`.
+- V1 replays the search and not the publication. The original name is not kept here. The test `the_book_and_the_site_ask_the_kit` in `tools/cli/tests/terms.rs` plants an invented one in a copy of the checkout and runs both generators.
+- V2, V3, V8 and V11 are tests in `tools/cli/tests/terms.rs` and have no input here. Three need Node and a copy of the checkout. V11 is a list of lines to remove. V7 also has a list that is a pipe. It has no replay, because the Kit of `0d7ba142` does not end.
 - The sorting into patterns is one reviewer's judgement.

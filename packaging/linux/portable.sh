@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 kit=${AIVK:-bin/aivk}
 "$kit" new "$work/app" --web
-"$kit" bundle "$work/app" --out "$work/service"
+AIV_PRIVATE_TERMS=none "$kit" bundle "$work/app" --out "$work/service"
 image=erlang:29-slim@sha256:bef861ec135904f9e0e3db5544764ae70e2b537c0ca2eb6cab24f19365497288
 docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev \
     --cap-drop ALL --security-opt no-new-privileges --user 10001:10001 \
