@@ -1,0 +1,42 @@
+docs/research/ui.md
+  s_375caf2c9b7946::t_d81ed12648321f 205,225-226,231,309-310
+CHANGELOG.md
+  s_375caf2c9b7946::t_d81ed12648321f 9-10
+docs/research/arm64.md
+  s_375caf2c9b7946::t_d81ed12648321f 157-160
+packages/ui/src/layout.aivl
+  s_375caf2c9b7946::t_d737919c8e780b 38-42
+bench/arm64/strings.sh
+  s_375caf2c9b7946::t_557d72f643117b 85-96
+tools/cli/src/arm64/emit.rs
+  s_375caf2c9b7946::t_e84fa78447f060 9,25-28,368-374,957-966,968-974,977-982
+  s_375caf2c9b7946::t_488d2e7f4656ec 967
+  s_375caf2c9b7946::t_557d72f643117b 975-976
+tools/cli/tests/arm64.rs
+  s_375caf2c9b7946::t_557d72f643117b 147-166
+  s_375caf2c9b7946::t_ea8ffa9645cabd 146
+bench/arm64/strings/bytes.aivl
+  s_375caf2c9b7946::t_557d72f643117b 1-25
+bench/ui/oracle/checks.aivl
+  s_375caf2c9b7946::t_d737919c8e780b 133-134
+docs/research/escapes.md
+  s_375caf2c9b7946::t_d81ed12648321f 282
+docs/research/Aiv.sha256
+  s_375caf2c9b7946::t_bd1d258b06678f 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "87bcef8be9434cdd5d0eee4363e7908a25b979c3",
+  "prompts": {},
+  "sessions": {
+    "s_375caf2c9b7946": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7864d041-ef9b-48b3-8fba-cc3b41679157",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
