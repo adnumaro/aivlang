@@ -153,8 +153,8 @@ fn unquoted(text: &str) {
     }
 }
 
-/// What a check says about the files of the contract: the code, the file, the
-/// name, and whether it is only open.
+/// What a check says about the files of the contract: the code, the file and the
+/// name.
 type Spot = (String, String, String);
 
 #[derive(Clone)]
@@ -162,7 +162,6 @@ struct Judged {
     ok: bool,
     code: String,
     wrong: BTreeSet<Spot>,
-    open: usize,
     lines: Vec<String>,
 }
 
@@ -198,7 +197,6 @@ fn checked(root: &Path) -> Judged {
             ok: true,
             code: String::new(),
             wrong: BTreeSet::new(),
-            open: 0,
             lines: Vec::new(),
         };
     }
@@ -217,15 +215,14 @@ fn checked(root: &Path) -> Judged {
         let text = |key: &str| one[key].as_str().unwrap().to_owned();
         (text("code"), text("file"), text("field"))
     };
-    let (open, wrong): (Vec<_>, Vec<_>) = all
+    let wrong = all
         .iter()
         .filter(own)
-        .partition(|one| one["open"] == json!(true));
+        .filter(|one| one["open"] != json!(true));
     Judged {
         ok: false,
         code: issue["code"].as_str().unwrap().into(),
-        wrong: wrong.into_iter().map(spot).collect(),
-        open: open.len(),
+        wrong: wrong.map(spot).collect(),
         lines: message.lines().map(str::to_owned).collect(),
     }
 }

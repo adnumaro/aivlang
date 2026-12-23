@@ -4,8 +4,8 @@
 //! serves whoever gives a value and whoever reads one from a file.
 use super::{Problem, Res, file::Sheet, problem, split, types};
 use aiv_transition::{
-    dns_name, fixed_headers, header_text, input_type, kept_headers, path_fault, request_header,
-    service_name, show::Message, type_name,
+    body_place, dns_name, fixed_headers, header_text, input_type, kept_headers, path_fault,
+    request_header, service_name, show::Message, text_name, type_name,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -368,9 +368,9 @@ pub fn judge(name: &str, value: &str) -> Res<String> {
         field,
         value: Some(value),
     };
-    let plain = !value.is_empty() && value.trim() == value && value != "?";
+    // The items of a list lose every blank of Unicode, so a list could hide one.
     let ascii = value.bytes().all(|b| b.is_ascii_graphic() || b == b' ');
-    if !plain || !ascii {
+    if value.trim() != value || !ascii {
         return Err(slot.refuse());
     }
     slot.check()?;
@@ -497,8 +497,8 @@ impl<'a> Slot<'a> {
             }
             // Nobody has to have declared it yet, so only the name can be wrong.
             "reply" | "error" if value != "none" => good(type_name(value)),
-            "text" => good(types::text(value)),
-            "by" => good(types::body(value)),
+            "text" => good(text_name(value)),
+            "by" => good(body_place(value).is_some()),
             "place" => good(types::placed(value).is_some()),
             "fixed" | "keep" => {
                 let fixed = self.field.name == "fixed";

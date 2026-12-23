@@ -15,7 +15,7 @@ use aiv_core::{
     build::Target,
     strings::to_snake_case,
 };
-use aiv_transition::{input_type, limit, type_name};
+use aiv_transition::{body_place, input_type, limit, type_name};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Where a value travels. Only an input of a call uses a header or the path.
@@ -359,26 +359,6 @@ fn complete(ty: &TypeAst) -> Option<(String, String)> {
 /// P007 of the compiler, for a file that has nothing but types.
 const HOLDS: &str = "This file holds pub type declarations and nothing else: no function, constant or alias, no private or opaque type, no attribute and no comment.";
 
-/// A place in the body: a.b, as the manifest accepts it.
-pub fn body(place: &str) -> bool {
-    let key = |key: &str| {
-        (1..=64).contains(&key.len())
-            && key
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
-    };
-    place.split('.').count() <= 8 && place.split('.').all(key)
-}
-
-/// A text of the provider that a constructor can stand for.
-pub fn text(text: &str) -> bool {
-    text.len() <= 64
-        && text.starts_with(|c: char| c.is_ascii_alphabetic())
-        && text
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
-}
-
 /// A place as an author gives it.
 pub fn placed(text: &str) -> Option<Place> {
     match text {
@@ -388,7 +368,9 @@ pub fn placed(text: &str) -> Option<Place> {
             Some(header) => {
                 aiv_transition::header_name(header).then(|| Place::Header(header.into()))
             }
-            None => body(text).then(|| Place::Body(Some(text.into()))),
+            None => body_place(text)
+                .is_some()
+                .then(|| Place::Body(Some(text.into()))),
         },
     }
 }

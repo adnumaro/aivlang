@@ -21,8 +21,8 @@ pub use manifest::{
 };
 pub use outbound::{
     Approval, At, Call, Case, Choice, Destination, Fault, Field, Kind, Piece, Samples, Shape,
-    Template, Text, dns_name, fixed_headers, header_name, header_text, input_type, kept_headers,
-    limit, pascal, path_fault, request_header, rule, type_name,
+    Template, Text, body_place, dns_name, fixed_headers, header_name, header_text, input_type, kept_headers,
+    limit, pascal, path_fault, request_header, rule, text_name, type_name,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};

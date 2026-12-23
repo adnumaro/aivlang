@@ -3967,3 +3967,54 @@ fn a_new_form_is_a_file_after_the_first_fill() {
     let usual = "\nCharge.id=id · Its name says this already, so the form does not list it.\n";
     assert!(said.contains(usual), "{said}");
 }
+
+/// A form that no command wrote can have any name inside. `form --file` reads one
+/// that lies anywhere, so it is the one that could show the name.
+#[test]
+fn a_form_with_a_name_that_is_none_is_no_form() {
+    let dir = project();
+    let root = dir.path();
+    let bytes = fs::read(root.join(FORM)).unwrap();
+    let body = &bytes[..bytes.len() - 32];
+    let own = b"\"gateway\"";
+    let at = body
+        .windows(own.len())
+        .position(|part| part == own)
+        .unwrap();
+    for (name, good) in [
+        ("shop", true),
+        ("Shop", false),
+        ("../shop", false),
+        ("\\u001b[2J", false),
+        ("", false),
+    ] {
+        let name = format!("\"{name}\"");
+        let body = [&body[..at], name.as_bytes(), &body[at + own.len()..]].concat();
+        let file = root.join("other.aivf");
+        fs::write(&file, [&body[..], &Sha256::digest(&body)].concat()).unwrap();
+        let said = String::from_utf8(kit(&["form", "--file"], &file).stdout).unwrap();
+        assert_eq!(said.contains("port=8443"), good, "{name} {said:?}");
+        let none = said.starts_with("No form that this Kit writes · ");
+        assert_eq!(none, !good, "{name} {said:?}");
+    }
+}
+
+/// A file of types without a declaration is as open as one that is missing. The
+/// answer says so also if more is open than it has lines.
+#[test]
+fn an_empty_file_of_types_is_called_empty() {
+    let dir = project();
+    let root = dir.path();
+    let types = root.join(FORM).with_extension("aivl");
+    let calls: Vec<_> = (0..12).map(|i| format!("c{i}.method=GET")).collect();
+    let calls: Vec<_> = calls.iter().map(String::as_str).collect();
+    for (text, more) in [("", &["port=8444"][..]), ("\n \n", &calls)] {
+        fs::write(&types, text).unwrap();
+        set(root, more);
+        let said = String::from_utf8(kit(&["check"], root).stderr).unwrap();
+        let why =
+            " contracts/outbound/gateway.aivl · This file is empty. It declares, as Aiv types, ";
+        assert!(said.contains(why), "{said}");
+        assert_eq!(said.contains("\n  and "), more.len() > 1, "{said}");
+    }
+}

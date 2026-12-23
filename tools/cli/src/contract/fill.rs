@@ -13,7 +13,7 @@ use super::{
 };
 use crate::Diagnostic;
 use aiv_core::{parse::lexer::string_to_keyword, strings::to_snake_case};
-use aiv_transition::pascal;
+use aiv_transition::{body_place, pascal, text_name};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
@@ -36,7 +36,8 @@ pub fn offers(judged: &Judged) -> BTreeMap<String, String> {
             // One text in every object, and each is called like a constructor.
             let named = |text: &String| decl.cases.iter().any(|c| types::alike(text, c));
             let texts = seen.texts.get(&decl.name).into_iter().flatten();
-            let mut by = texts.filter(|(key, texts)| types::body(key) && texts.iter().all(named));
+            let mut by =
+                texts.filter(|(key, texts)| body_place(key).is_some() && texts.iter().all(named));
             if let (Some((key, _)), None) = (by.next(), by.next()) {
                 take(format!("{}.by", decl.name), key);
             }
@@ -52,7 +53,7 @@ pub fn offers(judged: &Judged) -> BTreeMap<String, String> {
                     .iter()
                     .filter(|(d, text)| *d == decl.name && !known(text));
                 let mut alike =
-                    own.filter(|(_, t)| types::alike(t, &item.constructor) && types::text(t));
+                    own.filter(|(_, t)| types::alike(t, &item.constructor) && text_name(t));
                 if let (Some((_, text)), None) = (alike.next(), alike.next()) {
                     take(format!("{}.{}", decl.name, item.constructor), text);
                 }
@@ -67,9 +68,8 @@ pub fn offers(judged: &Judged) -> BTreeMap<String, String> {
             && !seen.decls.contains(&decl.name)
         {
             let texts = seen.unlisted.iter().filter(|((choice, _), _)| choice == of);
-            let mut alike = texts.filter(|((_, text), _)| {
-                types::alike(text, &decl.constructor) && types::text(text)
-            });
+            let mut alike = texts
+                .filter(|((_, text), _)| types::alike(text, &decl.constructor) && text_name(text));
             if let (Some(((_, text), _)), None) = (alike.next(), alike.next()) {
                 take(decl.title(), text);
             }
@@ -189,7 +189,7 @@ pub fn suggest(root: &Path, name: &str, of: &str, seen: &Survey, declared: &mut 
     declared.insert(of.into());
     let places = seen.types(of).into_iter();
     let (mut good, odd): (Vec<_>, Vec<_>) =
-        places.partition(|(path, kind)| types::body(path) && typed(kind));
+        places.partition(|(path, kind)| body_place(path).is_some() && typed(kind));
     let mut keyed = Vec::new();
     for (path, kind) in good.iter_mut().filter(|(_, kind)| kind.contains("Record")) {
         let inner = inner(of, path, declared);

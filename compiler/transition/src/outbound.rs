@@ -381,8 +381,8 @@ pub fn type_name(name: &str) -> bool {
         )
 }
 
-/// The keys of `outer.inner`.
-fn place(path: &str) -> Option<Vec<String>> {
+/// The keys of `outer.inner`, a place in a reply.
+pub fn body_place(path: &str) -> Option<Vec<String>> {
     let path: Vec<_> = path.split('.').map(str::to_owned).collect();
     let valid = |key: &String| {
         (1..=64).contains(&key.len())
@@ -394,7 +394,7 @@ fn place(path: &str) -> Option<Vec<String>> {
 }
 
 /// A text of the provider that becomes a constructor.
-fn text_name(text: &str) -> bool {
+pub fn text_name(text: &str) -> bool {
     text.len() <= 64
         && text.starts_with(|c: char| c.is_ascii_alphabetic())
         && text
@@ -413,7 +413,7 @@ fn fields(rows: &[String], at: impl Fn(usize) -> At, found: &mut Vec<Fault>) -> 
             let path = match path {
                 KEY => vec![KEY.into()],
                 VALUE => Vec::new(),
-                path => place(path)?,
+                path => body_place(path)?,
             };
             Some(Field {
                 name: Some(name).filter(|name| service_name(name))?.into(),
@@ -660,7 +660,7 @@ impl Destination {
         }
         for (name, choice) in &self.choices {
             let whole = |why| Fault::new(At::Type(name.clone(), None), why);
-            let by = place(&choice.by);
+            let by = body_place(&choice.by);
             for (good, why) in [
                 (type_name(name), limit::TYPE),
                 (!shapes.contains_key(name), limit::TAKEN),

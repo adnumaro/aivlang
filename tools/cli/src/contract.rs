@@ -19,7 +19,7 @@ mod types;
 
 use crate::{Diagnostic, MANIFEST};
 use aiv_transition::{
-    Approval, Destination, Samples, input_type,
+    Approval, Destination, Samples, body_place, input_type,
     show::{self, Foreign, Message, Name, Shown},
     shown,
 };
@@ -53,7 +53,7 @@ const SEAL: &str = "seal";
 const ASKS_SINCE: i64 = 5;
 
 /// What the host sends to a test double before anybody approved the contract.
-/// A contract that nobody approved never reads a variable of the environment.
+/// A contract that nobody approved never reads a variable that it names.
 pub const DOUBLE: &str = "aiv-test-credential";
 
 #[derive(Clone)]
@@ -94,7 +94,8 @@ fn repair(problem: &Problem) -> &'static str {
 
 /// Say where: in the text for a reader, and as data. The author pays for each
 /// word, so a file, a sentence and a repair appear once. Everything wrong is
-/// there. A list of what is still open can end early.
+/// there. A list of what is still open can end early, but not before a line about
+/// a whole file: the names that a missing file lacks follow from it.
 fn report(faults: &[Fault]) -> Diagnostic {
     const LINES: usize = 12;
     let (mut file, mut why) = ("", "");
@@ -104,7 +105,8 @@ fn report(faults: &[Fault]) -> Diagnostic {
         let mut left = LINES;
         let all = faults.iter().filter(|fault| {
             left = left.saturating_sub(1);
-            fault.is_wrong() || left > 0 || faults.len() <= LINES
+            let whole = fault.problem.field.is_empty();
+            fault.is_wrong() || whole || left > 0 || faults.len() <= LINES
         });
         all.collect()
     };
@@ -182,7 +184,7 @@ fn quote(text: &str) -> Shown {
 
 /// A key of a reply. One that a form can name is judged. Any other is a text.
 fn key(path: &str) -> String {
-    match types::body(path) {
+    match body_place(path).is_some() {
         true => path.into(),
         false => quote(path).to_string(),
     }
@@ -1702,6 +1704,39 @@ mod tests {
                 file::Sheet::default().set(name, "a").err().unwrap().code,
                 "U002"
             );
+        }
+    }
+
+    /// No value has a blank at an end, is empty or a hole, or holds a byte that a
+    /// terminal or a header could read as something else. Every field, every place.
+    #[test]
+    fn every_field_refuses_what_nobody_can_see() {
+        let named = |kind, owner: &str| -> Vec<String> {
+            let fields = form::fields(kind).iter();
+            fields.map(|f| format!("{owner}{}", f.name)).collect()
+        };
+        let types = ["Charge.order", "Status.Failed", "Status.by"].map(str::to_owned);
+        let names = [named(OUTBOUND, ""), named(CALL, "charge."), types.to_vec()].concat();
+        for name in names {
+            let good = form::about(&name).unwrap().example;
+            assert!(form::judge(&name, good).is_ok(), "{name}={good}");
+            for bad in [
+                "".into(),
+                "?".into(),
+                format!(" {good}"),
+                format!("{good} "),
+            ] {
+                assert!(form::judge(&name, &bad).is_err(), "{name}={bad:?}");
+            }
+            for odd in [
+                '\u{e9}', '\u{a0}', '\u{2028}', '\t', '\n', '\0', '\u{1b}', '\u{7f}',
+            ] {
+                for at in 0..=good.len() {
+                    let mut bad = good.to_owned();
+                    bad.insert(at, odd);
+                    assert!(form::judge(&name, &bad).is_err(), "{name}={bad:?}");
+                }
+            }
         }
     }
 

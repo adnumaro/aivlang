@@ -176,9 +176,15 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
         found.push(Fault::new(&file, problem("U001", 0, "", why), How::Needed));
     }
     let mut decls = Vec::new();
-    match &parts.types {
+    // An empty file declares as much as none.
+    let source = parts.types.as_ref();
+    let source = source.filter(|text| !text.trim().is_empty());
+    match source {
         None => {
-            let why = "This file is missing. It declares, as Aiv types, what the calls send and what the program reads of a reply.";
+            let is = parts.types.as_ref().map_or("missing", |_| "empty");
+            let why = format!(
+                "This file is {is}. It declares, as Aiv types, what the calls send and what the program reads of a reply."
+            );
             found.push(Fault::open(&data, problem("U001", 0, "", why)));
         }
         Some(source) => {
@@ -202,7 +208,7 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
     }
     let reached = types.reached(&d);
     if readable {
-        types.places(sheet, parts.types.is_some());
+        types.places(sheet, source.is_some());
         types.replies(&mut d, &reached);
     } else {
         // Every rule that no type has a part in still holds.

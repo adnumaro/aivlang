@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{Diagnostic, infra::identifier, runtime::shape_id};
 use aiv_transition::{
-    Destination, Field, Kind, Shape, dns_name,
+    Destination, Field, Kind, Shape, body_place, dns_name,
     show::{Foreign, Message, Shown},
     shown,
 };
@@ -824,7 +824,8 @@ pub fn ends<'a>(seen: &'a Survey, decl: &str, field: &str) -> Vec<(&'a str, &'a 
     let snake = |text: &str| aiv_core::strings::to_snake_case(text).to_string();
     let named = |path: &str| {
         let last = path.rsplit('.').next().unwrap_or("");
-        types::body(path) && (snake(last) == field || snake(&path.replace('.', "_")) == field)
+        body_place(path).is_some()
+            && (snake(last) == field || snake(&path.replace('.', "_")) == field)
     };
     let unread = seen.unread(decl);
     let whole: Vec<_> = unread
