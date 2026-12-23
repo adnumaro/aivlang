@@ -1,0 +1,106 @@
+docs/research/status.md
+  s_375caf2c9b7946::t_3d4fc04c36fc6a 37
+packages/ui/web/pack.mjs
+  s_375caf2c9b7946::t_f4d21eabcad2f4 16,59,79
+packages/ui/modules.toml
+  s_375caf2c9b7946::t_43d5add8b4da0a 15
+docs/research/escapes.md
+  s_375caf2c9b7946::t_3d4fc04c36fc6a 21,240,284-299,351
+  s_375caf2c9b7946::t_342df40240ed95 274
+bench/ui/frame/surface.aivl
+  s_375caf2c9b7946::t_f4d21eabcad2f4 15
+bench/ui/oracle/checks.aivl
+  s_375caf2c9b7946::t_c97be0089298f9 106,108-124,165,169-171
+  s_375caf2c9b7946::t_cd7b30349da610 244
+  s_375caf2c9b7946::t_3975d4ae532cb9 70,151-164,173-176,201-205
+  s_375caf2c9b7946::t_780c900d7ee97b 189-200
+  s_375caf2c9b7946::t_36d1053a0f4c00 40
+  s_375caf2c9b7946::t_d71b62f8a71ede 187
+  s_375caf2c9b7946::t_6efb392b740444 103-105,107,125,127,129-131,238
+  s_375caf2c9b7946::t_a091805e29244a 7-10,62,64-69,71-102,126,128,132-150,177-186,188,206,210-230,261,275,278
+  s_375caf2c9b7946::t_3e71b7ade7c4d6 207-209
+  s_375caf2c9b7946::t_d30e3a6b8240ac 166-168,172
+bench/ui/activation/oracle.mjs
+  s_375caf2c9b7946::t_3c6b386da32ebd 102-105,107-110
+  s_375caf2c9b7946::t_431859d3e4e3c4 101,106
+  s_375caf2c9b7946::t_fb4c0fd8125327 62,94
+  s_375caf2c9b7946::t_f4d21eabcad2f4 1-61,63-88,92-93,95-100,111-112
+  s_375caf2c9b7946::t_990071e3ba0bd5 89-91
+docs/research/ui.md
+  s_375caf2c9b7946::t_ae016e697d1484 95,125,137,139,141-143,145,147-152,154,156,158-165,167,169-172,174,176,178,180-189,193,195,198-199,201,203,205,207,213-214,230-235,237,307,312-313
+  s_375caf2c9b7946::t_3d4fc04c36fc6a 191,197,211
+  s_375caf2c9b7946::t_7dab6b72390740 212
+bench/ui/activation/scenes/observe.mjs
+  s_375caf2c9b7946::t_c3ab045f7c52f6 1-27
+docs/research/current.md
+  s_375caf2c9b7946::t_3d4fc04c36fc6a 5,37
+docs/research/Aiv.sha256
+  s_375caf2c9b7946::t_342df40240ed95 1
+packages/ui/web/browser.mjs
+  s_375caf2c9b7946::t_f4d21eabcad2f4 4,54
+bench/ui/activation/src/app.aivl
+  s_375caf2c9b7946::t_0244f24567369a 108,114-122,127
+justfile
+  s_375caf2c9b7946::t_3d4fc04c36fc6a 435,451
+bench/ui/prisma/checks.aivl
+  s_375caf2c9b7946::t_caa6d88af427de 26
+bench/ui/activation/observe.mjs
+  s_375caf2c9b7946::t_0244f24567369a 57,124,129,135,137,160-161
+bench/escapes/README.md
+  s_375caf2c9b7946::t_3d4fc04c36fc6a 96,98,116
+bench/ui/activation/scenes/app.aivl
+  s_375caf2c9b7946::t_e480f2708233f0 6-7,27-29
+  s_375caf2c9b7946::t_c3ab045f7c52f6 1-5,8-11,15,17,19-26,30-137
+  s_375caf2c9b7946::t_5fecac0e2aa4f9 12-14,16,18
+packages/ui/src/design.aivl
+  s_375caf2c9b7946::t_43d5add8b4da0a 10-12
+packages/ui/src/layout.aivl
+  s_375caf2c9b7946::t_97b2e5d5a094ff 161-162,164
+  s_375caf2c9b7946::t_3acee99eeaaa55 125,129,153,181,199,204-206,227,251,253-255,372-374,376
+  s_375caf2c9b7946::t_43d5add8b4da0a 25,28-30,32-34,45,75,80-82,84-88,90-124,126-128,130-131,133-136,138,140-152,154-160,163,165,167-177,179,183-192,194,201-203,207-220,223-226,228-245,247-250,257,262-266,278-280,283,285,287-289,291-293,295-297,306,413,415
+  s_375caf2c9b7946::t_d0cee0833703dd 73-74,76-78
+  s_375caf2c9b7946::t_e4ddb30d270aa0 200
+  s_375caf2c9b7946::t_933468e39bb801 193,195-198
+  s_375caf2c9b7946::t_886f761499da54 222,258-259,261
+  s_375caf2c9b7946::t_fb4c0fd8125327 166,221
+  s_375caf2c9b7946::t_cee803aa8da0ae 302
+  s_375caf2c9b7946::t_431859d3e4e3c4 178,180,182
+  s_375caf2c9b7946::t_115c0ceaeec6c8 79
+bench/ui/activation/pixels/app.aivl
+  s_375caf2c9b7946::t_34db1532540561 87
+  s_375caf2c9b7946::t_3c6b386da32ebd 7-9,120,122,154
+  s_375caf2c9b7946::t_14bba965542996 155
+bench/ui/activation/check.sh
+  s_375caf2c9b7946::t_c3ab045f7c52f6 15-16,21,41
+  s_375caf2c9b7946::t_1684525f354d26 89,101,103,128-129
+  s_375caf2c9b7946::t_5fecac0e2aa4f9 4,62,123-126,131-136,170
+  s_375caf2c9b7946::t_0244f24567369a 90-92,94-95,102,107-108,117-119,127,130
+  s_375caf2c9b7946::t_3c6b386da32ebd 142,147-150
+  s_375caf2c9b7946::t_a6afccf4a9e4ad 104
+  s_375caf2c9b7946::t_431859d3e4e3c4 88
+bench/ui/activation/pixels/observe.mjs
+  s_375caf2c9b7946::t_34db1532540561 63-64
+  s_375caf2c9b7946::t_3c6b386da32ebd 1-7,13,20-22,24-46,48,50-59,61-62,65,73-78,87,89-91,93-96,106-112,115-116,118-119,121-122,124,126
+bench/ui/activation/scenes/domain.aivl
+  s_375caf2c9b7946::t_c3ab045f7c52f6 1
+bench/ui/frame/README.md
+  s_375caf2c9b7946::t_ae016e697d1484 29
+CHANGELOG.md
+  s_375caf2c9b7946::t_3d4fc04c36fc6a 7-11,13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "64374326b47bca997dce32d92cc9b47c3d286c8a",
+  "prompts": {},
+  "sessions": {
+    "s_375caf2c9b7946": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7864d041-ef9b-48b3-8fba-cc3b41679157",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
