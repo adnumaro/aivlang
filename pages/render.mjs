@@ -21,7 +21,7 @@ const chevron = icon('<path d="m6 9 6 6 6-6"/>')
 const link = icon('<path d="m10 14 4-4m-5 0-3 3a4 4 0 1 0 5 6l3-3M10 8l3-3a4 4 0 1 1 6 5l-3 3"/>',16)
 
 // Each stroke interpolates between two profiles of the folded sheet.
-function figure() {
+export function figure() {
   function sheet(a, b, count, color) {
     return Array.from({length: count}, (_, i) => {
       const t = i / (count - 1)

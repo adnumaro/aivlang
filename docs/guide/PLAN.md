@@ -125,25 +125,7 @@ A module page has one sentence that says what the module is for, a short overvie
 
 ## The section on ideology
 
-It goes in the Introduction, after the first program. This is a first draft of the text.
-
-> ### What Aiv believes
->
-> Aiv starts from a few beliefs about how software will be written. They explain choices that would look strange in a language for people. They are positions, not results. When a belief predicts something, it links to the assumption that could prove it wrong.
->
-> **An agent writes all the code, and no person has to review it.** A person decides what the software must do. Aiv does not need to be easy for a person to write. It has no classes and no inheritance, and it leaves out constructs whose main purpose is to help a person organize a large program.
->
-> **People approve the contract.** The contract says what each part of a program may read, write and call. The compiler holds the code to it.
->
-> **Choosing how to do something is not permission to do more.** The agent picks the implementation. It cannot give itself new rights. A function that writes has to say so, even when a helper does the writing.
->
-> **There should be one way to write each thing.** A choice between two spellings costs the author something and gives nothing back. Of the 172 operations we have compared, 142 have a single spelling today.
->
-> **Nobody should write what the contract already settles.** The Kit generates it, and shows it when somebody asks.
->
-> **An agent should read only what its change touches.** An application can grow without limit. What the agent has to understand to change one operation should not grow with it.
->
-> **Say what is not known.** A call to an outside service can end without a clear answer, and a program has to handle that case by name. These pages do the same: what we assume has its own place in the menu.
+It opens the Introduction, before anything else, and its text lives in `pages/introduction.md`. The first belief is the starting point and stands out. The other six follow in two columns. In the source they are ordinary sections, so each one has its own link.
 
 ## First list of assumptions
 

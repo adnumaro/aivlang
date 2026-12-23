@@ -1,10 +1,50 @@
 # Introduction
 
-In this guide we install Aiv, run a first program and look at one that Aiv refuses. We end with the beliefs behind the language.
+In this guide we start with the beliefs behind Aiv. Then we install it, run a first program and look at one that Aiv refuses.
 
 Aiv is an experimental programming language for software that an AI agent writes from the requirements of a person. It has static types and runs on the Erlang virtual machine. Its compiler checks which modules may call each other, and what each function may do besides computing a value, such as printing or writing to a database.
 
 > Aiv is a research preview. It changes often, and a new version can refuse a program that an older one accepted. Nobody has audited its security. Use it only with data that you can afford to lose.
+
+## What Aiv believes
+
+Aiv starts from a few beliefs about how software will be written. They explain choices that would look strange in a language for people. They are positions, not results.
+
+### An agent writes all the code, and no person has to review it
+
+A person decides what the software must do. Aiv does not need to be easy for a person to write. It has no classes and no inheritance, and it leaves out constructs whose main purpose is to help a person organize a large program.
+
+### People approve the contract
+
+The contract says what each part of a program may read, write and call. The compiler holds the code to it.
+
+### Choosing how is not permission to do more
+
+The agent picks the implementation. It does not get to give itself new rights. Aiv refuses a function that [starts to print](#a-program-that-aiv-refuses) without saying so.
+
+### There should be one way to write each thing
+
+A choice between two spellings costs the author something and gives nothing back. Of the 172 operations we have compared, 142 have a single spelling today.
+
+### Nobody should write what the contract already settles
+
+Aiv generates it, and shows it when somebody asks.
+
+### An agent should read only what its change touches
+
+An application can grow without limit. What the agent has to understand to change one operation should not grow with it.
+
+### Say what is not known
+
+A call to an outside service can end without a clear answer, and a program has to handle that case by name. We do the same here: what we think but have not checked has [its own place](what-counts-as-an-assumption.md) in the menu.
+
+## How to read these pages
+
+The menu has two tabs. **Pages** holds the guides, in the order in which we suggest you read them. **Modules** describes everything that a program can call, starting with [Kernel](kernel.md).
+
+Under each program you see what it really prints. We run them all with Aiv {{version}} every time we build these pages. When Aiv refuses a program, you see the first lines of its message.
+
+These pages say what Aiv does. How we found out, with every trial and its failures, is in the [research archive](../research.html).
 
 ## Installation
 
@@ -85,28 +125,4 @@ Hello, Ada!
 
 The same rule covers reading and writing data. It also follows the calls: `main` calls `greeting`, so `main` has to name `Print` too.
 
-## What Aiv believes
-
-Aiv starts from a few beliefs about how software will be written. They explain choices that would look strange in a language for people. They are positions, not results.
-
-**An agent writes all the code, and no person has to review it.** A person decides what the software must do. Aiv does not need to be easy for a person to write. It has no classes and no inheritance, and it leaves out constructs whose main purpose is to help a person organize a large program.
-
-**People approve the contract.** The contract says what each part of a program may read, write and call. The compiler holds the code to it.
-
-**Choosing how to do something is not permission to do more.** The agent picks the implementation. It does not get to give itself new rights. That is why `greeting` could not start printing on its own.
-
-**There should be one way to write each thing.** A choice between two spellings costs the author something and gives nothing back. Of the 172 operations we have compared, 142 have a single spelling today.
-
-**Nobody should write what the contract already settles.** The Kit generates it, and shows it when somebody asks.
-
-**An agent should read only what its change touches.** An application can grow without limit. What the agent has to understand to change one operation should not grow with it.
-
-**Say what is not known.** A call to an outside service can end without a clear answer, and a program has to handle that case by name. We try to do the same here. What we think but have not checked has [its own place](what-counts-as-an-assumption.md) in the menu.
-
-## How to read these pages
-
-The menu has two tabs. **Pages** holds the guides, in the order in which we suggest you read them. **Modules** describes everything that a program can call, starting with [Kernel](kernel.md).
-
-Under each program you see what it really prints. We run them all with Aiv {{version}} every time we build these pages. When Aiv refuses a program, you see the first lines of its message.
-
-These pages say what Aiv does. How we found out, with every trial and its failures, is in the [research archive](../research.html).
+We have used texts so far. The next guide goes through the other basic types.

@@ -6,6 +6,7 @@ import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync}
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {escape, renderCurrent} from '../research/portal/current.mjs';
+import {figure} from '../../pages/render.mjs';
 import {siteHeader, siteStyles} from '../../pages/shell.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -110,6 +111,13 @@ function example(blocks, i) {
   return `<div class="example">${pre(kind === 'values' ? highlight(code) : escape(code))}${kind === 'values' ? '<div class="result"><span>All true</span></div>' : ''}</div>`;
 }
 
+// The beliefs are ordinary sections in the source. The first one is the starting point of the others.
+function beliefs(html) {
+  return html.replace(/(<h2 id="what-aiv-believes">[\s\S]*?)(<h3[\s\S]*?)(?=<h2)/, (_, intro, rest) => {
+    const [first, ...others] = rest.split(/(?=<h3)/).map(text => `<section>${text}</section>`);
+    return `${intro}<div class="premise">${first}${figure()}</div><div class="beliefs">${others.join('')}</div>`;
+  });
+}
 for (const page of written) {
   const {body} = renderCurrent(page.text, href => {
     if (/^https:\/\//.test(href) || href === '../research.html') return href;
@@ -117,7 +125,7 @@ for (const page of written) {
     page.links = [...page.links ?? [], [id || page.id, anchor, href]];
     return (id && id !== page.id ? id + '.html' : '') + (anchor ? '#' + anchor : '');
   }, 'x');
-  page.body = body.replaceAll('id="x-', 'id="').replaceAll('href="#x-', 'href="#')
+  page.body = beliefs(body.replaceAll('id="x-', 'id="').replaceAll('href="#x-', 'href="#'))
     .replace(/<p[^>]*>@@(\d+)@@<\/p>/g, (_, i) => example(page.blocks, +i));
   page.anchors = new Set(Array.from(page.body.matchAll(/ id="([^"]+)"/g), match => match[1]));
   page.sections = [];
@@ -153,7 +161,7 @@ function sidebar(page) {
       const item = pages.get(id);
       return entry({title, href: item.source && id + '.html', children: item.sections ?? []}, id === page.id, id === page.id);
     }).join('') + '</ul></section>').join('') + '</div>').join('');
-  return `<aside id="menu"><div class="name"><a href="introduction.html">Documentation</a><span>v${version}</span>
+  return `<aside id="menu"><div class="name"><p><a href="introduction.html">Documentation</a><span>v${version}</span></p>
 <button type="button" id="open" aria-expanded="false" aria-controls="lists">Menu</button></div>
 <div id="lists"><div class="tabs">${tabs}</div>
 <label class="filter" hidden><span class="sr">Filter the menu</span><input type="search" placeholder="Filter pages and sections" autocomplete="off"></label>
