@@ -1,0 +1,53 @@
+entry = "feed"
+
+[modules.domain]
+exports = []
+
+[modules.feed]
+imports = ["aiv/tx", "domain"]
+exports = ["main"]
+
+[modules.reading]
+imports = ["aiv/outbound/library", "domain"]
+exports = ["ask", "took"]
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_FEED_KEY"
+
+[postgres]
+role = "aiv_feed"
+
+[access]
+read = { stage = "member", source = "member", cursor = "owner", titles = "member" }
+
+[web]
+base = "/feeds"
+
+[dispatch]
+on = "stage=Reading"
+people = ["Idle"]
+send = { call = "library.page", key = "key", request = "reading.ask", settle = "reading.took" }
+lookup = { call = "library.page", key = "key", request = "reading.ask", settle = "reading.took" }
+deadline_seconds = 3600
+
+[outbound.library]
+host = "localhost"
+port = 8443
+timeout_ms = 3000
+max_bytes = 65536
+secret_env = "LIBRARY_KEY"
+test_loopback = true
+
+[outbound.library.types]
+Page = ["entries:List(String)", "next:String?"]
+
+# One decision may read at most five pages.
+[outbound.library.calls.page]
+method = "GET"
+path = "/v1/entries?source={source}&cursor={cursor}"
+headers = { request-id = "key" }
+inputs = ["key:String", "source:String", "cursor:String"]
+reply = "Page"
+sequence = 5

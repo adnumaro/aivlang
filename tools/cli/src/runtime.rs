@@ -331,7 +331,10 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
     } else {
         let call = if let Some(schema) = &app.vote_shape {
             let id = storage_shape(app);
-            let vote = if app.gate.as_ref().is_some_and(|g| g.unary) {
+            let vote = if !admin.is_empty() && app.dispatch.is_some() {
+                // The dispatcher asks another process, see delivery_entry.
+                "aiv_vote(_,_,_) -> error(no_program)."
+            } else if app.gate.as_ref().is_some_and(|g| g.unary) {
                 r#"aiv_vote(_,Next,_) -> case '$entry':main(Next) of true -> commit; false -> {reject,<<"invalid">>} end."#
             } else {
                 "aiv_vote(Key,Next,Prior) -> '$entry':main(Key,Next,Prior)."
@@ -389,7 +392,11 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 "main([\"--repartition\" | Args]) -> repartition(Args);\n"
             };
             let records = app.web.as_ref().is_some_and(|web| web.records.is_some());
-            let guarded = if records {
+            // The dispatcher reads and signs guarded revisions. It serves nobody.
+            let queue = !admin.is_empty() && app.dispatch.is_some();
+            let guarded = if queue && app.gate.is_some() {
+                "-define(AIV_GATED,true)."
+            } else if records {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_RECORD_HOST,true)."
             } else if has_ui(app) {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_HTTPS_ONLY,true)."
@@ -400,6 +407,12 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             } else {
                 ""
             };
+            let asks = app
+                .dispatch
+                .as_ref()
+                .filter(|_| app.gate.is_some() && !queue)
+                .map(crate::delivery::asks)
+                .unwrap_or_default();
             let access = app
                 .gate
                 .as_ref()
@@ -415,6 +428,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let web = app
                 .web
                 .as_ref()
+                .filter(|_| !queue)
                 .map(|web| {
                     let ui = if has_ui(app) {
                         [
@@ -463,7 +477,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
-                 {fallback}{tail}\n{topology}{guarded}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
+                 {fallback}{tail}\n{topology}{guarded}{asks}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
                 aiv_server::LEDGER
             )
         }
@@ -501,8 +515,17 @@ pub(crate) fn compile_with_admin(
     // Every application module is a root. External harnesses may call its
     // public operations even when main does not. The packager links builtins
     // separately, using the imports left after Erlang code generation.
+    // A dispatcher's child gets only what its operations reach.
+    #[cfg(feature = "server")]
+    let sliced = app
+        .dispatch
+        .as_ref()
+        .filter(|_| !admin.is_empty())
+        .map(|delivery| crate::delivery::program(app, delivery));
+    #[cfg(not(feature = "server"))]
+    let sliced = None;
     let mut files = vec!["+deterministic".into(), "aiv_entry.erl".into()];
-    for (name, module) in &app.modules {
+    for (name, module) in sliced.as_ref().unwrap_or(&app.modules) {
         let file = format!("{}.erl", backend::beam_name(&module.name));
         if let Some(web) = &app.web
             && web.records.is_some()
@@ -526,7 +549,29 @@ pub(crate) fn compile_with_admin(
     }
     fs::write(dir.join("package.escript"), aiv_runtime::PACKAGE)?;
     crate::external::link(app, dir)?;
-    tool(app, "escript", dir, &["package.escript".into()])?;
+    let mut args = vec!["package.escript".into()];
+    // What the program would run beside, and how the packager keeps it away.
+    let (held, secret) = match app.mode {
+        Entry::Transaction if !admin.is_empty() && app.dispatch.is_some() => ("dispatch", ""),
+        Entry::Transaction | Entry::Private => ("shared", "the ledger and its keys"),
+        Entry::Console if !app.outbound.is_empty() => ("shared", "the credential of [outbound]"),
+        Entry::Console | Entry::Worker => ("", ""),
+    };
+    if !held.is_empty() {
+        fs::write(dir.join("aiv_apply.erl"), aiv_runtime::APPLY)?;
+        args.push(held.into());
+    }
+    let packaged = tool(app, "escript", dir, &args);
+    if let Ok(found) = fs::read_to_string(dir.join("refused")) {
+        return Err(Diagnostic::project(
+            "N105",
+            format!(
+                "{} It would run beside {secret}. Its source passed every check, so the compiler is at fault. Report it with the source of that module. Nothing was built.",
+                outbound::refused(&found, "cannot join the program")
+            ),
+        ));
+    }
+    packaged?;
     Ok(dir.join("program.escript"))
 }
 

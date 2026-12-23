@@ -262,7 +262,7 @@ fn an_option_that_could_go_round_the_comparison_is_known() {
         ("inspect", "crypto help json samples web"),
         (
             "dispatch",
-            "cancel followers help include-history install limit on postgres receiver stage-only status workers",
+            "cancel followers help include-history install limit on postgres receiver stage-only status unread-to-review workers",
         ),
     ] {
         let out = Command::new(KIT)

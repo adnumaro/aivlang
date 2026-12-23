@@ -2,6 +2,8 @@
 
 **0.3.0-dev.10 · 23 December 2026**
 
+**Unreleased work** · A guarded web service can [send its people's decisions](outbound.md#serve-people-and-send-from-one-project) to several approved services through one queue. The queue makes [seven promises](outbound.md#what-the-queue-promises) and gives every answer of a provider a place. No module of the program runs beside the credential of a delivery. Start each pass with `aivk dispatch`.
+
 **New in this build** · One `matches` call has [a budget of work](arm64.md#time-of-one-match) and [16 MB of memory](arm64.md#where-otp-gives-up), and past either one the answer is `False`. The slowest pattern known takes 0.72 s. A recursion always answers `False`, and a pattern with a back reference does for a text of more than 2,048 bytes. The Kit refuses a file of [recorded replies](outbound.md#limits-of-the-comparison) above 64 MiB before it reads it. A killed Kit leaves no copy of the replies behind, except in the cases that the chapter names.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
@@ -28,6 +30,13 @@ Aiv is an experimental language for software written by an agent from product re
 - [Package the service](bundle.md) in one OTP archive with the [PostgreSQL client](../../packages/postgres/README.md) and [deploy it across hosts](transport.md) with verified TLS. Place the projects of a document service on [several primaries](shards.md) and [move them online](rebalance.md).
 
 **Call an external service** · A program can [call an approved destination](outbound.md) and must give `Unknown` its own row. Keep recorded replies in `samples/DESTINATION.toml` and `aivk check` [compares them with the declaration](outbound.md#compare-the-declaration-with-recorded-replies). A provider that changes after the recording stays invisible. The comparison has [limits of memory and time](outbound.md#limits-of-the-comparison), but reading the files has only one, 64 MiB for each. Several large files, or one that is hard to parse, can still take gigabytes of memory.
+
+**Send a committed decision** · `aivk dispatch` [sends each decision once](outbound.md#what-the-queue-promises) and gives every answer of the provider a place.
+
+- One queue holds [several calls](outbound.md#several-calls-in-one-queue), and an answer can [lead to the next call](outbound.md#follow-an-answer-to-its-end) up to an approved number.
+- A guarded web service can [send what its people decide](outbound.md#serve-people-and-send-from-one-project).
+- The program runs in [a process without the credentials](outbound.md#keep-the-program-away-from-the-credentials) and loads only modules that cannot act.
+- A new queue [names the open deliveries](outbound.md#replace-a-queue) that it would forget. An operator starts each pass and closes what needs a person.
 
 **Publish and deliver** · An optional [online issuer](issuer.md) controls current approvals. [Publication](publication.md) survives races and lost replies, and [follower inboxes](followers.md) recover notices. Run `just publication-check` on PostgreSQL 19.
 

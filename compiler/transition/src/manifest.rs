@@ -690,7 +690,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             {
                 return Diagnostic::project(
                     "N101",
-                    "Declare host, timeout_ms and max_bytes in [outbound.name]. Optional port, secret_env, test_loopback, body, fixed, keep, error and samples. Name records and closed sets in [outbound.name.types]. In [outbound.name.calls.name] declare method, path, inputs and reply. Optional headers, accept and refuse. Never paste a credential.",
+                    "Declare host, timeout_ms and max_bytes in [outbound.name]. Optional port, secret_env, test_loopback, body, fixed, keep, error and samples. Name records and closed sets in [outbound.name.types]. In [outbound.name.calls.name] declare method, path, inputs and reply. Optional headers, accept, refuse and sequence, from 1 to 1000. Never paste a credential.",
                 );
             }
             if let Some(dispatch) = table.as_ref().and_then(|t| t.get("dispatch"))

@@ -1054,6 +1054,9 @@ fn check_once(
         let distributed = web.as_ref().is_some_and(|web| !web.shards.is_empty());
         app.storage = crate::database::storage(&app.mode, encryption, postgres, distributed)?;
         if let Some(web) = web {
+            if app.dispatch.is_some() {
+                crate::delivery::served(&web)?;
+            }
             app.web = Some(crate::web::check(app, web, rule)?);
         }
         app.manifest_hash = runtime::shape_id(config);

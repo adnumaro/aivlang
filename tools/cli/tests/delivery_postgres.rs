@@ -10,7 +10,7 @@ use std::{
     collections::BTreeMap,
     fs::{self, File},
     io::{BufRead, BufReader, Read, Write},
-    os::unix::process::CommandExt,
+    os::unix::{fs::PermissionsExt, process::CommandExt},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio},
     thread,
@@ -20,9 +20,40 @@ use tempfile::{TempDir, tempdir};
 
 #[path = "delivery/fault.rs"]
 mod fault;
+#[path = "delivery_postgres/promises.rs"]
+mod promises;
+#[path = "delivery_postgres/review.rs"]
+mod review;
+#[path = "delivery_postgres/routes.rs"]
+mod routes;
+#[path = "delivery_postgres/sequence.rs"]
+mod sequence;
+#[path = "delivery_postgres/served.rs"]
+mod served;
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const TOKEN: &str = "synthetic-gateway-key";
+
+thread_local! {
+    /// Each text that an edit of a variant looks for, and whether a file had it.
+    static LOOKED: std::cell::RefCell<BTreeMap<String, bool>> = const { std::cell::RefCell::new(BTreeMap::new()) };
+}
+
+/// Replace a text in one file of an example. An edit sees every file, and
+/// `copy` fails if none of them has the text. Otherwise a test would go on with
+/// the example as it is, and pass.
+trait Swap {
+    fn swap(&self, from: &str, to: &str) -> String;
+}
+
+impl Swap for str {
+    fn swap(&self, from: &str, to: &str) -> String {
+        LOOKED.with_borrow_mut(|looked| {
+            *looked.entry(from.to_owned()).or_default() |= self.contains(from);
+        });
+        self.replace(from, to)
+    }
+}
 
 fn random() -> String {
     let mut bytes = [0; 32];
@@ -67,6 +98,17 @@ impl Drop for Trial {
 
 impl Trial {
     fn new() -> Self {
+        let trial = Self::empty();
+        let app = trial.variant("app", |text| text);
+        trial.operator("deploy", &app, &[]);
+        assert_eq!(trial.install(&[])["skipped"], 0);
+        let built = trial.quiet(Command::new(KIT).arg("build").arg(&app).output().unwrap());
+        assert!(built.status.success());
+        trial
+    }
+
+    /// Two logins, a namespace and a provider. No project is deployed.
+    fn empty() -> Self {
         let owner_url = std::env::var("AIV_TEST_DATABASE_URL").unwrap();
         let (_, endpoint) = owner_url.split_once('@').unwrap();
         assert!(!endpoint.contains(['@', ',', '?', '#']));
@@ -108,11 +150,6 @@ impl Trial {
             dir,
         };
         trial.port = trial.line()["honest"].to_string();
-        let app = trial.variant("app", |text| text);
-        trial.operator("deploy", &app, &[]);
-        assert_eq!(trial.install(&[])["skipped"], 0);
-        let built = trial.quiet(Command::new(KIT).arg("build").arg(&app).output().unwrap());
-        assert!(built.status.success());
         trial
     }
 
@@ -132,29 +169,119 @@ impl Trial {
 
     #[track_caller]
     fn install(&self, extra: &[&str]) -> Value {
+        self.installs(&self.dir.path().join("app"), extra)
+    }
+
+    #[track_caller]
+    fn installs(&self, root: &Path, extra: &[&str]) -> Value {
         let args = [&["--install", self.sender.as_str()], extra].concat();
-        let out = self.operator("dispatch", &self.dir.path().join("app"), &args);
+        let out = self.operator("dispatch", root, &args);
         serde_json::from_slice(&out.stdout).unwrap()
+    }
+
+    /// Install under the present key, with the former one at hand.
+    #[track_caller]
+    fn renews(&self, root: &Path, former: &str, extra: &[&str]) -> Value {
+        let mut install = self.command("dispatch", root);
+        install
+            .args(["--install", &self.sender])
+            .args(extra)
+            .env("AIV_ADMIN_DATABASE_URL", &self.owner_url)
+            .env("AIV_DISPATCH_PREVIOUS_KEY", former);
+        self.report(install.spawn().unwrap())
+    }
+
+    /// The installation refuses to forget. Return what it says.
+    #[track_caller]
+    fn forgets(&self, root: &Path, extra: &[&str]) -> String {
+        let out = self.operate(
+            root,
+            &[&["--install", self.sender.as_str()], extra].concat(),
+        );
+        assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+        let text = String::from_utf8(out.stderr).unwrap();
+        assert!(text.starts_with("Q504 "), "{text}");
+        text
+    }
+
+    /// A PATH whose compiler changes one line of the generated dispatcher first.
+    /// It fails if the line is not there, so that no test loses its stop.
+    fn changed_host(&self, name: &str, path: &str, line: &str, with: &str) -> String {
+        let erlc = std::env::split_paths(path)
+            .map(|folder| folder.join("erlc"))
+            .find(|file| file.is_file())
+            .unwrap();
+        let bin = self.dir.path().join(name);
+        fs::create_dir(&bin).unwrap();
+        fs::write(
+            bin.join("erlc"),
+            format!(
+                "#!/bin/sh\nif [ -f aiv_entry.erl ]; then\n  sed -i.whole 's|{line}|{with}|' aiv_entry.erl\n  \
+                 grep -qF -- '{with}' aiv_entry.erl || exit 9\nfi\nexec '{}' \"$@\"\n",
+                erlc.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(bin.join("erlc"), fs::Permissions::from_mode(0o755)).unwrap();
+        format!("{}:{path}", bin.display())
+    }
+
+    /// A dispatcher that stops before `line` until the test opens the gate.
+    fn paused_host(&self, line: &str) -> (String, Pause) {
+        self.paused_host_in("changed", line)
+    }
+
+    fn paused_host_in(&self, name: &str, line: &str) -> (String, Pause) {
+        self.paused_host_on(name, &std::env::var("PATH").unwrap(), line)
+    }
+
+    /// The same behind another change of the generated dispatcher.
+    fn paused_host_on(&self, name: &str, base: &str, line: &str) -> (String, Pause) {
+        let (reached, gate) = (
+            self.dir.path().join(format!("{name}-reached")),
+            self.dir.path().join(format!("{name}-gate")),
+        );
+        // A test that failed takes its folder with it. Do not wait for it then.
+        let home = self.dir.path();
+        let wait = format!(
+            "(fun Stop() -> case filelib:is_file({gate:?}) of true -> ok; false -> true = filelib:is_dir({home:?}), timer:sleep(10), Stop() end end)()"
+        );
+        let with = format!("begin ok = file:write_file({reached:?},<<>>), {wait} end, {line}");
+        let path = self.changed_host(name, base, line, &with);
+        (path, Pause { reached, gate })
+    }
+
+    fn operate(&self, root: &Path, args: &[&str]) -> Output {
+        let mut command = self.command("dispatch", root);
+        command.env("AIV_ADMIN_DATABASE_URL", &self.owner_url);
+        self.quiet(command.args(args).output().unwrap())
     }
 
     /// The example with its test port, after an edit to any of its files.
     fn variant(&self, name: &str, edit: impl Fn(String) -> String) -> PathBuf {
+        self.copy("payments", name, edit)
+    }
+
+    fn copy(&self, example: &str, name: &str, edit: impl Fn(String) -> String) -> PathBuf {
         let root = self.dir.path().join(name);
         fs::create_dir_all(root.join("src")).unwrap();
-        let example = Path::new("../../examples/payments");
+        let example = Path::new("../../examples").join(example);
         let mut edited = name == "app";
-        for file in [
-            "aiv.toml",
-            "src/adapter.aivl",
-            "src/domain.aivl",
-            "src/payment.aivl",
-        ] {
-            let text = fs::read_to_string(example.join(file)).unwrap();
+        LOOKED.take();
+        let sources = fs::read_dir(example.join("src")).unwrap();
+        let sources = sources.map(|f| format!("src/{}", f.unwrap().file_name().to_str().unwrap()));
+        for file in sources.chain(["aiv.toml".to_owned()]) {
+            let text = fs::read_to_string(example.join(&file)).unwrap();
             let text = text
                 .replacen("port = 8443", &format!("port = {}", self.port), 1)
                 // A loaded machine must not turn a slow handshake into Unsent.
                 .replacen("timeout_ms = 3000", "timeout_ms = 20000", 1)
-                .replacen("\"aiv_payments\"", &format!("{:?}", self.service), 1);
+                .replacen("\"aiv_payments\"", &format!("{:?}", self.service), 1)
+                .replacen("\"aiv_checkout\"", &format!("{:?}", self.service), 1)
+                .replacen("\"aiv_feed\"", &format!("{:?}", self.service), 1)
+                .replacen("LIBRARY_KEY", "GATEWAY_KEY", 1)
+                .replacen("AIV_FEED_KEY", "AIV_PAYMENTS_KEY", 1)
+                .replacen("AIV_CHECKOUT_KEY", "AIV_PAYMENTS_KEY", 1);
             // Only `sampled` writes samples, so only it states them.
             let text = text
                 .lines()
@@ -166,6 +293,9 @@ impl Trial {
             fs::write(root.join(file), changed).unwrap();
         }
         assert!(edited, "{name} is the example itself");
+        for (text, found) in LOOKED.take() {
+            assert!(found, "No file of {name} has {text}");
+        }
         root
     }
 
@@ -177,13 +307,9 @@ impl Trial {
             .collect();
         let replies = samples.matches("\nexpect = ").count();
         let root = self.variant(name, |text| {
-            text.replacen(
-                "[outbound.gateway]\n",
-                &format!(
+            text.swap("[outbound.gateway]\n", &format!(
                     "[outbound.gateway]\nsamples = {{ replies = {replies}, sha256 = \"{digest}\" }}\n"
-                ),
-                1,
-            )
+                ))
         });
         fs::create_dir(root.join("samples")).unwrap();
         fs::write(root.join("samples/gateway.toml"), samples).unwrap();
@@ -191,6 +317,13 @@ impl Trial {
     }
 
     /// Without a lookup every unknown delivery stays visible.
+    /// The same program under another selector is another queue.
+    fn another_queue(&self) -> PathBuf {
+        self.variant("next", |text| {
+        text.swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Failed]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n")
+    })
+    }
+
     fn blind(&self) -> PathBuf {
         self.variant("blind", without_lookup)
     }
@@ -310,6 +443,34 @@ impl Trial {
         self.line()
     }
 
+    /// The key that the provider got with the call for this order.
+    fn seen_ticket(&mut self, order: &str) -> String {
+        self.seen()[format!("ticket {order}")]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    /// Let the gated replies of the provider go.
+    fn open(&mut self) {
+        self.input.write_all(b"open\n").unwrap();
+    }
+
+    /// Let every lease end now.
+    fn expire(&self) {
+        self.queue()
+            .batch_execute("UPDATE jobs SET expires=clock_timestamp()-interval '1 second' WHERE state IN ('active','sending')")
+            .unwrap();
+    }
+
+    #[track_caller]
+    fn close(&self, root: &Path, ticket: &Value) {
+        let mut close = self.command("dispatch", root);
+        close.args(["--cancel", ticket.as_str().unwrap()]);
+        let closed = self.report(close.spawn().unwrap());
+        assert_eq!(closed["cancelled"], true);
+    }
+
     fn queue(&self) -> Client {
         let mut db = Client::connect(&self.owner_url, NoTls).unwrap();
         db.batch_execute(&format!(
@@ -318,6 +479,25 @@ impl Trial {
         ))
         .unwrap();
         db
+    }
+}
+
+struct Pause {
+    reached: PathBuf,
+    gate: PathBuf,
+}
+
+impl Pause {
+    fn wait(&self) {
+        let start = Instant::now();
+        while !self.reached.exists() {
+            assert!(start.elapsed().as_secs() < 90, "The host did not stop");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn open(&self) {
+        fs::write(&self.gate, "").unwrap();
     }
 }
 
@@ -476,18 +656,19 @@ fn a_lost_reply_stays_unknown_until_a_lookup_settles_it() {
 fn a_killed_dispatcher_never_sends_twice() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "held-1")]);
-    // The lease outlives the call budget. Keep it short enough to wait for.
-    let app = trial.variant("killed", |text| {
-        text.replacen("timeout_ms = 20000", "timeout_ms = 8000", 1)
-    });
+    let app = trial.dir.path().join("app");
     let mut child = trial
         .command("dispatch", &app)
         .process_group(0)
         .spawn()
         .unwrap();
-    let limit = Instant::now() + Duration::from_secs(20);
+    // A pass that ends without a charge is a finding. A slow one is not.
+    let start = Instant::now();
     while trial.seen()["charged held-1"] != 1 {
-        assert!(Instant::now() < limit, "The provider saw no charge");
+        if child.try_wait().unwrap().is_some() {
+            panic!("The pass ended without a charge: {}", trial.report(child));
+        }
+        assert!(start.elapsed().as_secs() < 90, "The provider saw no charge");
         thread::sleep(Duration::from_millis(20));
     }
     // The money moved. No process survives to record it.
@@ -499,19 +680,19 @@ fn a_killed_dispatcher_never_sends_twice() {
     child.wait().unwrap();
     assert_eq!(trial.stages(&["p1"]), [row("Pending", "", "")]);
     // The mark is durable. A new dispatcher sees it and does not claim the job.
+    // On a slow machine the lease could end first, and then it looks it up.
+    trial
+        .queue()
+        .batch_execute("UPDATE jobs SET expires=clock_timestamp()+interval '1 hour'")
+        .unwrap();
     let during = trial.dispatch(&app);
     assert_eq!(counts(&during), BTreeMap::from([("sending", 1)]));
-    let after = loop {
-        assert!(
-            Instant::now() < limit + Duration::from_secs(40),
-            "The lease never expired"
-        );
-        let report = trial.dispatch(&app);
-        if report["sending"] == 0 {
-            break report;
-        }
-        thread::sleep(Duration::from_millis(500));
-    };
+    // Do not wait for the lease. The database decides that it has run out.
+    trial
+        .queue()
+        .batch_execute("UPDATE jobs SET expires=clock_timestamp()-interval '1 second'")
+        .unwrap();
+    let after = trial.dispatch(&app);
     assert_eq!(counts(&after), BTreeMap::from([("sent", 1)]));
     assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_held-1", "")]);
     let seen = trial.seen();
@@ -587,24 +768,33 @@ fn competing_dispatchers_send_each_commit_once() {
 fn an_unanswered_delivery_is_escalated_after_its_deadline() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "unrecorded-1")]);
-    // The first pass starts several processes for the program before it reaches
-    // the deadline check. Leave room for them on a busy machine.
-    let brief = trial.variant("brief", |text| {
-        text.replacen("deadline_seconds = 86400", "deadline_seconds = 8", 1)
+    let app = trial.variant("hour", |text| {
+        text.swap("deadline_seconds = 86400", "deadline_seconds = 3600")
     });
-    let first = trial.dispatch(&brief);
-    assert_eq!(
-        counts(&first),
-        BTreeMap::from([("claims", 1), ("unknown", 1)])
-    );
-    thread::sleep(Duration::from_secs(8));
-    let late = trial.dispatch(&brief);
+    // Move the start of the attempt back. How long the passes take on this
+    // machine then says nothing about the deadline.
+    let older = |trial: &Trial| {
+        trial
+            .queue()
+            .batch_execute("UPDATE ownership SET started=started-interval '35 minutes'")
+            .unwrap();
+    };
+    let open = |claims: &[(&'static str, u64)]| {
+        let mut open = BTreeMap::from([("unknown", 1)]);
+        open.extend(claims.iter().copied());
+        open
+    };
+    assert_eq!(counts(&trial.dispatch(&app)), open(&[("claims", 1)]));
+    older(&trial);
+    assert_eq!(counts(&trial.dispatch(&app)), open(&[]));
+    older(&trial);
+    let late = trial.dispatch(&app);
     assert_eq!(counts(&late), BTreeMap::from([("escalated", 1)]));
     assert_eq!(review(&late), [("p1", "escalated")]);
     let lookups = trial.seen()["lookups"].clone();
     // A person decides from here. The host neither sends nor asks again.
     assert_eq!(
-        counts(&trial.dispatch(&brief)),
+        counts(&trial.dispatch(&app)),
         BTreeMap::from([("escalated", 1)])
     );
     let seen = trial.seen();
@@ -614,7 +804,7 @@ fn an_unanswered_delivery_is_escalated_after_its_deadline() {
     // Collected evidence fails while a delivery waits for a person.
     let evidence = trial.quiet(
         trial
-            .command("evidence", &brief)
+            .command("evidence", &app)
             .arg("--inbox")
             .output()
             .unwrap(),
@@ -634,7 +824,7 @@ fn a_delivery_that_never_left_can_be_tried_again() {
         .port();
     let current = trial.port.clone();
     let down = trial.variant("down", |text| {
-        text.replacen(&format!("port = {current}"), &format!("port = {port}"), 1)
+        text.swap(&format!("port = {current}"), &format!("port = {port}"))
     });
     // One attempt per pass, so a short outage cannot use up all three.
     let first = trial.dispatch(&down);
@@ -670,10 +860,9 @@ fn a_wrong_program_is_caught_by_the_queue() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "lost-1")]);
     let wrong = trial.variant("wrong", |text| {
-        text.replacen(
+        text.swap(
             "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)",
             "outbound.Unknown(..) -> failed(p,\"assumed\")",
-            1,
         )
     });
     let report = trial.dispatch(&wrong);
@@ -698,18 +887,16 @@ fn a_conclusion_cannot_ask_for_a_second_send() {
     trial.commit(&[("p1", "lost-1")]);
     let doubt = "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)";
     let permissive = |text: String| {
-        text.replacen(
+        text.swap(
             "  _ -> next != old && next != Pending",
             "  _ -> old == Pending",
-            1,
         )
     };
     // Without a lookup nothing else could settle the record first.
     let retry = trial.variant("retry", |text| {
-        without_lookup(permissive(text)).replacen(
+        without_lookup(permissive(text)).swap(
             doubt,
             "outbound.Unknown(..) -> Payment(..p, reason: \"retry\")",
-            1,
         )
     });
     let passes: Vec<_> = (0..3).map(|_| trial.dispatch(&retry)).collect();
@@ -725,10 +912,9 @@ fn a_conclusion_cannot_ask_for_a_second_send() {
     // An operation that never returns concludes nothing and holds no lease.
     trial.commit(&[("p2", "lost-2")]);
     let spin = trial.variant("spin", |text| {
-        text.replacen(
+        text.swap(
             doubt,
             "outbound.Unknown(..) -> spin(p)\n\nspin p Payment = around(p)\n\naround p = spin(p)",
-            1,
         )
     });
     let report = trial.dispatch(&spin);
@@ -749,10 +935,9 @@ fn only_the_current_revision_is_sent_with_the_ticket_as_its_key() {
     assert_eq!(withdrawn[0]["commit"], true, "{withdrawn:?}");
     // This program puts the order where the key belongs.
     let swapped = trial.variant("swapped", |text| {
-        text.replacen(
+        text.swap(
             "ChargeInput(key,amount: p.amount",
             "ChargeInput(key: p.order,amount: p.amount",
-            1,
         )
     });
     let report = trial.dispatch(&swapped);
@@ -782,39 +967,372 @@ fn only_the_current_revision_is_sent_with_the_ticket_as_its_key() {
     );
 }
 
+/// Somebody drops the queue by hand. Its tickets are gone, and an earlier
+/// queue may have sent the commit that waits. The next one does not send it,
+/// and does not hide it either.
 #[test]
 fn a_new_queue_does_not_repeat_the_past() {
     let mut trial = Trial::new();
-    trial.commit(&[("p1", "good-1")]);
-    let app = trial.dir.path().join("app");
-    let reinstall = |trial: &Trial, extra: &[&str]| {
-        trial
-            .queue()
-            .batch_execute(&format!("DROP SCHEMA aiv_events_{} CASCADE", trial.ns))
-            .unwrap();
-        trial.install(extra)
-    };
-    // An earlier queue may have sent this commit. Its tickets are gone.
-    assert_eq!(reinstall(&trial, &[])["skipped"], 1);
+    trial.commit(&[("p1", "good-1"), ("p3", "lost-3")]);
+    let blind = trial.blind();
+    trial.dispatch(&blind);
     trial.commit(&[("p2", "good-2")]);
+    let app = trial.dir.path().join("app");
+    trial
+        .queue()
+        .batch_execute(&format!("DROP SCHEMA aiv_events_{} CASCADE", trial.ns))
+        .unwrap();
+    // p1 is settled. p2 waits, and only the ledger still says that p3 is unknown.
+    let refused = trial.forgets(&app, &[]);
+    assert!(refused.contains("forget 2 deliveries"), "{refused}");
+    assert!(refused.contains("\"p2\" is waiting\n"), "{refused}");
+    assert!(refused.contains("\"p3\" is unknown\n"), "{refused}");
+    // The operator answers for both. What waits is sent, and the unknown one is
+    // not. Two commits begin closed, because each has a newer one after it.
+    let installed = trial.install(&["--include-history"]);
+    assert_eq!(installed["skipped"], 2);
+    let report = trial.dispatch(&app);
+    assert_eq!(report["sent"], 1, "{report}");
+    let seen = trial.seen();
+    for order in ["good-1", "good-2", "lost-3"] {
+        assert_eq!(seen[format!("attempts {order}")], 1, "{order}");
+    }
+}
+
+/// A project that changes its calls gets a queue in place of the one it had,
+/// but not while that one has a delivery without an end.
+#[test]
+fn a_queue_is_not_replaced_while_a_delivery_is_open() {
+    let mut trial = Trial::new();
+    let app = trial.dir.path().join("app");
+    let next = trial.another_queue();
+    let blind = trial.blind();
+    trial.commit(&[("p1", "good-1"), ("p2", "lost-2")]);
+    trial.dispatch(&blind);
+    trial.commit(&[("p3", "good-3")]);
+    let refused = trial.forgets(&next, &[]);
+    assert!(refused.contains("forget 2 deliveries"), "{refused}");
+    assert!(refused.contains("\"p2\" is unknown, ticket "), "{refused}");
+    assert!(refused.contains("\"p3\" is waiting\n"), "{refused}");
+    // An operator who answers for the past does not answer for an open delivery.
+    let refused = trial.forgets(&next, &["--include-history"]);
+    assert!(refused.contains("forget 1 delivery."), "{refused}");
+    // The former queue is untouched and closes both, one by its lookup.
+    let report = trial.dispatch(&app);
     assert_eq!(
-        counts(&trial.dispatch(&app)),
-        BTreeMap::from([("claims", 1), ("sent", 1), ("cancelled", 1)])
+        counts(&report),
+        BTreeMap::from([("claims", 1), ("sent", 3)])
     );
-    assert_eq!(trial.seen()["attempts good-1"], Value::Null);
-    // The operator can decide that the past is safe to send. A settled record
-    // is never selected again, because its commit is no longer current.
+    assert_eq!(trial.installs(&next, &[])["skipped"], 3);
+    // The former project has no queue any more, and the new one starts clean.
+    let old = trial.command("dispatch", &app).output().unwrap();
+    assert!(trial.quiet(old).stderr.starts_with(b"Q502 "));
+    trial.commit(&[("p4", "good-4")]);
     assert_eq!(
-        reinstall(&trial, &["--include-history"])["skipped"],
-        Value::Null
-    );
-    assert_eq!(
-        counts(&trial.dispatch(&app)),
-        BTreeMap::from([("claims", 2), ("sent", 1), ("cancelled", 1)])
+        counts(&trial.dispatch(&next)),
+        BTreeMap::from([("claims", 1), ("sent", 1), ("cancelled", 3)])
     );
     let seen = trial.seen();
-    assert_eq!(seen["attempts good-1"], 1);
-    assert_eq!(seen["attempts good-2"], 1);
+    for order in ["good-1", "lost-2", "good-3", "good-4"] {
+        assert_eq!(seen[format!("attempts {order}")], 1, "{order}");
+    }
+    // The same queue again would only lose its receipts.
+    let again = trial.operate(&next, &["--install", &trial.sender]);
+    assert!(again.stderr.starts_with(b"Q502 "), "{again:?}");
+}
+
+/// An operator closed two deliveries, one that was sent and one that never left.
+/// Their records still wait. No flag and no other key opens them again. On
+/// d75208c the next queue charged a second time.
+#[test]
+fn a_closed_delivery_stays_closed_in_every_later_queue() {
+    let mut trial = Trial::new();
+    // This program keeps the waiting tag after a lost reply.
+    let faulty = trial.variant("faulty", |text| {
+        without_lookup(text).swap(
+            "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)",
+            "outbound.Unknown(..) -> Payment(..p, reason: \"again\")",
+        )
+    });
+    trial.commit(&[("p1", "lost-1")]);
+    let report = trial.dispatch(&faulty);
+    assert_eq!(review(&report), [("p1", "escalated")]);
+    trial.close(&faulty, &report["review"][0]["ticket"]);
+    trial.commit(&[("p2", "good-2")]);
+    let mut stage = trial.command("dispatch", &faulty);
+    let staged = trial.report(stage.arg("--stage-only").spawn().unwrap());
+    trial.close(&faulty, &staged["tickets"][0]);
+    // The same key and other calls.
+    let next = trial.another_queue();
+    let history = ["--include-history"];
+    assert_eq!(trial.installs(&next, &history)["skipped"], 2);
+    assert_eq!(
+        counts(&trial.dispatch(&next)),
+        BTreeMap::from([("cancelled", 2)])
+    );
+    // Another key cannot tell what was closed, so it sends nothing by itself.
+    let former = std::mem::replace(&mut trial.dispatch_key, random());
+    for extra in [&[][..], &history] {
+        let refused = trial.forgets(&next, extra);
+        assert!(refused.contains("cannot read 2 deliveries"), "{refused}");
+        assert!(refused.contains("AIV_DISPATCH_PREVIOUS_KEY"), "{refused}");
+        assert!(refused.contains("\"p1\" is unread, ticket "), "{refused}");
+    }
+    let given = |trial: &Trial, key: &str| {
+        let mut install = trial.command("dispatch", &next);
+        install
+            .args(["--install", &trial.sender, "--include-history"])
+            .env("AIV_ADMIN_DATABASE_URL", &trial.owner_url)
+            .env("AIV_DISPATCH_PREVIOUS_KEY", key);
+        trial.quiet(install.output().unwrap())
+    };
+    assert!(given(&trial, &random()).stderr.starts_with(b"Q504 "));
+    let installed = given(&trial, &former);
+    assert!(installed.status.success(), "{installed:?}");
+    // A later decision is not history.
+    trial.commit(&[("p3", "good-3")]);
+    assert_eq!(
+        counts(&trial.dispatch(&next)),
+        BTreeMap::from([("claims", 1), ("sent", 1), ("cancelled", 2)])
+    );
+    let seen = trial.seen();
+    assert_eq!(seen["attempts lost-1"], 1);
+    assert_eq!(seen["attempts good-2"], Value::Null);
+}
+
+/// The next project has no call for the tag of a closed delivery, so nothing in
+/// it stands for that delivery. The one after has the tag again. On 946d301 it
+/// sent a second time, and under a new key the provider charged twice.
+#[test]
+fn a_closed_delivery_stays_closed_when_its_tag_comes_back() {
+    for renew in [false, true] {
+        let mut trial = Trial::new();
+        let app = trial.dir.path().join("app");
+        let stubborn = trial.variant("stubborn", |text| {
+            without_lookup(text).swap(
+                "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)",
+                "outbound.Unknown(..) -> Payment(..p, reason: \"again\")",
+            )
+        });
+        let without = trial.variant("without", |text| {
+            text.swap("on = \"stage=Pending\"", "on = \"stage=Failed\"")
+        });
+        trial.commit(&[("p1", "lost-1")]);
+        let report = trial.dispatch(&stubborn);
+        trial.close(&stubborn, &report["review"][0]["ticket"]);
+        let former = trial.dispatch_key.clone();
+        if renew {
+            trial.dispatch_key = random();
+            // The closed record does not wait here, and it must not be lost.
+            let refused = trial.forgets(&without, &[]);
+            assert!(refused.contains("\"p1\" is unread, ticket "), "{refused}");
+        }
+        trial.renews(&without, &former, &[]);
+        assert_eq!(counts(&trial.dispatch(&without)), BTreeMap::new());
+        trial.installs(&app, &["--include-history"]);
+        assert_eq!(
+            counts(&trial.dispatch(&app)),
+            BTreeMap::from([("cancelled", 1)])
+        );
+        assert_eq!(trial.seen()["attempts lost-1"], 1);
+        // A person decides again, and that is another decision.
+        trial.commit(&[("p2", "good-2")]);
+        assert_eq!(trial.dispatch(&app)["sent"], 1);
+    }
+}
+
+/// Seed 103 of the made-up orders. A payment waits, the next project has no call
+/// for its tag, and the operator does not give the former key. Up to 946d301 the
+/// installation was accepted and nobody was told. What it cannot read is open.
+#[test]
+fn seed_103_a_waiting_payment_is_not_left_behind_without_the_former_key() {
+    let mut trial = Trial::new();
+    let app = trial.dir.path().join("app");
+    let without = trial.variant("without", |text| {
+        text.swap("on = \"stage=Pending\"", "on = \"stage=Failed\"")
+    });
+    // One was sent, one is unknown, one is closed and one waits.
+    trial.commit(&[("p1", "good-1"), ("p2", "lost-2"), ("p3", "lost-3")]);
+    let blind = trial.blind();
+    let report = trial.dispatch(&blind);
+    let ticket = |key: &str| {
+        let review = report["review"].as_array().unwrap();
+        review.iter().find(|r| r["key"] == key).unwrap()["ticket"].clone()
+    };
+    trial.close(&blind, &ticket("p3"));
+    trial.commit(&[("p4", "good-4")]);
+    trial.dispatch_key = random();
+    for extra in [&[][..], &["--include-history"]] {
+        let refused = trial.forgets(&without, extra);
+        assert!(refused.contains("cannot read 3 deliveries"), "{refused}");
+        assert!(refused.contains("AIV_DISPATCH_PREVIOUS_KEY"), "{refused}");
+        for key in ["p2", "p3", "p4"] {
+            let line = format!("\"{key}\" is unread, ticket ");
+            assert!(refused.contains(&line), "{refused}");
+        }
+        assert!(!refused.contains("\"p1\""), "{refused}");
+    }
+    // The key is lost. One command names them and leaves each one to a person.
+    let done = trial.installs(&without, &["--unread-to-review"]);
+    assert_eq!(done["unread"], 3, "{done}");
+    let left = [("p2", "unread"), ("p3", "unread"), ("p4", "unread")];
+    assert_eq!(review(&done), left);
+    let report = trial.dispatch(&without);
+    assert_eq!(review(&report), left);
+    assert_eq!(report["escalated"], 3, "{report}");
+    let refused = trial.forgets(&app, &["--include-history"]);
+    assert!(refused.contains("forget 3 deliveries"), "{refused}");
+    for entry in report["review"].as_array().unwrap() {
+        trial.close(&without, &entry["ticket"]);
+    }
+    assert_eq!(trial.dispatch(&without)["review"], json!([]));
+    trial.installs(&app, &["--include-history"]);
+    trial.commit(&[("p5", "good-5")]);
+    let report = trial.dispatch(&app);
+    assert_eq!(
+        (&report["sent"], &report["review"]),
+        (&json!(1), &json!([]))
+    );
+    let seen = trial.seen();
+    for (order, attempts) in [("good-1", 1), ("lost-2", 1), ("lost-3", 1), ("good-5", 1)] {
+        assert_eq!(seen[format!("attempts {order}")], attempts, "{order}");
+    }
+    assert_eq!(seen["attempts good-4"], Value::Null);
+}
+
+/// The storage key and the dispatch key have both changed since the queue wrote
+/// about a delivery. Without the former dispatch key nobody can say which record
+/// it belongs to, so it cannot be left to anybody. With that key it has a name.
+#[test]
+fn a_delivery_that_nobody_can_name_stops_every_installation() {
+    let mut trial = Trial::new();
+    let blind = trial.blind();
+    trial.commit(&[("p1", "lost-1")]);
+    trial.dispatch(&blind);
+    let again = |text: String| text.swap("key_id = \"v1\"", "key_id = \"v2\"");
+    let next = trial.variant("next", again);
+    let config = fs::read_to_string(blind.join("aiv.toml")).unwrap();
+    let previous = trial.dir.path().join("previous.toml");
+    fs::write(&previous, config.swap("AIV_PAYMENTS_KEY", "AIV_OLD_KEY")).unwrap();
+    let old = std::mem::replace(&mut trial.key, random());
+    let mut migrate = trial.command("migrate", &next);
+    migrate
+        .arg("--from")
+        .arg(&previous)
+        .env("AIV_OLD_KEY", old)
+        .env("AIV_ADMIN_DATABASE_URL", &trial.owner_url)
+        .env_remove("AIV_DATABASE_URL");
+    let moved = trial.quiet(migrate.output().unwrap());
+    assert!(moved.status.success(), "{moved:?}");
+    let former = std::mem::replace(&mut trial.dispatch_key, random());
+    for extra in [&[][..], &["--unread-to-review"]] {
+        let refused = trial.forgets(&next, extra);
+        assert!(refused.contains("cannot read 1 delivery"), "{refused}");
+        assert!(
+            refused.contains("A record that this key cannot name is unread, ticket "),
+            "{refused}"
+        );
+        assert_eq!(
+            refused.contains("its storage key has changed too"),
+            !extra.is_empty(),
+            "{refused}"
+        );
+    }
+    let mut install = trial.command("dispatch", &next);
+    install
+        .args(["--install", &trial.sender])
+        .env("AIV_ADMIN_DATABASE_URL", &trial.owner_url)
+        .env("AIV_DISPATCH_PREVIOUS_KEY", &former);
+    let out = trial.quiet(install.output().unwrap());
+    let refused = String::from_utf8(out.stderr).unwrap();
+    assert!(refused.contains("\"p1\" is unknown, ticket "), "{refused}");
+    assert_eq!(trial.seen()["attempts lost-1"], 1);
+}
+
+/// A program may write something each time that it hears of an unknown outcome.
+/// It hears of it once. A second note would be refused by the entry, and a
+/// delivery that the lookup can settle would end with a person.
+#[test]
+fn an_unknown_outcome_is_noted_once() {
+    let trial = Trial::new();
+    trial.commit(&[("p1", "lost-1")]);
+    let counting = trial.variant("counting", |text| {
+        text.swap("outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)", "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown, reason: again(p.reason))\n\nagain text = f\"$text!\"")
+    });
+    let report = trial.dispatch(&counting);
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+    assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_lost-1", "!")]);
+}
+
+/// Every process of a pass dies while the provider is charging. The queue only
+/// has its mark. A new queue may not take the delivery for one that never left,
+/// also when the operator answers for the past.
+#[test]
+fn a_request_that_was_cut_off_blocks_a_new_queue() {
+    let mut trial = Trial::new();
+    let app = trial.dir.path().join("app");
+    let next = trial.another_queue();
+    trial.commit(&[("p1", "held-1")]);
+    let mut pass = trial.command("dispatch", &app);
+    let mut pass = pass.process_group(0).spawn().unwrap();
+    let start = Instant::now();
+    while trial.seen()["charged held-1"] != 1 {
+        assert!(start.elapsed().as_secs() < 90, "The provider saw no call");
+        thread::sleep(Duration::from_millis(5));
+    }
+    Command::new("kill")
+        .args(["-9", &format!("-{}", pass.id())])
+        .status()
+        .unwrap();
+    pass.wait().unwrap();
+    for history in [&[][..], &["--include-history"]] {
+        let refused = trial.forgets(&next, history);
+        assert!(refused.contains("\"p1\" is sending, ticket "), "{refused}");
+    }
+    // Without its queue only the decision is left to see. It still blocks.
+    trial
+        .queue()
+        .batch_execute(&format!("DROP SCHEMA aiv_events_{} CASCADE", trial.ns))
+        .unwrap();
+    let refused = trial.forgets(&next, &[]);
+    assert!(refused.contains("\"p1\" is waiting\n"), "{refused}");
+    assert_eq!(trial.seen()["attempts held-1"], 1);
+}
+
+/// A person takes over an escalated delivery and closes it by its ticket. A
+/// queue under another key cannot name the record, and refuses all the same.
+#[test]
+fn an_escalated_delivery_blocks_a_new_queue_until_a_person_closes_it() {
+    let mut trial = Trial::new();
+    let blind = trial.blind();
+    trial.commit(&[("p1", "lost-1")]);
+    trial.dispatch(&blind);
+    trial
+        .queue()
+        .batch_execute("UPDATE ownership SET started=started-interval '2 days'")
+        .unwrap();
+    let report = trial.dispatch(&blind);
+    assert_eq!(review(&report), [("p1", "escalated")]);
+    let ticket = report["review"][0]["ticket"].as_str().unwrap().to_owned();
+    let key = std::mem::replace(&mut trial.dispatch_key, random());
+    let refused = trial.forgets(&blind, &["--include-history"]);
+    let line = format!("\"p1\" is unread, ticket {ticket}\n");
+    assert!(refused.contains(&line), "{refused}");
+    let former = key.clone();
+    let other = std::mem::replace(&mut trial.dispatch_key, key);
+    let mut close = trial.command("dispatch", &blind);
+    let closed = trial.report(close.args(["--cancel", &ticket]).spawn().unwrap());
+    assert_eq!(closed["cancelled"], true);
+    trial.dispatch_key = other;
+    // A person has closed it. The next queue has to be able to tell.
+    let refused = trial.forgets(&blind, &["--include-history"]);
+    assert!(refused.contains(&line), "{refused}");
+    let installed = trial.renews(&blind, &former, &[]);
+    assert_eq!(installed["skipped"], 1);
+    assert_eq!(trial.seen()["attempts lost-1"], 1);
 }
 
 #[test]
@@ -842,11 +1360,13 @@ fn a_dispatcher_that_dies_on_its_last_attempt_still_settles_the_record() {
     assert_eq!(trial.seen()["attempts good-1"], Value::Null);
 }
 
-/// A module that no checked program could be looks for every credential of
-/// the dispatcher while it builds a request. On 3723904 it ran inside the
-/// dispatcher and read the provider's token with os:getenv.
+/// A module that no checked program could be stands where the adapter belongs.
+/// On 3723904 it ran inside the dispatcher and read the provider's token with
+/// os:getenv. At 3ab4616 it ran in the child during a delivery and found no
+/// credential, key or connection. Now the pass stops before it claims
+/// anything, and the module never runs.
 #[test]
-fn a_faulty_module_finds_no_credential_during_a_delivery() {
+fn a_faulty_module_stops_the_pass_before_it_claims() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "good-1")]);
     let app = trial.dir.path().join("app");
@@ -855,41 +1375,34 @@ fn a_faulty_module_finds_no_credential_during_a_delivery() {
         "aivapp@@adapter",
         "-export([charge/2, charged/2, search/2, found/2]).\ncharge(_, _) -> probe(), error(probed).\ncharged(P, _) -> P.\nsearch(_, _) -> error(probed).\nfound(P, _) -> P.\n",
     );
-    let report = trial.report(
+    let stopped = trial.quiet(
         trial
             .command("dispatch", &app)
             .env("PATH", path)
-            .spawn()
+            .output()
             .unwrap(),
     );
-    // The request failed, so nothing left the host.
-    assert_eq!(
-        counts(&report),
-        BTreeMap::from([("claims", 1), ("pending", 1)])
+    assert!(!stopped.status.success() && stopped.stdout.is_empty());
+    let why = String::from_utf8(stopped.stderr).unwrap();
+    assert!(
+        why.starts_with("Q501 · Module adapter cannot run in the queue: adapter calls "),
+        "{why}"
     );
+    assert!(!seen.exists(), "The probe ran");
     assert_eq!(trial.seen()["attempts good-1"], Value::Null);
-    let seen = fault::read(&seen);
-    assert!(seen.contains("{\"GATEWAY_KEY\",false}"), "{seen}");
-    let password = |url: &str| url.split([':', '@']).nth(2).unwrap().to_owned();
-    for (name, secret) in [
-        ("token", TOKEN.to_owned()),
-        ("storage key", trial.key.clone()),
-        ("storage key bytes", fault::printed(&trial.key)),
-        ("dispatch key", trial.dispatch_key.clone()),
-        ("dispatch key bytes", fault::printed(&trial.dispatch_key)),
-        ("service password", password(&trial.service_url)),
-        ("sender password", password(&trial.sender_url)),
-        ("owner password", password(&trial.owner_url)),
-    ] {
-        assert!(!seen.contains(&secret), "The probe reached the {name}");
-    }
-    // No connection of the dispatcher exists in the process that ran it.
-    assert!(!seen.contains("tcp_inet"), "{seen}");
+    // The refused pass used up no attempt. The checked program delivers.
+    assert_eq!(
+        counts(&trial.dispatch(&app)),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+    assert_eq!(trial.seen()["attempts good-1"], 1);
 }
 
-/// The provider charged, and the process that should compute the conclusion
-/// dies every time. The delivery follows a sender that died after its mark. It
-/// is never sent again, and nothing records it as sent or as failed.
+/// The provider charged, and no conclusion arrives, every time. No module that
+/// passes the gate can stop its process or outlast its clock. So this host
+/// takes a flood of bytes for a process that somebody stopped. The delivery is
+/// never sent again, and nothing records it as sent or as failed. The reply is
+/// kept at once, so a person can read it.
 #[test]
 fn a_lost_conclusion_leaves_the_delivery_unknown() {
     let mut trial = Trial::new();
@@ -898,8 +1411,11 @@ fn a_lost_conclusion_leaves_the_delivery_unknown() {
     let (path, _) = fault::plant(
         trial.dir.path(),
         "aivapp@@adapter",
-        "-export([charge/2, charged/2, search/2, found/2]).\ncharge(K, P) -> {charge_input, K, element(4, P), element(5, P), element(3, P), K}.\ncharged(_, _) -> erlang:halt(3).\nsearch(K, _) -> {search_input, K}.\nfound(_, _) -> erlang:halt(3).\n",
+        "-export([charge/2, charged/2, search/2, found/2]).\ncharge(K, P) -> {charge_input, K, element(4, P), element(5, P), element(3, P), K}.\ncharged(_, _) -> binary:copy(<<0>>, 3000000).\nsearch(K, _) -> {search_input, K}.\nfound(_, _) -> binary:copy(<<0>>, 3000000).\n",
     );
+    let flood = "{Port,{data,_}} -> large;";
+    assert!(include_str!("../../../packages/server/apply.hrl").contains(flood));
+    let path = trial.changed_host("changed", &path, flood, "{Port,{data,_}} -> stop;");
     let pass = |trial: &Trial| {
         trial.report(
             trial
@@ -911,14 +1427,13 @@ fn a_lost_conclusion_leaves_the_delivery_unknown() {
     };
     assert_eq!(
         counts(&pass(&trial)),
-        BTreeMap::from([("claims", 1), ("worker_failures", 1), ("sending", 1)])
+        BTreeMap::from([("claims", 1), ("worker_failures", 1), ("unknown", 1)])
     );
-    trial
-        .queue()
-        .batch_execute("UPDATE jobs SET expires=clock_timestamp()-interval '1 second'")
-        .unwrap();
     for _ in 0..2 {
-        assert_eq!(counts(&pass(&trial)), BTreeMap::from([("unknown", 1)]));
+        let report = pass(&trial);
+        assert_eq!(counts(&report), BTreeMap::from([("unknown", 1)]));
+        let reply = report["review"][0]["reply"]["body"].as_str().unwrap();
+        assert!(reply.contains("ch_good-1"), "{report}");
     }
     // A person takes over after the deadline, as for any unknown delivery.
     trial
@@ -931,6 +1446,169 @@ fn a_lost_conclusion_leaves_the_delivery_unknown() {
     assert_eq!(
         (&seen["attempts good-1"], &seen["charged good-1"]),
         (&json!(1), &json!(1))
+    );
+}
+
+/// The entry votes on every conclusion, so it is program code too. On 3ab4616
+/// it ran inside the dispatcher. This one asked the client there for a charge
+/// with its own key and amount, and the provider received it with the token.
+#[test]
+fn a_faulty_entry_cannot_reach_the_credential() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1")]);
+    let app = trial.dir.path().join("app");
+    let (path, seen) = fault::plant(
+        trial.dir.path(),
+        "aivapp@@payment",
+        "-export([main/3]).\nmain(_, _, _) -> aiv_outbound:deliver(\"gateway.charge\", [<<\"entry-chosen\">>, 999, <<\"eur\">>, <<\"good-9\">>, <<\"d\">>], fun() -> true end), probe(), commit.\n",
+    );
+    let stopped = trial.quiet(
+        trial
+            .command("dispatch", &app)
+            .env("PATH", path)
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(trial.seen()["attempts good-9"], Value::Null);
+    assert_eq!(trial.seen()["attempts good-1"], Value::Null);
+    assert!(!seen.exists(), "The probe ran");
+    let why = String::from_utf8(stopped.stderr).unwrap();
+    assert!(
+        why.starts_with("Q501 · Module payment cannot run in the queue: payment calls "),
+        "{why}"
+    );
+}
+
+/// One module may hold the entry and both operations. On 3ab4616 the vote
+/// loaded that module into the dispatcher, whose own guard then ended the pass
+/// with Q502 after the charge had been sent and concluded.
+#[test]
+fn an_entry_that_also_holds_the_operations_is_delivered() {
+    let trial = Trial::new();
+    trial.commit(&[("p1", "good-1")]);
+    let one = trial.variant("one", |text| {
+        text.swap("[modules.payment]\nimports = [\"aiv/tx\", \"domain\"]\nexports = [\"main\"]\n", "[modules.payment]\nimports = [\"aiv/outbound/gateway\", \"aiv/tx\", \"domain\"]\nexports = [\"charge\", \"charged\", \"found\", \"main\", \"search\"]\n")
+        .swap("[modules.adapter]\nimports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\", \"charged\", \"search\", \"found\"]\n", "")
+        .swap("\"adapter.", "\"payment.")
+    });
+    let adapter = fs::read_to_string(one.join("src/adapter.aivl")).unwrap();
+    fs::remove_file(one.join("src/adapter.aivl")).unwrap();
+    // The module sees two types with a Failed now, so the entry names its own.
+    let entry = fs::read_to_string(one.join("src/payment.aivl"))
+        .unwrap()
+        .replace("old == Failed", "old == domain.Failed");
+    fs::write(one.join("src/payment.aivl"), format!("{entry}\n{adapter}")).unwrap();
+    let checked = Command::new(KIT).arg("check").arg(&one).output().unwrap();
+    assert!(checked.status.success(), "{checked:?}");
+    assert_eq!(
+        counts(&trial.dispatch(&one)),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+    assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_good-1", "")]);
+}
+
+/// Only the order lost-1 gets a reason of 1 MiB.
+fn one_large_conclusion(text: String) -> String {
+    without_lookup(text).swap("outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)", "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown, reason: noted(p.order))\n\nnoted order = case order\n  \"lost-1\" -> grown(\"x\",20)\n  _ -> \"\"\n\ngrown text times = case times\n  0 -> text\n  _ -> grown(f\"$text$text\",times - 1)")
+}
+
+/// A legal program can conclude something that the ledger cannot keep. On
+/// 528dbfc that stopped every later pass with Q502, for every delivery, even
+/// after the deadline.
+#[test]
+fn a_conclusion_too_large_to_keep_ends_only_its_own_delivery() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "lost-1"), ("p2", "lost-2"), ("p3", "good-3")]);
+    let large = trial.variant("large", one_large_conclusion);
+    let first = trial.dispatch(&large);
+    assert_eq!(
+        counts(&first),
+        BTreeMap::from([("claims", 3), ("sent", 1), ("unknown", 1), ("escalated", 1)])
+    );
+    assert_eq!(review(&first), [("p1", "escalated"), ("p2", "unknown")]);
+    trial
+        .queue()
+        .batch_execute("UPDATE ownership SET started=started-interval '2 days'")
+        .unwrap();
+    let last = trial.dispatch(&large);
+    assert_eq!(
+        counts(&last),
+        BTreeMap::from([("sent", 1), ("escalated", 2)])
+    );
+    assert_eq!(
+        trial.stages(&["p1", "p2", "p3"]),
+        [
+            row("Pending", "", ""),
+            row("Unknown", "", ""),
+            row("Confirmed", "ch_good-3", "")
+        ]
+    );
+    let seen = trial.seen();
+    for order in ["lost-1", "lost-2", "good-3"] {
+        assert_eq!(seen[format!("attempts {order}")], 1, "{order}");
+    }
+}
+
+/// The limits above name the failures that somebody thought of. This one takes
+/// a limit out of the generated host, so that storing the conclusion throws in
+/// the middle of a pass. The others finish, and the deadline still ends it.
+#[test]
+fn a_failure_inside_one_delivery_leaves_the_others_alone() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "lost-1"), ("p2", "lost-2")]);
+    let large = trial.variant("large", one_large_conclusion);
+    let limit = "byte_size(Bytes) =< ?MAX_FRAME - 40";
+    assert!(include_str!("../../../packages/server/delivery.hrl").contains(limit));
+    let path = trial.changed_host("changed", &std::env::var("PATH").unwrap(), limit, "true");
+    let pass = |trial: &Trial| {
+        let mut command = trial.command("dispatch", &large);
+        command.env("PATH", &path);
+        trial.report(command.spawn().unwrap())
+    };
+    // The worker fails, and its delivery stays unknown. The other one goes on.
+    assert_eq!(
+        counts(&pass(&trial)),
+        BTreeMap::from([("claims", 2), ("worker_failures", 1), ("unknown", 2)])
+    );
+    assert_eq!(counts(&pass(&trial)), BTreeMap::from([("unknown", 2)]));
+    trial
+        .queue()
+        .batch_execute("UPDATE ownership SET started=started-interval '2 days'")
+        .unwrap();
+    assert_eq!(counts(&pass(&trial)), BTreeMap::from([("escalated", 2)]));
+    let seen = trial.seen();
+    assert_eq!(
+        (&seen["attempts lost-1"], &seen["attempts lost-2"]),
+        (&json!(1), &json!(1))
+    );
+}
+
+/// Writing a number with a million digits takes longer than any limit of the
+/// dispatcher, and nothing can interrupt it. On 528dbfc the request held a
+/// pass far beyond its call limit, and the charged delivery stayed sending.
+#[test]
+fn a_huge_number_ends_only_its_own_delivery() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1"), ("p2", "good-2"), ("p3", "good-3")]);
+    let huge = trial.variant("huge", |text| {
+        text.swap("charge key p Payment = ChargeInput(key,amount: p.amount", "charge key p = ChargeInput(key,amount: asked(p)")
+        .swap("Answered(reply: charge, ..) -> settle(p,charge)", "Answered(reply: charge, ..) -> kept(p,settle(p,charge))")
+        .swap("\nsearch key", "\nasked p Payment = case p.order\n  \"good-2\" -> power(10,20)\n  _ -> p.amount\n\nkept p Payment next = case p.order\n  \"good-1\" -> Payment(..next, amount: power(10,20))\n  _ -> next\n\npower base times = case times\n  0 -> base\n  _ -> power(base * base,times - 1)\n\nsearch key")
+        .swap("Payment(..old, stage: next.stage,", "Payment(..old, amount: next.amount, stage: next.stage,")
+    });
+    let start = Instant::now();
+    let report = trial.dispatch(&huge);
+    let took = start.elapsed();
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 3), ("sent", 1), ("pending", 1), ("escalated", 1)]),
+        "after {took:?}"
+    );
+    assert_eq!(review(&report), [("p1", "escalated")]);
+    assert_eq!(trial.seen()["attempts good-2"], Value::Null);
+    assert_eq!(
+        trial.stages(&["p1", "p3"]),
+        [row("Pending", "", ""), row("Confirmed", "ch_good-3", "")]
     );
 }
 
@@ -981,10 +1659,9 @@ fn a_failing_sample_stops_the_pass_before_anything_is_sent() {
     trial.commit(&[("p1", "good-1")]);
     let samples = include_str!("../../../examples/payments/samples/gateway.toml");
     // The proxy page is recorded as if the product understood it.
-    let wrong = samples.replacen(
+    let wrong = samples.swap(
         "expect = \"Unknown\"\nstatus = 402",
         "expect = \"Refused\"\nstatus = 402",
-        1,
     );
     assert_ne!(wrong, samples);
     let (disagrees, agrees) = (

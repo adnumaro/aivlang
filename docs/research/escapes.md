@@ -271,7 +271,7 @@ All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The
 
 - **P1 needed two fixes.** Counting blanks closes the reported form. 60 dashes in their place still moved the verdict to the next line. The Kit now also ends its lines itself at a terminal. Through a pipe it cannot know the width, and [the dashes still work there](outbound.md#keep-the-evidence).
 - **P2 has no conversion of its own any more.** After an error the argument parser reads the arguments again, converted like every other text, and that answer is the one shown.
-- **P3 stays open because about 200 messages are built as strings.** Each needs its fixed words and its quoted parts apart. Several branches touch the same lines, so the change waits until they are merged.
+- **P3 stays open because about 200 messages are built as strings.** Each needs its fixed words and its quoted parts apart. Several branches touch the same lines, so the change waits until they are merged. Two more places came with the queue: `outbound::refused` in `tools/cli/src/outbound.rs` returns a `String`, and Q501 in `dispatch.rs` and N105 in `runtime.rs` put it in their line. The names of modules and calls in it are escaped and not quoted.
 
 **The guard had not been attacked.** The test that forbids other prints missed `println![`, a renamed `stdout`, `/dev/stdout`, `Box::leak`, `show::exact`, `panic!` and three crates. Two conversions had no test: with either removed, all 17 tests passed. The reviewer found both by breaking the code on purpose. An author can do the same before claiming a guard: remove it, and see which test fails.
 
@@ -464,6 +464,134 @@ The same review read two promises that nothing kept. A container went on after t
 
 **N12 was found by writing a test that was missing.** The review removed three lines of the check one at a time and no test failed. The test for one of them failed with the line in place. A failed write on OTP has `io:put_chars` on top of its stack, and the line expected the function of the runtime there. The comment above it said what the code did not do. A line that can be removed without a failing test is a claim, like a declared limit without a run.
 
+## The credential isolation
+
+The work that moves the application code of a delivery away from the provider's credential was reviewed the same way after it had merged. Its author ran 4,495 offline tests and 13 live ones, applied the three probes to the fix and wrote that the dispatcher never loads the program. An independent reviewer found five defects in it. The sixth surfaced as a test of the author's that failed on a busy machine. The [table of cases](../../bench/escapes/README.md#cases) has the details, with the commit that shows each one.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| O5 | The vote on every conclusion ran the entry module beside the credential. A planted entry sent its own charge | Yes without looking | Fixed |
+| O6 | A valid project with the entry and the operations in one module ended with an error after its charge | Another shape | Fixed |
+| O7 | Every child could read and replace the files of the others | Wrong model | Fixed |
+| O8 | An answer that never ends blocked the dispatcher. A compressed one took 2,000 times its size in memory | Unlisted event | Fixed |
+| O9 | The lease ended before a slow conclusion could | Unlisted event | Fixed, without a test |
+| O10 | A process that got no time counted as a program that never returns | Wrong model | Fixed |
+
+**The claim was wider than the check.** The guard asked whether two named modules were loaded. The sentence in the chapter spoke of the whole program. The author's tests planted a fault in one of those two modules, so they repeated the guard's own assumption. Nobody had listed what runs in the dispatcher. The entry was missing from the guard, from the tests and from the description of the task.
+
+**A list of what is there beats a guard on what should not be.** The fix takes the program out of the dispatcher's archive, and a test compares the archive with the two names it may hold. A third module fails the test without anybody having thought of it. This is [a verdict that says what it examined](#a-verdict-says-what-it-examined), applied to a build product. The same question fits every host in the Kit: list what the process contains beside each secret it holds. For the console program and the transaction host the honest answer was the whole program. Both are now [checked before they are built](outbound.md#keep-the-program-away-from-the-credentials).
+
+**The second review.** Another reviewer confirmed the six fixes on `528dbfc` and found two more defects.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| O11 | `aivk check` passed a program that `aivk dispatch` refused | Two answers to one question | Fixed |
+| O12 | A conclusion too large for the ledger ended every later pass, for every delivery | Unlisted event | Fixed |
+
+O11 came with the fix of O5. The check of the source looked at one module and the check of the compiled program followed the imports. Each was right about its own question, and nobody had asked whether it was the same one. A test that compares two answers finds one disagreement. It is better to have one answer and build the second thing from it. The functions that `check` visited are now the program that the child gets.
+
+O12 is a limit that was checked where a value is stored and not where it arrives, inside a loop that treated one bad item as the end of all of them. Two rules follow for every host in the Kit. Measure a value on arrival, against the smallest limit that it will meet. And give each loop over independent items a test with one item that fails and one that must still finish. The dispatcher has that test now. The other hosts have not been read for this.
+
+**The probes missed the first one too.** "Take the guard away" removed each guard that existed. It cannot find the one that is missing. For a claim about isolation, first write down everything that shares the process.
+
+**Found on the way, O13.** While the queue learned to follow an answer, its author asked what happens when the program does nothing with one. The delivery ended as `sent`, because the provider had answered. The record kept its waiting tag, and in a guarded service nobody could edit it either. Two states that should agree were each judged alone. A finished delivery now needs a record that no longer waits. `an_answer_that_the_program_ignores_is_not_finished` covers it.
+
+**Named as a risk, O14.** The chapter said that a new queue forgets the deliveries that were still `unknown`, and asked the operator to settle them first. The author wrote the limit down and did not close it. The person who had to decide said that a forgotten delivery is sent twice or never, and nobody is told. A warning in a document is not a check. The installation now refuses and names each record.
+
+**Found by measuring, O15.** Nobody had run the queue behind a long history. At 10,000 revisions the installation failed before the first page could be timed. All live tests had fewer than a hundred. A test that holds the lock of a scan for ten seconds found the second half: the connection gives up on one statement after five seconds, so a second pass failed instead of waiting. Nothing was sent twice in either case.
+
+**The third review, O16.** The bound of a sequence held in every test that its author had written, also after a kill. Each of those tests had one sequence on a record. The smallest reproduction uses the unchanged example, one owner and two passes.
+
+1. The owner writes `Idle` and `Reading`. A pass sends the first page, and the provider is slow.
+2. The owner writes `Idle` and `Reading` again.
+3. A second pass starts and sends the first page of the new decision.
+
+Both answers were settled on the same record, one after the other. Each one asked for its next page, and the host counted a revision only if it concluded the ticket in the row before. That row always belonged to the other sequence, so both counts stayed at one. The reviewer stopped it after 40 requests. `a_new_decision_does_not_lengthen_the_old_sequence` repeats it with three passes. `a_count_never_goes_back` walks the same rows without a database.
+
+The count was right about the chain that its author had in mind and silent about any other. A rule that says "at most N" needs a test in which two things try to use it at once.
+
+**The third review, O17.** The reply that repeats the credential also lacked a required field. It was `Unknown` for that reason, and the test never reached the filter. A test of a refusal has to change one thing only.
+
+**The fourth review, O18.** The fix of O16 asked whether a decision still holds, and only for an answer that asks for another call. Every other answer was still settled on whatever the record had become. The question was right, and the author asked it in the one place where the last defect had been. The answer now closes its own ticket only, and the review names the money.
+
+*What Aiv could have refused.* `settle` has the type `(T, Outcome) -> T`. Nothing in it says that the record and the outcome belong together, so the host could pass a record of another decision and every check agreed. The author of `examples/checkout` had felt the gap and compares the order, the amount and the currency by hand. That comparison turned the wrong record into `Unknown` instead of `Confirmed`, and hid the defect. A type for a decision that is still held, which only the host can make from the revision that asked, would leave no way to write the call. The program could then drop the comparison.
+
+**The fourth review, O19.** `--include-history` was written for a ledger without a queue. When the installation learned to replace a queue, it listed what must stop it: `sending`, `unknown` and `escalated`. `cancelled` was not in the list, so it fell through to "may be sent". Nobody had decided that.
+
+*What Aiv could have refused.* The state of a delivery is a closed set of nine words, and the installer is written in Erlang, where a list of three says nothing about the other six. In Aiv the same question is a `case` over the type, and one without a row for `Cancelled` does not compile. A wildcard would still have hidden it, which is the [first proposal](#a-wildcard-may-only-refuse) again: the row that nobody wrote may only refuse.
+
+**The fifth review, O20.** The fix of O19 kept a closed delivery closed by pairing its old ticket with its new one. A project without the tag has no new ticket, so the pair was dropped. When the tag came back, the delivery was sent again, and with a new dispatch key the provider charged twice. The chapter said "No flag opens it again", and its test walked one path.
+
+*What Aiv could have refused.* A ticket names a request and a closure is about a decision. In Erlang both are 32 bytes, so nothing objected when one stood in for the other. With two opaque types a closure could only be stored and looked up under a decision, and the code that paired tickets would not compile. That helps an author who has seen that there are two things. This one had not. What would have shown it is a list of promises, each with "in every order" behind it.
+
+**The fifth review, O21.** An operator closed a delivery whose sender was slow. Then the sender woke with the provider's answer. It updated the row "if it is still sending or unknown", found none and went on. The provider had charged and nothing said so.
+
+*What Aiv could have refused.* The statement returned that it had changed no row, and the code ignored it. In Aiv an update that may miss would return a `Result`, and T004 refuses a function that drops one.
+
+**The fifth review, O22, by reading.** A pass that sleeps through an installation wakes up in front of another queue with the same name and stages its own tickets there. Those tickets come from another key, so either a page is asked for twice or every later pass stops, because the queue holds a job that is not in the ledger. The proof of the queue was checked once, at the start.
+
+**Five reviews, one mistake.** O16, O18, O19, O20 and O21 are orders of events. Each fix closed the order in the report, and the next reviewer took another one. The author's tests are stories too, and an author does not write the story that did not come to mind. So the queue now has [seven promises](outbound.md#what-the-queue-promises), and a [test](../../tools/cli/tests/delivery_postgres/promises.rs) makes up the stories. Its expectations come from the promises and use only what is visible from outside.
+
+**Its first version found nothing, and that was the lesson.** It chose each step by chance. 24 stories passed on `946d301`, which breaks three promises. The test counts how often a story gets to the places that matter, and the count explained it: one story of 24 closed a delivery whose record still asked. The steps now depend on what is open, waiting or asleep. The same 24 seeds then broke a promise in five stories on that commit. A green test that makes up its own input says nothing until it has failed on a known defect.
+
+**Then its oracle was wrong, twice in the same place.** It let an answer to a lookup return after a closure and did not demand it, so a planted defect that drops the answer passed 48 stories. In a run of 80 it also called four correct reports a broken promise, because it noted that an answer was due after it had read the report. Both were found by reading the story of a failure and by planting the defect again, never by a green run. Among 325 later stories two more correct reports were called broken, seeds 3120 and 3133. A host had stopped with a reply that no review had shown, and the test knew that at two of the seven places where a host can stop. It now asks one question at all of them, whether the queue has been told.
+
+**It also reached nothing for a third time.** When it learned about a key change between a closure and a late answer, 40 stories passed and not one contained that. Five events have to come in one order. Now the test goes after the answer that a sleeping host holds, in three steps of four, and prints how often it got there. One story of 32 did, with seed 3010, so that seed is in the default run.
+
+**What it found in the queue, O23.** A payment waits. The next project has no call for its tag, and the operator changes the dispatch key and does not give the former one. The installation was accepted, nobody sent the payment and nobody was told. The code read the former selector only after it had recognised the key, although the selector is stored in plain text beside it. `946d301` did the same in the same story, and five reviews did not meet it. The answer is a rule and not that path: what an installation cannot read counts as open. The [chapter](outbound.md#a-new-dispatch-key) has the one other way through.
+
+*What Aiv could have refused.* "I do not have the key" and "there is nothing" were the same empty list. Every later line read it as "nothing". It is `Unknown` taken for a failure once more, in the host instead of the program. With `Read(deliveries)` and `Unreadable(count)` as two rows of one type, the code that goes on would have to say what it does with the second.
+
+**What it found, O24.** The review showed an answer, and a person closed the delivery. Then the first host woke up with the same answer, and the delivery returned to the review a second time. Nothing was sent, but the person was asked again about something that they had settled. The fix of O21 brought this in. It asked who had brought an answer, not what the answer was. Now a person closes answers and not tickets: exactly those that a review has shown. A different one still comes, and so does one that was stored by a pass that died before its report.
+
+The first version of this fix had the old mistake in a new place. It took all answers from which the program makes nothing for one answer. An error page that a person had seen and closed would have hidden a later reply that names a charge. A reviewer saw it in the plan, before there was a test. Such a reply now stands for itself, and the review shows it as it came.
+
+*What Aiv could have refused.* `closed` was a yes or no about a delivery, and "closed after seeing which answers" had no place to stand. A constructor `Closed(shown)` with the answers in it would have asked the question where the row is written. Nothing would have forced the author to write that constructor.
+
+**The sixth review, O25 to O31.** The test had made up more than 800 stories by then, and it caught every defect that was planted in the queue. A reviewer needed no new order of events to break three of the seven promises.
+
+| Id | What was accepted | Pattern | State | What would have caught it |
+|---|---|---|---|---|
+| O25 | 64 calls that never left took the 32 places of the review for good, and hid eight charges. Nobody could close either | Unlisted event | Fixed | The table of states, before any story. `dead` was listed and had no end |
+| O26 | A host that was alive dropped the answer when the ledger refused it, and ended with exit 0 | Unlisted event | Fixed | A story in which the database says no between two steps |
+| O27 | The record took one charge, and nobody heard of the second | Yes without looking | Fixed | The test without its own excuse, `!self.settled` |
+| O28 | `--include-history` asks again for a payment that was declined | Wrong model | Open by design, and the book says it | One sentence about what the history contains |
+| O29 | The review printed the credential with one letter as an escape | Another shape | Fixed | A search in the bytes that are printed, not in what a decoder makes of them |
+| O30 | A new decision with a borrowed id was cancelled in silence | Two answers to one question | Fixed | The sentence in the book, tried once. The code that writes a conclusion checked the author, and the code that reads the history did not |
+| O31 | An answer counts as shown if the host dies between its report and its end | Unlisted event | Open, a limit that the book names | Nothing. The report and the mark are in two places |
+
+**One cause for the first two.** The stories changed the order of what an operator does. They never crossed a number, and they never let the database refuse. The review had 32 places, no story had more than nine records, and so no story could know what the 33rd entry does. The connection was always there, so nobody asked what happens between two statements if the second one fails. An order of events is one direction in which a system can be tried. A number is another, and a refusal is a third. The queue's fixed numbers are now [in one table](outbound.md#what-is-beyond-each-number), each with what is beyond it and what crosses it.
+
+**A limit is easier to cross if it is small.** 33 dead payments cost three minutes. In the newest stories the review has two places instead of 32, by a change of one line in the generated host, and almost every story crosses it. The real number is tried by a few tests of its own.
+
+**A state needs a way out.** The nine states of a delivery were in five statements, each with its own list, and `dead` was in the list of the review and not in the one of `--cancel`. They are one table now, with a column for what the review lists, one for what another queue would lose, and one for how a person ends it. A test without a database reads the table: whatever is listed or lost has an end. That takes a second and would have found O25 on the day `dead` was added to the review.
+
+**The oracle had an excuse.** The test said that an answer to a settled record is no news. The book said in one place that the review shows two different charges, and in another that a late answer adds nothing. The author wrote the test from the second sentence. An exemption in an oracle is a claim about the product, and nobody had checked this one.
+
+**One more number, O32 and O33.** The program of a delivery runs in a process of its own, and that process has five seconds, with its start. No test had crossed them, because every test ran on an idle machine. The number was in the table above, and the table was wrong about what is beyond it. A test of that process failed when four copies of the suite ran at once, and that raised the question what a real delivery does then. An `erl` that needs six seconds for one chosen process gave the answer.
+
+| Id | What was accepted | Pattern | State | What would have caught it |
+|---|---|---|---|---|
+| O32 | Three busy passes ended a decision with `Failed` and `not_sent`, and nobody had asked the provider. The request was built after the attempt had been counted | Wrong model | Fixed | A slow process, once |
+| O33 | A clear answer of the provider ended as `Unknown` until a person acted. The queue kept what a person should read and not what the program should conclude from | Wrong model | Fixed | The same, for the next process |
+
+Nothing was sent twice and nothing was concluded wrongly. Both states were true, and neither was right. A test that fails on a busy machine is a question about the product before it is one about the test.
+
+**The seventh review, O34.** A host can bring its answer to a queue that never knew the delivery. The fix of O27 put such an answer into the review, with the name of its record. The next installation took along the answers of the deliveries that it knew, and this one had none, so both charges were gone with exit 0. Each step was tested, and the two steps in a row were not. *What Aiv could have refused:* a list that is filtered by a lookup drops what is not found. A `case` with a row for "no delivery" would have asked.
+
+**The class and not the case.** Fixed numbers were found here one at a time: 32 places, 60 seconds of a lease, 65,536 rows, five seconds. Each had been written by somebody who knew that it was a limit and did not say what comes after it. Two things now ask when the number is written.
+
+- A [test without a database](../../tools/cli/tests/delivery.rs) collects the numbers in the queue's code. A new one fails it until the [table in the book](outbound.md#what-is-beyond-each-number) has a row for it, with what is beyond and the name of a test that goes there. It cannot tell whether the sentence is true or the test is good. It makes sure that somebody was asked.
+- A number of time needs a machine that is slow on purpose. `slowly(trial, name, &["charged"])` in the [live tests](../../tools/cli/tests/delivery_postgres/review.rs) makes any process of the program miss its time, by name. The next step would be the same switch for each wait of the host, such as a statement, a lease or a handshake, so that the made-up stories can choose one.
+
+*What Aiv could do.* In Aiv a wait could be a call with two rows and no default, `within(5s, work)` with `Done(value)` and `Late`, checked like `Unknown` in [T005](outbound.md#unknown-needs-its-own-row). The author of O32 would have had to write what a late request means, in the line where the five seconds are.
+
+**The dice were loaded.** 54 of the new stories passed, and not one had a second charge. So one in three was made to begin with it, 30 more passed, and the count was still zero. The random stream multiplied the seed, and the first draws of neighbouring seeds were alike: none of 60 was divisible by three. With a mixed seed, the first 20 stories reached a second charge and found a defect in the fix of O27. The host that brings the second charge can wake after an installation under another dispatch key. The review then had an entry without a record and with `"answer":null`. The host prints such an answer now, and the review names its record. Four times in this work a green run meant that the test had not been there. Each time the count said it and the colour did not.
+
+*What Aiv could have refused.* O25 is a `case` over nine states with a row for each, and a type for "a person can close it" that the review requires. O26 is a value that has to be used: an answer that is neither stored nor printed when the function returns. A linear type says that. T004 says it for a `Result` and for nothing else. O30 is two functions that ask whether a revision is the queue's own, in Erlang, where one of them compared an id and the other one an author.
+
+**Found on the way, W1.** While a page got its first queue, its author called the form's button `send`. The host accepts one name, `save`. `aivk check` printed `OK` and each load of the page answered 503 without a reason. It is O11 in another place: the check of the source and the host that renders the page each decide what a valid page is. It is open. The page is a value that the program computes, so `check` would have to render it once with sample data, or the type of the action would have to allow nothing else.
+
 ## The Edition 5 candidate
 
 Edition 5, which became [the only syntax of Aiv](reference.md#functions-and-decisions), was reviewed at `f23b6ecc`, before any release, with 4,584 passing offline tests. The reviewer had not written it and used it as an author would. The verdict was "sound with fixes".
@@ -558,7 +686,7 @@ A replacement in a test can also match nothing after a conversion, and then the 
 
 ## Where the defects lived
 
-All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U8](#eight-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+All 17, and those found later in the Kit and in the queue, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U8](#eight-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
 
 Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
 

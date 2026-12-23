@@ -212,7 +212,7 @@ POST /projects/{key}/changes
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "A console program. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
     outbound => "[outbound.shop] # operator approval\nhost='shop.example.com'\ntimeout_ms=3000\nmax_bytes=16384\nsecret_env='SHOP_TOKEN'\nbody='form' # default json\nfixed={api-version='2026-11-01'}\nkeep=['request-id']\nerror='Problem'\n[outbound.shop.types]\nStatus=['paid','failed']\nOrder=['id:String','status:Status','note:String?@meta.note','lines:List(Line)']\nLine=['units:Int']\nProblem=['code:String@error.code']\n[outbound.shop.calls.place]\nmethod='POST'\npath='/v1/orders'\nheaders={idempotency-key='key'}\ninputs=['key:String','sku:String@meta.sku']\nreply='Order'\nrefuse=[402]\nGrant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns Outcome(Order,Problem):\n  Answered(reply: order, kept)\n  Refused(status, refusal: problem, kept)\n  Unsent(_) nothing left the host\n  Unknown(..) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nRecord replies in samples/shop.toml:\n[place.paid]\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\naivk check reads each reply with the host's client and reports the first place that disagrees (N104). An operator reviews them with aivk inspect --samples and states them in [outbound.shop].",
-    queue => "[dispatch] # with outbound, encryption, postgres\non='stage=Pending'\nsend={call='shop.place',key='key',request='order.place',settle='order.placed'}\nlookup={call='shop.search',key='delivery',request='order.search',settle='order.found'} # optional, GET\ndeadline_seconds=86400\nrequest: (String,T)->PlaceInput. settle: (T,Outcome(Order,Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. settle must leave the selected tag. Only the current revision is sent.\nWarning: a new selector, call, dispatch key or record type needs a new queue. It skips older commits, because an earlier queue may have sent them. --include-history sends them again.",
+    queue => "[dispatch] # with outbound, encryption, postgres\non='stage=Pending'\nsend={call='shop.place',key='key',request='order.place',settle='order.placed'}\nlookup={call='shop.search',key='delivery',request='order.search',settle='order.found'} # optional, GET\ndeadline_seconds=86400\n[dispatch.also.TAG] # another call under another tag of that field\nsend={...}\nrequest: (String,T)->PlaceInput. settle: (T,Outcome(Order,Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\nWith [access] and [web] a person sets the tag in on, and only the queue writes an outcome. people=['Draft'] lists the other tags that a person may write. Omit publish, web.owned, web.collections and web.records.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. Each pass lists what a person has to look at, answers first, and more counts the rest. --cancel TICKET closes an entry. settle must leave the selected tag, or ask for the next call after Answered or Refused. sequence=5 on the approved call lets one decision lead to it five times. Then settle gets Unsent(Exhausted). If the record would pass 1 MiB it gets Unknown(cause: RecordFull, ..) and the record as it was. Only the current revision is sent.\nA new selector, call, dispatch key or record type needs --install again. It replaces the queue, or names the open deliveries and what closes them (Q504). --include-history also sends what waits. What was sent or closed stays closed. A new dispatch key needs the former one as AIV_DISPATCH_PREVIOUS_KEY. If that is lost, --unread-to-review sends nothing of the past and leaves each unread delivery in the review.",
     web => "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nPure (generated member view,request)->reply or Result(reply,reason). Public records. Keep [access].\naivk inspect --web",
     service => r#"aiv.toml (+ --encryption)
 [web]
@@ -732,8 +732,11 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "N104" => {
             "Never edit or remove a sample. Make [outbound.name.types] match: move a field with name:Type@path or extend the closed set. Use ? only if another sample has the field. For a request, correct the input's place, path or header. An operator approves the file with aivk inspect --samples."
         }
+        "N105" => {
+            "A compiled module calls something that no checked source can express. Do not change the source to avoid it. Report the module to the maintainer of the Kit. Rebuild the Kit if it was changed locally."
+        }
         "N201" => {
-            "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure and omit [access] and [web]."
+            "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure. With [access], list in people the other tags that a person may write."
         }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."
@@ -1001,6 +1004,12 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "Q503" => {
             "Inspect exhausted jobs with dispatch --status. Preserve the ledger and ownership trail. Escalate undelivered work for review."
         }
+        "Q504" => {
+            "The installed queue has deliveries without an end. Run dispatch with the project that installed it. Close what a person has settled with --cancel TICKET."
+        }
+        "Q505" => {
+            "Keep the printed answer. It is the only copy. Check the database, settle the record with that answer and close the delivery with dispatch --cancel TICKET. Never send the request again."
+        }
         "V001" => {
             "Save evidence to a new file under a protected existing directory. Keep the receipt separately."
         }
@@ -1038,7 +1047,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."
         }
         "Q501" => {
-            "Check the typed selector, sender login and ticket. For guarded publication omit --on. See aivk teach --dispatch."
+            "Check the typed selector, sender login and ticket. For guarded publication omit --on. See aivk teach --dispatch. If a module cannot run in the queue, the compiler is at fault. Report it and keep the source."
         }
         "Q502" => {
             "Verify the ledger and dispatcher bindings. Inspect pending work before retrying. Keep the delivery key stable."

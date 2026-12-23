@@ -38,18 +38,8 @@ pub fn plant(dir: &Path, module: &str, body: &str) -> (String, PathBuf) {
 }
 
 /// Everything that the probe wrote. Erlang prints some binaries as Latin-1.
+/// A test that only expects a refusal does not read it.
+#[allow(dead_code)]
 pub fn read(seen: &Path) -> String {
     String::from_utf8_lossy(&fs::read(seen).unwrap()).into_owned()
-}
-
-/// The bytes of a hexadecimal key as Erlang prints a binary.
-pub fn printed(hex: &str) -> String {
-    let bytes: Vec<_> = (0..hex.len() / 2)
-        .map(|i| {
-            u8::from_str_radix(&hex[2 * i..2 * i + 2], 16)
-                .unwrap()
-                .to_string()
-        })
-        .collect();
-    bytes.join(",")
 }

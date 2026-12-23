@@ -2,7 +2,8 @@
 %%! -noinput
 -mode(compile).
 
-main([]) ->
+%% The argument says how the program meets a secret while it runs.
+main(Holder) ->
     %% Exclude the staging directory while resolving OTP module names.
     code:del_path("."),
     Roots = filelib:wildcard("*.beam"),
@@ -17,7 +18,39 @@ main([]) ->
     end, Files),
     ok = escript:create("program.escript",
         [shebang, {comment, "generated"}, {emu_args, "-escript main aiv_entry"},
-         {archive, Files ++ lists:sort(filelib:wildcard("AIV-LICENSE-*")), []}]).
+         {archive, held(Holder, Files) ++ lists:sort(filelib:wildcard("AIV-LICENSE-*")), []}]).
+
+held([], Files) -> Files;
+%% A dispatcher's archive has the two host modules and nothing else. The runner
+%% and the program become data that it passes on to another process, already
+%% framed for that process's pipe.
+held(["dispatch"], Files) ->
+    {Host, Program} = lists:partition(fun(File) ->
+        lists:member(File, ["aiv_entry.beam", "aiv_outbound.beam"])
+    end, Files),
+    ok = file:write_file("child.bin",
+        [[<<(byte_size(Part)):32>>, Part] || Part <- [checker(), term_to_binary(beams(Program))]]),
+    Host;
+%% The program shares a process with a credential or a storage key. Package it
+%% only if no module reaches past what the Kit provides. Only the modules named
+%% here are the Kit's own or pinned by checksum. Every other one is checked,
+%% whatever its name.
+held(["shared"], Files) ->
+    {module, aiv_apply} = code:load_binary(aiv_apply, "aiv_apply.erl", checker()),
+    Trusted = ["aiv_entry", "aiv_outbound", "aiv_rt", "aiv_bridge", "gleam@string", "gleam_stdlib",
+               "Elixir.Decimal", "Elixir.Decimal.Context", "Elixir.Process"],
+    Checked = [File || File <- Files, not lists:member(filename:rootname(File), Trusted)],
+    case aiv_apply:shared(maps:from_list(beams(Checked))) of
+        <<>> -> Files;
+        Why -> ok = file:write_file("refused", Why), halt(1)
+    end.
+
+checker() ->
+    {ok, _, Beam} = compile:file("aiv_apply.erl", [binary, deterministic, report_errors]),
+    Beam.
+
+beams(Files) ->
+    [{list_to_atom(filename:rootname(File)), element(2, {ok, _} = file:read_file(File))} || File <- Files].
 
 %% External calls can bypass a generated wrapper. Follow the actual BEAM
 %% imports so both direct and wrapped calls pull in the right dependencies.

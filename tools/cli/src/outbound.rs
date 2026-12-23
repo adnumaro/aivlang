@@ -262,7 +262,7 @@ pub fn host(destinations: &Destinations) -> String {
             exports.push(format!("'{name}@{call}'/{count}"));
             writeln!(
                 functions,
-                "'{name}@{call}'({arguments}) -> out_call(\"{name}.{call}\", [{arguments}], fun() -> true end)."
+                "'{name}@{call}'({arguments}) -> element(1, out_call(\"{name}.{call}\", [{arguments}], direct))."
             )
             .unwrap();
             writeln!(
@@ -283,6 +283,24 @@ pub fn host(destinations: &Destinations) -> String {
         aiv_outbound::CLIENT,
         secrets.join(",")
     )
+}
+
+/// The first reason of the check in `aiv_apply`. Each line names a module, the
+/// module where the reason lies and the reason.
+pub fn refused(found: &str, verdict: &str) -> String {
+    let name = |module: &str| {
+        module
+            .trim_start_matches("aivapp@@")
+            .trim_start_matches("aivold@@")
+            .replace('@', "/")
+    };
+    let line = found.lines().next().unwrap_or_default();
+    match line.splitn(3, ' ').collect::<Vec<_>>()[..] {
+        [root, module, why] => {
+            format!("Module {} {verdict}: {} {why}.", name(root), name(module))
+        }
+        _ => "The compiled program could not be read.".into(),
+    }
 }
 
 /// Names of the credentials that the approved program needs at run time.

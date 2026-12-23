@@ -72,7 +72,7 @@ describe result = case result
 | `Unsent(reason)` | `Denied`, `Unreachable` or `Tls` before the first byte of the request | No |
 | `Unknown(cause, kept)` | Anything else after sending could start | Perhaps |
 
-The cause is `Timeout`, `Interrupted`, `TooLarge`, `Unexpected` or `Status(Int)`. A declined card is `Refused` with its code. A broken service is `Unknown` with status 503. A 402 page from a proxy is `Unknown` too, because its body is not the declared error.
+The cause is `Timeout`, `Interrupted`, `TooLarge`, `Unexpected` or `Status(Int)`. A queue adds `RecordFull`, see [a list longer than a record](#follow-an-answer-to-its-end). A declined card is `Refused` with its code. A broken service is `Unknown` with status 503. A 402 page from a proxy is `Unknown` too, because its body is not the declared error.
 
 Only the host can decide the row. It knows whether application bytes left. The worker that holds the connection asks its caller for permission after it verified the peer, and a failure before that permission is `Unsent`. Read a kept header with `outbound.header(kept, "request-id")`.
 
@@ -121,7 +121,9 @@ The [client](../../packages/outbound/client.hrl) runs in the trusted host. The c
 
 `timeout_ms` covers all steps together. `max_bytes` bounds the reply. A test destination sets `test_loopback = true`. It reaches loopback addresses and nothing else, so a test manifest cannot contact a real provider and a production manifest cannot be pointed at the local machine.
 
-`secret_env` names an environment variable. The host sends its value as a bearer token. It reads the value once, before a module of the program is loaded or called, keeps it in a process of its own and removes the variable. Later calls in the same process authenticate from the kept value. The compiler never reads the value and rejects names that start with `AIV_` or `ERL_`, toolchain variables and the storage key. Two artifacts built with different values have identical members. A reply that repeats the token in a declared text is `Unknown`, including a JSON-escaped spelling. A kept header that repeats it is dropped. The host cannot recognize a transformed copy such as Base64. By default it trusts the system roots. Set `AIV_OUTBOUND_CA_FILE` to an absolute PEM path to trust only those roots.
+`secret_env` names an environment variable. The host sends its value as a bearer token. It reads the value once, before a module of the program is loaded or called, keeps it in a process of its own and removes the variable. Later calls in the same process authenticate from the kept value. The compiler never reads the value and rejects names that start with `AIV_` or `ERL_`, toolchain variables and the storage key. Two artifacts built with different values have identical members. By default it trusts the system roots. Set `AIV_OUTBOUND_CA_FILE` to an absolute PEM path to trust only those roots.
+
+**The filter on replies searches the raw text for the credential.** It looks for the exact value, and for the value as escapes can spell it: every `\uXXXX`, in capitals or not, counts as its character, and every other backslash as nothing. That needs no decoder, so a repeated key, a second value on the next line or a cut-off body hides nothing. A declared text or number that contains the credential makes the outcome `Unknown`. A kept header with it is dropped, like an undeclared field and the body of an undeclared status. A copy that the provider changed in another way is not recognised: Base64, percent-encoding, capitals, a part of the value, or the value split over two fields. A number changes by itself. `000907712340` comes back as `907712340`, and `-90210771234` without its sign is another number. Such a copy in a declared field reaches the program, and the ledger keeps it encrypted if the program does. Use a credential that is not a number, and do not declare fields in which a service repeats the request.
 
 ## Compare the declaration with recorded replies
 
@@ -433,83 +435,393 @@ aivk dispatch examples/payments --postgres pay --install aiv_sender
 aivk dispatch examples/payments --postgres pay
 ```
 
+Nothing starts a pass by itself. The operator runs `aivk dispatch PROJECT --postgres NAME` whenever waiting work should leave, and again while the report shows work.
+
 The dispatcher already gives each commit a ticket, a keyed digest of the exact committed request. It stays the same after a restart and after a storage key rotation. The manifest names the input that carries it with `key`. The host writes the ticket there after `request` returns, so the program cannot send another value or leave it out. `request` also receives the ticket and can place it elsewhere, such as in metadata for a later search.
 
 | Queue state | Reached when | What happens next |
 |---|---|---|
 | `pending`, `active` | Nothing left the host | Claim it. Each pass tries a ticket once, three times at most. |
-| `sending` | The peer is verified and bytes may leave from now on | Wait for the lease. A crash here ends in `unknown`. |
+| `sending` | The peer is verified and bytes may leave from now on | Wait for the lease, which is the time limit of the slowest call and 40 seconds. A crash here ends in `unknown`. |
 | `sent`, `refused` | The conclusion is in the ledger | Final |
-| `unknown` | The outcome was `Unknown` or the sender died | Look it up. Never send it again. |
-| `escalated` | The deadline passed, or the conclusion was refused | A person decides |
-| `cancelled` | A newer revision replaced the commit, or the commit is older than the queue | Never sent |
-| `dead` | Three attempts ended before sending | The program receives `Unsent`, in the next pass if the last dispatcher died |
+| `unknown` | The outcome was `Unknown`, the ledger did not take the answer, or the sender died | Look it up. Never send it again. |
+| `escalated` | The deadline passed, or the conclusion was refused or did not fit | A person decides, then closes it with `--cancel TICKET` |
+| `cancelled` | A newer revision replaced the commit, the commit is older than the queue, or an operator closed it | Never sent again |
+| `dead` | Three attempts ended before sending | The program receives `Unsent`, in the next pass if the last dispatcher died. The review lists it until a person closes it with `--cancel TICKET` |
 
 The durable `sending` mark is the important step. The host writes it after it verified the peer and before the first byte. Without it a crash could not be told apart from a delivery that never started.
 
 **One commit is one request.** The host protects that in four places.
 
 - A conclusion that keeps the selected tag is refused and escalated, even if the entry would accept it. Its new revision would get a new ticket, and the provider would take it for a new request.
-- Only the current revision of a record is sent. The host checks this again just before the first byte. The program settles the current record, so an answer to an older revision would apply to a decision that no longer holds. A notification that must go out even after the record moved on does not fit this mechanism.
-- A new queue ignores the commits that exist when it is installed. They receive new tickets, and nobody can tell whether an earlier queue sent them. The report counts them as `skipped`. Add `--include-history` to `--install` only when no earlier queue sent anything. A changed selector, call, dispatch key or record type also needs a new queue.
-- `request` and `settle` run in [another process](#keep-the-program-away-from-the-credentials) with a limit of one second and a bounded heap. An operation that never returns counts as no conclusion, and the delivery is escalated.
+- Only the current revision of a record is sent. The host checks this again just before the first byte. An answer that comes later [settles only the decision that asked for it](#an-answer-belongs-to-its-decision). A notification that must go out even after the record moved on does not fit this mechanism.
+- A new queue closes the commits that exist when it is installed. They receive new tickets, and a provider would take them for new requests. The report counts them as `skipped`. It does not begin while [one of them is open](#replace-a-queue).
+- `request`, `settle` and the entry's vote run in [another process](#keep-the-program-away-from-the-credentials) with a limit on work, time and memory. An operation that never returns counts as no conclusion, and the delivery is escalated.
 
 A client can still ask for a second request. If the entry lets it commit the selected tag again, that commit has its own ticket, also while an earlier delivery is `unknown`. Make the entry refuse that transition, as the example does.
 
-A lookup must use GET. It settles a delivery only when its own outcome is `Answered` or `Refused` and the program concludes something new. `evidence --inbox` fails with Q503 while a delivery is escalated. Each pass lists up to 32 records for review with their key, ticket and state.
+A lookup must use GET. It settles a delivery only when its own outcome is `Answered` or `Refused` and the program concludes something new. `evidence --inbox` fails with Q503 while a delivery is escalated.
+
+**The review has 32 places.** Each pass lists what a person has to look at, with its key, ticket and state. Answers of the provider come first, because money may have moved. Then come deliveries without an answer, and at the end the calls that never left. If there is more, the report says how much as `"more":14`. Every entry can be closed, and that makes room for the next one. So a person who runs a pass and closes what it shows sees 40 charges in two passes, however many dead calls an outage has left behind.
+
+### What the queue promises
+
+A decision is a commit in which a person asks for a call. What the queue writes about it belongs to it, and so do the next requests of a [sequence](#follow-an-answer-to-its-end). After the queue has noted that the outcome is unknown, people may edit the record and leave the tag alone, and it is still the same decision.
+
+1. **One request.** In one queue a decision makes one request, or as many as `sequence` allows. Each one leaves the host once at most. Only a lookup is repeated. A new queue asks once more only if the operator says so with [`--include-history`](#replace-a-queue).
+2. **Only while it holds.** A request leaves only for the decision that its record holds.
+3. **Closed is closed.** After a person closes a delivery, nothing more leaves for that decision. No pass, installation, tag, key or flag opens it again. Somebody has to decide again in the record.
+4. **Every answer arrives.** What the provider accepted ends on the record or in the review. There it stays until a person closes it, and then it does not come back. A person closes the answers that a review has shown, and no other. If the provider names two charges for one decision, the review shows both. If the database takes an answer nowhere, the pass fails and prints it.
+5. **Its own answer.** An answer changes only a record that still holds the decision that asked for it.
+6. **Nothing is forgotten.** An installation that would lose an open delivery changes nothing and names it. No install leaves behind a delivery that it could not read.
+7. **Nothing is stuck.** A pass of a project that has a call for a waiting decision sends it. An installation is accepted when nothing is open and the former key is at hand. Whatever a review or an installation names, a person can close.
+
+A test [makes up orders of events](#reproduce-the-checks) and checks all seven after every step. The [review record](escapes.md#the-credential-isolation) has the cases that led to them.
+
+### An answer belongs to its decision
+
+A person can take a decision back while its call is on the way, and decide again. The call cannot be recalled. Its answer closes its own ticket and nothing else.
+
+The decision holds while the record is as the request left it. After the queue has noted that the outcome is unknown, people may still edit the record if they leave the tag alone. Then the answer settles the record as usual. In every other case the decision is over, and the ledger does not change.
+
+| The late answer | What happens |
+|---|---|
+| Accepted | The delivery is `escalated`. Money may have moved for a decision that nobody holds any more |
+| A declared refusal of the call | The delivery is `refused`. Nothing happened at the provider |
+| None, or one that nobody can read | The delivery stays `unknown`. The lookup or the deadline ends it. The review shows the reply, if there was one |
+| A lookup from which the program concludes nothing, also a refused one | It stays `unknown`. The provider may not see the charge yet |
+| Accepted, after an operator closed the delivery | It returns to the review as `escalated`, unless a review has shown the same answer before. Nothing is sent. Close it again with the same ticket |
+| Accepted, after a lookup or another host has settled the record | Nothing, if it is the same answer. If it is another one, the review shows both as `escalated`, and the record stays as it is |
+
+The review then shows what the program would have written for its own decision, such as the number of the charge.
+
+```json
+{"key":"p1","state":"escalated","ticket":"4719…","answer":{"stage":"Confirmed","reference":"ch_good-1"}}
+```
+
+These are field values, and they leave in the report of the operator's pass. A value of more than 256 bytes stays out, and `"omitted":["reference"]` names it. The queue keeps the answer encrypted under a key that comes from the dispatch key.
+
+**Two answers are the same when the review would show the person the same thing.** It shows the program's record when there is one, and the provider's reply when there is none.
+
+- The record is the whole one that the program would write for its own decision, if the entry accepts it. It does not matter who brings it. A lookup can find a charge first, and the call that made the charge can answer later. That is one charge and one answer. If the two name different charges, the review shows both until a person closes them. That also holds when the record has taken the first one, whichever it was.
+- Without such a record the reply counts as it came: its status and its whole body, up to `max_bytes`. Two replies that nobody can read may mean two things. The first may be an error page and the second a charge. A reply that was cut off equals no other.
+
+```json
+{"key":"p1","state":"escalated","ticket":"4719…","reply":{"status":200,"bytes":231,"body":"{\"id\":\"ch_7\",\"status\":\"on_hold\"…"}}
+```
+
+The queue keeps a keyed digest of each answer, whether a review has shown it, and whether a person has closed it. The review prints up to 1 KiB of a body. It leaves the body out if it is no text, or if it [contains the credential](#what-the-host-checks), also as escapes. Other content is the provider's, and it can be personal data. While a delivery is open the next pass asks again, so a lookup that nobody can read is kept only once the delivery is closed or its deadline has passed. A call has one reply and nobody looks up a closed delivery, so it can return as often as hosts still had a reply in hand, and no oftener.
+
+An answer counts as shown once the pass has written its report. A pass that dies before that has shown nothing. If a person then closes the delivery, the answer still comes with the next review, and `--cancel` says so: `{"cancelled":true,"unseen":1}`.
+
+**An answer in hand is not dropped in silence.** Between the reply and the ledger the answer is in the memory of the host alone. The database can say no at that moment.
+
+| What refuses | What the host does |
+|---|---|
+| The ledger, for some seconds | Asks again after one, two and four seconds. The conclusion has an id, so it is written once |
+| The ledger, for longer. An operator has disabled the grants, or the machine gives the program no time | The queue keeps the answer and what it was. The delivery is `unknown`, the review shows it, and the report counts a `worker_failure`. The next pass concludes from what was kept and asks nobody |
+| The queue as well, or the whole database | Asks again for half a minute. Then the pass sends nothing more and stops with Q505. The message has the record, the ticket and the answer. That is the only copy |
+| Nothing, but the queue was replaced under another dispatch key | Stores the answer, so that the review names the record, and prints it with Q505 |
+
+```text
+Q505 · An answer was received and not stored. The database refused it for half a minute, or the queue has another dispatch key by now.
+"p1", ticket 4719…: "{\"answer\":{\"reference\":\"ch_good-1\",\"stage\":\"Confirmed\"}}"
+```
+
+Every answer is kept under the ticket that the provider knows, so it also arrives if the queue was replaced meanwhile. The host that brings it stops with Q502, and the review of the next queue shows it. If that queue has another dispatch key, its review names the record and the ticket, and shows `"answer":null`. So the host does not end with Q502 then. It prints the answer with Q505, because nobody else can read it. An installation with the former key takes over the answers of closed deliveries, and what was shown and closed of them. [Without it](#a-new-dispatch-key) nobody can check that, so the answers count as not shown. They are shown again as `null`, and nothing is sent again.
+
+The new decision has its own ticket. The next pass sends it, whatever became of the old one.
+
+In a service with `[access]` that holds for any id that the person gives it, because every revision names its author. Without `[access]` nobody is named. A commit that borrows the id of a conclusion then counts as the queue's own. If that delivery is closed, the new commit is cancelled and not sent. Use random ids.
+
+### What is beyond each number
+
+A limit that nobody crosses in a test is a guess about what happens there. These are the fixed numbers of the queue, what is beyond them, and what crosses them. A [test](../../tools/cli/tests/delivery.rs) compares this table with the numbers in the code. A new number fails it until it has a row, and a row has to name a test that exists.
+
+| Number | Beyond it | Crossed by |
+|---|---|---|
+| 32 places in a review | `more` says how many are left out. Answers come first, and closing makes room | `review::dead_calls_do_not_hide_a_charge`, `review::more_charges_than_places_are_shown_in_turn`, and every made-up story above seed 4000, with two places |
+| 32 deliveries in Q504, and in the report of `--unread-to-review` | The message counts all of them and ends with "and 8 more" | `review::whatever_an_installation_names_can_be_closed_for_good` |
+| 3 attempts before sending | `dead`. The program gets `Unsent`, and nothing leaves any more | Every outage above |
+| The lease: the slowest call and 40 seconds | Another pass calls the delivery `unknown` and looks it up. It is never sent again | `a_killed_dispatcher_never_sends_twice`, and the made-up stories |
+| `deadline_seconds` | One last lookup, then `escalated` with what that lookup said. A machine that is too busy to build the request makes no lookup, and the delivery is `escalated` all the same | `review::the_last_lookup_before_the_deadline_is_kept` |
+| `sequence` | `Unsent(Exhausted)`, and the program keeps what it has read | `sequence::an_endless_list_stops_at_the_approved_number` |
+| `--limit`, 64 decisions in a pass | They wait. The report counts them as `backlog` and `pending` | `sequence::a_sequence_takes_one_place_in_the_limit_of_a_pass` |
+| 5 seconds for each operation of the program, with the start of its process, tried twice | [Later and never wrong](#a-busy-machine). Before the request it costs no attempt. After the answer the queue keeps it for the next pass | `review::a_busy_machine_does_not_end_a_decision`, `review::a_clear_answer_is_concluded_by_a_later_pass` |
+| 7 seconds of asking the ledger again, 31 seconds of asking the queue | The review, and then Q505 | `review::an_answer_in_hand_never_goes_in_silence` |
+| 35 seconds for one conclusion in the ledger | The ledger has taken nothing, and the queue keeps the answer | `review::a_host_that_fails_while_it_concludes_keeps_the_answer` |
+| 50 million steps of the virtual machine, 4 million words of memory, 2 MiB of result for one operation | The program's own failure. `escalated` after an answer, `Unsent` for the request | `an_answer_has_bounds_in_time_and_memory` |
+| 8,192 bits for one number, 1 MiB for the texts of one request | The same | `an_answer_has_bounds_in_time_and_memory` |
+| 1 MiB for a record, 40 bytes less for its frame | `Unknown(RecordFull)`, and `escalated` | `sequence::a_list_longer_than_a_record_keeps_the_pages_it_read` |
+| 1 KiB of a body in the review | The text ends there. `bytes` has the whole size | `served::replies_that_nobody_can_read_are_shown_one_by_one` |
+| 256 bytes for one field of an answer | The review leaves the value out and names the field in `omitted` | `review::a_long_field_stays_out_of_the_review` |
+| 4,096 rows in one statement of a scan | The next statement takes the rest | Measured by hand behind 10,000 revisions. No test does it |
+| 65,536 rows in one result of the database | What a person closed is read in parts of 1,024 | `review::seventy_thousand_closed_deliveries_do_not_stop_a_pass` |
+| 5 seconds for one statement outside a walk | It fails. An answer in hand is stored again, a scan asks again for its lock, and anything else ends the pass with Q502 | `sequence::the_next_page_waits_for_the_scan_of_another_pass` |
+| 10 minutes for a walk over the ledger | The pass stops with Q502 and has staged nothing | Not crossed. 10,000 revisions take three seconds |
+
+### A busy machine
+
+A delivery asks the program four times, each time in a process of its own: before the pass whether its modules may run, then for the request, for `settle` and for the entry's vote. Each process has five seconds, with its start, and a second try. A machine that is busy enough gives it less than it needs. That says nothing about the program or the delivery, so it delays and decides nothing.
+
+| Without time | What happens |
+|---|---|
+| The check before the pass | The pass stops with Q502. It has claimed nothing |
+| The request | The delivery stays `pending` and keeps its three attempts. The report counts a `worker_failure` |
+| `settle` or the vote | The queue keeps the answer. The next pass concludes from it, also without a lookup |
+| Every pass until the deadline | `escalated`. A person gets the delivery with the answer. If a later pass has time before the person acts, it concludes from the answer, and the entry leaves the review |
+
+An operation that computes without end is something else. The process counts work and not time, and ends it after 50 million steps of the virtual machine. That is the program's own failure.
+
+## Replace a queue
+
+A changed selector, call, dispatch key or record type needs another queue. Run `--install` with the changed project. It takes the place of the old queue in one transaction.
+
+**It refuses with Q504 while a delivery is open.** A new queue knows nothing about the old tickets, so an open delivery would be sent twice or never, and nobody would be told. Nothing is installed or removed then. The message names up to 32 records.
+
+| State | Meaning | What closes it |
+|---|---|---|
+| `waiting` | The last revision of the record asks for a call | A pass of the project that installed the queue. If there is no queue any more, `--include-history` |
+| `removed` | The same, and the new project has no call for that tag | Send or settle it with the former project |
+| `sending` | Bytes may be leaving at this moment | Its lease ends by itself. Then a pass of the former project, or `--cancel TICKET` with it |
+| `unknown` | Bytes may have left and nobody knows the outcome | A pass of the former project. Its lookup or its deadline ends it. Or ask the provider, settle the record, then `--cancel TICKET` |
+| `escalated` | A person has to decide, also because the provider named two charges | Ask the provider, settle the record, then `--cancel TICKET` with the former project |
+| `unread` | The installed queue has another dispatch key, so nobody can verify what it says about this one | Give that key as `AIV_DISPATCH_PREVIOUS_KEY`, or [leave it to a person](#a-new-dispatch-key) |
+
+**Closing is enough.** After `--cancel` no installation names that ticket again. If the queue still has an answer to it that no review has shown, the answer moves to the next queue, and the first review there shows it. So does an answer that a late host brought to a queue which never knew the delivery. It goes through every installation until a person closes it.
+
+`--include-history` lets the new queue send what waits. It never lets go of a delivery that the installed queue holds as `sending`, `unknown` or `escalated`.
+
+**The history includes what the queue itself wrote.** A record waits if its last revision has a tag for which the new project has a call. If the new project adds a call for `Failed`, a payment that the former queue was refused waits again, and `--include-history` asks the provider a second time. Within one queue that cannot happen. Without the flag the installation names the record as `waiting` and stops.
+
+**Closed means closed.** What an operator closed with `--cancel` is a fact about the decision, not about a ticket. A ticket changes with the call, the tag and the key. So the queue keeps closed deliveries apart, under a name of the commit that depends on the dispatch key alone, and every installation takes them over. That holds when a tag leaves the project and comes back, when a call changes, under a new key, with `--include-history` and without. What was sent needs no such memory. Its record has a newer commit, and only the last one can ask. Every older commit begins closed, and the report counts it as `skipped`.
+
+**A pass that is still running** belongs to the queue that it began with. Each installation has a random mark. A pass compares it before it stages anything and stops with Q502 if its queue is gone.
+
+Do not drop the schema by hand. If somebody did, the ledger still shows what waits, and it shows an `unknown` delivery while the dispatch key, the call and the record type are the same. With another key it cannot, and that delivery is forgotten. What an operator had closed is lost with the schema, so `--include-history` would send it again.
+
+A queue of 0.3.0-dev.3 has no list of what was closed. `--install` stops at it with Q502. Close its deliveries with that Kit, then drop that schema by hand once.
+
+### A new dispatch key
+
+A new key gives every commit and every ticket a new name. Give the former key too, as `AIV_DISPATCH_PREVIOUS_KEY`. Only `--install` reads that variable.
+
+**What an installation cannot read counts as open.** Without the former key nobody can verify what the installed queue says. So the installation stops with Q504, says how many deliveries it could not read and names them. That covers what waits, what is unknown and what an operator closed, also if the new project has no call for the tag and with `--include-history`. A delivery counts as read without the key only if the ledger holds the queue's own conclusion about it.
+
+If the key is lost, there is one other way.
+
+```sh
+aivk dispatch examples/payments --postgres pay --install aiv_sender --unread-to-review
+```
+
+It installs the queue and names each unread delivery in its report. None of them is sent, also not by a later queue. Each one stays in the review as `unread` and blocks another installation until a person closes it with `--cancel TICKET`. To send one after all, decide again in the record. If the storage key has changed as well since the queue last wrote about a delivery, nobody can say which record it belongs to. Then this way is closed too, and only the former key helps.
+
+## Several calls in one queue
+
+A record can ask for more than one call in its life. Each call has a tag of the same field. The first is in `on`, the others are in `also`.
+
+```toml
+[dispatch]
+on = "stage=Pending"
+send = { call = "gateway.charge", key = "key", request = "adapter.charge", settle = "adapter.charged" }
+deadline_seconds = 86400
+
+[dispatch.also.Shipping]
+send = { call = "warehouse.place", key = "key", request = "adapter.ship", settle = "adapter.shipped" }
+```
+
+The calls may go to different destinations. Each request carries only the credential of its own destination, and `aivk dispatch` needs all of them in its environment. Every call can have its own `lookup`. The deadline is one for the queue.
+
+**One field, so a record waits for one call at a time.** With two fields, the conclusion of one call would commit a revision in which the other field still asks, and that request would leave twice.
+
+A ticket belongs to its tag and call. Changing the call of a tag, adding a tag or removing one makes another queue, and the old one stops with Q502 until you [replace it](#replace-a-queue).
+
+In a guarded service a person may write the tag in `on`. The tags in `also` are the queue's until `people` lists them. A person cannot move a record from one waiting call to another.
+
+The [live tests](../../tools/cli/tests/delivery_postgres/routes.rs) use two destinations with two credentials, take one provider away, change the calls under an installed queue, and commit records in which a second field also waits.
+
+## Follow an answer to its end
+
+The answer to one call can decide that another is needed, such as the next page of a list. `settle` then returns the record with a tag that asks again. The queue commits that revision and sends the next request in the same pass. No client takes part. [examples/feed](../../examples/feed/aiv.toml) reads a list this way and serves what it has read so far.
+
+```toml
+[outbound.library.calls.page]
+sequence = 5
+```
+
+`sequence` is stated where the call is approved. It is the number of times that one decision may lead to this call, from 1 to 1000. Without it the number is one, so a chain of different calls works and a loop does not. The number belongs to one call. A sequence that alternates between calls A and B, each with `sequence = 5`, sends ten requests.
+
+**What it counts.** It counts tickets, and each ticket is sent once. A lookup is not counted, because it asks about a ticket and never makes one. While an outcome is unknown, every pass makes one lookup for that ticket, until the deadline. The pass that finds the deadline over makes the last one. So a provider that never answers gets six requests for one ticket in five passes: the call and five lookups. `deadline_seconds` and the number of passes that the operator starts bound them.
+
+| What `settle` was told | A tag that asks for a call |
+|---|---|
+| `Answered`, `Refused`, or the same through a lookup | The next request, while the number lasts |
+| The same, and the number is used up | `settle` runs once more on that record, with `Unsent(Exhausted)`. The entry votes on the result, and one revision keeps both what was read and why it ended |
+| `Unknown` or `Unsent` | Refused. The delivery is `escalated`. Nobody knows what there would be to follow |
+
+```
+Unsent(Exhausted) -> Feed(..f, stage: Partial)
+outbound.Unknown(cause: RecordFull, ..) -> Feed(..f, stage: Partial)
+```
+
+**A list longer than a record.** One record holds all pages, and a record has 1 MiB. When the next page does not fit, `settle` runs again on the record as it was before that page, with `Unknown(RecordFull)`. The pages already read stay. The request was made and its answer was not kept, so this is not `Unsent`. The delivery is `escalated`, also when the program handles the row, because a person has to know that the list is cut.
+
+**The host counts, and the count never goes back.** The number of uses is not in the record and the program never sees it. Each conclusion has an id that comes from its ticket and the dispatch key. A revision with such an id goes on from the count of that ticket, whatever was written in between. Any other revision is a new decision and starts at one. The count survives a killed pass, because it is read from the ledger again. A queue with another dispatch key does not recognise the old ids and starts at one too.
+
+**An answer leads on only from the request that it answers.** The record has to be as that request left it, or carry only the queue's own note that the outcome is unknown. If a person takes the decision back while a page is on its way, the sequence ends with that page, because the page [belongs to a decision that is over](#an-answer-belongs-to-its-decision). Its delivery is `escalated`, and a new decision has its own requests and its own number. Two sequences never share a record.
+
+**A ticket has one conclusion.** A dispatcher can stop between the answer and the ledger for longer than its lease. Another one then looks the request up and goes on. The same answer that arrives late adds nothing. Another one changes nothing on the record either, and [the review shows both](#an-answer-belongs-to-its-decision).
+
+**A pass goes round until no answer asks for more.** A sequence takes one place in `--limit`. No ticket is tried twice in a pass, so a long sequence does not use up the attempts of another record.
+
+**The ledger is read once in a pass.** The next page is staged from its own revision, under the lock of a scan. The [measurement](../../tools/cli/tests/delivery_postgres/sequence.rs) reads 5 and 50 pages and counts the processor time of the dispatcher and its children, without PostgreSQL, on a busy machine. One run each.
+
+| Revisions before the sequence | Each further page |
+|---|---|
+| 1,000 | 18 ms |
+| 10,000 | 16 ms |
+
+What a person decides during a pass leaves with the next one.
+
+An unknown outcome stops the sequence and does not lose it. If the lookup is the same read-only call, the next look brings the page and the sequence goes on.
+
+**What can still go wrong.**
+
+- Every pass reads the whole history once before it sends anything. Behind 10,000 revisions that took about three seconds of processor time.
+- In a guarded service the record waits for the whole sequence, so nobody can edit it meanwhile. An operator can disable the grants to stop it.
+- A page can change between two calls. The queue does not know. The provider's cursor has to be stable.
+
+The [live tests](../../tools/cli/tests/delivery_postgres/sequence.rs) read a list to its end, meet a provider that always has another page, lose a page in the middle, kill every process between two pages, decide again while three passes overlap, let a dispatcher wake after its lease or after an installation, close a page while its answer is on the way, run three programs that try to stretch a sequence, and read two lists that are longer than a record.
+
+## Serve people and send from one project
+
+A guarded `[web]` service can also have a queue. A person decides over HTTP or with a button on a page. The service commits that decision and answers at once. The next pass of `aivk dispatch` sends it, and the same page shows the outcome. [examples/checkout](../../examples/checkout/aiv.toml) is the payments example with people in front of it.
+
+```toml
+[dispatch]
+on = "stage=Pending"
+people = ["Draft"]
+```
+
+| Process | Holds | Does |
+|---|---|---|
+| `aivk serve` | Storage key, service login, grant directory | Checks who writes and commits. It is not started with the provider's credential |
+| `aivk dispatch` | All of those keys, the sender login and the credential, no grant directory | Sends and concludes. Its archive has no program module and none of the pages |
+
+Two rules keep the two apart, and each is stated in one place.
+
+1. **Only the queue records an outcome.** The entry has to accept `Confirmed`, because the queue commits it through the same rule, and the entry cannot see who is asking. Without more, a person could write `Confirmed` with an invented reference. The service refuses that. A person may set the tag in `on`, set the tags in `people`, or leave the tag alone. Every other tag is the queue's, and an omission in the manifest closes instead of opening.
+2. **Every revision names its author, and the queue signs as itself.** Its mark cannot belong to a person. A revision with the id of a conclusion and another author does not count as one.
+
+Three rules follow from serving people.
+
+- A record that waits for the queue cannot be edited. The tag selects each new revision, so an edit would be a second request. A person can take the decision back, if `people` names a tag for that.
+- A committed decision stands, even if its author loses access before it is sent. An operator who disables the grants stops everything. The service takes no writes and the pass claims nothing.
+- Whoever may write the field may decide. That is the owner, and also editors when a page is shared.
+
+`people` is part of the policy that an operator activates. Changing it needs a new grant directory. `aivk check` refuses what this does not cover yet, with N201 and the name of the setting: `publish`, which is a queue of its own, and `web.owned`, `web.collections` and `web.records`, whose commits also keep rules between records.
+
+**What can still go wrong.**
+
+- A person takes a decision back while the provider is already working on it. The call cannot be recalled. The delivery is `escalated` with the [answer in the review](#an-answer-belongs-to-its-decision). The provider keeps the charge and the record says `Draft`. A person who decides again pays twice, also for the same amount, and somebody has to return the first charge. Leave `people` empty where that matters, or give the entry a tag such as `Withdrawn` that cannot return to `Pending`.
+- Nothing starts a pass. A decision waits until an operator or a scheduler runs `aivk dispatch`.
+- An `escalated` record keeps its waiting tag. Without a tag in `people` nobody can move it from a page.
+- `aivk dev` serves such a project and does not deliver.
+
+The [live tests](../../tools/cli/tests/delivery_postgres/served.rs) cover the whole path over HTTP and with a button on a page. They try to write each outcome by hand, edit a waiting record, take a decision back before and during the call, disable the grants, remove the author, forge the id of a conclusion, and change the storage key between passes. Three changes took a wall away: the service does not ask who writes, the pass ignores disabled grants, a waiting record can be edited. Each fails a test.
 
 ## Keep the program away from the credentials
 
-The dispatcher holds the provider's credential, keys derived from the storage key, the dispatch key, two PostgreSQL connection pools and the queue. Three operations of the application run during a delivery. `request` and `settle` run in another process that receives none of these. **The vote does not.** After `settle` returns a new value, the entry's `main` votes on it inside the dispatcher's own process.
+The dispatcher holds the provider's credential, the storage key, the dispatch key, two PostgreSQL connections and the queue. Three pieces of application code take part in a delivery. `request` builds the call, `settle` reads the outcome and the entry's `main` votes on the conclusion. None of the three runs in the dispatcher. A fault in the compiler or in the code generator then hands none of it to the program.
 
-| Operation | Where it runs | What separates it from the credentials |
-|---|---|---|
-| `request`, `settle` | A second BEAM, started for one operation | A process that starts without them |
-| The vote, `main` of the entry module | The dispatcher's BEAM | The compiler's purity check, and no process boundary |
+**The dispatcher does not contain the program.** Its archive has two modules, and the Kit writes both: the host and the outbound client. A [test](../../tools/cli/tests/delivery.rs) opens the archive that `aivk dispatch` prepares and compares the list. This is a property of the file. It does not depend on which path the dispatcher takes.
 
-A fault in the compiler or the code generator that affects the entry module, or a module that it calls, therefore runs beside the credential, the keys, the connections and the queue. Before the vote the dispatcher removes the credential, the keys and the database addresses from its environment. The values stay in the memory of the same BEAM. The vote has one second and a bounded heap. Those limits contain a vote that never ends, not one that looks for a credential.
-
-For each `request` and each `settle` the dispatcher starts a [second BEAM](../../runtime/beam/apply.escript) and stops it afterwards. It is the bounded observer of [`aivk witness`](../../tools/cli/src/witness.rs): a private directory, one file in, one file out, a time limit and a kill. No process stays behind between two operations.
+For each of the three operations the dispatcher starts a [second BEAM](../../runtime/beam/apply.erl) and stops it afterwards. No process stays behind between two operations.
 
 | | |
 |---|---|
-| The child receives | The packaged program, with its entry module, without the generated host module and without the outbound client. One file with the name of the operation and its arguments: the ticket and the record for `request`, the record and the outcome for `settle`. |
-| Its environment | The search path, the home directory, the locale and the temporary directory. Every other variable of the dispatcher is removed, whatever its name. |
-| It does not receive | The credential, a key, a database address, a connection, the queue or the dispatcher's memory. The dispatcher reads only its exit status and the result file. It runs as the same operating system user, so [code that starts a program or opens a file](#limits) can go further. |
-| The dispatcher takes back | One file of at most 2 MiB, decoded without creating atoms or functions. `request` must return the declared input record with a value of the declared kind in every field. The host then writes the ticket into the `key` field. `settle` must return a value of the record's type. The entry then votes on it in the dispatcher's process. |
+| The child receives | One pipe. The runner, the compiled functions that the operations reach and one question arrive through it: the name of the operation and its arguments. |
+| Its environment | The search path, the home directory and the locale. Every other variable of the dispatcher is removed, whatever its name. |
+| It does not receive | The credential, a key, a database address, a connection, the queue or the dispatcher's memory. No file takes part, so there is no request of another delivery to read and no program to replace. |
+| The dispatcher takes back | At most 2 MiB within five seconds, decoded without creating atoms or functions and never decompressed. `request` must return the declared input record with a value of the declared kind in every field. `settle` must return a value of the record's type. The entry must commit or reject. The host writes the ticket into the `key` field. |
+| Limits on arrival | No integer above 8,192 bits, about 2,466 digits. A request carries at most 1 MiB of text, like the body of a call. A conclusion must fit in one ledger frame, 1 MiB less 40 bytes, with its key and id. Each is the smallest limit that the value meets later, and here it ends one delivery and not the pass. |
 
-The dispatcher loads the entry module, and each module that it calls, when it votes. At the end of a pass, after the deliveries, it checks that the modules named by `request` and `settle` of `send` are not loaded in its own process, and fails with Q502 if one is. The check does not look for any other module of the program. A project whose vote loads one of the two, because it is the entry module or the entry calls it, passes `aivk check` and fails here after it sent. The conclusion and the queue state are already recorded then, and only the report of the pass is lost. This follows from the code. No test runs it.
+**Which code runs beside which secret.**
+
+| Process | Secrets it holds | Application code in it |
+|---|---|---|
+| `aivk dispatch` during a pass | Provider credential, both keys, both connections | None |
+| A child of that pass | None | The modules that its operation reaches, after the check below |
+| `aivk dispatch` with `--install`, `--status`, `--stage-only` or `--cancel` | Keys and connections, no provider credential | None |
+| A console program with outbound calls | Provider credential | All of it, in the same VM, after the check below |
+| A transaction host, `--postgres`, guarded or not | Storage key and service connection, no provider credential | The entry and its views, in the same VM, after the check below |
+
+**What the child agrees to load.** The child runs as the same operating system user as the dispatcher. A separate process alone does not stop a faulty module from starting `ps` and reading the credential there. So the child reads the compiled modules before it loads any of them. It starts at the module of the operation and follows every call and every function value through the program.
+
+- A module may call the other modules of the program and a [short list](../../runtime/beam/apply.erl) of functions that only compute: arithmetic, comparisons, type tests, conversions, `lists`, `maps`, `binary`, `string`, `unicode`, `math` and `re`.
+- Everything else is refused: files, sockets, programs, processes, messages, the environment, a call whose target is computed, and code that runs while a module loads.
+- Modules that the operation does not reach are not loaded.
+
+The dispatcher asks a child for the same check once, before it opens a connection. `aivk dispatch` then stops with Q501 and names the module and the call. Each later child repeats the check on what it loads.
+
+**One walk decides what may run.** The [Kit](../../tools/cli/src/delivery.rs) follows the calls from each operation through the checked source. If the walk meets an effect, `aivk check` stops with N201 and names the way to it, for example `adapter.charge reaches Print: adapter.charge → util.same → util.told`. If it does not, the functions that it visited are the program that the child receives, and nothing else is compiled into it. An author does not need to know which module a pure function lives in. Another function of the same module may print. The child's own check reads the compiled result, so Q501 can only mean a fault in the compiler.
+
+**A program that shares its process is checked before it exists.** A console program has no second process, so its modules run beside the client that holds the credential. The entry of a transaction host runs beside the storage key in the same way. The packager reads every module of both with the same check. It leaves out the Kit's own modules and the pinned packages, which it knows by name, and checks everything else. These programs may act, so their list is longer by what the Kit provides:
+
+- the runtime functions behind `Print`, `Clock`, `Trace` and the stores,
+- the bridge to the [pinned Hex packages](external.md),
+- the approved calls, each under its own name. The client's other functions belong to the host.
+
+If a module calls anything else, `aivk build` and `aivk run` stop with N105 and nothing is built. No checked source can cause it. The error means that the compiler is at fault, so changing the source is the wrong answer.
 
 **When the child gives no answer.** Two cases stay apart, because only the first is the program's own doing.
 
-| What happened | `request`, before anything is sent | `settle`, after the exchange |
+| What happened | `request`, before anything is sent | `settle` and the vote, after the exchange |
 |---|---|---|
-| The operation stopped, ran longer than one second, outgrew its heap or returned another type | `Unsent(Denied)`. Nothing leaves the host and the attempt counts. | No conclusion. The delivery is `escalated`. |
-| The process died, was stopped or left no usable file, twice in a row | The same | The worker stops like a sender that died. The delivery stays `sending` and becomes `unknown` when its lease ends. Each later pass asks the child again. After the deadline it is `escalated`. |
+| The operation stopped, worked without end, outgrew its heap or returned another type | `Unsent(Denied)`. Nothing leaves the host and the attempt counts. | No conclusion. The delivery is `escalated`. |
+| The process died, was stopped, ran out of time or left no usable answer, twice in a row | Nothing leaves, the delivery stays `pending`, and it costs no attempt | The queue keeps the answer and the delivery is `unknown` in the same pass. The next pass concludes from it. After the deadline it is `escalated`. |
 
-Neither case records a delivery as `sent`, and neither sends it again. The second row exists because a busy machine can lose a process. That must not leave a charge with a person when the next pass can settle it.
+Neither case records a delivery as `sent`, and neither sends it again. The second row exists because a busy machine can lose a process. That must not leave a charge with a person when the next pass can settle it. For the same reason the first row counts work and not time. An operation may use 50 million reductions, about 25 times the work of decoding 1 MB of JSON.
 
-**What was tested.** A [hand-written Erlang module](../../bench/escapes/planted/probe.erl) takes the place of the generated adapter. A stand-in for `erlc` swaps it in during the build, which is what a faulty code generator would amount to. Checked Aiv cannot express any of it. No test of the dispatcher puts this module in the place of the entry module, so the results below say nothing about the vote. The module reads the secret variable, every key and every database address by name. It lists the whole environment, the process dictionary, persistent terms, application settings, the VM's arguments, registered names, open ports, the files beside it and the state and messages of every process. It also tries to open a socket.
+**What was tested.** A [hand-written Erlang module](../../bench/escapes/planted/probe.erl) takes the place of the generated adapter. A stand-in for `erlc` swaps it in during the build, which is what a faulty code generator would amount to. Checked Aiv cannot express any of it. Another test puts a module in the place of the entry, because the entry votes on every conclusion. The module reads the secret variable, every key and every database address by name. It lists the whole environment, the process dictionary, persistent terms, application settings, the VM's arguments, registered names, open ports, the files beside it and the state and messages of every process. It also tries to open a socket.
 
 | Where the module ran | What it found |
 |---|---|
-| A console program built from `3723904` | The credential, with `os:getenv` |
-| The dispatcher on `3723904` | The credential, and both PostgreSQL connections as open ports. The keys and addresses were already gone. |
-| A console program of this version | Nothing. The variable is gone, and the process that keeps the value shows no state, dictionary or messages. |
-| The child of this version, offline and in a live delivery | Nothing. Its environment has none of nine planted variables, including one that no manifest names. Its only port is the VM's own. Its only file is the request it was given. |
+| A console program without its check | Nothing with this probe. The variable is gone, and the process that keeps the value shows no state, dictionary or messages. A second module, written for the purpose, finds it: `ps` prints the credential, and the client's own entrance accepts a call with any arguments. |
+| A console program | It never ran. `aivk run` stopped with N105 and built nothing. |
+| The child without its check, offline | Nothing. Its environment has none of nine planted variables, including one that no manifest names. It has one connection, the pipe on which it answers. It could still open a socket. |
+| The child | It never ran. The dispatcher stopped with Q501 before it claimed the delivery. The checked program then delivered the same record with one attempt. |
 
-Three more checks took the guard away. Start the child with the dispatcher's environment, and the offline test fails. Stop removing the variable, and the console test fails. Skip the type check on the answer, and the test with a wrong field fails. Each change was reverted. A project without `secret_env` still runs, a missing `settle` is N201 and an empty credential is N103. An [external adapter](external.md) cannot reach the dispatcher either: a project with `[dispatch]` that imports one is refused with X105.
+Three more checks took the guard away. Start the child with the dispatcher's environment, and the offline test fails. Stop removing the variable, and the console test fails. Skip the type check on the answer, and the test with a wrong field fails. Each change was reverted. The check of the modules has [its own trial](#attack-the-check-of-the-modules). A project without `secret_env` still runs, a missing `settle` is N201 and an empty credential is N103. An [external adapter](external.md) cannot reach the dispatcher either: a project with `[dispatch]` that imports one is refused with X105.
 
 **Failed attempt.** A probe that wrote its findings once, at the end, was stopped by the one-second limit before that line, so its file stayed empty where there was something to find. An empty file would have passed as nothing found. The probe appends each finding as it gets it, the cheapest first, and the tests require the lines that prove it looked.
 
-**What it costs.** One pass over 16 answered deliveries against a local provider, measured on one Mac with OTP 29. An idle pass takes 1.3 to 1.7 seconds in both columns.
+### Attack the check of the modules
 
-| Workers | Without the child | With the child |
+The three probes from the [review record](escapes.md#three-probes-that-need-no-model), applied to the check itself.
+
+| Probe | Result |
+|---|---|
+| Say it another way | 28 planted modules, each with one more function or attribute. 21 tried to leave the module, for example with a direct call, `M:getenv(...)`, `apply`, a function value inside a map, `binary_to_term`, `list_to_atom`, `spawn`, `!` or `-on_load`. All 21 were refused. The other seven only compute, wait or call another module of the program, and passed. |
+| Build the program by hand | A module that takes the name `lists`, a compressed module, a file that holds another module and a file cut short. None was loaded. |
+| Take the guard away | Permit every call, skip the instructions, skip function values, do not follow calls into other modules, or load in spite of the answer. Each of the five changes fails a test. |
+
+**It must not refuse correct programs either.** The check ran over the 429 application modules of 301 built examples and lessons. It accepted 207. Each of the other 222 reaches an effect: it prints, keeps state, reads the environment or makes an outbound call. None of them is an operation of a queue.
+
+A step of `flow.run` is a reference to a function of another module. The check follows it like a call.
+
+**The check in the packager had its own trial.** 18 functions that leave the module were refused, one at a time: the client's entrances by name, as a value and by message, its process and its code, the entry, the environment, files, programs, and the parts of the runtime and the packages that a program has no business with. Seven that the Kit provides passed. The 301 built examples and lessons, 497 generated modules, were all accepted. So was a checked program that uses an approved call, tracing and both Hex packages together. Five changes took the guard away: do not ask for a console program, do not ask for a transaction host, allow every function of the client, skip function values, check only modules with the usual prefix. Each fails a test.
+
+The check adds about 0.1 seconds to the build of the largest service. For the 71 projects of this repository that build, the modules in the finished file are the same bytes with and without it.
+
+**What it costs.** One pass over 16 answered deliveries against a local provider, measured on one Mac with OTP 29. An idle pass takes 1.3 to 1.7 seconds.
+
+| Workers | The pass | Per delivery |
 |---|---|---|
-| 1 | 1.9 to 2.0 s, 23 to 36 ms per delivery | 9.3 to 9.4 s, 494 to 504 ms per delivery |
-| 4 | 1.8 s, 20 to 25 ms per delivery | 3.7 s, 144 to 150 ms per delivery |
+| 1 | 8.1 to 8.4 s | 412 to 435 ms |
+| 4 | 3.6 to 3.7 s | 127 to 138 ms |
 
-Each delivery starts two children, and each start costs about 235 ms. Nothing is reused between operations on purpose. Run `cargo test -p aivlang --locked --offline --test delivery_postgres -- --ignored --exact delivery_pass_cost --nocapture` with a disposable database to repeat the measurement.
+Each delivery starts three children, and each start costs about 140 ms. For comparison, a pass with the program inside the dispatcher took 23 to 36 ms per delivery with one worker and 20 to 25 ms with four. Nothing is reused between operations on purpose. Run `cargo test -p aivlang --locked --offline --test delivery_postgres -- --ignored --exact delivery_pass_cost --nocapture` with a disposable database to repeat the measurement.
 
 ## The payments adapter
 
@@ -545,21 +857,31 @@ just delivery-check
 - **[Declarations](../../compiler/transition/src/outbound.rs).** Offline unit tests reject more than 50 malformed variants of one manifest.
 - **[Recorded replies](../../tools/cli/tests/outbound_samples.rs).** Offline, with OTP. A declared field that the sample lacks fails and passes once the declaration matches. 25 replies that land on another outcome, 15 requests that the host would build differently, 22 malformed sample files, ten ways to edit or remove approved samples, five declared fields that no reply fills and both examples. The [verdict test](../../tools/cli/tests/verdicts.rs) runs every command that reads a project on a tree that `aivk check` refuses. `just outbound-check` compares 20 replies of the local TLS provider with their recordings. A run and a delivering pass refuse a tree whose samples fail, while installation, status, staging and cancellation go on. `just delivery-check` repeats that against PostgreSQL 19 and the local provider, and sends the commit once the samples agree.
 - **[Local TLS provider](../../tools/cli/tests/outbound_tls.rs).** `just outbound-check` opens loopback sockets and starts an [Erlang provider](../../tools/cli/tests/outbound_tls/double.escript) with disposable certificates. It checks 52 calls against their exact outcome. Each write arrives once, and no refused destination receives a connection.
-- **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects. The child computes the checked request, gives the planted module nothing, and gives no answer when it dies, is stopped, returns a wrong field or forges the result file.
-- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Its thirteen scenarios cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, the planted module during a delivery and a conclusion that no process can compute. The provider records one attempt and at most one charge per payment.
+- **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects. Every state that a review lists, and every one that a new queue would lose, has an end that a person can take. The archive of the dispatcher holds two modules. The child computes the checked request and refuses planted modules and hand-built programs. With its check taken away, it still gives the planted module nothing, not even another delivery, and it gives no answer when it dies, is stopped, works without end, returns a wrong field, floods the pipe or holds it open.
+- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Four use [several calls](#several-calls-in-one-queue) and eighteen [follow an answer](#follow-an-answer-to-its-end). Nineteen more serve people from the same project. Twenty-nine ask [what a person sees and can close](../../tools/cli/tests/delivery_postgres/review.rs) when a limit is crossed, when the database refuses a write, when two charges come for one decision and when the machine is too busy to run the program. The other twenty-seven cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a dropped queue, a queue that is [replaced](#replace-a-queue) and one that must not be, closed deliveries under later queues, tags and keys, a dispatcher that dies on its last attempt, a planted adapter and a planted entry that stop the pass before it claims anything, one module that holds the entry and both operations, a conclusion that no process can deliver, one that the ledger cannot keep, a number too long to write and a failure inside one delivery. The provider records one attempt and at most one charge per payment.
+- **[The promises in any order](../../tools/cli/tests/delivery_postgres/promises.rs).** Part of `just delivery-check`. The test makes up stories. People decide, take back and remark. Operators pass, stage, close and install, among four queues, with and without history, under old and new keys. Hosts stop at seven places, wake up or die, and leases and deadlines end. The provider answers, declines, loses its reply, names two charges, or says something that nobody declared. After each step it compares the provider's log, the records and the reports with the [seven promises](#what-the-queue-promises). It does not read the queue's tables. Eighteen stories run by default. `AIV_PROMISES=1..200` runs those seeds and stops at the first one that breaks a promise. `AIV_PROMISES_ALL=1` runs them all. Each failure prints its story. A seed keeps its story when the test learns something new: seeds above 1000, 2000, 3000 and 4000 each add what a later version brought. In the newest ones an outage leaves dead calls, the review has two places instead of 32, and the database refuses a write while a host has an answer in hand. Its stories have one call per decision, one operator action at a time, and a database and a ledger that stay. [Sequences](#follow-an-answer-to-its-end) have tests of their own.
 
-Four failures are worth keeping. The first test observer registered two names for one address in separate calls. The second call replaced the first name, and some concurrent calls ended before connecting. The provider's connection count made them visible. Later the queue's lease parameter reached PostgreSQL as a floating-point value that the embedded client does not encode. Every dispatch stopped with Q502 before sending anything. Finally the full suite rejected four new counters in the report of an ordinary inbox, which existing callers compare exactly. Only a queue for an external call prints them now. The fourth was a program that kept the selected tag after a lost reply. Without a lookup the second pass sent it again under a new key, and the provider recorded two charges for one payment.
+**Failed attempts.** A test observer that registered two names for one address in separate calls replaced the first name, and the provider's count of connections showed it. A lease that reached PostgreSQL as a floating-point value stopped every pass with Q502 before it sent anything.
 
 ## Limits
 
-- The check for a reply that repeats the credential covers text fields only. A credential made only of digits reaches the program when a provider repeats it in a field declared as `Int`. Use a credential that is not a number.
 - The client supports IPv4, HTTP/1.1, JSON replies and bearer tokens. It has no proxy, client certificate, revocation check, connection reuse or rate limit. Inputs cannot be lists or optional.
-- Direct calls run from a console entry. `[dispatch]` requires a transaction without `[access]` or `[web]`, and one destination per namespace.
-- An operator starts each pass. There is no schedule and nobody is notified of an escalation. No command closes an escalated delivery.
-- A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider.
-- The child runs as the same operating system user as the dispatcher. A faulty module could still start a program, read that user's files or open a new connection. `ps` shows the environment that a process started with, and removing a variable does not change that copy. A module planted by hand ran `ps` from the child and found the credential in six process lines, two of them the dispatcher's. That probe is not in the suite. For that, generated code has to start a program or open a file. Reading a variable is not enough. No operator setting closes it. The next step is a check of the child's modules before they load. The modules behind the example's `request` import three functions from outside the program, so a short list of permitted calls would refuse `os`, `file` and `gen_tcp`.
-- A console program still shares one VM with the process that keeps its credential. The value is out of the environment and out of reach of inspection calls. Nothing stops a faulty module from replacing host code in that VM. Only the dispatcher has the second process, and its vote does not run there.
-- A lost child costs up to ten seconds of a pass, and each operation adds about 235 ms. A pool of children would be faster and would keep state between operations.
+- Direct calls run from a console entry. `[dispatch]` requires a typed transaction and has one queue per namespace. It works with `[access]` and with a `[web]` service of [independent records](#serve-people-and-send-from-one-project).
+- An operator starts each pass. There is no schedule and nobody is notified of an escalation. `--cancel TICKET` closes an escalated delivery after a person has settled the record.
+- A host that dies with an answer in hand takes the answer with it. The delivery stays `unknown` and in the review. A host that lives [keeps the answer or prints it](#an-answer-belongs-to-its-decision). If a person has closed its delivery meanwhile and installed the queue for another login, it can keep it nowhere and stops with Q505.
+- An answer can count as shown although nobody saw it. The host has written the report and marked its answers, and it is killed before it ends. The Kit prints no report then. If a person closes that delivery with a ticket from an earlier review, no later review has the answer. `--cancel` does not mention it as `unseen`. It is still in the queue's table `answers`, encrypted, and no command prints it. The same happens if the Kit is killed, or its output is closed, after the host has marked the answers. Ask the provider for the charge. Run a pass before you close something after a pass that failed.
+- A reply that nobody can read is dropped once a lookup has settled the record. A service that fails with 500 and is found by the lookup would otherwise need a person each time. If such a reply named a second charge, nobody is told. Only a second reply that the program can read is compared.
+- Two answers that differ only in something that the program ignores count as one, also if the record has taken the first. If the review showed the first and a person closed it, the second is not shown.
+- A person can take a decision back between the last check and the first byte. The request then leaves, and its answer goes to the review.
+- A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider. With `[access]` nobody can.
+- The list of permitted calls is written by hand, and the check trusts OTP to read a compiled module the way the VM loads it. If a call that acts ever entered the list, the module would run as the same operating system user as the dispatcher, and `ps` shows the environment that a process started with. That takes two faults at once: one in the compiler or code generator and one in this list. Keep the list short. A separate user or container for the child would add setup for every operator, and it is not worth it before the list has failed once.
+- A console program shares one VM with the process that keeps its credential. The check above is the only wall there. A faulty module can still make an approved call with wrong arguments, and a hole in the list would expose the credential. A queue has a second wall, because the process that runs the program never receives the value. Use one where a wrong call costs money.
+- The pinned Hex packages and the Kit's runtime run beside a secret without the check. The compiler does not generate them. The packages are fixed by their checksum.
+- The check covers what the Kit builds. Somebody who can edit the finished file can put anything into it.
+- A transaction host runs the entry in the VM that holds the storage key and the service connection. The check above is the only wall there too. A faulty entry can still accept a wrong transaction, because deciding that is its job. [Invariants and cases](records.md#check-the-rule-with-independent-cases) are the tools against that.
+- A plain JSON worker and a console program without outbound calls are not checked. The Kit gives them no secret.
+- The dispatcher trusts the code that the Kit generates for it from the manifest and the types. A fault in those two modules is a fault beside the credential.
+- A child that gives no answer costs up to ten seconds, and a conclusion asks up to three of them inside one database transaction. The record stays locked for that time. A pool of children would be faster and would keep state between operations.
 - Each pass authenticates the whole history, like every dispatch.
 
 **Left open.** Declared retries per call, signed inbound events, OpenAPI import, paging, OAuth and telemetry. Each provider signs events in its own way, so they need a general mechanism of their own. The outcome type and the declaration leave room for all of them.
