@@ -90,6 +90,17 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | C8 | `approval` with another form copied to a file named `shop` in its root | `aivk form shop` | `94d19db7` | The values of that file | The values of the contract |
 | C9 | `approval` with `forged/two_hosts.aivf` as its form | `aivk form shop host`, `aivk check` | `94d19db7` | `Now: host=localhost`, while the contract uses `pay.example.test` | U000 |
 | C10 | `approval` with `forged/words.aivf` as its form | `aivk form shop host`, `aivk check` | `94d19db7` | `Details: An operator approved this place. …` | U000 |
+| C11 | `pair`, signed, then the fields of `MoveInput` or of `Moved` in another order | `aivk contract seal --key` | `509778ed`, still open | Two digests of the client | The old and the new order |
+| C12 | `pair` with a form that lacks the last field of a call, or every field of the destination | `aivk check` | `509778ed`, still open | A panic, exit 101 | U000 |
+| C13 | `pair` with `Moved.id=id` in its form, or with `State.by=header x-state` | `aivk check`, `aivk form` | `509778ed`, still open | `check` accepts the first, and `form` lists the second without a word | A refusal |
+| C14 | `pair` with a sentence after the port in its seal, or with a type of 3,001 letters in its form | `aivk check` | `509778ed`, still open | The sentence between the words of the Kit, and the whole name | The sentence in quotes or a refusal, and no name of that length |
+| C15 | `pair` with seven values that `aivk check` refuses in the finished form, and a destination called `type` | `aivk form` | `509778ed`, still open | It fills them | A refusal |
+| C16 | `pair` with a second declaration of `Moved` or of `MoveInput` | `aivk check` | `509778ed`, still open | It accepts both | A refusal |
+| C17 | `pair`, whose reply has a field `told` and a state one record further in | `aivk form --use` | `509778ed`, still open | One function twice, and no row for that state | Two names, and a row |
+| C18 | `pair` with `LD_PRELOAD` or `DYLD_INSERT_LIBRARIES` in `secret_env` | `aivk form` | `509778ed`, still open | It fills them | U003 |
+| C19 | `pair`, whose form has a hard link outside the project | `aivk form` | `509778ed`, still open | Both files change | The file outside stays |
+| C20 | `pair` with a pipe in the place of its form | `aivk form` | `509778ed`, still open | Nothing, for ever | An answer |
+| C21 | `pair` with `test_loopback=true` and a host that is not `localhost` | `aivk check` | `509778ed`, still open | It passes, and no call can leave | A refusal |
 | N6 | `shop/one.json` | `aivk check-targets` | `3c9445d`, still open on `c8bda64` | P003, an ambiguous qualifier, for a project that `aivk check` accepts | `ok: true` |
 | N7 | `orders/many.json` | `aivk check-targets` | `3c9445d`, still open on `c8bda64` | N003, a stack frame too large, and nothing about the second case | N006 naming the second case, with a verdict for the first |
 | N8 | `orders/two.json` with a program named `docker` that refuses its second start | `aivk check-targets` | `c8bda64` | N007 and nothing about the difference | N006 naming the difference |
@@ -105,6 +116,10 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
 
 The C cases use one project whose contract names a place that does not exist, and no trusted key. On the Kit of `cc2d327` C1 to C4 escaped, C5 and C6 on that of `b9ed0458`, and C7 on that of `b8d09dd`. C5 makes a throwaway key. C2 escaped as an edition 4 project. The rule starts with edition 5, so the script judges an edition 5 copy and skips it on a Kit without that edition.
+
+C11 to C21 use `pair`, a contract whose call takes two inputs of one type. The script makes the forged forms from the form in that directory and computes the mark again, so a Kit with other words in its definition does not refuse them for the words. If a Kit writes a form or a seal that the script cannot forge, that case is skipped and not closed. The forged forms of C9 and C10 are files, and any Kit with another definition refuses them for that alone.
+
+On `509778ed` the server Kit prints `64 closed, 30 open, 2 groups skipped` and the native Kit `67 closed, 29 open, 2 groups skipped`. The 25 open lines of C11 to C21 are new. The others are K7 on the server Kit, and P3 and T1 three times on both.
 
 S4 to S13 came later and are not in those numbers. On `e861402`, without S6 to S10, the server Kit prints `44 closed, 4 open, 1 groups skipped`. With them it prints `44 closed, 9 open, 1 groups skipped` there and `49 closed, 4 open, 1 groups skipped` with the fixes. With S11 to S13 it prints `49 closed, 8 open, 1 groups skipped` on `b430877` and `53 closed, 4 open, 1 groups skipped` with their fixes. The four are K7 and T1 three times. P1 to P3 came after that. With them the server Kit prints `53 closed, 7 open, 1 groups skipped` on `ce0328c` and `55 closed, 5 open, 1 groups skipped` with the fixes for P1 and P2. S4 replays four commands. The test `tools/cli/tests/verdicts.rs` covers every command of the Kit.
 

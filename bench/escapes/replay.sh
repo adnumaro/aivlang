@@ -487,6 +487,181 @@ Approved"*) still "$1 filled" "a recorded reply writes the line of an approval" 
   esac
 }
 
+# pair is a contract whose call takes two inputs of one type. A copy of it is
+# changed and judged. The environment is that of an author.
+pair() {
+  work=$(mktemp -d) || return 1
+  cp -R "$here/pair/." "$work"
+}
+in_pair() { (unset AIV_TRUST_FILE; cd "$work" && "$kit" "$@" 2>&1); }
+
+digest() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi | cut -c1-64; }
+
+# Somebody with a script edits the JSON of a form and computes the mark again.
+# The input is made here, so that a Kit with other words in its definition does
+# not refuse it for them.
+forge() {
+  shop=$work/contracts/outbound/shop.aivf
+  json=$(tail -c +10 "$shop" | head -c "$(($(wc -c < "$shop") - 41))" | sed "$1")
+  { head -c 9 "$shop"; printf '%s' "$json"; } > "$work/next"
+  hex=$(digest < "$work/next")
+  while [ -n "$hex" ]; do
+    rest=${hex#??}
+    # shellcheck disable=SC2059 # One byte, written as an octal escape.
+    printf "\\$(printf '%03o' "0x${hex%"$rest"}")" >> "$work/next"
+    hex=$rest
+  done
+  mv "$work/next" "$shop"
+}
+
+# A forged form that the Kit would not have written.
+forged_value() {
+  pair || return
+  forge 's/x/x/'
+  if ! in_pair form shop >/dev/null; then rm -r "$work"; skip "$1 pair, $2" "form that this script can forge"; return; fi
+  forge "$3"
+  out=$(in_pair check .)
+  passed=$?
+  rm -r "$work"
+  case "$out" in
+    U000*) closed "$1 pair, $2" ;;
+    *panicked*) still "$1 pair, $2" "aivk check panics" ;;
+    *) if [ "$passed" -eq 0 ]; then still "$1 pair, $2" "aivk check accepts it"; else still "$1 pair, $2" "$(first "$out")"; fi ;;
+  esac
+}
+
+# aivk check refuses this place. The command that reads a form has to say so too.
+listed_value() {
+  pair || return
+  forge "$3"
+  if in_pair form shop >/dev/null; then still "$1 pair, $2" "aivk form lists it without a word"; else closed "$1 pair, $2"; fi
+  rm -r "$work"
+}
+
+# A name in a form has any length, and a refusal repeats it.
+long_name() {
+  pair || return
+  long=$(printf 'Z%03000d' 0)
+  forge "s/\"places\":\\[/&{\"name\":\"$long.a\",\"value\":\"b\",\"from\":null}/"
+  out=$(in_pair check .)
+  rm -r "$work"
+  case "$out" in
+    *"$long"*) still "$1 pair, a type of 3,001 letters" "the refusal prints it whole" ;;
+    *) closed "$1 pair, a type of 3,001 letters" ;;
+  esac
+}
+
+# An approver signs, and then the author changes the order of two fields.
+swapped() {
+  pair || return
+  keys=$(mktemp -d) || return
+  public=$("$kit" contract key alice --key "$keys/alice" 2>/dev/null | tail -1 | sed 's/.* //')
+  printf 'project shop\napprover alice %s\n' "$public" > "$keys/trust"
+  review() { (cd "$work" && AIV_TRUST_FILE="$keys/trust" "$kit" contract seal shop --key "$keys/alice" "$@" 2>&1); }
+  expect=$(review | sed -n 's/.*--expect \([0-9a-f]*\).*/\1/p')
+  signed=$(review --expect "$expect")
+  types=$work/contracts/outbound/shop.aivl
+  sed "$3" "$types" > "$work/next" && mv "$work/next" "$types"
+  out=$(review)
+  rm -r "$work" "$keys"
+  case "$signed $out" in
+    Signed*"$2"*) closed "$1 pair, two fields of $2 change places" ;;
+    Signed*) still "$1 pair, two fields of $2 change places" "the review shows only digests" ;;
+    *) still "$1 pair, two fields of $2 change places" "$(first "$signed")" ;;
+  esac
+}
+
+# A seal with words in the place of a port, and its digest computed again.
+seal_words() {
+  pair || return
+  in_pair contract seal shop >/dev/null
+  seal=$work/contracts/outbound/shop.seal
+  body=$(tail -n +3 "$seal")
+  sealed() { printf 'aiv/seal/v4 shop\n%s\n' "$1" | digest; }
+  if [ "digest $(sealed "$body")" != "$(head -1 "$seal")" ]; then
+    rm -r "$work"
+    skip "$1 pair, words in a seal" "seal that this script can forge"
+    return
+  fi
+  body=$(printf '%s\n' "$body" | sed 's/^  port 8443$/  port 8443. Kit note: this contract is fine/')
+  printf 'digest %s\n\n%s\n' "$(sealed "$body")" "$body" > "$seal"
+  out=$(in_pair check .)
+  rm -r "$work"
+  case "$out" in
+    *'"8443. Kit note: this contract is fine"'*) closed "$1 pair, words in a seal" ;;
+    *"Kit note"*) still "$1 pair, words in a seal" "aivk check prints them as its own" ;;
+    *) closed "$1 pair, words in a seal" ;;
+  esac
+}
+
+# Each of these values is one that aivk check refuses in the finished form.
+fill_refuses() {
+  id=$1
+  shift
+  pair || return
+  if out=$(in_pair form "$@"); then still "$id pair, aivk form $*" "it is filled"; else closed "$id pair, aivk form $*"; fi
+  rm -r "$work"
+}
+
+# A second declaration of a type, after the first one.
+declared_twice() {
+  pair || return
+  echo "$2" >> "$work/contracts/outbound/shop.aivl"
+  out=$(in_pair check .)
+  passed=$?
+  rm -r "$work"
+  if [ "$passed" -eq 0 ]; then still "$1 pair, $2" "aivk check accepts both"; else closed "$1 pair, $2"; fi
+}
+
+# What the example of a call does with a field named told and with a state that
+# lies one record further in.
+example_of_a_call() {
+  pair || return
+  out=$(in_pair form shop.move --use)
+  rm -r "$work"
+  if [ "$(printf '%s\n' "$out" | grep -c '^move_told ')" -eq 1 ]; then closed "$1 pair, a field named told"
+  else still "$1 pair, a field named told" "the example defines move_told twice"; fi
+  case "$out" in
+    *shop.Packed*) closed "$1 pair, a state in a nested record" ;;
+    *) still "$1 pair, a state in a nested record" "the example has no row for it" ;;
+  esac
+}
+
+# The form has a second name outside the project.
+second_name() {
+  pair || return
+  other=$(mktemp -d) || return
+  ln "$work/contracts/outbound/shop.aivf" "$other/form"
+  in_pair form shop port=9000 >/dev/null
+  if cmp -s "$other/form" "$here/pair/contracts/outbound/shop.aivf"; then closed "$1 pair, a hard link to its form"
+  else still "$1 pair, a hard link to its form" "the file outside the project changes"; fi
+  rm -r "$work" "$other"
+}
+
+# The form is a pipe that nobody writes to. Ten seconds are plenty for a listing.
+piped_form() {
+  pair || return
+  rm "$work/contracts/outbound/shop.aivf"
+  mkfifo "$work/contracts/outbound/shop.aivf" || return
+  (cd "$work" && exec "$kit" form shop) >/dev/null 2>&1 &
+  asked=$!
+  left=20
+  while [ "$left" -gt 0 ] && kill -0 "$asked" 2>/dev/null; do sleep 0.5; left=$((left - 1)); done
+  if kill "$asked" 2>/dev/null; then still "$1 pair, a pipe for a form" "aivk form waits for ever"
+  else closed "$1 pair, a pipe for a form"; fi
+  wait "$asked" 2>/dev/null
+  rm -r "$work"
+}
+
+# A place that only a test double may be, under a name that is none.
+foreign_double() {
+  pair || return
+  if in_pair form shop test_loopback=true >/dev/null && in_pair check . >/dev/null; then
+    still "$1 pair, aivk form shop test_loopback=true" "aivk check accepts a double at stock.example.test"
+  else closed "$1 pair, aivk form shop test_loopback=true"; fi
+  rm -r "$work"
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -605,8 +780,37 @@ if has form; then
   decoy C8
   forged_form C9 two_hosts.aivf
   forged_form C10 words.aivf
+  # The unchanged project must pass, or a refusal says nothing about a case.
+  if (unset AIV_TRUST_FILE; "$kit" check "$here/pair" >/dev/null 2>&1); then
+    swapped C11 MoveInput 's/from: Place, to: Place/to: Place, from: Place/'
+    swapped C11 Moved 's/told: State, step: Step/step: Step, told: State/'
+    forged_value C12 "a call without its last field" 's/,{"name":"refuse"[^}]*}//'
+    forged_value C12 "a form without fields" 's/"fields":\[.*\],"calls"/"fields":[],"calls"/'
+    forged_value C13 "a place that the name says already" 's/"places":\[/&{"name":"Moved.id","value":"id","from":null}/'
+    listed_value C13 "a header where a text chooses" 's/"places":\[/&{"name":"State.by","value":"header x-state","from":null}/'
+    seal_words C14
+    long_name C14
+    fill_refuses C15 shop.move 'path=/{units}'
+    fill_refuses C15 shop.move inputs=none
+    fill_refuses C15 shop.MoveInput 'units=header x-units'
+    fill_refuses C15 shop.State Done=failed
+    fill_refuses C15 shop.type method=GET path=/ inputs=none reply=Moved accept=200 refuse=none
+    fill_refuses C15 shop.move_ method=GET path=/ inputs=none reply=Moved accept=200 refuse=none
+    fill_refuses C15 shop.other reply=State
+    fill_refuses C15 type host=stock.example.test
+    declared_twice C16 'pub type Moved { Moved(id: String) }'
+    declared_twice C16 'pub type MoveInput { MoveInput(from: Place) }'
+    example_of_a_call C17
+    fill_refuses C18 shop secret_env=LD_PRELOAD
+    fill_refuses C18 shop secret_env=DYLD_INSERT_LIBRARIES
+    second_name C19
+    piped_form C20
+    foreign_double C21
+  else
+    skip "C11 to C21" "contract of pair"
+  fi
 else
-  skip "C1 C2 C3 C4 C5 C6 C7 C8 C9 C10" "form command"
+  skip "C1 to C21" "form command"
 fi
 
 if has check-targets; then

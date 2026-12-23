@@ -4,6 +4,8 @@
 
 Projects without `contracts/` keep their meaning. No existing example was migrated. The [gateway example](../../examples/gateway/contracts/outbound/gateway.seal) declares the same destination as the [payments example](../../examples/payments/aiv.toml). Every key, provider and reply is synthetic. No real provider was contacted, and who holds the keys of a real project is not decided.
 
+**Twelve defects are known and open.** A review on 23 December 2026 found that the Kit accepts forms that it would not write, takes values that it later refuses and does not show an approver every change. No review found a way to send without a trusted signature where a key is trusted. Read [the open defects](#open-defects) before you use this or sign with it.
+
 ## Files
 
 The folder and the extension say what a file is, so no line inside can say otherwise.
@@ -33,25 +35,27 @@ gateway.charge · 6 of 6 filled.
 
 - `aivk form gateway` lists the destination, and `aivk form gateway.charge` one of its calls. A call that does not exist yet is made when somebody fills it, and `--remove` takes one out.
 - `aivk form gateway.charge refuse` tells the details of one field.
-- An answer keeps the right values and names them, reports every wrong one at once and says what is left. A fill refuses what `check` refuses where the value stands: a path without its input, a header that `fixed` has, a place that a recording contradicts.
+- An answer keeps the right values and names them, reports the wrong ones together and says what is left. A fill already refuses some of what `check` refuses: a path without its input, a header that `fixed` has, a place that a recording contradicts. **It does not refuse all of it**, so a form can be filled without a word and fail in the next `check`. [C15](#open-defects) lists seven such values.
 - `aivk form gateway.charge --use` prints the grant and the call with a row for each outcome. A test pastes it into a program and checks it.
 - A text tool cannot edit the file. After a changed byte it is no form.
 
-**The Kit does not believe the file.** It reads the values, writes the form again from its own definition and compares the bytes. Any difference is U000. The mark at the end of the file has no key, so anybody can compute it, and it proves nothing. What passes is a file that `aivk form` could have written, so forging one gains nothing. The words about a field are always those of the Kit. No text in a form comes from anywhere else today. The first one that does, such as a note from a recording, has to be shown as data.
+**The Kit compares the file with what it would write.** It reads the values, writes the form again and compares the bytes. A difference is U000. The mark at the end of the file has no key, so anybody can compute it, and it proves nothing. The words about a field are those of the Kit, because the comparison refuses any other.
+
+**The comparison is not complete.** It takes the number of fields from the file and does not ask whether a value is one that `aivk form` would keep. So three kinds of file pass that the Kit never writes: one with fields missing at the end of a list, which stops `check` with a panic, one with a place that the name says already, and one with a header where only a text can choose. See [C12 and C13](#open-defects).
 
 A place that the Kit took has the mark of its recording. U009 refuses a mark whose recording does not show that place.
 
-**The cost of this rule:** when a new Kit changes a text of the definition, it refuses each form that an older one wrote, and somebody fills it again. The seal has every value as text.
+**The cost of this rule:** when a new Kit changes a text of the definition, it refuses each form that an older one wrote, and somebody removes it and fills it again. The seal has every value as text. The approval still holds if only an explanation or an example changed. An operator signs again if the Kit changed the name of a field, what it accepts, its order or whether it needs an approval.
 
 **The format prevents mistakes. Only the signature of an approver prevents lies**, because an author with a script can write any file, also a valid one with a false value.
 
-`gateway` is a name and never a path. The Kit reads and writes `contracts/outbound/gateway.aivf` of the project, and refuses a symbolic link on the way.
+`gateway` is a name and never a path. The Kit reads and writes `contracts/outbound/gateway.aivf` of the project, and refuses a symbolic link on the way. It does not refuse a hard link, and `aivk form` waits for ever if a pipe lies there.
 
 **To see what changed in a form between two commits, use `git diff` in a clone where `git config diff.aiv.textconv "aivk form --file"` ran once, and on GitHub, which shows a form as binary, read the text of the `.seal`.** The seal has every value of the form and every field that the program reads. A version that this Kit would not write shows as one line with its digest.
 
 ### Types are Aiv
 
-The types of a contract were a notation of their own, a `.shape`. A second spelling for a type is a second thing to learn, so they are Aiv declarations now and Aiv's own parser reads them. The file holds nothing else.
+The types of a contract were a notation of their own, a `.shape`. A second spelling for a type is a second thing to learn, so they are Aiv declarations now and Aiv's own parser reads them. The file holds nothing else. Only the parser reads them and not the type checker, so two declarations of one name [are accepted](#open-defects), and an attribute has no effect and no refusal.
 
 ```text
 pub type Order { Order(String) }
@@ -190,14 +194,14 @@ approvals 1
 
 `aivk contract seal shop PROJECT --key FILE` signs nothing. It prints what the key would approve: all of it the first time, and later every entry that differs from what the same key signed last. Repeat it with the `--expect` value that it prints to sign that text and no other. `aivk teach --approval` is the lesson. `aivk check` then prints a line that starts with `Approved`, with the approver, the start of the public key and the trust file in force. No other line of the Kit starts with that word at the margin, and no text of a project or of a recorded reply can write one there. A refusal can show a line of a source, behind two spaces and a `|`. What `aivk run` prints is the output of the program, and a program can print any line.
 
-The review is what an approver decides on, so two rules hold for it.
+The review is what an approver decides on. Two rules hold for it, and **it does not show every change in words**. When two fields of a type change places, it prints two digests of the client and no name. For the inputs of a call that reverses the values that are sent. An approver who sees a changed `contracts/outbound/NAME` compares the `.aivl` with the signed version by hand.
 
 - **It compares whole digests.** A file appears with the first eight digits of its digest as a label. Two programs with the same eight digits take 0.2 seconds to make. If two labels agree, the review prints both digests in full.
 - **It shows no text of a file as it came.** A name is an identifier or it is refused. Any other text appears as itself only if it is plain ASCII, and in quotes with escapes otherwise. The Kit's own marks, such as `·`, are escaped too.
 
 An approval covers this and nothing else:
 
-- every value and claim of the contract and every field that the program reads, by value
+- every value and claim of the contract and every field that the program reads, by value, and the order of the fields by digest
 - each recorded or written reply, by name and digest
 - which modules may call the destination, and what the queue sends, when and until which deadline, by value
 - `aiv.toml`, each file of `src/` and `infra/`, and the client of every destination, by digest
@@ -207,7 +211,7 @@ It does not cover the Kit, OTP, the credential, the database or the provider. It
 
 A recording is signed for one project and one contract. Where a key is trusted, every recording needs the signature of a trusted recorder.
 
-**The review shows each changed value as a value.** A digest stands only for a file, which the approver opens, and for the client that the values make. The operator also approves the name in `secret_env`. The Kit refuses names of the runtime and of Aiv, as `PATH`, `ERL_FLAGS` or `AIV_…`, and it cannot know that `DATABASE_URL` is no credential for this place.
+**The review shows a changed value of the form as a value, and a changed order as a digest.** A digest also stands for each file, which the approver opens. The operator approves the name in `secret_env` too. The Kit refuses names of the runtime and of Aiv, as `PATH`, `ERL_FLAGS` or `AIV_…`. It takes `LD_PRELOAD` and `DYLD_INSERT_LIBRARIES`, and it cannot know that `DATABASE_URL` is no credential for this place.
 
 ### What outside means
 
@@ -265,6 +269,24 @@ Both met the same refusal: one value that goes to two places. The first author's
 
 The second author also found that the printed example read the id of any answer, although `Status` has `Failed`. Pasted as it stood, it would have printed an id for a charge that did not go through. The example has a row for each state now. It failed one check for the order of two effects, which the example now shows. No fresh author has tried the changed texts. The second author never opened the raw `.aivf`. It saw the form only through `aivk form`.
 
+## Open defects
+
+A review of commit `509778ed` found these twelve on 23 December 2026. C17 holds two. Each one replays with `sh bench/escapes/replay.sh`, and [the review record](escapes.md#two-copies-of-one-rule) says how they came about. None of them lets a program send without a trusted signature where a key is trusted. C11 can make an approver sign something that the review did not say.
+
+| Case | What the Kit does today | What to do until it is fixed |
+|---|---|---|
+| C11 | The review shows two digests and no name when two fields of a type change places. For `MoveInput(from, to)` that reverses the values that are sent | Compare the `.aivl` with the signed version before signing |
+| C12 | A form with fields missing at the end of a list passes `aivk form`, and `check` stops with a panic. Nothing is built | Remove the form and fill it again |
+| C13 | A form with a place that the name says already passes, so two files have the same meaning. `aivk form` lists a header where only a text can choose, and `check` refuses it | None needed. The values that count are the ones that `aivk form` lists |
+| C14 | A sentence that somebody wrote into a seal, with the digest computed again, appears in `check` between the Kit's own words and without quotes. A refusal prints a name of any length | Read a line about a seal that differs as text of the author |
+| C15 | `aivk form` takes values that `check` refuses in the finished form: an `Int` in the path or in a header, `inputs=none` for a call that has inputs, one text for two constructors, the calls `type` and `move_`, a reply that is a closed set while other fields are open. It also takes a destination called `type` or `case` | Run `aivk check` after each fill |
+| C16 | Two declarations of one type pass. The last one counts for a reply. A second record of inputs is ignored | Declare each type once |
+| C17 | `aivk form --use` defines one function twice if the reply has a state in a field called `told`. A state inside another record gets no row | Rename the function. Write the rows for the inner state |
+| C18 | `secret_env` takes `LD_PRELOAD` and `DYLD_INSERT_LIBRARIES`, which tell the system what code to load | The approver reads the name |
+| C19 | `aivk form` writes through a hard link, so its other name outside the project gets the new content | None. It needs somebody who can already make the link |
+| C20 | `aivk form` waits for ever if a pipe lies in the place of the form | Remove the pipe |
+| C21 | `check` accepts `test_loopback=true` with a host that is not `localhost`. The host then sends nothing | Use `localhost` for a test double |
+
 ## Limits
 
 - In edition 4 the author chooses which form to use. Without a trust file, a project can still declare a real place in `aiv.toml` and send there. An operator who wants the guarantee sets a trust file, and then every form is refused without a signature.
@@ -279,13 +301,13 @@ The second author also found that the printed example read the id of any answer,
 These are the [questions for admitting a feature](principles.md#questions-for-admitting-a-feature).
 
 1. **Which problem does it prevent?** The author of a program also writes what it may send and where. A review of `aiv.toml` is the only guard, and no command asks whether it happened.
-2. **What exactly does it prevent, and what remains?** Without a trusted signature over these contracts and this program, no command or artifact of the Kit holds the address of a real place. The [limits](#limits) remain. Reviewers [found four ways past the first version](escapes.md#a-contract-that-nobody-approved) and [two ways to deceive an approver](escapes.md#what-the-approver-saw).
+2. **What exactly does it prevent, and what remains?** Without a trusted signature over these contracts and this program, no command or artifact of the Kit holds the address of a real place. The [open defects](#open-defects) and the [limits](#limits) remain. Reviewers [found four ways past the first version](escapes.md#a-contract-that-nobody-approved), [two ways to deceive an approver](escapes.md#what-the-approver-saw) and a third one that is open, C11.
 3. **How will the AI know what to fix?** Each refusal points at a value. `Advisory` says that the author is done and who decides.
 4. **What is derived and what does product engineering decide?** The Kit derives the markers, the seal and what changed. The author names things and chooses what to read. An approver decides on the place, the limits, the inputs and the claims.
 5. **Would a library or the Kit suffice?** The Kit does all of it. The language has no new syntax. The distinct input types are ordinary Aiv types that the Kit generates.
 6. **What does it cost?** See the [measured tokens](#refusals-and-their-cost). Each change of the program costs the approver one review of what changed.
 7. **Who verifies the outcome when something fails?** The recordings judge the contract. The environment of the operator judges the approval.
-8. **How will it evolve or be retired?** The definition of a form has a mark in the seal, so a changed definition asks for a new approval. Retire the seal if approvers sign without reading.
+8. **How will it evolve or be retired?** The seal has a mark of the definition: the name of each field, what it accepts, its order and whether it needs an approval. A change of one of these asks for a new approval, and a change of an explanation or an example does not. Retire the seal if approvers sign without reading.
 
 ## Reproduce the checks
 

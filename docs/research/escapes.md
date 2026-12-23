@@ -18,6 +18,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 13, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
+| Found in the contract files | 21, C1 to C21. C2 waits, and C11 to C21 are open |
 
 ## What happened
 
@@ -336,11 +337,40 @@ On 23 December 2026 the forms became [a file of the Kit](contracts.md#a-form-tha
 
 **C9 and C10 are one mistake.** The end of the file is a SHA-256 of the rest, without a key. The author of the format knew that and wrote it down: "Whoever computes it on purpose still needs an approver." The sentence was about the values, and the file also held words, an order and names. Tests had changed bytes and computed the mark again, and asked only that nothing raw reached the screen. They never asked what a valid file is.
 
-The rule that replaced twelve checks is one comparison: **a form is valid if it is, byte for byte, what the Kit writes from the values in it.** A list of forbidden changes would have missed the next one. A test forges 3,000 forms at random and accepts one only if the Kit writes the same bytes. Another one fills a new form with what a forged one says and compares the files.
+The rule that replaced twelve checks is one comparison: **a form is valid if it is, byte for byte, what the Kit writes from the values in it.** A list of forbidden changes would have missed the next one. A test forges 3,000 forms at random and accepts one only if the Kit writes the same bytes. Another one fills a new form with what a forged one says and compares the files. The rule was right and the code did not keep it, as [the next review](#two-copies-of-one-rule) shows. The test asked the function that was wrong.
 
 The repair hid something itself. The seal now lists what each constructor stands for, and leaves out a line that a claim already says. `Failed=succeeded` and `Succeeded=failed` together matched the claims about both texts, so the swap showed nowhere. A test written the day before noticed.
 
 **What could Aiv have refused?** Nothing in these three: the defects are in Rust, in a reader of a format. The same shape exists in Aiv, though: a value that arrives with a description of itself. `Ok(told) -> told.details` is no error to any checker today. A type for text that somebody else wrote, which a program cannot print beside its own without a mark, would have made C10 a type error. The Kit has such a type since [the three in what it prints](#three-more-in-what-the-kit-prints), and this text went around it as a plain string.
+
+### Two copies of one rule
+
+A fourth reviewer got the commit with those fixes, `509778ed`, on the same day. No forged signature and no changed program got through. Six defects of medium weight and six small ones did, and all of them are open. C17 holds two of the small ones. The book had called three things done that were not: that the Kit refuses any file it would not write, that a fill refuses what `check` refuses, and that the approver sees each value.
+
+| Id | Command | What was accepted | Pattern | State |
+|---|---|---|---|---|
+| C11 | `aivk contract seal --key` | Two inputs of a call in another order, which reverses what is sent. The review showed two digests | Yes without looking | Open |
+| C12 | `aivk form`, `check` | A form without its last field. `check` then panicked | Yes without looking | Open |
+| C13 | `aivk form`, `check` | Two files for the same values, and a place that `check` refuses in a form that `aivk form` lists | Another shape | Open |
+| C14 | `aivk check` | A sentence in a seal between the Kit's own words, and a name of 116 KB in a refusal | Boundary | Open |
+| C15 | `aivk form` | Values and names that `check` refuses in the finished form | Another shape | Open |
+| C16 | `aivk check` | Two declarations of one type, of which one was ignored | Yes without looking | Open |
+| C17 | `aivk form --use` | An example that does not compile if a field is called `told`, and no row for a state in a nested record | Unlisted event | Open |
+| C18 | `aivk form` | `LD_PRELOAD` and `DYLD_INSERT_LIBRARIES` as the name of a credential | Unlisted event | Open |
+| C19 | `aivk form` | A form with a hard link, written through to a file outside the project | Another shape | Open |
+| C20 | `aivk form` | A pipe in the place of the form, so the command never ended | Unlisted event | Open |
+| C21 | `aivk check` | A test double at a host that is not `localhost`, which can never be reached | Yes without looking | Open |
+
+**The six share one cause: the same rule stood in two places, and the two drifted apart.**
+
+- **C12 and C13.** The writer walked the list of fields from the file and not the one of the definition. Written back, a short list is as short as before, so the comparison held.
+- **C15.** A fill judged a value by one function and `check` by another. The fill then asked the second one too, and passed over each problem that it placed in the file of the types.
+- **C16.** The compiler refuses a second declaration in `src/`. The contract had a reader of its own, which only shares the parser.
+- **C11 and C14.** The review had one way to show a value and another way to show a client, and the order of fields lived only in the second. A value of a form was judged before it was shown, and the same value in a seal was not.
+
+**The fix of the last review closed its cases and not the pattern.** The lead had asked for one validator and one writer. The code got a second call in each place, and the tests asked the new code about itself. So the next change starts from the structure, and its tests know only the command line.
+
+**What could Aiv have refused?** The compiler already had the answer to C16, and the Kit did not ask it. The others are Rust that states one fact twice, and no checker of Aiv reads that.
 
 ## Where the defects lived
 
