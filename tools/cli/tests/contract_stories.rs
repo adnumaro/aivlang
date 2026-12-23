@@ -340,6 +340,7 @@ fn given(dice: &mut Dice) -> String {
         ),
         ("accept", &["200", "200,201", "202, 200", "200, 200", "400"]),
         ("refuse", &["none", "402", "402, 409", "200"]),
+        ("sequence", &["1", "5", "0", "1001"]),
         ("gone", &["x"]),
     ];
     let places = [
@@ -787,7 +788,9 @@ fn refused(root: &Path, before: &Option<Vec<u8>>, given: &[&str]) {
                     let calls = whole["calls"].as_array_mut().unwrap();
                     if !calls.iter().any(|one| one["name"] == call) {
                         let blank = |name: &&str| json!({"name":name,"takes":"","approval":false,"details":"","example":"","value":null});
-                        let names = ["method", "path", "inputs", "reply", "accept", "refuse"];
+                        let names = [
+                            "method", "path", "sequence", "inputs", "reply", "accept", "refuse",
+                        ];
                         let blank: Vec<_> = names.iter().map(blank).collect();
                         let mut new = calls.first().cloned();
                         let new = new.get_or_insert(json!({"name":"","fields":blank}));
@@ -1318,7 +1321,7 @@ fn the_compiler_reads_the_types_of_a_contract() {
             forge(root, |whole| {
                 let fields = whole["calls"][0]["fields"].as_array_mut().unwrap();
                 fields[0]["value"] = json!("POST");
-                fields[2]["value"] = json!("OneInput");
+                fields[3]["value"] = json!("OneInput");
             });
         }
         // Without this module the manifest names one that is not there.

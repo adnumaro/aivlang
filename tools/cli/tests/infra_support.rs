@@ -1,7 +1,10 @@
 #![cfg(feature = "server")]
 //! All test writes run in disposable schemas on the explicitly configured test server.
 use postgres::{Client, NoTls};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::{
+    sync::atomic::{AtomicU32, Ordering},
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 pub struct Database {
     pub name: String,
@@ -10,11 +13,15 @@ pub struct Database {
 
 impl Database {
     pub fn fresh() -> Self {
+        // The clock of some systems counts microseconds, and two tests can start
+        // in the same one.
+        static NEXT: AtomicU32 = AtomicU32::new(0);
         let url = std::env::var("AIV_TEST_DATABASE_URL")
             .expect("Set AIV_TEST_DATABASE_URL to a disposable PostgreSQL database");
         let name = format!(
-            "test_{}_{}",
+            "test_{}_{}_{}",
             std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()

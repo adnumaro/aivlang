@@ -1,4 +1,4 @@
-digest 6c0332522df6e7c7122bbd09d820f4cea3d6fb7afaf251eccc7228a222cc6a2a
+digest acc90d6a227c5ac7deb5be4f038cbe899591d96006c65c3689ee3ba3cc32bfbc
 
 authority
   host=localhost
@@ -11,8 +11,10 @@ authority
   fixed=gateway-version "2026-11-01"
   charge.method=POST
   charge.path=/v1/charges
+  charge.sequence=1
   search.method=GET
   search.path=/v1/charges?delivery={delivery}
+  search.sequence=1
 
 reads
   keep=request-id

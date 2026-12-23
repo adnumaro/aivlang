@@ -77,7 +77,7 @@ Earlier type, effect and result checks may reject a program before the lifetime 
 
 ## What the author sees
 
-The operation card from `teach` and the Markdown in `ticket` include the resolved signature of a named callback once, using its imported spelling. In the reservation example that is `valid(Reservation)->Bool`. The test removes that line to measure the difference. The predicate body remains outside the card.
+The operation card from `teach` and the Markdown in `ticket` include the resolved signature of a named callback once, using its imported spelling. In the reservation example that is `valid(Reservation)->Bool`. The line adds 25 bytes and 6 o200k tokens to a card of 478 bytes and 110 tokens. The test removes that line to measure the difference. The predicate body remains outside the card.
 
 The card uses only checked references. The direct call graph still records `aiv/protocol.inspect`. Passing `valid` as a value cannot satisfy a protected requirement to call `reserve.valid` directly. The tests reject that substitution with `D001` and an unauthorized predicate with `A010`.
 
@@ -87,12 +87,12 @@ One local developer run used the debug Kit in a new process per check, with two 
 
 | Variant | Tokens | Median check in ms |
 |---|---:|---:|
-| Ordinary typed vote, no protocol | 60 | 10.16 |
-| Direct condition with protocol | 69 | 13.83 |
-| Immediate inspection with protocol | 72 | 14.07 |
-| Explicit loan and read with protocol | 79 | 13.61 |
+| Ordinary typed vote, no protocol | 42 | 10.16 |
+| Direct condition with protocol | 54 | 13.83 |
+| Immediate inspection with protocol | 57 | 14.07 |
+| Explicit loan and read with protocol | 64 | 13.61 |
 
-The first draft needed a separate loan for immediate inspection and cost 80 tokens. Removing that unnecessary binding brought it to 72. All four final observations below are sorted microseconds from the same run.
+The tokens are those of the [current test](../../tools/cli/tests/protocol.rs). **Failed attempt.** A first draft took a separate loan for immediate inspection, which the rule does not need. All four observations below are sorted microseconds from the same run.
 
 ```text
 ordinary 9499 9640 9728 9826 9869 10060 10265 10387 10527 10597 10663 10986

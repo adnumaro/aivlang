@@ -482,7 +482,7 @@ fn a_refusal_says_what_a_fresh_author_asked() {
     );
     let out = kit(&["form", "gateway", "port=8443", "--project"], root);
     let back = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-    let start = "gateway · 22 of 22 filled.\n";
+    let start = "gateway · 24 of 24 filled.\n";
     assert!(out.status.success() && back.starts_with(start), "{back}");
     assert!(
         back.contains(" · Charge.amount · charge.succeeded has an Int"),
@@ -823,7 +823,7 @@ fn a_recording_fills_the_places_that_it_shows() {
     );
     let left = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
     assert!(
-        out.status.success() && left.contains("16 of 16 filled.\n"),
+        out.status.success() && left.contains("17 of 17 filled.\n"),
         "{left}"
     );
     assert!(
@@ -1808,7 +1808,7 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
         !wrong.iter().any(|name| value.starts_with(name))
     });
     let (ok, said) = form(&good.copied().collect::<Vec<_>>());
-    let left = "gateway · 10 of 16 filled · left: host, secret_env, charge.path, charge.reply, charge.accept, charge.refuse\n";
+    let left = "gateway · 11 of 17 filled · left: host, secret_env, charge.path, charge.reply, charge.accept, charge.refuse\n";
     assert!(ok && said.starts_with(left), "{said}");
     assert!(said.contains("\ncharge.path=? /segment/{input}"), "{said}");
     // One command takes the rest, whatever part of the form it is for.
@@ -1832,7 +1832,7 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
         "ChargeInput.key=header idempotency-key",
         "ChargeInput.delivery=metadata.delivery",
     ]);
-    assert!(ok && said == "gateway · 22 of 22 filled.\n", "{said}");
+    assert!(ok && said == "gateway · 24 of 24 filled.\n", "{said}");
     assert_eq!(fs::read(root.join(FORM)).unwrap(), FORMS);
     let (ok, listed) = form(&["gateway.charge"]);
     assert!(
@@ -2164,6 +2164,7 @@ fn a_forged_form_gains_nothing() {
                         "path" => "/v1/other",
                         "accept" => "201",
                         "refuse" => "409",
+                        "sequence" => "5",
                         name if name.contains('.') => "a.b",
                         _ => "none",
                     };
@@ -2191,9 +2192,9 @@ fn a_forged_form_gains_nothing() {
         let given: Vec<_> = rows.lines().filter(|line| !line.contains("=? ")).collect();
         let args = [&["form", "gateway"], &given[..], &["--project"]].concat();
         let out = kit(&args, again.path());
-        // What a fill refuses is wrong to a check too, and the other way round. Only
-        // a sample is no part of the form.
-        let ok = ok || said.starts_with("N104");
+        // What a fill refuses is wrong to a check too, and the other way round. A
+        // sample and the queue of aiv.toml are no part of the form.
+        let ok = ok || said.starts_with("N104") || said.starts_with("N201");
         assert_eq!(ok, out.status.success(), "round {round} {said} {out:?}");
         if ok {
             assert_eq!(

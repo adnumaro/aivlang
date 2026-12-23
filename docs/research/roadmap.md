@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.9.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.11.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -140,7 +140,7 @@ Deny access by default for people, agents and services. Run isolated trials with
 
 #### Resolve an uncertain payment
 
-**Capability.** A service outside our control can fail to answer. The program must keep that outcome apart from a confirmed failure and decide what it means. The payment below is one example of it. [Outbound calls](outbound.md) build the general part: a call returns `Answered`, `Refused`, `Unsent` or `Unknown`, the compiler keeps `Unknown` visible, and a delivery is sent once. During a delivery `request` and `settle` run in [a process without the credentials](outbound.md#keep-the-program-away-from-the-credentials). The vote on the conclusion still runs in the dispatcher's own process. Next, check the modules of that process against a short list of permitted calls before they load, and attack the check with the [three probes](escapes.md#three-probes-that-need-no-model). Inbound events, duplicates out of order and key expiry are still open.
+**Capability.** A service outside our control can fail to answer. The program must keep that outcome apart from a confirmed failure and decide what it means. The payment below is one example of it. [Outbound calls](outbound.md) build the general part: a call returns `Answered`, `Refused`, `Unsent` or `Unknown`, the compiler keeps `Unknown` visible, and a delivery is sent once. During a delivery the program's operations and its entry's vote run in [a process without the credentials](outbound.md#keep-the-program-away-from-the-credentials). That process checks its modules against a short list of permitted calls before it loads them. A console program with outbound calls and every transaction host pass a similar check before they are built. One project can [serve people and have a queue](outbound.md#serve-people-and-send-from-one-project). The queue can hold [several calls](outbound.md#several-calls-in-one-queue). An answer can [lead to the next call](outbound.md#follow-an-answer-to-its-end) up to an approved number. A new queue [refuses to forget](outbound.md#replace-a-queue) an open delivery. The operator starts each pass. Next, a provider that asks to wait. Inbound events, duplicates out of order and key expiry are still open.
 
 Drop the reply after a successful charge and reconcile through verified webhooks. Deliver duplicate events out of order. Require the host to deduplicate them and preserve confirmed outcomes. Verify a single charge. Escalate unresolved payments for review if the key expires or the [provider’s retry guarantees](https://docs.stripe.com/error-low-level) are insufficient.
 
@@ -154,9 +154,11 @@ Drop the reply after a successful charge and reconcile through verified webhooks
 
 ### Existing evidence and open experiments
 
+**Patterns that OTP refuses in silence.** `matches` answers `False` for every text if a pattern is malformed, recursive or sets its own memory limit, and for a text over 2,048 bytes with [some other forms](arm64.md#time-of-one-match). The author does not learn it. A literal can be refused at build time, as ARM64 does with `N005`. Open and not built. The exit test is a project with one literal of each kind that fails `aivk check` with the place and the reason, and no refusal of a pattern that works.
+
 **SSR layout.** Compare the [two compatibility targets](ssr.md#adapt-a-form-to-its-container) on the same single-record form. Require a usable edit at narrow widths with scripts and container queries disabled. Record browser versions and repeat the [upgrade checks](ssr.md#review-each-kit-upgrade) when the Kit changes its layout rules. Picture updates remain a separate exit test.
 
-**Open grammar trial.** The [one syntax](reference.md#functions-and-decisions) replaced four editions without a fresh author. Give the same hidden edits to authors who use this Kit and to authors who use [dev.3](https://github.com/adnumaro/aivlang/releases/tag/v0.3.0-dev.3) with edition 4. Keep the project, author model, reviewer and behavioral oracle fixed apart from the required spellings. Track the first attempt, repair count, input and output tokens and authority violations separately. The [five source examples](../../bench/edition5/printpipe.md) of an earlier candidate with sigils total 112 tokens in each edition. Each word that replaces a sigil costs the same or one token less. If authors do worse, change the syntax that failed. There is no older one to go back to.
+**Open grammar trial.** No fresh author has tried the [syntax of Aiv](reference.md#functions-and-decisions). Give the same hidden edits to authors who use this Kit and to authors who use [dev.3](https://github.com/adnumaro/aivlang/releases/tag/v0.3.0-dev.3). Keep the project, author model, reviewer and behavioral oracle fixed apart from the required spellings. Track the first attempt, repair count, input and output tokens and authority violations separately. If authors do worse, change the syntax that failed.
 
 Evaluate [pipe templates](reference.md#pipe-templates) separately. Include typed integer suffixes, reordered inputs with visible effects, tuple paths and literal data from worker requests. Compare the first submission, time to repair and semantic errors against an executable baseline. A shorter source example alone cannot establish a reduction in model cost.
 
@@ -241,7 +243,7 @@ Keep every deterministic check in the Kit. Use an agent only for the remainder. 
 
 **Decision.** Keep [single-use votes and view requests](protocol.md) optional. The local checker rejects a second vote, a borrowed handle escaping through a closure and an old request applied to a reopened view. Correct cancellations and matched replies run on BEAM. A named callback appears on the operation card without satisfying a requirement to call it directly.
 
-The original [controls](../../tools/cli/tests/protocol.rs) expose a safe pattern that the checker rejects, delegating a final vote. In one debug run the direct vote grew from 60 to 69 source tokens and the median check from 10.16 to 13.83 ms. A supplied current generation still needs a trustworthy owner.
+The original [controls](../../tools/cli/tests/protocol.rs) expose a safe pattern that the checker rejects, delegating a final vote. The direct vote costs 54 source tokens against 42 without the protocol. In one debug run the median check took 13.83 ms against 10.16. A supplied current generation still needs a trustworthy owner.
 
 **Exit test.** Repeat valid and invalid transfers on unseen code. Apply a delayed reply already waiting when the view closed. Require the current owner to check freshness at application time. Expand the type system only when a measured reduction in escaped errors warrants the added rejections, compilation time and author effort.
 

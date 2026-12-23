@@ -526,7 +526,7 @@ impl Source {
         if !service_name(&service)
             || matches!(
                 service.as_str(),
-                "domain" | "aiv" | "gleam" | "aiv_entry" | "aiv_rt" | "aiv_json"
+                "domain" | "aiv" | "gleam" | "aiv_entry" | "aiv_rt" | "aiv_json" | "aiv_search"
             )
         {
             return Err(Diagnostic::project(
@@ -691,7 +691,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             {
                 return Diagnostic::project(
                     "N101",
-                    "Declare host, timeout_ms and max_bytes in [outbound.name]. Optional port, secret_env, test_loopback, body, fixed, keep, error and samples. Name records and closed sets in [outbound.name.types]. In [outbound.name.calls.name] declare method, path, inputs and reply. Optional headers, accept and refuse. Never paste a credential.",
+                    "Declare host, timeout_ms and max_bytes in [outbound.name]. Optional port, secret_env, test_loopback, body, fixed, keep, error and samples. Name records and closed sets in [outbound.name.types]. In [outbound.name.calls.name] declare method, path, inputs and reply. Optional headers, accept, refuse and sequence, from 1 to 1000. Never paste a credential.",
                 );
             }
             if let Some(dispatch) = table.as_ref().and_then(|t| t.get("dispatch"))
@@ -821,7 +821,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             || module.len() > 250
             || module.split('/').any(super::lexer::reserved)
             || module.starts_with("aiv/")
-            || matches!(module, "aiv" | "gleam" | "aiv_entry" | "aiv_rt" | "aiv_json")
+            || matches!(module, "aiv" | "gleam" | "aiv_entry" | "aiv_rt" | "aiv_json" | "aiv_search")
             || module == m.entry
             || policy.exports.len() != 1
             || !policy.exports.contains(name)

@@ -396,7 +396,7 @@ impl<'a> Types<'a> {
 
     /// A call with the inputs that the types declare for it.
     fn call(&mut self, call: &str, slots: &[Slot], readable: bool) -> Call {
-        let [method, path, inputs, reply, accept, refuse] = slots else {
+        let [method, path, sequence, inputs, reply, accept, refuse] = slots else {
             unreachable!("aligned with the definition")
         };
         // Without one of the two nobody can say that an input has no place.
@@ -414,6 +414,7 @@ impl<'a> Types<'a> {
                 Some(_) => accept.numbers().unwrap_or_default(),
             },
             refuse: refuse.numbers().unwrap_or_default(),
+            sequence: sequence.number().unwrap_or(1),
         };
         let pieces = types::pieces(&spec.path);
         let neutral = || pieces.iter().map(|name| format!("{name}:String")).collect();

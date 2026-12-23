@@ -78,7 +78,7 @@ cargo test --locked --offline -p aivlang --test dispatch followers -- --test-thr
 
 The [audience checks](../../tools/cli/tests/dispatch/followers.rs) compare real operator responses and recipient lookups using Aiv oracles. They exercise a denied quorum, rollback, a waiting registration, a disabled receiver during publication, concurrent delivery, permission drift, profile changes, rotation and a damaged projection. The [recovery checks](../../tools/cli/tests/dispatch/follower_recovery.rs) observe actual lock waiters and terminate the isolated receiver session before the insert or during the post-commit acknowledgement. They also cover withdrawal, rejoining and a corrupted receipt.
 
-These are public synthetic cases. The first local build exposed a hex formatting mismatch. The first oracle run rejected lowercase booleans and a later check caught the limit on bindings that Aiv then had. The corrected checks use canonical booleans and fewer bindings. No independent or reserved acceptance cases were used.
+These are public synthetic cases. The first local build exposed a hex formatting mismatch. The first oracle run rejected lowercase booleans. The corrected checks use canonical booleans. No independent or reserved acceptance cases were used.
 
 ## Reconnect two senders for three chapters
 

@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**0.3.0-dev.9.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**0.3.0-dev.11.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 Start with the [language tour](tour.md) for executable examples, or compare the [spellings and diagnostics](tour.md#inventory) for one operation. Run `just tour-check` to reproduce them with the current Kit.
 
@@ -112,7 +112,7 @@ loud s = s <> "!"
 
 This prints `Aiv!` and then `Aiv!!`. Build a failure with `Error("missing")` for a code or `Error(Missing)` for a typed payload. Only `f"..."` interpolates names. `$name` takes a String and `$name:d` an Int, as in `print(f"$name owes $total:d.")`. Any other text after the colon is text, as in `$host:port`. Write `$$` for a dollar inside `f"..."`. An ordinary String keeps its dollars. If one of them names a value in scope, P007 shows the row for the value and the row for the characters.
 
-`print` and `trace` mean the same in every module, so no equation, parameter or binding can take their name. Both need their approved import, a grant and a declared effect. They cannot be passed as values.
+`print` and `trace` mean the same thing in every module, so no equation, parameter or binding can take their name. Both need their approved import, a grant and a declared effect. They cannot be passed as values.
 
 ```aiv
 main!Print =
@@ -221,7 +221,7 @@ It follows a value through `let`, patterns, guards and conditions, so `sum([x, .
 
 One round of `check` names every equation at fault, each with its row. The Kit puts a hole in place of each one and goes on, so the others are judged as they stand. Equal faults share a line, as in `Then P003 at 5, 12: ...`. An equation with two faults shows the first one. A type declaration or a clause of `[transitions]` that does not parse ends the round, because everything can depend on it.
 
-A refusal prints the finished line if only one is possible, with every rule applied to it. The other rows to replace follow, in every module of the project. `aivk repair` writes the same rows, one module at a time. This covers common forms of other languages such as `if`, `fn f(x: Int) -> Int { … }`, `let y: Int`, `Order { id: "a" }`, `Stage::Paid`, `println`, `or`, a `match` with `=>` and commas, and pipes on several rows, a field that lacks its type, and an Int or a field inside a string. It also covers the forms of earlier previews, such as `~p`, `pub type`, `x:Int` and `domain.Order`. The Kit parses the rows before it prints them.
+A refusal prints the finished line if only one is possible, with every rule applied to it. The other rows to replace follow, in every module of the project. `aivk repair` writes the same rows, one module at a time. This covers common forms of other languages such as `if`, `fn f(x: Int) -> Int { … }`, `let y: Int`, `Order { id: "a" }`, `Stage::Paid`, `println`, `or`, a `match` with `=>` and commas, and pipes on several rows, a field that lacks its type, and an Int or a field inside a string. The Kit parses the rows before it prints them.
 
 A finished line promises the meaning of its author. Where two readings fit, the message prints both and chooses none, as for `Round Paid`, which can be a value inside `Round` or two alternatives. The Kit places each row into the program and checks it before it prints it. If a row is not enough, the message says why. If a header states the type of its result and the finished rows give another, the refusal says so. A test spoils every annotation of the starters and examples, writes only the printed rows and expects each source back.
 
@@ -229,8 +229,7 @@ The [refusal checks](../../tools/cli/tests/refusals.rs), the [accepted and refus
 
 ### What to expect
 
-- Aiv has one syntax. `aiv.toml` has no `edition` key, and A000 refuses one. Spellings can still change before the first stable release.
-- To convert a project of an earlier preview, remove its `edition` line and run `aivk repair` until it stops. Name the fields of values with two or more yourself, because only the author knows which value is which. Then run the same behavior tests as before.
+- Aiv has one syntax. Its spellings can still change before the first stable release.
 - There is no function value and no form for a list, only recursion. [Five forms](ideas.md#five-forms-for-a-list) are measured and wait for the trial.
 - C008 stops a scoped edit whose body leaves a part of the result type open.
 - An editor of `[transitions]` clauses uses `teach` and `fill`, never `repair`.
@@ -482,7 +481,7 @@ printf '%s\n' 'distinct_count(chapter.approvers) >= policy.minimum' | bin/aivk f
 
 Combine [topics](../../tools/cli/tests/teaching.rs) in one request. The loop selectors are `tail` and `list`. Keep a diagnostic or operation query separate. A scoped card lists checked dependencies, including a named inspection callback. Request `--reference` only when a wider interface is needed.
 
-`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tools/cli/tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. On 22 December 2026 the 190 lessons took at most 88 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
+`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tools/cli/tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. Each lesson takes at most 126 o200k_base tokens. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
 
 `fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tools/cli/tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result. `aivk check-rule PROJECT --cases FILE` [runs a rule against independent cases](records.md#check-the-rule-with-independent-cases). `aivk reading` [compares several readings of a request](ideas.md#read-a-request-before-implementing-it) before you implement it.
 

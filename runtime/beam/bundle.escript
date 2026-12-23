@@ -32,6 +32,7 @@ service_module({Name, Bin}) ->
         "aiv_entry" -> ok;
         "aiv_rt" -> ok;
         "aiv_json" -> ok;
+        "aiv_search" -> ok;
         "aiv@" ++ _ -> ok;
         "aivapp@@" ++ _ -> ok
     end,

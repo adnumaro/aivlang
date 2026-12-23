@@ -22,6 +22,21 @@ The [replay](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tes
 
 In the [absent-helper task](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/absence/results.json) both groups delivered one of three. Four programs invented `abs` even though two of those authors saw an explicit negative query. All six predicted current behavior correctly. The extra inventory raised tokens per delivered edit from 1,308 to 1,356. A negative query alone is insufficient.
 
+**Dev.12 result.** That release wrote print, trace and failure as sigils: `~p`, `~t` and `~e`. A [module](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/sigils.rs) fell from 199 to 187 UTF-8 bytes against longer sigil names. Both forms use 57 o200k_base tokens. The two-letter print candidate also used 57. Three fresh GPT-5.6 Luna xhigh sessions read [only the new task](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/sigils/short.brief.txt) and predicted the current output correctly. All three kept the entry, passed ten inputs and preserved the trace. All returned identical programs. Each delivery used 156 prompt tokens, 68 source tokens and five prediction tokens. This supports readability in this context. It provides no evidence of a token saving.
+
+**Dev.12 comparison.** These are the candidates of that release, most of them with sigils. That release accepted positions.
+
+| Candidate | o200k_base | cl100k_base | Decision in dev.12 |
+|---|---|---|---|
+| `~e(domain.Error(field: "Username", reason: "reserved"))` | 14 | 14 | Legal when labels improve clarity |
+| `~e(domain.Error("Username", "reserved"))` | 10 | 10 | Legal |
+| `~e(domain.Error("Username","reserved"))` | 9 | 9 | Preferred sigil spelling for this example |
+| `~e(domain.Error "Username" "reserved")` | 10 | 10 | Rejected, P003 |
+| `Error(domain.Error("Username","reserved"))` | 8 | 8 | Ordinary Result constructor |
+| `~e(domain.Reserved)` | 6 | 6 | Requires a corresponding dedicated variant |
+
+The [counter](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/error_forms.rs) also measures the proposed annotations and throw forms. `~e::CustomError"missing"` uses eight tokens and `~e(CustomError("missing"))` uses seven with o200k_base. `throw CustomError "missing"` would use six. Unwinding would change control flow, introduce a failure path across callers and require new effect, handler and recovery rules. A lookup itself cost ten tokens for the command and thirteen for the answer. At five tokens saved per construction, a fresh lookup recovered its visible cost after five uses.
+
 The three sigil sessions above and [nine domain-error sessions](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/errors/protocol.txt) complete the 39 contexts. All nine username edits passed the [Aiv probe](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/errors/probe.aivl). The three labelled sigil edits used 116 code tokens each, direct Error construction with labels used 110, and positional sigils used 96. Median total visible costs were 308, 299 and 273. Prior behavior predictions were correct in zero, one and two sessions respectively. The positional group was a follow-up. All authors received a worked example. Most wrong predictions described the requested future behavior. In future, collect the prediction before revealing the requested change.
 
 ## Storage measurements · dev.13

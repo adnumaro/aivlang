@@ -279,20 +279,134 @@ fn kit_output_never_contains_the_credential() {
     assert!(String::from_utf8_lossy(&out.stderr).starts_with("N103"));
 }
 
+/// A console program shares a process with the client that holds the
+/// credential. On 7c80696 this module joined it, read the credential with ps
+/// and called the client with arguments of its own. Now nothing is built.
+#[cfg(unix)]
+#[test]
+fn a_faulty_module_never_joins_a_console_program() {
+    let dir = project(MANIFEST, ORDERS, MAIN);
+    let (path, seen) = fault::plant(dir.path(), "aivapp@@orders", PROBING);
+    for action in ["run", "build"] {
+        let out = Command::new(KIT)
+            .arg(action)
+            .arg(dir.path())
+            .env("SHOP_TOKEN", SECRET)
+            .env("PATH", &path)
+            .output()
+            .unwrap();
+        assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+        let why = String::from_utf8(out.stderr).unwrap();
+        assert!(
+            why.starts_with("N105 · Module orders cannot join the program: orders calls "),
+            "{why}"
+        );
+        assert!(!seen.exists(), "The probe ran");
+        assert!(!dir.path().join("build/main.escript").exists());
+    }
+}
+
+/// One function at a time, against the check itself.
+#[test]
+fn a_module_reaches_only_what_the_kit_provides() {
+    let dir = tempdir().unwrap();
+    for (name, text) in [
+        (
+            "aiv_apply.erl",
+            include_str!("../../../runtime/beam/apply.erl"),
+        ),
+        ("shared.escript", include_str!("outbound/shared.escript")),
+    ] {
+        fs::write(dir.path().join(name), text).unwrap();
+    }
+    let out = Command::new("escript")
+        .arg("shared.escript")
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "19 refused, 8 accepted\n"
+    );
+}
+
+/// The packager checks each module that is not on its own list, whatever the
+/// name. Repartitioning links the former program as aivold@@ modules, and a
+/// check that looked for aivapp@@ would have passed them.
+#[test]
+fn a_module_is_checked_whatever_its_name() {
+    for name in ["aivapp@@m", "aivold@@m", "aiv@m", "somebody"] {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        for (file, text) in [
+            (
+                "aiv_apply.erl",
+                include_str!("../../../runtime/beam/apply.erl").to_owned(),
+            ),
+            (
+                "package.escript",
+                include_str!("../../../runtime/beam/package.escript").to_owned(),
+            ),
+            (
+                "aiv_entry.erl",
+                "-module(aiv_entry).\n-export([main/1]).\nmain(_) -> ok.\n".to_owned(),
+            ),
+            (
+                &format!("{name}.erl"),
+                format!("-module('{name}').\n-export([t/1]).\nt(X) -> os:cmd(X).\n"),
+            ),
+        ] {
+            fs::write(root.join(file), text).unwrap();
+        }
+        let tool = |program: &str, args: &[&str]| {
+            Command::new(program)
+                .args(args)
+                .current_dir(root)
+                .output()
+                .unwrap()
+        };
+        let compiled = tool("erlc", &["aiv_entry.erl", &format!("{name}.erl")]);
+        assert!(compiled.status.success(), "{compiled:?}");
+        let packaged = tool("escript", &["package.escript", "shared"]);
+        assert!(!packaged.status.success(), "{name}");
+        assert_eq!(
+            fs::read_to_string(root.join("refused")).unwrap(),
+            format!("{name} {name} calls os:cmd/1\n")
+        );
+        assert!(!root.join("program.escript").exists());
+    }
+}
+
+#[cfg(unix)]
+const PROBING: &str = "-export([place/3, find/1]).\nplace(_, _, _) -> probe(), <<\"probed\">>.\nfind(_) -> <<\"probed\">>.\n";
+
 /// The host takes the credential out of the environment before the program
-/// starts. On 3723904 this probe read SHOP_TOKEN with os:getenv.
+/// starts. On 3723904 this probe read SHOP_TOKEN with os:getenv. The check of
+/// the modules is taken away here, to see what the client still holds back.
 #[cfg(unix)]
 #[test]
 fn a_faulty_module_finds_no_credential_in_a_console_program() {
+    use std::os::unix::fs::PermissionsExt;
     // A destination without a credential starts the same host with nothing to take.
     let open = swap(MANIFEST, "secret_env = \"SHOP_TOKEN\"\n", "");
     for manifest in [MANIFEST, &open] {
         let dir = project(manifest, ORDERS, MAIN);
-        let (path, seen) = fault::plant(
-            dir.path(),
-            "aivapp@@orders",
-            "-export([place/3, find/1]).\nplace(_, _, _) -> probe(), <<\"probed\">>.\nfind(_) -> <<\"probed\">>.\n",
-        );
+        let (path, seen) = fault::plant(dir.path(), "aivapp@@orders", PROBING);
+        let escript = std::env::split_paths(&path)
+            .map(|folder| folder.join("escript"))
+            .find(|file| file.is_file())
+            .unwrap();
+        let shim = dir.path().join("planted/escript");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nif [ \"$*\" = 'package.escript shared' ]; then set -- package.escript; fi\nexec '{}' \"$@\"\n",
+                escript.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
         let out = Command::new(KIT)
             .arg("run")
             .arg(dir.path())
@@ -311,7 +425,6 @@ fn a_faulty_module_finds_no_credential_in_a_console_program() {
         // The vault is there, and it does not answer.
         assert!(seen.contains("{states,[{aiv_outbound,{'EXIT',"), "{seen}");
     }
-    assert_eq!(fault::printed("0a10ff"), "10,16,255");
 }
 
 /// The address rules are pure. Check them without a resolver or a socket.

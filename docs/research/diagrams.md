@@ -49,7 +49,7 @@ The [development controller](../../tools/cli/src/dev.rs) keeps the deployment lo
 ### Compiler pipeline
 
 ```diagram
-Source rules | Enforce the one syntax of Aiv and resolve ordered parameter contracts
+Source rules | Enforce the single syntax of Aiv and resolve ordered parameter contracts
 Chain | Feed all inputs to the first stage. Each later stage takes the result first and any fixed arguments next.
 Transaction entry | Derive the key and prior types from the host contract and the declared proposal type
 Compiler core | Parse, infer and resolve nominal records, tags and function signatures

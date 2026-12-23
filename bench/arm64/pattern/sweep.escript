@@ -28,8 +28,10 @@ main(["write", File]) ->
     ok = file:write_file(File, [<<(length(Texts)):64/little>>, [record(T) || T <- Texts],
                                 [record(P) || P <- lists:usort([text(P) || P <- Patterns])]]);
 main(["judge", File, Out]) ->
-    {ok, Json, Beam} = compile:file("packages/json/aiv_json.erl", [binary]),
-    {module, Json} = code:load_binary(Json, "aiv_json.beam", Beam),
+    [begin
+        {ok, Name, Beam} = compile:file("packages/json/" ++ atom_to_list(Name), [binary]),
+        {module, Name} = code:load_binary(Name, atom_to_list(Name) ++ ".beam", Beam)
+    end || Name <- [aiv_json, aiv_search]],
     {ok, <<N:64/little, Rest/binary>>} = file:read_file(File),
     {Texts, Patterns} = lists:split(N, records(Rest)),
     {ok, Printed} = file:read_file(Out),

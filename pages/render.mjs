@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.9',
+  version: '0.3.0-dev.11',
   status: 'Development build',
-  notesDigest: 'c4ce8f92974488bcf5aa1d5033e89b6a1d4afa4ea0017c8cef3a62b8d215078e'
+  notesDigest: 'd1610c0929a82c0e778a41abbf8a6aa0a21381f8c18248e5c868c8cc475ab5e7'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -76,7 +76,7 @@ function feature(id) {
   <div>
     <div class="meta"><strong>Featured study</strong><time datetime="2026-12-20">20 Dec 2026</time><span>0.3.0-dev.2</span><span>Edition 4</span></div>
     <h3><a href="./branching-stories/index.html">Branching Stories · Authoring pilot ${arrow}</a></h3>
-    <p>36 isolated builds across six stacks used the same English brief for sheets, branching flows and private media. 14 voluntary finishes and 22 input stops. Authoring costs were recorded.</p>
+    <p>36 isolated builds across six stacks used the same English brief for sheets, branching flows and private media. 14 builds stopped on their own and handed off their work, and 22 reached the input limit. Authoring costs were recorded.</p>
     <p class="interim"><strong>Interim update · <time datetime="2026-12-21">21 Dec 2026</time></strong> Functional review is paused. Product quality remains open.</p>
   </div>
 </article>`
@@ -120,12 +120,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>A private name stops a publish</h3>
-        <p>The operator keeps a list of private terms outside every checkout and sets <code>AIV_PRIVATE_TERMS</code>. <code>aivk check</code>, <code>aivk build</code> and <code>aivk generate</code> search the project and what they write. A refusal is <code>P428</code>, and it names the place without printing the term. The book and this site are searched before they are written, and <code>just push-check</code> searches what a push sends.</p>
+        <h3>A queue sends requests to outside services</h3>
+        <p>When a decision of a user calls for an outside service, for example to make a charge, a web service can send the request through a delivery queue. One queue can serve several outside services. The command <code>aivk dispatch</code> sends what is waiting, and the queue keeps each answer of a provider with the decision that caused it. The code of the program never runs in the process that holds the credential of a delivery.</p>
       </div>
       <div>
-        <h3>What is not searched</h3>
-        <p>The search finds only the terms that somebody listed. The commands that print, most database commands, <code>aivc</code> and the Linux images are not searched, and neither is a push without the hook. An agent that can write the list or set the variable can pass. <code>aivk bundle</code>, <code>aivk deploy</code> and <code>aivk evidence</code> now refuse until the variable is set.</p>
+        <h3>Limits of the queue</h3>
+        <p>No real provider was tried, and no restart of a real database. A database restored from a backup sends again what was sent after that backup was taken, with the same key. A second charge for one decision goes unnoticed if its reply cannot be read and the queue has already learned the outcome by asking the provider.</p>
       </div>
     </div>
   </div>
@@ -148,8 +148,9 @@ function pagination(label) {
 }
 
 function research({ versions, topics, entries, pilot }) {
-  const order = Object.keys(versions)
-  const dates = [...new Set(Object.values(versions))]
+  // A version has a section only when it has a record.
+  const order = Object.keys(versions).filter(version => entries.some(item => item.version === version))
+  const dates = [...new Set(order.map(version => versions[version]))]
   return `<section class="archive" id="research" aria-labelledby="archive-title">
 <div class="wrap">
   <div class="intro">
@@ -179,11 +180,13 @@ function research({ versions, topics, entries, pilot }) {
   <h2>How to read the results</h2>
   <div>
     <h3>Dates and scope</h3>
-    <p>Dates identify version snapshots. A study may have run on another day. Each record describes a public experiment, control or verification result. A single run can support several records. Counts across releases can overlap.</p>
+    <p>Dates identify version snapshots. A study may have run on another day. Each record describes a trial with an author, a comparison with a measured difference, or a probe of what the compiler and the Kit catch and miss. A version without such a study has no section. A single run can support several records. Counts across releases can overlap.</p>
+    <h3>Words in the records</h3>
+    <p>An author is the AI agent that writes or changes a program in a trial. The Kit is <code>aivk</code>, the command-line tool of Aiv. A lesson is the text that teaches an author one part of the language. An edition was a numbered version of the syntax, and Aiv now has a single syntax. A code such as P007 or T001 identifies one diagnostic of the compiler or the Kit.</p>
     <h3>What was measured</h3>
     <p>Open a record for its method, limits and original evidence. A replay checks a saved answer, including any failed attempts. It adds no new author submission. Source tokens, repair effort and full session costs measure different things. A general cost advantage remains unproven.</p>
     <h3>Reproducing a result</h3>
-    <p>Follow the version notes and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from the ${order[0]} development snapshot. Tagged release assets may differ.</p>
+    <p>Follow the version notes and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from the ${Object.keys(versions)[0]} development snapshot. Tagged release assets may differ.</p>
     <div class="actions">
       <a href="Aiv.html#principles">Design principles ${out}</a>
       <a href="Aiv.html#evidence">Evidence ${out}</a>

@@ -27,11 +27,11 @@ main([]) ->
     Kit = open_port({fd, 0, 0}, [in, eof]),
     {Pid, Ref} = bounded(fun() -> answer(M) end),
     receive
-        {'DOWN', Ref, process, Pid, answered} -> ok = file:rename("results.part", "results.json");
+        {'DOWN', Ref, process, Pid, answered} -> ok;
         {'DOWN', Ref, process, Pid, {stopped, I, Why}} -> stopped(I, Why);
         {'DOWN', Ref, process, Pid, killed} -> stopped(null, memory);
         {'DOWN', Ref, process, Pid, Why} -> io:format(standard_error, "~0p~n", [fault(Why)]), halt(1);
-        {Kit, eof} -> halt(70)
+        {Kit, eof} -> forget(), halt()
     after 120000 -> stopped(null, time)
     end.
 
@@ -39,7 +39,23 @@ main([]) ->
 fault({_, [{M, F, A, At} | _]}) when is_integer(A) -> {M, F, A, proplists:get_value(line, At)};
 fault(_) -> unknown.
 
-stopped(I, Why) -> ok = file:write_file("results.json", json:encode(#{stopped => I, why => Why}), [exclusive]).
+%% The Kit reads this file first. The other one is then no result.
+stopped(I, Why) -> ok = file:write_file("stopped.json", json:encode(#{stopped => I, why => Why})).
+
+%% The Kit removes this folder, unless somebody killed it. The replies can hold
+%% other people's data. The process that compares them still writes here, so a file
+%% can appear between the last one deleted and the folder.
+forget() ->
+    {ok, Folder} = file:get_cwd(),
+    gone(Folder, 100).
+
+gone(_, 0) -> ok;
+gone(Folder, Left) ->
+    case file:del_dir_r(Folder) of
+        ok -> ok;
+        {error, enoent} -> ok;
+        _ -> timer:sleep(10), gone(Folder, Left - 1)
+    end.
 
 %% The heap of one process. A file can hold any reply, also one that no program
 %% would accept. This is enough to compare most of 1 MiB, the largest that a
@@ -48,8 +64,7 @@ stopped(I, Why) -> ok = file:write_file("results.json", json:encode(#{stopped =>
 -define(MOST, 268435456).
 
 bounded(Work) ->
-    Heap = #{size => ?MOST div erlang:system_info(wordsize), kill => true,
-             error_logger => false, include_shared_binaries => true},
+    Heap = #{size => ?MOST div erlang:system_info(wordsize), kill => true, include_shared_binaries => true},
     spawn_opt(Work, [monitor, {max_heap_size, Heap}]).
 
 %% The request has a line for each reply. The answer has one too, with a line for
@@ -63,7 +78,7 @@ answer(M) ->
     part(json:encode(#{unseen => unseen(Noted)})),
     exit(answered).
 
-part(Text) -> ok = file:write_file("results.part", Text, [append]).
+part(Text) -> ok = file:write_file("results.json", Text, [append]).
 
 replies(M, List, In, I, Written, Noted) ->
     case file:read_line(In) of
@@ -237,7 +252,7 @@ notes(M, To, {record, Tag, Fields}, Object, Noted) ->
     New = #{Keys => case Value of
                         {ok, []} -> empty;
                         {ok, _} -> filled;
-                        %% A key as decoded holds the whole reply.
+                        %% A long key as decoded holds the whole reply.
                         none -> {none, #{binary:copy(Key) => []
                                          || Key <- unread(Keys, Object, [K || {K, _} <- Fields])}}
                     end || {Keys, _, Value} <- Found},

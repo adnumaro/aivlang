@@ -1,0 +1,20 @@
+main key next prior =
+  let allowed = case prior
+    Error(Nil) -> drafted(next)
+    Ok(old) -> follows(old,next)
+  key == "" || !allowed -> Reject("bad_transition")
+  next.stage == Confirmed && next.reference == "" -> Reject("unproven")
+  _ -> Commit
+
+drafted p Payment =
+  let empty = p.reference == "" && p.reason == ""
+  p.stage == Draft && empty && complete(p)
+
+complete p Payment = p.order != "" && p.amount > 0 && p.currency != ""
+
+follows old Payment next Payment = case old.stage
+  Draft -> (next.stage == Draft || next.stage == Pending) && next.reference == "" && next.reason == "" && complete(next)
+  Pending -> next == Payment(..old, stage: next.stage, reference: next.reference, reason: next.reason)
+  Unknown -> next.stage != Pending && next == Payment(..old, stage: next.stage, reference: next.reference, reason: next.reason)
+  Confirmed -> False
+  Failed -> False

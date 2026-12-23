@@ -41,6 +41,7 @@ out_worker(Ref, Caller, #{timeout := Timeout} = Plan, Args, Secret, Roots) ->
     spawn(fun() ->
         process_flag(sensitive, true),
         receive {Ref, start} -> ok after Timeout -> exit(expired) end,
+        put(out_tell, fun(Outcome, Heard) -> Caller ! {Ref, heard, Outcome, Heard} end),
         exit({Ref, out_exchange(Plan, Args, Secret, Roots, fun() ->
             Caller ! {Ref, ready},
             receive {Ref, send} -> ok after Timeout -> exit(expired) end
@@ -49,12 +50,15 @@ out_worker(Ref, Caller, #{timeout := Timeout} = Plan, Args, Secret, Roots) ->
 
 %% The caller holds the clock and the right to send. Commit runs once, after
 %% the peer is verified and before any application byte leaves. A queue records
-%% there that sending starts. Nothing here ever repeats a request.
+%% there that sending starts. Nothing here ever repeats a request. The result
+%% has two parts: the outcome, and what was heard of a reply, for a queue whose
+%% program cannot use it. That is none, {Status, cut} or {Status, Size, Hash,
+%% Text}. A program that calls directly passes `direct` and gets the first.
 out_call(Call, Args, Commit) ->
     ok = logger:set_primary_config(level, none),
     Ref = make_ref(),
     case whereis(aiv_outbound) of
-        undefined -> {unsent, denied};
+        undefined -> {{unsent, denied}, none};
         Vault ->
             Vault ! {Ref, self(), Call, Args},
             receive
@@ -62,33 +66,47 @@ out_call(Call, Args, Commit) ->
                     Limit = erlang:monotonic_time(millisecond) + Timeout,
                     Monitor = monitor(process, Pid),
                     Pid ! {Ref, start},
-                    Result = out_wait(Ref, Pid, Monitor, Limit, Commit, {unsent, unreachable}),
+                    Result = out_wait(Ref, Pid, Monitor, Limit, Commit, {{unsent, unreachable}, none}),
                     receive {Ref, ready} -> ok after 0 -> ok end,
                     Result;
-                {Ref, denied} -> {unsent, denied}
-            after 5000 -> {unsent, denied}
+                {Ref, denied} -> {{unsent, denied}, none}
+            after 5000 -> {{unsent, denied}, none}
             end
     end.
 
 out_wait(Ref, Pid, Monitor, Limit, Commit, Late) ->
     receive
         {Ref, ready} ->
-            case Commit() of
+            case Commit =:= direct orelse Commit() of
                 true ->
                     Pid ! {Ref, send},
-                    out_wait(Ref, Pid, Monitor, Limit, Commit, {unknown, timeout, []});
-                false -> out_stop(Ref, Pid, Monitor, {unsent, denied})
+                    out_wait(Ref, Pid, Monitor, Limit, Commit, {{unknown, timeout, []}, none});
+                false -> out_stop(Ref, Pid, Monitor, {{unsent, denied}, none})
             end;
-        {'DOWN', Monitor, process, Pid, Reason} -> out_result(Ref, Reason, {unknown, interrupted, []})
+        %% The outcome is certain before the body has come. Only a queue waits.
+        {Ref, heard, Outcome, _} when Commit =:= direct, Outcome =/= none ->
+            out_stop(Ref, Pid, Monitor, {Outcome, none});
+        {Ref, heard, Outcome, Heard} ->
+            out_wait(Ref, Pid, Monitor, Limit, Commit, out_hears(Outcome, Heard, Late));
+        {'DOWN', Monitor, process, Pid, Reason} ->
+            out_result(Ref, Reason, setelement(1, Late, {unknown, interrupted, []}))
     after max(0, Limit - erlang:monotonic_time(millisecond)) ->
         out_stop(Ref, Pid, Monitor, Late)
     end.
 
 out_stop(Ref, Pid, Monitor, Late) ->
     exit(Pid, kill),
-    receive {'DOWN', Monitor, process, Pid, Reason} -> out_result(Ref, Reason, Late) end.
+    receive {'DOWN', Monitor, process, Pid, Reason} -> out_result(Ref, Reason, out_last(Ref, Late)) end.
 
-out_result(Ref, {Ref, Result}, _) -> Result;
+%% What the worker said before it was stopped is in the mailbox by now.
+out_last(Ref, Late) ->
+    receive {Ref, heard, Outcome, Heard} -> out_last(Ref, out_hears(Outcome, Heard, Late))
+    after 0 -> Late end.
+
+out_hears(none, Heard, {Outcome, _}) -> {Outcome, Heard};
+out_hears(Outcome, Heard, _) -> {Outcome, Heard}.
+
+out_result(Ref, {Ref, Result}, {_, Heard}) -> {Result, Heard};
 out_result(_, _, Late) -> Late.
 
 %% Before the permit every failure is Unsent. After it, only a response that
@@ -231,20 +249,70 @@ out_reply(#{max := Max, keep := Keep, accept := Accept, refuse := Refuse} = Plan
     Kept = [{Name, Value} || Name <- Keep, {Key, Value} <- Headers, Key =:= Name,
                              out_visible(Value, Secret)],
     try
-        Answer = fun(Type) -> out_field(Type, out_json(out_body(Socket, Headers, Max)), Secret) end,
+        out_heard(none, {Status, cut}),
+        Read = fun(Outcome) ->
+            Body = out_body(Socket, Headers, Max),
+            out_heard(Outcome, {Status, byte_size(Body), crypto:hash(sha256, Body), out_shown(Body, Secret)}),
+            Body
+        end,
+        Answer = fun(Type) -> out_field(Type, out_json(Read(none)), Secret) end,
         case {lists:member(Status, Accept), lists:member(Status, Refuse)} of
             {true, _} -> {answered, Answer(maps:get(reply, Plan)), Kept};
             {_, true} -> {refused, Status, Answer(maps:get(error, Plan)), Kept};
             %% This includes every redirect. Its location is never read.
-            _ -> {unknown, {status, Status}, Kept}
+            _ ->
+                Outcome = {unknown, {status, Status}, Kept},
+                out_heard(Outcome, {Status, cut}),
+                _ = try Read(Outcome) catch _:_ -> none end,
+                Outcome
         end
     catch throw:Cause -> {unknown, Cause, Kept}; _:_ -> {unknown, unexpected, Kept} end.
+
+%% `aivk check` reads a sample with this code and has nobody to tell.
+out_heard(Outcome, Heard) ->
+    case get(out_tell) of undefined -> ok; Tell -> Tell(Outcome, Heard), ok end.
+
+%% The text of a reply for a person, up to 1 KiB. It stays out if it is no text
+%% or if the credential is in it.
+out_shown(Body, Secret) ->
+    case out_free(Body, Secret) of
+        false -> hidden;
+        true ->
+            case unicode:characters_to_binary(binary:part(Body, 0, min(1024, byte_size(Body)))) of
+                {incomplete, Text, _} -> Text;
+                {error, _, _} -> hidden;
+                Text -> Text
+            end
+    end.
 
 out_visible(Value, Secret) ->
     re:run(Value, <<"\\A[!-~]([ -~]{0,254}[!-~])?\\z">>, [{capture, none}]) =:= match
         andalso out_free(Value, Secret).
 
-out_free(Value, Secret) -> Secret =:= none orelse binary:match(Value, Secret) =:= nomatch.
+%% The credential as it is, and as escapes in the raw text can spell it. That
+%% does not depend on what a decoder makes of the text, so a repeated key or a
+%% second value hides nothing. A copy that the provider changed in any other
+%% way is not recognised.
+out_free(_, none) -> true;
+out_free(Value, Secret) ->
+    binary:match(Value, Secret) =:= nomatch andalso binary:match(out_bare(Value, <<>>), Secret) =:= nomatch.
+
+%% Replace each \uXXXX by its character and drop every other backslash. A
+%% credential has none. An escape can spell the backslash of the next one.
+out_bare(<<$\\, Rest/binary>>, Bare) -> out_escaped(Rest, Bare);
+out_bare(<<Byte, Rest/binary>>, Bare) -> out_bare(Rest, <<Bare/binary, Byte>>);
+out_bare(<<>>, Bare) -> Bare.
+
+out_escaped(<<$\\, Rest/binary>>, Bare) -> out_escaped(Rest, Bare);
+out_escaped(<<$u, Hex:4/binary, Rest/binary>> = Text, Bare) ->
+    case try binary_to_integer(Hex, 16) catch _:_ -> none end of
+        none -> <<$u, Plain/binary>> = Text, out_bare(Plain, <<Bare/binary, $u>>);
+        $\\ -> out_escaped(Rest, Bare);
+        Code when Code >= 0, Code < 128 -> out_bare(Rest, <<Bare/binary, Code>>);
+        _ -> out_bare(Rest, <<Bare/binary, $?>>)
+    end;
+out_escaped(<<Byte, Rest/binary>>, Bare) -> out_bare(Rest, <<Bare/binary, Byte>>);
+out_escaped(<<>>, Bare) -> Bare.
 
 out_ok({error, _}) -> throw(interrupted);
 out_ok(Result) -> Result.
@@ -324,7 +392,7 @@ out_json(Body) ->
 
 %% Only declared fields cross into Aiv. A text outside its declared set, a
 %% wrong type or a missing field makes the whole response unexpected.
-out_field(int, Value, _) when is_integer(Value) -> Value;
+out_field(int, Value, Secret) when is_integer(Value) -> out_free(integer_to_binary(Value), Secret) orelse throw(unexpected), Value;
 out_field(bool, Value, _) when is_boolean(Value) -> Value;
 %% A reflected credential refuses the whole reply, so it is no error of an item.
 out_field(string, Value, Secret) when is_binary(Value) -> out_free(Value, Secret) orelse throw(unexpected), Value;

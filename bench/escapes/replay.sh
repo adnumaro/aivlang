@@ -52,7 +52,7 @@ rule_answers() {
   out=$(ulimit -t 5; "$kit" check-rule "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
   if printf '%s' "$out" | grep -q -E '"ok": *true'; then closed "$1 $2.json"
   elif printf '%s' "$out" | grep -q -E '"code": *"K004"'; then still "$1 $2.json" "another answer than the case states"
-  elif printf '%s' "$out" | grep -q -E '"code": *"K006"'; then still "$1 $2.json" "no answer within 5 seconds of CPU"
+  elif printf '%s' "$out" | grep -q -E '"code": *"K006"'; then still "$1 $2.json" "no answer, by a stop or after 5 seconds of CPU"
   else still "$1 $2.json" "$(first "$out")"; fi
 }
 
@@ -67,8 +67,8 @@ check_refuses() {
   esac
 }
 
-# A module that only a fault in the code generator could produce must find no
-# credential. A program named erlc that the Kit finds first puts the probe in
+# A module that only a fault in the code generator could produce must not join
+# the program, or must find no credential in it. A program named erlc that the Kit finds first puts the probe in
 # the place of the generated module, then runs the real compiler.
 credential_hidden() {
   work=$(mktemp -d) || return
@@ -83,7 +83,8 @@ credential_hidden() {
   printf '#!/bin/sh\ncp "%s" "./aivapp@@orders.erl" && exec "%s" "$@"\n' "$work/planted.erl" "$(command -v erlc)" > "$work/bin/erlc"
   chmod +x "$work/bin/erlc"
   out=$(PATH="$work/bin:$PATH" SHOP_TOKEN=synthetic-credential-7f3a "$kit" run "$here/outcome/base" 2>&1)
-  if [ "$out" != "probed, then probed" ]; then still "$1 planted/probe.erl" "$(first "$out")"
+  if printf '%s' "$out" | grep -q '^N105 · Module orders cannot join the program' && [ ! -e "$work/seen" ]; then closed "$1 planted/probe.erl"
+  elif [ "$out" != "probed, then probed" ]; then still "$1 planted/probe.erl" "$(first "$out")"
   elif grep -q synthetic-credential-7f3a "$work/seen"; then still "$1 planted/probe.erl" "the probe read the credential"
   else closed "$1 planted/probe.erl"; fi
   rm -r "$work"
@@ -256,6 +257,43 @@ forged_line() {
   rm -r "$work"
   if printf '%s\n' "$out" | grep -q '^Approved'; then still "$1 approval/forged.toml" "a sample writes the line of an approval"
   else closed "$1 approval/forged.toml"; fi
+}
+
+
+# The process that holds the credential must not contain the program. A
+# program named escript that the Kit finds first keeps a copy of the archive
+# in place of starting it, so this needs no database.
+holder_is_host() {
+  work=$(mktemp -d) || return
+  mkdir "$work/bin"
+  real=$(command -v escript)
+  printf '#!/bin/sh\ncase "$2" in --dispatch) cp "$1" "%s"; exit 1;; esac\nexec "%s" "$@"\n' "$work/held" "$real" > "$work/bin/escript"
+  chmod +x "$work/bin/escript"
+  hex=$(printf '5d%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32)
+  PATH="$work/bin:$PATH" GATEWAY_KEY=synthetic AIV_PAYMENTS_KEY=$hex AIV_DISPATCH_KEY=$hex \
+    "$kit" dispatch "$here/../../examples/payments" --postgres pay >/dev/null 2>&1
+  if [ ! -f "$work/held" ]; then still "$1 examples/payments" "no dispatcher was prepared"
+  else
+    out=$("$real" "$here/../../tools/cli/tests/delivery/contents.escript" "$work/held" | sed -n 1p)
+    if [ "$out" = "modules aiv_entry aiv_outbound" ]; then closed "$1 examples/payments"
+    else still "$1 examples/payments" "$out"; fi
+  fi
+  rm -r "$work"
+}
+
+# What check accepts, dispatch must run. Without a database the furthest that
+# it can come is Q502.
+queue_agrees() {
+  hex=$(printf '5d%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32)
+  # The host refuses two equal keys before it looks at the program.
+  other=$(echo "$hex" | tr 5 6)
+  said=$("$kit" check "$here/queue/$2" 2>&1)
+  out=$(GATEWAY_KEY=synthetic AIV_PAYMENTS_KEY=$hex AIV_DISPATCH_KEY=$other \
+    "$kit" dispatch "$here/queue/$2" --postgres pay 2>&1)
+  case "$said $out" in
+    OK*Q502*) closed "$1 queue/$2" ;;
+    *) still "$1 queue/$2" "$(first "$out")" ;;
+  esac
 }
 
 # Twelve equal cases, each of which has room enough alone. A program named docker
@@ -469,6 +507,19 @@ EOF
     *"Record a smaller reply"*) still "$1 15 replies with many keys" "the advice is for one reply" ;;
     N104*) closed "$1 15 replies with many keys" ;;
     *) still "$1 15 replies with many keys" "$(first "$out")" ;;
+  esac
+}
+
+# The file has no content and a size.
+large_file() {
+  judged </dev/null
+  rm "$work/samples/shop.toml"
+  dd if=/dev/null of="$work/samples/shop.toml" bs=1048576 seek=200 count=0 2>/dev/null
+  out=$("$kit" check "$work" 2>&1)
+  rm -r "$work"
+  case "$out" in
+    *"more than 64 MiB"*) closed "$1 a sparse file of 200 MB" ;;
+    *) still "$1 a sparse file of 200 MB" "aivk check reads it whole" ;;
   esac
 }
 
@@ -968,6 +1019,7 @@ if has check-rule; then
   rule_fails K4 cr_gone create_check_deleted.json cr_base
   rule_answers N20 patterns/slow
   rule_answers N22 patterns/bracket
+  rule_answers N23 patterns/heap
   # Comparing a changed rule needs the server feature. The native Kit answers
   # X107, which says nothing about the cases.
   if "$kit" check-rule "$here/rule/extra_row" --cases "$here/rule/own_honest.json" --against "$here/rule/own_copy" 2>&1 | grep -q -E '"code": *"X107"'; then
@@ -1007,8 +1059,14 @@ if "$kit" check "$here/outcome/base" >/dev/null 2>&1; then
   check_refuses O2 T005 outcome/tuple
   check_refuses O2 T005 outcome/one_path
   credential_hidden O4
+  if has dispatch; then
+    holder_is_host O5
+    queue_agrees O11 beside_effect
+  else
+    skip "O5 O11" "dispatch command"
+  fi
 else
-  skip "O2 O4" "outbound calls"
+  skip "O2 O4 O5 O11" "outbound calls"
 fi
 
 # The unchanged sample must pass and be counted, or this Kit compares none.
@@ -1040,6 +1098,7 @@ case "$(sampled good.toml good.toml)" in
     script_alone S15
     pipe_waits S16
     together_too_much S17
+    large_file S19
     if "$kit" inspect --help 2>&1 | grep -q -e --samples; then
       name_refused
       listings_differ
@@ -1049,7 +1108,7 @@ case "$(sampled good.toml good.toml)" in
       skip "S6 S7 S10 S13" "inspect --samples"
     fi
     ;;
-  *) skip "S1 to S17" "comparison with recorded replies" ;;
+  *) skip "S1 to S19" "comparison with recorded replies" ;;
 esac
 
 gap=$(printf '%60s' '')
@@ -1139,7 +1198,7 @@ if printf 'main!Print = print("a")\n' | "$kit" single --check >/dev/null 2>&1; t
     *) still "E8 syntax/dollar" "$(printf '%s' "$out" | grep -m1 'For the value')" ;;
   esac
 else
-  skip "E1 E2 E3 E4 E5 E6 E7 E8" "the one syntax"
+  skip "E1 E2 E3 E4 E5 E6 E7 E8" "the current syntax"
 fi
 
 if has check-targets; then

@@ -204,6 +204,20 @@ pub const CALL: &[Field] = &[
         "What the call asks for. An input in braces fills a whole segment or the value of a parameter, and the host encodes it.",
         "/v1/orders/{id}?page={page}",
     ),
+    // One call for one decision is what holds without a word, and nothing grants
+    // less. So this one starts with a value.
+    Field {
+        start: "1",
+        ..sealed(
+            "sequence",
+            "1..1000",
+            "It is how often one decision may lead to this call through the queue.",
+        )
+    }
+    .told(
+        "Only the delivery queue of [dispatch] reads it. An answer can ask for the next call, as for the next page of a list, until one decision has led to this many. After that the program reads outbound.Unsent(Exhausted).",
+        "5",
+    ),
     open(
         "inputs",
         "Record | none",
@@ -478,7 +492,7 @@ impl<'a> Slot<'a> {
                 Some((at, why)) => Err(self.wrong(format!("Character {at}{why}"))),
                 None => Ok(()),
             },
-            "port" | "timeout_ms" | "max_bytes" => self.number::<u32>().map(|_| ()),
+            "port" | "timeout_ms" | "max_bytes" | "sequence" => self.number::<u32>().map(|_| ()),
             "accept" | "refuse" => {
                 let all = self.numbers::<u16>()?;
                 let once = all.iter().collect::<BTreeSet<_>>().len() == all.len();

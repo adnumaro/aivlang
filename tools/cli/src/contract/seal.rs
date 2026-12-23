@@ -109,9 +109,24 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
             Diagnostic::project("N201", why)
         })
     };
+    let mut routes = vec![("dispatch".to_owned(), dispatch)];
+    let also = dispatch.and_then(|d| d.get("also"));
+    for (tag, route) in also.and_then(|also| also.as_table()).into_iter().flatten() {
+        if !types::nominal(tag) {
+            let why = format!(
+                "{MANIFEST} · dispatch.also takes a tag and has {}.",
+                quote(tag)
+            );
+            return Err(Diagnostic::project("N201", why));
+        }
+        routes.push((format!("dispatch.also.{tag}"), Some(route)));
+    }
     let mut queued = Vec::new();
-    for step in ["send", "lookup"] {
-        let Some(exchange) = dispatch.and_then(|d| d.get(step)) else {
+    let steps = routes
+        .iter()
+        .flat_map(|(name, route)| ["send", "lookup"].map(|step| (name, *route, step)));
+    for (name, route, step) in steps {
+        let Some(exchange) = route.and_then(|route| route.get(step)) else {
             continue;
         };
         let call = exchange.get("call").and_then(|call| call.as_str());
@@ -119,7 +134,7 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
             let own = Some(exchange);
             let (call, key) = (text(own, "call")?, text(own, "key")?);
             let value = format!("{call} key {key} request {}", text(own, "request")?);
-            queued.push(row(format!("dispatch.{step}"), value));
+            queued.push(row(format!("{name}.{step}"), value));
         }
     }
     if !queued.is_empty() {
@@ -127,6 +142,22 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
         if dispatch.is_some_and(|d| d.get("deadline_seconds").is_some()) {
             let seconds = text(dispatch, "deadline_seconds")?;
             rows.push(row("dispatch.deadline_seconds".into(), seconds));
+        }
+        // What a person may write beside the tags that ask for a call.
+        let people = dispatch.and_then(|d| d.get("people")?.as_array());
+        if let Some(people) = people.filter(|people| !people.is_empty()) {
+            let tags: Vec<_> = people
+                .iter()
+                .map(|tag| tag.as_str().unwrap_or(""))
+                .collect();
+            if let Some(odd) = tags.iter().find(|tag| !types::nominal(tag)) {
+                let why = format!(
+                    "{MANIFEST} · dispatch.people takes tags and has {}.",
+                    quote(odd)
+                );
+                return Err(Diagnostic::project("N201", why));
+            }
+            rows.push(row("dispatch.people".into(), tags.join(" ")));
         }
     }
     rows.extend(queued);
@@ -146,8 +177,21 @@ fn granted(destination: &str, name: &str, value: &str) -> bool {
         }
         None => match (name, &value.split(' ').collect::<Vec<_>>()[..]) {
             ("dispatch.on" | "dispatch.deadline_seconds", [one]) => word(one),
-            ("dispatch.send" | "dispatch.lookup", [call, "key", key, "request", request]) => {
-                own(call) && word(call) && word(key) && word(request)
+            ("dispatch.people", tags) => tags.iter().all(|tag| types::nominal(tag)),
+            (_, [call, "key", key, "request", request]) => {
+                let step = name.strip_prefix("dispatch.").unwrap_or("");
+                let also = step
+                    .strip_prefix("also.")
+                    .and_then(|own| own.split_once('.'));
+                let step = match also {
+                    Some((tag, step)) if types::nominal(tag) => step,
+                    _ => step,
+                };
+                matches!(step, "send" | "lookup")
+                    && own(call)
+                    && word(call)
+                    && word(key)
+                    && word(request)
             }
             _ => false,
         },
@@ -427,7 +471,7 @@ mod tests {
             (VERSION, &*shape_id(&table)),
             (
                 "aiv/seal/v5",
-                "b99e05d96819476583e585b3bdf2aceecc845cdabfd66ea962d0f39ec25ad4a4"
+                "322d008c9ca878d636f71af302b943ad3e9abcb580b8b46a9e12e47f875a4687"
             ),
             "The definition of a form is not the one of this version of the seal. If a value means something else now, raise VERSION, and every seal is signed again. If none does, write the new digest here."
         );
@@ -487,6 +531,8 @@ mod tests {
             Seal::read("gateway", &format!("digest {digest}\n\n{rest}")).is_some()
         };
         assert!(forged("  port=8443\n", "  port=9000\n"));
+        let more = "  dispatch.on stage=Pending\n  dispatch.people Draft Held\n  dispatch.also.Paid.send gateway.charge key key request adapter.pay\n";
+        assert!(forged("  dispatch.on stage=Pending\n", more));
         let zero = "0".repeat(64);
         let signed = format!("\nprogram\n  aiv.toml {zero}\n\nsignatures\n  alice {zero}{zero}\n");
         let last = SEAL.lines().last().unwrap();
@@ -515,6 +561,12 @@ mod tests {
                 "  modules.a b.grants Http<gateway>\n",
             ),
             ("send gateway.charge key key", "send other.charge key key"),
+            ("  dispatch.send ", "  dispatch.also.paid.send "),
+            ("  dispatch.send ", "  dispatch.also.Paid.settle "),
+            (
+                "  dispatch.on stage=Pending\n",
+                "  dispatch.people Draft as\n",
+            ),
             ("  Status.failed\n", "  Status.failed as you know\n"),
             (
                 "  charge.declined written ",
@@ -536,6 +588,35 @@ mod tests {
                 "{to}"
             );
         }
+    }
+
+    /// Each call that the queue makes, whichever tag asks for it, and the tags
+    /// that a person may write.
+    #[test]
+    fn a_seal_names_every_call_of_the_queue() {
+        let rows = |text: &str| users("shop", &text.parse().unwrap());
+        let step = |call: &str| format!("{{call='{call}',key='key',request='a.b',settle='a.c'}}");
+        let (pay, find, other) = (step("shop.pay"), step("shop.find"), step("bank.pay"));
+        let queue = |tag: &str, people: &str| {
+            format!(
+                "[dispatch]\non='stage=Pending'\npeople=['Draft','{people}']\nsend={other}\n[dispatch.also.{tag}]\nsend={pay}\nlookup={find}\n"
+            )
+        };
+        let found = rows(&queue("Paid", "Held"))
+            .ok()
+            .expect("the queue's calls");
+        let found: Vec<_> = found.iter().map(Row::text).collect();
+        assert_eq!(
+            found,
+            [
+                "dispatch.on stage=Pending",
+                "dispatch.people Draft Held",
+                "dispatch.also.Paid.send shop.pay key key request a.b",
+                "dispatch.also.Paid.lookup shop.find key key request a.b",
+            ]
+        );
+        assert!(rows(&queue("'x y'", "Held")).is_err());
+        assert!(rows(&queue("Paid", "Held as")).is_err());
     }
 
     #[test]

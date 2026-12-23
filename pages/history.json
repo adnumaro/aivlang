@@ -1,56 +1,6 @@
 [
   {
     "version": "0.2.0-dev.14",
-    "id": "key-layout",
-    "title": "How much space does a primary key take?",
-    "topic": "Storage",
-    "method": "Insert 100,000 values into each newly indexed table in a rollback-only trial. Compare integer, UUID and text keys.",
-    "result": "The BIGINT index used 2,260,992 bytes. UUIDv7 took 3,178,496 and UUIDv4 took 4,268,032. Both 26-character text variants took 4,997,120.",
-    "limit": "Text values were synthetic and ordered. Page occupancy can vary and the trial measured no execution times.",
-    "source": "storage-identity-and-storage-types"
-  },
-  {
-    "version": "0.2.0-dev.14",
-    "id": "owner-reads",
-    "title": "Who can read a protected email address?",
-    "topic": "Storage",
-    "method": "Alternate valid self requests and cross-owner requests over a local pipe. Warm up 32 pairs and measure 512 pairs in each of three processes.",
-    "result": "All 1,536 self reads succeeded and all 1,536 cross-owner requests were denied. Denials stopped before the database read and were faster in every round.",
-    "limit": "Matching error bodies did not hide the timing difference. Only one client and two synthetic identities were used.",
-    "source": "changelog-0-2-0-dev-14"
-  },
-  {
-    "version": "0.2.0-dev.14",
-    "id": "storage-repeat",
-    "title": "Repeating the migration alongside other checks",
-    "topic": "Storage",
-    "method": "Repeat the ordinary HTTP and migration tests while other workspace checks are running.",
-    "result": "The 1,024-row cipher change took 1,728 ms and every receipt verified. Deep audit took 1,384 ms.",
-    "limit": "This was one repeat under load. HTTP and the protected pipe used different operations and authorization.",
-    "source": "changelog-0-2-0-dev-14"
-  },
-  {
-    "version": "0.2.0-dev.14",
-    "id": "restore-receipt",
-    "title": "Can a restored booking still be retried?",
-    "topic": "Storage",
-    "method": "Restore an ordinary booking history into a second database. Attempt access with a missing key, a wrong key and the original key.",
-    "result": "The missing and incorrect keys failed. The original key recovered the record and retry receipt with exactly one stored revision.",
-    "limit": "The rehearsal covered one ordinary booking history. It established no large-scale restore time.",
-    "source": "measurements-release-verification"
-  },
-  {
-    "version": "0.2.0-dev.14",
-    "id": "projection-release",
-    "title": "Checking the dev.14 workspace",
-    "topic": "Verification",
-    "method": "Run the workspace and separately exercise the saved author replay, HTTP, migration and protected pipe checks.",
-    "result": "The workspace passed 4,053 tests. Kit and transition packages accounted for 350 and compiler and support crates for 3,703.",
-    "limit": "The count included inherited coverage. No new author sessions were conducted for this release.",
-    "source": "measurements-release-verification"
-  },
-  {
-    "version": "0.2.0-dev.14",
     "id": "approval-witnesses",
     "title": "Five examples for seven publication faults",
     "topic": "Verification",
@@ -80,56 +30,6 @@
     "source": "innovation-when-is-help-worth-its-cost"
   },
   {
-    "version": "0.2.0-dev.13",
-    "id": "storage-http",
-    "title": "When an extra database call dominated reads",
-    "topic": "Storage",
-    "method": "Rotate plaintext, AES and ChaCha services through all six run orders on PostgreSQL 19. Check replies and final commits across 55,296 measured requests in the final series.",
-    "result": "Separate checks initially reduced eight-client read throughput. A single-statement read reached 8,830.5 and 7,784.5 requests per second against 4,057.5 for plaintext. Replay rates fell by 5.1% and 12.8%.",
-    "limit": "SQL and the service implementation changed together. These measurements cannot isolate the cost of encryption.",
-    "source": "changelog-0-2-0-dev-13"
-  },
-  {
-    "version": "0.2.0-dev.13",
-    "id": "frame-cost",
-    "title": "Storage frames in memory",
-    "topic": "Storage",
-    "method": "Measure one encode and decode cycle at three sizes in six balanced orders. Include nonce generation, metadata checks, JSON decoding and payload verification.",
-    "result": "At 64 KiB the median cycle took 61.20 microseconds with CRC, 97.41 with AES and 152.92 with ChaCha. AES had the lower median of the two encrypted variants at every tested size.",
-    "limit": "CRC supplied no confidentiality. Repeated synthetic data on one scheduler excluded SQL, network and key setup.",
-    "source": "measurements-in-memory-storage-cost"
-  },
-  {
-    "version": "0.2.0-dev.13",
-    "id": "history-migration",
-    "title": "An offline rewrite of 1,024 revisions",
-    "topic": "Storage",
-    "method": "Rewrite one 1 KiB value per revision from AES to ChaCha in three final runs, verify the history and replay every receipt.",
-    "result": "The median rewrite took 1.394 seconds and deep verification took 1.186 seconds. Every receipt replayed and the row count stayed fixed. Envelopes added 28 bytes per frame.",
-    "limit": "The measurement included CLI startup and compilation. It covered a small offline history and excluded indexes, logs and backups.",
-    "source": "changelog-0-2-0-dev-13"
-  },
-  {
-    "version": "0.2.0-dev.13",
-    "id": "storage-release",
-    "title": "Checking the dev.13 workspace",
-    "topic": "Verification",
-    "method": "Run the workspace checks and separately exercise saved author responses, PostgreSQL HTTP, migration and a logical restore.",
-    "result": "All 4,037 workspace tests passed. The 36 HTTP runs verified their final commit counts and both migration series verified every receipt.",
-    "limit": "The total included 3,703 compiler and support-crate tests. Replaying stored submissions involved no new author sessions.",
-    "source": "measurements-release-verification"
-  },
-  {
-    "version": "0.2.0-dev.12",
-    "id": "plaintext-http",
-    "title": "A plaintext PostgreSQL service",
-    "topic": "Storage",
-    "method": "Warm up 32 writes, then send 512 requests per cell in three local rounds with one or eight clients. Verify 1,056 commits after each round.",
-    "result": "At eight clients the service handled median rates of 845 commits, 2,022 replays and 3,937 reads per second. An initial driver run was retained separately after dependency updates.",
-    "limit": "Unique keys avoided contention. The results include network, VM, database and client costs on one machine.",
-    "source": "changelog-0-2-0-dev-12"
-  },
-  {
     "version": "0.2.0-dev.12",
     "id": "sorter-discovery",
     "title": "Finding helpers for a sorter",
@@ -151,33 +51,13 @@
   },
   {
     "version": "0.2.0-dev.12",
-    "id": "short-sigil-sessions",
-    "title": "Short sigils in the dev.12 sample",
-    "topic": "Language",
-    "method": "Account for the short-form sessions separately from the six earlier long-form edits and the username task.",
-    "result": "The dev.12 record counts three sigil sessions within its 39 fresh contexts. The changelog records shorter forms for print, trace and error.",
-    "limit": "The aggregate chapter gives no separate pass count for these three sessions. The earlier long-form scores cannot fill that gap.",
-    "source": "measurements-author-trials-and-decision-dev-12"
-  },
-  {
-    "version": "0.2.0-dev.12",
     "id": "domain-errors",
-    "title": "Positional and labelled username errors",
+    "title": "Three spellings of a username error",
     "topic": "Authoring",
     "method": "Compare nine worked-example edits with labelled sigils, direct labelled errors or positional sigils.",
-    "result": "All nine passed. The groups used 116, 110 and 96 code tokens per edit. Median visible costs were 308, 299 and 273, with zero, one and two correct prior predictions respectively.",
+    "result": "All nine edits passed. Labelled sigils, direct labelled errors and positional sigils used 116, 110 and 96 code tokens per edit. Median visible costs were 308, 299 and 273, with zero, one and two correct prior predictions respectively.",
     "limit": "The positional group followed the others. Some predictions described the requested future behavior.",
     "source": "measurements-author-trials-and-decision-dev-12"
-  },
-  {
-    "version": "0.2.0-dev.12",
-    "id": "tenant-roles",
-    "title": "Three synthetic rows and four database roles",
-    "topic": "Storage",
-    "method": "Switch temporary PostgreSQL roles within one transaction, try a tenant override and compare visibility and publication effects.",
-    "result": "The service saw one row and published once. The reader saw two unchanged rows and could not publish. The ordinary owner saw none. The administrator saw one publication among three rows.",
-    "limit": "The transaction rolled back. Role switching inside one administrative session did not test authentication or pool isolation.",
-    "source": "measurements-historical-role-experiment-dev-12"
   },
   {
     "version": "0.2.0-dev.11",
@@ -185,7 +65,7 @@
     "title": "Six edits with different parameter headers",
     "topic": "Authoring",
     "method": "Use three sessions per header, one attempt and no lesson. Check five invalid calls per style and 11,201 inputs per executing submission.",
-    "result": "Two explicit and one contracted edit passed. Three authors called an unavailable helper. The shorter header saved 26 tokens over two appearances while a new contract cost 31.",
+    "result": "Two edits with the explicit header and one with the contract header passed. Three authors called a helper that was not available. The shorter header saved 26 tokens over two appearances while a new contract cost 31.",
     "limit": "The sample concerns one operation. Prior predictions and edit correctness were scored separately.",
     "source": "topics-1"
   },
@@ -218,16 +98,6 @@
     "result": "The recursive lookup tied at 36 tokens. The proposed spelling added 22 tokens across the fragments and was left out of the grammar.",
     "limit": "The counts included unsupported text. No execution or author trial validated the proposed spelling.",
     "source": "equations-3"
-  },
-  {
-    "version": "0.2.0-dev.10",
-    "id": "nominal-approval",
-    "title": "Swapping types in an approval decision",
-    "topic": "Verification",
-    "method": "Give the approval example swapped values, lookalike records, incorrect IDs, malformed fields and duplicate votes.",
-    "result": "The compiler rejected mismatched record types and invalid fields. The approval count used distinct IDs.",
-    "limit": "A negative threshold or an approval from an earlier revision still needs a separate rule.",
-    "source": "equations-1"
   },
   {
     "version": "0.2.0-dev.10",
@@ -302,7 +172,7 @@
   {
     "version": "0.2.0-dev.8",
     "id": "equation-accounting",
-    "title": "Three edition 3 programs",
+    "title": "Three programs in editions 2 and 3",
     "topic": "Language",
     "method": "Compare compact edition 2 projects with equation declarations using the same acceptance cases.",
     "result": "Both editions passed 1,583 observations. Source fell from 207 to 165 tokens. Including manifests changed the totals to 288 and 246.",
@@ -315,14 +185,14 @@
     "title": "Nested cases or decision rows",
     "topic": "Language",
     "method": "Compare six first drafts on a console example and 400 distinct inputs, three per notation.",
-    "result": "All six passed. Median source fell from 85 to 64 tokens with rows. Counting the prompt too reduced the difference to 258 versus 246.",
+    "result": "All six passed. Median source fell from 85 to 64 tokens with rows. With the prompt counted too, the medians were 258 and 246 tokens.",
     "limit": "Two row drafts were identical and the examples also differed in Boolean and export guidance.",
     "source": "luna-4"
   },
   {
     "version": "0.2.0-dev.8",
     "id": "warehouse-changes",
-    "title": "A warehouse rule and a later reserve",
+    "title": "A two-stage warehouse task in Aiv, Go and Python",
     "topic": "Authoring",
     "method": "Give fifteen sessions a two-stage warehouse task with one allowed repair per stage. Require all 2,439 initial and 2,825 changed observations.",
     "result": "Three successive Aiv lessons yielded zero, two and three complete deliveries out of three each. Go and Python each delivered three. The final Aiv lesson cost 3,866 visible tokens per delivery against 2,343 and 1,762 for the controls.",
@@ -362,37 +232,17 @@
   {
     "version": "0.2.0-dev.7",
     "id": "workflow-recheck",
-    "title": "The six-language control after generation",
+    "title": "The publishing workload again: Aiv with a dictionary against Gleam",
     "topic": "Runtime",
     "method": "Replay the inventory and publishing workloads, including the original implementation and three dictionary submissions per language.",
-    "result": "The original Aiv long path took 17.804 ms per 2,000 events. With the dictionary the median fell to 1.334 ms, close to Gleam at 1.346 ms.",
+    "result": "The original Aiv implementation took 17.804 ms per 2,000 events on the long path. With a dictionary the median fell to 1.334 ms, close to Gleam at 1.346 ms.",
     "limit": "These loops excluded HTTP and database operations. Different data structures account for much of the observed spread.",
     "source": "infra-7"
   },
   {
     "version": "0.2.0-dev.7",
-    "id": "native-recheck",
-    "title": "The specialized integer loop on dev.7",
-    "topic": "Runtime",
-    "method": "Repeat the separate native transfer workload with one and eight workers.",
-    "result": "Specialized Aiv achieved 172.82 and 917.05 million calls per second respectively.",
-    "limit": "The service backend ran on BEAM. The timings apply to the independent integer compiler.",
-    "source": "infra-7"
-  },
-  {
-    "version": "0.2.0-dev.7",
-    "id": "reservation-recheck",
-    "title": "Reservation decisions and durable recovery",
-    "topic": "Storage",
-    "method": "Repeat the local worker and storage measurements, including three races and process termination on either side of commit.",
-    "result": "The Aiv pipe handled 10,478 decisions per second. Durable throughput was 673 calls per second with one client and 2,474 with eight. Each race committed once.",
-    "limit": "Recovery medians of 152.062 ms before commit and 4.315 ms after commit came from just three samples each.",
-    "source": "infra-7"
-  },
-  {
-    "version": "0.2.0-dev.7",
     "id": "caller-recheck",
-    "title": "The shipment extension revisited",
+    "title": "Does extending a shipment rule force edits in its callers?",
     "topic": "Verification",
     "method": "Repeat the change at 1, 32 and 256 callers and compare pure-worker controls.",
     "result": "All six implementations required zero caller edits. Both checked workers rejected a side effect while all variants accepted an incorrect business decision.",
@@ -441,38 +291,8 @@
   },
   {
     "version": "0.2.0-dev.6",
-    "id": "worker-recovery",
-    "title": "Retrying an interrupted reservation",
-    "topic": "Storage",
-    "method": "Run 6,912 local SQLite calls split evenly between writes and retries. Kill the worker before or after commit and inspect the tables.",
-    "result": "Throughput rose from 474 calls per second at one client to 2,320 at eight. Median recovery took 158 ms before commit and 4.76 ms after commit.",
-    "limit": "Recovery included inspection and reopening. The historical adapter used one local database.",
-    "source": "service-6"
-  },
-  {
-    "version": "0.2.0-dev.6",
-    "id": "cancelled-vote",
-    "title": "An approval left for the next caller",
-    "topic": "Runtime",
-    "method": "Cancel after sending a request to a warm worker, then ask for more stock than remains.",
-    "result": "Review exposed a pending approval that could reach the next caller. The host began discarding the pipe on cancellation.",
-    "limit": "The regression concerned a specific interruption point in the historical worker protocol.",
-    "source": "service-7"
-  },
-  {
-    "version": "0.2.0-dev.6",
-    "id": "hook-rollback",
-    "title": "A write outside its receipt transaction",
-    "topic": "Storage",
-    "method": "Trigger a rollback from a constraint inside a hook and attempt the same write again.",
-    "result": "The rollback could end the transaction and let a later write escape its receipt. The host added transaction checks and disabled writable statement reuse.",
-    "limit": "This finding concerned the retired database adapter.",
-    "source": "service-7"
-  },
-  {
-    "version": "0.2.0-dev.6",
     "id": "native-rerun",
-    "title": "Nine integer implementations revisited",
+    "title": "Native Aiv against Aiv on the BEAM for integer transfers",
     "topic": "Runtime",
     "method": "Repeat the 9,900 transfer cases and preloaded loop on the development machine.",
     "result": "Native Aiv measured 165.66 million calls per second with one worker and 689.10 million with eight. The BEAM application measured 18.58 and 108.91 million.",
@@ -502,10 +322,10 @@
   {
     "version": "0.2.0-dev.5",
     "id": "inventory-transition",
-    "title": "Replaying the inventory change",
+    "title": "Three notations for the inventory change",
     "topic": "Authoring",
     "method": "Compare ordinary Aiv, helper functions and transition schemas on the inventory request and its extension.",
-    "result": "All 18 submissions passed their respective 9,000 or 9,900 observations. Median visible text across both stages was 1,185, 1,045 and 892 tokens respectively.",
+    "result": "All 18 submissions passed their respective 9,000 or 9,900 observations. Median visible text across both stages was 1,185 tokens for ordinary Aiv, 1,045 for helper functions and 892 for transition schemas.",
     "limit": "This known task helped shape the notation. It was reused for the comparison.",
     "source": "teaching-2"
   },
@@ -515,7 +335,7 @@
     "title": "Starting with an empty transition file",
     "topic": "Authoring",
     "method": "Provide one author with a schema, project instructions, a compiler and an empty inventory implementation. Check the delivered file independently.",
-    "result": "The author chose the compiler lesson and reported no rejected attempt. The standalone replay checked 28,224 input rows.",
+    "result": "One author received a schema, the project instructions, a compiler and an empty file, and delivered the inventory transition without a rejected attempt. The author chose the compiler lesson. A separate replay checked the delivered file on 28,224 input rows.",
     "limit": "The controller prepared the schema and tests and explicitly directed the author to the project instructions.",
     "source": "teaching-3"
   },
@@ -525,7 +345,7 @@
     "title": "Three edits in six orders",
     "topic": "Verification",
     "method": "Assign access control, unit conversion and a transition to separate authors. Combine all six reply orders and substitute a constant success code.",
-    "result": "Every order produced the same files and matched 6,480 combinations. The constant success code passed composition but returned 5,724 wrong replies.",
+    "result": "Every order produced the same files and matched 6,480 combinations. A variant that always returns the success code passed composition but returned 5,724 wrong replies.",
     "limit": "The controller owned the base and authorized operations. Composition alone could not validate the product rule.",
     "source": "teaching-4"
   },
@@ -548,36 +368,6 @@
     "result": "The free-form change compiled and disagreed in 881 of 9,000 cases. A fixed movement rejected destination overrides with R011. One probe could still miss a genuine difference.",
     "limit": "A trusted policy can itself choose the wrong destination. A difference needs a product decision.",
     "source": "native-4"
-  },
-  {
-    "version": "0.2.0-dev.5",
-    "id": "backend-differential",
-    "title": "Generated programs across three backends",
-    "topic": "Verification",
-    "method": "Generate 96 programs with 234 routes. Compare BEAM, specialized native and compact native results with a separate reference.",
-    "result": "All 46,080 tuple comparisons across 15,360 program-input pairs matched.",
-    "limit": "Finite generated samples leave untested programs and input values.",
-    "source": "native-4"
-  },
-  {
-    "version": "0.2.0-dev.5",
-    "id": "integer-boundaries",
-    "title": "Native arithmetic at the boundary",
-    "topic": "Verification",
-    "method": "Check another 6,027 inputs and exercise overlapping and disjoint output buffers under a sanitizer.",
-    "result": "Native and BEAM results matched the reference on 6,016 inputs. Native code rejected the eleven overflow cases.",
-    "limit": "The native path accepts a restricted integer domain. The experiment does not cover arbitrary Aiv programs.",
-    "source": "native-4"
-  },
-  {
-    "version": "0.2.0-dev.5",
-    "id": "ordered-streams",
-    "title": "Two successful requests can lose a write",
-    "topic": "Runtime",
-    "method": "Compare unsynchronized commands with ordered per-account ownership on a hot account and 257 interleaved accounts.",
-    "result": "Both unsynchronized commands reported success while losing one reservation. With ordered ownership, all 393,216 responses and 1,548 final states matched a serial model.",
-    "limit": "The scheduler belonged to the test. It offered no crash recovery or multi-account transaction.",
-    "source": "native-5"
   },
   {
     "version": "0.2.0-dev.4",
@@ -605,7 +395,7 @@
     "title": "Can a new grouping rule rescue old drafts?",
     "topic": "Language",
     "method": "Replay seven archived first drafts under two editions and check four malformed or unauthorized controls.",
-    "result": "Edition 1 accepted three drafts and edition 2 accepted seven. All 51,203 observations then matched. Both retained the four rejections.",
+    "result": "Edition 1 accepted three of the seven drafts and edition 2 accepted all seven. All 51,203 observations then matched. Both editions still rejected the four malformed or unauthorized controls.",
     "limit": "The grouping rule was designed around known errors. The possible saving of 1,947 submitted tokens was retrospective.",
     "source": "delivery-3"
   },
@@ -621,31 +411,11 @@
   },
   {
     "version": "0.2.0-dev.4",
-    "id": "durable-reservations",
-    "title": "A durable stock reservation",
-    "topic": "Storage",
-    "method": "Run four Aiv and Gleam builds against a separate chronology and inspect balances and receipts after each request.",
-    "result": "Each build passed 2,034 requests, including 328 writes, 349 historical replays and 1,357 rejections. The shared expression used 40 source tokens and 304 visible tokens.",
-    "limit": "The local SQLite host enforced some rules already checked by the submitted decisions.",
-    "source": "delivery-5"
-  },
-  {
-    "version": "0.2.0-dev.4",
-    "id": "reservation-interruptions",
-    "title": "Losing the reply after a commit",
-    "topic": "Storage",
-    "method": "Interrupt each complete reservation function at four points. Race eight clients and seed malformed worker behavior and misleading outcomes.",
-    "result": "Three interruption points rolled back. After commit, retry recovered the receipt. Four races yielded eleven writes from 32 requests. All six misleading outcomes were caught.",
-    "limit": "The trial used a serialized local SQLite writer and process exits. It excluded hardware failure and distributed storage.",
-    "source": "delivery-5"
-  },
-  {
-    "version": "0.2.0-dev.4",
     "id": "workflow-rerun",
     "title": "Repeating the indexed workload",
     "topic": "Runtime",
     "method": "Repeat the six-language control and time dictionary and flow-library solutions over 33 warmed samples of 2,000 events.",
-    "result": "The original Aiv path took 18.391 ms. Both new Aiv variants took about 1.405 ms. Across 200 projects, flow raised the Aiv median from 0.817 to 0.918 ms.",
+    "result": "The original Aiv path took 18.391 ms. Both new Aiv variants took about 1.405 ms. Across 200 projects, the flow library raised the Aiv median from 0.817 to 0.918 ms.",
     "limit": "Compilation, startup and transport were excluded. The algorithms differed across the original and new submissions.",
     "source": "delivery-6"
   },
@@ -665,7 +435,7 @@
     "title": "A list scan versus an index",
     "topic": "Runtime",
     "method": "Swap compilers on two algorithms and time warmed batches of 2,000 publishing events.",
-    "result": "The Aiv list scan took 18.43 ms on the long path and 17.94 ms under Gleam. The indexed Gleam solution took 2.33 ms and 2.24 ms under Aiv.",
+    "result": "The list scan from the Aiv solution took 18.43 ms on the long path when Aiv compiled it and 17.94 ms when Gleam did. The index from the Gleam solution took 2.33 ms when Gleam compiled it and 2.24 ms when Aiv did. So the gap comes from the algorithm and not from the compiler.",
     "limit": "The workload excluded startup, compilation and transport. The original task had no latency budget.",
     "source": "benchmarks-1"
   },
@@ -701,26 +471,6 @@
   },
   {
     "version": "0.2.0-dev.3",
-    "id": "function-throughput",
-    "title": "Fee and inventory throughput",
-    "topic": "Runtime",
-    "method": "Run nine warmed samples of 8,388,608 calls on preloaded inputs per program, comparing six languages on one M1 Pro.",
-    "result": "Aiv sustained 37.28 million fee calls and 19.89 million ledger calls per second with one worker. With eight workers the medians reached 173.13 and 101.67 million.",
-    "limit": "The loops excluded shared state. Data layout, checksum work and inlining differed.",
-    "source": "benchmarks-4"
-  },
-  {
-    "version": "0.2.0-dev.3",
-    "id": "instruction-parity",
-    "title": "Do the two compilers emit the same instructions?",
-    "topic": "Runtime",
-    "method": "Compile the updated Aiv and Gleam programs under both systems, changing the declaration and removing line metadata before comparison.",
-    "result": "All four comparisons produced identical BEAM instructions.",
-    "limit": "The result covers these functions and this normalization only.",
-    "source": "benchmarks-4"
-  },
-  {
-    "version": "0.2.0-dev.3",
     "id": "credit-mutations",
     "title": "Seven defects in a credit operation",
     "topic": "Verification",
@@ -730,32 +480,12 @@
     "source": "benchmarks-5"
   },
   {
-    "version": "0.2.0-dev.3",
-    "id": "owner-contention",
-    "title": "Contention and the cost of listening",
-    "topic": "Runtime",
-    "method": "Use one, four and eight BEAM clients against one conditional-write owner with shared and distinct keys.",
-    "result": "Across 133,120 calls the expected successes, retries and duplicates matched. At eight clients on a shared key, the listener raised median time for 4,096 calls from 10.55 to 12.92 ms.",
-    "limit": "One owner serialized all keys and the external event stream was disabled.",
-    "source": "benchmarks-6"
-  },
-  {
-    "version": "0.2.0-dev.3",
-    "id": "caller-growth",
-    "title": "A stable signature at 256 call sites",
-    "topic": "Language",
-    "method": "Compile unchanged callers before and after the shipment extension at 1, 32 and 256 call sites.",
-    "result": "All six implementations compiled at every size and five aggregate reserve probes passed.",
-    "limit": "The interface stayed stable by design. A breaking schema change was outside the experiment.",
-    "source": "benchmarks-7"
-  },
-  {
     "version": "0.2.0-dev.2",
     "id": "request-binding",
     "title": "A retry tied to one chapter",
     "topic": "Storage",
     "method": "Give a service only an opaque request and observe physical writes during conflicts, retries and later edits.",
-    "result": "The service lost the ability to read chapter 42 and redirect the write to 43. A successful retry recovered the original receipt without another write.",
+    "result": "Given only an opaque request, the service could no longer read chapter 42 and redirect the write to chapter 43. A successful retry recovered the original receipt without another write.",
     "limit": "The issuer chose the target. Receipts lasted only for the life of the process.",
     "source": "history-7"
   },
@@ -780,16 +510,6 @@
     "source": "evaluation-1"
   },
   {
-    "version": "0.2.0-dev.2",
-    "id": "pilot-replay",
-    "title": "Compatibility with the first submissions",
-    "topic": "Verification",
-    "method": "Replay the original paired pilot with the dev.1 and dev.2 compilers, keeping Gleam at 1.19.2.",
-    "result": "Both compatibility replays reproduced the recorded pilot outcomes.",
-    "limit": "The exercise reused the old unscoped API and existing answers. It involved no new author sessions.",
-    "source": "evaluation-1"
-  },
-  {
     "version": "0.2.0-dev.1",
     "id": "named-store",
     "title": "The same identifier in three stores",
@@ -808,16 +528,6 @@
     "result": "The architecture checker rejected five changes and Gleam caught four. A BEAM test caught the last defect, acceptance of revision 6 instead of 7.",
     "limit": "The prototype could still pass store functions through a tuple and reuse a permission on the same in-memory snapshot.",
     "source": "history-1"
-  },
-  {
-    "version": "0.1.0",
-    "id": "first-compiler",
-    "title": "The first compiler snapshot",
-    "topic": "Language",
-    "method": "Exercise the local compiler, command line and BEAM execution using the Gleam 1.19.2 type system and Erlang generator.",
-    "result": "All 30 checks passed, split into 7 unit, 20 command-line and 3 BEAM tests.",
-    "limit": "The three-module example omitted the earlier session and revocation model.",
-    "source": "history-2"
   },
   {
     "version": "0.1.0",
@@ -878,26 +588,6 @@
     "result": "Stable identity alone made ten mistakes. Checking generation on application made two. Checking both versions before queuing made four. Rechecking both on application made none.",
     "limit": "This was a logical model. It measured neither device behavior nor latency.",
     "source": "interaction-6"
-  },
-  {
-    "version": "0.1.0",
-    "id": "atomic-insertion",
-    "title": "Two writers and one visible row",
-    "topic": "Storage",
-    "method": "Let two BEAM processes observe an empty table before writing, then compare an atomic reservation in a second table.",
-    "result": "Both split writes succeeded and left one row. Atomic insertion produced one winner and allowed a different resource to reuse the identifier.",
-    "limit": "These public in-memory tables supplied no durable recovery or access control.",
-    "source": "systems-4"
-  },
-  {
-    "version": "0.1.0",
-    "id": "sqlite-reference",
-    "title": "A reference commit under interruption",
-    "topic": "Storage",
-    "method": "Run twenty two-participant races and controlled interruptions against a separate SQLite model.",
-    "result": "In that model a commit advanced the stored counter from 7 to 8. The publication model used 7 as the editorial revision on its receipt.",
-    "limit": "Aiv 0.1.0 still stored data in memory. The reference exercised a different storage system.",
-    "source": "history-4"
   },
   {
     "version": "0.1.0",

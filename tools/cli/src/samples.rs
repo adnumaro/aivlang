@@ -115,8 +115,13 @@ pub fn inputs(root: &Path) -> Result<Inputs, Diagnostic> {
             return Err(invalid(file(&name), NAMED));
         }
         // A pipe or a device never ends.
-        if !fs::metadata(entry.path()).is_ok_and(|found| found.is_file()) {
-            return Err(invalid(file(&name), "Expected a regular file."));
+        match fs::metadata(entry.path()) {
+            Ok(found) if !found.is_file() => {
+                return Err(invalid(file(&name), "Expected a regular file."));
+            }
+            Ok(found) if found.len() > MOST => return Err(invalid(file(&name), LARGE)),
+            Ok(_) => {}
+            Err(_) => return Err(invalid(file(&name), "Expected a regular file.")),
         }
         let text = fs::read_to_string(entry.path())
             .map_err(|_| invalid(file(&name), "The Kit cannot read this file as UTF-8 text."))?;
@@ -124,6 +129,11 @@ pub fn inputs(root: &Path) -> Result<Inputs, Diagnostic> {
     }
     Ok(files)
 }
+
+/// The replies of one destination. Ten of the largest `max_bytes`, 1 MiB, fit if
+/// every byte of them is escaped, since `\u0001` takes six. Of plain ones 63 fit.
+const MOST: u64 = 64 << 20;
+const LARGE: &str = "This file has more than 64 MiB. Record fewer or smaller replies.";
 
 const NAMED: &str =
     "Name each file after a destination declared in [outbound.name], as samples/name.toml.";
@@ -572,7 +582,7 @@ fn compare(
     for request in requests {
         asked = asked + "\n" + &request.to_string();
     }
-    let observed = observe(declared, asked, approved)?;
+    let observed = observe(declared, asked)?;
     let incomplete = || Diagnostic::project("B002", "samples.escript left no complete result.");
     let read = |text| serde_json::from_str::<Value>(text).map_err(|_| incomplete());
     let (results, end) = observed.rsplit_once('\n').unwrap_or(("", &observed));
@@ -669,11 +679,7 @@ fn compare(
 /// Run the samples through the generated host module. A command can check
 /// many candidates of one project, and none of them changes the samples or the
 /// declaration, so the last answer is kept.
-fn observe(
-    declared: &Destinations,
-    requests: String,
-    keep: bool,
-) -> Result<Arc<String>, Diagnostic> {
+fn observe(declared: &Destinations, requests: String) -> Result<Arc<String>, Diagnostic> {
     static LAST: Mutex<Option<(String, String, Arc<String>)>> = Mutex::new(None);
     let mut last = LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let host = outbound::host(declared, &|_| May::Send);
@@ -682,7 +688,10 @@ fn observe(
     {
         return Ok(answer.clone());
     }
-    let temp = tempfile::tempdir()?;
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    let temp = builder.tempdir()?;
     for (name, text) in [
         (&*format!("{}.erl", outbound::HOST), &*host),
         ("samples.escript", RUNNER),
@@ -692,10 +701,8 @@ fn observe(
         fs::write(temp.path().join(name), text)?;
     }
     runtime::beam("escript", true, temp.path(), &["samples.escript".into()])?;
-    let answer = Arc::new(fs::read_to_string(temp.path().join("results.json"))?);
-    // A listing is long and is asked for once.
-    if keep {
-        *last = Some((host, requests, answer.clone()));
-    }
+    let read = |name| fs::read_to_string(temp.path().join(name));
+    let answer = Arc::new(read("stopped.json").or_else(|_| read("results.json"))?);
+    *last = Some((host, requests, answer.clone()));
     Ok(answer)
 }

@@ -1641,7 +1641,7 @@ fn stand_in(dir: &Path, from: &str, to: &str) -> String {
     assert!(include_str!("../../../runtime/beam/samples.escript").contains(from));
     let (file, path) = (dir.join("escript"), std::env::var("PATH").unwrap());
     let script = format!(
-        "#!/bin/sh\necho $$ > '{0}/pid'\nsed 's/{from}/{to}/' samples.escript > edited\nmv edited samples.escript\nPATH='{path}' exec escript \"$@\"\n",
+        "#!/bin/sh\necho $$ > '{0}/pid'\nls -ld . > '{0}/mode'\nsed 's/{from}/{to}/' samples.escript > edited\nmv edited samples.escript\nPATH='{path}' exec escript \"$@\"\n",
         dir.display()
     );
     fs::write(&file, script).unwrap();
@@ -1734,6 +1734,24 @@ fn a_pipe_is_no_recording() {
     );
 }
 
+/// The copy of the replies can hold other people's data.
+#[cfg(unix)]
+#[test]
+fn nobody_else_can_open_the_copy_of_the_replies() {
+    let temp = tempdir().unwrap();
+    let path = stand_in(temp.path(), "exit(answered)", "exit(answered)");
+    let dir = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
+    let kit = Command::new(KIT)
+        .arg("check")
+        .arg(dir.path())
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    assert!(kit.status.success(), "{kit:?}");
+    let mode = fs::read_to_string(temp.path().join("mode")).unwrap();
+    assert!(mode.starts_with("drwx------"), "{mode}");
+}
+
 /// Somebody ends the Kit, or the system does. The script that it started has minutes
 /// of work left and nobody to give the answer to, so it writes none.
 #[cfg(unix)]
@@ -1744,10 +1762,37 @@ fn a_script_ends_with_the_kit_that_started_it() {
         "Rows = [\"rows:List(Int)\"]",
         &vec![("find", "Unknown", numbers); 60],
     );
+    killed(dir.path(), None);
+}
+
+/// The process that compares writes its result while the folder goes away. This one
+/// never stops writing.
+#[cfg(unix)]
+#[test]
+fn a_result_that_is_written_late_does_not_keep_the_folder() {
     let temp = tempdir().unwrap();
-    let mut kit = Command::new(KIT)
+    let path = stand_in(
+        temp.path(),
+        "exit(answered)",
+        "(fun F() -> part(\"x\"), F() end)()",
+    );
+    let rows = "Rows = [\"rows:List(Int)\"]";
+    let dir = large(rows, &[("find", "Unknown", "[1,2]".into())]);
+    killed(dir.path(), Some(&path));
+}
+
+/// Kill the Kit when its script runs, or when there is some result if a script stands
+/// in. The script ends, and no folder is left.
+#[cfg(unix)]
+fn killed(dir: &Path, path: Option<&str>) {
+    let temp = tempdir().unwrap();
+    let mut kit = Command::new(KIT);
+    if let Some(path) = path {
+        kit.env("PATH", path);
+    }
+    let mut kit = kit
         .arg("check")
-        .arg(dir.path())
+        .arg(dir)
         .env("TMPDIR", temp.path())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -1780,6 +1825,14 @@ fn a_script_ends_with_the_kit_that_started_it() {
         script = below(kit.id());
         script.is_some()
     });
+    let folders = || fs::read_dir(temp.path()).unwrap().flatten();
+    if path.is_some() {
+        wait("no result", &mut || {
+            folders().any(|folder| {
+                fs::metadata(folder.path().join("results.json")).is_ok_and(|file| file.len() > 1000)
+            })
+        });
+    }
     // SIGKILL. No line of the Kit runs after it.
     kit.kill().unwrap();
     kit.wait().unwrap();
@@ -1788,15 +1841,81 @@ fn a_script_ends_with_the_kit_that_started_it() {
         let out = Command::new("ps").args(["-p", &script]).output().unwrap();
         !out.status.success()
     });
-    let work = fs::read_dir(temp.path())
-        .unwrap()
-        .map(|entry| entry.unwrap().path());
-    let work: Vec<_> = work
-        .filter(|path| path.join("samples.escript").exists())
-        .collect();
-    assert_eq!(work.len(), 1, "{work:?}");
+    // The folder held the replies, and nobody else would remove it.
+    let left: Vec<_> = folders().collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
+/// A file is refused by its size. A sparse one has 10 GB and takes no place.
+#[cfg(unix)]
+#[test]
+fn a_file_of_any_size_is_refused_before_it_is_read() {
+    let dir = project("outbound", SHOP, &[]);
+    let file = fs::File::create(dir.path().join("samples/shop.toml")).unwrap();
+    file.set_len(10 << 30).unwrap();
+    let mut kit = Command::new(KIT);
+    kit.arg("check").arg(dir.path());
+    let kit = kit.stderr(std::process::Stdio::piped());
+    let (started, mut kit, mut most) = (std::time::Instant::now(), kit.spawn().unwrap(), 0);
+    let status = loop {
+        if let Some(status) = kit.try_wait().unwrap() {
+            break status;
+        }
+        let id = kit.id().to_string();
+        let out = Command::new("ps").args(["-o", "rss=", "-p", &id]).output();
+        let kilobytes = String::from_utf8(out.unwrap().stdout).unwrap();
+        most = most.max(kilobytes.trim().parse().unwrap_or(0));
+        if most > 200_000 || started.elapsed().as_secs() > 10 {
+            kit.kill().unwrap();
+        }
+    };
+    let mut said = String::new();
+    std::io::Read::read_to_string(&mut kit.stderr.take().unwrap(), &mut said).unwrap();
+    assert_eq!(status.code(), Some(1), "{most} KB, {said}");
+    let why = "N104 · samples/shop.toml · This file has more than 64 MiB. Record fewer or smaller replies.";
+    assert!(said.starts_with(why), "{said}");
+}
+
+/// The script says how many values follow a reply. If one of the last reply is left
+/// over, an operator would approve a list that lacks it.
+#[cfg(unix)]
+#[test]
+fn a_listing_that_lost_a_value_is_no_listing() {
+    let temp = tempdir().unwrap();
+    let path = stand_in(temp.path(), "rows => Count}", "rows => max(Count - 1, 0)}");
+    let rows = "Rows = [\"rows:List(Int)\"]";
+    let dir = large(rows, &[("find", "Unknown", "[1,2]".into())]);
+    let said = refusal(&["inspect", "--samples"], dir.path(), Some(&path));
     assert!(
-        !work[0].join("results.json").exists(),
-        "it finished for nobody"
+        said.starts_with("B002 · samples.escript left no complete result."),
+        "{said}"
+    );
+}
+
+/// The check keeps the name of a key, and not the reply that has it, however long the
+/// name is. These replies have 40 MiB, and the process that waits has 32 here.
+#[cfg(unix)]
+#[test]
+fn a_key_is_kept_without_its_reply() {
+    let temp = tempdir().unwrap();
+    let path = stand_in(
+        temp.path(),
+        "-define(MOST, 268435456)",
+        "-define(MOST, 33554432)",
+    );
+    let reply = |j: usize| {
+        let body = format!(
+            "{{\"b\":1,\"k{j}{}\":\"{}\"}}",
+            "y".repeat(100),
+            "x".repeat(1_048_000)
+        );
+        ("rows", "Answered", body)
+    };
+    let replies: Vec<_> = (0..40).map(reply).collect();
+    let dir = large("Rows = [\"a:Int?\", \"b:Int\"]", &replies);
+    let said = refusal(&["check"], dir.path(), Some(&path));
+    assert!(
+        said.contains("No recorded reply has a value at \"a\"."),
+        "{said}"
     );
 }

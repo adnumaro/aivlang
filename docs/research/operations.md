@@ -69,8 +69,6 @@ render result = case result
 
 `print(expr)` takes a String and `print(f"Hello $name!")` prints an interpolated one. Both need Print. `trace(expr)` needs Trace, evaluates once and preserves the exact type and value. `print` and `trace` give their argument back, so each can be a stage in any position. `Error("empty")` builds a failure with a code. `Error(reason)` preserves the type of its payload. It never writes a log or aborts the process. String contents remain untouched. A trace names its place by byte offset, so regenerate any site map tied to an old revision. The [trace walkthrough](observability.md#trace-one-expression) shows the manifest and the events.
 
-**Dev.12 result.** Aiv then wrote these three as sigils: `~p`, `~t` and `~e`. A [module](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/sigils.rs) fell from 199 to 187 UTF-8 bytes against longer sigil names. Both forms use 57 o200k_base tokens. The two-letter print candidate also used 57. Three fresh GPT-5.6 Luna xhigh sessions read [only the new task](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/sigils/short.brief.txt) and predicted the current output correctly. All three kept the entry, passed ten inputs and preserved the trace. All returned identical programs. Each delivery used 156 prompt tokens, 68 source tokens and five prediction tokens. This supports readability in this context. It provides no evidence of a token saving. Aiv has no sigils today. P005 refuses one and prints the call that replaces it.
-
 ## Domain errors and named fields
 
 [The checked example](../../examples/errors/src/main.aivl) returns `Result(String, SignupError)`. The [domain](../../examples/errors/src/domain.aivl) defines a closed union. A handler must cover both error variants and success. This lets a caller translate the domain value into a user-facing message. Library code can use a record or another concrete payload in exactly the same way.
@@ -84,18 +82,7 @@ username name =
 
 Name each field of a payload with two or more. The order is free. One field stays positional. This domain calls a constructor `Error`, which is also a name of the language, so its use keeps the module. `Missing` needs none. Run `aivk discover main.username examples/errors --name domain.Error` to get exactly `domain.Error(field String,reason String)->SignupError`. The query also checks visible aliases, generic arguments and types that belong to another module. `aivk teach --payload` gives a short local variant example. `aivk teach --constructor` shows a call with a module.
 
-**Dev.12 comparison.** These are the candidates of that release, most of them with sigils. Aiv then accepted positions. Today P009 asks for the name of each field.
-
-| Candidate | o200k_base | cl100k_base | Decision in dev.12 |
-|---|---|---|---|
-| `~e(domain.Error(field: "Username", reason: "reserved"))` | 14 | 14 | Legal when labels improve clarity |
-| `~e(domain.Error("Username", "reserved"))` | 10 | 10 | Legal |
-| `~e(domain.Error("Username","reserved"))` | 9 | 9 | Preferred sigil spelling for this example |
-| `~e(domain.Error "Username" "reserved")` | 10 | 10 | Rejected, P003 |
-| `Error(domain.Error("Username","reserved"))` | 8 | 8 | Ordinary Result constructor |
-| `~e(domain.Reserved)` | 6 | 6 | Requires a corresponding dedicated variant |
-
-The [counter](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/error_forms.rs) also measures the proposed annotations and throw forms. `~e::CustomError"missing"` uses eight tokens and `~e(CustomError("missing"))` uses seven with o200k_base. `throw CustomError "missing"` would use six. Unwinding would change control flow, introduce a failure path across callers and require new effect, handler and recovery rules. The value form preserves ordinary composition. A branch can end in an error or pass it to another function. Abort remains a separate capability. A lookup itself cost ten tokens for the command and thirteen for the answer. At five tokens saved per construction, a fresh lookup recovered its visible cost after five uses.
+An error is an ordinary value, so it composes like any other. A branch can end in an error or pass it to another function. Abort remains a separate capability.
 
 The [T004 check](../../tools/cli/src/effects.rs) rejects intermediate discarded Result expressions, underscore discards and unused direct Result bindings, including shadowed bindings and unused `as` aliases. Using either name of one binding satisfies the check. A final Result, a match and an explicit handler are valid. Authorization diagnostics retain priority. The check cannot prove the handler made the right decision, prevent wrapping a Result in an ignored container, or force an external caller to inspect the returned value.
 

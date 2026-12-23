@@ -1527,6 +1527,13 @@ mod tests {
         let mut old = manifest.outbound["gateway"].clone();
         assert!(old.samples.take().is_some());
         let old = &old;
+        // The queue takes the number that the form approves.
+        let five = lowered(&[("charge.sequence", "5")], "", "");
+        let five = five.ok().expect("accepted");
+        assert_eq!(
+            (five.calls["charge"].sequence, five.calls["search"].sequence),
+            (5, 1)
+        );
         let new = lowered(&[], "", "").ok().expect("accepted");
         let mut plain = new.clone();
         for call in plain.calls.values_mut() {
@@ -1601,7 +1608,13 @@ mod tests {
         };
         for (kind, fields) in form::KINDS {
             for field in *fields {
-                assert!(!field.sealed || field.start == "?", "{}", field.name);
+                // One call for one decision is the least that there is.
+                let least = (field.name, field.start) == ("sequence", "1");
+                assert!(
+                    !field.sealed || field.start == "?" || least,
+                    "{}",
+                    field.name
+                );
                 assert!(field.details.len() > 20, "{}", field.name);
                 let name = named(kind, field.name);
                 assert_eq!(form::about(&name).unwrap().name, field.name);
@@ -1641,6 +1654,9 @@ mod tests {
             ("charge.inputs", "none"),
             ("charge.method", "CONNECT"),
             ("charge.path", "v1/charges"),
+            ("charge.sequence", "0"),
+            ("charge.sequence", "1001"),
+            ("charge.sequence", "none"),
             ("charge.path", "/v1/{amount}"),
             ("charge.refuse", "400, 400"),
             ("charge.refuse", "302"),

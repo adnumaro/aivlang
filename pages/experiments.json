@@ -40,162 +40,12 @@
     "source": "evidence-generating-a-service-module-graph"
   },
   {
-    "version": "0.2.0-dev.26",
-    "id": "workspace-dev-26",
-    "title": "Workspace checks at dev.26",
-    "topic": "Verification",
-    "method": "Run the PostgreSQL 19 workspace, then check both external starter modes and the language discovery replay separately.",
-    "result": "4,290 tests passed, including 587 Kit and transition checks. All 131 overlapping acceptance checks passed. The archived trials reproduced previous successes and failures.",
-    "limit": "The default suite skipped 13 opt-in checks. Replaying earlier answers provides no new authorship measurement.",
-    "source": "evidence-dev-26"
-  },
-  {
-    "version": "0.2.0-dev.25",
-    "id": "adapter-portability",
-    "title": "Running packaged Decimal and string calls",
-    "topic": "Runtime",
-    "method": "Build the edition 4 adapter example on macOS and run the same file on Linux ARM64 under OTP 29 with no network or language CLIs.",
-    "result": "The 64,370-byte executable produced STRASSE 0.3 cba using Elixir Decimal 3.2.1 and the Gleam standard library 0.65.0.",
-    "limit": "The result covers the pinned adapter calls in this example.",
-    "source": "evidence-checking-external-releases"
-  },
-  {
-    "version": "0.2.0-dev.25",
-    "id": "adapter-advisories",
-    "title": "Known, unknown and skipped release checks",
-    "topic": "Verification",
-    "method": "Compare two pinned releases and one metadata-only Decimal 2.0.0 control under strict, warning and skipped policies. Repeat the example offline.",
-    "result": "Pinned releases had clear metadata. The control had three entries and failed strict mode with X104. Offline strict mode returned X103. Warning and skipped modes distinguished unknown from skipped results.",
-    "limit": "The control release was never installed. Metadata can change and entries can overlap.",
-    "source": "evidence-checking-external-releases"
-  },
-  {
-    "version": "0.2.0-dev.25",
-    "id": "adapter-check-time",
-    "title": "Cost of two release lookups",
-    "topic": "Runtime",
-    "method": "Rotate three policies over five fresh CLI checks per mode on macOS, excluding project copying and BEAM compilation.",
-    "result": "Median checks took 403.6 ms in strict mode, 389.3 ms with warnings and 7.9 ms when skipped. Warning mode still performed both lookups.",
-    "limit": "Other tests ran concurrently. These checks do not measure deployed request throughput or bound future network latency.",
-    "source": "evidence-cost-of-checking-two-releases"
-  },
-  {
-    "version": "0.2.0-dev.25",
-    "id": "owner-slot",
-    "title": "Per-owner quotas across two listeners",
-    "topic": "Storage",
-    "method": "Race two listeners for the same receipt and final slot. Check pagination, recovery and a second owner.",
-    "result": "The collection test created 64 records, crossed the .09 to .10 cursor boundary, rejected creation 65 and recovered three receipts.",
-    "limit": "The test covers a selected quota and two listeners on a shared database.",
-    "source": "evidence-dev-25"
-  },
-  {
-    "version": "0.2.0-dev.25",
-    "id": "linux-matrix",
-    "title": "Native Linux builds on two architectures",
-    "topic": "Runtime",
-    "method": "Build separate AMD64 and ARM64 images, check offline package decisions and run an inventory transition and a PostgreSQL service.",
-    "result": "Both native runs passed. Each confirmed one stored revision after two HTTP writes. The macOS and Linux ARM64 builds also reported matching source fingerprints.",
-    "limit": "The measurements predate the embedded client. A matching source fingerprint does not establish identical binaries.",
-    "source": "evidence-dev-25"
-  },
-  {
-    "version": "0.2.0-dev.25",
-    "id": "workspace-dev-25",
-    "title": "Workspace checks at dev.25",
-    "topic": "Verification",
-    "method": "Run the disposable PostgreSQL suite and all 13 opt-in checks. Check the role filter after adapter integration.",
-    "result": "4,283 tests passed, including 580 Kit and transition checks. A role-filter test initially lost OTP debug information. Limiting environment isolation to external builds fixed that failure.",
-    "limit": "The 119 focused acceptance tests overlap the workspace total. The six database exercises ran alongside other jobs.",
-    "source": "evidence-dev-25"
-  },
-  {
-    "version": "0.2.0-dev.24",
-    "id": "beam-shared-values",
-    "title": "Passing results across three BEAM languages",
-    "topic": "Runtime",
-    "method": "Pass success and error values between all ordered pairs of Aiv, Gleam and Elixir modules. Try unapproved imports separately.",
-    "result": "All 12 individual results and 12 cross-language matches passed. A three-language chain returned 42 from 39. Three unsupported declarations failed. Two spelling errors needed correction.",
-    "limit": "The probe used internal module names and archive layout. Compatibility applies only to the tested values.",
-    "source": "beam-shared-beam-values"
-  },
-  {
-    "version": "0.2.0-dev.24",
-    "id": "web-starter-outside",
-    "title": "Starting an application outside the checkout",
-    "topic": "Interfaces",
-    "method": "Run the generated web starter with Mix unavailable. Exercise access, retries, projections, typed calculations and cleanup.",
-    "result": "The starter prepared a disposable PostgreSQL 19 database and installed its driver automatically. The check covered authorized reads, replayed writes and cleanup on normal shutdown.",
-    "limit": "This historical starter still depended on Postgrex and Elixir modules. It predates the embedded client.",
-    "source": "changelog-0-2-0-dev-24"
-  },
-  {
-    "version": "0.2.0-dev.24",
-    "id": "collection-pages",
-    "title": "Listing accessible records under changing grants",
-    "topic": "Interfaces",
-    "method": "Insert 101 synthetic tasks in reverse order. Page at sizes 20 and 100, revoke access during a blocked read and supply a damaged frame.",
-    "result": "The checks covered ordered pages under current grants and denial for invalid frames. Without explicit collection access the base route remained absent.",
-    "limit": "The cursor carries no authority and separate requests do not share a snapshot.",
-    "source": "collection-verification"
-  },
-  {
-    "version": "0.2.0-dev.24",
-    "id": "macos-bundle",
-    "title": "Relocating the task executable",
-    "topic": "Runtime",
-    "method": "Copy the task executable outside the checkout on macOS and run it with only OTP and system tools available on the command path.",
-    "result": "Eight identical writes returned version 1. SQL showed one revision. Members received no private notes and the estimate returned three days.",
-    "limit": "The trial used a single host and the earlier Postgrex driver.",
-    "source": "changelog-0-2-0-dev-24"
-  },
-  {
-    "version": "0.2.0-dev.24",
-    "id": "linux-bundle",
-    "title": "Moving a task service from macOS to Linux",
-    "topic": "Runtime",
-    "method": "Build an ARM64 archive under OTP 29.0.6 on macOS and test it under OTP 29.2 on Linux with seven HTTP checks.",
-    "result": "The two identical owner writes left one revision. The first administrator audit failed with P404 until the driver path was supplied.",
-    "limit": "This pairing used Postgrex. It leaves broader OTP compatibility and the later embedded client unverified.",
-    "source": "changelog-0-2-0-dev-24"
-  },
-  {
-    "version": "0.2.0-dev.24",
-    "id": "https-local",
-    "title": "Checking two local HTTPS certificates",
-    "topic": "Interfaces",
-    "method": "Run a task service with a temporary RSA certificate for localhost and a P-256 certificate for the loopback address.",
-    "result": "The first run confirmed an owner write and a filtered member view. The second returned version 1 and a member estimate of three days.",
-    "limit": "These local OTP 29 and PostgreSQL 19 observations used the former Postgrex setup.",
-    "source": "changelog-0-2-0-dev-24"
-  },
-  {
-    "version": "0.2.0-dev.24",
-    "id": "https-container",
-    "title": "Verifying the listener from a second container",
-    "topic": "Interfaces",
-    "method": "Run a generated service inside an internal Docker network and connect from another container with an independent trust root.",
-    "result": "The client rejected the first self-signed leaf. With a temporary CA it received 403 for a request without credentials. Both explicit port 8443 and default port 443 worked.",
-    "limit": "No web port was published. The historical test used the previous driver.",
-    "source": "changelog-0-2-0-dev-24"
-  },
-  {
-    "version": "0.2.0-dev.24",
-    "id": "workspace-dev-24",
-    "title": "Workspace checks at dev.24",
-    "topic": "Verification",
-    "method": "Repeat the PostgreSQL workspace after integration failures and exercise nine opt-in jobs separately.",
-    "result": "The final 4,261 tests passed. Earlier OTP warnings added twelve lines to a 4,000-line replay and the source fingerprint changed mid-run. Database checks included 16 denials and 1,024 migrated receipts.",
-    "limit": "The opt-in measurements overlapped other jobs. Comparisons require a fixed checkout.",
-    "source": "evidence-dev-24"
-  },
-  {
     "version": "0.2.0-dev.23",
     "id": "edition-spellings",
-    "title": "One spelling per project edition",
+    "title": "Does edition 4 refuse every competing spelling?",
     "topic": "Language",
     "method": "Take 29 particular forms accepted by edition 3 and check the same programs under edition 4.",
-    "result": "The edition 4 controls required P007 for each competing form. Separate cases covered invalid types, missing authority, discarded results and edits that changed body shape.",
+    "result": "Edition 4 refused each of the 29 competing forms with the diagnostic P007. Separate cases covered invalid types, missing authority, discarded results and edits that changed body shape.",
     "limit": "The corpus measures enforcement of selected rules. It cannot predict an author’s repair rate.",
     "source": "evidence-checking-one-syntax-per-project"
   },
@@ -240,26 +90,6 @@
     "source": "evidence-can-a-shorter-chain-hide-a-missing-step"
   },
   {
-    "version": "0.2.0-dev.23",
-    "id": "edition-replays",
-    "title": "Replaying the edition change",
-    "topic": "Verification",
-    "method": "Repeat cross-language, cold, gallery, stock, parcel and chain checks with the same compiler sources.",
-    "result": "The first cross-language attempt lacked Go on the search path. The corrected replay preserved saved failures. Both stock variants passed 23 probes each and the parcel service passed 12.",
-    "limit": "Replays reuse saved answers. Changes to the checker and chain syntax also required updates to a caller and two lessons.",
-    "source": "evidence-dev-23"
-  },
-  {
-    "version": "0.2.0-dev.23",
-    "id": "workspace-dev-23",
-    "title": "Workspace checks at dev.23",
-    "topic": "Verification",
-    "method": "Run the PostgreSQL 19 workspace and seven separate opt-in jobs.",
-    "result": "4,238 tests passed, including 535 Kit and transition checks. The database exercises denied 16 requests after disable, confirmed 1,040 deliveries after four kills and verified 1,024 migrated receipts.",
-    "limit": "Other jobs overlapped the database measurements.",
-    "source": "evidence-dev-23"
-  },
-  {
     "version": "0.2.0-dev.22",
     "id": "service-wiring",
     "title": "Generating a service module graph",
@@ -275,79 +105,9 @@
     "title": "Building an inventory quote service",
     "topic": "Authoring",
     "method": "Compare five fresh first attempts under different lessons, then replay the successful project and a controller repair of the first failure.",
-    "result": "One original submission passed 23 HTTP probes and a separate count of three revisions. Four failed compilation. The first failure passed after three controller corrections.",
+    "result": "Of five first attempts, one passed its 23 HTTP probes and a separate check of three revisions, and four failed to compile. The first failure passed after three corrections by the controller of the trial.",
     "limit": "The successful lesson and source totaled 517 visible o200k tokens before the request, reasoning, tools and evaluation.",
     "source": "evidence-generating-a-service-module-graph"
-  },
-  {
-    "version": "0.2.0-dev.22",
-    "id": "stock-contention",
-    "title": "Competing inventory updates",
-    "topic": "Storage",
-    "method": "Race eight different requests for the same revision in both inventory implementations. Change the actor and payload on retry.",
-    "result": "Each implementation added one revision. Only a retry from the same actor with the same proposed value recovered the winning receipt.",
-    "limit": "The experiment covers one contested revision in each implementation.",
-    "source": "web-an-inventory-service"
-  },
-  {
-    "version": "0.2.0-dev.22",
-    "id": "stock-worker",
-    "title": "Filtering fields before starting the query worker",
-    "topic": "Interfaces",
-    "method": "Request a full stored record where only a quote input is allowed. Inspect which fields reach the HTTP worker.",
-    "result": "H002 rejected the oversized input. Earlier reads could copy extra fields into the worker. The revised selector filtered them before startup without changing the task grant fingerprint.",
-    "limit": "This control concerns the worker boundary. The original authenticated read still needs separate authorization.",
-    "source": "changelog-0-2-0-dev-22"
-  },
-  {
-    "version": "0.2.0-dev.22",
-    "id": "workspace-dev-22",
-    "title": "Workspace checks at dev.22",
-    "topic": "Verification",
-    "method": "Run the disposable PostgreSQL suite, then exercise the seven opt-in jobs separately.",
-    "result": "4,210 tests passed after two new checks joined the earlier 4,208. The database exercises denied all 16 reads after disable, recovered 1,040 inbox items after four kills and verified 1,024 migrated receipts.",
-    "limit": "The 105 acceptance and replay checks overlap the total. Concurrent jobs make the timing unsuitable for throughput comparisons.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.21",
-    "id": "tasks-concurrent-retry",
-    "title": "Eight writes against one task",
-    "topic": "Interfaces",
-    "method": "Send eight identical concurrent PUT requests, inspect the encrypted ledger through SQL and read the member view.",
-    "result": "Every write returned version 1. SQL showed one row. The member response omitted private notes and estimated three days.",
-    "limit": "This is a contention check on a disposable host, too small to estimate sustained throughput.",
-    "source": "web-measured-boundaries"
-  },
-  {
-    "version": "0.2.0-dev.21",
-    "id": "openapi-sample",
-    "title": "Checking generated API schemas",
-    "topic": "Interfaces",
-    "method": "Check the task document with independent OpenAPI validators, then submit six representative instances and six mutations.",
-    "result": "An earlier Ajv run raised a schema issue. Swagger Parser and Hyperjump accepted the unchanged document. All six intended instances passed and all six mutations failed.",
-    "limit": "The sample concerns transport structure. Authorization and domain checks still run separately.",
-    "source": "web-measured-boundaries"
-  },
-  {
-    "version": "0.2.0-dev.21",
-    "id": "web-query-fields",
-    "title": "Restricting query inputs",
-    "topic": "Interfaces",
-    "method": "Request owner-only notes through a member query and change a stored field’s nominal type. Also exercise a prohibited print and a sealed record audit.",
-    "result": "Both projection errors produced H002. A corrected helper reached P420 after an earlier syntax error. A fixture querying a nonexistent public column switched to deep audit.",
-    "limit": "A checked query shape needs separate runtime tests for authorization, deadlines and recovery.",
-    "source": "evidence-a-web-operation-with-a-filtered-input"
-  },
-  {
-    "version": "0.2.0-dev.21",
-    "id": "reserved-beam-name",
-    "title": "Calling a reserved BEAM export",
-    "topic": "Runtime",
-    "method": "Check a Boolean function named module_info through a compiled comparison and a generated HTTP route.",
-    "result": "The first witness failed with W003 despite successful compilation. The observer and HTTP generator adopted the backend’s export mapping, with checks for both paths.",
-    "limit": "The regression concerns one renamed export and its callers.",
-    "source": "evidence-a-web-operation-with-a-filtered-input"
   },
   {
     "version": "0.2.0-dev.21",
@@ -370,26 +130,6 @@
     "source": "innovation-call-order-and-token-cost"
   },
   {
-    "version": "0.2.0-dev.21",
-    "id": "query-recovery",
-    "title": "Recovering after a query deadline",
-    "topic": "Interfaces",
-    "method": "Separate the authenticated read from the final HTTP event for a query with nested optional values. Check the request following a worker timeout.",
-    "result": "A successful read could still end in a 503 worker timeout. The live fixture checked recovery on the next request and excluded keys, credentials, field values and URLs from both events.",
-    "limit": "The HTTP event identifies the selected response. It cannot confirm delivery to the client.",
-    "source": "observability-separate-a-read-from-its-http-result"
-  },
-  {
-    "version": "0.2.0-dev.21",
-    "id": "workspace-dev-21",
-    "title": "Workspace checks at dev.21",
-    "topic": "Verification",
-    "method": "Check the PostgreSQL workspace, then test the compact syntax prototype in a separate disposable copy.",
-    "result": "The final suite passed 4,199 tests after an earlier 4,198. The separate prototype passed 46 focused checks, including eight specific to the prototype.",
-    "limit": "The prototype and the additional task and parcel exercises sit outside the default suite.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
     "version": "0.2.0-dev.20",
     "id": "generated-gallery",
     "title": "Deriving the gallery rule from a review",
@@ -402,10 +142,10 @@
   {
     "version": "0.2.0-dev.20",
     "id": "typed-invariants",
-    "title": "Inherited violations and new roles",
+    "title": "What do invariants and explicit patterns catch?",
     "topic": "Verification",
     "method": "Check a 12-input visibility rule against nine distinct invariant cases and extend the role enum with an unreviewed fourth constructor.",
-    "result": "The rule allowed five inputs. G908 blocked an edit retaining an inherited violation. An early rule would have admitted the new role. Explicit patterns triggered T001 when the domain grew.",
+    "result": "The visibility rule returned true for five of its twelve inputs. The diagnostic G908 blocked an edit that kept an inherited violation of an invariant. When a fourth role was added without review, an early version of the rule would have admitted it. With explicit patterns, adding the role triggered the diagnostic T001.",
     "limit": "A finite invariant set can leave other mistakes uncovered.",
     "source": "evidence-decisions-without-an-author-body"
   },
@@ -422,102 +162,12 @@
   {
     "version": "0.2.0-dev.20",
     "id": "decision-context",
-    "title": "Scaling a decision from 3 to 67 modules",
+    "title": "Does the reply to an edit grow from 3 to 67 modules?",
     "topic": "Authoring",
     "method": "Generate the same rule in both projects and compare full and brief previews. Introduce a type error in an unused module.",
-    "result": "The generated bodies matched. Both brief replies used 85 bytes and 26 tokens. Full replies used 234 and 236 o200k tokens. The unrelated type error still blocked the edit.",
+    "result": "The generated bodies matched in both projects. Both brief replies used 85 bytes and 26 tokens. The full replies used 234 and 236 o200k tokens. A type error planted in an unused module still blocked the edit.",
     "limit": "Brief replies omit approval data. A bounded response leaves dependency checking and rule selection costs open.",
     "source": "evidence-decisions-without-an-author-body"
-  },
-  {
-    "version": "0.2.0-dev.20",
-    "id": "dispatch-transfer",
-    "title": "Rejecting a superseded inbox owner",
-    "topic": "Storage",
-    "method": "Pause a sender, expire its grant, transfer the job and try to finish it with the original grant before and after the new commit.",
-    "result": "Neither attempt changed the database. Substituting the historical owner while preserving two deliveries in both tables triggered Q502 on inspection and replay.",
-    "limit": "The test operator controlled lease times to separate ordering from process startup.",
-    "source": "dispatch-transfer-and-recovery-under-load"
-  },
-  {
-    "version": "0.2.0-dev.20",
-    "id": "dispatch-recovery",
-    "title": "Four interrupted delivery batches",
-    "topic": "Runtime",
-    "method": "Publish 260 eligible commits per wave. Kill the scheduler after four receipts while it holds four jobs, then let two dispatchers compete.",
-    "result": "The run left 1,040 distinct inbox entries from 1,056 attempts and 16 retries. Idle replay claimed nothing. Recovery took 2,670–4,105 ms per wave.",
-    "limit": "A single bounded schedule cannot establish recovery under continuous arrivals, machine loss or external delivery.",
-    "source": "changelog-0-2-0-dev-20"
-  },
-  {
-    "version": "0.2.0-dev.20",
-    "id": "codec-probe",
-    "title": "Checking the local record codec",
-    "topic": "Storage",
-    "method": "Use a disposable key and synthetic record for each cipher with deployment inputs unavailable. Check a round trip and altered tag, revision and scope.",
-    "result": "The local probe tested both ciphers without using deployment keys or contacting a database. Failed checks withhold confirmation under P423.",
-    "limit": "The exercise covers a local provider and codec. It cannot certify key custody or identify a deployed service.",
-    "source": "storage-where-encryption-runs"
-  },
-  {
-    "version": "0.2.0-dev.20",
-    "id": "prepared-handles",
-    "title": "Prepared OTP handles and frame compatibility",
-    "topic": "Runtime",
-    "method": "Compare paired timings for two ciphers, then let both readers open both writers’ frames and run invalid inputs.",
-    "result": "At 1 KiB median seal and open times fell 4.3% and 1.4% for AES and 3.8% and 2.7% for ChaCha. At 512 KiB opening slowed by 1.9% and 1.7%. All 192 negative checks were rejected.",
-    "limit": "These isolated measurements left the released storage path unchanged.",
-    "source": "storage-measuring-encryption-changes"
-  },
-  {
-    "version": "0.2.0-dev.20",
-    "id": "local-index-reuse",
-    "title": "Reusing a request index locally",
-    "topic": "Storage",
-    "method": "Stage the experimental index change in a temporary directory. Compare eight round means for a 63-byte synthetic request.",
-    "result": "Median local write work fell from 7.54 to 3.85 microseconds and reads from 5.27 to 4.11 microseconds.",
-    "limit": "SQL, transport, authorization and durability were outside these measurements.",
-    "source": "storage-measuring-encryption-changes"
-  },
-  {
-    "version": "0.2.0-dev.20",
-    "id": "http-index-reuse",
-    "title": "Index reuse over HTTP",
-    "topic": "Storage",
-    "method": "Compare index reuse with unchanged behavior over four runs and eight repeat runs on loopback PostgreSQL, using one and eight clients.",
-    "result": "Single-client commit rates fell 14.0% and 13.4% in the two series. Eight-client rates rose 3.0% and 0.1%. Eight-client read rates changed by +3.2% and −8.9%.",
-    "limit": "The isolated local timing gain did not establish a general end-to-end benefit.",
-    "source": "changelog-0-2-0-dev-20"
-  },
-  {
-    "version": "0.2.0-dev.20",
-    "id": "http-combined-lookups",
-    "title": "Combining receipt and revision lookups",
-    "topic": "Storage",
-    "method": "Run eight comparisons with combined lookups and index reuse, then eight with combined lookups alone, checking one and eight clients.",
-    "result": "Eight-client commit rates rose 2.6% with both changes and 8.5% with combined lookups alone. Replay rates fell 3.1% and 4.8% respectively. All four series together covered 86,016 timed requests.",
-    "limit": "Even the unchanged read path fluctuated. These observations did not justify changing the implementation.",
-    "source": "changelog-0-2-0-dev-20"
-  },
-  {
-    "version": "0.2.0-dev.20",
-    "id": "decision-enums",
-    "title": "A decision with reordered constructors",
-    "topic": "Language",
-    "method": "Change the constructor order or nominal identity of an enum during a finite comparison.",
-    "result": "Either change invalidated the comparison. A new review was required when the emitted pattern set no longer covered the domain.",
-    "limit": "The comparison assumes fixed input identities and ordering across the two programs.",
-    "source": "changelog-0-2-0-dev-20"
-  },
-  {
-    "version": "0.2.0-dev.20",
-    "id": "workspace-dev-20",
-    "title": "Workspace checks at dev.20",
-    "topic": "Verification",
-    "method": "Use disposable PostgreSQL 19 and run the seven opt-in jobs separately.",
-    "result": "4,187 tests passed, including 484 Kit and transition checks. All seven opt-in jobs passed. The archived gallery replay preserved the original failure.",
-    "limit": "The 91 acceptance and replay checks overlap the workspace total. The replay made no model call.",
-    "source": "evidence-verification-for-this-snapshot"
   },
   {
     "version": "0.2.0-dev.19",
@@ -565,7 +215,7 @@
     "title": "Generating a predicate from a truth table",
     "topic": "Language",
     "method": "Compile a five-input truth table and a deliberately incorrect table with the same nine approvals into separate Aiv predicates.",
-    "result": "Each predicate reproduced its input table. A separate reference found two errors in the incorrect one. The generated predicates took 45 and 46 tokens against 36 for the reference.",
+    "result": "Each predicate reproduced its input table. A separate reference found two errors in the predicate from the deliberately incorrect table. The generated predicates took 45 and 46 tokens against 36 for the reference.",
     "limit": "This test-only generator required a complete table, whose size grows exponentially with input count.",
     "source": "evidence-generate-the-finite-function-without-a-model"
   },
@@ -580,112 +230,22 @@
     "source": "protocol-reproduce-the-checks"
   },
   {
-    "version": "0.2.0-dev.19",
-    "id": "workspace-dev-19",
-    "title": "Workspace checks at dev.19",
-    "topic": "Verification",
-    "method": "Run the PostgreSQL 19 workspace and check the optional jobs and archived answers separately.",
-    "result": "4,161 tests passed, including 458 Kit and transition checks. Six optional jobs passed. The gallery replay reproduced the missed row and the correction.",
-    "limit": "The older replay still accepted five of ten answers. Neither replay involved new authors.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.18",
-    "id": "ticket-evidence",
-    "title": "Detecting drift in operator evidence",
-    "topic": "Verification",
-    "method": "Change source and product inputs separately, verify a retained record against its receipt and check an edited rule with the earlier decision file.",
-    "result": "Changing only the product kept the program fingerprint fixed but changed the base. A stale base produced V003. Verifying a failed record preserved its failure.",
-    "limit": "The receipt binds bytes. It cannot certify deployment identity, approval or continuous operation.",
-    "source": "evidence-collect-a-record"
-  },
-  {
-    "version": "0.2.0-dev.18",
-    "id": "projection-inspection",
-    "title": "Visible SQL columns missed by inspection",
-    "topic": "Storage",
-    "method": "Compare manifest-only inspection with the visible columns of a projection and retain the missed case in the regression suite.",
-    "result": "The initial inspection missed eight visible columns. The evidence check accounts for projected columns separately.",
-    "limit": "Projection counts alone leave backup visibility, metadata and access policy unresolved.",
-    "source": "changelog-0-2-0-dev-18"
-  },
-  {
-    "version": "0.2.0-dev.18",
-    "id": "boolean-witness",
-    "title": "Switching access from owner to member",
-    "topic": "Language",
-    "method": "Compare two compiled pure functions in separate BEAM processes across all four combinations of membership and ownership.",
-    "result": "One member gained access and one owner lost it. The comparison also detected changes in a helper.",
-    "limit": "The selected function covers only these finite inputs. A completed comparison permits differences.",
-    "source": "language-compare-a-boolean-decision"
-  },
-  {
-    "version": "0.2.0-dev.18",
-    "id": "inbox-inspection",
-    "title": "Matching totals can hide inconsistent owners",
-    "topic": "Storage",
-    "method": "Change the owner of an inbox entry while retaining both totals. Check exhausted work separately.",
-    "result": "The mismatched owner yielded Q502 without counts. A consistent queue with exhausted work could pass inspection but failed requested inbox evidence with Q503.",
-    "limit": "The read-only inspection sampled the queue after the ledger. It neither retries work nor confirms outside delivery.",
-    "source": "dispatch-inspect-without-delivery"
-  },
-  {
-    "version": "0.2.0-dev.18",
-    "id": "workspace-dev-18",
-    "title": "Workspace checks at dev.18",
-    "topic": "Verification",
-    "method": "Run the workspace with disposable PostgreSQL 19 and replay earlier submissions separately.",
-    "result": "4,151 tests passed, including 448 Kit and transition checks. The cold replay accepted five of ten saved answers.",
-    "limit": "The 60 acceptance and benchmark checks overlap the total. Six opt-in jobs were outside it.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.17",
-    "id": "active-directory",
-    "title": "Checking a directory against the active database",
-    "topic": "Storage",
-    "method": "Compare the local directory with PostgreSQL under the service login and inspect both output streams. Simulate an epoch change and file replacement during audit separately.",
-    "result": "The live check accepted the active directory and rejected stale, absent, malformed and disabled copies.",
-    "limit": "The scan ordering checks were deterministic simulations. The observations apply to the sampled directory.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.17",
-    "id": "observer-membership",
-    "title": "Removing access to one document",
-    "topic": "Verification",
-    "method": "Remove membership on one document while retaining access to a second through the same credential. Restore membership and check the original fields.",
-    "result": "The four public cases passed 21 steps, ending with 2, 0, 1 and 1 ledger rows. The last case reached epoch three without changing the draft.",
-    "limit": "A denial alone could also reflect a lost credential. The second document served as a positive control.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.17",
-    "id": "workspace-dev-17",
-    "title": "Workspace checks at dev.17",
-    "topic": "Verification",
-    "method": "Repeat the full PostgreSQL workspace after detecting a Kit edit during an earlier run and freezing the inputs.",
-    "result": "4,134 tests passed, including 431 Kit and transition checks. The cold replay again accepted five of ten archived answers.",
-    "limit": "Six opt-in jobs were excluded from the workspace total. The two-host timing observations belong to dev.16.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
     "version": "0.2.0-dev.16",
     "id": "queue-candidates",
-    "title": "Reusing an obsolete queue rule",
+    "title": "Can an obsolete rule pass with a new ticket?",
     "topic": "Verification",
     "method": "Compose twelve bodies with the new waiting-list ticket. Evaluate all 320 combinations of party sizes, activity and seats, then add two larger cases.",
-    "result": "The old ticket failed with C006, but the new ticket accepted all twelve bodies. Ten differed from the reference in the original grid and one more failed only on an added input.",
+    "result": "All twelve proposed bodies passed composition with the current ticket, and the old ticket itself failed with the diagnostic C006. Ten of the twelve disagreed with the reference within the 320 cases, and one more failed only on an added case.",
     "limit": "The candidates and reference shared a compiler and workspace. The cases were public.",
     "source": "source-bench-priority-README-md"
   },
   {
     "version": "0.2.0-dev.16",
     "id": "queue-projection",
-    "title": "Checking a queue through the old rule",
+    "title": "Can the earlier program check the new rule?",
     "topic": "Verification",
     "method": "Transform new queue inputs for the previous allocator, then introduce an incorrect equality boundary in the old rule.",
-    "result": "The flawed check disagreed with the correct implementation 32 times and accepted the inherited mistake. An independent example caught it. Projection plus example used 71 tokens against 70 for a compact reference.",
+    "result": "Checking the new rule against the earlier program worked while the earlier program was correct. With one wrong boundary planted in the earlier program, the check rejected the correct implementation 32 times and accepted the inherited mistake. An independent example on that boundary caught it. The check and the example cost 71 tokens together, against 70 for a compact separate reference.",
     "limit": "These source counts exclude the runner, diagnostics, previous code and repairs.",
     "source": "innovation-can-an-obsolete-rule-pass-with-a-fresh-ticket"
   },
@@ -701,43 +261,13 @@
   },
   {
     "version": "0.2.0-dev.16",
-    "id": "kit-input-drift",
-    "title": "Identical version labels on different builds",
-    "topic": "Verification",
-    "method": "Reuse earlier development approvals after introducing a fingerprint of Kit sources.",
-    "result": "The old scoped ticket and generated revision failed with C006 and S004 even though the generated artifact remained identical.",
-    "limit": "A changed fingerprint can invalidate an approval without changing observable behavior.",
-    "source": "evidence-checking-the-reported-change"
-  },
-  {
-    "version": "0.2.0-dev.16",
     "id": "review-delta",
     "title": "Wider permissions in a revised specification",
     "topic": "Verification",
     "method": "Compare 43 pairs of declarations in ordinary and strict review, including newly disclosed data and removed sections.",
-    "result": "Strict review blocked 18 comparisons. An additional mixed change failed ordinary review.",
+    "result": "Strict review blocked 18 of the 43 comparisons. An additional mixed change failed ordinary review.",
     "limit": "The comparisons cover declared policy choices. They cannot establish runtime enforcement.",
     "source": "evidence-checking-the-reported-change"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "role-filter",
-    "title": "Checking the generated field filter",
-    "topic": "Verification",
-    "method": "Extract the compiled policy and read filter from three services and compare permissions in six directions.",
-    "result": "All 24 reported changes matched observations across 36 field decisions.",
-    "limit": "The probe bypassed identity lookup and persistence.",
-    "source": "evidence-checking-the-reported-change"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "approval-pairs",
-    "title": "Finding a change in either voting direction",
-    "topic": "Verification",
-    "method": "Independently enumerate 8,196 possible voting states and check all 270,400 ordered pairs of 520 approval policies.",
-    "result": "The comparison verified when a distinguishing case exists, whether it is valid and the minimum ballot count for each direction.",
-    "limit": "The finite model covers at most 64 ballots. It excludes weighted votes, individual timestamps and live authorization.",
-    "source": "evidence-checking-both-directions-of-an-approval-change"
   },
   {
     "version": "0.2.0-dev.16",
@@ -745,7 +275,7 @@
     "title": "Distinguishing empty and blank fields",
     "topic": "Language",
     "method": "Generate four text policies and test each against 36 title and content pairs plus 58 additional probes.",
-    "result": "All 376 votes matched their structured rules. The four profiles disagreed with the original 36 expectations 16, 6, 6 and 0 times. An earlier trim accepted nonbreaking and em spaces.",
+    "result": "Four specifications of a rule that rejects a blank title or content were generated and checked against 36 pairs of title and content. The one that rejects neither field disagreed with the request 16 times, the two that reject one field 6 times each, and the one that rejects both never. All 376 votes matched their own rules. An earlier trim accepted a nonbreaking space and an em space.",
     "limit": "This is a finite pure decision. The trial ends before persistence.",
     "source": "evidence-what-counts-as-text"
   },
@@ -761,26 +291,6 @@
   },
   {
     "version": "0.2.0-dev.16",
-    "id": "paired-gleam-vote",
-    "title": "Substituting a Gleam vote under one host",
-    "topic": "Runtime",
-    "method": "Keep every other module identical and compare four predicates on 72 cases each. Repeat with the release host.",
-    "result": "All 288 pairs agreed on both runs. The predicates accepted 50, 30, 30 and 18 cases. Dropping the content check admitted 10 extra inputs.",
-    "limit": "The whitespace predicates shared a runtime helper. The comparison covered pure calls, without measuring author cost.",
-    "source": "evidence-replacing-one-vote-under-the-same-host"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "observer-calibration",
-    "title": "Comparing HTTP responses and committed rows",
-    "topic": "Verification",
-    "method": "Run two public cases on PostgreSQL, checking private outcomes and encrypted history. Repeat with the same package and require a narrower response.",
-    "result": "The first 11 steps left two rows and zero rows respectively. The repeat reproduced both outcomes and detected an extra status field at step 3.",
-    "limit": "These public expectations establish discrepancy detection. They cannot resolve which fields product owners intended.",
-    "source": "evidence-testing-the-observer"
-  },
-  {
-    "version": "0.2.0-dev.16",
     "id": "observer-missed-content",
     "title": "A missing content check passes the observer",
     "topic": "Verification",
@@ -788,116 +298,6 @@
     "result": "The incomplete package passed the first two scenarios and failed at the start of the third. The unchanged reference passed all 14 steps with final row counts of 2, 0 and 1.",
     "limit": "The extra case was added after the missed defect became known. The calibration was public.",
     "source": "evidence-testing-the-observer"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "publication-retry-model",
-    "title": "Comparing retries to an Aiv reference",
-    "topic": "Verification",
-    "method": "Run the guarded host with in-memory I/O against an Aiv decision, reopening accepted requests under another cipher and changing grants.",
-    "result": "All 4,000 comparisons agreed. The host permitted 856 publications and denied 3,144.",
-    "limit": "A positive application vote isolated authorization. There were no database locks, crashes or timed revocations.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "two-host-revocation",
-    "title": "Reading during directory disable",
-    "topic": "Storage",
-    "method": "Run three trials on two hosts. Collect 128 authorized samples per run and check each request against its private outcome during disable.",
-    "result": "Eight of 768 requests begun before acknowledgment were already denied. All 48 begun afterward were denied. Each deep audit found one original draft.",
-    "limit": "The local disable command took 1.034–1.497 seconds including startup. This cannot bound issuer propagation or delivery.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "publication-lock-order",
-    "title": "Two publication IDs race for one revision",
-    "topic": "Storage",
-    "method": "Exercise both transaction lock orders and separate an authorization refusal from an unavailable host.",
-    "result": "One publication won. Early attempts placed operator startup inside the timed interval. The corrected race waited for the operator’s database lock.",
-    "limit": "The development fixture controlled the ordering and left production timeouts unchanged.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "grant-upgrade",
-    "title": "Checking the previous grant layout",
-    "topic": "Storage",
-    "method": "Reconstruct the earlier SQL contract around a current sealed row and compare the old layout with a separate dev.15 deployment.",
-    "result": "The prior deployment confirmed the old shape. The upgrade fixture covered sealed history and retry identity.",
-    "limit": "The fixture reconstructed a particular schema. Other histories require their own migration checks.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "postgres-cipher-migration",
-    "title": "Receipts after changing storage settings",
-    "topic": "Storage",
-    "method": "Measure HTTP requests across two ciphers, then change both the key and algorithm and verify receipts.",
-    "result": "The recorded exercise included 6,144 measured HTTP requests and verified 1,024 receipts after the migration.",
-    "limit": "These were local development measurements on a shared machine.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "postgres-restore",
-    "title": "Recovering a receipt from a restored database",
-    "topic": "Storage",
-    "method": "Restore a logical backup to another database in the same cluster and try the original, absent and incorrect keys.",
-    "result": "Only the original key recovered the value and receipt. Retrying left a single row.",
-    "limit": "This was a same-cluster restoration. It did not simulate machine loss.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "contact-retry",
-    "title": "Protected contact checks after a timeout",
-    "topic": "Storage",
-    "method": "Repeat the contact workload after an initial run exceeded 60 seconds under machine load.",
-    "result": "After warmup, the retry verified 512 owner reads and 512 cross-owner denials.",
-    "limit": "The shared machine and failed first attempt preclude a comparative timing claim.",
-    "source": "evidence-verification-for-this-snapshot"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "same-http-denial",
-    "title": "Distinguishing denial from an unavailable host",
-    "topic": "Verification",
-    "method": "Send the same forbidden request twice, removing the identity file on the second attempt. Compare each HTTP reply with the corresponding host event.",
-    "result": "Both clients received 403. Only the first private event confirmed an authorization denial. The missing file prevented the second attempt from establishing that outcome.",
-    "limit": "The events have no correlation ID. Concurrent responses also require a comparison with durable state.",
-    "source": "observability-why-a-403-cannot-pass-an-acceptance-test-on-its-own"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "application-module-names",
-    "title": "Application names that overlap with OTP",
-    "topic": "Runtime",
-    "method": "Check cross-module calls and a deeply nested entry using a separate namespace for application modules.",
-    "result": "A call to the list length operation inside an application module named erlang still used the OTP primitive. Long entries used a digest when forming the module name.",
-    "limit": "Direct consumers of the earlier BEAM names need to update their references.",
-    "source": "language-module-names-on-beam"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "diagnostic-help",
-    "title": "Looking up a repair by diagnostic code",
-    "topic": "Authoring",
-    "method": "Compare the Kit and transition diagnostic inventory with the executable and check product findings against the advisor’s fields and actions.",
-    "result": "The lookup returned a repair for a stale handle and the affected decision for an identity finding. Unknown codes returned C001.",
-    "limit": "The lookup explains a diagnostic. The study did not measure how often authors completed the repair.",
-    "source": "language-ask-for-one-lesson-or-edit"
-  },
-  {
-    "version": "0.2.0-dev.16",
-    "id": "workspace-dev-16",
-    "title": "Workspace checks at dev.16",
-    "topic": "Verification",
-    "method": "Run the workspace on disposable PostgreSQL 19 and expand the suite with four observer checks.",
-    "result": "The first complete run passed 4,122 tests and the expanded run passed 4,126, including 423 Kit and transition checks. Earlier attempts exposed a shared executable, a missing offline stub and fixture errors.",
-    "limit": "The 24 benchmark checks and ten archived submissions were separate replays. Five submissions still failed.",
-    "source": "evidence-verification-for-this-snapshot"
   },
   {
     "version": "0.2.0-dev.15",
@@ -921,21 +321,11 @@
   },
   {
     "version": "0.2.0-dev.15",
-    "id": "product-advice-control",
-    "title": "Reviewing an unsafe account policy",
-    "topic": "Verification",
-    "method": "Compare the reviewed product example with a fixture that allows account linking by email alone.",
-    "result": "The unsafe specification failed review. The warning identified how a recycled address could identify another person.",
-    "limit": "A check of declared choices cannot verify an identity provider.",
-    "source": "advice-read-the-warning"
-  },
-  {
-    "version": "0.2.0-dev.15",
     "id": "document-derivation",
     "title": "Changing a product brief and its generated service",
     "topic": "Verification",
     "method": "Vary one group of requirements at a time in a synthetic document service. Compare the generated policy, program and history.",
-    "result": "Raising the quorum changed policy while retaining history. Two prose changes about privacy and delivery passed verification with the old program. Both external delivery variants failed derivation.",
+    "result": "Raising the quorum changed the generated policy and kept the history. Two changes made only in the prose of the brief, about privacy and delivery, passed verification with the old program. For both variants with external delivery the derivation failed.",
     "limit": "This intermediate build verified a template. It missed conflicts between prose and structured settings.",
     "source": "innovation-what-a-successful-derivation-can-miss"
   },
@@ -945,19 +335,9 @@
     "title": "Detecting a stale document decision",
     "topic": "Verification",
     "method": "Repeat the privacy, delivery and login probes on the revised document profile.",
-    "result": "Explicit owner-only titles and hidden SQL status changed policy. The login conflict produced ID12. Stale decisions failed with S004 even when prose changes left the same program in force.",
+    "result": "Setting owner-only titles and hiding the status in SQL changed the generated policy. The conflicting login setting raised the diagnostic ID12. A project with decisions from the earlier revision failed verification with S004, even when a change in the prose left the same program in force.",
     "limit": "A refreshed approval still requires an independent interpretation of the brief.",
     "source": "innovation-follow-up-after-the-document-profile-changed"
-  },
-  {
-    "version": "0.2.0-dev.15",
-    "id": "quorum-requirement",
-    "title": "Raising the quorum without editing a function",
-    "topic": "Language",
-    "method": "Compare a supported request for three approvals with a change to both the structured minimum and the text.",
-    "result": "The generated artifacts matched. Only the access minimum changed in the manifest, while application sources and the operation description stayed identical.",
-    "limit": "The comparison covers one supported sentence. New requests and earlier receipts need separate checks.",
-    "source": "innovation-choosing-calls-after-a-rule-changes"
   },
   {
     "version": "0.2.0-dev.15",
@@ -978,16 +358,6 @@
     "result": "All changed helpers appeared in the selections of 8, 3, 11 and 9 candidates. The last selection caught the independent late reply edit and used 66 signature tokens against 246 for the full list.",
     "limit": "The experiment used pure functions. Contract changes can still require full review.",
     "source": "impact-reproduce-the-32-function-experiment"
-  },
-  {
-    "version": "0.2.0-dev.15",
-    "id": "callback-impact",
-    "title": "Following a named callback",
-    "topic": "Language",
-    "method": "Raise a reservation predicate’s seat limit from eight to nine and inspect callers of that predicate.",
-    "result": "The report identified both the changed predicate and its caller, which passed the predicate as a callback.",
-    "limit": "The dependency graph cannot decide whether nine seats should be permitted.",
-    "source": "impact-try-a-change-through-a-callback"
   },
   {
     "version": "0.2.0-dev.15",
@@ -1012,7 +382,7 @@
   {
     "version": "0.2.0-dev.15",
     "id": "export-table",
-    "title": "Choosing offline export actions",
+    "title": "A state table or a function: which costs fewer tokens?",
     "topic": "Language",
     "method": "Compare a generated state table to an ordinary grouped Aiv function for all eight answer triples and 25 state and event pairs.",
     "result": "All 200 paired results agreed. Six separate questions cost 109 tokens and one labeled question cost 45. A 32 by 32 table grew to 1,177 tokens while the sparse function stayed at 78.",
@@ -1031,26 +401,6 @@
   },
   {
     "version": "0.2.0-dev.15",
-    "id": "writer-transfer",
-    "title": "Approval after a change of ownership",
-    "topic": "Verification",
-    "method": "Vary five writers, five current owners, five candidate publishers and 32 approval subsets with duplicate votes in an in-memory host.",
-    "result": "The host accepted 856 of 4,000 combinations, matching the independent count. It rejected stale revisions and attempts to reuse a different subject’s receipt.",
-    "limit": "This exercise simulated database operations and relied on stable subject identities.",
-    "source": "innovation-what-a-transfer-now-preserves"
-  },
-  {
-    "version": "0.2.0-dev.15",
-    "id": "publication-grants",
-    "title": "Recovering a receipt after credential changes",
-    "topic": "Storage",
-    "method": "Transfer two synthetic drafts, edit one and rotate credentials, keys and cipher under PostgreSQL.",
-    "result": "The test distinguished the writer of each revision and denied receipt recovery by a different editor with the same role. An altered visible projection blocked the affected read and deep audit.",
-    "limit": "This uses a trusted local directory. Provider revocation remains a separate concern.",
-    "source": "access-what-the-tests-establish"
-  },
-  {
-    "version": "0.2.0-dev.15",
     "id": "single-use-votes",
     "title": "Consuming transaction and view handles",
     "topic": "Language",
@@ -1058,16 +408,6 @@
     "result": "All 35 invalid variants failed. The four implementations agreed on 0, 1, 8 and 9 seats. The original checks also rejected two valid transfers.",
     "limit": "The cases were selected by hand. Handle checks leave business rules to the application.",
     "source": "protocol-reproduce-the-checks"
-  },
-  {
-    "version": "0.2.0-dev.15",
-    "id": "view-reopen",
-    "title": "Replying to a reopened view",
-    "topic": "Runtime",
-    "method": "Reopen the same screen and compare a fresh answer with one carrying the previous generation.",
-    "result": "The example accepted generation 5 after reopening generation 4 and rejected the late answer for generation 4.",
-    "limit": "The caller must supply a trustworthy current generation. Existing mailbox contents are outside the check.",
-    "source": "protocol-a-reopened-view"
   },
   {
     "version": "0.2.0-dev.15",
@@ -1085,28 +425,8 @@
     "title": "Showing a named callback to an author",
     "topic": "Authoring",
     "method": "Compare the reservation lesson with and without the resolved callback signature and substitute a literal callback.",
-    "result": "The signature increased the card from 68 to 75 tokens. The unused name disappeared for a literal callback. Three controls rejected a missing direct call or an unauthorized predicate.",
+    "result": "Adding the signature of the callback raised the lesson card from 68 to 75 tokens. With a literal callback in place of the named one, the card no longer showed a name. Three controls rejected a missing direct call or an unauthorized predicate.",
     "limit": "The lesson includes the signature only. It does not disclose or evaluate the callback body.",
     "source": "protocol-what-the-author-sees"
-  },
-  {
-    "version": "0.2.0-dev.15",
-    "id": "inbox-concurrency",
-    "title": "Competing for local inbox work",
-    "topic": "Runtime",
-    "method": "Run two dispatchers with four workers each on 128 eligible commits. Separately interrupt workers around a local commit and exercise reassignment and exhausted retries.",
-    "result": "The concurrent run produced 128 claims and 128 inbox rows in 871 ms including startup. A late acknowledgment was denied. An earlier audit expected a fixed nine-column layout and needed correction.",
-    "limit": "One local run cannot estimate sustained throughput or delivery to an external recipient.",
-    "source": "changelog-0-2-0-dev-15"
-  },
-  {
-    "version": "0.2.0-dev.15",
-    "id": "workspace-dev-15",
-    "title": "Workspace checks at dev.15",
-    "topic": "Verification",
-    "method": "Run the workspace against disposable PostgreSQL and separate the held-out replay.",
-    "result": "4,095 tests passed, including 392 Kit and transition checks and 3,703 compiler and support checks. Four tests were skipped by default.",
-    "limit": "The three earlier timing experiments were not repeated. The 4,000-case offline check was added separately.",
-    "source": "evidence-verification-for-this-snapshot"
   }
 ]

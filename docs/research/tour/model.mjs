@@ -34,7 +34,7 @@ const inputs = [
   'packages/core/flow.gleam','packages/core/scoped_store.gleam','packages/core/privacy.gleam',
   'packages/json/json.gleam','packages/ui/src/live.aivl','packages/http/ssr_html.hrl',
   'examples/decisions/visibility.toml','examples/decisions/invariants.toml',
-  'packages/collections/dict.gleam', 'packages/json/aiv_json.erl', 'packages/ui/src/ui.aivl',
+  'packages/collections/dict.gleam', 'packages/json/aiv_json.erl', 'packages/json/aiv_search.erl', 'packages/ui/src/ui.aivl',
   directory + 'reference.json', directory + 'model.mjs', directory + 'verify.mjs', ...Object.keys(groups).map(k => directory + k + '.json')
 ];
 
