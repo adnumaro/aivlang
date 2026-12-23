@@ -6,7 +6,11 @@ The Kit generates [finite decision functions](reference.md#generate-a-finite-dec
 
 ## Unreleased work
 
-[Contracts](contracts.md) are an experiment that a project opts into. The tests cover the forms, the recordings, forged and stale approvals and every command that makes or starts a program. One live test on PostgreSQL 19 delivers under an approval. A random test tells stories about a contract through the command line and compares what a fill, a check and a listing say. Another one changes one thing between two signatures and looks for its old and new text in [the review](contracts.md#the-approver). No fresh reviewer has tried that review yet. What five reviews found is in the [record of escapes](escapes.md#a-contract-that-nobody-approved). One case is open: `aiv.toml` can declare a real place where no key is trusted, and `check` says so. [Two fresh authors](evidence.md#two-fresh-authors-of-a-contract) completed the path in pilots, one with forms as text and one with the Kit's own file. The second needed half the rounds of `check` and read a fifth more output of the Kit. No audited trial has run, and nobody has decided who holds the keys.
+[Contracts](contracts.md) are an experiment. They describe an outside service in files that an approver signs together with the program. A project that calls a real service needs one, because a table in `aiv.toml` now reaches only a test server on the same machine.
+
+The tests cover the files, stored replies, forged and outdated signatures, and the commands that build or start a program. One test on PostgreSQL 19 sends requests to two approved test services, each with its own credential. Others make up random sequences of commands and compare the answers with the chapter. Reviewers tried to send without a signature and to mislead the approver. The [record of what went wrong](escapes.md#a-contract-that-nobody-approved) has 29 cases, all of them fixed.
+
+**Not tried:** a real provider, an approver without prior knowledge, and a new author with the present texts. [Two earlier authors](evidence.md#two-fresh-authors-of-a-contract) completed the task in small trials. Nobody has decided who holds the keys of a real project.
 
 ## New in 0.3.0-dev.11
 
@@ -128,7 +132,7 @@ Run `just publication-check` for the [issuer cutoff](issuer.md), [publication ra
 | [Repair](reference.md#repair-a-failing-project) | One prechecked source edit, refused without writes if the project changed | The intent behind a missing name, names inside text |
 | [Rule check](records.md#check-the-rule-with-independent-cases) | Supplied cases on the compiled rule, removed and inverted actor comparisons, settings against an approved copy | Conditions that no case reaches, whether the cases match what the operator meant |
 | [Request reading](ideas.md#read-a-request-before-implementing-it) | A reason for every row, no row that never decides, the same decisions for equivalent spellings of one rule | Whether a cited sentence supports its row, whether the replies were written independently |
-| [Contracts](contracts.md) | No address of a real place in a program without a trusted signature over its contracts and sources, one basis for each statement about the provider | Rollback to an older approval, limits on values, a process of the same account, a real provider |
+| [Contracts](contracts.md) | The Kit builds no program with the address of a real service unless a trusted key signed its contract and sources. It lists each statement about the service that no stored reply confirms | An older approval that is restored, limits on values, a process of the same account, a real provider |
 | [Outbound calls](outbound.md) | Approved destination and request template, bounded time and size, `Unknown` visible on every path, one send per delivery, recorded replies compared with the declaration | Provider behavior beyond the recorded samples, inbound events, schedules and escalation notices |
 
 ## Still unproven

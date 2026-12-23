@@ -901,9 +901,7 @@ fn execute(
         cmd,
         Check { json: false, .. } | Build { .. } | Bundle { .. } | Run { .. }
     ) {
-        let advice = app.contracts.advice();
-        let advice = advice.filter(|_| matches!(cmd, Check { .. }));
-        for note in app.contracts.notes().into_iter().chain(advice) {
+        for note in app.contracts.notes() {
             show::warn(note);
         }
     }

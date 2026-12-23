@@ -301,7 +301,7 @@ fn a_reply_that_repeats_the_credential_leaves_no_copy() {
     assert_eq!(unknown["value"]["titles"], json!([]));
     // Every row of the ledger and the queue, as text and as bytes.
     let mut db = served.trial.queue();
-    let hex: String = TOKEN.bytes().map(|b| format!("{b:02x}")).collect();
+    let hex: String = HELD.bytes().map(|b| format!("{b:02x}")).collect();
     let tables = db
         .query(
             "SELECT format('%I.%I',schemaname,tablename) FROM pg_tables WHERE strpos(schemaname,$1)>0",
@@ -313,7 +313,7 @@ fn a_reply_that_repeats_the_credential_leaves_no_copy() {
         let rows = format!("SELECT t::text FROM {} t", table.get::<_, String>(0));
         for row in db.query(&rows, &[]).unwrap() {
             let text: String = row.get(0);
-            assert!(!text.contains(TOKEN) && !text.contains(&hex));
+            assert!(!text.contains(HELD) && !text.contains(&hex));
         }
     }
 }

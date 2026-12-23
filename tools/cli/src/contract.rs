@@ -739,14 +739,13 @@ impl Contracts {
         let mut standings = BTreeMap::new();
         for (name, d) in app.outbound.iter().filter(|_| self.parts.is_empty()) {
             let nobody = Err(trust::wrong(format!(
-                "{MANIFEST} · outbound.{name} · Nobody can sign for a destination that is declared here. Declare it in {DIR}/."
+                "{MANIFEST} · outbound.{name} · Nobody can sign for a destination that is declared here. A real place needs {DIR}/, see aivk teach --contract."
             )));
             standings.insert(
                 name.clone(),
                 Standing {
-                    may: May::of(&nobody, trust.as_ref(), d, false),
+                    may: May::of(&nobody, trust.as_ref(), d),
                     table: true,
-                    real: !d.test_loopback,
                     claims: Vec::new(),
                     elsewhere: None,
                     unsealed: Vec::new(),
@@ -768,7 +767,7 @@ impl Contracts {
                 }
                 Err(why) => Err(why),
             };
-            let may = May::of(&approval, trust.as_ref(), &basis.lowered.destination, true);
+            let may = May::of(&approval, trust.as_ref(), &basis.lowered.destination);
             let (by, why) = match approval {
                 Ok(by) => (by, None),
                 Err(why) => (Vec::new(), Some(why)),
@@ -778,7 +777,6 @@ impl Contracts {
                 Standing {
                     may,
                     table: false,
-                    real: !basis.lowered.destination.test_loopback,
                     claims: basis.claims.iter().map(Row::text).collect(),
                     elsewhere: evidence::elsewhere(&basis.samples).map(str::to_owned),
                     unsealed,
@@ -810,18 +808,16 @@ pub enum May {
 }
 
 impl May {
-    /// The one definition of what may send. Where keys are trusted, only an
-    /// approval counts. Elsewhere a contract reaches nothing real without one, and
-    /// a table of aiv.toml does not ask.
+    /// The one definition of what may send, wherever a project declares the
+    /// place. Only an approval reaches a real one. Where no key is trusted, a
+    /// test double can be reached without.
     fn of(
         approval: &Result<Vec<String>, Diagnostic>,
         trust: Option<&Trust>,
         d: &Destination,
-        asks: bool,
     ) -> Self {
         match approval {
             Ok(_) => Self::Send,
-            Err(_) if trust.is_none() && !asks => Self::Send,
             Err(_) if trust.is_none() && d.test_loopback => Self::Rehearse,
             Err(_) => Self::Nothing,
         }
@@ -841,8 +837,6 @@ struct Standing {
     may: May,
     /// Declared in aiv.toml, where nobody can sign.
     table: bool,
-    /// No loopback test double.
-    real: bool,
     /// Statements about the provider that no recording shows.
     claims: Vec<String>,
     /// The place of the recordings, if the contract names another one.
@@ -884,37 +878,10 @@ impl Verdict {
         }
     }
 
-    /// Only destinations of contracts/ have more to say than aiv.toml does.
-    fn judged(&self) -> impl Iterator<Item = (&String, &Standing)> {
-        let told = |s: &Standing| s.may != May::Send || !s.by.is_empty();
-        self.standings.iter().filter(move |(_, s)| told(s))
-    }
-
-    /// Real places that a program reaches without a signature, because aiv.toml
-    /// declares them.
-    fn unsigned(&self) -> Vec<&str> {
-        let bare = |s: &Standing| s.may == May::Send && s.by.is_empty() && s.real;
-        let bare = self.standings.iter().filter(|(_, s)| bare(s));
-        bare.map(|(name, _)| name.as_str()).collect()
-    }
-
-    /// The author's check says so. No other command says more than it did.
-    pub fn advice(&self) -> Option<Shown> {
-        let names = self.unsigned();
-        (!names.is_empty()).then(|| {
-            let names = Shown::list(names.into_iter().map(|name| Name(name).into()), ", ");
-            shown![
-                "Advisory · ",
-                names,
-                " · This program sends to a real place that nobody signed for. aiv.toml does not ask. A contract does, see aivk teach --contract."
-            ]
-        })
-    }
-
     /// What a reader has to know beside the result.
     pub fn notes(&self) -> Vec<Shown> {
         let mut notes: Vec<Message> = Vec::new();
-        for (name, standing) in self.judged() {
+        for (name, standing) in &self.standings {
             let claims = &standing.claims;
             if !claims.is_empty() {
                 let why = standing.elsewhere.as_ref().map_or(String::new(), |at| {
@@ -946,7 +913,12 @@ impl Verdict {
                 continue;
             };
             if standing.table {
-                notes.push(Message::from(format!("Advisory · {}", why.message)));
+                notes.push(Message::from(match standing.may {
+                    May::Rehearse => format!(
+                        "Advisory · {name} · {MANIFEST} declares it, so nobody can sign for it. It reaches only a test double, with the credential {DOUBLE}. A real place needs {DIR}/, see aivk teach --contract."
+                    ),
+                    _ => format!("Advisory · {}", why.message),
+                }));
                 continue;
             }
             // Without a seal, or a key to trust, there is nothing to compare.
@@ -977,13 +949,10 @@ impl Verdict {
             }
             (name.clone(), one)
         };
-        let all: serde_json::Map<_, _> = self.judged().map(one).collect();
+        let all: serde_json::Map<_, _> = self.standings.iter().map(one).collect();
         if !all.is_empty() {
             info["contracts"] = all.into();
             info["trust"] = json!(self.trust);
-        }
-        if !self.unsigned().is_empty() {
-            info["unsigned"] = json!(self.unsigned());
         }
     }
 }
@@ -1978,10 +1947,10 @@ mod tests {
         assert!(app.contracts.may("gateway") == May::Nothing);
     }
 
-    /// aiv.toml can declare a real place, and no command asks for a signature. The
-    /// check says so.
+    /// Nobody can sign for a table of aiv.toml, so it reaches a test double and
+    /// never a real place.
     #[test]
-    fn a_table_sends_without_an_approval_and_the_check_says_so() {
+    fn a_table_reaches_a_test_double_and_no_real_place() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         fs::create_dir(root.join("src")).unwrap();
@@ -1995,26 +1964,21 @@ mod tests {
             .replace("host = \"localhost\"", "host = \"pay.example.test\"")
             .replace("test_loopback = true", "test_loopback = false");
         assert_ne!(table, real);
-        let asked = |table: &str| {
+        for (table, may, says) in [
+            (&table, May::Rehearse, "It reaches only a test double"),
+            (&real, May::Nothing, "A real place needs contracts/"),
+        ] {
+            fs::write(root.join(MANIFEST), table).unwrap();
             let mut sources = crate::project::load(root).unwrap();
-            let app = crate::project::check_config(table, &mut sources, &Default::default());
-            let app = app.ok().expect("a program");
-            let contracts = Contracts::read(root, table.to_owned()).ok().unwrap();
-            contracts.verdict(&app).ok().unwrap()
-        };
-        for table in [&table, &real] {
-            let verdict = asked(table);
-            assert!(verdict.may("shop") == May::Send && verdict.release().is_ok());
-            assert_eq!(
-                verdict.advice().is_some(),
-                table.contains("pay.example.test")
+            let app = crate::project::check(root, &mut sources).ok().unwrap();
+            assert!(app.contracts.may("shop") == may, "{says}");
+            assert_eq!(app.contracts.release().is_err(), may == May::Nothing);
+            let notes = app.contracts.notes();
+            assert!(
+                notes.len() == 1 && notes[0].as_str().contains(says),
+                "{notes:?}"
             );
         }
-        let advice = asked(&real).advice().unwrap();
-        assert!(
-            !advice.as_str().to_lowercase().contains("approv"),
-            "{advice}"
-        );
     }
 
     /// The client is made from one verdict, so this holds for every artifact.
@@ -2048,10 +2012,9 @@ mod tests {
         assert!(Verdict::default().may("gateway") == May::Nothing);
         // The whole rule: trusted keys leave no place for a double.
         let nobody = || Err(trust::wrong("no approval"));
-        assert!(May::of(&nobody(), None, &d, true) == May::Nothing);
-        assert!(May::of(&nobody(), None, &d, false) == May::Send);
+        assert!(May::of(&nobody(), None, &d) == May::Nothing);
         d.test_loopback = true;
-        assert!(May::of(&nobody(), None, &d, true) == May::Rehearse);
-        assert!(May::of(&Ok(vec![]), None, &d, true) == May::Send);
+        assert!(May::of(&nobody(), None, &d) == May::Rehearse);
+        assert!(May::of(&Ok(vec![]), None, &d) == May::Send);
     }
 }

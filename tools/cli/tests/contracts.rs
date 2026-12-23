@@ -3550,14 +3550,15 @@ fn a_forged_recording_proves_nothing_to_an_operator() {
     held(operator.run(root, &SEND), why);
 }
 
-/// A destination can stand in aiv.toml, where nobody can approve it.
-/// That keeps its meaning, except where an environment trusts only signatures.
+/// Nobody can approve a destination of aiv.toml. It reaches a test double where
+/// no key is trusted, and a real place nowhere.
 #[cfg(feature = "server")]
 #[test]
 fn the_manifest_is_no_way_around_a_key() {
     let operator = Operator::new();
     let example = Path::new("../../examples/payments");
-    held(environment(example, &SEND, None), "N103");
+    // The queue goes on to its database, which is absent here.
+    held(environment(example, &SEND, None), "Q502");
     let (ok, said) = operator.run(example, &["check"]);
     let advice = "Advisory · aiv.toml · outbound.gateway · Nobody can sign for a destination";
     assert!(
@@ -3583,9 +3584,13 @@ fn the_manifest_is_no_way_around_a_key() {
         &["run"],
         &SEND,
     ];
-    // A double says nothing new, and a real place says what it is.
+    // Without a key here a table reaches a double, and nothing of the program's
+    // environment.
     let (ok, said) = environment(root, &["check"], None);
-    assert!(ok && !said.contains("Advisory"), "{said}");
+    assert!(
+        ok && said.contains("Advisory · gateway · aiv.toml declares it"),
+        "{said}"
+    );
     for real in [false, true] {
         if real {
             edit(root, "aiv.toml", "\"localhost\"", "\"pay.example.test\"");
@@ -3604,20 +3609,25 @@ fn the_manifest_is_no_way_around_a_key() {
             assert!(!root.join("build").exists() && !out.exists(), "{args:?}");
         }
     }
+    // The author's own check passes and says what is missing. No other command
+    // makes a program for a real place, also where no key is trusted.
     let (ok, said) = environment(root, &["check"], None);
     let advice: Vec<_> = said.lines().filter(|l| l.starts_with("Advisory")).collect();
     assert!(ok && advice.len() == 1, "{said}");
     assert!(
-        advice[0].contains("gateway · This program sends to a real place that nobody signed for.")
+        advice[0].contains("A real place needs contracts/"),
+        "{said}"
     );
-    assert!(!said.to_lowercase().contains("approv"), "{said}");
     let (_, said) = environment(root, &["check", "--json"], None);
     let report: Value = serde_json::from_str(&said).unwrap();
-    assert_eq!(report["unsigned"], json!(["gateway"]));
-    assert!(report.get("contracts").is_none(), "{said}");
-    // The program is made all the same.
-    let (ok, said) = environment(root, &["build"], None);
-    assert!(ok && !said.contains("Advisory"), "{said}");
+    assert_eq!(report["contracts"]["gateway"]["may"], "nothing");
+    for args in commands {
+        let (ok, said) = environment(root, args, None);
+        assert!(
+            !ok && said.contains("U011") && !root.join("build").exists(),
+            "{args:?} {said}"
+        );
+    }
 }
 
 /// Whatever makes or starts a program that could reach a real place asks for

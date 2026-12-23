@@ -23,15 +23,9 @@ struct Provider {
     output: BufReader<ChildStdout>,
     ports: Value,
     dir: TempDir,
-    /// What a host process finds in its environment.
-    secret: &'static str,
 }
 
 impl Provider {
-    fn start() -> Self {
-        Self::expecting(SECRET)
-    }
-
     fn expecting(credential: &str) -> Self {
         let dir = tempdir().unwrap();
         let mut child = Command::new("escript")
@@ -50,7 +44,6 @@ impl Provider {
             output,
             ports: Value::Null,
             dir,
-            secret: SECRET,
         };
         provider.ports = provider.line();
         provider
@@ -69,10 +62,14 @@ impl Provider {
 
     /// Run a host process with the credential and the disposable roots.
     fn host(&self, command: &mut Command) -> std::process::Output {
+        for name in ["PAYMENTS_TOKEN", "SHOP_TOKEN"] {
+            // A case can give another value.
+            if !command.get_envs().any(|(key, _)| key == name) {
+                command.env(name, SECRET);
+            }
+        }
         command
             .env("ERL_CRASH_DUMP_SECONDS", "0")
-            .env("PAYMENTS_TOKEN", self.secret)
-            .env("SHOP_TOKEN", self.secret)
             .env("AIV_OUTBOUND_CA_FILE", self.dir.path().join("roots.pem"))
             .output()
             .unwrap()
@@ -161,7 +158,8 @@ SendInput(target String, key Key, order Order, amount Int)
 ];
 
 /// One destination per transport condition. All share the reply projection.
-/// aiv.toml declares them, or contract files declare the same.
+/// aiv.toml declares those of the test double. Contract files declare the same
+/// and the real places, which only an approval reaches.
 fn project(root: &Path, ports: &Value, contracts: bool) {
     let destinations = [
         ("honest", "localhost", "honest", 10_000, true),
@@ -189,6 +187,8 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
         ("mixed", "mixed.example.test", "refused", 10_000, false),
         ("unknown", "unknown.example.test", "refused", 10_000, false),
     ];
+    let destinations = destinations.into_iter().filter(|d| contracts || d.4);
+    let destinations: Vec<_> = destinations.collect();
     let grants: Vec<_> = destinations
         .iter()
         .map(|d| format!("Http<{}>", d.0))
@@ -204,7 +204,7 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
     if contracts {
         fs::create_dir_all(root.join("contracts/outbound")).unwrap();
     }
-    for (name, host, port, timeout, loopback) in destinations {
+    for (name, host, port, timeout, loopback) in destinations.iter().copied() {
         // The types give the two texts one each. The provider sees no change.
         let (key, order) = if contracts {
             (format!("{name}.Key(key)"), format!("{name}.Order(order)"))
@@ -274,6 +274,28 @@ impl Operator {
             trust += &format!("{role} {name} {public}\n");
         }
         fs::write(operator.file("trust"), trust).unwrap();
+        operator
+    }
+
+    /// One that has approved every destination of `project`.
+    fn of_all(root: &Path) -> Self {
+        let operator = Self::new("outcomes");
+        let approver = &operator;
+        let folder = fs::read_dir(root.join("contracts/outbound")).unwrap();
+        let names = folder.filter_map(|entry| {
+            let file = entry.unwrap().file_name().into_string().unwrap();
+            file.strip_suffix(".aivf").map(str::to_owned)
+        });
+        let names: Vec<_> = names.collect();
+        assert_eq!(names.len(), 12);
+        // Each approval is of its own contract and of the same program.
+        for some in names.chunks(3) {
+            std::thread::scope(|scope| {
+                for name in some {
+                    scope.spawn(move || approver.approve(root, name));
+                }
+            });
+        }
         operator
     }
 
@@ -476,7 +498,8 @@ fn contract_files_give_the_same_outcomes() {
 }
 
 fn exact(contracts: bool) {
-    let mut provider = Provider::start();
+    // Nobody can sign for a table, so the host makes a credential up.
+    let mut provider = Provider::expecting(if contracts { SECRET } else { DOUBLE });
     let temp = tempdir().unwrap();
     project(temp.path(), &provider.ports, contracts);
     // The artifact names the variable and is independent of its value.
@@ -495,24 +518,7 @@ fn exact(contracts: bool) {
             assert!(!out.status.success() && said.contains("U011"), "{said}");
         }
         assert!(!artifact.exists());
-        let operator = Operator::new("outcomes");
-        let (approver, root) = (&operator, temp.path());
-        let folder = fs::read_dir(root.join("contracts/outbound")).unwrap();
-        let names = folder.filter_map(|entry| {
-            let file = entry.unwrap().file_name().into_string().unwrap();
-            file.strip_suffix(".aivf").map(str::to_owned)
-        });
-        let names: Vec<_> = names.collect();
-        assert_eq!(names.len(), 12);
-        // Each approval is of its own contract and of the same program.
-        for some in names.chunks(3) {
-            std::thread::scope(|scope| {
-                for name in some {
-                    scope.spawn(move || approver.approve(root, name));
-                }
-            });
-        }
-        operator
+        Operator::of_all(temp.path())
     });
     build(
         temp.path(),
@@ -602,6 +608,15 @@ fn exact(contracts: bool) {
         ("metadata:ok", unsent("denied")),
         ("mixed:ok", unsent("denied")),
     ];
+    // A table holds no real place. See `project`.
+    let real = [
+        "local", "loopback", "private", "metadata", "mixed", "unknown",
+    ];
+    let real = |name: &str| real.contains(&name.split(':').next().unwrap());
+    let cases: Vec<_> = cases
+        .into_iter()
+        .filter(|(name, _)| contracts || !real(name))
+        .collect();
     let observed = provider.host(
         Command::new("escript")
             .arg("tests/outbound_tls/observe.escript")
@@ -616,6 +631,20 @@ fn exact(contracts: bool) {
         assert_eq!(&results[*name], expected, "{name}");
     }
     recorded_like_live(temp.path(), &results);
+    if contracts {
+        // A malformed credential denies the call before a connection.
+        let mut command = Command::new("escript");
+        command.arg("tests/outbound_tls/observe.escript");
+        command.arg(&artifact).arg("honest:ok");
+        let roots = provider.dir.path().join("roots.pem");
+        let out = command
+            .env("PAYMENTS_TOKEN", "synthetic credential\r\nX-Injected: 1")
+            .env("AIV_OUTBOUND_CA_FILE", roots)
+            .output()
+            .unwrap();
+        let results: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(results["honest:ok"], unsent("denied"), "{out:?}");
+    }
 
     let seen = provider.report();
     for target in ["write_ok", "moved", "broken", "drop", "slow", "drip"] {
@@ -644,20 +673,21 @@ fn exact(contracts: bool) {
 }
 
 /// A credential of digits alone also fits in a declared number. The same reply
-/// is an answer to a client that holds another credential.
+/// is an answer to a client that holds another credential. Only an approved
+/// destination gets a credential from the environment.
 #[test]
 fn a_number_cannot_carry_the_credential() {
+    let provider = Provider::expecting(DIGITS);
+    let temp = tempdir().unwrap();
+    project(temp.path(), &provider.ports, true);
+    build(temp.path(), SECRET, Some(&Operator::of_all(temp.path())));
     for (held, outcome) in [(DIGITS, "unknown"), (SECRET, "answered")] {
-        let mut provider = Provider::expecting(DIGITS);
-        provider.secret = held;
-        let temp = tempdir().unwrap();
-        project(temp.path(), &provider.ports, false);
-        build(temp.path(), SECRET, None);
         let observed = provider.host(
             Command::new("escript")
                 .arg("tests/outbound_tls/observe.escript")
                 .arg(temp.path().join("build/main.escript"))
-                .arg("honest:reflect_number"),
+                .arg("honest:reflect_number")
+                .env("PAYMENTS_TOKEN", held),
         );
         assert!(observed.status.success(), "{observed:?}");
         let results: Value = serde_json::from_slice(&observed.stdout).unwrap();
@@ -668,7 +698,7 @@ fn a_number_cannot_carry_the_credential() {
 
 #[test]
 fn the_packaged_example_runs_without_exposing_its_credential() {
-    let mut provider = Provider::start();
+    let mut provider = Provider::expecting(DOUBLE);
     let temp = tempdir().unwrap();
     let example = Path::new("../../examples/outbound");
     for dir in ["src", "samples"] {
@@ -702,10 +732,14 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
             String::from_utf8_lossy(&out.stdout),
             "order ord-key-1, then order ord-key-1\n"
         );
-        assert!(out.stderr.is_empty(), "{out:?}");
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            said.starts_with("Advisory · shop · ") && said.lines().count() == 1,
+            "{said}"
+        );
         silent_about_the_credential(&out);
     }
-    // Trust only the operator's roots, and require the credential.
+    // Trust only the operator's roots.
     let untrusted = Command::new(KIT)
         .arg("run")
         .arg(temp.path())
@@ -718,23 +752,22 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
         "not sent, then not sent\n"
     );
     silent_about_the_credential(&untrusted);
-    let malformed = Command::new(KIT)
-        .arg("run")
-        .arg(temp.path())
-        .env("SHOP_TOKEN", "synthetic credential\r\nX-Injected: 1")
-        .env(
-            "AIV_OUTBOUND_CA_FILE",
-            provider.dir.path().join("roots.pem"),
-        )
-        .output()
-        .unwrap();
+    // Nobody signed for this place, so the host never reads what the environment
+    // holds under the name that the table gives.
+    let out = provider.host(
+        Command::new(KIT)
+            .arg("run")
+            .arg(temp.path())
+            .env("SHOP_TOKEN", "synthetic credential\r\nX-Injected: 1"),
+    );
     assert_eq!(
-        String::from_utf8_lossy(&malformed.stdout),
-        "not sent, then not sent\n"
+        String::from_utf8_lossy(&out.stdout),
+        "order ord-key-1, then order ord-key-1\n"
     );
     let seen = provider.report();
-    assert_eq!(seen["POST /v1/orders"], 2, "{seen}");
-    assert_eq!(seen["GET /v1/orders/key-1"], 2, "{seen}");
+    assert_eq!(seen["POST /v1/orders"], 3, "{seen}");
+    assert_eq!(seen["GET /v1/orders/key-1"], 3, "{seen}");
+    assert_eq!(seen["authorized"], seen["honest requests"], "{seen}");
 }
 
 /// Describe a provider from what it sends. Nobody writes a reply by hand here:

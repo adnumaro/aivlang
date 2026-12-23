@@ -33,6 +33,11 @@ mod served;
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const TOKEN: &str = "synthetic-gateway-key";
+/// What the host sends to a provider that aiv.toml declares, where no approval
+/// can stand.
+const HELD: &str = "aiv-test-credential";
+/// The credential of a second approved provider.
+const SECOND: &str = "synthetic-warehouse-token-81d4";
 
 thread_local! {
     /// Each text that an edit of a variant looks for, and whether a file had it.
@@ -97,6 +102,8 @@ impl Drop for Trial {
 }
 
 impl Trial {
+    /// aiv.toml declares the provider of most trials. Nobody can sign for it,
+    /// so the host makes a credential up and never reads the one that it names.
     fn new() -> Self {
         let trial = Self::empty();
         let app = trial.variant("app", |text| text);
@@ -109,6 +116,10 @@ impl Trial {
 
     /// Two logins, a namespace and a provider. No project is deployed.
     fn empty() -> Self {
+        Self::expecting(HELD)
+    }
+
+    fn expecting(credential: &str) -> Self {
         let owner_url = std::env::var("AIV_TEST_DATABASE_URL").unwrap();
         let (_, endpoint) = owner_url.split_once('@').unwrap();
         assert!(!endpoint.contains(['@', ',', '?', '#']));
@@ -129,7 +140,7 @@ impl Trial {
         let mut provider = Command::new("escript")
             .arg("tests/outbound_tls/double.escript")
             .arg(dir.path().join("roots.pem"))
-            .arg(TOKEN)
+            .arg(credential)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -342,6 +353,7 @@ impl Trial {
             .env("AIV_PAYMENTS_KEY", &self.key)
             .env("AIV_DISPATCH_KEY", &self.dispatch_key)
             .env("GATEWAY_KEY", TOKEN)
+            .env("WAREHOUSE_KEY", SECOND)
             .env("AIV_OUTBOUND_CA_FILE", self.dir.path().join("roots.pem"))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -353,8 +365,14 @@ impl Trial {
     fn quiet(&self, out: Output) -> Output {
         for stream in [&out.stdout, &out.stderr] {
             let text = String::from_utf8_lossy(stream);
+            // The Kit's own advice names the credential that it makes up.
+            let own = |line: &&str| !line.starts_with("Advisory · ");
+            let text: Vec<_> = text.lines().filter(own).collect();
+            let text = text.join("\n");
             for secret in [
                 TOKEN,
+                HELD,
+                SECOND,
                 &self.key,
                 &self.dispatch_key,
                 &self.service_url,
@@ -1675,11 +1693,12 @@ fn a_huge_number_ends_only_its_own_delivery() {
 /// Time whole passes over answered deliveries against an idle pass, which
 /// compiles and scans the same program and sends nothing.
 /// Run with `-- --ignored --exact delivery_pass_cost --nocapture`.
-/// The same example with its destination in contract files.
+/// The same example with its destination in contract files, and a second one
+/// that ships what was paid. Each receives its own credential.
 #[test]
 fn contract_files_deliver_what_their_seal_approves() {
-    let mut trial = Trial::new();
-    let root = trial.dir.path().join("contracts");
+    let mut trial = Trial::expecting(TOKEN);
+    let root = trial.dir.path().join("app");
     let example = Path::new("../../examples/gateway");
     // A recording proves what one place does, and this port is another place.
     // The fixture claims what the example has recorded.
@@ -1701,7 +1720,9 @@ fn contract_files_deliver_what_their_seal_approves() {
     fs::copy(fixture.join("gateway.toml"), samples).unwrap();
     let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
     let role = format!("{:?}", trial.service);
-    let manifest = manifest.replacen("\"aiv_payments\"", &role, 1);
+    let manifest = manifest.replacen("\"aiv_payments\"", &role, 1)
+        .swap("imports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\",", "imports = [\"aiv/outbound/gateway\", \"aiv/outbound/warehouse\", \"domain\"]\nexports = [\"ship\", \"shipped\", \"charge\",")
+        + "\n[dispatch.also.Shipping]\nsend = { call = \"warehouse.place\", key = \"key\", request = \"adapter.ship\", settle = \"adapter.shipped\" }\n";
     fs::write(root.join("aiv.toml"), manifest).unwrap();
     // Only the Kit writes a form.
     let form = Command::new(KIT)
@@ -1749,7 +1770,67 @@ named_tag tags = case tags
   [_, Tag(name, text)] -> name <> "=" <> text
   _ -> "none"
 "#;
+    let code = code
+        + r#"
+ship key p Payment = PlaceInput(key: Key(key),order: Slip(p.order),units: 1)
+
+shipped p result Outcome(Parcel,Nil) = case result
+  Answered(reply: Parcel(id, ..), ..) -> Payment(..p, stage: Shipped, reason: id)
+  Refused(..) -> Payment(..p, stage: Lost)
+  Unsent(_) -> Payment(..p, stage: Lost)
+  outbound.Unknown(..) -> Payment(..p, stage: Lost)
+"#;
     fs::write(&adapter, code).unwrap();
+    // A paid order may ask for its shipment, once.
+    for (file, from, to) in [
+        (
+            "domain",
+            "Confirmed | Failed",
+            "Confirmed | Failed | Shipping | Shipped | Lost",
+        ),
+        (
+            "payment",
+            "follows old next =\n",
+            "follows old next = case old\n  Confirmed -> next == Shipping\n  Shipping -> next == Shipped || next == Lost\n  Shipped -> False\n  Lost -> False\n  _ -> pays(old,next)\n\npays old next =\n",
+        ),
+    ] {
+        let path = root.join(format!("src/{file}.aivl"));
+        let text = fs::read_to_string(&path).unwrap();
+        fs::write(&path, text.swap(from, to)).unwrap();
+    }
+    let parcel = "PlaceInput(key Key, order Slip, units Int)\nKey(String)\nSlip(String)\nParcel(id String, units Int)\n";
+    fs::write(root.join("contracts/outbound/warehouse.aivl"), parcel).unwrap();
+    let mut command = Command::new(KIT);
+    command
+        .args(["form", "warehouse"])
+        .arg(format!("port={}", trial.port))
+        .args([
+            "host=localhost",
+            "test_loopback=true",
+            "timeout_ms=20000",
+            "max_bytes=4096",
+            "secret_env=WAREHOUSE_KEY",
+            "body=json",
+            "fixed=none",
+            "error=none",
+            "place.method=POST",
+            "place.path=/v1/orders",
+            "place.reply=Parcel",
+            "place.accept=200",
+            "place.refuse=none",
+            "PlaceInput.key=header idempotency-key",
+        ]);
+    let out = command.arg("--project").arg(&root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    // The program that takes the orders is the same. Its seal comes after it.
+    let seal = root.join("contracts/outbound/gateway.seal");
+    let sealed = fs::read(&seal).unwrap();
+    fs::remove_file(&seal).unwrap();
+    trial.operator("deploy", &root, &[]);
+    assert_eq!(trial.install(&[])["skipped"], 0);
+    let built = Command::new(KIT).arg("build").arg(&root).output().unwrap();
+    assert!(built.status.success(), "{built:?}");
+    fs::write(&seal, sealed).unwrap();
     trial.commit(&[
         ("p1", "good-1"),
         ("p2", "lost-2"),
@@ -1792,26 +1873,28 @@ named_tag tags = case tags
     assert!(!refused.status.success() && said.contains("U006"), "{said}");
     assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
     // The author can seal the change. For the queue that is no approval.
-    done(contract(&["seal", "gateway"]).arg(&root));
+    for name in ["gateway", "warehouse"] {
+        done(contract(&["seal", name]).arg(&root));
+    }
     let refused = trial.quiet(dispatch(&trial).output().unwrap());
     let said = String::from_utf8_lossy(&refused.stderr).to_string();
     assert!(!refused.status.success() && said.contains("U011"), "{said}");
     assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
 
-    let review = done(
-        contract(&["seal", "gateway"])
-            .arg(&root)
-            .arg("--key")
-            .arg(&key),
-    );
-    let expect = review.split("--expect ").last().unwrap().trim();
-    done(
-        contract(&["seal", "gateway"])
-            .arg(&root)
-            .arg("--key")
-            .arg(&key)
-            .args(["--expect", expect]),
-    );
+    for name in ["gateway", "warehouse"] {
+        let review = done(contract(&["seal", name]).arg(&root).arg("--key").arg(&key));
+        // The approver reads what each tag asks for.
+        let also = "dispatch.also.Shipping.send warehouse.place key key request adapter.ship";
+        assert_eq!(review.contains(also), name == "warehouse", "{review}");
+        let expect = review.split("--expect ").last().unwrap().trim();
+        done(
+            contract(&["seal", name])
+                .arg(&root)
+                .arg("--key")
+                .arg(&key)
+                .args(["--expect", expect]),
+        );
+    }
     // The approval is of this program and of no other.
     let adapter = root.join("src/adapter.aivl");
     let code = fs::read_to_string(&adapter).unwrap();
@@ -1839,7 +1922,22 @@ named_tag tags = case tags
             row("Confirmed", "order=bank-5 bank north", ""),
         ]
     );
-    assert_eq!(trial.seen()["POST /v1/charges"], 5);
+    let seen = trial.seen();
+    assert_eq!(seen["POST /v1/charges"], 5);
+    // The approval lets the host send the credential that each contract names.
+    let reply = trial.ask(&[json!({"id":"ship-p1","key":"p1","version":2,"value":{
+        "stage":"Shipping","order":"good-1","amount":1200,"currency":"eur","reference":"ch_good-1","reason":""}})]);
+    assert_eq!(reply[0]["commit"], true, "{reply:?}");
+    let report = trial.report(dispatch(&trial).spawn().unwrap());
+    assert_eq!(counts(&report)["sent"], 5, "{report}");
+    let seen = trial.seen();
+    assert_eq!(seen["bearer /v1/charges"], format!("Bearer {TOKEN}"));
+    assert_eq!(seen["bearer /v1/orders"], format!("Bearer {SECOND}"));
+    let ticket = seen["key /v1/orders"].as_str().unwrap();
+    assert_eq!(
+        trial.stages(&["p1"]),
+        [row("Shipped", "ch_good-1", &format!("ord-{ticket}"))]
+    );
 }
 
 #[test]

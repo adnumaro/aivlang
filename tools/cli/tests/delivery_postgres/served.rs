@@ -102,7 +102,7 @@ impl Served {
         .unwrap();
         let mut reply = String::new();
         socket.read_to_string(&mut reply).unwrap();
-        assert!(!reply.contains(TOKEN) && !reply.contains(token));
+        assert!(![TOKEN, HELD, token].iter().any(|held| reply.contains(held)));
         let (head, text) = reply.split_once("\r\n\r\n").unwrap();
         let code = head.split(' ').nth(1).unwrap().parse().unwrap();
         (code, serde_json::from_str(text).unwrap())
@@ -893,7 +893,10 @@ impl Browser<'_> {
             .unwrap();
         assert!(out.status.success(), "{out:?}");
         let text = String::from_utf8(out.stdout).unwrap();
-        assert!(!text.contains(TOKEN), "The page shows the credential");
+        assert!(
+            ![TOKEN, HELD].iter().any(|held| text.contains(held)),
+            "The page shows the credential"
+        );
         let (page, code) = text.rsplit_once('\n').unwrap();
         (code.parse().unwrap(), page.to_owned())
     }

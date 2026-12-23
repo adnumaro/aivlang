@@ -236,19 +236,18 @@ pub mod limit {
     pub const CONSTRUCTOR: &str = "A constructor has at most 64 letters and digits.";
     pub const FIELD: &str = "A field has at most 64 characters, and none is called by.";
     pub const PARAMETERS: &str = "A type has no parameters.";
-    pub const EQUATION: &str = "The file holds types and no equation.";
+    pub const EQUATION: &str = "The file holds only types and no functions.";
     pub const KIND: &str = "The type of a field is String, Int, Bool, a type of this file, List(T), or Result(T, Nil) for a value that may be missing.";
-    pub const UNNAMED: &str = "Each field has a name. Two go without: the one value of a type that keeps inputs apart, as Order(String), and one Other(String), which carries any other text.";
+    pub const UNNAMED: &str = "Each field has a name, except the one value in a wrapper such as Order(String), and in Other(String), which carries any other text.";
     pub const COUNT: &str =
         "A type has 1 to 64 fields, or 1 to 64 constructors beside Other(String).";
     pub const DEPTH: &str = "Types nest at most six deep, and none contains itself.";
-    pub const SIZE: &str = "A type has at most 4096 fields and texts, where those of a type inside it count each time it stands there.";
-    pub const TAKEN: &str =
-        "Only the inputs of a call have their name, as ChargeInput for a call charge.";
-    pub const INPUT: &str = "The inputs of a call are a record. Each is a String, Int, Bool, a closed set or a type that wraps one of the first three.";
+    pub const SIZE: &str = "A type has at most 4096 fields and constructors. Those of a type inside it count again wherever it is used.";
+    pub const TAKEN: &str = "The name ChargeInput is reserved for the inputs of the call charge.";
+    pub const INPUT: &str = "The inputs of a call are a record. Each is a String, Int, Bool, a type with only constructors such as Status, or a wrapper such as Order(String).";
     pub const INPUTS: &str = "A call has at most 32 inputs.";
     pub const REPLY: &str =
-        "What comes back holds no type that keeps inputs apart and no inputs of a call.";
+        "A reply holds no wrapper such as Order(String) and no inputs of a call.";
     pub const ALL: [&str; 14] = [
         TYPE,
         CONSTRUCTOR,

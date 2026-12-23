@@ -18,7 +18,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 19, and S19 is open |
 | Found after that, in what the Kit prints | 3, and P3 is open |
-| Found in the contract files | 29, C1 to C29. C2 is open, and the others are fixed |
+| Found in the contract files | 29, C1 to C29, all fixed |
 | Found later, in the unreleased Edition 5 | 3, all fixed |
 | Found in the same syntax before it landed | 6, all fixed |
 | Found by the owner after a publication | 1, [the name of a private project](#a-private-name-in-the-public-book), fixed |
@@ -600,13 +600,13 @@ Nothing was sent twice and nothing was concluded wrongly. Both states were true,
 | Id | Command | What was accepted | Pattern | State |
 |---|---|---|---|---|
 | C1 | `aivk build` | A console program for a real place without a signature. `run` refused the same project, and the built file sent | Boundary | Fixed |
-| C2 | `aivk run`, `build`, `bundle` | The same place declared in `aiv.toml`, where nobody can approve it and no command asks | Another shape | Open |
+| C2 | `aivk run`, `build`, `bundle` | The same place declared in `aiv.toml`, where nobody can approve it and no command asks | Another shape | Fixed |
 | C3 | `aivk run` | An unapproved contract named any variable of the environment, and the host sent its value to a loopback listener | Unlisted event | Fixed |
 | C4 | `deploy --dry-run`, `evidence`, `repair`, `ticket`, `discover` | A contract that its recordings contradict, which `check` refused | Another shape | Fixed |
 
 **C1.** The rule was a list of commands: `check` and `build` advise, `run` asks for a real place, `bundle` always asks. The list described what each command is for and not what its output can do. `bundle`, which asked, ships no sender for a console program. The permission is now part of the checked program, and the client is generated from it. A command that forgets to ask produces a program without an address.
 
-**C2** is open. `aivk check` says that nobody signed, and no command asks. The owner has decided that a real place always needs a signature, wherever a project declares it.
+**C2** stayed open longer than the others, because the fix stops each project that sends to a real place from `aiv.toml`. The owner decided that a real place needs a signature wherever a project declares it. Nobody can sign a table of `aiv.toml`, so it reaches a test server and nothing else.
 
 **C4** is the third time that commands disagreed about what a checked project is. The author fixed `check`, `build`, `bundle`, `run` and `dispatch` one by one, and the reviewer tried the sixth. The judgment moved to the function through which every command reads the manifest.
 
@@ -634,7 +634,7 @@ A second reviewer tried 60 ways to send without a signature and found none. Then
 
 ### A file that speaks for the Kit
 
-On 23 December 2026 the forms became [a file of the Kit](contracts.md#a-form-that-the-kit-reads-for-you) that describes itself. A third reviewer found no way to send without a signature. The file itself was believed too much.
+On 23 December 2026 the forms became [a file of the Kit](contracts.md#fill-in-the-form) that describes itself. A third reviewer found no way to send without a signature. The file itself was believed too much.
 
 | Id | Command | What was accepted | Pattern | State |
 |---|---|---|---|---|
@@ -693,7 +693,7 @@ A fourth reviewer got the commit with those fixes, `509778ed`, on the same day. 
 | What differs from the seal? | `review::changes`, for a key, for U006 and before a recording |
 | What does this file hold? | One reader, which takes a regular file of a bounded size, and one writer, which replaces it |
 
-**A random test found what no reviewer had.** It tells stories of fills, changed types, forged forms, broken files and recordings, and after each step asks what [the chapter](contracts.md#a-form-that-the-kit-reads-for-you) claims. While it was written it found C22, [S14 and S15](#thirteen-more-in-the-comparison-with-recorded-replies), a pipe in `samples/` that stopped `check`, a fill that refused a good `port` because the recordings then stopped to count, and a refusal of the types that a missing form hid. A unit test found one more in the new code itself: an input of type `List(Ticket)` passed as a `Ticket`. It also sends 120 generated replies of accepted types through a built program and compares each value that arrives.
+**A random test found what no reviewer had.** It tells stories of fills, changed types, forged forms, broken files and recordings, and after each step asks what [the chapter](contracts.md#fill-in-the-form) claims. While it was written it found C22, [S14 and S15](#thirteen-more-in-the-comparison-with-recorded-replies), a pipe in `samples/` that stopped `check`, a fill that refused a good `port` because the recordings then stopped to count, and a refusal of the types that a missing form hid. A unit test found one more in the new code itself: an input of type `List(Ticket)` passed as a `Ticket`. It also sends 120 generated replies of accepted types through a built program and compares each value that arrives.
 
 **The second part closed C11 and C14 by leaving things out.** The seal held digests of the definition and of the client, because nobody had said what a reader does with one. It holds what somebody chose now, and every line that a reader sees is worked out from that, for the seal as for the project. A test changes one thing at random between two signatures and looks for its old and its new text in the review: a value, a place, an order, a name, a type, a line of a file, a reply. While it was written it was the author who found three more, by reading the text as somebody who wants to deceive: a plain sentence as the name of a header stood there without quotes, one long line pushed the rest out of view, and a reader whose tool cuts a text could not know it.
 

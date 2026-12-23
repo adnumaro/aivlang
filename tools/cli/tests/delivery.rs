@@ -893,7 +893,7 @@ fn a_faulty_entry_never_joins_a_transaction_host() {
     assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
     let why = String::from_utf8(out.stderr).unwrap();
     assert!(
-        why.starts_with("N105 · Module payment cannot join the program: payment calls ")
+        why.contains("\nN105 · Module payment cannot join the program: payment calls ")
             && why.contains(" It would run beside the ledger and its keys. "),
         "{why}"
     );
@@ -944,7 +944,9 @@ fn no_module_can_take_a_name_that_the_kit_trusts() {
         let said = String::from_utf8(out.stderr).unwrap();
         assert!(!out.status.success() && out.stdout.is_empty(), "{said}");
         assert!(
-            said.starts_with(&format!("N105 · The compiled program has a module {name} ")),
+            said.contains(&format!(
+                "\nN105 · The compiled program has a module {name} "
+            )),
             "{said}"
         );
         assert!(!root.join("build/payment.escript").exists());
@@ -1024,7 +1026,9 @@ fn a_console_program_with_outbound_calls_may_search_a_text() {
             ("adapter", ADAPTER),
             (
                 "oracle",
-                &format!("main!Print =\n  let near = said(5651)\n  let past = said(5652)\n  print(f\"$near $past\")\n\n{FITS}"),
+                &format!(
+                    "main!Print =\n  let near = said(5651)\n  let past = said(5652)\n  print(f\"$near $past\")\n\n{FITS}"
+                ),
             ),
         ],
     );

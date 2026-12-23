@@ -268,15 +268,19 @@ fn kit_output_never_contains_the_credential() {
     assert_eq!(approved["secret_env"], "SHOP_TOKEN");
     assert_eq!(approved["test_loopback"], true);
     assert_eq!(approved["calls"]["place"]["method"], "POST");
-    // A missing credential stops the host before the program starts.
+    // Nobody signed for this place, so the host asks for no credential. The
+    // program starts and finds no double.
     let out = Command::new(KIT)
         .arg("run")
         .arg(dir.path())
         .env_remove("SHOP_TOKEN")
         .output()
         .unwrap();
-    assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
-    assert!(String::from_utf8_lossy(&out.stderr).starts_with("N103"));
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "not sent, then not sent\n"
+    );
 }
 
 /// A console program shares a process with the client that holds the
@@ -298,7 +302,7 @@ fn a_faulty_module_never_joins_a_console_program() {
         assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
         let why = String::from_utf8(out.stderr).unwrap();
         assert!(
-            why.starts_with("N105 · Module orders cannot join the program: orders calls "),
+            why.contains("\nN105 · Module orders cannot join the program: orders calls "),
             "{why}"
         );
         assert!(!seen.exists(), "The probe ran");

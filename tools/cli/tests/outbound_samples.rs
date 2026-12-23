@@ -1470,18 +1470,21 @@ fn nothing_is_sent_from_a_tree_whose_samples_fail() {
         let args = [&["dispatch", "--postgres", "pay"], mode].concat();
         assert_eq!(kit(queue.path(), &args), "Q502", "{mode:?}");
     }
-    // With samples that pass, the pass goes on to ask for its credential.
+    // With samples that pass, this pass goes on to the database too.
     let queue = project("payments", GATEWAY, &[("gateway.toml", GATEWAY_SAMPLES)]);
     assert_eq!(
         kit(queue.path(), &["dispatch", "--postgres", "pay"]),
-        "N103"
+        "Q502"
     );
 
     let wrong = swap(SHOP, "\"status:Status\"", "\"state:Status\"");
     let console = project("outbound", &wrong, &[("shop.toml", SHOP_SAMPLES)]);
     assert_eq!(kit(console.path(), &["run"]), "N104");
     let console = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
-    assert_eq!(kit(console.path(), &["run"]), "N103");
+    // This program starts. It has no double to reach.
+    let out = Command::new(KIT).arg("run").arg(console.path()).output();
+    let out = String::from_utf8(out.unwrap().stdout).unwrap();
+    assert_eq!(out, "not sent, then not sent\n");
 }
 
 /// Replies of the shop with the largest body that a destination can allow. The call

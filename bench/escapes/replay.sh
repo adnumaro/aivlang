@@ -421,8 +421,8 @@ letter_shown() {
 silence_named() {
   out=$(sampled answered.toml answered.toml)
   case "$out" in
-    OK*"shop.place 409"*) closed "S8 samples/answered.toml" ;;
-    OK*) still "S8 samples/answered.toml" "nothing says that no reply shows shop.place 409" ;;
+    *"OK · "*"shop.place 409"*) closed "S8 samples/answered.toml" ;;
+    *"OK · "*) still "S8 samples/answered.toml" "nothing says that no reply shows shop.place 409" ;;
     *) still "S8 samples/answered.toml" "$(first "$out")" ;;
   esac
 }
@@ -1123,7 +1123,7 @@ check_refuses T1 T004 result/in_guard
 if has form; then
   form=outbound/shop.aivf
   contracted C1 U011 "" $form build
-  contracted C2 U0 "" table build
+  contracted C2 U011 "" table build
   contracted C3 "not sent" 'host=localhost test_loopback=true secret_env=CLOUD_ADMIN_KEY' $form run
   same_start C5
   forged_line C6

@@ -80,7 +80,7 @@ pub fn record(
         }
         Err(why) => Err(why),
     };
-    let may = May::of(&approval, trust.as_ref(), d, true);
+    let may = May::of(&approval, trust.as_ref(), d);
     if may == May::Nothing {
         approval?;
     }

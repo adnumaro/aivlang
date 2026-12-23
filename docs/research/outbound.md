@@ -6,7 +6,7 @@ This work covers two items of the [parallel service research](roadmap.md#paralle
 
 ## Approve a destination
 
-Outbound traffic is denied by default. Declare the destination, then grant it to one module. This is the [console example](../../examples/outbound/aiv.toml).
+Outbound traffic is denied by default. Declare the destination, then grant it to one module. This table is like the one of the [console example](../../examples/outbound/aiv.toml).
 
 ```toml
 [modules.orders]
@@ -14,7 +14,9 @@ exports = ["place", "find"]
 grants = ["Http<shop>"]
 
 [outbound.shop]
-host = "shop.example.com"
+host = "localhost"
+port = 8443
+test_loopback = true
 timeout_ms = 2000
 max_bytes = 4096
 secret_env = "SHOP_TOKEN"
@@ -35,7 +37,9 @@ reply = "Order"
 refuse = [409]
 ```
 
-The Kit generates `shop.place(key, sku, units)`. No function accepts a host, a method or a header name. A declaration approves nothing by itself. The calling module needs the `Http<shop>` grant, and every public operation on the path declares the effect. Review the table with `aivk inspect PROJECT --json`. Use `aivk teach --outbound` for a short card. The declaration can also live in [contract files](contracts.md), where somebody else approves it.
+The Kit generates `shop.place(key, sku, units)`. No function accepts a host, a method or a header name. A declaration approves nothing by itself. The calling module needs the `Http<shop>` grant, and every public operation on the path declares the effect. Review the table with `aivk inspect PROJECT --json`. Use `aivk teach --outbound` for a short card.
+
+**A table reaches a test server on the same machine and no real service.** Nobody can sign a table, so the host connects only if it has `test_loopback = true`, and only where no trusted keys are set up. The host sends the made-up credential `aiv-test-credential` and does not read the variable that `secret_env` names. `aivk check` says so. For any other address `aivk run`, `aivk build`, `aivk bundle` and a pass of `aivk dispatch` stop with the error code U011. Describe a real service in a [contract](contracts.md), which somebody else signs. The rest of this page holds for both, except where it speaks of a real credential: only a signed contract gets one.
 
 ## Declare what you expect
 
@@ -119,9 +123,9 @@ The [client](../../packages/outbound/client.hrl) runs in the trusted host. The c
 3. Require TLS 1.2 or 1.3. Verify the chain, the validity dates and the host name.
 4. Send once. The host never follows a redirect and never repeats a request, whatever its method.
 
-`timeout_ms` covers all steps together. `max_bytes` bounds the reply. A test destination sets `test_loopback = true` with `host = "localhost"`, and the Kit refuses one of them without the other. It reaches a loopback address and nothing else. So a test manifest cannot contact a real provider and a production manifest cannot be pointed at the local machine.
+`timeout_ms` covers all steps together. `max_bytes` bounds the reply. A test destination sets `test_loopback = true` with `host = "localhost"`, and the Kit refuses one of them without the other. It reaches a loopback address and nothing else. So a declaration for tests cannot contact a real provider, and one for a real provider cannot be pointed at the local machine.
 
-`secret_env` names an environment variable. The host sends its value as a bearer token. It reads the value once, before a module of the program is loaded or called, keeps it in a process of its own and removes the variable. Later calls in the same process authenticate from the kept value. The compiler never reads the value and rejects names that start with `AIV_`, `ERL_`, `LD_` or `DYLD_`, toolchain variables and the storage key. Two artifacts built with different values have identical members. By default it trusts the system roots. Set `AIV_OUTBOUND_CA_FILE` to an absolute PEM path to trust only those roots.
+`secret_env` names an environment variable. For a signed contract the host sends its value as a bearer token. It reads the value once, before a module of the program is loaded or called, keeps it in a process of its own and removes the variable. Later calls in the same process authenticate from the kept value. The compiler never reads the value and rejects names that start with `AIV_`, `ERL_`, `LD_` or `DYLD_`, toolchain variables and the storage key. Two artifacts built with different values have identical members. By default it trusts the system roots. Set `AIV_OUTBOUND_CA_FILE` to an absolute PEM path to trust only those roots.
 
 **The filter on replies searches the raw text for the credential.** It looks for the exact value, and for the value as escapes can spell it: every `\uXXXX`, in capitals or not, counts as its character, and every other backslash as nothing. That needs no decoder, so a repeated key, a second value on the next line or a cut-off body hides nothing. A declared text or number that contains the credential makes the outcome `Unknown`. A kept header with it is dropped, like an undeclared field and the body of an undeclared status. A copy that the provider changed in another way is not recognised: Base64, percent-encoding, capitals, a part of the value, or the value split over two fields. A number changes by itself. `000907712340` comes back as `907712340`, and `-90210771234` without its sign is another number. Such a copy in a declared field reaches the program, and the ledger keeps it encrypted if the program does. Use a credential that is not a number, and do not declare fields in which a service repeats the request.
 

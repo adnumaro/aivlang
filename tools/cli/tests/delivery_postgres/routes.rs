@@ -1,8 +1,6 @@
 //! One queue, several approved calls. A record waits for one of them at a time.
 use super::*;
 
-const SECOND: &str = "synthetic-warehouse-token-81d4";
-
 /// The payments example with a second destination that ships what was paid.
 fn shop(text: String) -> String {
     text.swap("Stage = Pending | Unknown | Confirmed | Failed", "Stage = Pending | Unknown | Confirmed | Failed | Shipping | Shipped | Lost")
@@ -46,9 +44,7 @@ impl Shop {
 
     fn pass(&self) -> Value {
         let mut command = self.trial.command("dispatch", &self.app);
-        command.env("WAREHOUSE_KEY", SECOND);
         let out = self.trial.quiet(command.output().unwrap());
-        assert!(!String::from_utf8_lossy(&out.stdout).contains(SECOND));
         assert!(out.status.success(), "{out:?}");
         serde_json::from_slice(&out.stdout).unwrap()
     }
@@ -62,9 +58,10 @@ impl Shop {
 }
 
 /// Two destinations in one queue. Each request goes to its own provider with
-/// its own credential and its own key.
+/// its own key. `contract_files_deliver_what_their_seal_approves` shows that
+/// it carries its own credential, which a table of aiv.toml never gets.
 #[test]
-fn two_destinations_share_one_queue_and_no_credential() {
+fn two_destinations_share_one_queue() {
     let mut shop = Shop::new();
     shop.trial.commit(&[("p1", "good-1"), ("p2", "good-2")]);
     assert_eq!(
@@ -79,8 +76,9 @@ fn two_destinations_share_one_queue_and_no_credential() {
     );
     let seen = shop.trial.seen();
     assert_eq!(seen["POST /v1/orders"], 1, "{seen}");
-    assert_eq!(seen["bearer /v1/orders"], format!("Bearer {SECOND}"));
-    assert_eq!(seen["bearer /v1/charges"], format!("Bearer {TOKEN}"));
+    for call in ["bearer /v1/orders", "bearer /v1/charges"] {
+        assert_eq!(seen[call], format!("Bearer {HELD}"));
+    }
     let ticket = seen["key /v1/orders"].as_str().unwrap();
     assert_eq!(ticket.len(), 64);
     let stages = shop.trial.stages(&["p1", "p2", "p3"]);

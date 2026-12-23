@@ -994,7 +994,7 @@ fn no_printed_reply_spells_the_credential() {
 /// The two replies of the review, through the queue.
 #[test]
 fn an_escaped_credential_does_not_get_into_the_review() {
-    let (first, rest) = TOKEN.split_at(1);
+    let (first, rest) = HELD.split_at(1);
     let spelled = format!("\\u{:04x}{rest}", first.as_bytes()[0]);
     for body in [
         format!("{{\"note\":\"x\",\"note\":\"{spelled}\"}}"),
@@ -1006,7 +1006,7 @@ fn an_escaped_credential_does_not_get_into_the_review() {
         let report = served.pass();
         let reply = &rows(&report)[0]["reply"];
         assert_eq!(*reply, json!({"status":200,"bytes":body.len()}), "{report}");
-        assert!(!plain(&report.to_string()).contains(TOKEN));
+        assert!(!plain(&report.to_string()).contains(HELD));
     }
 }
 

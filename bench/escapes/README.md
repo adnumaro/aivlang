@@ -117,7 +117,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | O10 | none, it needs a busy machine | `aivk dispatch` | `3ab4616` | An operation that got no processor time for one second counted as one that never returns. After an exchange that meant `escalated` | A limit on work. Lost time is tried again |
 | N5 | `targets/long.json` | `aivk check-targets` | `3c9445d`, still open on `c6eecb1` | N006 with the rule stopped on ARM64 for the third of three equal cases and for one long answer | `ok: true` |
 | C1 | `approval`, sealed and not signed | `aivk build` | `cc2d327` | `Built`, and the file sends | U011 |
-| C2 | `approval` with `table.toml` in `aiv.toml` in place of `contracts/` | `aivk build` | `cc2d327` | `Built`, and the file sends | A refusal |
+| C2 | `approval` with `table.toml` in `aiv.toml` in place of `contracts/` | `aivk build` | `cc2d327` | `Built`, and the file sends | U011 |
 | C3 | `approval` for a loopback double, with another name in `secret_env` | `aivk run` | `cc2d327` | N103, which asks for that variable to send it | `not sent`, without asking |
 | C4 | `filled`, whose recorded reply has a text that no type declares. Until 23 December 2026 it was `approval` without the word `claimed` in its shape. No file has that word now | `aivk evidence` | `cc2d327` | An evidence record | U005 |
 | C5 | `approval` with `same_start/before.aivl`, signed, then `same_start/after.aivl` | `aivk contract seal --key` | `b9ed0458` | `none` | The changed file |
@@ -201,7 +201,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
 
-The C cases use one project whose contract names a place that does not exist, and no trusted key. On the Kit of `cc2d327` C1 to C4 escaped, C5 and C6 on that of `b9ed0458`, and C7 on that of `b8d09dd`. C5 makes a throwaway key. C2 is open: `aiv.toml` does not ask for a signature.
+The C cases use one project whose contract names a place that does not exist, and no trusted key. On the Kit of `cc2d327` C1 to C4 escaped, C5 and C6 on that of `b9ed0458`, and C7 on that of `b8d09dd`. C5 makes a throwaway key. C2 was the last of them to be closed. The Kit of 0.3.0-dev.11 still accepts it.
 
 C11 to C28 use `pair`, a contract whose call takes two inputs of one type. C29 uses the gateway example, because only a recorded reply gives a line that end. The script makes the forged forms from the form in that directory and computes the mark again, so a Kit with other words in its definition does not refuse them for the words. If a Kit writes a form or a seal that the script cannot forge, that case is skipped and not closed. C9 and C10 were files until 23 December 2026. They are made in the same way now, because a Kit with another definition refused those files for that alone.
 
