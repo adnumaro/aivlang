@@ -168,7 +168,7 @@ Common forms outside the list, with a spelling inside it where there is one:
 | `[]a]`, `a]`, `a}` | `[\]a]`, `a\]`, `a\}` |
 | `a++` and other possessive quantifiers, lookaround, backreferences, `\x41`, `\p{L}`, flags inside a pattern | Nothing on ARM64. Use OTP |
 
-`\A` joined the list because it costs one line and opens 86 of the 95 pattern literals that a search found in this repository outside the ARM64 tests. No recorded rule uses any form of the second table except `\x`, in two service examples, so these are refused and not built.
+`\A` joined the list because it costs one line and opens 86 of the 95 pattern literals that a search found in this repository outside the ARM64 tests. They are eight different patterns. No recorded rule uses any form of the second table except `\x`, in two service examples, so these are refused and not built.
 
 ### How the list is checked
 
@@ -183,13 +183,11 @@ The matrix can only hold forms that somebody thought of. The sweep found [one th
 
 The OTP binding gives each match [two limits](../../packages/json/aiv_json.erl): 100,000 steps for each position of the text where it can begin, and 16 MB of memory. Past either one, `matches` answers `False`, as if the text did not fit. That is the convention of `re:run/3`, which reports a limit as `nomatch` unless it is asked for errors, and Aiv keeps it. The numbers are Aiv's own. OTP allows 10,000,000 steps by default and any memory. On one Mac a pattern that passes the limit at the first position ends after 1.5 ms instead of 150 ms. [The whole match has no limit of time](#time-of-one-match).
 
-The engine counts memory in levels. A level takes 144 bytes and 16 for each group, and three times that while its block doubles. So the binding allows `16777216 div (3 * (144 + 16 * groups))` levels, where `groups` counts every `(` in the pattern. A pattern of 1,024 bytes holds at most 512 groups:
+The engine counts memory in levels. A level takes 144 bytes and 16 for each group, and three times that while its block doubles. So the binding allows `16777216 div (3 * (144 + 16 * groups))` levels, where `groups` counts the groups that capture, as OTP reports them for the compiled pattern. `(?:...)` and a literal `(` take no memory and do not count. A pattern of 1,024 bytes holds at most 512 groups:
 
 | Groups | 0 | 1 | 5 | 30 | 150 | 512 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Levels | 38,836 | 34,952 | 24,966 | 8,962 | 2,198 | 670 |
-
-A literal `(` in a class or after a backslash counts too, although it needs no memory. That only lowers the limit. With 1,022 of them it is 338 levels. So `^(ab)+$|[`, 900 `(` and `]x` gets 384 levels and refuses 2 KB of `ab`. This is open as [N22](escapes.md#patterns-that-missed).
 
 One number for every pattern would have to be the one for 512 groups. Until 23 December 2026 Aiv had such a number, 1,000, and refused ordinary long texts with it, such as 499 copies of `ab` for `^(ab)+$`. With 4,000 generated patterns full of repeated groups and 63 texts of up to 4,000 bytes, 96,877 pairs fit:
 
@@ -224,7 +222,7 @@ CPU time of one call through the shipped binding on one Mac. None of these texts
 
 The reviewer who found this measured by the clock on a busy machine. `\d+[-,]\d+` took 3.7 to 10.3 s on 64 KB, and the fourteen groups 56 and 82 s. A worker that reads the pattern from a row spent more than 3 s of CPU on one row of 4 KB. The call gives way to other processes while it runs, but it keeps its own process and its share of a core.
 
-ARM64 goes through the text once, with at most 4,096 bytes and 2,048 states. No pattern makes it start again.
+ARM64 goes through the text once, with at most 4,096 bytes and 2,048 states. No pattern makes it start again. Six of seven patterns took 0.3 to 9 ms of CPU on 4 KB. The seventh, `b` and seven `a{0,128}`, was written to fill the states and took 0.27 s.
 
 Until the call has a limit of its own:
 
@@ -234,7 +232,7 @@ Until the call has a limit of its own:
 
 #### Memory of one match
 
-The size of a level is exact. The heap limit of the engine itself gave 160, 304, 800, 2,560 and 8,160 bytes for 1, 10, 41, 151 and 501 groups. A [test](../../tools/cli/tests/text_bytes.rs) fails if a level grows in another version of OTP.
+The size of a level is exact. The heap limit of the engine itself gave 160, 304, 800, 2,560 and 8,160 bytes for 1, 10, 41, 151 and 501 groups. So the levels take at most a third of 16 MB for every pattern: 5,462 KiB held them with one group and with 240 `(?:)` beside it, and 5,463 KiB with 151 groups. A [test](../../tools/cli/tests/text_bytes.rs) fails if a level grows in another version of OTP.
 
 The table shows the peak resident memory of one match in a fresh VM, above the same VM without it. The last column is the highest of three runs through the shipped binding. Two runs of one case differ by up to 3 MB:
 
@@ -255,7 +253,7 @@ The limit holds for each match. A service that runs a hundred at once can still 
 
 #### What still differs
 
-This is open as [N19](escapes.md#patterns-that-missed). **63 of the 4,000 generated patterns differ and none of the 95 recorded ones does.** All 63 repeat a group whose content can itself match in more than one way, because it holds a repetition or an alternative. One text can then be split in a great many ways. OTP tries them one after the other and reaches 100,000 steps before it comes to the one that fits. ARM64 follows all of them at once and finds it. An example is `((a+))*$` on 30 letters a and an exclamation mark. It fits, because the group may occur zero times at the end. OTP answers `False` and ARM64 `True`.
+This is open as [N19](escapes.md#patterns-that-missed). **63 of the 4,000 generated patterns differ and none of the 95 recorded literals does.** The second number says little: the 95 are only eight different patterns, all anchored and none with a group. All 63 repeat a group whose content can itself match in more than one way, because it holds a repetition or an alternative. One text can then be split in a great many ways. OTP tries them one after the other and reaches 100,000 steps before it comes to the one that fits. ARM64 follows all of them at once and finds it. An example is `((a+))*$` on 30 letters a and an exclamation mark. It fits, because the group may occur zero times at the end. OTP answers `False` and ARM64 `True`.
 
 ARM64 cannot count the steps of OTP without a copy of its engine. The count depends on the order in which the engine tries and on what its compiler optimizes away. Refusing the form would catch all 63 and refuse 1,699 others on which both targets agree, such as `^([a-z]+ ?)+$`. It would not be enough either. **A pattern without a group differs on a short text too.** `^.*a.*b.*$` on `ab` and 450 letters a, 452 bytes, is `False` on OTP and `True` on ARM64. With ten letters fewer both say `True`.
 

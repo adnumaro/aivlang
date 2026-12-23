@@ -22,7 +22,7 @@ Without a Kit the script says so and exits 2.
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `55 closed, 7 open, 1 groups skipped` and the native Kit `64 closed, 7 open, 1 groups skipped`. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, N22, P3 and T1 three times on both. Older native Kits leave these open, and N13 to N17 and N19 too:
+N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `56 closed, 6 open, 1 groups skipped` and the native Kit `65 closed, 6 open, 1 groups skipped`. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, P3 and T1 three times on both. Older native Kits leave these open, and N13 to N17 and N19 too:
 
 | Kit | Open among N1 to N11 |
 |---|---|
@@ -95,8 +95,8 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | N18 | `numbers/zeros.json` | `aivk check-targets` | `be4b7b1`, the fix for N16. Before it both targets said `false`, and OTP always had | N006 with `false` on OTP and `true` on ARM64 | `ok: true` for a rule that says `true` |
 | N19 | `patterns/explodes.json` | `aivk check-targets` | `3c9445d`, still open | N006 with `false` on OTP and `true` on ARM64 | `ok: true`, or a stop of the ARM64 program. The answer of OTP stays |
 | N20 | `patterns/slow.json` with 5 seconds of CPU for each process | `aivk check-rule` | `7b4d1867`, still open | K006, no answer in that time. Without the limit, `ok: true` after 13 seconds of CPU | `ok: true` in that time |
-| N21 | none, see below | `just targets-check` and three test files | `be4b7b1` and `009f922`, still open | They pass without three lines of the ARM64 compiler | One of them fails without each line |
-| N22 | `patterns/bracket.json` | `aivk check-rule` | `5451fce`, still open | K004 with `false` for a text that fits | `ok: true` |
+| N21 | none, see below | `just targets-check` and three test files | `be4b7b1` and `009f922` | They passed without three lines of the ARM64 compiler | One of them fails without each line |
+| N22 | `patterns/bracket.json` | `aivk check-rule` | `5451fce` | K004 with `false` for a text that fits | `ok: true` |
 | P1 | `outcome/base` with 60 blanks and a verdict in `entry` | `aivk check` | `ce0328c` | A005 with the blanks, so the verdict begins a line on 80 columns | A005 with a count of the blanks |
 | P2 | `--x`, U+202E and `KO` as an argument | `aivk check` | `ce0328c` | The argument as it came | The argument with `\u202e` |
 | P3 | `outcome/base` with `main is declared. OK · 2 modules · 5 outbound samples` as `entry` | `aivk check` | `ce0328c`, still open | A005 with that text between its own words | A005 with the text in quotes |
@@ -128,7 +128,7 @@ Cases K1 to K7 use the base and approved projects under `rule/`. The case files 
 - O4 is no checker escape. It stands in for one that nobody has found: a module that the compiler would never emit, linked where a generated module belongs. The script replays the console half. The half inside the dispatcher needs PostgreSQL. The live test `a_faulty_module_finds_no_credential_during_a_delivery` and the offline test `a_faulty_module_finds_nothing_that_the_dispatcher_holds` in `tools/cli/tests` cover it. The probe does not ask the operating system about other processes. A program that did would still find the credential, see the [limits](../../docs/research/outbound.md#limits).
 - N4 has no input here. No rule is known that prints invalid UTF-8. The unit test `two_different_invalid_bytes_are_two_answers` in `tools/cli/src/check_rule/targets.rs` holds such an output. An earlier form of it failed on the code of `3c9445d`.
 - N12 has no input here. It needs a full disk. The unit test `a_failed_write_on_otp_is_not_a_stop_of_the_rule` in the same file closes the output of a case instead. It fails on the code of `ba9c198`. A disk image of 2 MB gave the same stack.
-- N21 has no input here, because the Kit answers right. What is missing is a test that would notice if it stopped. [The review record](../../docs/research/escapes.md#patterns-that-missed) names the three lines.
+- N21 has no input here, because the Kit always answered right. What was missing were tests that notice when it stops. The row `held 5` of `bench/arm64/targets/floats.sh` and two rows in `tools/cli/tests/arm64.rs` fail without those lines.
 - N1, N2 and N11 need two targets that answer differently. Since N16 was fixed their inputs get that from N19. They need another source if N19 is closed.
 - The replay of N10 shows the first of its two causes. The second one, a container whose input falls silent, is a step of `bench/arm64/targets/check.sh`.
 - U8c has no input here. It is a list of lines to remove, and `bench/ui/activation/check.sh` is the place where a removed line must fail.

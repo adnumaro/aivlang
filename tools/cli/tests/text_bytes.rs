@@ -167,16 +167,24 @@ fn a_long_text_fits_a_repeated_group_and_an_explosion_is_cut() {
     .unwrap();
     let groups = |count| format!("^(a)+$|{}", "()".repeat(count));
     let (inside, outside) = (groups(30), groups(40));
-    // The engine raises if the levels take more than these KiB. So a level that
-    // grows in another version of OTP ends the program instead of passing 16 MB.
-    let measured = format!("(*LIMIT_HEAP=5430){}", groups(150));
+    // The engine raises if the levels take more than a third of 16 MB. So a level
+    // that grows in another version of OTP ends the program.
+    let third = "(*LIMIT_HEAP=5463)";
+    let (one, many) = (format!("{third}^(a)+$"), format!("{third}{}", groups(150)));
+    // A bracket that captures nothing takes no memory and lowers no limit.
+    let literal = format!("^(ab)+$|[{}]x", "(".repeat(900));
+    let plain = format!("^(ab)+$|{}", "(?:)".repeat(250));
+    let unheld = format!("{third}^(a)+$|{}", "(?:)".repeat(240));
     let cases = [
         ("^(ab)+$", "ab".repeat(16 * 1024), true),
         ("^(ab)+$", "ab".repeat(20 * 1024), false),
         (inside.as_str(), "a".repeat(4096), true),
         (outside.as_str(), "a".repeat(4096), false),
-        ("(*LIMIT_HEAP=4966)^(a)+$", "a".repeat(60_000), false),
-        (measured.as_str(), "a".repeat(60_000), false),
+        (one.as_str(), "a".repeat(60_000), false),
+        (many.as_str(), "a".repeat(60_000), false),
+        (literal.as_str(), "ab".repeat(1024), true),
+        (plain.as_str(), "ab".repeat(2048), true),
+        (unheld.as_str(), "a".repeat(60_000), false),
         ("^(ab)+$", "ab".repeat(2048), true),
         ("^(a|b)+$", "ab".repeat(2048), true),
         ("^([a-z]+ ?)+$", "ab ".repeat(1365), true),

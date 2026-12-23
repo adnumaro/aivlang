@@ -48,11 +48,14 @@ bool(_, F) -> F.
 %% One search holds at most 16 MB. A level of the engine takes 144 bytes and 16
 %% for each group, and three times that while its block doubles.
 matches(Text, Regex) when byte_size(Regex) =< 1024 ->
-    Groups = length(binary:matches(Regex, <<"(">>)),
-    Levels = 16777216 div (3 * (144 + 16 * Groups)),
-    try re:run(Text, Regex, [unicode, {capture, none}, {match_limit, 100000},
-                             {match_limit_recursion, Levels}]) =:= match
-    catch error:badarg -> false end;
+    try case re:compile(Regex, [unicode]) of
+        {ok, Pattern} ->
+            Groups = element(2, Pattern), %% Not documented. text_bytes.rs checks it.
+            Levels = 16777216 div (3 * (144 + 16 * Groups)),
+            re:run(Text, Pattern, [{capture, none}, {match_limit, 100000},
+                                   {match_limit_recursion, Levels}]) =:= match;
+        {error, _} -> false
+    end catch error:badarg -> false end;
 matches(_, _) -> false.
 split(B, <<>>) -> [B];
 split(B, Sep) -> binary:split(B, Sep, [global]).

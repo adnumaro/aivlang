@@ -126,4 +126,7 @@ probe invalid-range 'subject(129,"a{129,1}")' miss form
 probe invalid-pattern 'subject(4,"[")' miss form
 probe states-2048 'states("a{127}")' hit
 probe states-2049 'states("a{128}")' hit '2048 pattern states'
+probe states-2048-anchor 'states("a{126}$")' hit
+probe states-2049-anchor 'states("a{127}$")' hit '2048 pattern states'
+probe states-2049-escape 'states("a{127}\\z")' hit '2048 pattern states'
 exit "$failed"
