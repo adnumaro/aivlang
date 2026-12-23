@@ -4,7 +4,7 @@ import { siteHeader, siteStyles } from './shell.mjs'
 export const homeRelease = {
   version: '0.3.0-dev.10',
   status: 'Development build',
-  notesDigest: '4f381646d9d02f8c42cf60204bab6379bb5cbe95c052bab70110e0f732ecf98d'
+  notesDigest: '5c3f9ae859fe45ebe24e2fa8837e1a2bc406e77124dc4b1b7ff568f846a9c6d3'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -76,7 +76,7 @@ function feature(id) {
   <div>
     <div class="meta"><strong>Featured study</strong><time datetime="2026-12-20">20 Dec 2026</time><span>0.3.0-dev.2</span><span>Edition 4</span></div>
     <h3><a href="./branching-stories/index.html">Branching Stories · Authoring pilot ${arrow}</a></h3>
-    <p>36 isolated builds across six stacks used the same English brief for sheets, branching flows and private media. 14 voluntary finishes and 22 input stops. Authoring costs were recorded.</p>
+    <p>36 isolated builds across six stacks used the same English brief for sheets, branching flows and private media. 14 builds stopped on their own and handed off their work, and 22 reached the input limit. Authoring costs were recorded.</p>
     <p class="interim"><strong>Interim update · <time datetime="2026-12-21">21 Dec 2026</time></strong> Functional review is paused. Product quality remains open.</p>
   </div>
 </article>`
@@ -120,12 +120,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>One match has a budget</h3>
-        <p>One <code>matches</code> call on OTP may use 1,000,000 reductions and 16 MB of memory, and past either one it answers <code>False</code>. Searches that took 2 to 51 s on 64 KB now end in about 0.1 s or less. A pattern with a recursion always answers <code>False</code>.</p>
+        <h3>Every pattern match has a budget</h3>
+        <p>On Erlang/OTP, one call to <code>matches</code>, which tests a text against a regular expression, may use 1,000,000 reductions and 16 MB of memory. Past either limit it answers <code>False</code>. Searches that took 2 to 51 s on 64 KB of text now end in about 0.1 s or less. A pattern with a recursion always answers <code>False</code>.</p>
       </div>
       <div>
-        <h3>Where the limits end</h3>
-        <p>When a search uses up its budget, OTP answers <code>False</code> and ARM64 can answer <code>True</code>. A file of recorded replies above 64 MiB is refused before the Kit reads it, but the files together have no limit.</p>
+        <h3>What the limits do not cover</h3>
+        <p>When a search uses up its budget, a program on Erlang/OTP answers <code>False</code> and the same program compiled for ARM64 can answer <code>True</code>. The Kit, the command-line tool of Aiv, refuses a file of recorded service replies above 64 MiB before it reads it, but the files together have no limit.</p>
       </div>
     </div>
   </div>
@@ -180,7 +180,9 @@ function research({ versions, topics, entries, pilot }) {
   <h2>How to read the results</h2>
   <div>
     <h3>Dates and scope</h3>
-    <p>Dates identify version snapshots. A study may have run on another day. Each record describes a trial with an author, a comparison with a measured difference, or a probe of what the compiler and the Kit catch and miss. A version that ran none has no section. A single run can support several records. Counts across releases can overlap.</p>
+    <p>Dates identify version snapshots. A study may have run on another day. Each record describes a trial with an author, a comparison with a measured difference, or a probe of what the compiler and the Kit catch and miss. A version without such a study has no section. A single run can support several records. Counts across releases can overlap.</p>
+    <h3>Words in the records</h3>
+    <p>An author is the AI agent that writes or changes a program in a trial. The Kit is <code>aivk</code>, the command-line tool of Aiv. A lesson is the text that teaches an author one part of the language. An edition was a numbered version of the syntax, and Aiv now has a single syntax. A code such as P007 or T001 identifies one diagnostic of the compiler or the Kit.</p>
     <h3>What was measured</h3>
     <p>Open a record for its method, limits and original evidence. A replay checks a saved answer, including any failed attempts. It adds no new author submission. Source tokens, repair effort and full session costs measure different things. A general cost advantage remains unproven.</p>
     <h3>Reproducing a result</h3>
