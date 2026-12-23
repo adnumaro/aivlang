@@ -466,39 +466,34 @@ impl World {
         }
         self.say(format!("a pass of {project} stops {}", STOPS[stop].0));
         self.look();
-        // Which charges it was told of, as the provider tells it.
-        let mut holds = Vec::new();
+        // What the provider told it, and whether the queue knows that already. A
+        // host stops the first time it gets to a place, and it makes every call
+        // before its first lookup. So one that stops before it tells the queue has
+        // the answer to its only call, and later the queue has all of them.
+        let (mut holds, mut told, mut looked) = (Vec::new(), Vec::new(), Vec::new());
         for (i, then) in before.iter().enumerate() {
             let now = &self.decisions[i];
-            if (stop == 2 || stop == 5)
-                && now.attempts > then.0
-                && ["good", "twin", "garbled"].contains(&now.case())
-            {
-                holds.push((i, now.charge(false)));
+            if now.attempts > then.0 && ["good", "twin", "garbled"].contains(&now.case()) {
+                if stop <= 3 { &mut holds } else { &mut told }.push((i, now.charge(false)));
             }
-            if (stop == 4 || stop == 5) && now.found > then.1 {
-                holds.push((i, now.charge(true)));
+            if now.found > then.1 {
+                if stop == 4 { &mut holds } else { &mut told }.push((i, now.charge(true)));
+            }
+            if now.looked > then.2 {
+                looked.push((i, now.charge(true)));
             }
         }
-        // Such a lookup counts only once nobody will ask again.
-        let mut unread = None;
-        if stop == 6 {
-            let looked = |i: &usize| self.decisions[*i].looked > before[*i].2;
-            unread = (0..before.len())
-                .find(looked)
-                .map(|i| (i, self.decisions[i].charge(true)));
+        for (at, charge) in told {
+            self.decisions[at].hears(charge);
         }
-        // Before it reports, all of that is in the queue already.
-        if stop == 5 {
-            for (i, then) in before.iter().enumerate() {
-                let looked = self.decisions[i].charge(true);
-                if self.decisions[i].looked > then.2 {
-                    self.decisions[i].perhaps.insert(looked);
-                }
-            }
-            for (at, charge) in holds.drain(..) {
-                self.decisions[at].hears(charge);
-            }
+        // A lookup that nobody can read counts only once nobody will ask again.
+        let unread = if stop == 6 && looked.len() == 1 {
+            looked.pop()
+        } else {
+            None
+        };
+        for (at, charge) in looked {
+            self.decisions[at].perhaps.insert(charge);
         }
         self.sleepers.push(Sleeper {
             child,
