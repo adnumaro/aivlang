@@ -1,0 +1,30 @@
+tools/cli/src/contract.rs
+  s_9fe5af6fc45430::t_72756665607a16 1319-1322,1325-1327
+  s_9fe5af6fc45430::t_777b1b96a96ec3 1323
+tools/cli/tests/contract_review.rs
+  s_9fe5af6fc45430::t_72756665607a16 147-156,445,801-802,806-809,811-832,834-836
+  s_9fe5af6fc45430::t_da9e6633ad0f46 762-770,788-798
+  s_9fe5af6fc45430::t_370984e35b2cb8 799-800
+tools/cli/src/contract/evidence.rs
+  s_9fe5af6fc45430::t_72756665607a16 16,79,81
+tools/cli/tests/contracts.rs
+  s_9fe5af6fc45430::t_72756665607a16 3136,3178-3185
+tools/cli/src/contract/review.rs
+  s_9fe5af6fc45430::t_72756665607a16 366,394-396,410-413,416,421-427,441-442
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "57df31e45aec441270718a9cca14d6c9e36afb83",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
