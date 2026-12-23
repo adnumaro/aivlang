@@ -89,8 +89,8 @@ State = ["Open", "Shut"]
     assert_eq!(made["allowed"], 6);
     let source = fs::read_to_string(out.join("src/main.aivl")).unwrap();
     assert!(source.contains(" -> case "), "{source}");
-    assert!(source.contains("\n    domain."), "{source}");
-    assert!(!source.contains(['{', '}']), "{source}");
+    assert!(source.contains("\n    Shut -> "), "{source}");
+    assert!(!source.contains(['{', '}', ':', '.']), "{source}");
 }
 
 #[test]
@@ -125,7 +125,7 @@ fn pin_covers_obligations_bytes_and_the_checked_artifact() {
     check("--output", "G909");
     let main = out.join("src/main.aivl");
     let saved = fs::read_to_string(&main).unwrap();
-    assert!(saved.contains(" = case role\n  domain."), "{saved}");
+    assert!(saved.contains(" = case role\n  Guest ->"), "{saved}");
     fs::write(&main, format!("{saved}\n")).unwrap();
     check("--verify", "G911");
     fs::write(&main, saved).unwrap();
@@ -133,7 +133,7 @@ fn pin_covers_obligations_bytes_and_the_checked_artifact() {
     assert!(
         fs::read_to_string(&manifest)
             .unwrap()
-            .starts_with("edition = 4\n")
+            .starts_with("edition = 5\n")
     );
     fs::write(
         &manifest,
@@ -154,13 +154,8 @@ fn even_irrelevant_enums_require_review_when_the_domain_grows() {
         let out = dir.path().join(name);
         generate(&["decide", file], &out);
         let domain = out.join("src/domain.aivl");
-        fs::write(
-            &domain,
-            fs::read_to_string(&domain)
-                .unwrap()
-                .replace("Editor }", "Editor Reviewer }"),
-        )
-        .unwrap();
+        let types = fs::read_to_string(&domain).unwrap();
+        fs::write(&domain, format!("{} | Reviewer\n", types.trim_end())).unwrap();
         let err = run(&["check", path(&out), "--json"], "T001");
         assert!(err["message"].as_str().unwrap().contains("Reviewer"));
     }

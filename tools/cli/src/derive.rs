@@ -52,7 +52,7 @@ fn quorum(sentence: &str) -> Result<u8, Diagnostic> {
         .ok_or_else(||error("Unresolved requirement. Change only the quorum with 'Require 3 approvals.' or 'Exige 3 aprobaciones.'. Review other changes in the specification."))
 }
 
-const DOMAIN: &str = "pub type Status { Draft Published }\npub type Document { Document(status: Status, title: String, content: String) }\n";
+const DOMAIN: &str = "Status = Draft | Published\nDocument(status Status, title String, content String)\n";
 // Check the proposal without rewriting accepted text.
 fn predicate(doc: &advice::Document) -> String {
     let [title, content] = doc.reject_blank();
@@ -81,7 +81,7 @@ fn manifest(minimum: u8, role: &str, doc: &advice::Document) -> String {
         status.push_str(" Exp");
     }
     format!(
-        r#"edition = 4
+        r#"edition = 5
 entry = "review"
 
 [modules.review]

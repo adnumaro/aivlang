@@ -170,7 +170,8 @@ impl Index {
         destinations: &Destinations,
     ) -> Result<Self, Diagnostic> {
         let mut index = Self::default();
-        for (name, source) in sources {
+        let written = |name: &String| policies.get(name).is_none_or(|policy| !policy.generated);
+        for (name, source) in sources.iter().filter(|(name, _)| written(name)) {
             let mut tokens = scan(name, source)?;
             reserved::free(source, &mut tokens);
             no_imports(name, &tokens)?;

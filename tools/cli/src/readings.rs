@@ -1,7 +1,6 @@
 //! Read a request before implementing it. Issue the author's task, check each
 //! reply and compare the checked rules. No step calls a model.
-//! Open choices live in these reports. They are never Edition 4 syntax.
-use aiv_transition::show::{self, Message};
+//! Open choices live in these reports. They are never syntax of the language.
 use crate::{Diagnostic, decision, infra, operation::Sources, project, runtime};
 use aiv_core::{
     ast::{
@@ -15,6 +14,7 @@ use aiv_core::{
     strings::convert_string_escape_chars,
     type_::{Type, collapse_links},
 };
+use aiv_transition::show::{self, Message};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::{
@@ -63,18 +63,12 @@ fn invalid(code: &str, message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project(code, message)
 }
 
-fn qualified(ty: &str) -> String {
-    let module = if matches!(ty, "Bool" | "Int" | "String") {
-        ""
-    } else {
-        "domain."
-    };
-    format!("{module}{ty}")
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
+    /// The stored trial of 21 December 2026 has no edition. It is written in edition 4.
+    #[serde(default = "stored")]
+    edition: u8,
     decision: String,
     sentences: Vec<String>,
     inputs: Vec<String>,
@@ -84,6 +78,10 @@ struct Request {
     header: String,
     #[serde(skip)]
     shape: Vec<Input>,
+}
+
+fn stored() -> u8 {
+    4
 }
 
 struct Input {
@@ -114,6 +112,7 @@ impl Request {
             || request.sentences.is_empty()
             || !request.sentences.iter().all(|s| line(s))
             || request.inputs.is_empty()
+            || !matches!(request.edition, 4 | 5)
         {
             return Err(invalid(
                 "RD01",
@@ -123,7 +122,7 @@ impl Request {
         request.header = "main".into();
         for input in &request.inputs {
             let (name, ty) = input
-                .split_once(':')
+                .split_once(request.between())
                 .filter(|(name, ty)| {
                     infra::identifier(name)
                         && !matches!(*name, "main" | "domain")
@@ -131,14 +130,33 @@ impl Request {
                         && ty.bytes().all(|c| c.is_ascii_alphanumeric())
                 })
                 .ok_or_else(|| {
-                    invalid("RD01", format!("Expected a name:Type input · {input:?}"))
+                    let form = ["name", request.between(), "Type"].concat();
+                    invalid("RD01", format!("Expected a {form} input · {input:?}"))
                 })?;
-            request.header += &format!(" {name}:{}", qualified(ty));
+            request.header += &request.typed(name, ty);
         }
         request.header += " =";
         let app = request.compile(&format!("{} False\n", request.header), sources)?;
         request.shape = shape(&app)?;
         Ok(request)
+    }
+
+    /// What stands between a name and its type.
+    fn between(&self) -> &'static str {
+        if self.edition == 5 { " " } else { ":" }
+    }
+
+    /// What names a type or a value of the request's own module.
+    fn domain_prefix(&self) -> &'static str {
+        if self.edition == 5 { "" } else { "domain." }
+    }
+
+    fn typed(&self, name: &str, ty: &str) -> String {
+        let module = match ty {
+            "Bool" | "Int" | "String" => "",
+            _ => self.domain_prefix(),
+        };
+        format!(" {name}{}{module}{ty}", self.between())
     }
 
     // The policy of a module that holds one candidate rule or its parts.
@@ -161,7 +179,8 @@ impl Request {
     /// The normal check of one rule beside the request's own types.
     fn compile(&self, code: &str, sources: &mut Sources) -> Result<project::Checked, Diagnostic> {
         let mut manifest = format!(
-            "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\n\n{}",
+            "edition = {}\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\n\n{}",
+            self.edition,
             self.policy("reply", &["main".into()])
         );
         *sources = BTreeMap::from([
@@ -169,7 +188,7 @@ impl Request {
             ("reply".into(), code.into()),
         ]);
         self.domain(&mut manifest, sources);
-        project::check_config(&manifest, sources, &Default::default())
+        project::check_given(&manifest, sources)
     }
 
     fn ticket(&self, contrast: bool) -> String {
@@ -828,7 +847,7 @@ struct Fact {
 type Facts = BTreeMap<usize, BTreeSet<usize>>;
 
 struct Situations<'a> {
-    inputs: &'a [Input],
+    request: &'a Request,
     fields: Vec<Field<'a>>,
     rows: Vec<Vec<usize>>,
     facts: Vec<Fact>,
@@ -837,9 +856,9 @@ struct Situations<'a> {
 }
 
 impl<'a> Situations<'a> {
-    fn derive(inputs: &'a [Input], replies: &[Reply]) -> Result<Self, Diagnostic> {
+    fn derive(request: &'a Request, replies: &[Reply]) -> Result<Self, Diagnostic> {
         let mut fields: Vec<Field> = Vec::new();
-        for input in inputs {
+        for input in &request.shape {
             for (name, kind) in &input.fields {
                 fields.push(Field {
                     path: if input.constructor.is_some() {
@@ -905,7 +924,7 @@ impl<'a> Situations<'a> {
                     .collect(),
                 Kind::Enum(names) => names
                     .iter()
-                    .map(|n| (format!("domain.{n}"), json!(n)))
+                    .map(|n| (format!("{}{n}", request.domain_prefix()), json!(n)))
                     .collect(),
             };
             for i in members {
@@ -969,7 +988,7 @@ impl<'a> Situations<'a> {
             .map(|row| facts.iter().map(|fact| value(row, fact)).collect())
             .collect();
         Ok(Self {
-            inputs,
+            request,
             fields,
             rows,
             facts,
@@ -981,7 +1000,8 @@ impl<'a> Situations<'a> {
     fn call(&self, row: &[usize]) -> String {
         let mut values = row.iter().zip(&self.fields).map(|(i, f)| &f.values[*i].0);
         let arguments: Vec<_> = self
-            .inputs
+            .request
+            .shape
             .iter()
             .map(|input| {
                 let fields: Vec<_> = values
@@ -990,7 +1010,17 @@ impl<'a> Situations<'a> {
                     .map(String::as_str)
                     .collect();
                 match &input.constructor {
-                    Some(name) => format!("domain.{name}({})", fields.join(", ")),
+                    Some(name) if self.request.edition == 5 && fields.len() > 1 => {
+                        let names = input.fields.iter().map(|(name, _)| name);
+                        let fields = names
+                            .zip(fields)
+                            .map(|(name, value)| format!("{name}: {value}"));
+                        format!("{name}({})", fields.collect::<Vec<_>>().join(", "))
+                    }
+                    Some(name) => {
+                        let module = self.request.domain_prefix();
+                        format!("{module}{name}({})", fields.join(", "))
+                    }
                     None => fields.concat(),
                 }
             })
@@ -1001,7 +1031,7 @@ impl<'a> Situations<'a> {
     fn case(&self, row: &[usize]) -> Value {
         let mut values = row.iter().zip(&self.fields).map(|(i, f)| &f.values[*i].1);
         let mut case = Map::new();
-        for input in self.inputs {
+        for input in &self.request.shape {
             let value = if input.constructor.is_some() {
                 let names = input.fields.iter().map(|(name, _)| name.clone());
                 Value::Object(names.zip(values.by_ref().cloned()).collect())
@@ -1345,7 +1375,7 @@ fn observe<'a>(
     request: &'a Request,
     replies: &[Reply],
 ) -> Result<(Situations<'a>, Vec<Outcome>), Diagnostic> {
-    let situations = Situations::derive(&request.shape, replies)?;
+    let situations = Situations::derive(request, replies)?;
     let mut sources = Sources::new();
     let mut rules = String::new();
     let mut imports = String::from("\"aiv/console\"");
@@ -1386,13 +1416,17 @@ fn observe<'a>(
         imports += ", \"domain\"";
     }
     let mut manifest = format!(
-        "edition = 4\nentry = \"probe\"\n\n[modules.probe]\nexports = [\"main\"]\nimports = [{imports}]\ngrants = [\"Print\"]\n\n{rules}"
+        "edition = {}\nentry = \"probe\"\n\n[modules.probe]\nexports = [\"main\"]\nimports = [{imports}]\ngrants = [\"Print\"]\n\n{rules}",
+        request.edition
     );
     request.domain(&mut manifest, &mut sources);
     let mut header = String::from("ask");
     for (name, input) in names.iter().zip(&request.inputs) {
-        let ty = input.split_once(':').expect("validated input").1;
-        header += &format!(" {name}:{}", qualified(ty));
+        let ty = input
+            .split_once(request.between())
+            .expect("validated input")
+            .1;
+        header += &request.typed(name, ty);
     }
     let mut probe = format!(
         "bit ok = case ok\n  True -> \"1\"\n  False -> \"0\"\n\n{header} = {}\n",
@@ -1405,12 +1439,16 @@ fn observe<'a>(
             .map(|row| format!("ask({})", situations.call(row)))
             .collect();
         probe += &format!("\nsome_{i} = {}\n", chunk.join(" <> "));
-        calls.push(format!("some_{i}()"));
+        calls.push(format!(
+            "some_{i}{}",
+            if request.edition == 5 { "" } else { "()" }
+        ));
     }
-    probe += &format!("\nmain!Print = ~p({})\n", calls.join(" <> "));
+    let print = if request.edition == 5 { "print" } else { "~p" };
+    probe += &format!("\nmain!Print = {print}({})\n", calls.join(" <> "));
     sources.insert("probe".into(), probe);
 
-    let app = project::check_config(&manifest, &mut sources, &Default::default())?;
+    let app = project::check_given(&manifest, &mut sources)?;
     let dir = tempfile::tempdir()?;
     let program = runtime::compile(&app, dir.path())?;
     // Checked rows hold comparisons only, so every rule terminates.

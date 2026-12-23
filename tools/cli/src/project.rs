@@ -406,6 +406,33 @@ fn check_rules(
     }
 }
 
+/// A program whose headers the Kit wrote. Its author cannot remove their annotations, and
+/// P010 is the last rule, so a program that gets there has passed every other one.
+pub(crate) fn check_given(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+) -> Result<Checked, Diagnostic> {
+    let written = sources.clone();
+    match check_config(config, sources, &Default::default()) {
+        Err(error) if error.code == "P010" => {
+            *sources = written;
+            check_once(config, sources, Target::Erlang)
+        }
+        checked => checked,
+    }
+}
+
+/// Generated headers name every type. Remove the ones that the body already gives.
+pub(crate) fn drop_needless(config: &str, sources: &mut BTreeMap<String, String>) {
+    let refused = check_config(config, &mut sources.clone(), &Default::default()).err();
+    let refused = refused.filter(|error| error.code == "P010");
+    for edit in refused.iter().filter_map(mechanical).flatten() {
+        if let Some(source) = sources.get_mut(&edit.module) {
+            edit.apply(source);
+        }
+    }
+}
+
 /// The one rewrite of a refusal that leaves nothing to decide.
 pub(crate) fn mechanical(error: &Diagnostic) -> Option<&[Edit]> {
     match error.cause.as_ref()?.evidence.as_ref()? {
@@ -453,7 +480,12 @@ fn settle(
     mut first: Diagnostic,
 ) -> Diagnostic {
     let module = first.module.clone();
-    let Some(before) = written.get(&module) else {
+    // The clauses of a transition are no equations. Nothing here can close or respell them.
+    let clauses = |manifest: Manifest| {
+        let mut operations = manifest.transitions.into_keys();
+        operations.any(|op| op.split_once('.').is_some_and(|(name, _)| name == module))
+    };
+    let (Some(before), false) = (written.get(&module), manifest(config).is_ok_and(clauses)) else {
         return first;
     };
     let certain = mechanical(&first).is_some();
@@ -511,7 +543,10 @@ fn settle(
         let place = error.offset as usize;
         // What a hole leaves open can break a rule about the whole program.
         let own = error.code.starts_with("P0")
-            || matches!(error.code.as_str(), "T001" | "T006" | "E201" | "E203" | "A002");
+            || matches!(
+                error.code.as_str(),
+                "T001" | "T006" | "E201" | "E203" | "A002"
+            );
         let Some(source) = open
             .get_mut(&error.module)
             .filter(|_| own || closed.is_empty())
@@ -825,7 +860,7 @@ fn check_once(
         web,
         edition,
         entry,
-        modules,
+        mut modules,
         transitions,
         intent,
         inputs,
@@ -887,6 +922,9 @@ fn check_once(
                 .declared(&["transitions", operation], source_of(module))
         })?;
         *body = schema.compile(module, name, body)?;
+        if let Some(policy) = modules.get_mut(module) {
+            policy.generated = true;
+        }
     }
     let mut app = check_modules(entry, modules, &mut generated, profile)?;
     bind(&mut app, web)?;
@@ -1041,6 +1079,13 @@ fn infer_modules(
             crate::equations::parse(name, source, policy, inputs.get(name), edition, &names)
         };
         let ast = if is_gleam {
+            parse_application(name, src)?
+        } else if policy.generated {
+            let pure = policy
+                .exports
+                .iter()
+                .map(|op| (format!("{name}.{op}"), BTreeSet::new()));
+            contracts.extend(pure);
             parse_application(name, src)?
         } else if equations
             && let Some((ast, rows)) = read(src).map_err(|error| match edition {
@@ -1254,7 +1299,10 @@ fn infer_modules(
         .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
     if canonical {
-        for (name, ast) in &modules {
+        for (name, ast) in modules
+            .iter()
+            .filter(|(name, _)| !policies[*name].generated)
+        {
             crate::equations::canonical::typed(name, &sources[name], ast, edition == 5)?;
         }
     }

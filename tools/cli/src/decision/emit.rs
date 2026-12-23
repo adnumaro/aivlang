@@ -17,7 +17,7 @@ fn variants(input: &Input, selected: &[usize], scope: Option<&TypedModule>) -> S
         .map(|&i| {
             let name = input.values[i].as_str().expect("checked constructor");
             let Some(ast) = scope else {
-                return format!("domain.{name}");
+                return name.to_owned();
             };
             match ast.names.named_constructor(&owner.into(), &name.into()) {
                 NameContextInformation::Qualified(alias, variant) => format!("{alias}.{variant}"),

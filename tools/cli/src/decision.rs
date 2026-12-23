@@ -3,8 +3,8 @@
 mod contract;
 mod emit;
 
-use aiv_transition::show;
 use crate::{Diagnostic, EXT, MANIFEST, compose, operation, project, runtime, witness};
+use aiv_transition::show;
 use contract::{Input, Plan};
 use serde_json::json;
 use std::{
@@ -84,17 +84,16 @@ impl Project {
         let mut header = op.clone();
         let mut types = BTreeMap::new();
         for input in &plan.inputs {
-            header.push_str(&format!(" {}:", input.name));
+            header.push_str(&format!(" {} ", input.name));
             if input.ty != "Bool" {
-                header.push_str("domain.");
                 types.insert(&input.ty, &input.values);
             }
             header.push_str(&input.ty);
         }
         let mut manifest = format!(
-            "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"{op}\"]\n"
+            "edition = 5\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"{op}\"]\n"
         );
-        let body = emit::body(plan, None, 4);
+        let body = emit::body(plan, None, 5);
         let mut sources =
             BTreeMap::from([("main".into(), format!("main = Nil\n\n{header} = {body}\n"))]);
         if !types.is_empty() {
@@ -105,11 +104,12 @@ impl Project {
                     .iter()
                     .map(|v| v.as_str().unwrap())
                     .collect::<Vec<_>>()
-                    .join(" ");
-                domain.push_str(&format!("pub type {name} {{ {variants} }}\n"));
+                    .join(" | ");
+                domain.push_str(&format!("{name} = {variants}\n"));
             }
             sources.insert("domain".into(), domain);
         }
+        project::drop_needless(&manifest, &mut sources);
         Self {
             manifest,
             sources,
@@ -230,12 +230,7 @@ fn revised(
         plan.coverage = contract::check(&plan, text)?;
     }
     if target.changed > 0 {
-        let app = operation::check(
-            &project.manifest,
-            false,
-            &project.sources,
-            &project.beside,
-        )?;
+        let app = operation::check(&project.manifest, false, &project.sources, &project.beside)?;
         let edit = operation::select(&app, &project.sources, op)?;
         let edition = project::contract(&project.manifest, op)?.0;
         let body = emit::body(&plan, Some(&app.modules[edit.module]), edition);

@@ -8,7 +8,22 @@ const TRIAL: &str = "../../bench/readings";
 const AUTHORS: [&str; 6] = [
     "opus-1", "opus-2", "sonnet-1", "sonnet-2", "haiku-1", "haiku-2",
 ];
-const HEADER: &str = "main who:domain.Person expense:domain.Expense =";
+const STORED: &str = "main who:domain.Person expense:domain.Expense =";
+const HEADER: &str = "main who Person expense Expense =";
+/// The same decision in the new syntax. A fixture, written for these tests.
+const REQUEST: &str = r#"edition = 5
+decision = "may `who` approve `expense` right now?"
+sentences = [
+  "I want the team to approve expenses without me.",
+  "Nobody approves their own.",
+  "A manager approves the big ones.",
+]
+inputs = ["who Person", "expense Expense"]
+types = """
+Person(name String, manager Bool)
+Expense(author String, amount Int, approved Bool)
+"""
+"#;
 
 fn kit(args: &[&str]) -> (bool, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_aivk"))
@@ -77,6 +92,11 @@ impl Desk {
     }
 }
 
+/// Several requests of one test get a file each.
+fn written(desk: &Desk) -> String {
+    desk.file("written.toml", REQUEST)
+}
+
 /// A handwritten reply. Each row comes with its reason.
 fn rule(header: &str, rows: &[(&str, &str)]) -> Value {
     let code = rows
@@ -128,7 +148,7 @@ fn the_ticket_holds_the_archived_request_and_one_reply_shape() {
         "[2] \"",
         "[3] \"",
         "pub type Expense",
-        HEADER,
+        STORED,
         "\"why\"",
         "assumed",
     ] {
@@ -309,7 +329,7 @@ fn three_separate_points_stay_apart_however_the_rule_is_written() {
         ("_ -> True", "1"),
     ];
     let strict = desk.file("strict.json", rule(HEADER, &rows));
-    let report = compare(&request(), &[strict.clone(), loose.clone()]);
+    let report = compare(&written(&desk), &[strict.clone(), loose.clone()]);
     let open = report["open_decisions"].as_array().unwrap();
     assert_eq!(open.len(), 3, "{report}");
     let over = "expense.amount > 1000 -> who.manager";
@@ -389,9 +409,9 @@ fn three_separate_points_stay_apart_however_the_rule_is_written() {
         ),
     ] {
         let other = desk.file(&format!("{name}.json"), rule(HEADER, &rows));
-        let same = compare(&request(), &[strict.clone(), other.clone()]);
+        let same = compare(&written(&desk), &[strict.clone(), other.clone()]);
         assert_eq!(same["open_decisions"], json!([]), "{name} is the same rule");
-        let report = compare(&request(), &[other, loose.clone()]);
+        let report = compare(&written(&desk), &[other, loose.clone()]);
         let open = report["open_decisions"].as_array().unwrap();
         let found: Vec<_> = open.iter().map(|d| d["where"].clone()).collect();
         assert_eq!(found, points, "{name}");
@@ -403,8 +423,8 @@ fn two_spellings_of_one_rule_give_the_same_decisions() {
     let desk = Desk::new();
     let two = desk.file(
         "two.toml",
-        trial("request.toml").replace(
-            "  \"Quiero que la gente del equipo pueda aprobar gastos sin depender de mí.\",\n",
+        REQUEST.replace(
+            "  \"I want the team to approve expenses without me.\",\n",
             "",
         ),
     );
@@ -461,11 +481,11 @@ fn each_exemption_is_one_decision_with_its_facts() {
     let desk = Desk::new();
     let request = desk.file(
         "order.toml",
-        "decision = \"may it ship?\"\nsentences = [\"Ship it.\"]\ninputs = [\"size:Int\", \"vip:Bool\", \"urgent:Bool\"]\n",
+        "edition = 5\ndecision = \"may it ship?\"\nsentences = [\"Ship it.\"]\ninputs = [\"size Int\", \"vip Bool\", \"urgent Bool\"]\n",
     );
     let reply = |name: &str, rows: &[&str]| {
         let rows: Vec<_> = rows.iter().map(|row| (*row, "1")).collect();
-        desk.file(name, rule("main size:Int vip:Bool urgent:Bool =", &rows))
+        desk.file(name, rule("main size Int vip Bool urgent Bool =", &rows))
     };
     let because = |replies: [String; 2], side: &str| -> Vec<Value> {
         let report = compare(&request, &replies);
@@ -507,10 +527,10 @@ fn each_exemption_is_one_decision_with_its_facts() {
 #[test]
 fn ordered_limits_give_one_decision_for_each_band() {
     let desk = Desk::new();
-    let header = "main price:Int budget:Int spent:Int =";
+    let header = "main price Int budget Int spent Int =";
     let request = desk.file(
         "order.toml",
-        "decision = \"may we buy it?\"\nsentences = [\"Watch the money.\"]\ninputs = [\"price:Int\", \"budget:Int\", \"spent:Int\"]\n",
+        "edition = 5\ndecision = \"may we buy it?\"\nsentences = [\"Watch the money.\"]\ninputs = [\"price Int\", \"budget Int\", \"spent Int\"]\n",
     );
     let replies = [(100, 10), (500, 20), (1000, 30)].map(|(price, spent)| {
         let rows = [
@@ -572,13 +592,13 @@ fn ordered_limits_give_one_decision_for_each_band() {
 #[test]
 fn a_literal_is_tried_only_on_the_fields_it_meets() {
     let desk = Desk::new();
-    let unread: Vec<_> = (0..12).map(|i| format!("other{i}:Bool")).collect();
+    let unread: Vec<_> = (0..12).map(|i| format!("other{i} Bool")).collect();
     let inputs = [
-        "amount:Int",
-        "weight:Int",
-        "checked:Bool",
-        "vip:Bool",
-        "paid:Bool",
+        "amount Int",
+        "weight Int",
+        "checked Bool",
+        "vip Bool",
+        "paid Bool",
     ];
     for extra in [&[][..], &unread] {
         let inputs: Vec<_> = inputs
@@ -588,7 +608,7 @@ fn a_literal_is_tried_only_on_the_fields_it_meets() {
         let request = desk.file(
             "orders.toml",
             format!(
-                "decision = \"may the order ship?\"\nsentences = [\"Small orders ship at once.\", \"Heavy ones need a check.\"]\ninputs = {inputs:?}\n"
+                "edition = 5\ndecision = \"may the order ship?\"\nsentences = [\"Small orders ship at once.\", \"Heavy ones need a check.\"]\ninputs = {inputs:?}\n"
             ),
         );
         let header = format!("main {} =", inputs.join(" "));
@@ -627,7 +647,7 @@ fn a_row_that_never_decides_answers_for_no_sentence() {
     let desk = Desk::new();
     let refuse = |rows: &[(&str, &str)], code: &str| {
         let reply = desk.file("reply.json", rule(HEADER, rows));
-        let error = refused(&["check", &request(), &reply], code);
+        let error = refused(&["check", &written(&desk), &reply], code);
         error["message"].as_str().unwrap().to_string()
     };
     let impossible = "expense.amount < 0 && expense.amount > 0 -> False";
@@ -663,7 +683,7 @@ fn a_row_that_never_decides_answers_for_no_sentence() {
         ]
     };
     let good = desk.file("good.json", rule(HEADER, &all("assumed")));
-    let report = accepted(&["check", &request(), &good]);
+    let report = accepted(&["check", &written(&desk), &good]);
     // By hand: 499 to 501 and one value on each side. Both flags are free.
     let decides: Vec<_> = report["rows"]
         .as_array()
@@ -681,7 +701,7 @@ fn a_row_that_never_decides_answers_for_no_sentence() {
     assert!(refuse(&unfinished, "RD04").contains("Only the last row cites sentence 1"));
 
     let bad = desk.file("bad.json", rule(HEADER, &rows));
-    let error = refused(&["compare", &request(), &good, &bad], "RD07");
+    let error = refused(&["compare", &written(&desk), &good, &bad], "RD07");
     assert_eq!(error["details"]["reply"], bad);
 }
 
@@ -697,7 +717,7 @@ fn one_decision_with_a_hole_is_reported_once() {
         let rows = [own, (row, "3"), ("_ -> True", "1")];
         desk.file(&format!("{name}.json"), rule(HEADER, &rows))
     });
-    let report = compare(&request(), &[only, any]);
+    let report = compare(&written(&desk), &[only, any]);
     let [point] = report["open_decisions"].as_array().unwrap().as_slice() else {
         panic!("{report}")
     };
@@ -713,13 +733,13 @@ fn an_escaped_text_is_the_same_literal_as_the_plain_one() {
     let desk = Desk::new();
     let request = desk.file(
         "tags.toml",
-        "decision = \"ok?\"\nsentences = [\"Decide by tag.\"]\ninputs = [\"tag:String\"]\n",
+        "edition = 5\ndecision = \"ok?\"\nsentences = [\"Decide by tag.\"]\ninputs = [\"tag String\"]\n",
     );
     let tagged = |name: &str, tag: &str, rest: &str| {
         let row = format!("tag == \"{tag}\" -> True");
         let last = format!("_ -> {rest}");
         let rows = [(row.as_str(), "1"), (last.as_str(), "1")];
-        desk.file(name, rule("main tag:String =", &rows))
+        desk.file(name, rule("main tag String =", &rows))
     };
     let escaped = tagged("escaped.json", "\\u{61}", "False");
     let anything = tagged("anything.json", "z", "True");
@@ -766,7 +786,7 @@ fn a_rule_must_pass_the_normal_check_and_stay_comparable() {
     let desk = Desk::new();
     let check = |code: String, expected: &str| {
         let reply = desk.file("reply.json", json!({"code":code,"why":[]}));
-        refused(&["check", &request(), &reply], expected)
+        refused(&["check", &written(&desk), &reply], expected)
     };
     let error = check(
         format!("{HEADER}\n  expense.total > 5 -> False\n  _ -> True"),
@@ -780,7 +800,7 @@ fn a_rule_must_pass_the_normal_check_and_stay_comparable() {
     for rows in [
         "expense.amount * 2 > 1000 -> False\n  _ -> True",
         "expense.amount > 9007199254740993 -> False\n  _ -> True",
-        "expense.approved -> False\n  _ -> late(who)\n\nlate who:domain.Person = who.manager",
+        "expense.approved -> False\n  _ -> late(who)\n\nlate who Person = who.manager",
         "expense.approved -> \"no\"\n  _ -> \"yes\"",
     ] {
         check(format!("{HEADER}\n  {rows}"), "RD05");
@@ -806,15 +826,16 @@ fn literals_match_by_value_and_two_integers_meet_without_any_literal() {
     let desk = Desk::new();
     let request = desk.file(
         "request.toml",
-        r#"decision = "may the order ship?"
+        r#"edition = 5
+decision = "may the order ship?"
 sentences = ["Orders above 1,000 units or below -5 wait, even at 0.500 or 2.5 each.", "Travel ships when the stock covers it.", "The tag vip always ships."]
-inputs = ["asked:Int", "stock:Int", "kind:Kind", "tag:String"]
-types = "pub type Kind { Travel Office }"
+inputs = ["asked Int", "stock Int", "kind Kind", "tag String"]
+types = "Kind = Travel | Office"
 "#,
     );
     let order = |name: &str, limit: &str, covers: &str| {
         let code = format!(
-            "main asked:Int stock:Int kind:domain.Kind tag:String =\n  tag == \"vip\" -> True\n  asked > {limit} -> False\n  asked < -5 -> False\n  kind == domain.Travel -> asked {covers} stock\n  _ -> False"
+            "main asked Int stock Int kind Kind tag String =\n  tag == \"vip\" -> True\n  asked > {limit} -> False\n  asked < -5 -> False\n  kind == Travel -> asked {covers} stock\n  _ -> False"
         );
         let why: Vec<_> = ["3", "1", "1", "2", "assumed"]
             .iter()

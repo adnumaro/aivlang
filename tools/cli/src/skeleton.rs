@@ -310,6 +310,12 @@ pub fn run(
     if !sources.contains_key(module) {
         return Err(Diagnostic::project("C002", "Unknown application module."));
     }
+    let mut operations = manifest.transitions.keys();
+    if operations.any(|op| op.split_once('.').is_some_and(|(own, _)| own == module)) {
+        return Err(error(format!(
+            "{module} holds the clauses of a transition. aivk teach MODULE.FUNCTION shows them."
+        )));
+    }
     let mut effects = String::new();
     let mut known = false;
     let mut wanted: Vec<String> = name.map(str::to_owned).into_iter().collect();

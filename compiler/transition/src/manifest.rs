@@ -14,6 +14,9 @@ pub struct Policy {
     /// When present, restrict calls to functions in other application modules.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calls: Option<BTreeSet<String>>,
+    /// The Kit wrote this module from a transition. No manifest can say so.
+    #[serde(skip)]
+    pub generated: bool,
 }
 /// Optional claims, separate from the compiler's account of an operation.
 #[derive(Debug, Deserialize, Serialize)]
@@ -619,7 +622,9 @@ impl Source {
         }
         if web.as_ref().is_some_and(|w| {
             w.ui.as_ref().is_some_and(|ui| ui.row.is_some())
-                && ["login", "logout"].iter().any(|name| w.post.contains_key(*name))
+                && ["login", "logout"]
+                    .iter()
+                    .any(|name| w.post.contains_key(*name))
         }) {
             return Err(Diagnostic::project(
                 "H001",
@@ -822,13 +827,13 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             Diagnostic::project(
                 "R010",
                 format!(
-                    "Transition {operation} requires edition 2 and a dedicated module with one matching export, no grants and no imports."
+                    "Transition {operation} requires a dedicated module with one matching export, no grants and no imports."
                 ),
             )
         };
         let (module, name) = operation.split_once('.').ok_or_else(invalid)?;
         let policy = m.modules.get(module).ok_or_else(invalid)?;
-        if m.edition != Some(2)
+        if !matches!(m.edition, Some(2 | 5))
             || !valid_name(module)
             // erlc flattens the module name and needs room for its .bea# temporary.
             || module.len() > 250
