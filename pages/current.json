@@ -1,5 +1,35 @@
 [
   {
+    "version": "0.3.0-dev.5",
+    "id": "one-answer-on-two-targets",
+    "title": "Does a pattern answer the same on OTP and on Linux ARM64?",
+    "topic": "Runtime",
+    "method": "A script wrote every pattern of up to three of 46 tokens, 102,889 in all, and asked both targets about 51 texts. A second run took 4,000 longer patterns with repeated groups on 63 texts of up to 4,000 bytes.",
+    "result": "An earlier form of the first script found 3,552 patterns with a wrong answer in 0.3.0-dev.3. This version has none, and it refuses every pattern outside one written list. Of the 4,000 longer patterns, 63 still differ.",
+    "limit": "The 63 reach the step limit of OTP, which then answers False for a text that fits, while ARM64 finds the match. None of the 95 patterns recorded in the repository is among them. A script covers only the forms that its generator writes, and a review found one more difference on 452 bytes.",
+    "source": "arm64-how-the-list-is-checked"
+  },
+  {
+    "version": "0.3.0-dev.4",
+    "id": "painted-pixel",
+    "title": "Does a press reach the control that the pixel shows?",
+    "topic": "Interfaces",
+    "method": "A reviewer who had not written the library generated 72 views with controls that touch, overlap or land on a fraction of a pixel. It pressed them in Chromium at up to 69 window sizes and scales, and gave each control a colour of its own, so that a pixel names its control.",
+    "result": "Of 855,000 presses, 152,000 of them with a real mouse or finger, none activated a control other than the painted one. In 0.3.0-dev.3 the last pixel of a button could activate its neighbour, and a finger on a large button could activate a thin one beside it.",
+    "limit": "A thin control, up to 4 units wide alone and 7 between two others, can take keys and no pointer when the browser zoom is under 100 %, and the layout does not list it yet. Only Chromium was tried.",
+    "source": "escapes-eight-in-the-aiv-ui-library"
+  },
+  {
+    "version": "0.3.0-dev.3",
+    "id": "review-escapes",
+    "title": "What did passing tests miss?",
+    "topic": "Verification",
+    "method": "Five agents each built one roadmap item on its own branch and reported a passing suite. Reviewers who had not written the code read each branch. Every defect was kept with its smallest reproduction.",
+    "result": "The authors’ own tests found none of the defects. Review found 11 in the first round and 5 in the second. Later reviews raised the record to 49 cases, and a script replays each of them against any Kit.",
+    "limit": "Sorting the cases into patterns is one reviewer’s judgement. Three cases remain open and no fresh author trial was run.",
+    "source": "escapes-the-escapes"
+  },
+  {
     "version": "0.3.0-dev.2",
     "id": "syntax-forms",
     "title": "How many ways can you write one operation?",
