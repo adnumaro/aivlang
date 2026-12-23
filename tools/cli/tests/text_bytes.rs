@@ -9,7 +9,7 @@ fn text_bytes_counts_utf8_without_normalizing_or_counting_scalars() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
     )
     .unwrap();
     let file = root.join("src/main.aivl");
@@ -100,7 +100,7 @@ fn literal_and_decoded_noncharacters_agree_in_edition_four() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
     )
     .unwrap();
     let source = r#"main row =
@@ -108,7 +108,7 @@ fn literal_and_decoded_noncharacters_agree_in_edition_four() {
   let pair = "\u{fffe}\u{ffff}"
   #{same:s == pair,width:text.bytes(pair),result:tag(s),escaped:"\\u{ffff}"}
 
-tag s:String = case s
+tag s = case s
   "\u{fffe}\u{ffff}" -> "pair"
   "\u{ffff}" as prefix <> tail if prefix <> tail == s -> "last"
   "X" as prefix <> tail if prefix <> tail == s -> "ascii"

@@ -2,9 +2,7 @@
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 
-const TASKS: &str = r#"edition = 4
-
-[encryption]
+const TASKS: &str = r#"[encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
 key_env = "AIV_TASKS_KEY"
@@ -21,9 +19,7 @@ service = "task"
 queries = ["estimate"]
 "#;
 
-const PARCELS: &str = r#"edition = 3
-
-[access]
+const PARCELS: &str = r#"[access]
 read = { destination = "member", weight = "member" }
 
 [web]
@@ -290,7 +286,7 @@ fn collection_rejects_non_boolean_settings_and_unguarded_access() {
         (format!("{TASKS}collection = 1"), "A000"),
         (format!("{TASKS}collection = {{ limit = 100 }}"), "A000"),
         (
-            "edition = 4\n[web]\nbase = '/tasks'\nservice = 'task'\ncollection = true".into(),
+            "[web]\nbase = '/tasks'\nservice = 'task'\ncollection = true".into(),
             "H001",
         ),
     ] {
@@ -385,7 +381,7 @@ fn replay_inventory_attempt_and_isolate_the_forbidden_input() {
     fs::write(domain, commas).unwrap();
     assert_eq!(error(), "P006");
     let service = fs::read_to_string("../../bench/web/stock/src/stock.aivl").unwrap();
-    let wide = service.replace("view:domain.StockView", "view:domain.Stock");
+    let wide = service.replace("view StockView", "view Stock");
     fs::write(root.join("src/stock.aivl"), wide).unwrap();
     let diagnostic = read(root, &["check", "--json"], false);
     assert_eq!(diagnostic["code"], "H002");

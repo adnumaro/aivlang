@@ -15,7 +15,7 @@ const REVIEWED: &str = "00000000000000101010101010101010";
 const FAULTY: &str = "00000010000000001010101010101010";
 
 // Separate product reference. No table, input ordinals or emitter are used here.
-const REFERENCE: &str = "allow owner:Bool member:Bool invited:Bool verified:Bool blocked:Bool =
+const REFERENCE: &str = "allow owner member invited verified blocked =
   blocked -> False
   owner -> True
   _ -> member && invited && verified
@@ -65,7 +65,7 @@ fn project(predicate: &str) -> TempDir {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main','allow']\n",
+        "entry='main'\n[modules.main]\nexports=['main','allow']\n",
     )
     .unwrap();
     fs::write(

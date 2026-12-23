@@ -154,7 +154,7 @@ fn named_predicate_and_bounded_closure_cast_the_same_real_votes() {
 #[test]
 fn transactions_are_bound_to_the_actual_proposal_and_one_terminal_vote() {
     for (before, replacement, code) in [
-        ("begin(next)", "begin(domain.Reservation(1))", "L001"),
+        ("begin(next)", "begin(Reservation(1))", "L001"),
         (
             "let b =",
             "let second = protocol.begin(next)\n  let b =",
@@ -230,7 +230,7 @@ fn synchronous_callbacks_do_not_expand_effect_grants() {
     );
     expect(&manifest, &literal, "E201");
     let effectful = VOTE.replace(
-        "valid r:domain.Reservation = r.seats > 0 && r.seats <= 8",
+        "valid r Reservation = r.seats > 0 && r.seats <= 8",
         "valid r:domain.Reservation!Print = { console.println(\"observed\") r.seats > 0 }",
     );
     expect(&manifest, &effectful, "E201");
@@ -291,11 +291,11 @@ fn tickets_are_affine_and_distinguish_views_even_with_identical_keys() {
             "let expired = protocol.close(fresh)\n  let closed =",
             "L003",
         ),
-        ("let closed = protocol.close(fresh)\n  ", "", "L004"),
+        ("closed = protocol.close(fresh)\n  ", "", "L004"),
         ("let ticket =", "let copy = fresh\n  let ticket =", "L003"),
         (
-            "let ticket = protocol.ask(fresh)",
-            "let ticket = protocol.ask(old)",
+            "ticket = protocol.ask(fresh)",
+            "ticket = protocol.ask(old)",
             "L003",
         ),
     ] {
@@ -493,7 +493,7 @@ pub pure main(key:String,next:domain.Reservation,prior:Result(domain.Reservation
     let dir = fixture(&manifest, source);
     fs::write(
         dir.path().join("src/review.aivl"),
-        "valid r:domain.Reservation = r.seats > 0\n",
+        "valid r Reservation = r.seats > 0\n",
     )
     .unwrap();
     let card = checked_card(dir.path());
@@ -589,7 +589,7 @@ pub pure main(key:String,next:domain.Reservation,prior:Result(domain.Reservation
     expect(&manifest, &moved, "");
     expect(
         &manifest,
-        &moved.replace("let moved = t", "let moved as alias = t"),
+        &moved.replace("moved = t", "moved as_ alias = t"),
         "L002",
     );
     // Delegating a vote to a helper still requires interprocedural reasoning.
@@ -662,12 +662,12 @@ fn local_moves_preserve_loans_and_terminal_votes_on_beam() {
         ("read(data)", "read(b)", "L003"),
         ("commit(t)", "commit(owner)", "L003"),
         (
-            "let t = owner",
+            "t = owner",
             "let escaped = [data]\n  let t = owner",
             "L002",
         ),
-        ("let data = b", "let data = case key { _ -> b }", "L002"),
-        ("let data = b", "let data = { let hidden = b }", "L002"),
+        ("data = b", "data = case key\n  _ -> b", "L002"),
+        ("data = b", "let data = { let hidden = b }", "L002"),
         (
             "valid(protocol.read(data))",
             "protocol.inspect(t,fn(row){ let copy = data valid(row) })",

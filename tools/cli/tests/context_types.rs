@@ -22,7 +22,7 @@ imports = ["base"]
     .unwrap();
     fs::write(
         root.join("src/base.aivl"),
-        "pub type Identifier { Identifier(Int) }",
+        "Identifier(Int)",
     )
     .unwrap();
     fs::write(

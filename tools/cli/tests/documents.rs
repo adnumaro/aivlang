@@ -229,7 +229,7 @@ fn service_and_explicit_modules_derive_one_layout_including_local_and_remote_ref
     assert_eq!(inspect(&inferred, true), report);
     let explicit = config.replace("service = \"project\"", "").replace(
         "edition = 4",
-        "edition = 4\nentry = 'project'\n[modules.domain]\n[modules.project]\nimports = ['domain', 'aiv/tx']\nexports = ['main']",
+        "entry = 'project'\n[modules.domain]\n[modules.project]\nimports = ['domain', 'aiv/tx']\nexports = ['main']",
     );
     assert_eq!(inspect(&explicit, true), report);
 }

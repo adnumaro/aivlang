@@ -133,7 +133,7 @@ fn positional_vote_types_reach_the_packaged_transaction_without_access_or_web() 
         "id:String value:domain.Data previous:Result(domain.Data,Nil)",
     );
     for source in [rule, &explicit] {
-        let dir = fixture("pub type Data { Data(n:Int) }", source);
+        let dir = fixture("Data(n Int)", source);
         let manifest = dir.path().join("aiv.toml");
         let config = fs::read_to_string(&manifest)
             .unwrap()
@@ -274,8 +274,8 @@ fn malformed_frames_cannot_leak_or_desynchronize_the_next_vote() {
 #[test]
 fn nullable_values_lists_enums_and_utf8_are_decoded_without_defaults() {
     let dir = fixture(
-        r#"pub type Role { TeamLead Member }
-pub type Data { Data(name: Result(String, Nil), flags: List(List(Bool)), people: List(Result(Role, Nil))) }"#,
+        r#"Role = TeamLead | Member
+Data(name Result(String, Nil), flags List(List(Bool)), people List(Result(Role, Nil)))"#,
         r#"main key:String next:domain.Data prior:Result(domain.Data,Nil) =
   next.name == Error(Nil) -> tx.Reject("empty")
   next.name != Ok("水🌱") -> tx.Reject("unicode")
@@ -314,17 +314,17 @@ fn transport_requires_the_same_concrete_public_nominal_record() {
     let main = "main key:String next:domain.Data prior:Result(domain.Data,Nil) = tx.Commit";
     for (domain, signature, reason) in [
         (
-            "pub type Data { Data(n:Int) }\npub type Other { Other(n:Int) }",
+            "Data(n Int)\nOther(n Int)",
             main.replace("Result(domain.Data", "Result(domain.Other"),
             "same nominal",
         ),
         (
-            "pub type Data { Data(n:Int) }",
+            "Data(n Int)",
             main.replace("key:String", "key:Int"),
             "same nominal",
         ),
         (
-            "pub type Data { Data(n:Int) }",
+            "Data(n Int)",
             main.replace(",Nil)", ",String)"),
             "same nominal",
         ),
@@ -334,27 +334,27 @@ fn transport_requires_the_same_concrete_public_nominal_record() {
             "opaque",
         ),
         (
-            "pub type Data { Data(n:Result(Result(Int,Nil),Nil)) }",
+            "Data(n Result(Result(Int,Nil),Nil))",
             main.into(),
             "ambiguous",
         ),
-        ("pub type Data { Data(Int) }", main.into(), "named"),
+        ("Data(Int)", main.into(), "named"),
         (
-            "pub type Data { Empty Full(n:Int) }",
+            "Data = Empty | Full(n Int)",
             main.into(),
             "single record",
         ),
         (
-            "pub type Data { A B }",
+            "Data = A | B",
             main.into(),
             "non-empty public record",
         ),
         (
-            "pub type Data { Data(children:List(Data)) }",
+            "Data(children List(Data))",
             main.into(),
             "Recursive",
         ),
-        ("pub type Data { Data(n:Float) }", main.into(), "Int"),
+        ("Data(n Float)", main.into(), "Int"),
     ] {
         let dir = fixture(domain, &signature);
         let err = check(&dir).unwrap_err();
@@ -387,7 +387,7 @@ fn transaction_version_is_bounded_independently_of_domain_integers() {
 #[test]
 fn pure_text_and_list_operations_link_without_json_imports() {
     let dir = fixture(
-        "pub type Data { Data(title: String, tags: List(String)) }",
+        "Data(title String, tags List(String))",
         r#"main key:String next:domain.Data prior:Result(domain.Data,Nil) =
   let title = text.trim(next.title)
   text.length(title) != 3 -> tx.Reject("length")

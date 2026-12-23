@@ -19,7 +19,7 @@ fn private_json_helper_has_a_signature_without_becoming_an_edit_target() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
     )
     .unwrap();
     fs::write(

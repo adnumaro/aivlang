@@ -166,7 +166,7 @@ fn all_four_field_policies_preserve_each_approval_even_for_role_named_fields() {
     // These are parser inputs only. The typed checks run on the services above.
     let fields = ["owner", "editor", "member", "sql_plaintext"];
     let manifest = |declaration: &str| {
-        let input = format!("edition=4\nentry='app'\n[modules.app]\n[access]\n{declaration}");
+        let input = format!("entry='app'\n[modules.app]\n[access]\n{declaration}");
         aiv_transition::manifest(&input)
             .unwrap()
             .access

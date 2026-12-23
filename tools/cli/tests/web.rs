@@ -155,7 +155,7 @@ fn vote_types_never_come_from_argument_names_fields_or_extra_authority() {
     let desc = read(dir.path(), &["describe", "task.other", "--json"], true);
     assert_eq!(
         desc["inferred"]["params"],
-        json!(["key:Int", "next:domain.Task", "prior:Int"])
+        json!(["key:Int", "next Task", "prior:Int"])
     );
 }
 
@@ -330,7 +330,7 @@ fn query_projection_rejects_nonmember_fields_and_different_nominal_types() {
     let domain = DOMAIN.replace(
         "Summary(effort: Int, status: Status)",
         "Summary(effort: Int, status: Copy)",
-    ) + "\npub type Copy { Start End }\n";
+    ) + "\nCopy = Start | End\n";
     error(
         MANIFEST,
         &domain,

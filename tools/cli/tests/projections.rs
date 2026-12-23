@@ -7,8 +7,8 @@ const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const DOMAIN: &str = include_str!("../../../examples/shipments/src/domain.aivl");
 const SERVICE: &str = include_str!("../../../examples/shipments/src/shipment.aivl");
 const MANIFEST: &str = include_str!("../../../examples/shipments/aiv.toml");
-const VIEWS: &str = "pub type Requirements { Requirements(size: Size, weight: Int, fragile: Bool, priority: Priority, origin: Depot, destination: Depot) }
-pub type History { History(delivery: Result(Scan, Nil), events: List(Result(Scan, Nil)), reference: String) }
+const VIEWS: &str = "Requirements(size Size, weight Int, fragile Bool, priority Priority, origin Depot, destination Depot)
+History(delivery Result(Scan, Nil), events List(Result(Scan, Nil)), reference String)
 ";
 
 fn install(config: &str, domain: &str, module: &str, code: &str) -> tempfile::TempDir {
@@ -153,7 +153,7 @@ fn compare_complete_services_and_unauthorized_edits() {
         &tmp.path().join("tasks"),
         &["main", "estimate"],
         "queries = [\"estimate\"]\n",
-        "pub type Summary { Summary(effort: Int, status: Status) }\n",
+        "Summary(effort Int, status Status)\n",
     );
     compare(
         "shipment",
@@ -191,7 +191,7 @@ fn generation_is_closed_and_cannot_be_overridden_by_the_application() {
     let missing = reject(
         MANIFEST,
         DOMAIN,
-        &SERVICE.replace("parcel:domain.History", "parcel"),
+        &SERVICE.replace("parcel History", "parcel"),
         "H005",
     );
     assert_eq!(missing["line"], 11);
@@ -204,7 +204,7 @@ fn generation_is_closed_and_cannot_be_overridden_by_the_application() {
     reject(
         MANIFEST,
         DOMAIN,
-        &SERVICE.replace("next:domain.Shipment", "next"),
+        &SERVICE.replace("next Shipment", "next"),
         "H005",
     );
     reject(
@@ -300,7 +300,7 @@ fn even_wire_compatible_changes_require_a_new_authorization() {
     // Keep even the constructor tag and all fields constant. Changing the
     // type name alone must invalidate both authorization and storage.
     let renamed = DOMAIN
-        .replace("pub type Scan {", "pub type Receipt {")
+        .replace("Scan = Scan", "Receipt = Receipt")
         .replace("Result(Scan,", "Result(Receipt,");
     let changed = change(MANIFEST, &renamed, SERVICE);
     assert_ne!(changed["transaction"], baseline["transaction"]);

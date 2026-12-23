@@ -139,7 +139,7 @@ fn sidecar_has_exactly_one_valid_contract_per_public_function() {
         (POLICY.replace("main=[]", "main=['Unexpected']"), "A000"),
         (POLICY.replace("main=[]", "main=['Abort','Abort']"), "A000"),
         (POLICY.replace("exports", "export"), "A000"),
-        (format!("edition=2\n{POLICY}"), "A000"),
+        (format!("{POLICY}"), "A000"),
     ] {
         check(project(source, &config).path(), Some(code));
     }

@@ -2,23 +2,22 @@
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 
-const DOMAIN: &str = r#"pub type Status { Draft Published }
-pub type Shelf { Shelf(id: String, label: String) }
-pub type Book { Book(id: String, shelf: String, parent: Result(String, Nil), pages: Int) }
-pub type Catalog { Catalog(title: String, status: Status, books: List(Book), shelves: List(Shelf)) }
-pub type Summary { Summary(title: String) }
+const DOMAIN: &str = r#"Status = Draft | Published
+Shelf(id String, label String)
+Book(id String, shelf String, parent Result(String, Nil), pages Int)
+Catalog(title String, status Status, books List(Book), shelves List(Shelf))
+Summary(title String)
 "#;
 
-const SERVICE: &str = r#"main key:String next:domain.Catalog prior:Result(domain.Catalog,Nil) =
-  next.title == "" -> tx.Reject("empty")
-  _ -> tx.Commit
+const SERVICE: &str = r#"main key String next Catalog prior Result(Catalog,Nil) =
+  next.title == "" -> Reject("empty")
+  _ -> Commit
 
-books view:domain.Summary request:domain.Summary = view
-changes view:domain.Summary request:domain.Summary = view
+books view Summary request Summary = view
+changes view Summary request Summary = view
 "#;
 
-const CONFIG: &str = r#"edition = 4
-[encryption]
+const CONFIG: &str = r#"[encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
 key_env = "AIV_CATALOG_KEY"
@@ -92,7 +91,7 @@ fn denied(config: &str, domain: &str, code: &str) {
 fn both_manifest_forms_bind_structure_and_roles_separately() {
     let explicit = CONFIG.replace("service = \"catalog\"", "").replace(
         "edition = 4",
-        "edition = 4\nentry = 'catalog'\n[modules.domain]\n[modules.catalog]\nimports = ['domain', 'aiv/tx']\nexports = ['main']",
+        "entry = 'catalog'\n[modules.domain]\n[modules.catalog]\nimports = ['domain', 'aiv/tx']\nexports = ['main']",
     );
     let original = report(CONFIG);
     assert_eq!(original["access"]["request_ids"], "per_actor_and_record");

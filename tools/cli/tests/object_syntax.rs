@@ -16,7 +16,7 @@ fn project(source: &str, imports: &str) -> TempDir {
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        format!("edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports={imports}\n"),
+        format!("entry='main'\n[modules.main]\nexports=['main']\nimports={imports}\n"),
     )
     .unwrap();
     dir
@@ -121,7 +121,7 @@ fn objects_need_the_authorized_json_module_and_keep_tuple_syntax() {
     for source in [
         "main = #(1, 2)",
         "main = json.obj([#(\"explicit\", #{})])",
-        "main = report(3)\nreport n:Int =\n  n > 0 -> #{n:n, sum:n + 1}\n  _ -> #{}",
+        "main = report(3)\nreport n =\n  n > 0 -> #{n:n, sum:n + 1}\n  _ -> #{}",
         "main =\n  let value = #{k: False}\n  #{copy:value}",
         "main = #{n:{ let x = 1 x + 2 }}",
         "main = #{n: json.get(#{x:1}, \"x\")}",
@@ -148,10 +148,10 @@ fn field_types_must_be_concrete_and_errors_retain_source_positions() {
     }
     reject("main = #{x: fn(a) { a }}", "E203");
     reject("main = #{x: (json.value)([1])}", "E203");
-    let d = reject("main = #{v: \"λ\",\r\n  y: [1, 2]}", "T003");
+    let d = reject("main = #{v: \"λ\", y: [1, 2]}", "T003");
     assert_eq!(d["line"], 2);
     assert_eq!(d["column"], 6);
-    let d = reject("main = #{x: 1,\n  y: 1+True}", "T001");
+    let d = reject("main = #{x: 1, y: 1+True}", "T001");
     assert_eq!(d["line"], 2);
     assert_eq!(d["column"], 8);
 }

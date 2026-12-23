@@ -97,8 +97,7 @@ fn omitted_hex_checks_remain_unverified_in_silent_and_retained_evidence() {
     let root = dir.path();
     fs::write(
         root.join("aiv.toml"),
-        r#"edition = 4
-entry = "main"
+        r#"entry = "main"
 [external]
 policy = "skip"
 [modules.main]

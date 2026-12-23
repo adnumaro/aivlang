@@ -40,7 +40,7 @@ fn both_error_spellings_return_typed_values_and_execution_continues() {
         let info: Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(
             info["inferred"]["returns"],
-            "Result(String, domain.SignupError)"
+            "Result(String, SignupError)"
         );
         assert_eq!(info["inferred"]["effects"], json!([]));
 
@@ -57,12 +57,11 @@ fn both_error_spellings_return_typed_values_and_execution_continues() {
 #[test]
 fn a_list_payload_preserves_its_elements() {
     let dir = project(
-        r#"main!Print = case username("") {
-  Error([1, 2]) -> ~p"both"
-  _ -> ~p"unexpected"
-}
+        r#"main!Print = case username("")
+  Error([1, 2]) -> print("both")
+  _ -> print("unexpected")
 username name =
-  name == "" -> ~e([1, 2])
+  name == "" -> Error([1, 2])
   _ -> Ok(name)"#,
     );
     let out = kit(&dir).arg("run").output().unwrap();
@@ -83,14 +82,14 @@ fn reject(before: &str, after: &str, code: &str) -> Value {
 
 #[test]
 fn error_payloads_and_fields_must_match_the_domain_type() {
-    reject("~e(domain.Missing)", r#"~e"missing""#, "T001");
-    reject("~e(domain.Missing)", "~e(404)", "T001");
+    reject("Error(Missing)", r#"Error("missing")"#, "T001");
+    reject("Error(Missing)", "Error(404)", "T001");
     reject(r#""reserved""#, "403", "T001");
 }
 
 #[test]
 fn rendering_requires_success_and_every_error_constructor() {
-    for pattern in ["Ok(name)", "Error(domain.Missing)", "Error(domain.Error("] {
+    for pattern in ["Ok(name)", "Error(Missing)", "Error(domain.Error("] {
         let arm = MAIN
             .lines()
             .find(|line| line.trim_start().starts_with(pattern))
@@ -103,8 +102,8 @@ fn rendering_requires_success_and_every_error_constructor() {
 
 #[test]
 fn throwing_is_not_an_error_value_and_aborting_requires_authority() {
-    reject("~e(domain.Missing)", "throw domain.Missing", "P003");
-    reject("~e(domain.Missing)", "panic", "E301");
+    reject("Error(Missing)", "throw domain.Missing", "P003");
+    reject("Error(Missing)", "panic", "E301");
 }
 
 #[test]
@@ -153,12 +152,12 @@ fn replay_nine_domain_error_edits() {
 #[test]
 fn positional_payloads_keep_arity_and_types_but_equal_types_can_be_swapped() {
     reject(
-        r#"domain.Error("Username","reserved")"#,
+        r#"domain.Error(field: "Username",reason: "reserved")"#,
         r#"domain.Error("Username")"#,
         "T001",
     );
     reject(
-        r#"domain.Error("Username","reserved")"#,
+        r#"domain.Error(field: "Username",reason: "reserved")"#,
         r#"domain.Error "Username" "reserved""#,
         "P003",
     );

@@ -8,7 +8,7 @@ const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const OP: &str = "main.visible";
 const HEADER: &str = "main = Nil\nvisible owner:Bool role:domain.Role paused:Bool = ";
 const OLD: &str = "owner && !paused";
-const TAIL: &str = "\nneighbor n:Int = n + 1\n";
+const TAIL: &str = "\nneighbor n = n + 1\n";
 
 fn success(cmd: &mut Command) -> String {
     let out = cmd.env("ERL_FLAGS", "+S 1:1 +A 1").output().unwrap();
@@ -17,12 +17,12 @@ fn success(cmd: &mut Command) -> String {
 }
 
 fn fixture(root: &Path, unrelated: usize) -> Vec<(String, String)> {
-    let mut manifest = "edition=3\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n".to_string();
+    let mut manifest = "entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n".to_string();
     let mut files = vec![
         ("src/main.aivl".into(), format!("{HEADER}{OLD}{TAIL}")),
         (
             "src/domain.aivl".into(),
-            "pub type Role { Guest Member Editor }\n".into(),
+            "Role = Guest | Member | Editor\n".into(),
         ),
     ];
     for i in 0..unrelated {
@@ -140,7 +140,7 @@ fn measure(unrelated: usize) -> (Value, String) {
     }
 
     // Even an unused module is checked before a stale pin can be considered.
-    fs::write(root.join("src/extra_00.aivl"), "add n:Int = n + True\n").unwrap();
+    fs::write(root.join("src/extra_00.aivl"), "add n Int = n + True\n").unwrap();
     let err = decide().arg("--brief").output().unwrap();
     assert!(!err.status.success() && err.stdout.is_empty(), "{err:?}");
     assert_eq!(

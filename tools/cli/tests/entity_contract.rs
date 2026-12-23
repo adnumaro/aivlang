@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 
-const MANIFEST: &str = "edition=3\nentry='main'\n[modules.main]\nexports=['main']\n";
+const MANIFEST: &str = "entry='main'\n[modules.main]\nexports=['main']\n";
 const CONTRACT: &str = "infra/entities.aivl";
 const DOCUMENT: &str = "entity Document
   id Id

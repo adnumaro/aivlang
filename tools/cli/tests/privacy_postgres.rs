@@ -94,8 +94,7 @@ impl Fixture {
         fs::write(
             root.join("aiv.toml"),
             format!(
-                r#"edition = 3
-entry = "main"
+                r#"entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/privacy"]

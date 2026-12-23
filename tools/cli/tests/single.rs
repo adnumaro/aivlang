@@ -34,7 +34,7 @@ fn reject(dir: &TempDir, source: &[u8], code: &str) -> Value {
 #[test]
 fn single_runs_one_source_and_check_never_executes() {
     let dir = tempdir().unwrap();
-    let source = r#"main!Print = ~p(greeting("Aiv"))
+    let source = r#"main!Print = "Aiv" |> greeting print
 greeting name = f"Hello, $name!""#
         .as_bytes();
     let checked = single(&dir, &["--check", "--json"], source);
@@ -63,7 +63,7 @@ fn edition_five_requires_a_flag_and_keeps_the_console_ceiling() {
     reject(&dir, source, "T001");
     let flags = ["--edition", "5", "--check", "--json"];
     // The old spelling prints its finished line here too.
-    let old = single(&dir, &flags, b"main!Print = ~p(ready())\nready = \"a\"\n");
+    let old = single(&dir, &flags, b"main!Print = print(ready)\nready = \"a\"\n");
     let d: Value = serde_json::from_slice(&old.stderr).unwrap();
     let line = "Edition 5 has no sigils. Write main!Print = print(ready)";
     assert_eq!((&d["code"], &d["message"]), (&json!("P005"), &json!(line)));
@@ -80,12 +80,12 @@ fn edition_five_requires_a_flag_and_keeps_the_console_ceiling() {
     assert_eq!(output.stdout, b"All aboard\n");
     for (source, code) in [
         ("main = clock.now", "T001"),
-        ("main!Clock = clock.now", "E301"),
+        ("main!Clock = clock.now()", "E301"),
         ("main = ready()\nready!Print = print(\"no\")", "E201"),
-        ("main = ready()\nready = 7", "P007"),
-        ("main = True\nf x: :String = x", "P007"),
+        ("main = ready\nready = 7", "P007"),
+        ("main = True\nf x String = x", "P007"),
         ("main = True\nf x:: = x", "P003"),
-        ("main = True\nf x:::String = x", "P007"),
+        ("main = True\nf x String = x", "P007"),
     ] {
         let out = single(&dir, &flags, source.as_bytes());
         assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
@@ -102,16 +102,16 @@ fn single_never_adopts_project_authority_or_sibling_code() {
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/helper.aivl"), "value = 7").unwrap();
     fs::write(dir.path().join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['helper','aiv/clock']\ngrants=['Clock']\n[modules.helper]\nexports=['value']\n").unwrap();
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['helper','aiv/clock']\ngrants=['Clock']\n[modules.helper]\nexports=['value']\n").unwrap();
     for (source, code) in [
         ("main = helper.value()", "T001"),
         ("main = clock.now()", "T001"),
         ("main!Clock = clock.now()", "E301"),
         ("main = Nil\nunused!Write = Nil", "E301"),
         ("main!Abort = 1", "E301"),
-        ("main = ~p\"no\"", "E201"),
-        ("main!Print = console.println(\"no\")", "P007"),
-        ("main = other()\nother!Print = ~p\"no\"", "E201"),
+        ("main = print(\"no\")", "E201"),
+        ("main!Print = print(\"no\")", "P007"),
+        ("main = other()\nother!Print = print(\"no\")", "E201"),
         ("main = panic", "E301"),
         ("main = 1 } fn helper() { 2", "P007"),
         (

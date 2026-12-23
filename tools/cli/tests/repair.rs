@@ -5,8 +5,7 @@ use serde_json::{Value, json};
 use std::process::{Command, Output, Stdio};
 use std::{collections::BTreeMap, fs, path::Path, thread, time::Duration};
 
-const POLICY: &str = r#"edition = 4
-entry = "main"
+const POLICY: &str = r#"entry = "main"
 
 [modules.main]
 exports = ["main", "allowed"]
@@ -18,19 +17,19 @@ exports = ["quorum"]
 
 [modules.domain]
 "#;
-const DOMAIN: &str = "pub type Reader { Reader(String) }
-pub type Policy { Policy(minimum: Int, label: String) }
+const DOMAIN: &str = "Reader(String)
+Policy(minimum Int, label String)
 ";
 const RULES: &str = "quorum count minimum = count >= minimum
 double n = n * 2
 ";
 const MAIN: &str = r#"main!Print =
-  let policy = domain.Policy(2, "two")
-  announce(allowed(3, policy))
-allowed count policy:domain.Policy = rules.quorum(count, policy.minimum)
+  let policy = Policy(minimum: 2, label: "two")
+  3, policy |> allowed announce
+allowed count policy Policy = rules.quorum(count, policy.minimum)
 announce permit!Print = case permit
-  True -> ~p"allowed"
-  False -> ~p"denied"
+  True -> print("allowed")
+  False -> print("denied")
 "#;
 
 fn write(root: &Path, file: &str, text: &str) {
@@ -242,12 +241,12 @@ fn guarded(call: &str) -> tempfile::TempDir {
     write(
         root,
         "aiv.toml",
-        "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"rules\"]\n[modules.rules]\nexports = [\"safe\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n",
+        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"rules\"]\n[modules.rules]\nexports = [\"safe\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n",
     );
     write(
         root,
         "src/rules.aivl",
-        "safe!Print = ~p\"safe\"\nsecret!Print = ~p\"internal\"\n",
+        "safe!Print = print(\"safe\")\nsecret!Print = print(\"internal\")\n",
     );
     write(root, "src/main.aivl", &format!("main!Print = {call}\n"));
     dir
@@ -419,17 +418,17 @@ fn a_manifest_failure_points_at_its_entry() {
 fn the_contract_is_specific_to_the_failure() {
     for (line, expected) in [
         (
-            "extra x:Int = x(1)",
+            "extra x Int = x(1)",
             json!({"type":"a function", "given":"Int"}),
         ),
         (
-            "extra x:Int = x.0",
+            "extra x Int = x.0",
             json!({"type":"a tuple", "given":"Int"}),
         ),
         ("extra x x = 1", json!({"unique":"x"})),
         ("extra x = double(x, 1)", json!({"arguments":1, "given":2})),
         (
-            "extra x:Int = x <> \"a\"",
+            "extra x Int = x <> \"a\"",
             json!({"type":"String", "given":"Int"}),
         ),
     ] {
@@ -608,7 +607,7 @@ fn elsewhere(call: &str, main: &str, rules: &str, extra: &str) -> tempfile::Temp
     write(root, "src/rules.aivl", &format!("{RULES}{rules}"));
     write(root, "src/main.aivl", &format!("{MAIN}{main}"));
     if !extra.is_empty() {
-        write(root, "src/casual.aivl", "contract a:Int b:Int = a >= b\n");
+        write(root, "src/casual.aivl", "contract a b = a >= b\n");
     }
     replace(root, "src/main.aivl", "rules.quorum(", call);
     dir
@@ -616,8 +615,8 @@ fn elsewhere(call: &str, main: &str, rules: &str, extra: &str) -> tempfile::Temp
 
 #[test]
 fn a_name_that_exists_elsewhere_is_never_replaced_by_a_neighbour() {
-    let contract = "contract a:Int b:Int = a >= b\n";
-    let contact = "contact a:Int b:Int = a != b\n";
+    let contract = "contract a b = a >= b\n";
+    let contact = "contact a b Int = a != b\n";
     let casual = "[modules.casual]\nexports = [\"contract\"]\n";
 
     // The qualifier is a module that main does not import. Its neighbour is imported.
@@ -669,8 +668,8 @@ fn a_name_that_exists_elsewhere_is_never_replaced_by_a_neighbour() {
     // Somewhere else the name is only a parameter, a field or, in another case, a type.
     for (main, domain) in [
         ("other trial = trial + 1\n", ""),
-        ("", "pub type Task { Task(trial: Int) }\n"),
-        ("", "pub type Trial { Of(Int) }\n"),
+        ("", "Task(trial Int)\n"),
+        ("", "Trial = Of(Int)\n"),
         ("", ""),
     ] {
         let main_module = format!("{main}trail = 2\n");
@@ -699,7 +698,7 @@ fn a_missing_qualifier_names_the_qualified_candidate() {
     let found = decides(dir.path(), "T001");
     assert_eq!(found["expected"], json!({"names":["domain.Policy"]}));
     // The type hides the field access behind it.
-    let dir = broken("src/main.aivl", "policy:domain.Policy", "policy:Policy");
+    let dir = broken("src/main.aivl", "policy Policy", "policy:Policy");
     let report = preview(dir.path());
     let found = &report["diagnostics"][0];
     assert_eq!(found["expected"], json!({"names":["domain.Policy"]}));
@@ -765,9 +764,9 @@ fn a_slip_is_repaired_when_the_name_is_known() {
     ] {
         let dir = project();
         let root = dir.path();
-        let task = "pub type Task { Task(title: String, approved: Bool) }\n";
+        let task = "Task(title String, approved Bool)\n";
         write(root, "src/domain.aivl", &format!("{DOMAIN}{task}"));
-        let extra = "open task:domain.Task = !task.approved\nnamed task:domain.Task = task.title <> \"!\"\nmade = domain.Task(\"a\", True)\n";
+        let extra = "open task Task = !task.approved\nnamed task Task = task.title <> \"!\"\nmade = Task(\"a\", True)\n";
         write(root, "src/main.aivl", &format!("{MAIN}{extra}"));
         success(&run(root, &["check", "--json"]));
         replace(root, "src/main.aivl", from, to);
@@ -796,17 +795,17 @@ fn a_repair_marks_a_failure_it_reveals_or_causes() {
     write(
         root,
         "aiv.toml",
-        "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"domain\", \"rules\"]\n[modules.rules]\nexports = [\"limit\"]\nimports = [\"domain\"]\n[modules.domain]\n",
+        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"domain\", \"rules\"]\n[modules.rules]\nexports = [\"limit\"]\nimports = [\"domain\"]\n[modules.domain]\n",
     );
     write(
         root,
         "src/domain.aivl",
-        "pub type Policy { Policy(label: String) }\n",
+        "Policy(label String)\n",
     );
     write(
         root,
         "src/rules.aivl",
-        "limit policy:domain.Policy = policy.lable\n",
+        "limit policy Policy = policy.lable\n",
     );
     write(
         root,

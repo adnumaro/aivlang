@@ -3,8 +3,7 @@ use serde_json::{Value, json};
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 
-const POLICY: &str = r#"edition = 3
-entry = "main"
+const POLICY: &str = r#"entry = "main"
 [modules.main]
 exports = ["main", "allowed"]
 imports = ["domain"]
@@ -73,7 +72,7 @@ fn contract_supplies_the_same_signature_as_full_annotations() {
     let baseline = describe(&explicit, POLICY);
     assert_eq!(
         baseline["params"],
-        json!(["chapter:domain.Chapter", "policy:domain.Policy"])
+        json!(["chapter Chapter", "policy Policy"])
     );
     assert_eq!(baseline["returns"], "Bool");
     for source in [
@@ -110,7 +109,7 @@ fn identical_fields_do_not_make_unused_inputs_interchangeable() {
         &config,
         "T001",
     );
-    for params in ["chapter:domain.Policy policy", "chapter policy:Int"] {
+    for params in ["chapter Policy policy", "chapter policy:Int"] {
         reject(&UNUSED.replace("chapter policy", params), &config, "D002");
     }
 }

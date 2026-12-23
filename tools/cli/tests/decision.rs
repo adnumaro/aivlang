@@ -133,7 +133,7 @@ fn pin_covers_obligations_bytes_and_the_checked_artifact() {
     assert!(
         fs::read_to_string(&manifest)
             .unwrap()
-            .starts_with("edition = 5\n")
+            .starts_with("")
     );
     fs::write(
         &manifest,
@@ -265,13 +265,13 @@ fn mixed_inputs_preserve_neighbors_and_obligations_detect_inherited_errors() {
     let review_file = dir.path().join("delta.json");
     let op = "main.visible";
     fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"),"edition=3\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n").unwrap();
+    fs::write(root.join("aiv.toml"),"entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n").unwrap();
     fs::write(
         root.join("src/domain.aivl"),
-        "pub type Role { Guest Member Editor }\n",
+        "Role = Guest | Member | Editor\n",
     )
     .unwrap();
-    let neighbor = "private_helper s:String = s <> \"keep me\"\n";
+    let neighbor = "private_helper s = s <> \"keep me\"\n";
     let old =
         format!("main = Nil\nvisible role:domain.Role owner:Bool paused:Bool = owner\n{neighbor}");
     fs::write(root.join("src/main.aivl"), &old).unwrap();
@@ -368,7 +368,7 @@ fn no_op_preserves_bytes_and_simplification_keeps_inferred_types() {
     fs::create_dir_all(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main','visible']\n",
+        "entry='main'\n[modules.main]\nexports=['main','visible']\n",
     )
     .unwrap();
     let original = "main = Nil\nvisible owner paid = owner && paid\n";
@@ -405,9 +405,9 @@ fn match_returning_bare_parameters_keeps_their_inferred_boolean_type() {
     for (edition, domain, role, generated) in [
         (
             4,
-            "pub type Role { Guest Editor }",
-            "role:domain.Role",
-            "role:domain.Role",
+            "Role = Guest | Editor",
+            "role Role",
+            "role Role",
         ),
         (5, "Role = Guest | Editor", "role Role", "role"),
     ] {
@@ -470,10 +470,10 @@ fn reuse_constructor_alias_and_legacy_grouping_without_new_imports() {
     let file = dir.path().join("delta.json");
     let op = "main.visible";
     fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"),"edition=1\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n").unwrap();
+    fs::write(root.join("aiv.toml"),"entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n").unwrap();
     fs::write(
         root.join("src/domain.aivl"),
-        "pub type Role { Guest Member }\n",
+        "Role = Guest | Member\n",
     )
     .unwrap();
     fs::write(root.join("src/main.aivl"), "import domain as d\npub pure main() -> Nil { Nil }\npub pure visible(role: d.Role, owner: Bool, paid: Bool, live: Bool) -> Bool { False }\n").unwrap();

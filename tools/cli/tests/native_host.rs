@@ -19,14 +19,14 @@ const CHACHA: &str = "chacha20-poly1305";
 const KEY: &str = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 const NEXT_KEY: &str = "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
 
-const VOTER: &str = r#"main intent:json.Value state:json.Value =
+const VOTER: &str = r#"main intent Value state Value =
   let n = intent@value@amount(0)
   n < 0 -> spin(n)
-  n > state@amount(0) -> tx.Commit
-  _ -> tx.Reject("increase required")
+  n > state@amount(0) -> Commit
+  _ -> Reject("increase required")
 
 spin n =
-  n == 0 -> tx.Reject("zero")
+  n == 0 -> Reject("zero")
   _ -> spin(n)"#;
 
 const TYPED_VOTER: &str = r#"import aiv/tx
@@ -61,7 +61,7 @@ fn build_for(source: &str, storage: Option<(&str, &str)>) -> TempDir {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/main.aivl"), source).unwrap();
     let mut manifest = String::from(
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/tx']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/tx']\n",
     );
     if let Some((role, cipher)) = storage {
         manifest.push_str(&format!(

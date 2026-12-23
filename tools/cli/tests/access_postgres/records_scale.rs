@@ -324,7 +324,7 @@ pub(super) fn upgrade(f: &Fixture, path: &Path, prior: &Value) {
         (
             "src/project.aivl",
             "domain.Task(input.title, False)",
-            "domain.Task(input.title, False, ~e(Nil), 3)",
+            "domain.Task(input.title, False, Error(Nil), 3)",
         ),
         (
             "aiv.toml",

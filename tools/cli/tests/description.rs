@@ -17,7 +17,7 @@ fn ask_source(source: &str, props: &str, args: &[&str], success: bool) -> Value 
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        format!("edition=3\nentry='main'\n[modules.main]\nexports=['main']\n{props}\n"),
+        format!("entry='main'\n[modules.main]\nexports=['main']\n{props}\n"),
     )
     .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_aivk"))
@@ -133,5 +133,5 @@ fn single_card_matches_published_bytes() {
         .output()
         .unwrap();
     assert!(output.status.success());
-    assert_eq!(output.stdout, b"main!Print = ~p\"ok\"\n");
+    assert_eq!(output.stdout, b"main!Print = print(\"ok\")\n");
 }

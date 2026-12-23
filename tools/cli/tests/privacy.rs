@@ -17,7 +17,7 @@ fn project(source: &str, imports: &[&str], grants: &[&str]) -> TempDir {
     fs::write(root.join("src/main.aivl"), source).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        format!("edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports={allowed:?}\ngrants={grants:?}\n{SEAL}{LOGIN}"),
+        format!("entry='main'\n[modules.main]\nexports=['main']\nimports={allowed:?}\ngrants={grants:?}\n{SEAL}{LOGIN}"),
     )
     .unwrap();
     dir
@@ -76,7 +76,7 @@ fn only_the_protected_signature_can_authorize_release() {
     for source in [
         format!("{HEADER} = email"),
         format!(r#"{HEADER} = "public""#),
-        "main viewer:String email:privacy.Email = privacy.deny()".into(),
+        "main viewer String email privacy.Email = privacy.deny()".into(),
         "main viewer:privacy.Principal email:String = privacy.deny()".into(),
         "main = privacy.deny()".into(),
     ] {
@@ -136,10 +136,10 @@ fn opaque_values_cannot_be_forged_swapped_or_serialized() {
 #[test]
 fn protected_projects_reject_effects_even_when_granted() {
     for (effect, imports, expr) in [
-        ("Trace", &["aiv/observe"][..], "~t(email)"),
-        ("Trace", &["aiv/observe"], "~t([email])"),
-        ("Trace", &["aiv/observe"], "~t(privacy.reply(viewer,email))"),
-        ("Print", &["aiv/console"], r#"~p"constant""#),
+        ("Trace", &["aiv/observe"][..], "trace(email)"),
+        ("Trace", &["aiv/observe"], "trace([email])"),
+        ("Trace", &["aiv/observe"], "viewer,email |> privacy.reply trace"),
+        ("Print", &["aiv/console"], r#"print("constant")"#),
         ("Print", &[], "echo email"),
         ("Clock", &["aiv/clock"], "clock.now()"),
         ("Write", &["aiv/store"], r#"store.put("k","v")"#),

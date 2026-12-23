@@ -90,7 +90,7 @@ fn harness() -> (TempDir, Vec<String>) {
     let src = dir.path().join("src");
     fs::create_dir(&src).unwrap();
     let mut imports = vec!["aiv/json"];
-    let mut manifest = String::from("edition=3\nentry='judge'\n");
+    let mut manifest = String::from("entry='judge'\n");
     for name in ["oracle", "projection", "compact", "judge"] {
         let file = format!("{name}.aivl");
         fs::copy(Path::new(FIXTURES).join(&file), src.join(&file)).unwrap();
@@ -282,7 +282,7 @@ fn the_reviewer_runs_the_original_entry_before_accepting_a_specific_artifact() {
     .unwrap();
     fs::write(
         oracle.path().join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
     )
     .unwrap();
     let (_, expected) = build_and_observe(oracle.path(), &input);

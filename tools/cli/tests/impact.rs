@@ -7,7 +7,7 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const BASIC: &str = "edition=3\nentry=\"main\"\n[modules.main]\nexports=[\"main\"]\n";
+const BASIC: &str = "entry=\"main\"\n[modules.main]\nexports=[\"main\"]\n";
 
 fn project(manifest: &str, modules: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
@@ -187,7 +187,7 @@ fn generated_transition_positions_never_select_a_subset() {
 fn generated_trace_offsets_move_even_with_identical_source_in_the_traced_body() {
     let manifest = format!("{BASIC}imports=[\"aiv/observe\"]\ngrants=[\"Trace\"]\n");
     let make = |s: &str| project(&manifest, &[("main", s)]);
-    let src = "other = 1\nmain!Trace = ~t(42)\n";
+    let src = "other = 1\nmain!Trace = trace(42)\n";
     let report = checked(&make(src), &make(&src.replace("1", "100")));
     assert_eq!(report["roots"], json!(["main.main", "main.other"]));
     assert_eq!(report["callers"], json!([]));
@@ -321,39 +321,39 @@ fn overflow_requests_full_review_instead_of_truncating_the_callers() {
 // same signature, two policy sources, a caller and a JSON observation entry.
 const RULES: &str = r#"minimum = 2
 title_enabled = True
-evaluate f:domain.Facts = visible(f)
-can_read f:domain.Facts = f.owner || f.editor || f.member
-can_preview f:domain.Facts = f.editor || f.owner
-can_edit f:domain.Facts = f.owner && current(f)
-can_review f:domain.Facts = f.editor && !f.owner
-current f:domain.Facts = f.current
-can_vote f:domain.Facts = can_review(f) && current(f)
-approved f:domain.Facts = f.count >= minimum()
-ready f:domain.Facts = approved(f) && can_vote(f)
-recover f:domain.Facts = can_review(f) && f.receipt
-commit f:domain.Facts = ready(f) && !f.receipt
-visible f:domain.Facts = commit(f) || recover(f)
-pending f:domain.Facts = commit(f) && f.follower
-dispatch f:domain.Facts = pending(f) && !f.optout
-backlog f:domain.Facts = pending(f) && f.optout
-notify_owner f:domain.Facts = dispatch(f) && f.owner
-private_address f:domain.Facts = f.owner
-editor_content f:domain.Facts = can_preview(f) && current(f)
-title f:domain.Facts = can_read(f) && title_enabled() || f.owner
-subject f:domain.Facts = title(f) && f.follower
-title_export f:domain.Facts = title(f) && f.editor
-edition_badge f:domain.Facts = can_read(f) && !current(f)
-read_receipt f:domain.Facts = recover(f) || f.owner && f.receipt
-revoked f:domain.Facts = !can_read(f) && f.receipt
-subscribe f:domain.Facts = can_read(f) && !f.follower
-unsubscribe f:domain.Facts = f.follower && can_read(f)
-remove f:domain.Facts = f.owner && !f.current && !f.receipt
-archivable f:domain.Facts = f.receipt && current(f)
-can_report f:domain.Facts = can_read(f) && !f.owner
-show_votes f:domain.Facts = can_review(f) || f.owner
-eligible_follower f:domain.Facts = f.follower && !f.optout && can_read(f)
-late_reply f:domain.Facts = f.receipt && !f.current
-needs_review f:domain.Facts = current(f) && f.count == 0
+evaluate f = visible(f)
+can_read f Facts = f.owner || f.editor || f.member
+can_preview f Facts = f.editor || f.owner
+can_edit f Facts = f.owner && current(f)
+can_review f Facts = f.editor && !f.owner
+current f Facts = f.current
+can_vote f = can_review(f) && current(f)
+approved f Facts = f.count >= minimum
+ready f = approved(f) && can_vote(f)
+recover f = can_review(f) && f.receipt
+commit f = ready(f) && !f.receipt
+visible f = commit(f) || recover(f)
+pending f = commit(f) && f.follower
+dispatch f = pending(f) && !f.optout
+backlog f = pending(f) && f.optout
+notify_owner f = dispatch(f) && f.owner
+private_address f Facts = f.owner
+editor_content f = can_preview(f) && current(f)
+title f = can_read(f) && title_enabled || f.owner
+subject f = title(f) && f.follower
+title_export f = title(f) && f.editor
+edition_badge f = can_read(f) && !current(f)
+read_receipt f = recover(f) || f.owner && f.receipt
+revoked f = !can_read(f) && f.receipt
+subscribe f = can_read(f) && !f.follower
+unsubscribe f Facts = f.follower && can_read(f)
+remove f Facts = f.owner && !f.current && !f.receipt
+archivable f Facts = f.receipt && current(f)
+can_report f = can_read(f) && !f.owner
+show_votes f = can_review(f) || f.owner
+eligible_follower f Facts = f.follower && !f.optout && can_read(f)
+late_reply f Facts = f.receipt && !f.current
+needs_review f = current(f) && f.count == 0
 "#;
 
 fn graph(rules: &str) -> TempDir {
@@ -363,8 +363,7 @@ fn graph(rules: &str) -> TempDir {
         .map(|s| s.split_once(' ').unwrap().0)
         .collect::<Vec<_>>();
     let manifest = format!(
-        r#"edition = 3
-entry = "main"
+        r#"entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/json","domain","review"]
@@ -376,7 +375,7 @@ exports = []
 "#,
         json!(exported)
     );
-    let domain = "pub type Facts { Facts(count: Int, owner: Bool, editor: Bool, member: Bool, receipt: Bool, current: Bool, follower: Bool, optout: Bool) }\n";
+    let domain = "Facts(count Int, owner Bool, editor Bool, member Bool, receipt Bool, current Bool, follower Bool, optout Bool)\n";
     let mut driver = "main r =\n  let i = r@n(0)\n  let x = domain.Facts(i % 5".to_string();
     for shift in 0..7 {
         driver.push_str(&format!(", i / {} % 2 == 1", 5 << shift));

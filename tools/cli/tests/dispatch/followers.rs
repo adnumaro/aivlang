@@ -218,7 +218,7 @@ pub(super) fn check_observations(fx: &Followers, oracle: &str, observations: Val
     fs::write(dir.path().join("src/main.aivl"), oracle).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
     )
     .unwrap();
     let mut c = Command::new(KIT);

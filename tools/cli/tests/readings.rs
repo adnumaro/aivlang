@@ -11,8 +11,7 @@ const AUTHORS: [&str; 6] = [
 const STORED: &str = "main who:domain.Person expense:domain.Expense =";
 const HEADER: &str = "main who Person expense Expense =";
 /// The same decision in the new syntax. A fixture, written for these tests.
-const REQUEST: &str = r#"edition = 5
-decision = "may `who` approve `expense` right now?"
+const REQUEST: &str = r#"decision = "may `who` approve `expense` right now?"
 sentences = [
   "I want the team to approve expenses without me.",
   "Nobody approves their own.",
@@ -147,7 +146,7 @@ fn the_ticket_holds_the_archived_request_and_one_reply_shape() {
         "[1] \"",
         "[2] \"",
         "[3] \"",
-        "pub type Expense",
+        "Expense = Expense",
         STORED,
         "\"why\"",
         "assumed",
@@ -481,7 +480,7 @@ fn each_exemption_is_one_decision_with_its_facts() {
     let desk = Desk::new();
     let request = desk.file(
         "order.toml",
-        "edition = 5\ndecision = \"may it ship?\"\nsentences = [\"Ship it.\"]\ninputs = [\"size Int\", \"vip Bool\", \"urgent Bool\"]\n",
+        "decision = \"may it ship?\"\nsentences = [\"Ship it.\"]\ninputs = [\"size Int\", \"vip Bool\", \"urgent Bool\"]\n",
     );
     let reply = |name: &str, rows: &[&str]| {
         let rows: Vec<_> = rows.iter().map(|row| (*row, "1")).collect();
@@ -530,7 +529,7 @@ fn ordered_limits_give_one_decision_for_each_band() {
     let header = "main price Int budget Int spent Int =";
     let request = desk.file(
         "order.toml",
-        "edition = 5\ndecision = \"may we buy it?\"\nsentences = [\"Watch the money.\"]\ninputs = [\"price Int\", \"budget Int\", \"spent Int\"]\n",
+        "decision = \"may we buy it?\"\nsentences = [\"Watch the money.\"]\ninputs = [\"price Int\", \"budget Int\", \"spent Int\"]\n",
     );
     let replies = [(100, 10), (500, 20), (1000, 30)].map(|(price, spent)| {
         let rows = [
@@ -608,7 +607,7 @@ fn a_literal_is_tried_only_on_the_fields_it_meets() {
         let request = desk.file(
             "orders.toml",
             format!(
-                "edition = 5\ndecision = \"may the order ship?\"\nsentences = [\"Small orders ship at once.\", \"Heavy ones need a check.\"]\ninputs = {inputs:?}\n"
+                "decision = \"may the order ship?\"\nsentences = [\"Small orders ship at once.\", \"Heavy ones need a check.\"]\ninputs = {inputs:?}\n"
             ),
         );
         let header = format!("main {} =", inputs.join(" "));
@@ -733,7 +732,7 @@ fn an_escaped_text_is_the_same_literal_as_the_plain_one() {
     let desk = Desk::new();
     let request = desk.file(
         "tags.toml",
-        "edition = 5\ndecision = \"ok?\"\nsentences = [\"Decide by tag.\"]\ninputs = [\"tag String\"]\n",
+        "decision = \"ok?\"\nsentences = [\"Decide by tag.\"]\ninputs = [\"tag String\"]\n",
     );
     let tagged = |name: &str, tag: &str, rest: &str| {
         let row = format!("tag == \"{tag}\" -> True");
@@ -826,8 +825,7 @@ fn literals_match_by_value_and_two_integers_meet_without_any_literal() {
     let desk = Desk::new();
     let request = desk.file(
         "request.toml",
-        r#"edition = 5
-decision = "may the order ship?"
+        r#"decision = "may the order ship?"
 sentences = ["Orders above 1,000 units or below -5 wait, even at 0.500 or 2.5 each.", "Travel ships when the stock covers it.", "The tag vip always ships."]
 inputs = ["asked Int", "stock Int", "kind Kind", "tag String"]
 types = "Kind = Travel | Office"

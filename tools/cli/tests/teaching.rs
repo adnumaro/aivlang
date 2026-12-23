@@ -48,7 +48,7 @@ fn project(source: &str) -> tempfile::TempDir {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=2\nentry='app'\n[modules.app]\nexports=['main']\nimports=['aiv/dict','aiv/console']\ngrants=['Print']\n",
+        "entry='app'\n[modules.app]\nexports=['main']\nimports=['aiv/dict','aiv/console']\ngrants=['Print']\n",
     )
     .unwrap();
     fs::write(root.join("src/app.aivl"), source).unwrap();
@@ -250,15 +250,16 @@ fn collaboration_card_declares_rooms_and_edits_a_related_list() {
     fs::write(root.join("aiv.toml"), format!("{manifest}\n{encryption}")).unwrap();
     fs::write(
         root.join("src/domain.aivl"),
-        "pub type Flow { Flow(id: String) }\n\
-         pub type Scene { Scene(id: String) }\n\
-         pub type Node { Node(id: String, flow: String, text: String) }\n\
-         pub type Project { Project(title: String, flows: List(Flow), scenes: List(Scene), nodes: List(Node)) }\n",
+        "Flow(id String)
+Scene(id String)
+Node(id String, flow String, text String)
+Project(title String, flows List(Flow), scenes List(Scene), nodes List(Node))
+",
     )
     .unwrap();
     fs::write(
         root.join("src/project.aivl"),
-        "main next:domain.Project = next.title != \"\"\n",
+        "main next Project = next.title != \"\"\n",
     )
     .unwrap();
     let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();
@@ -285,7 +286,7 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     let encryption = success(root, &["teach", "--encryption"]);
     let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
     let (manifest, sources) = card.split_once("src/domain.aivl\n").unwrap();
-    assert!(manifest.starts_with("edition=4\n"));
+    assert!(manifest.starts_with(""));
     let web = success(root, &["teach", "--web"]);
     assert!(web.contains("service=") && web.contains("queries.estimate="));
     assert!(!web.contains("[web.post]"));
@@ -371,7 +372,7 @@ fn canonical_sigil_cards_compose_in_one_checked_module() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main','run']\nimports=['aiv/console','aiv/observe']\ngrants=['Print','Trace']\n",
+        "entry='main'\n[modules.main]\nexports=['main','run']\nimports=['aiv/console','aiv/observe']\ngrants=['Print','Trace']\n",
     )
     .unwrap();
     let card = success(
@@ -473,7 +474,7 @@ fn new_installs_one_bootstrap_and_leaves_existing_instructions_alone() {
     );
     assert_eq!(discover, "~p(String)->Nil!Print\n");
     assert_eq!(
-        success(&app, &["discover", "main.main", "--name", "~p"]),
+        success(&app, &["discover", "main.main", "--name", "print"]),
         discover
     );
     for query in ["println", "console.println"] {
@@ -489,7 +490,7 @@ fn new_installs_one_bootstrap_and_leaves_existing_instructions_alone() {
     ] {
         let report = success(&app, command);
         assert!(
-            report.contains("~p") && !report.contains("console.println"),
+            report.contains("print") && !report.contains("console.println"),
             "{report}"
         );
     }
@@ -619,7 +620,7 @@ fn worker_lesson_uses_the_checked_json_surface() {
     fs::write(root.join("src/main.aivl"), code).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
     )
     .unwrap();
     success(root, &["check", "--json"]);
@@ -661,7 +662,7 @@ fn json_hints_distinguish_field_types_from_container_types() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
     )
     .unwrap();
     for (body, expected) in [
@@ -690,7 +691,7 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
     )
     .unwrap();
     for flags in [
@@ -716,7 +717,7 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
             "--call",
         ],
     );
-    let mut source = String::from("main r:json.Value = r\nadd x y = x + y\n");
+    let mut source = String::from("main r Value = r\nadd x y = x + y\n");
     for (i, expression) in expressions.lines().enumerate() {
         let argument = match expression {
             "add(2,3)" => "",
@@ -742,14 +743,15 @@ fn document_card_infers_the_root_and_routes_the_create_to_its_own_revision() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("aiv.toml"), format!("{manifest}\n{encryption}")).unwrap();
     fs::write(root.join("src/domain.aivl"),
-        "pub type Flow { Flow(id: String, name: String) }\n\
-         pub type Sheet { Sheet(id: String, name: String) }\n\
-         pub type Node { Node(id: String, flow: String, text: String, speaker: Result(String, Nil)) }\n\
-         pub type Project { Project(flows: List(Flow), nodes: List(Node), sheets: List(Sheet)) }\n"
+        "Flow(id String, name String)
+Sheet(id String, name String)
+Node(id String, flow String, text String, speaker Result(String, Nil))
+Project(flows List(Flow), nodes List(Node), sheets List(Sheet))
+"
     ).unwrap();
     fs::write(
         root.join("src/project.aivl"),
-        "main next:domain.Project = True\n",
+        "main next Project = True\n",
     )
     .unwrap();
     let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();

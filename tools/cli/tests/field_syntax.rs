@@ -14,7 +14,7 @@ fn project(source: &str, imports: &str) -> TempDir {
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        format!("edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports={imports}\n"),
+        format!("entry='main'\n[modules.main]\nexports=['main']\nimports={imports}\n"),
     )
     .unwrap();
     dir
@@ -106,10 +106,9 @@ fn fallbacks_match_json_types_and_never_parse_strings_as_integers() {
 #[test]
 fn case_bound_names_let_values_and_rows_keep_local_scope() {
     worker(
-        r#"main req = case json.items(req@rows) {
+        r#"main req = case json.items(req@rows)
   [row] -> check(row@product)
-  _ -> json.null()
-}
+  _ -> json.null
 check row =
   let n = row@qty(0) + 1
   row@enabled(False) && n > 1 -> row@id
@@ -227,7 +226,7 @@ fn diagnostics_refer_to_the_original_receiver_and_fallback() {
     let d = reject("main =\r\n  let n = 7\r\n  n@id", JSON, "T001");
     assert_eq!(d["line"], 3);
     assert_eq!(d["column"], 3);
-    let d = reject("main req =\n  json.str(req@qty(0))", JSON, "T001");
+    let d = reject("main req = json.str(req@qty(0))", JSON, "T001");
     assert_eq!(d["line"], 2);
     assert_eq!(d["column"], 12);
     let d = reject("main req =\n  req@qty(\"x\", 0)", JSON, "P004");

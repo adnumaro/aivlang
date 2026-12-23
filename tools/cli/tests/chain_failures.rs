@@ -17,11 +17,11 @@ six s = s <> "6"
 // An existing language mechanism can make a skipped step a type error.
 // The signatures and wrappers cost extra source and need separate review.
 const TYPED: &str = r#"
-First = First(String)
-Second = Second(String)
-Third = Third(String)
-Fourth = Fourth(String)
-Fifth = Fifth(String)
+First(String)
+Second(String)
+Third(String)
+Fourth(String)
+Fifth(String)
 one s = First(s <> "1")
 two x = case x
   First(s) -> Second(s <> "2")

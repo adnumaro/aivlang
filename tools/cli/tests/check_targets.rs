@@ -164,10 +164,10 @@ mod native {
             "[modules.\"lib/project\"]\nexports = []\nimports = [\"base/project\"]\n[modules.\"base/project\"]\nexports = []\n",
         );
         write("aiv.toml", &config);
-        write("src/app.aivl", "main!Print = ~p\"never started\"\n");
+        write("src/app.aivl", "main!Print = print(\"never started\")\n");
         write(
             "src/base/project.aivl",
-            "pub type Order { Order(units: Int) }\n",
+            "Order(units Int)\n",
         );
         write(
             "src/lib/project.aivl",
@@ -207,7 +207,7 @@ mod native {
         std::fs::create_dir(project.path().join("src")).unwrap();
         write(
             "aiv.toml",
-            "edition = 5\nentry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['fits']\nimports = ['domain']\n[modules.domain]\n",
+            "entry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['fits']\nimports = ['domain']\n[modules.domain]\n",
         )
         .unwrap();
         write("src/app.aivl", "main!Print = print(\"never started\")\n").unwrap();

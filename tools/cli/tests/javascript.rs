@@ -6,8 +6,7 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 
-const CLIENT: &str = "edition=4
-entry='app'
+const CLIENT: &str = "entry='app'
 [modules.app]
 exports=['main']
 imports=['shared/domain']
@@ -22,12 +21,12 @@ fn client() -> TempDir {
     fs::write(root.join("aiv.toml"), CLIENT).unwrap();
     fs::write(
         root.join("src/shared/domain.aivl"),
-        "pub type Model { Model(title: String) }\n",
+        "Model(title String)\n",
     )
     .unwrap();
     fs::write(
         root.join("src/app.aivl"),
-        "main = domain.Model(\"Ready\")\n",
+        "main = Model(\"Ready\")\n",
     )
     .unwrap();
     dir
@@ -166,8 +165,7 @@ fn link_multiline_runtime_imports_without_changing_user_paths_or_strings() {
     fs::create_dir_all(root.join("src/nested/helpers")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=4
-entry='app'
+        "entry='app'
 [modules.app]
 exports=['main']
 imports=['nested/helpers/aiv_runtime']
@@ -246,8 +244,8 @@ fn types_spelling_and_effects_are_checked_before_publishing() {
     let dir = client();
     let root = dir.path();
     for (body, code) in [
-        ("main = domain.Model(3)", "T001"),
-        ("main =\n  True", "P007"),
+        ("main = Model(3)", "T001"),
+        ("main = True", "P007"),
         ("main!Print = 1", "J001"),
         ("main = 9007199254740993", "J002"),
     ] {
@@ -277,7 +275,7 @@ fn preserve_previous_and_unmanaged_outputs() {
     success(root);
     let entry = js.join("app.mjs");
     let previous = fs::read(&entry).unwrap();
-    fs::write(root.join("src/app.aivl"), "main = domain.Model(3)").unwrap();
+    fs::write(root.join("src/app.aivl"), "main = Model(3)").unwrap();
     refused(build(root).output().unwrap(), "T001");
     assert_eq!(fs::read(&entry).unwrap(), previous);
     fs::write(root.join("src/app.aivl"), "main = 8").unwrap();

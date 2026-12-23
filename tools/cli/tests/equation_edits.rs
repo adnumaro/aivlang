@@ -5,17 +5,16 @@ use std::process::{Command, Output, Stdio};
 use std::{fs, path::Path};
 use tempfile::{TempDir, tempdir};
 
-const POLICY: &str = "edition=3
-entry='app'
+const POLICY: &str = "entry='app'
 [modules.app]
 exports=['main','greeting','combine','keep']
 imports=['aiv/console']
 grants=['Print']
 ";
-const SOURCE: &str = "main!Print = console.println(greeting(\"λ\"))\r\n\
-greeting name =   \"Hello, \" <> name <> \"!\"  \r\n\
-secret = 97931\r\n\
-combine left:Int right = left + right\r\n\
+const SOURCE: &str = "main!Print = \"λ\" |> greeting print
+greeting name =   \"Hello, \" <> name <> \"!\"  
+secret = 97931
+combine left right = left + right
 keep x = x";
 
 fn project(policy: &str, source: &str) -> TempDir {
@@ -328,8 +327,8 @@ fn signatures_and_reachable_effects_remain_fixed_including_other_exports() {
     reject(run(root, &["fill", "app.main"], "Nil"), "C005");
     reject(run(root, &["fill", "app.keep"], "x + 1"), "C008");
     reject(run(root, &["fill", "app.combine"], "left == right"), "C008");
-    let policy = "edition=3\nentry='app'\n[modules.app]\nexports=['main','value','keep']";
-    let source = "main = value(1)\nvalue n:Int = n\nkeep x = case value(0) { _ -> x }";
+    let policy = "entry='app'\n[modules.app]\nexports=['main','value','keep']";
+    let source = "main = value(1)\nvalue n Int = n\nkeep x = case value(0)\n  _ -> x";
     let dir = project(policy, source);
     let root = dir.path();
     let body = "case n { 0 -> 0 _ -> keep(n) }";
@@ -342,8 +341,8 @@ fn signatures_and_reachable_effects_remain_fixed_including_other_exports() {
 
 #[test]
 fn recursion_cannot_specialize_a_private_helper_reachable_from_main() {
-    let policy = "edition=3\nentry='app'\n[modules.app]\nexports=['main','value']";
-    let source = "main = keep(value(1))\nvalue n:Int = n\nkeep x = case value(0) { _ -> x }";
+    let policy = "entry='app'\n[modules.app]\nexports=['main','value']";
+    let source = "main = 1 |> value keep\nvalue n Int = n\nkeep x = case value(0)\n  _ -> x";
     let dir = project(policy, source);
     let root = dir.path();
     let body = "case n { 0 -> 0 _ -> keep(n) }";
@@ -366,7 +365,7 @@ fn recursion_cannot_specialize_a_private_helper_reachable_from_main() {
 
 #[test]
 fn implicit_imports_never_supply_authority_or_silently_add_reachable_effects() {
-    let policy = "edition=3\nentry='app'\n[modules.app]\nexports=['main']\n";
+    let policy = "entry='app'\n[modules.app]\nexports=['main']\n";
     for (permissions, diagnostic) in [
         ("grants=['Print']", "T001"),
         ("imports=['aiv/console']", "E301"),

@@ -145,7 +145,7 @@ fn adding_a_member_field_and_renaming_its_nested_type_each_require_new_grants() 
     let extended = fs::read_to_string(&domain).unwrap().replace(
         "notes: String",
         "notes: String, events: List(Result(Scan, Nil))",
-    ) + "pub type Scan { Scan(time: Int) }\n";
+    ) + "Scan(time Int)\n";
     fs::write(&domain, &extended).unwrap();
     let implicit = inspect(root);
     assert_eq!(implicit["access"]["read"]["events"], "owner");
@@ -162,7 +162,7 @@ fn adding_a_member_field_and_renaming_its_nested_type_each_require_new_grants() 
 
     // Keep the constructor tag, fields, nested wrappers and all roles unchanged.
     let renamed = extended
-        .replace("pub type Scan {", "pub type Receipt {")
+        .replace("Scan = Scan", "Receipt = Receipt")
         .replace("Result(Scan,", "Result(Receipt,");
     fs::write(domain, renamed).unwrap();
     let changed = inspect(root);
@@ -191,7 +191,7 @@ fn extending_a_selected_nested_record_requires_new_grants() {
     let initial = fs::read_to_string(&domain).unwrap().replace(
         "notes: String",
         "notes: String, events: List(Result(Scan, Nil))",
-    ) + "pub type Scan { Scan(time: Int) }\n";
+    ) + "Scan(time Int)\n";
     fs::write(&domain, &initial).unwrap();
     let before = inspect(root);
 

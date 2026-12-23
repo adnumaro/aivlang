@@ -21,8 +21,7 @@ fn project(body: &str) -> TempDir {
     fs::write(
         root.join("aiv.toml"),
         format!(
-            r#"edition = 2
-entry = "main"
+            r#"entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/json", "aiv/tx", "aiv/clock"]

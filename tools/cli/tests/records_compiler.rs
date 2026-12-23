@@ -212,7 +212,7 @@ fn upgrades_never_omit_nested_fields_with_the_same_name() {
     let domain = DOMAIN.replace(
         "approved: Bool)",
         "approved: Bool, details: Details, priority: Int)",
-    ) + "\npub type Details { Details(priority: Int) }\n";
+    ) + "\nDetails(priority Int)\n";
     let program = PROJECT.replace(
         "domain.Task(input.title, False)",
         "domain.Task(input.title, False, domain.Details(1), 0)",
@@ -287,7 +287,7 @@ fn nominally_distinct_records_cannot_replace_the_stored_type() {
     );
     reject(MANIFEST, &domain, &different_output, "H001");
     let different_prior = PROJECT
-        .replacen("old:domain.Task", "old:domain.Copy", 1)
+        .replacen("old Task", "old Copy", 1)
         .replace(
             "domain.Task(..old, title: input.title)",
             "domain.Task(input.title, old.approved)",

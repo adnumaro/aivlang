@@ -269,7 +269,7 @@ fn access_binds_a_real_field_type_and_requires_a_pure_typed_vote() {
         include_str!("../../../examples/review/src/domain.aivl"),
     )
     .unwrap();
-    fs::write(&rule, "main n:domain.Document = n.title != \"\"\n").unwrap();
+    fs::write(&rule, "main n Document = n.title != \"\"\n").unwrap();
     let check = ["check", d.to_str().unwrap()];
     for bad in [
         m.replace("minimum = 2", "minimum = 0"),
@@ -284,9 +284,9 @@ fn access_binds_a_real_field_type_and_requires_a_pure_typed_vote() {
     }
     fs::write(d.join("aiv.toml"), &m).unwrap();
     run(&check, true);
-    fs::write(&rule, "main n:domain.Document = n.title\n").unwrap();
+    fs::write(&rule, "main n Document = n.title\n").unwrap();
     run(&check, false);
-    fs::write(&rule, "main n:domain.Document = n.title != \"\"\n").unwrap();
+    fs::write(&rule, "main n Document = n.title != \"\"\n").unwrap();
     m.truncate(m.find("[access]").unwrap());
     fs::write(d.join("aiv.toml"), &m).unwrap();
     run(&check, false);
@@ -401,7 +401,7 @@ fn text_policy_changes_the_vote_without_rewriting_history_or_disclosure() {
     let both = preview("['content','title']", true);
     assert_eq!(
         original["rule"],
-        r#"main next = next.title != "" && next.content != """#
+        r#"main next Document = next.title != "" && next.content != """#
     );
     assert_eq!(original["artifact"], empty["artifact"]);
     assert_ne!(original["revision"], empty["revision"]);

@@ -260,7 +260,7 @@ fn the_lines_printed_for_a_starter_check() {
     for profile in [Profile::Tasks, Profile::Records, Profile::Ui] {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("starter");
-        crate::starter::web(&root, 5, profile).unwrap();
+        crate::starter::web(&root, profile).unwrap();
         let config = project::config(&root).unwrap();
         let beside = project::Beside::read(&root).unwrap();
         let sources = project::load(&root).unwrap();

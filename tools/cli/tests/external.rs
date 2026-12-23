@@ -127,7 +127,7 @@ fn skipped_advisories_still_show_exact_pins_and_resolved_effects() {
 #[test]
 fn skip_cannot_reclassify_an_aiv_dependency_or_silence_its_type_error() {
     let root = project(
-        "edition=4\nentry='main'\n[external]\npolicy='skip'\n[modules.main]\nexports=['main']\nimports=['local']\n[modules.local]\nexports=['double']\n",
+        "entry='main'\n[external]\npolicy='skip'\n[modules.main]\nexports=['main']\nimports=['local']\n[modules.local]\nexports=['double']\n",
         "main = local.double(2)",
     );
     let local = root.path().join("src/local.aivl");
@@ -191,7 +191,7 @@ fn discovery_respects_the_effects_of_the_operation() {
 #[test]
 fn authorized_but_unreferenced_adapters_need_decisions_without_installed_libraries() {
     let manifest = MANIFEST.replace("strict", "skip");
-    let source = "main!Print = ~p\"decimal.add and gleam_string.reverse\"\n";
+    let source = "main!Print = print(\"decimal.add and gleam_string.reverse\")\n";
     reject(&manifest.replace("\"External\", ", ""), source, &["X105"]);
     reject(&manifest.replace("skip", "ignore"), source, &["X101"]);
     let root = project(&manifest, source);

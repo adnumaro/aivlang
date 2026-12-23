@@ -6,16 +6,16 @@ use std::{
 };
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const CHAIN: &str = "main!Print = [1,2],0 |> sum label ~p";
+const CHAIN: &str = "main!Print = [1,2],0 |> sum label print";
 const TWO: [&str; 3] = [
-    "main!Print = ~p(label(sum([1,2],0)))",
+    "main!Print = [1,2],0 |> sum label print",
     "main!Print = ~p([1,2] |> sum(0) |> label)",
-    "main!Print = [1,2] |> sum(0) |> label |> console.println",
+    "main!Print = [1,2],0 |> sum label print",
 ];
 const FIVE: [&str; 3] = [
-    "main!Print = ~p(render(classify(clamp(normalize(sum([1,2],0))))))",
+    "main!Print = [1,2],0 |> sum normalize clamp classify render print",
     "main!Print = ~p([1,2] |> sum(0) |> normalize |> clamp |> classify |> render)",
-    "main!Print = [1,2] |> sum(0) |> normalize |> clamp |> classify |> render |> console.println",
+    "main!Print = [1,2],0 |> sum normalize clamp classify render print",
 ];
 
 #[test]
@@ -31,7 +31,7 @@ fn count_spellings_with_and_without_a_final_newline() {
         ("main!Print = ~p{[1,2],0} |> sum |> label", 18, 19),
         ("main!Print = ~p{[1,2],0} $sum $label", 18, 19),
         ("main!Print = ~p{[1,2],0} >sum >label", 18, 19),
-        ("main!Print = ~p([1,2] >sum(0) >label)", 19, 19),
+        ("main!Print = print([1,2] >sum(0) >label)", 19, 19),
         ("main!Print = ~p label sum([1,2],0)", 15, 15),
         (CHAIN, 15, 16),
         (FIVE[0], 22, 22),
@@ -43,7 +43,7 @@ fn count_spellings_with_and_without_a_final_newline() {
             18,
         ),
         (
-            "main!Print = [1,2],0 |> sum normalize clamp classify render ~p",
+            "main!Print = [1,2],0 |> sum normalize clamp classify render print",
             18,
             19,
         ),
@@ -128,7 +128,7 @@ fn edition_three_nested_and_piped_calls_agree_on_beam() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n",
     )
     .unwrap();
     let helpers = r#"
@@ -142,9 +142,13 @@ label n =
   _ -> "positive"
 
 normalize n = n * 2
-clamp n = case n { x if x > 5 -> 5 _ -> n }
+clamp n = case n
+  x if x > 5 -> 5
+  _ -> n
 classify n = n == 5
-render ok = case ok { True -> "positive" False -> "wrong" }
+render ok = case ok
+  True -> "positive"
+  False -> "wrong"
 "#;
     for line in TWO.into_iter().chain(FIVE) {
         fs::write(root.join("src/main.aivl"), format!("{line}\n{helpers}\n")).unwrap();

@@ -31,7 +31,7 @@ fn derive(root: &Path, args: &[&str]) -> Value {
 
 fn run(root: &Path, main: &str, cases: &[Value]) -> Vec<Value> {
     let mut manifest: toml::Table = toml::from_str(
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']",
     )
     .unwrap();
     let src = root.join("src");

@@ -16,7 +16,7 @@ fn project(source: &str, policy: &str) -> TempDir {
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        format!("edition=3\nentry='main'\n[modules.main]\n{policy}\n"),
+        format!("entry='main'\n[modules.main]\n{policy}\n"),
     )
     .unwrap();
     dir
@@ -69,9 +69,7 @@ fn reject(source: &str, code: &str) -> Value {
 #[test]
 fn first_match_handles_overlaps_boundaries_and_fallback() {
     run(
-        r#"main!Print = console.println(
-  band("a",1,-1) <> band("b",4,3) <> band("c",4,4) <> band("d",0,2)
-)
+        r#"main!Print = print(band("a",1,-1) <> band("b",4,3) <> band("c",4,4) <> band("d",0,2))
 band prefix used limit =
   used < 0 || limit < 0 -> "invalid"
   used > limit -> prefix <> ":over"
@@ -120,10 +118,10 @@ fn bindings_require_simple_single_line_values_and_one_tail() {
         "let n =\n  2\n  n",
         "let n = 1 n",
         "let n = 1 2\n  n",
-        "let n = 1",
+        "n = 1",
         "let n = 1\n  let m = n",
         "let n = (1\n  + 1)\n  n",
-        "let n = 1 -> 2\n  _ -> 3",
+        "n =\n  1 -> 2\n  _ -> 3",
         "let n = 1\n  n n",
         "let n = 1\n  n\n  2",
         "let n = 1\n  n > 0 -> 1\n  let m = n\n  _ -> m",
@@ -175,7 +173,7 @@ other n = case n {
         "->\n",
     );
     reject("main = fn(x:Int) -> Int { x }", "E203");
-    reject("main = 1\nother f:fn(Int) -> Int = f(1)", "E203");
+    reject("main = 1\nother f fn(Int) -> Int = f(1)", "E203");
 }
 
 #[test]
@@ -223,18 +221,18 @@ fn conditions_results_and_effects_are_checked_in_original_coordinates() {
     let d = reject("main =\n  1 < 2 -> \"yes\"\n  _ -> 0", "T001");
     assert_eq!(d["line"], 3);
     let d = reject(
-        "main = 1 < 2 -> Nil\r\n  _ -> console.println(\"no\")",
+        "main =\n  1 < 2 -> Nil\n  _ -> print(\"no\")",
         "E201",
     );
     assert_eq!(d["line"], 2);
     assert_eq!(d["column"], 8);
     let d = reject(
-        "main =\n  console.println(\"no\") == Nil -> 1\n  _ -> 0",
+        "main =\n  print(\"no\") == Nil -> 1\n  _ -> 0",
         "E201",
     );
     assert_eq!(d["column"], 3);
     let dir = project(
-        "main!Print = 1 < 2 -> console.println(\"x\")\n  _ -> Nil",
+        "main!Print =\n  1 < 2 -> print(\"x\")\n  _ -> Nil",
         "exports=['main']\nimports=['aiv/console']",
     );
     let out = cli(&dir, &["check", "--json"], "");
@@ -295,13 +293,13 @@ label r:Resource = case r { Missing -> "none" File(name, _) -> name Index -> "li
 
 #[test]
 fn scoped_layout_matches_fit_the_original_body_and_guard_the_signature() {
-    let source = "main = level(1)\nlevel n:Int =\n  case n\n    0 -> 9\n    _ -> n\nother = 7\n";
+    let source = "main = level(1)\nlevel n = case n\n  0 -> 9\n  _ -> n\nother = 7\n";
     let dir = project(source, "exports=['main','level']");
     let out = cli(&dir, &["focus", "main.level"], "");
     let info: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(
         info["source"],
-        "level n:Int =\n  case n\n    0 -> 9\n    _ -> n"
+        "level n = case n\n  0 -> 9\n  _ -> n"
     );
     let out = cli(
         &dir,

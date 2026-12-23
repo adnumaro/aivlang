@@ -109,8 +109,7 @@ dec=[]"#;
 
 #[test]
 fn generated_json_calls_stay_out_of_cards_but_remain_resolved() {
-    let manifest = r#"edition=3
-entry='app'
+    let manifest = r#"entry='app'
 [modules.app]
 exports=['main']
 imports=['aiv/json']
@@ -149,7 +148,7 @@ via='aiv/json.get'"#;
 
 #[test]
 fn equation_cards_hide_indirect_helpers_and_self_calls() {
-    let manifest = "edition=3\nentry='app'\n[modules.app]\nexports=['main']";
+    let manifest = "entry='app'\n[modules.app]\nexports=['main']";
     let dir = project(
         manifest,
         &[(
@@ -181,11 +180,11 @@ fn compact_syntax_errors_have_targeted_reference_cards() {
 #[test]
 fn scoped_parameter_fields_follow_typed_reads_and_shadowing() {
     let dir = project(
-        "edition=3\nentry='app'\n[modules.app]\nexports=['main','inspect']\nimports=['data']\n[modules.data]\nexports=[]",
+        "entry='app'\n[modules.app]\nexports=['main','inspect']\nimports=['data']\n[modules.data]\nexports=[]",
         &[
             (
                 "data.aivl",
-                "pub type Row(a) { Row(count: Int, visible: Bool, value: a, unused: String) }",
+                "Row(a) = Row(count Int, visible Bool, value a, unused String)",
             ),
             (
                 "app.aivl",

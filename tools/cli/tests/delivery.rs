@@ -262,8 +262,8 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
     // A program that ignores the outcome does not have the required type.
     let blind = swap(
         ADAPTER,
-        "charged p:domain.Payment result = case result",
-        "charged p:domain.Payment _ = failed(p,\"x\")\n\nother p:domain.Payment result = case result",
+        "charged p Payment result = case result",
+        "charged p Payment _ = failed(p,\"x\")\n\nother p Payment result = case result",
     );
     refused(MANIFEST, &blind, "N201");
     // The queue and the member directory are separate for now.

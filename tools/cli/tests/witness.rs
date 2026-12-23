@@ -5,7 +5,6 @@ use tempfile::{TempDir, tempdir};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const MANIFEST: &str = r#"
-edition = 3
 entry = "main"
 [modules.main]
 exports = ["main", "allow"]
@@ -120,7 +119,7 @@ fn compare_public_labels_and_never_run_a_failing_entry_point() {
         let p = project("");
         fs::write(
             p.path().join("aiv.toml"),
-            "edition=1\nentry='main'\n[modules.main]\nexports=['main','allow']\ngrants=['Abort']\n",
+            "entry='main'\n[modules.main]\nexports=['main','allow']\ngrants=['Abort']\n",
         )
         .unwrap();
         fs::write(p.path().join("src/main.aivl"), format!(
@@ -208,7 +207,7 @@ fn reviewed(old: &Path, parameters: &[&str]) -> Value {
         "parameters":parameters,"allow":[], "deny":[]})
 }
 
-const DOMAIN: &str = "pub type Role { TeamLead Admin Reader }\npub type Stage { InReview Draft }";
+const DOMAIN: &str = "Role = TeamLead | Admin | Reader\nStage = InReview | Draft";
 
 fn finite(domain: &str, rule: &str) -> TempDir {
     let dir = project(rule);
@@ -221,7 +220,7 @@ fn finite(domain: &str, rule: &str) -> TempDir {
     fs::write(dir.path().join("src/domain.aivl"), domain).unwrap();
     fs::write(
         dir.path().join("src/other.aivl"),
-        "pub type Role { TeamLead Admin Reader }",
+        "Role = TeamLead | Admin | Reader",
     )
     .unwrap();
     dir
@@ -327,12 +326,12 @@ fn nominal_identity_and_constructor_order_are_part_of_the_contract() {
         finite(DOMAIN, "allow role:other.Role = True"),
         finite(DOMAIN, "allow role:Bool = True"),
         finite(
-            "pub type Rank { TeamLead Admin Reader }",
+            "Rank = TeamLead | Admin | Reader",
             "allow role:domain.Rank = True",
         ),
-        finite("pub type Role { Admin TeamLead Reader }", rule),
-        finite("pub type Role { TeamLead Admin Author }", rule),
-        finite("pub type Role { TeamLead Admin }", rule),
+        finite("Role = Admin | TeamLead | Reader", rule),
+        finite("Role = TeamLead | Admin | Author", rule),
+        finite("Role = TeamLead | Admin", rule),
     ] {
         compare(old.path(), new.path(), "main.allow", Some("W002"));
     }
@@ -340,7 +339,7 @@ fn nominal_identity_and_constructor_order_are_part_of_the_contract() {
 
 #[test]
 fn repeated_enum_parameters_can_reach_the_exact_table_limit() {
-    let domain = "pub type Role { TeamLead Admin Reader Author }";
+    let domain = "Role = TeamLead | Admin | Reader | Author";
     let make = |body| {
         finite(
             domain,
@@ -362,10 +361,10 @@ fn repeated_enum_parameters_can_reach_the_exact_table_limit() {
 fn reject_unsupported_enums_colliding_tags_and_excess_combinations() {
     let rule = "allow role:domain.Role = True";
     for (domain, rule) in [
-        ("pub type Role { Guest Member(Int) }", rule),
+        ("Role = Guest | Member(Int)", rule),
         ("pub opaque type Role { Guest Member }", rule),
         (
-            "pub type Role(a) { Guest Member(a) }",
+            "Role(a) = Guest | Member(a)",
             "allow role:domain.Role(Int) = True",
         ),
         (DOMAIN, "allow a:domain.Role b:other.Role = True"),
@@ -374,7 +373,7 @@ fn reject_unsupported_enums_colliding_tags_and_excess_combinations() {
             "allow a:domain.Role b:domain.Role c:domain.Role d:domain.Role e:domain.Role f:Bool = True",
         ),
         (
-            "pub type One { Unit }",
+            "One = Unit",
             "allow a:domain.One b:domain.One c:domain.One d:domain.One e:domain.One f:domain.One g:domain.One h:domain.One i:domain.One = True",
         ),
     ] {

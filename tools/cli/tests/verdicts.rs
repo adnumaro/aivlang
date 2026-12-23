@@ -290,7 +290,7 @@ fn a_client_is_compared_too() {
     }
     fs::write(
         dir.path().join("aiv.toml"),
-        "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
+        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
     )
     .unwrap();
     fs::write(dir.path().join("src/main.aivl"), "main = 0\n").unwrap();

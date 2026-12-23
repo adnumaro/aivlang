@@ -253,7 +253,7 @@ pub command add(n: Int) -> Int ! {Print} { echo n }";
 fn a_transition_and_an_ordinary_operation_share_one_checked_base() {
     let dir = project();
     let root = dir.path();
-    let policy = "edition=2\nentry='app'
+    let policy = "entry='app'
 [modules.app]
 exports=['main','add']
 [modules.other]
@@ -448,7 +448,7 @@ fn a_query_body_cannot_expand_its_view_or_follow_a_changed_selection() {
         ok["modules"]["task"]
             .as_str()
             .unwrap()
-            .contains("task:domain.Summary")
+            .contains("task Summary")
     );
     let wider = body.replace("task.effort == 0", "task.title == \"\"");
     rejected(submit(&wider), "T001");

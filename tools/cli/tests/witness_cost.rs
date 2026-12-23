@@ -25,7 +25,7 @@ fn project(body: &str) -> TempDir {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main','allow']\n",
+        "entry='main'\n[modules.main]\nexports=['main','allow']\n",
     )
     .unwrap();
     fs::write(

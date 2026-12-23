@@ -12,7 +12,7 @@ fn project(app: &str, policy: &str) -> TempDir {
     fs::write(dir.path().join("src/app.aivl"), app).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        format!("edition=3\nentry='app'\n[modules.app]\nexports=['main']\n{policy}"),
+        format!("entry='app'\n[modules.app]\nexports=['main']\n{policy}"),
     )
     .unwrap();
     dir
@@ -107,7 +107,7 @@ pure identify(user: Person) { user.id }",
     );
     fs::write(
         dir.path().join("src/domain.aivl"),
-        "pub type User { User(id: Int) }",
+        "User(id Int)",
     )
     .unwrap();
     expect(

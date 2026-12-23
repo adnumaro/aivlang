@@ -9,7 +9,7 @@ fn project(source: &str) -> TempDir {
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n",
     )
     .unwrap();
     dir
@@ -41,7 +41,7 @@ fn run(source: &str, expected: &str) {
 
 #[test]
 fn variables_are_strings_and_add_no_calls_or_effects() {
-    let source = r#"main!Print = console.println(greeting("Aiv"))
+    let source = r#"main!Print = "Aiv" |> greeting print
 greeting name = f"Hello, $name!""#;
     let dir = project(source);
     let out = cli(&dir)
@@ -61,7 +61,7 @@ greeting name = f"Hello, $name!""#;
 #[test]
 fn unicode_dollars_escapes_and_adjacent_names_survive_execution() {
     run(
-        r#"main!Print = console.println(join("海", "ñ"))
+        r#"main!Print = "海", "ñ" |> join print
 join first_name second2 =
   let pair = f"$first_name$second2"
   f"λ \"$pair\" \\ $$ $$$first_name \u{24}second2\n// $second2!""#,
@@ -72,7 +72,7 @@ join first_name second2 =
 #[test]
 fn guards_concatenate_inlined_prefixes_as_utf8() {
     run(
-        r#"main!Print = console.println(label("Ωx"))
+        r#"main!Print = "Ωx" |> label print
 label input = case input
   "Ω" as prefix <> tail if prefix <> tail == input && tail <> prefix == "xΩ" -> prefix
   _ -> "miss""#,
@@ -83,7 +83,7 @@ label input = case input
 #[test]
 fn punctuation_after_a_name_is_text_and_many_names_stay_shallow() {
     run(
-        r#"main!Print = console.println(label("Ada"))
+        r#"main!Print = "Ada" |> label print
 label name = f"$name().$name!""#,
         "Ada().Ada!\n",
     );

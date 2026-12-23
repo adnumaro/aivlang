@@ -26,7 +26,7 @@ fn project() -> TempDir {
     fs::write(root.join("src/main.aivl"), "pub pure main() { Nil }").unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition = 2\nentry = \"main\"\n\n[encryption.visible]\narticles = 'slug category working version published created updated edited'\nunits = 'id label retired'\nfixed = 'id retired'\n[modules.main]\nexports = [\"main\"]\n",
+        "entry = \"main\"\n\n[encryption.visible]\narticles = 'slug category working version published created updated edited'\nunits = 'id label retired'\nfixed = 'id retired'\n[modules.main]\nexports = [\"main\"]\n",
     )
     .unwrap();
     fs::write(

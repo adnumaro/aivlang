@@ -149,8 +149,7 @@ fn otp_names_do_not_change_source_identities_or_redirect_external_calls() {
     for (name, body) in [
         (
             "aiv.toml",
-            r#"edition=1
-entry="queue"
+            r#"entry="queue"
 [modules.queue]
 exports=["main"]
 imports=["erlang","maps","json","aivapp/queue","aiv/console"]
@@ -238,9 +237,9 @@ fn nested_entry_longer_than_a_single_filename_still_builds_and_runs() {
     let entry = format!("{}/{}/queue", "a".repeat(130), "b".repeat(130));
     let src = root.join(format!("src/{entry}.aivl"));
     fs::create_dir_all(src.parent().unwrap()).unwrap();
-    fs::write(&src, "main!Print = ~p\"ready\"\n").unwrap();
+    fs::write(&src, "main!Print = print(\"ready\")\n").unwrap();
     fs::write(root.join("aiv.toml"), format!(
-        "edition=3\nentry='{entry}'\n[modules.'{entry}']\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n"
+        "entry='{entry}'\n[modules.'{entry}']\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n"
     )).unwrap();
     let built = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .arg("build")
