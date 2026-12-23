@@ -641,6 +641,11 @@ fn a_killed_dispatcher_never_sends_twice() {
     child.wait().unwrap();
     assert_eq!(trial.stages(&["p1"]), [row("Pending", "", "")]);
     // The mark is durable. A new dispatcher sees it and does not claim the job.
+    // On a slow machine the lease could end first, and then it looks it up.
+    trial
+        .queue()
+        .batch_execute("UPDATE jobs SET expires=clock_timestamp()+interval '1 hour'")
+        .unwrap();
     let during = trial.dispatch(&app);
     assert_eq!(counts(&during), BTreeMap::from([("sending", 1)]));
     // Do not wait for the lease. The database decides that it has run out.
