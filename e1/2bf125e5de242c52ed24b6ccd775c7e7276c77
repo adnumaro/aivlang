@@ -1,0 +1,179 @@
+bench/escapes/replay.sh
+  s_d7e74acac0c60d::t_99ff227461348a 42-51,172-180,446-447,463,554-560,562
+pages/versions.json
+  s_d7e74acac0c60d::t_99ff227461348a 2
+tools/cli/tests/fixtures/arm64/native.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 32
+bench/arm64/targets/floats.escript
+  s_d7e74acac0c60d::t_99ff227461348a 1-46
+README.md
+  s_d7e74acac0c60d::t_99ff227461348a 9
+bench/arm64/targets/floats.sh
+  s_d7e74acac0c60d::t_99ff227461348a 1-36
+bench/escapes/numbers/src/app.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 1
+docs/research/Aiv-tour.sha256
+  s_d7e74acac0c60d::t_99ff227461348a 1
+bench/escapes/patterns/src/rule.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 1
+bench/arm64/targets/floats/aiv.toml
+  s_d7e74acac0c60d::t_99ff227461348a 1-18
+packages/postgres/README.md
+  s_d7e74acac0c60d::t_99ff227461348a 3
+bench/escapes/numbers/float.json
+  s_d7e74acac0c60d::t_99ff227461348a 1-38
+tools/cli/src/teach.rs
+  s_d7e74acac0c60d::t_99ff227461348a 809,812
+bench/arm64/pattern/sweep/aiv.toml
+  s_d7e74acac0c60d::t_99ff227461348a 1-7
+bench/arm64/targets/shapes/aiv.toml
+  s_d7e74acac0c60d::t_99ff227461348a 6
+bench/escapes/numbers/guard.json
+  s_d7e74acac0c60d::t_99ff227461348a 1-18
+docs/research/escapes.md
+  s_d7e74acac0c60d::t_99ff227461348a 474-509
+  s_d7e74acac0c60d::t_b97fe7cb5f3fab 510
+pages/README.md
+  s_d7e74acac0c60d::t_99ff227461348a 66
+docs/research/arm64.md
+  s_d7e74acac0c60d::t_99ff227461348a 32,42-62,139-263,282,296,298,310,312,428,433-437,440,442,444,448-449
+bench/escapes/patterns/explodes.json
+  s_d7e74acac0c60d::t_99ff227461348a 1-19
+bench/arm64/targets/shapes/src/project.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 4,8,16-17,19-25
+bench/escapes/targets/aiv.toml
+  s_d7e74acac0c60d::t_99ff227461348a 6
+docs/research/linux.md
+  s_d7e74acac0c60d::t_99ff227461348a 38,80
+docs/research/reference.md
+  s_d7e74acac0c60d::t_99ff227461348a 3
+bench/arm64/targets/edges.txt
+  s_d7e74acac0c60d::t_99ff227461348a 2-3,5-7
+bench/arm64/targets/shapes.txt
+  s_d7e74acac0c60d::t_99ff227461348a 3,5,7-8
+docs/research/access.md
+  s_d7e74acac0c60d::t_99ff227461348a 5
+compiler/core/src/erlang.rs
+  s_d7e74acac0c60d::t_99ff227461348a 1536,2763
+docs/research/roadmap.md
+  s_d7e74acac0c60d::t_99ff227461348a 3,7,119
+docs/research/status.md
+  s_d7e74acac0c60d::t_99ff227461348a 3,31,37
+bench/escapes/numbers/zeros.json
+  s_d7e74acac0c60d::t_99ff227461348a 1-18
+bench/arm64/pattern/sweep/src/main.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 1-60
+docs/research/handoff.md
+  s_d7e74acac0c60d::t_99ff227461348a 28
+docs/research/tour/adapter-evidence.json
+  s_d7e74acac0c60d::t_99ff227461348a 2
+pages/render.mjs
+  s_d7e74acac0c60d::t_99ff227461348a 5,8,124-125,128-129
+bench/escapes/numbers/src/rule.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 1-18
+docs/research/tour/native-evidence.json
+  s_d7e74acac0c60d::t_99ff227461348a 2
+docs/research/tour/evidence.json
+  s_d7e74acac0c60d::t_99ff227461348a 2
+  s_d7e74acac0c60d::t_e8c14c5a6c661f 4
+bench/escapes/patterns/named.json
+  s_d7e74acac0c60d::t_99ff227461348a 1-19
+backends/native/src/encode.rs
+  s_d7e74acac0c60d::t_99ff227461348a 195-196,199-201,226-229,292-307
+  s_d7e74acac0c60d::t_99531cea3f3efe 308-309
+bench/escapes/patterns/long.json
+  s_d7e74acac0c60d::t_99ff227461348a 1-19
+compiler/core/src/erlang/tests/binops.rs
+  s_d7e74acac0c60d::t_99ff227461348a 145-156
+bench/arm64/targets/patterns.sh
+  s_d7e74acac0c60d::t_99ff227461348a 1-58
+bench/arm64/targets/floats/src/rule.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 1-87
+bench/escapes/numbers/aiv.toml
+  s_d7e74acac0c60d::t_99ff227461348a 1-14
+tools/cli/tests/arm64.rs
+  s_d7e74acac0c60d::t_99ff227461348a 95-143,157-190
+bench/escapes/numbers/src/domain.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 1
+bench/arm64/pattern/sweep.sh
+  s_d7e74acac0c60d::t_99ff227461348a 1-16
+bench/arm64/targets/edges/src/rule.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 7,28
+tools/cli/tests/text_bytes.rs
+  s_d7e74acac0c60d::t_99ff227461348a 149-219
+bench/escapes/patterns/aiv.toml
+  s_d7e74acac0c60d::t_99ff227461348a 1-14
+bench/arm64/pattern/check.sh
+  s_d7e74acac0c60d::t_99ff227461348a 31,57-60,66,73-74,125-126
+bench/arm64/targets/floats/src/domain.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 1-2
+pages/current.json
+  s_d7e74acac0c60d::t_99ff227461348a 3-11
+  s_d7e74acac0c60d::t_e591800c37984b 2
+runtime/native/pattern.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 57,63,94,96,107,116,128-129,134,150,153,160-161,163,165,168-172,184-185,189,236,238,244,249
+bench/escapes/patterns/bracket.json
+  s_d7e74acac0c60d::t_99ff227461348a 1-19
+bench/escapes/patterns/src/app.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 1
+Cargo.toml
+  s_d7e74acac0c60d::t_99ff227461348a 8
+bench/arm64/targets/patterns.json
+  s_d7e74acac0c60d::t_99ff227461348a 1-148
+docs/research/current.md
+  s_d7e74acac0c60d::t_99ff227461348a 3,7-9,37
+packages/json/aiv_json.erl
+  s_d7e74acac0c60d::t_99ff227461348a 48-49,51-52,54
+bench/escapes/README.md
+  s_d7e74acac0c60d::t_44708c6460fd27 25
+  s_d7e74acac0c60d::t_99ff227461348a 111-120,153-154
+bench/arm64/targets/check.sh
+  s_d7e74acac0c60d::t_99ff227461348a 23,27,31-32,121-132
+bench/arm64/targets/edges.json
+  s_d7e74acac0c60d::t_99ff227461348a 21
+docs/research/README.md
+  s_d7e74acac0c60d::t_99ff227461348a 29
+bench/escapes/patterns/src/domain.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 1
+bench/escapes/patterns/slow.json
+  s_d7e74acac0c60d::t_99ff227461348a 1-19
+tools/cli/src/arm64/emit.rs
+  s_d7e74acac0c60d::t_99ff227461348a 37,39-41,54,98-105,107-119,123-127,130-131,134-174,176-227,233-242,283-288,304-305,344-347,401-408,564-569,605-608,681,778,913-947,977-981,1007-1010,1020-1024,1026,1031
+CHANGELOG.md
+  s_d7e74acac0c60d::t_99ff227461348a 25-31
+  s_d7e74acac0c60d::t_b835d167b4d519 32
+bench/arm64/pattern/sweep.escript
+  s_d7e74acac0c60d::t_99ff227461348a 1-61
+bench/escapes/patterns/lazy.json
+  s_d7e74acac0c60d::t_99ff227461348a 1-19
+bench/escapes/targets/src/project.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 8,18-19,27-29,31-33
+bench/arm64/targets/floats/src/app.aivl
+  s_d7e74acac0c60d::t_99ff227461348a 1
+docs/research/tour.md
+  s_d7e74acac0c60d::t_99ff227461348a 3
+Cargo.lock
+  s_d7e74acac0c60d::t_571d5fa248f3bd 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+compiler/core/src/erlang/tests/snapshots/aiv_core__erlang__tests__binops__assert_not_equal_is_the_opposite_of_equal.snap
+  s_d7e74acac0c60d::t_8f852fc53d2d59 1-45
+compiler/core/src/erlang/tests/snapshots/aiv_core__erlang__tests__binops__not_equal_is_the_opposite_of_equal.snap
+  s_d7e74acac0c60d::t_8cbbbbfed64f2d 1-15
+docs/research/Aiv.sha256
+  s_d7e74acac0c60d::t_8b8c5858550ba1 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e12bf125e5de242c52ed24b6ccd775c7e7276c77",
+  "prompts": {},
+  "sessions": {
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
