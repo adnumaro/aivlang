@@ -1,12 +1,12 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.10.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.11.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
-## New in 0.3.0-dev.10
+## New in 0.3.0-dev.11
 
-One `matches` call has [a budget of work](arm64.md#time-of-one-match) and [16 MB of memory](arm64.md#where-otp-gives-up) on OTP, and past either one it answers `False`. When a search uses up its budget, OTP answers `False` and ARM64 can answer `True`. A file of [recorded replies](outbound.md#limits-of-the-comparison) above 64 MiB is refused before the Kit reads it, and the files together have no limit.
+When a person's decision in a guarded web service calls for an outside service, the service can [send the request](outbound.md#serve-people-and-send-from-one-project) to several approved services through [one queue](outbound.md#several-calls-in-one-queue). `aivk dispatch` starts each pass. The queue makes [seven promises](outbound.md#what-the-queue-promises), and it [keeps an answer that cannot be recorded at once](outbound.md#an-answer-belongs-to-its-decision). The program [never runs in the process that holds the credential](outbound.md#keep-the-program-away-from-the-credentials) of a delivery. No real provider and no restart of a real database were tried.
 
 ## What runs now
 

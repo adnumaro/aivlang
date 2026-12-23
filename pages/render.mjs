@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.10',
+  version: '0.3.0-dev.11',
   status: 'Development build',
-  notesDigest: '5c3f9ae859fe45ebe24e2fa8837e1a2bc406e77124dc4b1b7ff568f846a9c6d3'
+  notesDigest: 'e8cf87c7e358143d82fee8f53bb23e6717a29f530b73b28c6c6955785100cfdb'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -120,12 +120,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>Every pattern match has a budget</h3>
-        <p>On Erlang/OTP, one call to <code>matches</code>, which tests a text against a regular expression, may use 1,000,000 reductions and 16 MB of memory. Past either limit it answers <code>False</code>. Searches that took 2 to 51 s on 64 KB of text now end in about 0.1 s or less. A pattern with a recursion always answers <code>False</code>.</p>
+        <h3>A queue sends requests to outside services</h3>
+        <p>When a decision of a user calls for an outside service, for example to make a charge, a web service can send the request through a delivery queue. One queue can serve several outside services. The command <code>aivk dispatch</code> sends what is waiting, and the queue keeps each answer of a provider with the decision that caused it. The code of the program never runs in the process that holds the credential of a delivery.</p>
       </div>
       <div>
-        <h3>What the limits do not cover</h3>
-        <p>When a search uses up its budget, a program on Erlang/OTP answers <code>False</code> and the same program compiled for ARM64 can answer <code>True</code>. The Kit, the command-line tool of Aiv, refuses a file of recorded service replies above 64 MiB before it reads it, but the files together have no limit.</p>
+        <h3>Limits of the queue</h3>
+        <p>No real provider was tried, and no restart of a real database. A database restored from a backup sends again what was sent after that backup was taken, with the same key. A second charge for one decision goes unnoticed if its reply cannot be read and the queue has already learned the outcome by asking the provider.</p>
       </div>
     </div>
   </div>

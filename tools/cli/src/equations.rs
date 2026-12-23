@@ -659,8 +659,10 @@ impl Closed {
         let name = name.to_owned();
         let header = text.lines().next().unwrap_or_default();
         let equal = header.char_indices().map(|(i, _)| i).find(|i| {
-            let next = header[i + 1..].starts_with(['=', '>']);
-            header[*i..].starts_with('=') && !next && !header[..*i].ends_with(['=', '!', '<', '>'])
+            // Only after this character is the next byte the start of another one.
+            header[*i..].starts_with('=')
+                && !header[i + 1..].starts_with(['=', '>'])
+                && !header[..*i].ends_with(['=', '!', '<', '>'])
         });
         let end = start + text.len();
         // The same fault again: a hole in its body did not help.

@@ -1,10 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.10 · 23 December 2026**
+**0.3.0-dev.11 · 23 December 2026**
 
-**Unreleased work** · A guarded web service can [send its people's decisions](outbound.md#serve-people-and-send-from-one-project) to several approved services through one queue. The queue makes [seven promises](outbound.md#what-the-queue-promises) and gives every answer of a provider a place. No module of the program runs beside the credential of a delivery. Start each pass with `aivk dispatch`.
-
-**New in this build** · One `matches` call has [a budget of work](arm64.md#time-of-one-match) and [16 MB of memory](arm64.md#where-otp-gives-up), and past either one the answer is `False`. The slowest pattern known takes 0.72 s. A recursion always answers `False`, and a pattern with a back reference does for a text of more than 2,048 bytes. The Kit refuses a file of [recorded replies](outbound.md#limits-of-the-comparison) above 64 MiB before it reads it. A killed Kit leaves no copy of the replies behind, except in the cases that the chapter names.
+**New in this build** · When a person's decision in a guarded web service calls for an outside service, the service can [send the request through one queue](outbound.md#serve-people-and-send-from-one-project), also to several approved services. The queue makes [seven promises](outbound.md#what-the-queue-promises) and [keeps an answer](outbound.md#an-answer-belongs-to-its-decision) of a provider that cannot be recorded at once. No module of the program runs in the process that holds the credential of a delivery. Start each pass with `aivk dispatch`.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

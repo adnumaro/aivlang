@@ -240,3 +240,13 @@ fn diagnostics_refer_to_the_original_receiver_and_fallback() {
     assert_eq!(d["line"], 3);
     assert_eq!(d["column"], 10);
 }
+
+#[test]
+fn a_row_named_with_a_letter_outside_ascii_ends_in_a_diagnostic() {
+    let dir = project("été = 1\n", "[]");
+    let out = check(dir.path());
+    let text = String::from_utf8_lossy(&out.stderr);
+    // A fault inside the Kit ends with 101.
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(!text.contains("panicked"), "{text}");
+}
