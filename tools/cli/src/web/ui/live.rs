@@ -155,12 +155,12 @@ mod tests {
     #[test]
     fn rejects_drift_and_runtime_dependencies() {
         for source in [
-            SOURCE.replace("dirty:Bool newer:Bool", "newer:Bool dirty:Bool"),
-            SOURCE.replace("retry failures:Int", "retry failures:Int!Print"),
+            SOURCE.replace("snapshot dirty newer", "snapshot newer dirty"),
+            SOURCE.replace("retry failures", "retry failures!Print"),
             SOURCE.replace("0 -> 250", "0 -> retry(1)"),
             SOURCE.replace("0 -> 250", "0 -> False"),
             SOURCE.replace("writable && !edited && valid && !newer", "1"),
-            format!("{SOURCE}\nextra x:Int = x\n"),
+            format!("{SOURCE}\nextra x Int = x\n"),
         ] {
             assert!(compile(&source).is_err(), "{source}");
         }
@@ -175,8 +175,8 @@ mod tests {
         // Exercise all combinations on the Kit's BEAM target without a web host.
         let oracle = r#"
 main!Print =
-  retry(0) != 250 || retry(1) != 500 || retry(2) != 1000 -> ~p"early retry"
-  retry(3) != 2000 || retry(4) != 4000 || retry(1000) != 4000 -> ~p"late retry"
+  retry(0) != 250 || retry(1) != 500 || retry(2) != 1000 -> print("early retry")
+  retry(3) != 2000 || retry(4) != 4000 || retry(1000) != 4000 -> print("late retry")
   _ -> check(0)
 
 check row!Print =
@@ -185,11 +185,11 @@ check row!Print =
   let c = row % 8 >= 4
   let d = row % 4 >= 2
   let e = row % 2 == 1
-  row == 32 -> ~p"ok"
-  snapshot(c, d, e) != expected_action(row % 8) -> ~p"snapshot"
-  state(a, b, c, d, e) != expected_state(a, b, c, d, e) -> ~p"state"
-  restore(b, c, d, e) != (row % 16 == 10) -> ~p"restore"
-  autosave(a, b, c, d, e) != expected_delay(row) -> ~p"autosave"
+  row == 32 -> print("ok")
+  snapshot(c, d, e) != expected_action(row % 8) -> print("snapshot")
+  state(a, b, c, d, e) != expected_state(a, b, c, d, e) -> print("state")
+  restore(b, c, d, e) != (row % 16 == 10) -> print("restore")
+  autosave(a, b, c, d, e) != expected_delay(row) -> print("autosave")
   _ -> check(row + 1)
 
 expected_delay mask =

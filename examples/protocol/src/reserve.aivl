@@ -1,6 +1,6 @@
 valid r Reservation = r.seats > 0 && r.seats <= 8
 
-main key next prior Result(Reservation,Nil) =
+main key next Reservation prior =
   let t = protocol.begin(next)
   key != "" && protocol.inspect(t,valid) -> protocol.commit(t)
   _ -> protocol.cancel(t,"invalid")

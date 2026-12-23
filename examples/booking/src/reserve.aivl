@@ -2,7 +2,7 @@ valid items List(Item) = case items
   [] -> True
   [item, ..rest] -> item.sku != "" && item.units > 0 && valid(rest)
 
-main key next Reservation prior Result(Reservation,Nil) =
+main key next Reservation prior =
   let allowed = case prior
     Error(Nil) -> next.stage == Held
     Ok(old) -> old.stage == Held && old.items == next.items && next.stage != Held

@@ -1,4 +1,4 @@
-//! What the Kit writes for an Edition 5 project checks as it stands.
+//! What the Kit writes for a project checks as it stands.
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -8,8 +8,7 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 
-const POLICY: &str = "edition = 5
-entry = 'main'
+const POLICY: &str = "entry = 'main'
 [modules.main]
 exports = ['main', 'size', 'label', 'sum', 'show', 'next']
 imports = ['aiv/console', 'domain']

@@ -27,11 +27,11 @@ verify rows!Print = case rows
 struct App(TempDir);
 
 impl App {
-    fn new(edition: u8, src: &str, policy: &str) -> Self {
+    fn new(src: &str, policy: &str) -> Self {
         let project = Self(tempfile::tempdir().unwrap());
         fs::write(
             project.0.path().join("aiv.toml"),
-            format!("edition={edition}\nentry='main'\n[modules.main]\n{policy}\n"),
+            format!("entry='main'\n[modules.main]\n{policy}\n"),
         )
         .unwrap();
         project.module("main", src)
@@ -92,7 +92,7 @@ impl App {
 }
 
 fn console(source: &str) -> App {
-    App::new(5, source, CONSOLE)
+    App::new(source, CONSOLE)
 }
 
 #[track_caller]
@@ -105,34 +105,30 @@ fn diagnostic(out: Output, code: &str) -> Value {
 }
 
 #[test]
-fn the_same_programs_are_checked_under_both_editions() {
-    for (now, before, expected, code, line) in [
+fn an_old_spelling_is_refused_and_the_same_program_runs() {
+    for (now, before, expected, line) in [
         (
             "main!Print = print(ready)\nready = \"All aboard\"".to_string(),
             "main!Print = ~p(ready())\nready = \"All aboard\"".to_string(),
             "All aboard",
-            "T001",
             1,
         ),
         (
             "main!Print =\n  let s = \"Aiv\"\n  print(s)".to_string(),
             "main!Print =\n  let s = \"Aiv\"\n  ~p(s)".to_string(),
             "Aiv",
-            "T001",
             3,
         ),
         (
             r#"main!Print = print("Hello, " <> "Aiv!")"#.to_string(),
             r#"main!Print = ~p("Hello, " <> "Aiv!")"#.to_string(),
             "Hello, Aiv!",
-            "T001",
             1,
         ),
         (
             format!("main!Print = \"Lima\",\"B2\" |> board print\n{BOARD}"),
             format!("main!Print = ~p(board(\"Lima\",\"B2\"))\n{BOARD}"),
             "Lima at B2",
-            "T001",
             1,
         ),
         (
@@ -141,12 +137,9 @@ fn the_same_programs_are_checked_under_both_editions() {
             ),
             format!("Seat = Free | Held(String)\nmain!Print = ~p(owner(Held(\"Ada\")))\n{OWNER}"),
             "Ada",
-            "P007",
             2,
         ),
     ] {
-        App::new(4, &before, CONSOLE).run(expected);
-        App::new(4, &now, CONSOLE).reject(code, line);
         console(&now).run(expected);
         console(&before).reject("P005", line);
     }
@@ -170,11 +163,7 @@ fn a_named_binding_prints_the_string_and_a_terminal_print_returns_it() {
     let direct = "main!Print =\n  let s = \"Aiv\" |> print";
     console(direct).run("Aiv");
     console("main!Print =\n  let s = \"Aiv\"\n  print(s)").run("Aiv");
-    App::new(4, direct, CONSOLE).reject("P007", 2);
-    App::new(4, "main!Print =\n  let s = \"Aiv\"\n  ~p(s)", CONSOLE).run("Aiv");
-    for edition in [4, 5] {
-        App::new(edition, "main!Print =\n  let s = \"Aiv\"", CONSOLE).reject("P003", 2);
-    }
+    console("main!Print =\n  let s = \"Aiv\"").reject("P003", 2);
     console(
         r#"main!Print = case emit()
   "Aiv" -> print("finished")
@@ -217,9 +206,9 @@ fn a_binding_print_preserves_type_and_authority_checks_at_the_word() {
     let source = "main!Print =\n  let s = \"Aiv\" |> print";
     for (app, code) in [
         (console(&source.replace("!Print", "")), "E201"),
-        (App::new(5, source, &CONSOLE.replace("'Print'", "")), "E301"),
+        (App::new(source, &CONSOLE.replace("'Print'", "")), "E301"),
         (
-            App::new(5, source, &CONSOLE.replace("'aiv/console'", "")),
+            App::new(source, &CONSOLE.replace("'aiv/console'", "")),
             "A002",
         ),
     ] {
@@ -276,37 +265,17 @@ fn each_source_runs_once_in_order_before_the_pipe() {
 to!Print =
   let _ = print("two")
   "A""#;
-    for (edition, call) in [
-        (4, "~p(board(from(),to()))"),
-        (5, "from(),to() |> board print"),
-    ] {
-        let order = match edition {
-            4 => order
-                .replace("print(\"one\")", "~p\"one\"")
-                .replace("print(\"two\")", "~p\"two\""),
-            _ => order.to_owned(),
-        };
-        let src = format!("main!Print = {call}\n{order}\n{BOARD}");
-        App::new(edition, &src, CONSOLE).run("one\ntwo\nLima at A");
-    }
+    let src = format!("main!Print = from(),to() |> board print\n{order}\n{BOARD}");
+    console(&src).run("one\ntwo\nLima at A");
 }
 
 #[test]
 fn a_field_projection_keeps_the_private_producer_in_the_emitted_module() {
     let policy = "exports=['main']\nimports=['aiv/console','domain']\ngrants=['Print']\n[modules.domain]\nexports=[]";
-    for (edition, call) in [(4, "~p(ready().name)"), (5, "print(ready.name)")] {
-        let seat = if edition == 5 { "Seat" } else { "domain.Seat" };
-        let src = format!("main!Print = {call}\nready = {seat}(\"local\")");
-        let domain = match edition {
-            4 => "pub type Seat { Seat(name: String) }\n",
-            _ => DOMAIN,
-        };
-        App::new(edition, &src, policy)
-            .module("domain", domain)
-            .run("local");
-    }
+    let src = "main!Print = print(ready.name)\nready = Seat(\"local\")";
+    App::new(src, policy).module("domain", DOMAIN).run("local");
     let src = "main = ready().name\nready!Print =\n  let _ = print(\"effect\")\n  Seat(\"local\")";
-    App::new(5, src, policy)
+    App::new(src, policy)
         .module("domain", DOMAIN)
         .reject("E201", 1);
 }
@@ -315,7 +284,6 @@ fn a_field_projection_keeps_the_private_producer_in_the_emitted_module() {
 fn module_resolution_must_precede_implicit_invocation() {
     let calls = "exports=['main']\nimports=['aiv/console','port']\ngrants=['Print']\n[modules.port]\nexports=['ready']";
     App::new(
-        5,
         "main!Print = print(port.ready)\nready = \"local\"",
         calls,
     )
@@ -327,7 +295,7 @@ fn module_resolution_must_precede_implicit_invocation() {
             "[modules.port]",
             "[modules.\"west/port\"]\nexports=['ready']\n[modules.\"east/port\"]",
         );
-    App::new(5, "main!Print = print(port.ready)", &ambiguous)
+    App::new("main!Print = print(port.ready)", &ambiguous)
         .module("west/port", "ready = \"west\"")
         .module("east/port", "ready = \"east\"")
         .reject("P003", 1);
@@ -341,8 +309,7 @@ fn annotations_resolve_records_without_weakening_nominal_types() {
             "main!Print =\n  let seat = Seat(\"A\")\n  seat |> label print\nlabel seat{ty} = seat.name\nname = \"other\""
         )
     };
-    let app =
-        |ty: &str, manifest: &str| App::new(5, &program(ty), manifest).module("domain", DOMAIN);
+    let app = |ty: &str, manifest: &str| App::new(&program(ty), manifest).module("domain", DOMAIN);
     app(" Seat", policy).run("A");
     app(" Gate", policy).reject("T001", 3);
     app(":Seat", policy).reject("P007", 4);
@@ -366,7 +333,7 @@ fn callbacks_cannot_import_authority_from_the_caller() {
         "key _x = \"a\"",
         "key _x!Print =\n  let _ = ~p\"side effect\"\n  \"a\"",
     );
-    // Edition 5 names the three codes and drops the module of each constructor.
+    // The three codes have names, and no constructor needs its module.
     let named = |source: &str| {
         source
             .replace(
@@ -379,25 +346,22 @@ fn callbacks_cannot_import_authority_from_the_caller() {
             .replace("~p\"side effect\"", "print(\"side effect\")")
     };
     let (flow, five) = (named(FLOW), named(&impure));
-    for (edition, source, impure) in [(4, FLOW, &impure), (5, &flow, &five)] {
-        App::new(edition, source, &policy).run("expected");
-        App::new(edition, &source.replace("key _x =", "key ="), &policy).reject("T001", 2);
-        App::new(edition, impure, &policy).reject("E207", 2);
-        App::new(
-            edition,
-            "main = invoke(inc,1)\ninvoke f x = f(x)\ninc x = x+1",
-            CONSOLE,
-        )
-        .reject("E203", 2);
-    }
+    App::new(&flow, &policy).run("expected");
+    App::new(&flow.replace("key _x =", "key ="), &policy).reject("T001", 2);
+    App::new(&five, &policy).reject("E207", 2);
+    App::new(
+        "main = invoke(inc,1)\ninvoke f x = f(x)\ninc x = x+1",
+        CONSOLE,
+    )
+    .reject("E203", 2);
     let proxy = flow.replace(
         "key _x = \"a\"",
         "key _x!Print = ready()\nready!Print =\n  let _ = print(\"effect\")\n  \"a\"",
     );
-    App::new(5, &proxy, &policy).reject("E207", 2);
-    App::new(5, &proxy.replace("key _x!Print", "key _x"), &policy).reject("E201", 4);
+    App::new(&proxy, &policy).reject("E207", 2);
+    App::new(&proxy.replace("key _x!Print", "key _x"), &policy).reject("E201", 4);
     let missing = CONSOLE.replace("grants=['Print']", "grants=[]");
-    App::new(5, "main!Print = print(ready)\nready = \"ok\"", &missing).reject("E301", 1);
+    App::new("main!Print = print(ready)\nready = \"ok\"", &missing).reject("E301", 1);
     console("main = print(ready)\nready = \"ok\"").reject("E201", 1);
     console("main = ready()\nready!Print = print(\"side effect\")").reject("E201", 1);
 }
@@ -425,7 +389,7 @@ fn a_bad_stage_fails_at_the_original_source_without_output() {
 }
 
 #[test]
-fn checked_replacements_keep_the_project_edition_and_authority() {
+fn checked_replacements_keep_the_syntax_and_the_authority() {
     let source = "main!Print = print(\"before\")\nready = \"fresh\"";
     let app = console(source);
     let output = app.command(&["fill", "main.main", "--emit"], "print(ready)");
@@ -442,8 +406,5 @@ fn checked_replacements_keep_the_project_edition_and_authority() {
         app.command(&["compose", "--allow", "main.main"], &batch.to_string()),
         "P005",
     );
-    let old = App::new(4, source, CONSOLE);
-    diagnostic(old.command(&["fill", "main.main"], "print(ready)"), "T001");
     assert!(!app.0.path().join("build").exists());
-    assert!(!old.0.path().join("build").exists());
 }

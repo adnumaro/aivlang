@@ -827,7 +827,6 @@ mod tests {
             &BTreeMap::from([(name, policy)]),
             &annotations,
             &BTreeSet::new(),
-            false,
         )
     }
 

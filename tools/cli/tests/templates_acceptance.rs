@@ -22,16 +22,14 @@ const EXPECTED: &str =
 struct App(TempDir);
 
 impl App {
-    fn new(edition: u8, src: &str, policy: &str) -> Self {
+    fn new(src: &str, policy: &str) -> Self {
         let project = tempfile::tempdir().unwrap();
         let root = project.path();
         fs::create_dir(root.join("src")).unwrap();
         fs::write(root.join("src/main.aivl"), format!("{src}\n")).unwrap();
         fs::write(
             root.join("aiv.toml"),
-            format!(
-                "edition={edition}\nentry='main'\n[modules.main]\nexports=['main']\n{policy}\n"
-            ),
+            format!("entry='main'\n[modules.main]\nexports=['main']\n{policy}\n"),
         )
         .unwrap();
         Self(project)
@@ -91,7 +89,7 @@ impl App {
 }
 
 fn console(src: &str) -> App {
-    App::new(5, src, PRINT)
+    App::new(src, PRINT)
 }
 
 #[test]
@@ -102,17 +100,14 @@ fn the_two_requested_programs_match_the_exact_utf8_lines() {
     );
     let printed = format!("main!Print = {POSITIONS}");
     assert_eq!(console(&printed).run(""), format!("{EXPECTED}\n"));
-    App::new(4, NAMED, PRINT).reject(&["P007"], 3);
-    App::new(4, &printed, PRINT).reject(&["P007"], 1);
 }
 
 #[test]
 fn a_pure_template_yields_a_reusable_string_without_a_console() {
     let template = POSITIONS.strip_suffix(" print").unwrap();
     let source = format!("main = {template}");
-    let out = App::new(5, &source, PURE).command(&["check", "--json"], "");
+    let out = App::new(&source, PURE).command(&["check", "--json"], "");
     assert!(out.status.success(), "{out:?}");
-    App::new(4, &source, PURE).reject(&["P007"], 1);
     let source = format!("main!Print =\n  let result = {template}\n  print(result <> result)");
     assert_eq!(console(&source).run(""), format!("{EXPECTED}{EXPECTED}\n"));
 }
@@ -170,7 +165,7 @@ fn an_offline_worker_never_reinterprets_dollars_or_source_in_a_title() {
         input.push_str(&format!("{}\n", json!({"title":label,"count":count})));
         expected.push(json!({"label":label,"summary":format!("{label} ({count}) $0")}));
     }
-    let out = App::new(5, worker, JSON).run(&input);
+    let out = App::new(worker, JSON).run(&input);
     let replies: Vec<Value> = out
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
@@ -182,12 +177,9 @@ fn an_offline_worker_never_reinterprets_dollars_or_source_in_a_title() {
 fn a_template_cannot_grant_authority_or_suppress_effects() {
     let printed = format!("main!Print = {POSITIONS}");
     for (app, code) in [
+        (App::new(&printed, "imports=[]\ngrants=['Print']"), "A002"),
         (
-            App::new(5, &printed, "imports=[]\ngrants=['Print']"),
-            "A002",
-        ),
-        (
-            App::new(5, &printed, "imports=['aiv/console']\ngrants=[]"),
+            App::new(&printed, "imports=['aiv/console']\ngrants=[]"),
             "E301",
         ),
         (console(&printed.replace("!Print", "")), "E201"),
@@ -210,7 +202,7 @@ fn only_supported_values_can_be_formatted_and_names_keep_string_types() {
     console(&NAMED.replace("\"otra\"", "8")).reject(&["T001"], 3);
     for seed in ["\"text\"", "7"] {
         let src = format!("main = {seed} |> f\"value $0.0\"");
-        App::new(5, &src, PURE).reject(&["T001"], 1);
+        App::new(&src, PURE).reject(&["T001"], 1);
     }
 }
 
@@ -311,7 +303,7 @@ fn missing_noncanonical_and_overflowing_indices_cannot_select_another_input() {
             "\"one\""
         };
         let src = format!("main = {value} |> f\"value {selector}\"");
-        let project = App::new(5, &src, PURE);
+        let project = App::new(&src, PURE);
         let codes: &[&str] = match selector {
             "$0.2" => &["T001"],
             // A 32-bit target can reject these values before tuple checking.
@@ -325,7 +317,7 @@ fn missing_noncanonical_and_overflowing_indices_cannot_select_another_input() {
             "{issue}"
         );
     }
-    App::new(5, "main = 1,2 |> f\"only $0:d\"", PURE).reject(&["P007"], 1);
+    App::new("main = 1,2 |> f\"only $0:d\"", PURE).reject(&["P007"], 1);
     let bad = console("main!Print = 1 |> f\"é $18446744073709551616\" print");
     assert!(!bad.command(&["build"], "").status.success());
     assert!(!bad.0.path().join("build/main.escript").exists());
@@ -338,12 +330,7 @@ fn remainder_concatenation_and_ordinary_print_keep_their_meanings() {
   let s = "A" <> "iv"
   n == 2 -> print(f"ok $s $$")
   _ -> print("wrong")"#;
-    let four = src
-        .replace("print(f\"ok $s $$\")", "~p\"ok $s $$\"")
-        .replace("print(\"wrong\")", "~p\"wrong\"");
-    for (edition, source) in [(4, four.as_str()), (5, src)] {
-        assert_eq!(App::new(edition, source, PRINT).run(""), "ok Aiv $\n");
-    }
+    assert_eq!(App::new(src, PRINT).run(""), "ok Aiv $\n");
     assert_eq!(
         console("main!Print =\n  let s = \"Aiv\" |> print\n  print(s <> \"!\")").run(""),
         "Aiv\nAiv!\n"

@@ -9,8 +9,7 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 
-const POLICY: &str = "edition = 5
-entry = \"main\"
+const POLICY: &str = "entry = \"main\"
 [modules.main]
 exports = [\"main\", \"label\"]
 imports = [\"aiv/console\", \"domain\"]
@@ -134,22 +133,10 @@ fn nothing_with_a_hole_is_built_or_run() {
     for name in ["build", "dist"] {
         assert!(!dir.path().join(name).exists(), "{name}");
     }
-    for args in [
-        &["single", "--edition", "5"][..],
-        &["single", "--edition", "5", "--check"],
-    ] {
+    for args in [&["single"][..], &["single", "--check"]] {
         let out = kit(dir.path(), args, "main!Print = print(?)\n");
         assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
     }
-    // Edition 4 has no holes, in the same words as before.
-    let four = "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
-    let dir = project(four, &[("main", "main = ?\n")]);
-    let d = refused(&dir, &["check", "--json"]);
-    assert_eq!(d["code"], "P001");
-    assert!(
-        d["message"].as_str().unwrap().contains("UnrecognizedToken"),
-        "{d}"
-    );
 }
 
 #[test]
@@ -285,8 +272,7 @@ parse s =
 
 #[test]
 fn a_skeleton_follows_the_contracts_of_the_manifest() {
-    let manifest = "edition = 5
-entry = \"main\"
+    let manifest = "entry = \"main\"
 [modules.main]
 exports = [\"main\", \"allowed\"]
 imports = [\"domain\"]

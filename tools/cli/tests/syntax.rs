@@ -1,4 +1,4 @@
-//! Edition 5 writes unique names without a module and fields by name. Each test
+//! Aiv writes unique names without a module and fields by name. Each test
 //! goes through the Kit, because two commands once disagreed on what was checked.
 use serde_json::{Value, json};
 use std::{
@@ -21,28 +21,22 @@ const DOMAIN: &str = "Point(x Int, y Int)
 Shape = Empty | Circle(center Point, radius Int) | Named(label String)
 Problem = Missing | Error(field String, reason String)
 ";
-const DOMAIN4: &str = "pub type Point { Point(x: Int, y: Int) }
-pub type Shape { Empty Circle(center: Point, radius: Int) Named(label: String) }
-pub type Problem { Missing Error(field: String, reason: String) }
-";
-
-fn files(edition: u8, policy: &str, sources: &[(&str, &str)]) -> TempDir {
+fn files(policy: &str, sources: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     let write = |file: String, text: String| {
         let path = dir.path().join(file);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     };
-    write("aiv.toml".into(), format!("edition = {edition}\n{policy}"));
+    write("aiv.toml".into(), policy.to_owned());
     for (module, source) in sources {
         write(format!("src/{module}.aivl"), (*source).to_owned());
     }
     dir
 }
 
-fn project(edition: u8, main: &str) -> TempDir {
-    let domain = if edition == 5 { DOMAIN } else { DOMAIN4 };
-    files(edition, POLICY, &[("domain", domain), ("main", main)])
+fn project(main: &str) -> TempDir {
+    files(POLICY, &[("domain", DOMAIN), ("main", main)])
 }
 
 fn kit(root: &Path, args: &[&str], input: &str) -> Output {
@@ -92,7 +86,6 @@ fn prints(dir: &TempDir, expected: &str) {
 fn the_new_spelling_runs() {
     // A local name that equals the module does not capture a bare type.
     let dir = project(
-        5,
         r#"Range(low Int, high Int)
 State = Idle | Busy(Point)
 main!Print =
@@ -133,7 +126,7 @@ fn a_swap_of_two_values_changes_nothing_or_does_not_compile() {
         "Point(x: x + 0, y)",
         "Point(y, x: x + 0)",
     ] {
-        prints(&project(5, &program(value)), "kept\n");
+        prints(&project(&program(value)), "kept\n");
     }
     for value in [
         "Point(1, 2)",
@@ -141,7 +134,7 @@ fn a_swap_of_two_values_changes_nothing_or_does_not_compile() {
         "Point(x: 1, 2)",
         "Point(1, y: 2)",
     ] {
-        refused(&project(5, &program(value)), "P009", "Point(x Int, y Int)");
+        refused(&project(&program(value)), "P009", "Point(x Int, y Int)");
     }
 }
 
@@ -365,11 +358,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
 #[test]
 fn every_other_spelling_is_refused_and_names_its_repair() {
     for (code, says, source) in REFUSED {
-        refused(&project(5, source), code, says);
+        refused(&project(source), code, says);
     }
 }
 
-/// Whatever an author carries over from Edition 4, or guesses, the refusal prints a
+/// Whatever an author carries over from another language, or guesses, the refusal prints a
 /// line that works when it is pasted back.
 #[test]
 fn a_refused_print_trace_or_failure_prints_the_line_that_replaces_it() {
@@ -413,7 +406,7 @@ fn a_refused_print_trace_or_failure_prints_the_line_that_replaces_it() {
         )
     };
     for (row, line) in rows {
-        let dir = files(5, &policy, &[("domain", DOMAIN), ("main", &program(row))]);
+        let dir = files(&policy, &[("domain", DOMAIN), ("main", &program(row))]);
         let d = refused(&dir, "P00", "");
         let message = d["message"].as_str().unwrap();
         assert!(message.ends_with(&format!(" Write {line}")), "{row}\n{d}");
@@ -423,17 +416,17 @@ fn a_refused_print_trace_or_failure_prints_the_line_that_replaces_it() {
     }
 }
 
-/// In Edition 4 these parentheses keep the dollar. An author can also expect the value.
+/// The dollar can be meant as text or as the value.
 #[test]
 fn a_sigil_around_a_dollar_shows_both_rows() {
     let source = "main!Print =\n  let s = \"s\"\n  ~p(\"Hello $s\")\n";
-    let d = refused(&project(5, source), "P005", "has no sigils");
+    let d = refused(&project(source), "P005", "has no sigils");
     let message = d["message"].as_str().unwrap();
     for (row, shown) in [("Hello $s", "Hello s\n"), ("Hello $$s", "Hello $s\n")] {
         let row = format!("print(f\"{row}\")");
         assert!(message.contains(&format!("write {row}")), "{d}");
         let source = source.replace("~p(\"Hello $s\")", &row);
-        prints(&project(5, &source), shown);
+        prints(&project(&source), shown);
     }
 }
 
@@ -446,7 +439,7 @@ fn a_line_with_another_fault_is_not_suggested() {
         (r#"let s = "a" |>"#, "P007"),
         (r#"~p "a" "b""#, "P005"),
     ] {
-        let dir = project(5, &format!("main!Print =\n  let _ = 1\n  {row}\n"));
+        let dir = project(&format!("main!Print =\n  let _ = 1\n  {row}\n"));
         let d = refused(&dir, code, "");
         assert!(!d["message"].as_str().unwrap().contains("Write "), "{d}");
         let report = kit(dir.path(), &["repair"], "").stdout;
@@ -477,7 +470,7 @@ last!Print =
 twice n = n * 2
 loud s = s <> "!"
 "#;
-    let dir = files(5, &policy, &[("domain", DOMAIN), ("main", source)]);
+    let dir = files(&policy, &[("domain", DOMAIN), ("main", source)]);
     prints(&dir, "A\nB\nC!\n3\n42\nend!\nABC!3!\nABC!3!!\n");
     // Each word has one meaning. No equation, parameter, binding or pattern takes it.
     for source in [
@@ -487,24 +480,20 @@ loud s = s <> "!"
         "main!Print = \"x\" |> Ok f print\nf r = case r\n  Ok(print) -> print\n  Error(Nil) -> \"\"\n",
         "main!Print = ~p\"x\"\ntrace s = s\n",
     ] {
-        refused(
-            &project(5, source),
-            "P007",
-            "means the same in every module",
-        );
+        refused(&project(source), "P007", "means the same in every module");
     }
     refused(
-        &project(5, "main = f(print)\nf g = 1"),
+        &project("main = f(print)\nf g = 1"),
         "E203",
         "Cannot pass print as a value",
     );
-    refused(&project(5, "main = print(\"a\")"), "E201", "Print");
+    refused(&project("main = print(\"a\")"), "E201", "Print");
 }
 
 #[test]
 fn one_repair_covers_every_old_habit_of_a_module() {
     let old = "main!Print =\n  let p = ready()\n  ~p(show(name(domain.Circle(center: p, radius: 1))))\nready = domain.Point(x: 1, y: 2)\nname s:domain.Shape = case s\n  domain.Circle(center: domain.Point(x: x, ..), ..) -> size(x)\n  _ -> \"none\"\nsize n:Int = n |> f\"$0:d\"\nshow s = s <> \"!\"\n";
-    let dir = project(5, old);
+    let dir = project(old);
     let d = refused(&dir, "P007", "A type follows its name after a space.");
     // One refusal holds every finished row of the project.
     let rows = "Write name s = case s
@@ -525,26 +514,6 @@ Also replace
     let base = report["base"].as_str().unwrap();
     assert_eq!(read(&["repair", "--base", base, "--apply", id])["ok"], true);
     prints(&dir, "1!\n");
-}
-
-#[test]
-fn edition_4_keeps_its_own_spelling() {
-    for source in [
-        "main = domain.Point(1,2)",
-        "main = f(domain.Point(1,2))\nf p:domain.Point = case p\n  domain.Point(x, _) -> x",
-        "R = A | Range(Int, Int)\nmain = f(Range(1,2))\nf r = case r\n  Range(a, _) -> a\n  A -> 0",
-        "main = ~e(domain.Error(\"a\",\"b\"))",
-    ] {
-        success(kit(project(4, source).path(), &["check"], ""));
-    }
-    for (source, code) in [
-        ("main = Empty", "T001"),
-        ("main = f(1)\nf p:Point = 1", "T001"),
-        ("main = domain.Point(x: 1, y: 2)", "P007"),
-        ("R = A | Range(low: Int, high: Int)\nmain = 1", "P003"),
-    ] {
-        refused(&project(4, source), code, "");
-    }
 }
 
 /// A command that decides on its own what is checked accepts what `check` refuses.
@@ -569,7 +538,7 @@ fn every_command_refuses_the_same_program() {
         &["fill", "main.main"],
         &["witness", "main.main", "--against", "."],
     ];
-    let accepted = project(5, good);
+    let accepted = project(good);
     for args in commands {
         // Refusals of these two come from their own preconditions.
         if !matches!(args[0], "witness" | "protocol") {
@@ -588,7 +557,7 @@ fn every_command_refuses_the_same_program() {
             "|> show print\nact!Print = more\nmore!Print = print(\"a\")",
         ),
     ] {
-        let dir = project(5, &good.replace(from, to));
+        let dir = project(&good.replace(from, to));
         for args in commands {
             let out = kit(dir.path(), args, "print(\"ok\")");
             let said = String::from_utf8_lossy(&out.stderr);
@@ -625,43 +594,37 @@ fn every_command_refuses_the_same_program() {
 }
 
 #[test]
-fn single_input_and_new_projects_select_the_edition() {
+fn single_input_and_new_projects_read_the_one_syntax() {
     let source = "R = A | Range(low Int, high Int)\nmain!Print = Range(high: 3, low: 1) |> f print\nf r = case r\n  Range(low, high) if low < high -> \"ok\"\n  _ -> \"no\"\n";
     let dir = tempdir().unwrap();
     let root = dir.path();
-    assert_eq!(
-        success(kit(root, &["single", "--edition", "5"], source)),
-        "ok\n"
-    );
-    let named = "R = A | Range(low Int, high Int)\nmain = 1";
-    let out = kit(root, &["single", "--check"], named);
-    assert!(
-        String::from_utf8_lossy(&out.stderr).contains("P003"),
-        "{out:?}"
-    );
+    assert_eq!(success(kit(root, &["single"], source)), "ok\n");
     let positional = "Range(low Int, high Int)\nmain = Range(1,3)";
-    let out = kit(root, &["single", "--check", "--edition", "5"], positional);
+    let out = kit(root, &["single", "--check"], positional);
     assert!(
         String::from_utf8_lossy(&out.stderr).contains("P009"),
         "{out:?}"
     );
 
-    success(kit(root, &["new", "five", "--edition", "5"], ""));
+    success(kit(root, &["new", "five"], ""));
     assert_eq!(success(kit(root, &["run", "five"], "")), "Hello, Aiv!\n");
-    success(kit(root, &["new", "usual"], ""));
-    let config = fs::read_to_string(root.join("usual/aiv.toml")).unwrap();
-    assert!(config.starts_with("edition = 4"), "{config}");
+    // No manifest chooses a syntax.
+    let config = fs::read_to_string(root.join("five/aiv.toml")).unwrap();
+    fs::write(root.join("five/aiv.toml"), format!("edition = 5\n{config}")).unwrap();
+    let out = kit(root, &["check", "five"], "");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        said.starts_with("A000 · Aiv has one syntax. Remove the edition line"),
+        "{said}"
+    );
 }
 
 #[test]
 fn arguments_with_effects_run_as_written() {
     let program = |value: &str| {
-        project(
-            5,
-            &format!(
-                "Pair(a Int, b Int)\nmain!Print = show(Pair(a: 1, b: 2))\nshow p Pair!Print = done({value})\ndone _p Pair!Print = print(\"done\")\nsay s n!Print =\n  let _ = print(s)\n  n\ntwice n = n * 2\n"
-            ),
-        )
+        project(&format!(
+            "Pair(a Int, b Int)\nmain!Print = show(Pair(a: 1, b: 2))\nshow p Pair!Print = done({value})\ndone _p Pair!Print = print(\"done\")\nsay s n!Print =\n  let _ = print(s)\n  n\ntwice n = n * 2\n"
+        ))
     };
     let ordered = program(r#"Pair(a: say("a",1), b: say("b",2))"#);
     prints(&ordered, "a\nb\ndone\n");
@@ -692,11 +655,7 @@ fn a_second_declaration_is_one_repair() {
     let main = "main = total([Point(x: 1, y: 2)],0)\ntotal ps n = case ps\n  [Point(x, ..), ..rest] -> total(rest,n + x)\n  [] -> n\nfirst p Point = p.x + p.y\n";
     let one = "Other = Other\n";
     let two = "Point(x String, z Int)\n";
-    let dir = files(
-        5,
-        TWO,
-        &[("domain", DOMAIN), ("legacy", one), ("main", main)],
-    );
+    let dir = files(TWO, &[("domain", DOMAIN), ("legacy", one), ("main", main)]);
     let root = dir.path();
     success(kit(root, &["check"], ""));
 
@@ -743,11 +702,7 @@ fn a_second_declaration_is_one_repair() {
 fn repair_asks_when_the_types_do_not_choose() {
     let same = "Point(x Int, y Int)\n";
     let main = "main = 1\nfirst p Point = p.x\n";
-    let dir = files(
-        5,
-        TWO,
-        &[("domain", DOMAIN), ("legacy", same), ("main", main)],
-    );
+    let dir = files(TWO, &[("domain", DOMAIN), ("legacy", same), ("main", main)]);
     let out = kit(dir.path(), &["repair"], "");
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
     let action = &report["diagnostics"][0]["actions"][0];
@@ -759,7 +714,7 @@ fn repair_asks_when_the_types_do_not_choose() {
             .contains("domain and legacy")
     );
     // Naming positional values would turn a swap into a program that compiles.
-    let out = kit(project(5, "main = Point(2,1)").path(), &["repair"], "");
+    let out = kit(project("main = Point(2,1)").path(), &["repair"], "");
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(report["diagnostics"][0]["actions"][0]["action"], "decide");
 }
@@ -783,7 +738,7 @@ imports = ['orders/types']
         ("orders/types", orders),
         ("main", main),
     ];
-    let dir = files(5, policy, &sources);
+    let dir = files(policy, &sources);
     prints(&dir, "a\n");
     for line in [
         "import orders/types\n",
@@ -813,7 +768,7 @@ imports = ['orders/types']
         ("orders/types", orders),
         ("main", main),
     ];
-    refused(&files(5, &policy, &sources), "P008", "Rename one module");
+    refused(&files(&policy, &sources), "P008", "Rename one module");
 }
 
 #[test]
@@ -839,7 +794,7 @@ member = ['n', 'step']
     };
     let check = |source: &str| {
         let sources = [("domain", domain), ("item", source)];
-        kit(files(5, policy, &sources).path(), &["check"], "")
+        kit(files(policy, &sources).path(), &["check"], "")
     };
     success(check(&item("View")));
     let out = check(&item("domain.View"));
@@ -859,7 +814,7 @@ member = ['n', 'step']
 fn cards_discovery_and_messages_use_the_project_spelling() {
     let source =
         "main!Print = Empty |> show print\nshow s = case s\n  Empty -> \"\"\n  _ -> \"other\"\n";
-    let dir = project(5, source);
+    let dir = project(source);
     let root = dir.path();
     let ask = |args: &[&str]| success(kit(root, args, ""));
     assert_eq!(
@@ -894,7 +849,7 @@ fn cards_discovery_and_messages_use_the_project_spelling() {
     );
     assert!(ask(&["teach", "main.main", "--reference"]).contains("Name constructor fields"));
 
-    let missing = project(5, "main = show(Empty)\nshow s = case s\n  Empty -> 1\n");
+    let missing = project("main = show(Empty)\nshow s = case s\n  Empty -> 1\n");
     let d = refused(
         &missing,
         "T001",
@@ -903,44 +858,31 @@ fn cards_discovery_and_messages_use_the_project_spelling() {
     assert!(!d["message"].as_str().unwrap().contains("domain."), "{d}");
     // The printed patterns are complete source.
     let filled = "main = show(Empty)\nshow s = case s\n  Empty -> 1\n  Circle(center, radius) -> center.x + radius\n  Named(label) -> 2\n";
-    success(kit(project(5, filled).path(), &["check"], ""));
+    success(kit(project(filled).path(), &["check"], ""));
     refused(
-        &project(5, "main = show(Empty)\nshow s Point = s.x\n"),
+        &project("main = show(Empty)\nshow s Point = s.x\n"),
         "T001",
         "Expected Point and found Shape.",
     );
 }
 
 #[test]
-fn lessons_follow_the_edition_of_the_project() {
-    let intro = success(kit(tempdir().unwrap().path(), &["teach"], ""));
-    let four = project(4, "main = 1");
-    let five = project(5, "main = 1");
-    let outside = tempdir().unwrap();
-    // The first thing an author reads holds the rules of the edition.
-    let first = success(kit(five.path(), &["teach"], ""));
+fn every_lesson_shows_the_one_syntax() {
+    let dir = tempdir().unwrap();
+    let teach = |args: &[&str]| success(kit(dir.path(), &[&["teach"], args].concat(), ""));
+    // The first thing an author reads is a program that runs, and then the topics.
+    let first = teach(&[]);
     let (program, topics) = first.split_once("aivk teach --TOPIC: ").unwrap();
     let (program, _) = program.split_once("aivk skeleton ").unwrap();
-    let out = kit(outside.path(), &["single", "--edition", "5"], program);
+    let out = kit(dir.path(), &["single"], program);
     assert_eq!(success(out), "a7 late by 3 days\n");
     for topic in topics.split_whitespace() {
-        let name = topic.split('[').next().unwrap();
-        assert!(intro.contains(name), "{name}");
-    }
-    // Every author pays for it at every start, so it is no longer than in Edition 4.
-    assert!(first.len() < intro.len() + program.len(), "{first}");
-    assert_eq!(success(kit(four.path(), &["teach"], "")), intro);
-    let mut changed = 0;
-    for word in intro.split_whitespace().filter(|w| w.starts_with("--")) {
-        let topic = word.split(['[', '=']).next().unwrap();
-        if topic == "--error" {
+        let topic = topic.split('[').next().unwrap();
+        if matches!(topic, "MODULE.FUNCTION" | "error" | "--error" | "CODE") {
             continue;
         }
-        let read = |dir: &TempDir| success(kit(dir.path(), &["teach", topic], ""));
-        let (old, new) = (read(&four), read(&five));
-        assert_eq!(old, read(&outside), "{topic}");
-        changed += usize::from(old != new);
-        let text = new.replace("domain.Error", "");
+        let card = teach(&[&format!("--{topic}")]);
+        let text = card.replace("domain.Error", "");
         for (i, _) in text.match_indices('.') {
             let before = text[..i].ends_with(|c: char| c.is_ascii_lowercase());
             let after = text[i + 1..]
@@ -951,36 +893,30 @@ fn lessons_follow_the_edition_of_the_project() {
                 && after.contains(|c: char| c.is_ascii_lowercase());
             assert!(
                 !(before && member),
-                "{topic} still writes a module before {after}\n{new}"
+                "{topic} still writes a module before {after}\n{card}"
             );
         }
         assert!(
-            !new.contains('~') && !new.contains("dition 4") && !new.contains("edition=4"),
-            "{topic}\n{new}"
+            !card.contains('~') && !card.to_lowercase().contains("edition"),
+            "{topic}\n{card}"
         );
     }
-    assert!(changed > 9, "{changed}");
-    let error =
-        |dir: &TempDir, code: &str| success(kit(dir.path(), &["teach", "--error", code], ""));
-    assert!(error(&four, "P007").contains("positional constructors"));
-    assert!(error(&five, "P007").contains("constructor fields by name"));
-    assert!(error(&five, "P008").contains("without its module"));
-    assert!(error(&five, "P009").contains("by name"));
-    // A project whose manifest is otherwise wrong still gets its own edition.
-    fs::write(five.path().join("aiv.toml"), "edition = 5\nentry = 1\n").unwrap();
-    assert!(error(&five, "P007").contains("Edition 5"));
+    let error = |code: &str| teach(&["--error", code]);
+    assert!(error("P007").contains("constructor fields by name"));
+    assert!(error("P008").contains("without its module"));
+    assert!(error("P009").contains("by name"));
 }
 
 /// The complete programs that the lessons show must compile as they are printed.
 #[test]
-fn the_service_lesson_is_a_complete_edition_5_project() {
-    let dir = project(5, "main = 1");
+fn the_service_lesson_is_a_complete_project() {
+    let dir = project("main = 1");
     let teach = |topic: &str| success(kit(dir.path(), &["teach", topic], ""));
     let service = teach("--service");
     let (_, rest) = service.split_once('\n').unwrap();
     let (config, rest) = rest.split_once("src/domain.aivl\n").unwrap();
     let (domain, item) = rest.split_once("src/item.aivl\n").unwrap();
-    let config = config.replacen("edition=5\n", "", 1) + &teach("--encryption");
-    let app = files(5, &config, &[("domain", domain), ("item", item)]);
+    let config = config.to_owned() + &teach("--encryption");
+    let app = files(&config, &[("domain", domain), ("item", item)]);
     success(kit(app.path(), &["check"], ""));
 }

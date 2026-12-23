@@ -28,7 +28,7 @@ fn kit(root: &Path, args: &[&str], input: &str) -> Output {
 
 fn check(main: &str) -> Output {
     let dir = tempdir().unwrap();
-    let args = ["single", "--edition", "5", "--check", "--json"];
+    let args = ["single", "--check", "--json"];
     kit(dir.path(), &args, &format!("{TYPES}{main}\n"))
 }
 
@@ -224,7 +224,7 @@ fn effects_and_limits_never_cost_a_second_round() {
 fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    let head = "edition = 5\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
+    let head = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
     fs::write(dir.path().join("aiv.toml"), format!("{head}{manifest}")).unwrap();
     for (name, source) in files {
         fs::write(dir.path().join(format!("src/{name}.aivl")), source).unwrap();
@@ -347,7 +347,7 @@ fn rewritten(main: &str) -> String {
     panic!("more than one round\n{main}");
 }
 
-/// Layouts of other languages and of earlier editions. The Kit prints the rows.
+/// Layouts of other languages. The Kit prints the rows.
 #[test]
 fn a_body_in_another_layout_prints_its_rows() {
     let loud = "loud s = s <> \"!\"\n";
@@ -613,27 +613,23 @@ tax n = twice(n) / 10
     assert!(!d["message"].as_str().unwrap().contains("Then "), "{d}");
 }
 
-/// `single` has no project, so its hint and the lesson name the edition.
+/// `single` has no project, and its hint leads to the same lesson.
 #[test]
-fn a_program_from_stdin_leads_to_the_lessons_of_its_edition() {
+fn a_program_from_stdin_leads_to_the_lessons() {
     let d = refused("main = 1 2");
-    assert!(
-        d["hint"].as_str().unwrap().contains("--edition5 --error"),
-        "{d}"
-    );
+    let hint = d["hint"].as_str().unwrap();
+    assert!(hint.contains("aivk teach --error"), "{d}");
     let dir = tempdir().unwrap();
     let lesson = |args: &[&str]| {
         let out = kit(dir.path(), &[&["teach"], args].concat(), "");
         (out.status.success(), String::from_utf8(out.stdout).unwrap())
     };
-    let (ok, text) = lesson(&["--edition5", "--error", "P007"]);
+    let (ok, text) = lesson(&["--error", "P007"]);
     assert!(
-        ok && !text.contains('~') && !text.contains("Edition 4"),
+        ok && !text.contains('~') && text.contains("column 1"),
         "{text}"
     );
-    let (ok, text) = lesson(&["--error", "P007"]);
-    assert!(ok && text.contains("Edition 4"), "{text}");
-    assert!(!lesson(&["--edition5", "--print", "--error", "P007"]).0);
+    assert!(!lesson(&["--print", "--error", "P007"]).0);
 }
 
 /// One row can need two repairs. Name both, so that they cost one round.
@@ -763,7 +759,7 @@ fn a_refusal_names_the_fault_behind_the_rows_that_it_prints() {
     assert_eq!(d["code"], "P005");
     assert_eq!(
         d["message"],
-        "Edition 5 has no sigils. Write main!Print = print(3)
+        "Aiv has no sigils. Write main!Print = print(3)
 Then T001 at 3: Expected String and found Int. A template writes an Int, as in f\"$n:d\"."
     );
 }

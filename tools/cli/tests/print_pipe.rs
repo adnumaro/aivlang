@@ -1,4 +1,4 @@
-//! Offline row, effect, source-span and token checks for Edition 5 print and pipe.
+//! Offline row, effect, source-span and token checks for print and pipe.
 use serde_json::Value;
 use std::{fs, process::Command};
 use tempfile::TempDir;
@@ -6,16 +6,12 @@ use tempfile::TempDir;
 const PRINT: &str = "imports=['aiv/console']\ngrants=['Print']";
 
 fn project(source: &str, policy: &str) -> TempDir {
-    project_at(5, source, policy)
-}
-
-fn project_at(edition: u8, source: &str, policy: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        format!("edition={edition}\nentry='main'\n[modules.main]\nexports=['main']\n{policy}\n"),
+        format!("entry='main'\n[modules.main]\nexports=['main']\n{policy}\n"),
     )
     .unwrap();
     dir
@@ -170,13 +166,6 @@ fn bind_then_print_returns_the_text_and_evaluates_the_producer_once() {
     let short = "main!Print =\n  let s = \"Aiv\" |> print";
     run(short, "Aiv\n");
     run("main!Print =\n  let s = \"Aiv\"\n  print(s)", "Aiv\n");
-    let old = project_at(4, short, PRINT);
-    let out = kit(&old).args(["check", "--json"]).output().unwrap();
-    assert!(!out.status.success());
-    assert_eq!(
-        serde_json::from_slice::<Value>(&out.stderr).unwrap()["code"],
-        "P007"
-    );
     run(
         r#"main!Print = case announce()
   "Aiv" -> print("done")
@@ -251,7 +240,7 @@ fn bind_then_print_checks_each_source_binding_type_and_effect() {
         many.push_str(&format!("\n  let s{i} = \"{i}\" |> print"));
     }
     run(&many, "0\n1\n2\n3\n4\n5\n6\n7\n");
-    // Edition 4 stops at eight. Nothing here needs a limit.
+    // Nothing here needs a limit.
     many.push_str("\n  let s8 = \"8\" |> print\n  s8");
     run(&many, "0\n1\n2\n3\n4\n5\n6\n7\n8\n");
 }

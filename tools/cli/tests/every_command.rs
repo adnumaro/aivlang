@@ -1,5 +1,5 @@
-//! An Edition 5 project goes through every command of this Kit, and each one ends as it
-//! does for the Edition 4 twin. `cargo test` runs this for the features of one Kit, so
+//! A project goes through every command of this Kit, and each one ends as its step says.
+//! A new command fails here until it has a step. `cargo test` runs this for the features of one Kit, so
 //! the console, server, native and JavaScript Kits each have their own list.
 use serde_json::{Value, json};
 use std::{
@@ -8,7 +8,6 @@ use std::{
     io::Write,
     path::Path,
     process::{Command, Output, Stdio},
-    thread,
 };
 use tempfile::tempdir;
 
@@ -20,11 +19,7 @@ grants = ['Print']
 [modules.domain]
 exports = []
 ";
-const FOUR: (&str, &str) = (
-    "pub type Role { Owner Guest }\n",
-    "main!Print = domain.Owner,False |> allow name ~p\nname ok:Bool =\n  ok -> \"yes\"\n  _ -> \"no\"\nallow role:domain.Role paid:Bool = case role\n  domain.Owner -> True\n  domain.Guest -> paid\n",
-);
-const FIVE: (&str, &str) = (
+const SOURCES: (&str, &str) = (
     "Role = Owner | Guest\n",
     "main!Print = Owner,False |> allow name print\nname ok =\n  ok -> \"yes\"\n  _ -> \"no\"\nallow role paid = case role\n  Owner -> True\n  Guest -> paid\n",
 );
@@ -133,7 +128,7 @@ const SERVICE: &[Step] = &[
     ("bundle", &["--out", "dist"], "", "ok"),
     (
         "check-rule",
-        &["--cases", "../cases.json", "--against", "../approved-NAME"],
+        &["--cases", "../cases.json", "--against", "../approved"],
         "",
         "ok",
     ),
@@ -157,7 +152,7 @@ fn commands() -> BTreeSet<String> {
     names.map(str::to_owned).collect()
 }
 
-fn twins(kind: &str) -> tempfile::TempDir {
+fn project(kind: &str) -> tempfile::TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("bin")).unwrap();
     #[cfg(unix)]
@@ -167,64 +162,45 @@ fn twins(kind: &str) -> tempfile::TempDir {
         dir.path().join("cases.json"),
     )
     .unwrap();
-    for (name, edition, (domain, main)) in [("four", "4", FOUR), ("five", "5", FIVE)] {
-        if kind == "records" {
-            let args = ["new", name, "--records", "--edition", edition];
-            let out = kit(&dir.path().join("bin"), &args, "");
-            assert!(out.status.success(), "{out:?}");
-            let root = dir.path().join(name);
-            fs::rename(dir.path().join("bin").join(name), &root).unwrap();
-            // The rule is compared with a separate copy of the approved project.
-            let approved = dir.path().join(format!("approved-{name}"));
-            fs::create_dir_all(approved.join("src")).unwrap();
-            for file in ["aiv.toml", "src/domain.aivl", "src/project.aivl"] {
-                fs::copy(root.join(file), approved.join(file)).unwrap();
-            }
-            continue;
+    let root = dir.path().join("app");
+    if kind == "records" {
+        let out = kit(&dir.path().join("bin"), &["new", "app", "--records"], "");
+        assert!(out.status.success(), "{out:?}");
+        fs::rename(dir.path().join("bin/app"), &root).unwrap();
+        // The rule is compared with a separate copy of the approved project.
+        let approved = dir.path().join("approved");
+        fs::create_dir_all(approved.join("src")).unwrap();
+        for file in ["aiv.toml", "src/domain.aivl", "src/project.aivl"] {
+            fs::copy(root.join(file), approved.join(file)).unwrap();
         }
-        let root = dir.path().join(name);
-        fs::create_dir_all(root.join("src")).unwrap();
-        fs::write(
-            root.join("aiv.toml"),
-            format!("edition = {edition}\n{POLICY}"),
-        )
-        .unwrap();
-        fs::write(root.join("src/domain.aivl"), domain).unwrap();
-        fs::write(root.join("src/main.aivl"), main).unwrap();
+        return dir;
     }
+    let (domain, main) = SOURCES;
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("aiv.toml"), POLICY).unwrap();
+    fs::write(root.join("src/domain.aivl"), domain).unwrap();
+    fs::write(root.join("src/main.aivl"), main).unwrap();
     dir
 }
 
 #[test]
-fn every_command_ends_as_it_does_for_the_edition_4_twin() {
+fn every_command_ends_as_its_step_says() {
     let known = commands();
     let mut covered: BTreeSet<_> = OTHERS.iter().map(|name| name.to_string()).collect();
     let mut wrong = Vec::new();
     for (kind, steps) in [("console", CONSOLE), ("records", SERVICE)] {
-        let dir = twins(kind);
-        let steps: Vec<_> = steps.iter().filter(|step| known.contains(step.0)).collect();
-        covered.extend(steps.iter().map(|step| step.0.to_owned()));
-        // One command after the other in each project. Both projects at the same time.
-        let run = |name: &str| -> Vec<String> {
-            let root = dir.path().join(name);
-            let run = |step: &&Step| {
-                let args = step.1.iter().map(|arg| arg.replace("NAME", name));
-                let args: Vec<_> = std::iter::once(step.0.to_owned()).chain(args).collect();
-                let args: Vec<_> = args.iter().map(String::as_str).collect();
-                ended(&kit(&root, &args, step.2))
-            };
-            steps.iter().map(run).collect()
-        };
-        let (four, five) = thread::scope(|scope| {
-            let four = scope.spawn(|| run("four"));
-            let five = scope.spawn(|| run("five"));
-            (four.join().unwrap(), five.join().unwrap())
-        });
-        for (step, (four, five)) in steps.iter().zip(four.iter().zip(&five)) {
+        let dir = project(kind);
+        let root = dir.path().join("app");
+        for (command, args, input, expected) in steps {
+            if !known.contains(*command) {
+                continue;
+            }
+            covered.insert((*command).to_owned());
+            let end = ended(&kit(&root, &[&[*command], *args].concat(), input));
             // Only the server Kit holds the server.
-            let server = cfg!(feature = "server") || four != "X107";
-            if four != five || server && four != step.3 {
-                wrong.push(format!("{} {:?} · {four} · {five}", step.0, step.1));
+            let server = cfg!(feature = "server") || end != "X107";
+            if server && end != *expected {
+                wrong.push(format!("{command} {args:?} · {end} · {expected}"));
             }
         }
     }
@@ -234,58 +210,45 @@ fn every_command_ends_as_it_does_for_the_edition_4_twin() {
 }
 
 #[test]
-fn what_a_command_writes_checks_in_the_edition_of_the_project() {
-    let dir = twins("console");
-    for name in ["four", "five"] {
-        let root = dir.path().join(name);
-        let edition = if name == "four" {
-            "edition = 4"
-        } else {
-            "edition = 5"
-        };
-        let base = kit(&root, &["ticket", "main.allow"], "").stdout;
-        let base = serde_json::from_slice::<Value>(&base).unwrap()["base"].clone();
-        let review = json!({"operation":"main.allow","baseline_base":base,"parameters":["role","paid"],"allow":[],"deny":[["Guest", true]]});
-        fs::write(root.join("review.json"), review.to_string()).unwrap();
-        let args = [
-            "decide",
-            "main.allow",
-            "--from",
-            ".",
-            "--expect",
-            "review.json",
-        ];
-        let preview = kit(&root, &args, "");
-        assert!(preview.status.success(), "{name} {preview:?}");
-        let preview: Value = serde_json::from_slice(&preview.stdout).unwrap();
-        let pin = preview["revision"].as_str().unwrap();
-        let next = format!("../next-{name}");
-        let next = next.as_str();
-        let out = kit(
-            &root,
-            &[&args[..], &["--revision", pin, "--output", next]].concat(),
-            "",
-        );
-        assert!(out.status.success(), "{name} {out:?}");
-        let next = root.join(next);
-        assert!(
-            fs::read_to_string(next.join("aiv.toml"))
-                .unwrap()
-                .contains(edition)
-        );
-        let out = kit(&next, &["check"], "");
-        assert!(out.status.success(), "{name} {out:?}");
-        let edits = json!([{"operation":"main.allow","base":base,"body":"paid"}]);
-        let out = kit(
-            &root,
-            &["compose", "--allow", "main.allow"],
-            &edits.to_string(),
-        );
-        assert!(out.status.success(), "{name} {out:?}");
-        let modules: Value = serde_json::from_slice(&out.stdout).unwrap();
-        let main = modules["modules"]["main"].as_str().unwrap();
-        fs::write(root.join("src/main.aivl"), main).unwrap();
-        let out = kit(&root, &["check"], "");
-        assert!(out.status.success(), "{name}\n{main}\n{out:?}");
-    }
+fn what_a_command_writes_checks_as_it_stands() {
+    let dir = project("console");
+    let root = dir.path().join("app");
+    let base = kit(&root, &["ticket", "main.allow"], "").stdout;
+    let base = serde_json::from_slice::<Value>(&base).unwrap()["base"].clone();
+    let review = json!({"operation":"main.allow","baseline_base":base,"parameters":["role","paid"],"allow":[],"deny":[["Guest", true]]});
+    fs::write(root.join("review.json"), review.to_string()).unwrap();
+    let args = [
+        "decide",
+        "main.allow",
+        "--from",
+        ".",
+        "--expect",
+        "review.json",
+    ];
+    let preview = kit(&root, &args, "");
+    assert!(preview.status.success(), "{preview:?}");
+    let preview: Value = serde_json::from_slice(&preview.stdout).unwrap();
+    let pin = preview["revision"].as_str().unwrap();
+    let next = "../next";
+    let out = kit(
+        &root,
+        &[&args[..], &["--revision", pin, "--output", next]].concat(),
+        "",
+    );
+    assert!(out.status.success(), "{out:?}");
+    let next = root.join(next);
+    let out = kit(&next, &["check"], "");
+    assert!(out.status.success(), "{out:?}");
+    let edits = json!([{"operation":"main.allow","base":base,"body":"paid"}]);
+    let out = kit(
+        &root,
+        &["compose", "--allow", "main.allow"],
+        &edits.to_string(),
+    );
+    assert!(out.status.success(), "{out:?}");
+    let modules: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let main = modules["modules"]["main"].as_str().unwrap();
+    fs::write(root.join("src/main.aivl"), main).unwrap();
+    let out = kit(&root, &["check"], "");
+    assert!(out.status.success(), "{main}\n{out:?}");
 }

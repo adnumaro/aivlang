@@ -8,7 +8,7 @@ const USER: &str = "User(id String, by String)\n";
 
 fn project(modules: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
-    let mut manifest = "edition = 5\nentry = 'main'\n".to_owned();
+    let mut manifest = "entry = 'main'\n".to_owned();
     fs::create_dir(dir.path().join("src")).unwrap();
     for (name, source) in modules {
         let policy = match *name {
@@ -496,7 +496,7 @@ fn a_name_has_one_declaration_in_scope() {
 /// Recorded escapes, as bench/escapes/replay.sh judges them.
 #[test]
 fn the_host_keeps_an_annotation_that_the_equation_does_without() {
-    let escapes = Path::new("../../bench/escapes/edition5");
+    let escapes = Path::new("../../bench/escapes/syntax");
     let deadlock = escapes.join("deadlock");
     let out = kit(&deadlock, &["check"]);
     assert!(out.status.success(), "{out:?}");

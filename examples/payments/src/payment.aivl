@@ -1,4 +1,4 @@
-main key next prior Result(Payment,Nil) =
+main key next Payment prior =
   let allowed = case prior
     Error(Nil) -> opens(next)
     Ok(old) -> follows(old.stage,next.stage) && next == Payment(..old, stage: next.stage, reference: next.reference, reason: next.reason)

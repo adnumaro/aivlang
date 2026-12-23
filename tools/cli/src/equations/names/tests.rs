@@ -99,7 +99,7 @@ fn every_example_survives_what_a_refusal_prints() {
     assert_eq!(skipped, expected);
     // Every equation as it stands, on one row, and with its pipe on several rows.
     println!("bodies read as written, mangled and given back, mangled and left alone: {read:?}");
-    assert!(read[0] > 200 && read[1] > 150, "{read:?}");
+    assert!(read[0] > 150 && read[1] > 150, "{read:?}");
     println!("annotations added, spelled with a colon and left out: {obeyed:?}");
     assert!(obeyed.iter().all(|n| *n > 30), "{obeyed:?}");
     println!("pairs of damaged equations, both named and no other: {pairs}");

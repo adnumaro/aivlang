@@ -1,4 +1,4 @@
-//! Edition 5 declares every type in one form, and a type follows its name after a space.
+//! Aiv declares every type in one form, and a type follows its name after a space.
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -8,8 +8,7 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 
-const POLICY: &str = "edition = 5
-entry = 'main'
+const POLICY: &str = "entry = 'main'
 [modules.main]
 exports = ['main', 'across']
 imports = ['aiv/console', 'domain']
@@ -64,7 +63,7 @@ fn refused(dir: &TempDir, code: &str) -> String {
 const RECORD: &str = "Order(id String, total Int)";
 const CHOICE: &str = "Stage = Paid | Held(String)";
 
-/// Edition 4, a first guess and the habits of other languages. Each refusal prints the
+/// A first guess and the habits of other languages. Each refusal prints the
 /// declaration that works when it is pasted back.
 #[test]
 fn every_other_declaration_prints_the_accepted_one() {
@@ -380,7 +379,7 @@ count stage = case stage
   Open(n) -> n
   Closed(n) -> n
 ";
-    let policy = "edition = 5\nentry = 'main'\n[modules.main]\nexports = ['main']\nimports = ['aiv/console', 'chapter']\ngrants = ['Print']\n[modules.chapter]\nexports = ['sample', 'retitle', 'load', 'key', 'title', 'open', 'count']\nimports = ['aiv/console']\ngrants = ['Print']\n";
+    let policy = "entry = 'main'\n[modules.main]\nexports = ['main']\nimports = ['aiv/console', 'chapter']\ngrants = ['Print']\n[modules.chapter]\nexports = ['sample', 'retitle', 'load', 'key', 'title', 'open', 'count']\nimports = ['aiv/console']\ngrants = ['Print']\n";
     let project = |main: &str| {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("src")).unwrap();
@@ -467,7 +466,7 @@ main!Print =
 fn the_kit_never_builds_an_owned_value() {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(dir.path().join("aiv.toml"), "edition = 5\nentry = 'main'\n[modules.main]\nexports = ['main']\n[modules.chapter]\nexports = ['ready', 'sample']\n").unwrap();
+    fs::write(dir.path().join("aiv.toml"), "entry = 'main'\n[modules.main]\nexports = ['main']\n[modules.chapter]\nexports = ['ready', 'sample']\n").unwrap();
     fs::write(dir.path().join("src/main.aivl"), "main = Nil\n").unwrap();
     fs::write(dir.path().join("src/chapter.aivl"), "Reviewed(key String, author String)\nsample = Reviewed(key: \"a\", author: \"ana\")\nready who item Reviewed =\n  who == item.author -> False\n  _ -> item.key != \"\"\n").unwrap();
     let cases = r#"[{"operation":"chapter.ready","actor":"who","author":"item.author","cases":[{"name":"a","actor":"bo","author":"ana","given":{"item":{"key":"forged"}},"expect":true}]}]"#;

@@ -253,8 +253,8 @@ pub(crate) fn verify(
 fn generated_vote_matches_explicit_erlang_and_keeps_source_offsets() {
     let task = include_str!("../../../examples/tasks/src/task.aivl");
     let explicit = task.replacen(
-        "main key next:domain.Task prior =",
-        "main key:String next:domain.Task prior:Result(domain.Task,Nil) =",
+        "main key next Task prior =",
+        "main key String next Task prior Result(Task,Nil) =",
         1,
     );
     assert_ne!(explicit, task);
