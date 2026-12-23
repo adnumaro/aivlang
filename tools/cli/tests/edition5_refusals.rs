@@ -294,7 +294,7 @@ fn a_type_beside_an_equation_that_nobody_can_call_names_the_move() {
     let shared = "imports = [\"domain\"]\n[modules.domain]\nexports = [\"double\"]\n";
     let dir = project(shared, &[("main", main), ("domain", types)]);
     assert_eq!(
-        first_line(&dir, "T007"),
+        first_line(&dir, "T008"),
         "Only domain builds Order. domain exports nothing that gives one. Export an equation that does, or declare Order in a module that holds only types."
     );
 }

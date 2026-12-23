@@ -415,36 +415,36 @@ main!Print =
     for (main, code, message) in [
         (
             "main =\n  let item = Reviewed(key: \"x\", title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
-            "T007",
+            "T008",
             builds,
         ),
         (
             "main =\n  let item = chapter.Reviewed(key: \"x\", title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
-            "T007",
+            "T008",
             builds,
         ),
         (
             "main =\n  let item = Reviewed(..chapter.sample, title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
-            "T007",
+            "T008",
             builds,
         ),
         // The equation that has the name of the field is the one to call.
-        (format!("{inside} Reviewed = item.title\n"), "T008", title),
+        (format!("{inside} Reviewed = item.title\n"), "T009", title),
         (
             format!("{inside} = case item\n  Reviewed(title, ..) -> title\n"),
-            "T008",
+            "T009",
             reads,
         ),
         (
             format!("{inside} = case item\n  chapter.Reviewed(title, ..) -> title\n"),
-            "T008",
+            "T009",
             reads,
         ),
         // The constructors of a choice are owned like a record.
-        ("main = chapter.count(Closed(1))\n".to_owned(), "T007", stage),
+        ("main = chapter.count(Closed(1))\n".to_owned(), "T008", stage),
         (
             "main = f(chapter.sample)\nf item = case item, chapter.open(1)\n  _, Closed(_) -> 1\n  _, _ -> 2\n".to_owned(),
-            "T008",
+            "T009",
             "Only chapter looks inside Stage. Call chapter.count(stage).",
         ),
     ] {
@@ -452,9 +452,9 @@ main!Print =
     }
     // One round names both attempts, each with its own code.
     let both = "main = 1\nf stage = case stage\n  Closed(_) -> 1\n  _ -> 2\ng n = chapter.count(Open(n))\n";
-    let text = refused(&project(both), "T008");
+    let text = refused(&project(both), "T009");
     assert!(
-        text.contains("Then T007 at 5: Only chapter builds Stage."),
+        text.contains("Then T008 at 5: Only chapter builds Stage."),
         "{text}"
     );
     let shown = kit(project(holds).path(), &["context", "main"], "");

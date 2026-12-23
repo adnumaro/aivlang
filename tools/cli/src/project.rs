@@ -545,7 +545,7 @@ fn settle(
         let own = error.code.starts_with("P0")
             || matches!(
                 error.code.as_str(),
-                "T001" | "T006" | "T007" | "T008" | "E201" | "E203" | "A002"
+                "T001" | "T006" | "T008" | "T009" | "E201" | "E203" | "A002"
             );
         let Some(source) = open
             .get_mut(&error.module)

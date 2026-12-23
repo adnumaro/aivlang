@@ -1272,10 +1272,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "P008" => {
             "Edition 5 writes a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. A module cannot declare a name that a module in its imports declares. aivk repair rewrites every use in a module at once. Functions always keep their module."
         }
-        "T007" => {
+        "T008" => {
             "A type beside equations belongs to its module, and only that module builds one. Call an exported equation that gives one, as the refusal says. If every module may build it, declare the type in a module that holds only types."
         }
-        "T008" => {
+        "T009" => {
             "A type beside equations belongs to its module. Another module can hold a value, compare it and pass it on, but not read a field or match a constructor. Call an exported equation that reads it, as the refusal says, or export one."
         }
         "P012" => {

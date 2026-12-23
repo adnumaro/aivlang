@@ -159,10 +159,10 @@ So no other module can say that a chapter was reviewed. The two attempts from ou
 
 ```text
 let item = Reviewed(key: "x", title: "Forged")
-T007 · Only narrative/chapter builds Reviewed. Call chapter.sample.
+T008 · Only narrative/chapter builds Reviewed. Call chapter.sample.
 
 item.title
-T008 · Only narrative/chapter looks inside Reviewed. Call chapter.title(item).
+T009 · Only narrative/chapter looks inside Reviewed. Call chapter.title(item).
 ```
 
 The host follows the same rule. A stored record, a request and a [rule case](records.md#check-the-rule-with-independent-cases) hold values that the Kit builds, so D004 refuses a type that belongs to a module with equations. Declare those types in a module that holds only types.

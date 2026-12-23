@@ -140,8 +140,8 @@ pub(crate) fn explain(
     };
     let calls: Vec<_> = calls.iter().filter_map(text).collect();
     let (code, does, missing) = match inside {
-        true => ("T008", "looks inside", "reads"),
-        false => ("T007", "builds", "gives"),
+        true => ("T009", "looks inside", "reads"),
+        false => ("T008", "builds", "gives"),
     };
     let next = match calls.is_empty() {
         false => listed(&calls),
