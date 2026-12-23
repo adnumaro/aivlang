@@ -1,0 +1,35 @@
+docs/research/diagrams.md
+  s_99de0b69f91ee2::t_16feba99dc5c66 52
+docs/research/evidence.md
+  s_99de0b69f91ee2::t_16feba99dc5c66 299
+docs/research/outbound.md
+  s_99de0b69f91ee2::t_16feba99dc5c66 49
+docs/research/escapes.md
+  s_99de0b69f91ee2::t_16feba99dc5c66 469,487
+pages/current.json
+  s_99de0b69f91ee2::t_16feba99dc5c66 5
+docs/research/reference.md
+  s_99de0b69f91ee2::t_16feba99dc5c66 115
+bench/escapes/replay.sh
+  s_99de0b69f91ee2::t_16feba99dc5c66 633
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_16feba99dc5c66 1
+bench/escapes/README.md
+  s_99de0b69f91ee2::t_16feba99dc5c66 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "edc28e72f3dc8df7096f4ba3d1c6958ce39fc724",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
