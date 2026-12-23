@@ -12,7 +12,7 @@ session p m buf n!Machine =
 
 present p m items buf n!Machine =
   let mark = machine.mark()
-  let _ = clear(p,1507920)
+  let _ = paint.box(p,0,0,412,915,layout.paper())
   let _ = render(p,items,machine.alloc(16480))
   let _ = machine.reset(mark)
   let _ = write(p,1507920)

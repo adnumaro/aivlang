@@ -54,7 +54,7 @@ try {
 
   const fixture = url(dir+'/index.html')
   const hidden = ['Empty','Thin','Outside','West','North','South']
-  const covered = ['Covered','Masked','Rim','Under','Void','Shy','Gone','Tall','WWW']
+  const covered = ['Covered','Masked','Rim','Under','Bare','Void','Shy','Gone','Tall','WWW']
   await page.goto(fixture)
   const snapshot = () => page.evaluate(() => [
     document.activeElement.getAttribute('aria-label') || '',
@@ -121,20 +121,20 @@ try {
   }
   // Tab passes every control in the list above. Ask covers itself and must drop focus.
   const keyed = []
-  for (const step of [9,10,11,12,13,14,15,16,17,18]) {
+  for (const step of [9,10,11,12,13,14,15,16,17]) {
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
     // Chromium drops the focus of a disabled button on the next frame. Do not
     // give a second Enter that time.
-    if (step === 18) await page.keyboard.press('Enter')
+    if (step === 17) await page.keyboard.press('Enter')
     await settle()
     await check(step)
     keyed.push((await snapshot())[1])
   }
   await page.keyboard.press('Enter')
-  await check(18)
+  await check(17)
   await activateFlex()
-  for (const label of covered) await refuses(label,'with nothing open',19)
+  for (const label of covered) await refuses(label,'with nothing open',18)
   // The native surface takes the same taps. A press must not move focus either.
   // An odd difference in height would center the canvas on half a pixel.
   await resize(412,914)
@@ -157,7 +157,8 @@ try {
   assert.equal((await snapshot())[1],'Edge','Tap on the scaled canvas')
   await resize(412)
   await activateFlex()
-  // The rounded front button overlaps Back. Its corner must not fall through.
+  // The rounded front button overlaps Back. Its corner shows Back, so nobody
+  // owns it.
   const front = await page.locator('[aria-label="Front"]').boundingBox()
   await page.mouse.click(front.x+1,front.y+1)
   await check(8)

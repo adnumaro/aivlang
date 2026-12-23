@@ -23,7 +23,7 @@ screen m w h =
   let tree = app.view(m,w)
   let rules = app.styles(m,w,h)
   let items = app.draw(m,w,h)
-  layout.valid(tree,rules) && arranged(items,m,w,h) && inspect(items,items,m,w,h,0)
+  layout.valid(tree,rules) && layout.faults(tree,rules,w,h) == [] && arranged(items,m,w,h) && inspect(items,items,m,w,h,0)
 
 arranged items:List(design.Item) m:domain.Model w h =
   let art = panel(items,"mount")

@@ -22,16 +22,16 @@ supported node:ui.Node rules inside = case node
   ui.Empty -> True
   ui.Text(token,_) -> known(token,rules)
   ui.Box(token,children) -> known(token,rules) && supported_children(children,rules,inside)
-  ui.Action(token,label,name,_,_,_,children) -> !inside && !blank(label) && name != "" && known(token,rules) && supported_children(children,rules,True) && paints(children,label,lookup(token,rules),design.Rect(0,0,65535,65535),rules)
+  ui.Action(token,label,name,_,_,_,children) -> !inside && !blank(label) && name != "" && known(token,rules) && supported_children(children,rules,True) && paints(lookup(token,rules),button(children,label,lookup(token,rules),design.Rect(0,0,65535,65535),rules,[]))
   _ -> False
 
-paints children label rule rect rules =
-  let own = [#(design.Item(design.Panel,rect,rule),0), ..dress(button(children,label,rule,rect,rules,[]),rect,rule)]
-  shown(own,size(own),[],[rect])
+paints rule:design.Rule own:List(design.Piece) =
+  rule.fill >= 0 -> True
+  _ -> inks(own)
 
-size own = case own
-  [] -> 0
-  [_, ..rest] -> 1+size(rest)
+inks own:List(design.Piece) = case own
+  [] -> False
+  [piece, ..rest] -> inked(piece.item) || inks(rest)
 
 blank text:String = case text
   "" -> True
@@ -42,63 +42,11 @@ ignorable text:String = case <<text:utf8>>
   <<243, 160, _, _, _:bytes>> -> True
   _ -> False
 
-shown own:List(#(design.Item,Int)) left behind open = case own
-  [#(item,_), ..rest] if left > 0 -> certain(item,behind,under(open,rest,left-1)) || shown(rest,left-1,behind,open)
-  _ -> False
-
-under open own:List(#(design.Item,Int)) left = case own
-  [#(item,_), ..rest] if left > 0 -> under(hide(open,item),rest,left-1)
-  _ -> open
-
-hide open item:design.Item =
-  item.rule.fill >= 0 -> uncover(open,item.rect)
-  _ -> open
-
-hinted own:List(#(design.Item,Int)) left open = case own
-  [#(item,_), ..rest] if left > 0 -> written(item.kind) && within(open,item.rect) != [] || hinted(rest,left-1,open)
-  _ -> False
-
-certain item:design.Item behind open = item.rule.fill >= 0 && stands(solid(item.rect,item.rule.radius),item.rule.fill,behind,open) || legible(tight(item,True),item.rule.fill,behind,open)
-
-legible item:design.Item fill behind open =
-  let whole = written(item.kind) && 5*item.rect.h >= 6*item.rule.size && missing([item.rect],open) == []
-  fill >= 0 -> whole && !near(item.rule.ink,fill)
-  _ -> whole && !blends(item.rect,item.rule.ink,behind)
+inked item:design.Item = item.rule.fill >= 0 || written(item.kind)
 
 written kind = case kind
   design.Caption(text) -> !blank(text)
   _ -> False
-
-stands parts:List(design.Rect) color behind open = case parts
-  [] -> False
-  [part, ..rest] -> clear(within(open,part),color,behind) || stands(rest,color,behind,open)
-
-clear parts:List(design.Rect) color behind = case parts
-  [] -> False
-  [part, ..rest] -> !blends(part,color,behind) || clear(rest,color,behind)
-
-blends part:design.Rect color behind:List(design.Item) = case behind
-  [] -> False
-  [item, ..rest] -> case item.rule.fill >= 0 && within([part],item.rect) != []
-    False -> blends(part,color,rest)
-    True -> near(color,item.rule.fill) || missing([part],solid(item.rect,item.rule.radius)) != [] && blends(part,color,rest)
-
-near a:Int b:Int = gap(a/65536,b/65536)+gap(a/256%256,b/256%256)+gap(a%256,b%256) <= 24
-
-gap a b =
-  a > b -> a-b
-  _ -> b-a
-
-missing parts open:List(design.Rect) = case open
-  [] -> parts
-  [part, ..rest] -> missing(uncover(parts,part),rest)
-
-solid rect:design.Rect radius =
-  let r = smaller(radius,smaller(rect.w,rect.h)/2)
-  let k = r*3/10+1
-  let across = design.Rect(rect.x,rect.y+r,rect.w,rect.h-2*r)
-  let down = design.Rect(rect.x+r,rect.y,rect.w-2*r,rect.h)
-  [across,down,design.Rect(rect.x+k,rect.y+k,positive(rect.w-2*k),positive(rect.h-2*k))]
 
 supported_children nodes rules inside = case nodes
   [] -> True
@@ -122,43 +70,200 @@ duplicate name:String key:Int ids = case ids
   [#(n,k), ..rest] -> name == n && key == k || duplicate(name,key,rest)
 
 project tree:ui.Node rules:List(design.Rule) width:Int height:Int =
+  let pieces = plan(tree,rules,width,height)
+  items(pieces)
+
+faults tree:ui.Node rules:List(design.Rule) width:Int height:Int =
+  let pieces = plan(tree,rules,width,height)
+  blame(pieces,[])
+
+paper = 16777215
+
+plan tree rules width height =
   width <= 0 || height <= 0 || !extent(width) || !extent(height) || !valid(tree,rules) -> []
-  _ -> inner(settle(emit(tree,style(tree,rules),design.Rect(0,0,width,height),rules,[]),[paper(width,height)],outside(width,height)))
+  _ -> decide(design.Rect(0,0,width,height),tree,rules)
 
-settle raw:List(#(design.Item,Int)) before edge = case raw
-  [] -> edge
-  [#(item,own), ..rest] -> judge(item,own,raw,before,settle(rest,[item, ..before],edge))
+decide canvas tree rules =
+  let graded = grade(emit(tree,style(tree,rules),canvas,rules,[]),[],canvas)
+  settle(quiet(graded,graded,False),[],canvas)
 
-judge item:design.Item own raw before after = case item.kind
-  design.Control(label,name,key,value,pressed,_) -> [offer(label,name,key,value,pressed,item,own+1,raw,before,seen(keep(item.rect,[]),skip(after,own))), ..after]
-  _ -> [item, ..after]
+items pieces:List(design.Piece) = case pieces
+  [] -> []
+  [piece, ..rest] -> [piece.item, ..items(rest)]
 
-offer label name key value pressed item:design.Item own raw before open =
-  let retired = design.Control(label,name,key,value,pressed,[])
-  shown(raw,own,before,open) -> design.Item(..item,kind: design.Control(label,name,key,value,pressed,open))
-  item.rule.fill >= 0 || hinted(raw,own,open) -> design.Item(..item,kind: retired)
-  _ -> design.Item(retired,design.Rect(item.rect.x,item.rect.y,0,0),item.rule)
+grade pieces:List(design.Piece) before canvas = case pieces
+  [] -> []
+  [piece, ..rest] -> [design.Piece(..piece,flaw: flaw(piece,rest,before,canvas)), ..grade(rest,[piece, ..before],canvas)]
 
-skip items n = case items
+flaw piece:design.Piece rest before canvas =
+  piece.own > 0 && piece.item.rule.fill < 0 -> best(rest,piece.own,[piece, ..before],skip(rest,piece.own),canvas,"empty")
+  _ -> ""
+
+best own:List(design.Piece) left before after canvas worst:String = case own
+  [piece, ..rest] if left > 0 -> choose(sign(piece.item,rest,before,after,canvas),worst,rest,left-1,[piece, ..before],after,canvas)
+  _ -> worst
+
+choose found:String worst rest left before after canvas =
+  found == "" -> ""
+  found == "empty" -> best(rest,left,before,after,canvas,worst)
+  _ -> best(rest,left,before,after,canvas,found)
+
+sign item:design.Item rest before after canvas =
+  !inked(item) -> "empty"
+  missing([item.rect],[canvas]) != [] || item.rect.w == 0 || item.rect.h == 0 -> "outside"
+  item.rule.fill >= 0 -> free(topped(item.rect,after))
+  topped(item.rect,rest) -> "covered"
+  !readable([item.rect],item.rule.ink,before) -> "faint"
+  _ -> ""
+
+free hidden =
+  hidden -> "covered"
+  _ -> ""
+
+topped rect above:List(design.Piece) = case above
+  [] -> False
+  [piece, ..rest] -> piece.item.rule.fill >= 0 && crosses(rect,piece.item.rect) || topped(rect,rest)
+
+readable parts:List(design.Rect) ink before:List(design.Piece) = case before
+  [] -> parts == [] || contrasts(ink,paper())
+  [piece, ..rest] -> case piece.item.rule.fill >= 0 && touch(parts,piece.item.rect)
+    True -> contrasts(ink,piece.item.rule.fill) && readable(missing(parts,solid(piece.item)),ink,rest)
+    False -> readable(parts,ink,rest)
+
+contrasts a:Int b:Int =
+  let x = bright(a)+50000
+  let y = bright(b)+50000
+  100*larger(x,y) >= 303*smaller(x,y)
+
+bright color:Int = (2126*light(color/65536)+7152*light(color/256%256)+722*light(color%256))/10000
+
+light c:Int = c*(182196100000+c*(7278570000+c*(40854210-c*47411)))/1000000000
+
+quiet pieces:List(design.Piece) all mute = case pieces
+  [] -> []
+  [piece, ..rest] if piece.mine -> [hush(piece,all,mute), ..quiet(rest,all,mute)]
+  [piece, ..rest] -> [piece, ..quiet(rest,all,piece.flaw != "")]
+
+hush piece:design.Piece all mute =
+  mute && piece.item.rule.fill < 0 && written(piece.item.kind) && touches(piece.item.rect,all) -> design.Piece(..piece,item: design.Item(..piece.item,kind: design.Caption("")))
+  _ -> piece
+
+touches rect all:List(design.Piece) = case all
+  [] -> False
+  [piece, ..rest] -> piece.own > 0 && piece.flaw == "" && crosses(rect,piece.item.rect) || touches(rect,rest)
+
+settle pieces:List(design.Piece) before canvas = case pieces
+  [] -> []
+  [piece, ..rest] if piece.own > 0 -> [claim(piece,rest,before,canvas), ..settle(rest,[piece, ..before],canvas)]
+  [piece, ..rest] -> [piece, ..settle(rest,[piece, ..before],canvas)]
+
+claim piece:design.Piece rest before canvas =
+  let box = lift(within([piece.item.rect],canvas),skip(rest,piece.own),False)
+  let glass = missing(box,firm([piece, ..rest],piece.own+1))
+  let shared = look(glass,before)
+  let top = lift(box,skip(rest,piece.own),True)
+  let open = missing(top,areas(shared))
+  let alone = piece.item.rule.fill >= 0 || piece.flaw == "" && clear(rest,piece.own,open,[piece, ..before],before,skip(rest,piece.own),canvas)
+  award(piece,alone,open,missing(top,glass),shared)
+
+award piece:design.Piece alone open solid shared =
+  alone -> design.Piece(..piece,item: hold(piece.item,open),shared: shared)
+  piece.flaw == "" -> design.Piece(..piece,item: hold(piece.item,solid),shared: shared,flaw: "shared")
+  _ -> design.Piece(..piece,item: hold(piece.item,solid))
+
+hold item:design.Item open = case item.kind
+  design.Control(label,name,key,value,pressed,_) -> design.Item(..item,kind: design.Control(label,name,key,value,pressed,open))
+  _ -> item
+
+lift parts above:List(design.Piece) glass = case above
+  [] -> parts
+  [piece, ..rest] -> case piece.item.rule.fill >= 0 || glass && (written(piece.item.kind) || piece.own > 0 && piece.flaw == "")
+    True -> lift(open_up(parts,piece.item.rect),rest,glass)
+    False -> lift(parts,rest,glass)
+
+firm own:List(design.Piece) left = case own
+  [piece, ..rest] if left > 0 && piece.item.rule.fill >= 0 -> append(solid(piece.item),firm(rest,left-1))
+  [_, ..rest] if left > 0 -> firm(rest,left-1)
+  _ -> []
+
+append first rest = case first
+  [] -> rest
+  [item, ..tail] -> [item, ..append(tail,rest)]
+
+look parts:List(design.Rect) before:List(design.Piece) = case parts
+  [] -> []
+  _ -> peer(parts,before)
+
+peer parts:List(design.Rect) before:List(design.Piece) = case before
+  [] -> []
+  [piece, ..rest] -> case piece.own > 0 && piece.flaw == "" && touch(parts,piece.item.rect)
+    True -> owe(within(parts,piece.item.rect),piece.item.kind,look(missing(parts,solid(piece.item)),rest))
+    False -> beneath(parts,piece,rest)
+
+beneath parts piece:design.Piece rest =
+  piece.item.rule.fill < 0 || !touch(parts,piece.item.rect) -> look(parts,rest)
+  piece.mine -> owe(within(parts,piece.item.rect),holder(rest),look(missing(parts,solid(piece.item)),rest))
+  _ -> look(missing(parts,solid(piece.item)),rest)
+
+holder before:List(design.Piece) = case before
+  [piece, .._] if piece.own > 0 -> piece.item.kind
+  [_, ..rest] -> holder(rest)
+  [] -> design.Panel
+
+owe parts:List(design.Rect) kind tail = case #(parts,kind)
+  #([part, ..rest],design.Control(_,name,key,_,_,_)) -> [design.Debt(part,name,key), ..owe(rest,kind,tail)]
+  _ -> tail
+
+areas shared:List(design.Debt) = case shared
+  [] -> []
+  [debt, ..rest] -> [debt.rect, ..areas(rest)]
+
+clear own:List(design.Piece) left open before behind after canvas = case own
+  [piece, ..rest] if left > 0 -> sign(piece.item,rest,before,after,canvas) == "" && missing([piece.item.rect],open) == [] && !jumbled(missing([piece.item.rect],solid(piece.item)),behind) || clear(rest,left-1,open,[piece, ..before],behind,after,canvas)
+  _ -> False
+
+jumbled parts:List(design.Rect) before:List(design.Piece) = case before
+  [] -> False
+  [piece, ..rest] -> case touch(parts,piece.item.rect)
+    False -> jumbled(parts,rest)
+    True -> piece.item.rule.fill < 0 && written(piece.item.kind) || piece.item.rule.fill < 0 && jumbled(parts,rest) || piece.item.rule.fill >= 0 && jumbled(missing(parts,solid(piece.item)),rest)
+
+blame pieces:List(design.Piece) names = case pieces
+  [] -> names
+  [piece, ..rest] -> append(fault(piece),blame(rest,names))
+
+fault piece:design.Piece = case piece.item.kind
+  design.Control(_,name,key,_,_,_) if piece.flaw != "" -> [design.Retired(name,key,piece.flaw), ..pairs(name,key,piece.shared,"",0)]
+  design.Control(_,name,key,_,_,_) -> pairs(name,key,piece.shared,"",0)
+  _ -> []
+
+pairs name key:Int shared:List(design.Debt) last:String at:Int = case shared
+  [] -> []
+  [debt, ..rest] if debt.name == last && debt.key == at -> pairs(name,key,rest,last,at)
+  [debt, ..rest] -> [design.Shares(name,key,debt.name,debt.key), ..pairs(name,key,rest,debt.name,debt.key)]
+
+skip pieces n = case pieces
   [_, ..rest] if n > 0 -> skip(rest,n-1)
-  _ -> items
+  _ -> pieces
 
-paper width height =
-  let base = compose.rule("")
-  design.Item(design.Panel,design.Rect(0,0,width,height),design.Rule(..base,fill: 16777215))
+missing parts holes:List(design.Rect) = case holes
+  [] -> parts
+  [hole, ..rest] -> missing(open_up(parts,hole),rest)
 
-outside width height =
-  let far = 1000000000
-  let base = compose.rule("")
-  let solid = design.Rule(..base,fill: 0)
-  let above = design.Item(design.Panel,design.Rect(0-far,0-far,2*far,far),solid)
-  let below = design.Item(design.Panel,design.Rect(0-far,height,2*far,far),solid)
-  let left = design.Item(design.Panel,design.Rect(0-far,0-far,far,2*far),solid)
-  [above,below,left,design.Item(design.Panel,design.Rect(width,0-far,far,2*far),solid)]
+open_up parts hole = case touch(parts,hole)
+  True -> uncover(parts,hole)
+  False -> parts
 
-inner items:List(design.Item) = case items
-  [_,_,_,_] | [] -> []
-  [item, ..rest] -> [item, ..inner(rest)]
+solid item:design.Item =
+  item.rule.fill < 0 -> []
+  _ -> bands(item.rect,item)
+
+bands rect:design.Rect item:design.Item =
+  let r = smaller(item.rule.radius,smaller(rect.w,rect.h)/2)
+  let k = r*3/10+1
+  let across = design.Rect(rect.x,rect.y+r,rect.w,rect.h-2*r)
+  let down = design.Rect(rect.x+r,rect.y,rect.w-2*r,rect.h)
+  [across,down,design.Rect(rect.x+k,rect.y+k,positive(rect.w-2*k),positive(rect.h-2*k))]
 
 style node:ui.Node rules = case node
   ui.Box(token,_) | ui.Text(token,_) | ui.Action(token,_,_,_,_,_,_) -> lookup(token,rules)
@@ -170,62 +275,35 @@ lookup token rules:List(design.Rule) = case rules
   [_, ..rest] -> lookup(token,rest)
 
 emit node:ui.Node rule rect rules tail = case node
-  ui.Box(_,children) -> [#(design.Item(design.Panel,rect,rule),0), ..arrange(children,rule,rect,rules,tail)]
-  ui.Text(_,label) -> [#(caption(label,rect,rule),0), ..tail]
-  ui.Action(_,label,name,key,value,pressed,children) -> press(design.Item(design.Control(label,name,key,value,pressed,[]),rect,rule),dress(button(children,label,rule,rect,rules,[]),rect,rule),tail)
+  ui.Box(_,children) -> [piece(design.Item(design.Panel,rect,rule)), ..arrange(children,rule,rect,rules,tail)]
+  ui.Text(_,label) -> [piece(caption(label,rect,rule)), ..tail]
+  ui.Action(_,label,name,key,value,pressed,children) -> press(design.Item(design.Control(label,name,key,value,pressed,[]),rect,rule),button(children,label,rule,rect,rules,[]),tail)
   _ -> tail
 
-press control own tail = [#(control,size(own)), ..join(own,tail)]
+piece item = design.Piece(item,0,False,"",[])
 
-join own:List(#(design.Item,Int)) tail = case own
+press control:design.Item own tail = [design.Piece(control,size(own),False,"",[]), ..dress(own,control.rect,tail)]
+
+size own = case own
+  [] -> 0
+  [_, ..rest] -> 1+size(rest)
+
+dress own:List(design.Piece) rect tail = case own
   [] -> tail
-  [item, ..rest] -> [item, ..join(rest,tail)]
+  [piece, ..rest] -> [design.Piece(..piece,item: trim(piece.item,overlap(piece.item.rect,rect)),mine: True), ..dress(rest,rect,tail)]
 
-dress own:List(#(design.Item,Int)) rect rule:design.Rule = case own
-  [] -> []
-  [#(item,_), ..rest] -> [#(wear(item.kind,overlap(item.rect,rect),item.rule,rule.fill < 0 && item.rule.fill < 0),0), ..dress(rest,rect,rule)]
-
-wear kind rect rule bare = case kind
-  design.Caption(text) -> tight(caption(text,rect,rule),bare)
-  _ -> design.Item(kind,rect,rule)
-
-tight item:design.Item bare = case item.kind
-  design.Caption(text) if bare -> letters(item,item.rect,item.rule,span(text,0))
-  _ -> item
-
-letters item:design.Item rect:design.Rect rule:design.Rule units =
-  let room = positive(rect.w-2*rule.pad)
-  let w = narrow(units,(units*rule.size+99)/100,room)
-  let h = narrow(1,(rule.size*7+4)/5,rect.h)
-  let x = rect.x+rule.pad+(room-w)*side(rule.align)/2
-  design.Item(..item,rect: design.Rect(x,rect.y+(rect.h-h)/2,w,h),rule: design.Rule(..rule,pad: 0))
-
-narrow units size room =
-  units < 0 || size >= room -> room
-  _ -> size+(room-size)%2
-
-side align = case align
-  design.Start -> 0
-  design.Center -> 1
-  design.End -> 2
-
-span text:String total:Int = case text
-  "" -> total
-  " " <> rest | "!" <> rest | "'" <> rest | "(" <> rest | ")" <> rest | "," <> rest | "." <> rest | ":" <> rest | ";" <> rest | "I" <> rest | "[" <> rest | "]" <> rest | "`" <> rest | "f" <> rest | "i" <> rest | "j" <> rest | "l" <> rest | "t" <> rest | "|" <> rest | "í" <> rest | "Í" <> rest | "¡" <> rest | "·" <> rest -> span(rest,total+36)
-  "\"" <> rest | "*" <> rest | "-" <> rest | "/" <> rest | "\\" <> rest | "r" <> rest | "{" <> rest | "}" <> rest -> span(rest,total+48)
-  "#" <> rest | "$" <> rest | "+" <> rest | "0" <> rest | "1" <> rest | "2" <> rest | "3" <> rest | "4" <> rest | "5" <> rest | "6" <> rest | "7" <> rest | "8" <> rest | "9" <> rest | "<" <> rest | "=" <> rest | ">" <> rest | "?" <> rest | "E" <> rest | "F" <> rest | "J" <> rest | "L" <> rest | "P" <> rest | "S" <> rest | "T" <> rest | "V" <> rest | "X" <> rest | "Y" <> rest | "Z" <> rest | "^" <> rest | "_" <> rest | "a" <> rest | "b" <> rest | "c" <> rest | "d" <> rest | "e" <> rest | "g" <> rest | "h" <> rest | "k" <> rest | "n" <> rest | "o" <> rest | "p" <> rest | "q" <> rest | "s" <> rest | "u" <> rest | "v" <> rest | "x" <> rest | "y" <> rest | "z" <> rest | "~" <> rest | "á" <> rest | "é" <> rest | "ó" <> rest | "ú" <> rest | "ü" <> rest | "ñ" <> rest | "É" <> rest | "¿" <> rest -> span(rest,total+68)
-  "&" <> rest | "A" <> rest | "B" <> rest | "C" <> rest | "D" <> rest | "G" <> rest | "H" <> rest | "K" <> rest | "N" <> rest | "O" <> rest | "Q" <> rest | "R" <> rest | "U" <> rest | "Á" <> rest | "Ó" <> rest | "Ú" <> rest | "Ü" <> rest | "Ñ" <> rest -> span(rest,total+80)
-  "%" <> rest | "@" <> rest | "M" <> rest | "W" <> rest | "m" <> rest | "w" <> rest | "—" <> rest | "…" <> rest -> span(rest,total+105)
-  _ -> 0-1
+trim item:design.Item rect = case item.kind
+  design.Caption(text) -> caption(text,rect,item.rule)
+  _ -> design.Item(..item,rect: rect)
 
 caption label rect:design.Rect rule:design.Rule = design.Item(design.Caption(fit(label,rect.w-2*rule.pad,rect.h-2*rule.pad,rule.size)),rect,rule)
 
 fit label w h size =
-  size < 5 || 5*w < 3*size || 2*h < size -> ""
+  size < 5 || 5*w < 3*size || h < size -> ""
   _ -> label
 
 button children label rule rect rules tail = case children
-  [] -> [#(caption(label,rect,rule),0), ..tail]
+  [] -> [piece(caption(label,rect,rule)), ..tail]
   [ui.Empty, ..rest] -> button(rest,label,rule,rect,rules,tail)
   _ -> arrange(children,rule,rect,rules,tail)
 
@@ -291,15 +369,11 @@ advance axis box:design.Rect step =
   axis == design.Across -> design.Rect(..box, x: box.x+step)
   _ -> design.Rect(..box, y: box.y+step)
 
-seen parts:List(design.Rect) above:List(design.Item) = case above
-  [] -> parts
-  [item, ..rest] -> case covers(item)
-    True -> seen(uncover(parts,item.rect),rest)
-    False -> seen(parts,rest)
+touch parts:List(design.Rect) area = case parts
+  [] -> False
+  [part, ..rest] -> crosses(part,area) || touch(rest,area)
 
-covers item:design.Item = case item.kind
-  design.Control(_,_,_,_,_,_) -> True
-  _ -> item.rule.fill >= 0
+crosses a:design.Rect b:design.Rect = a.x < b.x+b.w && b.x < a.x+a.w && a.y < b.y+b.h && b.y < a.y+a.h && a.w > 0 && a.h > 0 && b.w > 0 && b.h > 0
 
 uncover parts:List(design.Rect) top:design.Rect = case parts
   [] -> []
@@ -336,9 +410,9 @@ hit items:List(design.Item) x:Int y:Int = scan(items,x,y,design.Miss)
 
 scan items:List(design.Item) x y result = case items
   [] -> result
-  [item, ..rest] -> scan(rest,x,y,choose(item.kind,x,y,result))
+  [item, ..rest] -> scan(rest,x,y,pick(item.kind,x,y,result))
 
-choose kind x y result = case kind
+pick kind x y result = case kind
   design.Control(_,name,key,value,_,open) -> case within(open,design.Rect(x,y,1,1)) != []
     True -> design.Press(name,key,value)
     False -> result

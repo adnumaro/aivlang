@@ -432,6 +432,7 @@ ui-native: native-kit
     bash bench/ui/build.sh --native
     bash bench/ui/reject.sh --native
     bash bench/ui/activation/check.sh --native
+    bash bench/ui/activation/check.sh --scenes-native
 
 # Independent check with an existing Kit, including service-only builds.
 ui-equivalence:
@@ -447,6 +448,7 @@ ui-equivalence-dom: javascript-kit
 ui-chromium: ui
     npm ci --prefix bench/ui/activation --ignore-scripts --include=dev --no-audit --no-fund --prefer-offline
     bash bench/ui/activation/check.sh
+    bash bench/ui/activation/check.sh --scenes
     bash bench/ui/activation/check.sh --pixels
 
 # Ask the pixels of both surfaces, with random views and with 3,234 texts.

@@ -13,6 +13,7 @@ const js = resolve(directory,'build/js')
 const app = await import(pathToFileURL(join(js,'app.mjs')))
 const design = await import(pathToFileURL(join(js,'design.mjs')))
 const ui = await import(pathToFileURL(join(js,'ui.mjs')))
+const {paper} = await import(pathToFileURL(join(js,'layout.mjs')))
 const config = JSON.parse(read(profile))
 const {title,lang,viewport:v,initial=0,scene,commands=[],headings={}} = config
 const bare = adapter === '--bare'
@@ -55,7 +56,7 @@ if (!bare && config.bootstrap) {
 for (const token of Object.keys(classes)) classes[token] = classes[token].join(' ')
 const enabled = !bare && scene
 if (enabled && !adapter) notice('three')
-const aliases = {'aiv/app':join(js,'app.mjs'),'aiv/design':join(js,'design.mjs'),'aiv/ui':join(js,'ui.mjs')}
+const aliases = {'aiv/app':join(js,'app.mjs'),'aiv/design':join(js,'design.mjs'),'aiv/ui':join(js,'ui.mjs'),'aiv/layout':join(js,'layout.mjs')}
 if (enabled) aliases['aiv/enhancement'] = adapter ? resolve(adapter) : local('discs.mjs')
 const data = {classes,initial,viewport:v,scene:enabled,commands,headings}
 const result = await build({...settings, entryPoints:[local('browser.mjs')],platform:'browser',format:'iife',
@@ -75,7 +76,7 @@ const rows = project(design,ui,app.view(model,v.max),app.draw(model,v.max,v.high
 for (const [w,h] of [[v.min,v.portrait],[v.wide,v.low]]) {
   project(design,ui,app.view(model,w),app.draw(model,w,h),data)
 }
-css += 'body{background:'+rgb(rows[0].rule.fill)+'}main{width:'+v.max+'px;height:'+v.high+'px}'
+css += 'body{background:'+rgb(rows[0].rule.fill < 0 ? paper() : rows[0].rule.fill)+'}main{width:'+v.max+'px;height:'+v.high+'px}'
 css = (await transform(css,{...settings,loader:'css'})).code.trim()
 if (/<\/script/i.test(code) || /<\/style/i.test(css)) throw Error('Unexpected raw text terminator')
 const sri = createHash('sha256').update(code).digest('base64')

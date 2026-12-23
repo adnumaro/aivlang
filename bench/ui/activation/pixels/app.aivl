@@ -2,14 +2,11 @@ main = start(0)
 
 base = 0
 
-style = "color"
-
 start initial:Int = domain.Model(looks(initial),0)
 
-looks n = case #(style(),n)
-  #("color",1) -> "flat"
-  #("mixed",1) -> "gone"
-  #(name,_) -> name
+looks n = case n
+  1 -> "flat"
+  _ -> ""
 
 receive m:domain.Model name:String key:Int value:String = domain.Model(m.value,m.step+1)
 
@@ -26,13 +23,6 @@ count seed = 2+roll(seed,2,4)
 tree n:Int =
   let seed = seeds(n)
   ui.Box("page",pieces(seed,0,count(seed)))
-
-alone n:Int =
-  let seed = seeds(n)
-  let aim = target(seed)
-  ui.Box("page",[piece(mix(seed,20+aim),"n" <> digit(aim),aim)])
-
-solo n:Int = layout.project(alone(n),sheet(n,0),120,90)
 
 pieces seed i n =
   i == n -> []
@@ -91,11 +81,10 @@ sheet n mode:Int =
 
 styles seed i n aim mode =
   i == n -> []
-  mode == 2 -> group(mix(seed,20+i),"n" <> digit(i),0,mode,styles(seed,i+1,n,aim,mode))
   _ -> group(mix(seed,20+i),"n" <> digit(i),paint(i == aim,i,mode),mode,styles(seed,i+1,n,aim,mode))
 
 paint chosen i mode =
-  mode == 1 -> (i+1)*65536+256
+  mode == 1 -> (i+1)*36*65536+(i+1)*(i+1)*7*256
   chosen -> 16711680
   _ -> (8+i)*657930
 
@@ -125,24 +114,12 @@ size seed salt n =
   roll(seed,salt+30,4) == 0 -> 0
   _ -> 6+roll(seed,salt,n)
 
-hue mode seed salt color =
-  mode == 2 -> shade(roll(seed,salt,6))
-  _ -> color
-
-shade n = case n
-  0 -> 16777215
-  1 -> 16711422
-  2 -> 14540253
-  3 -> 14737632
-  4 -> 0
-  _ -> 16777215
-
 look seed token color mode =
   let r = compose.rule(token)
   let fill = case roll(seed,9,2) == 0
-    True -> hue(mode,seed,16,color)
+    True -> color
     False -> 0-1
-  design.Rule(..r,axis: axis(roll(seed,10,3)),pad: pads(roll(seed,11,5)),radius: radii(roll(seed,12,6)),fill: fill,ink: hue(mode,seed,17,color),size: sizes(roll(seed,13,5)),align: align(roll(seed,14,3)),weight: 400+roll(seed,15,3)*250)
+  design.Rule(..r,axis: axis(roll(seed,10,3)),pad: pads(roll(seed,11,5)),radius: radii(roll(seed,12,6)),fill: fill,ink: color,size: sizes(roll(seed,13,5)),align: align(roll(seed,14,3)),weight: 400+roll(seed,15,3)*250)
 
 axis n = case n
   0 -> design.Down
@@ -174,6 +151,8 @@ sizes n = case n
 
 tile n mode = layout.project(tree(n),sheet(n,mode),120,90)
 
+blame n:Int = layout.faults(tree(n),sheet(n,0),120,90)
+
 view m:domain.Model width:Int = compose.group("page",[])
 
 draw m:domain.Model w:Int h:Int =
@@ -188,19 +167,7 @@ tiles n i tail kind =
 
 chosen n kind = case kind
   "flat" -> plain(tile(n,1))
-  "mixed" -> tile(n,2)
-  "gone" -> without(n)
   _ -> tile(n,0)
-
-without n:Int = erase(tile(n,2),"n" <> digit(target(seeds(n))))
-
-erase items:List(design.Item) token = case items
-  [] -> []
-  [item, ..rest] -> [wipe(item,item.rule.token,token), ..erase(rest,token)]
-
-wipe item:design.Item name token =
-  name == token || name == token <> "b" || name == token <> "bt" || name == token <> "c" || name == token <> "ct" -> design.Item(mute(item.kind),item.rect,design.Rule(..item.rule,fill: 0-1))
-  _ -> item
 
 plain items:List(design.Item) = case items
   [] -> []

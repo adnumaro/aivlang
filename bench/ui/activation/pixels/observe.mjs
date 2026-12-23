@@ -1,77 +1,81 @@
-// Ask the pixels. Aiv makes random views and this script looks at the frames.
-// - One control is red and the rest is gray. If it takes a press, red shows.
-// - Colors are mixed, some almost equal. If a control takes a press, the frame
-//   differs from the same frame without the paint of that control.
-// - Each piece has a flat fill. A press never goes under a later fill.
-// No model of the layout stands between the code and the answer.
-// Usage: observe.mjs DIR FRAMES [ARM64_RED ARM64_FLAT ARM64_MIXED ARM64_WITHOUT]
+// Random views, made in Aiv. The oracle says who owns each point from boxes,
+// fills and order. layout.hit, the pointer, the tab order and the list of
+// faults must agree with it. Then the frames of each surface are asked:
+// - One control is red and the rest is gray. If it owns a point, red shows.
+// - Each piece has a flat fill. A press reaches no other control than the one
+//   whose fill is on top at that point.
+// Usage: observe.mjs DIR FRAMES [ARM64_RED ARM64_FLAT]
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL,fileURLToPath} from 'node:url'
 import {resolve} from 'node:path'
 import {chromium} from 'playwright-core'
+import oracle from '../oracle.mjs'
 
 const [dir,frames,...streams] = process.argv.slice(2)
 const load = file => import(pathToFileURL(resolve(dir,file)).href)
 const [app,layout,design,ui,{project,html}] = await Promise.all(
   ['build/js/app.mjs','build/js/layout.mjs','build/js/design.mjs','build/js/ui.mjs','host/project.mjs'].map(load))
 const W = 120, H = 90, STEP = 5, WIDE = 1000, PAGE = 80, first = app.base(), total = frames*8
-const RED = 0, FLAT = 1, MIXED = 2
-const tiles = Array.from({length:total},(_,i) => first+i)
-const views = new Map(tiles.flatMap(n => [RED,MIXED].map(mode => [n+'/'+mode,app.tile(n,mode)])))
-const aim = (n,mode) => {
-  const key = app.target(app.seeds(n))
-  const item = views.get(n+'/'+mode).toArray().find(({kind}) => kind instanceof design.Control && kind.key === key)
-  return item && item.kind.open.toArray().length ? 'live' : item ? 'retired' : 'refused'
-}
-// Red over gray keeps green and blue equal. An emoji does not.
-const pure = (data,r,g,b) => data[r] > data[g]+16 && Math.abs(data[g]-data[b]) <= 4
-const problems = [], count = {}
-const tally = name => { count[name] = (count[name] || 0)+1 }
+const RED = 0, FLAT = 1
+const owners = oracle(design,ui), problems = [], count = {}
+const tally = (name,n = 1) => { count[name] = (count[name] || 0)+n }
 const complain = text => { problems.push(text) }
+const tiles = Array.from({length:total},(_,i) => first+i).filter(n => {
+  const good = app.tile(n,RED).toArray().length > 0
+  tally(good ? 'views' : 'refused')
+  return good
+})
+const facts = new Map(tiles.map(n => {
+  const rule = owners(app.tree(n),app.sheet(n,RED),W,H), items = app.tile(n,RED), owns = new Map()
+  for (let y=0; y<H; y++) for (let x=0; x<W; x++) {
+    const owner = rule.at(x,y), hit = layout.hit(items,x,y), key = hit instanceof design.Press ? hit.key : -1
+    if (owner) owns.set(owner.key,(owns.get(owner.key) || 0)+1)
+    if (key !== (owner ? owner.key : -1)) complain('view '+n+' at '+x+','+y+': the layout says '+key+' and the rule '+(owner ? owner.key : -1))
+  }
+  const wrong = rule.controls.filter(c => rule.reason(c)).map(c => c.key+' '+rule.reason(c)).sort()
+  const told = app.blame(n).toArray().filter(fault => fault instanceof design.Retired).map(fault => fault.key+' '+fault.reason).sort()
+  if (wrong.join() !== told.join()) complain('view '+n+': the layout retires '+told+' and the rule '+wrong)
+  const pairs = new Set(app.blame(n).toArray().filter(fault => fault instanceof design.Shares).map(fault => fault.key+' '+fault.other_key))
+  const shared = rule.pairs()
+  if ([...pairs].sort().join() !== [...shared].sort().join()) complain('view '+n+': the layout pairs '+[...pairs]+' and the rule '+[...shared])
+  tally('controls',rule.controls.length)
+  tally('retired',wrong.length)
+  tally('pairs that share points',shared.size)
+  return [n,{items,owns,controls:new Set(rule.controls.map(c => c.key))}]
+}))
 
-// A surface gives four pictures and says where view n starts in each.
-function ask(name,{red,flat,mixed,without},at,color,skip = () => false) {
-  const [r,g,b] = color
-  const some = (n,test) => { let found = 0; for (let y=0; y<H; y++) for (let x=0; x<W; x++) if (test(at(n)(x,y))) found++; return found }
-  const shown = new Map()
+function ask(name,{red,flat},at,[r,g,b],skip = () => false) {
   for (const n of tiles) {
-    if (skip(n)) { tally(name+' skipped'); continue }
-    const reds = some(n,p => pure(red,p+r,p+g,p+b)), state = aim(n,RED)
-    tally(name+' '+(state === 'retired' && !reds ? 'hidden' : state))
-    if (state === 'live' && !reds) complain('view '+n+' '+name+': a control takes a press and shows nothing')
-    if (state === 'retired' && reds) shown.set(n,reds)
-    const changed = some(n,p => Math.abs(mixed[p]-without[p])+Math.abs(mixed[p+1]-without[p+1])+Math.abs(mixed[p+2]-without[p+2]) > 24)
-    if (aim(n,MIXED) === 'live') {
-      tally(name+' live in mixed colors')
-      if (!changed) complain('view '+n+' '+name+': a control takes a press and its paint changes nothing')
-    } else if (aim(n,MIXED) === 'retired' && changed) tally(name+' retired in mixed colors')
-    const items = views.get(n+'/'+RED)
-    for (let y=0; y<H; y+=STEP) for (let x=0; x<W; x+=STEP) {
+    if (skip(n)) continue
+    const {items,owns,controls} = facts.get(n), aim = app.target(app.seeds(n))
+    if (owns.has(aim)) {
+      let shows = false
+      // Red over gray keeps green and blue equal. An emoji does not.
+      for (let y=0; y<H && !shows; y++) for (let x=0; x<W && !shows; x++) { const p = at(n)(x,y); shows = red[p+r] > red[p+g]+16 && Math.abs(red[p+g]-red[p+b]) <= 4 }
+      tally(name+' controls asked')
+      if (!shows) complain('view '+n+' '+name+': a control takes a press and shows nothing')
+    }
+    for (let y=0; y<H; y++) for (let x=0; x<W; x++) {
       const hit = layout.hit(items,x,y), p = at(n)(x,y)
-      // The fill of piece i is i+1, 1 and a number below 8.
-      if (hit instanceof design.Press && flat[p+g] === 1 && flat[p+b] < 8 && flat[p+r]-1 > hit.key)
-        complain('view '+n+' '+name+': a press at '+x+','+y+' goes under a later layer')
+      if (!(hit instanceof design.Press)) continue
+      tally(name+' presses')
+      // The fill of piece i is on a curve, so the blend of two at an edge is not.
+      const i = flat[p+r]/36, piece = Number.isInteger(i) && flat[p+g] === i*i*7 && flat[p+b] < 8 ? i-1 : -1
+      if (controls.has(piece) && piece !== hit.key) complain('view '+n+' '+name+': '+x+','+y+' shows '+piece+' and presses '+hit.key)
     }
   }
-  return shown
 }
 
 const browser = await chromium.launch({executablePath:process.env.AIV_CHROMIUM})
 try {
   const css = readFileSync(fileURLToPath(new URL('../../../../packages/ui/web/base.css',import.meta.url)),'utf8')
-  const page = await browser.newPage({viewport:{width:WIDE,height:PAGE/8*95}})
-  const reader = await browser.newPage()
-  const small = await browser.newPage({viewport:{width:WIDE,height:700}})
-  for (const target of [page,small]) await target.setContent('<!doctype html><style>'+css+'body{display:block!important}main{position:absolute!important;width:'+W+'px;height:'+H+'px}'+
-    '.flat>span{color:transparent!important}.alone{overflow:visible!important}.alone>span:first-child{background:none!important}</style><body></body>')
-  const picture = async (view,items,name = '',left = i => i%8*125,top = i => Math.floor(i/8)*95,list = tiles,target = page) => {
-    await target.evaluate(places => {
-      document.body.innerHTML = places.map(([x,y,name,text]) => '<main class="'+name+'" style="left:'+x+'px;top:'+y+'px">'+text+'</main>').join('')
-    },list.map((n,i) => {
-      const drawn = items(n)
-      return [left(i),top(i),name,drawn.toArray().length ? html(project(design,ui,view(n),drawn,{classes:{},commands:[],headings:{}})) : '']
-    }))
+  const page = await browser.newPage({viewport:{width:WIDE,height:PAGE/8*95}}), reader = await browser.newPage()
+  await page.setContent('<!doctype html><style>'+css+'body{display:block!important}main{position:absolute!important;width:'+W+'px;height:'+H+'px}.flat>span{color:transparent!important}</style><body></body>')
+  const picture = async (list,mode) => {
+    await page.evaluate(([texts,name]) => {
+      document.body.innerHTML = texts.map((text,i) => '<main class="'+name+'" style="left:'+i%8*125+'px;top:'+Math.floor(i/8)*95+'px">'+text+'</main>').join('')
+    },[list.map(n => html(project(design,ui,app.tree(n),app.tile(n,mode),{classes:{},commands:[],headings:{}}))),mode === FLAT ? 'flat' : ''])
     return Buffer.from(await reader.evaluate(async image => {
       const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,'+image)).blob())
       const canvas = new OffscreenCanvas(bitmap.width,bitmap.height).getContext('2d')
@@ -80,23 +84,16 @@ try {
       const read = new Promise(done => { file.onload = () => done(file.result.split(',')[1]) })
       file.readAsDataURL(new Blob([canvas.getImageData(0,0,bitmap.width,bitmap.height).data]))
       return read
-    },(await target.screenshot()).toString('base64')),'base64')
+    },(await page.screenshot()).toString('base64')),'base64')
   }
-  const at = n => { const i = n-first, left = i%8*125, top = Math.floor(i/8)*95; return (x,y) => 4*((top+y)*WIDE+left+x) }
-  // Large pages are slow to query. One picture under another keeps the index.
-  const pictures = {red:[],flat:[],mixed:[],without:[]}, taps = [], stops = []
-  for (let from=0; from<total; from+=PAGE) {
+  // One picture under another keeps the index of a view.
+  const red = [], flat = []
+  for (let from=0; from<tiles.length; from+=PAGE) {
     const list = tiles.slice(from,from+PAGE)
-    const add = async (name,items,style) => { pictures[name].push(await picture(app.tree,items,style,undefined,undefined,list)) }
-    await add('flat',n => app.tile(n,FLAT),'flat')
-    await add('mixed',n => views.get(n+'/'+MIXED))
-    await add('without',app.without)
-    await add('red',n => views.get(n+'/'+RED))
-    // The red views are still on the page. The pointer and the tab order must
-    // find the controls that the shared layout names.
-    const [found,focused] = await page.evaluate(([W,H,STEP]) => {
-      const key = button => JSON.parse(button.dataset.id)[1]
-      const mains = [...document.querySelectorAll('main')]
+    flat.push(await picture(list,FLAT))
+    red.push(await picture(list,RED))
+    const [taps,stops] = await page.evaluate(([W,H,STEP]) => {
+      const key = button => JSON.parse(button.dataset.id)[1], mains = [...document.querySelectorAll('main')]
       return [mains.map(main => {
         const {left,top} = main.getBoundingClientRect(), list = []
         for (let y=0; y<H; y+=STEP) for (let x=0; x<W; x+=STEP) {
@@ -106,38 +103,27 @@ try {
         return list
       }),mains.map(main => [...main.querySelectorAll('button')].filter(b => { b.focus(); return document.activeElement === b }).map(key))]
     },[W,H,STEP])
-    taps.push(...found)
-    stops.push(...focused)
-  }
-  for (const name in pictures) pictures[name] = Buffer.concat(pictures[name])
-  for (const [i,n] of tiles.entries()) {
-    const items = views.get(n+'/'+RED), keys = items.toArray().filter(({kind}) => kind instanceof design.Control && kind.open.toArray().length).map(({kind}) => kind.key)
-    assert.deepEqual(new Set(stops[i]),new Set(keys),'view '+n+' tab order')
-    for (let y=0, k=0; y<H; y+=STEP) for (let x=0; x<W; x+=STEP, k++) {
-      const hit = layout.hit(items,x,y), key = hit instanceof design.Press ? hit.key : -1
-      if (taps[i][k] !== key) complain('view '+n+' Chromium: the pointer finds '+taps[i][k]+' at '+x+','+y+' and the layout '+key)
+    for (const [i,n] of list.entries()) {
+      const {items,owns} = facts.get(n)
+      if ([...stops[i]].sort().join() !== [...owns.keys()].sort().join()) complain('view '+n+' Chromium: Tab reaches '+stops[i]+' and points belong to '+[...owns.keys()])
+      for (let y=0, k=0; y<H; y+=STEP) for (let x=0; x<W; x+=STEP, k++) {
+        const hit = layout.hit(items,x,y), key = hit instanceof design.Press ? hit.key : -1
+        if (taps[i][k] !== key) complain('view '+n+' Chromium: the pointer finds '+taps[i][k]+' at '+x+','+y+' and the layout '+key)
+      }
     }
   }
-  const shown = ask('Chromium',pictures,at,[0,1,2])
-  // Compare what shows of a retired control with the whole control on its own.
-  const share = [0,0,0,0]
-  for (const [n,reds] of shown) {
-    const solo = await picture(app.alone,app.solo,'alone',() => 400,() => 250,[n],small)
-    let whole = 0
-    for (let p=0; p<solo.length; p+=4) if (pure(solo,p,p+1,p+2)) whole++
-    share[reds >= whole*.98 ? 3 : reds >= whole*.5 ? 2 : reds >= whole*.1 ? 1 : 0]++
-  }
+  const place = new Map(tiles.map((n,i) => [n,i]))
+  ask('Chromium',{red:Buffer.concat(red),flat:Buffer.concat(flat)},n => { const i = place.get(n), left = i%8*125, top = Math.floor(i/8)*95; return (x,y) => 4*((top+y)*WIDE+left+x) },[0,1,2])
   if (streams.length) {
-    const size = 412*915*4, [red,flat,mixed,without] = streams.map(file => readFileSync(file))
-    for (const data of [red,flat,mixed,without]) assert.equal(data.length,size*frames,'incomplete ARM64 frames')
-    const at = n => { const i = n-first, f = Math.floor(i/8), left = i%2*206+43, top = Math.floor(i%8/2)*200+45; return (x,y) => f*size+4*((top+y)*412+left+x) }
+    const size = 412*915*4, [red,flat] = streams.map(file => readFileSync(file))
+    for (const data of [red,flat]) assert.equal(data.length,size*frames,'incomplete ARM64 frames')
     // A view whose layers reach another view is left out of the frame.
-    ask('ARM64',{red,flat,mixed,without},at,[2,1,0],n => [RED,MIXED].some(mode => !app.small(views.get(n+'/'+mode))))
+    ask('ARM64',{red,flat},n => { const i = n-first, f = Math.floor(i/8), left = i%2*206+43, top = Math.floor(i%8/2)*200+45; return (x,y) => f*size+4*((top+y)*412+left+x) },[2,1,0],
+      n => !app.small(app.tile(n,RED)))
   }
-  console.log(total+' random views from '+first+': '+Object.entries(count).map(([name,n]) => name+' '+n).join(', '))
-  console.log('Retired controls in sight: '+share[3]+' whole, '+share[2]+' at least half, '+share[1]+' at least a tenth, '+share[0]+' less')
+  console.log('From '+first+': '+Object.entries(count).map(([name,n]) => name+' '+n).join(', '))
   for (const text of problems.slice(0,8)) console.log(text)
-  assert.equal(problems.length,0,problems.length+' presses that a person cannot explain')
+  assert.equal(problems.length,0,problems.length+' disagreements')
 } finally {
   await browser.close()
 }

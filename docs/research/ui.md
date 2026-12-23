@@ -92,7 +92,7 @@ Supply one rule per token used by the tree, including the four segment and capti
 | [ui](../../packages/ui/src/ui.aivl) | The unchanged [Savia](savia.md) types, including `Node`, `Action`, `Input` and `Plan` |
 | [design](../../packages/ui/src/design.aivl) | Integer geometry, type size and weight, RGB colors, direction, alignment, drawing items and hits |
 | [compose](../../packages/ui/src/compose.aivl) | Groups, text, buttons, segments, headings, hints, default rules and RGB packing |
-| [layout](../../packages/ui/src/layout.aivl) | Validation, projection in paint order, the open part of each control and hit testing |
+| [layout](../../packages/ui/src/layout.aivl) | Validation, projection in paint order, the open part of each control, faults and hit testing |
 
 `layout.valid(tree,rules)` checks the portable subset. It rejects missing and duplicate style tokens, unsupported nodes, invalid ranges, nested actions, empty action names, blank labels, [controls that paint nothing](#controls-that-paint-nothing) and duplicate name/key pairs. The portable nodes are `Box`, `Text`, `Action` and `Empty`. Rich controls in the older contract still require a specialized host. Validation checks shape and ranges. It cannot guarantee that content will fit.
 
@@ -122,7 +122,7 @@ The browser draws a rounded fill on a button's `::before` layer. Its real target
 
 Run `just ui-chromium` with Node 20 or newer and a local Playwright Chromium headless shell. Alternatively set `AIV_CHROMIUM` to an absolute Chromium executable path. The recipe installs the [locked browser driver](../../bench/ui/activation/package-lock.json) separately from the web build. Use `npm_config_offline=true` to require cached packages. The [observer](../../bench/ui/activation/observe.mjs) opens local HTML files, sends pointer and keyboard input and reads actual focus and output. Keep this browser test and the Docker-backed native replay outside `just offline`.
 
-At 412 × 915, start Prisma in Espacio. On the earlier browser surface, clicking (19, 848) left Eco selected. The native surface advanced to Órbita. The same discrepancy at (217, 23) prevented switching to Papel in the browser. The [shared samples](../../bench/ui/activation/src/points.aivl) include each corner, its center and a miss at (17, 847). The [Prisma oracle](../../bench/ui/prisma/checks.aivl) checks the selected action. `just ui-native` also compares entire ARM64 frame streams for corner and center taps on Prisma and repeats the 61 taps of the [covered controls](#covered-controls). A miss must leave the image unchanged and each activation must change it.
+At 412 × 915, start Prisma in Espacio. On the earlier browser surface, clicking (19, 848) left Eco selected. The native surface advanced to Órbita. The same discrepancy at (217, 23) prevented switching to Papel in the browser. The [shared samples](../../bench/ui/activation/src/points.aivl) include each corner, its center and a miss at (17, 847). The [Prisma oracle](../../bench/ui/prisma/checks.aivl) checks the selected action. `just ui-native` also compares entire ARM64 frame streams for corner and center taps on Prisma and repeats both tap lists of the [covered controls](#covered-controls). A miss must leave the image unchanged and each activation must change it.
 
 The [keyboard fixture](../../bench/ui/activation/src/app.aivl) includes a 12 × 14 box with padding 10. Its button formerly accepted Tab and Enter at 0 × 0. On the old adapter, shrinking a focused button to zero height and pressing Enter changed the value from `Ready` to `Flex`. In Chromium 160.0.8195.19 the corrected adapter kept `Ready`. At width 320, Tab reached the partially visible `Edge` button on the right. After returning to 412, the observer repeated the same Aiv check before sending any input. Focus and value were both still `Edge`.
 
@@ -134,77 +134,83 @@ The corner and center streams matched byte for byte on Linux ARM64 under Docker.
 
 ### Covered controls
 
-**What a person cannot see, they cannot activate.** `layout.project` gives every control its open part, a list of rectangles. That is the area of the control that is inside the canvas and that no later layer covers. The rule is written once, in [the shared layout](../../packages/ui/src/layout.aivl). `layout.hit` and the browser host read the list and decide nothing themselves.
+**A press goes to the only control that is there.** The layout decides it from boxes, fills and order. It does not ask what a person sees, because no layout can compute that. Three versions tried, and [each one broke in review](escapes.md#six-in-the-aiv-ui-library).
 
-- A press counts only inside the open part. On a covered part it does nothing, and it reaches nothing below.
-- A control with no open part leaves the tab order. If it had the focus, it loses it, as a hidden control does.
-- A control that is open in part stays usable with the pointer and the keyboard, even when only one pixel shows. This is also the rule at the edge of the canvas.
-- A panel or a text covers when it has a fill. Without a fill it covers nothing.
-- A control covers with or without a fill, because it takes the press itself. Its own children never cover it.
-- A control is live only if some of its own [paint](#controls-that-paint-nothing) surely shows in its open part. One whose paint is hidden takes no press from the control that a person sees.
-- A cover is a rectangle, like a target. The corner of a rounded panel covers too, although the control below shows there.
+At a point, look down from the last thing drawn to the first solid fill.
 
-The [fixture](../../bench/ui/activation/src/app.aivl) puts an upper layer in the same 80 × 40 rectangle as a button. This table was recorded again on 22 December 2026 in Chromium 160.0.8195.19 and on Linux ARM64 under Docker.
+1. If exactly one control has its box there, and nothing that is not its own child is drawn over it, that control owns the point. In every other case nobody owns it.
+2. A control without a fill needs a sign. The sign is a label or a filled child. Its whole box must be inside the canvas, under nothing, and for this control alone, with no other text and no other control in it. A label needs a contrast of at least 3:1 with every fill behind it, the WCAG figure for a component. Without a sign the control owns only what its filled children paint.
+3. The paper is white on both surfaces. It is one constant, `layout.paper`.
+
+A few consequences.
+
+- A control that owns no point leaves the tab order, takes no Enter and loses the focus, as a hidden control does.
+- A filled control in sight owns its fill, even a strip of one pixel. A control with a sign is pressed on its whole box, empty padding included.
+- The corners of a rounded fill are not solid. A press there looks further down, so where a corner shows another control nobody owns it.
+- A panel or a text without an action takes the press and does nothing. A text without a fill counts with its whole box.
+- A label without a sign is not drawn over another control. Its box would block a control that a person sees and it would say nothing.
+- A child of a control is cut to the rectangle of the control, because a size that fits on one screen may not fit on another.
+
+The rule is written once, in [the shared layout](../../packages/ui/src/layout.aivl). `layout.hit` and the browser host read the result and decide nothing themselves.
+
+**The author is told.** `layout.faults(tree,rules,width,height)` lists every control that owns nothing by rule 2, with the reason, and every pair of controls that share points. A test can refuse a view with it. [Prisma's checks](../../bench/ui/prisma/checks.aivl) require an empty list.
+
+| Fault | Meaning |
+|---|---|
+| `Retired(name,key,"outside")` | The sign is not wholly inside the canvas |
+| `Retired(name,key,"covered")` | A fill lies over the sign |
+| `Retired(name,key,"faint")` | The label has less than 3:1 |
+| `Retired(name,key,"empty")` | There is no sign, or the label has no room |
+| `Retired(name,key,"shared")` | Another text or control is in the box of the sign |
+| `Shares(name,key,other,other_key)` | Two controls have a point in common |
+
+The [first fixture](../../bench/ui/activation/src/app.aivl) puts an upper layer in the same 80 × 40 rectangle as a button. This table was recorded again on 23 December 2026 in Chromium 160.0.8195.19 and on Linux ARM64 under Docker.
 
 | Upper layer in the same rectangle | Tab and Enter in Chromium | Click at the center, both surfaces |
 |---|---|---|
 | Button named `Cover` | Activated `Cover`. Tab passed `Covered` | Activated `Cover` |
 | Panel without an action | Tab passed `Masked` and went on to the next button | Activated nothing |
 
-Before the rule, Enter activated `Covered` and `Masked`, and a click through the panel activated `Masked`. The new checks fail on that library, with `Keyboard step 9 focus=Covered value=Covered` in the browser and `Tap at 270,250 did not draw Flex` on ARM64.
+Aiv states the 61 taps and the value that must follow each one. Of these, 32 are probes and 29 press `Flex` between two probes, so that a wrong press cannot hide behind the one before. A [second fixture](../../bench/ui/activation/scenes/app.aivl) replays 20 scenes of three reviews with 61 more taps. Both surfaces pass both lists. The ARM64 surface has no keyboard, so only its taps are checked. Its frames must equal those of a second run that draws the stated values whatever was pressed.
 
-Aiv states the [61 taps](../../bench/ui/activation/src/app.aivl) and the value that must follow each one. Of these, 32 are probes and 29 press `Flex` between two probes, so that a wrong press cannot hide behind the one before. Both surfaces replay the same list, at the center, at the edges and one pixel outside. It holds the two rows above, a button under half a panel, one with its visible half outside the canvas, one under a panel without a fill, one under a button without a fill, four under a button whose paint is hidden, lies outside the canvas or has no room, one under a button whose only child has no room and one that covers itself when pressed. The browser also checks that a tap on a cover moves no focus to the control below, that a script cannot press a covered control and that a second Enter does nothing after the button covered itself. The ARM64 surface has no keyboard, so only its taps are checked. Its frames must equal those of a second run that draws the stated values whatever was pressed.
+[The recipe](../../bench/ui/activation/check.sh) removes one guard at a time in a copy. Each wrong build must fail at the named check.
 
-[The recipe](../../bench/ui/activation/check.sh) removes one guard at a time in a copy. Each wrong build must fail at the named check. The last column is the [pure oracle](../../bench/ui/oracle/checks.aivl) with the same guard removed by hand.
+| Guard removed | Browser | ARM64 taps |
+|---|---|---|
+| What is drawn over a control counts | `Keyboard step 10 focus=Masked` | `Tap at 270,250` |
+| A shared point has no owner | `Keyboard step 10 focus=Bare` | `Tap at 270,40` |
+| A label without a sign is not drawn over a control | `Keyboard step 11 focus=Flat` | `Tap at 50,190` |
+| A covered label is no sign | `Keyboard step 11 focus=Far` | Not run |
+| A text without room is not drawn | `Keyboard step 13 focus=Slim` | `Tap at 140,190` |
+| Limit to the canvas | `Keyboard step 1 focus=Flex` | Not run |
+| The contrast | `Tap 47 at 140,120 after 15 scenes` | Not run |
+| The paper is white | `Tap 41 at 140,120 after 13 scenes` | Not run |
+| The browser disables a control that owns nothing | `Keyboard step 1 focus=Flex` | None |
+| The browser takes the pointer only in the open part | `Tap at 360,110` | None |
 
-| Guard removed | Browser | ARM64 taps | Oracle |
-|---|---|---|---|
-| Any cover | `Keyboard step 9 focus=Covered` | `Tap at 270,250` | `layer-failed` |
-| A panel or text with a fill covers | `Keyboard step 10 focus=Masked` | `Tap at 270,250` | `cover-failed` |
-| A control covers without a fill | `Keyboard step 10 focus=Under` | Not run | `layer-failed` |
-| A layer without a fill does not cover | `Keyboard step 16 focus=Half` | Not run | `cover-failed` |
-| A control that shows no paint has no area | `Keyboard step 11 focus=Void` | `Tap at 270,295` | `ghost-failed` |
-| The paint of a text is its letters | `Keyboard step 12 focus=Shy` | `Tap at 50,190` | `ghost-failed` |
-| A text without room is not drawn | `Keyboard step 14 focus=Tall` | `Tap at 140,190` | `ghost-failed` |
-| Limit to the canvas | `Outside enabled after resize` | Not run | `cover-failed` |
-| The browser disables a control with nothing open | `Keyboard step 1 focus=Flex` | None | None |
-| The browser takes the pointer only in the open part | `Tap at 360,110` | None | None |
+The [oracle in Aiv](../../bench/ui/oracle/checks.aivl) draws a map of owners, row by row, for each case. Twenty-nine guards of the layout were removed by hand and it rejected every one, after new cases for seven that none had covered.
 
-Twenty-six guards of the layout were also removed by hand, one at a time, and the oracle rejected every one. Four passed at first. For two of them the case counted only the presses on the lower button and did not ask whether the upper one was dead. One had no case, and one guard was not needed and is gone.
+### An oracle that shares nothing
+
+The first check of this rule had a painter that took the box of a text for its paint. The code had the same idea, so 7,500 random views agreed and the defect passed. This rule can be computed without the layout. [The oracle](../../bench/ui/activation/oracle.mjs) works out its own boxes from the tree and the rules and asks each point.
+
+- It agreed with the layout on all 10,800 points of 7,970 random views, on every reason and on every pair. Another 1,030 were refused before a projection.
+- `just ui-pixels` also asks the frames of both surfaces. In 2,645 views, 8,456,894 presses in Chromium and 5,478,846 on ARM64 reached no control other than the one whose fill is on top there. Each of the 1,326 and 900 controls that were asked showed its own red.
+- The pixels found a case that the rule on paper had missed. In a round corner the child of a retired control came into sight, and the press went to the control above.
 
 ### Controls that paint nothing
 
-A button without a fill can hold only an unfilled group, or a text made of blanks. The label names it for the platform and nothing shows it. The library accepted such a button in five spellings. Over a visible `Delete` it took the click, so a person pressed `Delete` and something else happened.
-
 `layout.valid` refuses a control that would paint nothing even on the largest canvas, and a control whose label is blank. The web packer writes no page and the ARM64 program exits with status 3 before its first frame. [One check](../../bench/ui/reject.sh) breaks Prisma in this way on both surfaces. The packer sees the first view at three sizes. A later view that breaks the rule is refused when it appears, like a missing style. The browser keeps the last screen and reports an error, and the ARM64 program stops.
 
-A control can also paint something that nobody sees in this view. The layout then has three answers.
+The layout still needs the list of characters that draw nothing. A box cannot say that the text in it is invisible. It has 166 characters one by one, with every default-ignorable one below U+20000, and the whole range from U+E0000 to U+E0FFF.
 
-| What is certain | The control | The control below it |
-|---|---|---|
-| Some of its paint shows | Takes the press on its whole open part | Retired where they overlap |
-| None of its paint shows | Has no area | Takes the press |
-| Neither | Takes no press | Takes no press where they overlap |
-
-**The paint of a text is its letters, not its box.** The layout computes a box around the letters of an unfilled button and both surfaces draw them inside it. Letters show only when that whole box is open and is as high as the letters. The paint of a fill is its color. It shows only where it is not under a child of the same control, not in a rounded corner, and not in the color of what lies behind the control. Two colors count as the same when their red, green and blue differ by 24 or less in total. A child of a control is cut to the rectangle of the control, because a size that fits on one screen may not fit on another and refusing would stop the view there.
-
-When some of its paint shows, a control is pressed on its whole open part, empty padding included, because the rule retires a control that nobody can see and smaller targets would be a new defect.
-
-**The layout decides whether a text has room.** It needs a size of at least 5, a width of 0.6 and a height of half the size, after padding. A text without that room is projected as empty, so both surfaces draw nothing. Before, ARM64 dropped some texts that the browser drew. `bash bench/ui/activation/check.sh --text` draws 3,234 texts and counts their ink. The 888 with room show ink on both surfaces and the 2,346 without room show none.
-
-### Ask the pixels
-
-The first check of this rule compared random views with a painter that also took the box of a text for its paint. It had the picture of the world that the code had, so 7,500 views agreed and [the defect passed](escapes.md#five-in-the-aiv-ui-library). [The new check](../../bench/ui/activation/pixels/observe.mjs) has no painter. It looks at the frames of each surface.
-
-- One control is red and the rest is gray. If the layout says that it takes a press, red must show.
-- The colors are mixed and some are almost equal. If a control takes a press, the frame must differ from the same frame without the paint of that control.
-- Each piece has its own flat fill. A press must not go to a control under a later fill.
-
-`just ui-pixels` asks both surfaces, and `just ui-chromium` asks the browser. On 23 December 2026 six runs with 3,024 views in Chromium and 2,178 on ARM64 found no such press. In red views 1,403 controls were live in Chromium and 976 on ARM64. In mixed colors 777 and 531 were. The version before, `a5d1d12`, failed in 102 of the first 480 views. In 25 of them a control took a press in Chromium without any red in sight, and in 12 on ARM64. The check also found that Chromium drew a filled text wider than its rectangle when the padding did not fit, over buttons that still took the press. The web host now limits that padding.
-
-The rule for covered controls, the refusal, the letters and the colors add 198 lines to the layout.
+**The layout decides whether a text has room.** It needs a size of at least 5, a width of 0.6 of the size and a height of the size, after padding. A text without that room is projected as empty, so both surfaces draw nothing. `bash bench/ui/activation/check.sh --text` draws 3,234 texts and counts their ink. The 720 with room show ink on both surfaces and the 2,514 without room show none.
 
 ### Limits of the rule
+
+**A visible control can be dead.** Two controls that share points are both dead there, and one without a fill is dead everywhere if its label box is shared. In eight of the 24 scenes of the reviews a button in plain sight takes no press for this reason. It is a mistake in the layout of the author, and `layout.faults` names it. Prisma has none in 1,728 views at eight widths, 32,832 controls, and every point of them is live. The selector has none either.
+
+**The color of a fill is not judged.** A white button on a white page whose label is under a panel still takes the press. A control without a fill can also have a filled child in the color of the page for its only sign. Prisma's unselected layer steps have a contrast of about 1.2 with the page, so a contrast rule for fills would kill them.
 
 **A control that sticks out still works.** Think of `Delete` under a confirmation panel. If one pixel of it shows beside the panel, a click on that pixel and Tab with Enter both activate it. A larger threshold would create controls that take a click and not the keyboard. The answer to a dialog is a [modal layer](#next-step-a-modal-layer).
 
@@ -221,17 +227,14 @@ In the last case Enter still activates the button. This is not fixed.
 
 **Other limits.**
 
-- The rule holds inside one projection. An application that joins the items of two projections gets no cover between them. A run on OTP joined a filled panel after a button in this way, and `layout.hit` still pressed the button. The web host refuses such a list when it does not match the view. The native surface does not notice. Put both layers in one tree.
-- **A visible control can take no press.** This is the side on which the layout errs when it cannot be sure. In the 3,024 views, which are built to overlap, 143 of 1,546 controls in sight took no press. Of these, 27 showed whole, 39 at least half, 53 at least a tenth and 24 less. In mixed colors it was 252 of 1,029. The usual cause is an unfilled button whose label is cut by an edge or a panel. Of the 27, the margin of the letter box passed the edge of the canvas in 18, another button lay over the label in 5 and the box was lower than 1.2 times the letters in 4. A first count said 161 and 37, because it took a yellow emoji of another piece for red.
-- None of these is in an example. Prisma was projected in 432 states at nine widths, 73,872 controls, and the selector in 168 views. Every control was live, except `Espacio` in Prisma at a width of 320, where its label passes the edge. The profile of Prisma starts at 360 and scales the page below that. Savia and the server-rendered examples do not use this layout.
-- The box is an estimate for the font of the browser. For 20 labels in Helvetica Neue and Arial at three weights no letters were wider than the box. At 14 pixels the box was 9 pixels wider than the letters in the median and 25 at most. A panel that touches this margin retires the button. A wider font or a class that spaces the letters can end in an ellipsis. A text with a letter outside the table, such as Chinese, Hebrew or an emoji, takes the whole width as its box.
-- The label of an unfilled button can lie beside the label of a button below it. A person who presses the lower label then activates the upper button, because its padding is part of it.
-- The layout has no partly transparent fill. A web class can add one, and the layer still counts as a cover. A web class that hides a cover leaves the control below retired.
-- A web class can also hide a live control, because the layout does not see classes. With `z-10` on an earlier panel, the panel is painted over a later button and the button still takes the press and the focus. With `opacity-0` on a button nobody sees it, and it still works. Only the author of the page can cause this.
-- The layout knows the characters that draw nothing: 166 one by one, with every default-ignorable one below U+20000, and the whole range from U+E0000 to U+E0FFF. A label that begins with a character of that range counts as blank, even when a letter follows, because the range is known only by its first two bytes. In Chromium on this machine 23 unassigned code points also draw nothing. An unfilled button whose label has only those is invisible and takes the press.
-- A view can still declare a control that nobody can reach, and nothing reports it. [The proposal](ideas.md#a-control-that-nobody-can-reach) waits for a measurement.
+- The rule holds inside one projection. An application that joins the items of two projections gets no order between them. The web host refuses such a list when it does not match the view. The native surface does not notice. Put both layers in one tree.
+- The contrast is computed with integers. Over eight million pairs of colors the lowest that it accepted was 3.009 and the highest that it refused was 3.043.
+- The layout has no partly transparent fill. A web class can add one, and the layer still counts as solid. With `z-10` on an earlier panel, the panel is painted over a later button and the button still takes the press and the focus. With `opacity-0` on a button nobody sees it, and it still works. Only the author of the page can cause this.
+- A label that begins with a character from U+E0000 to U+E0FFF counts as blank, even when a letter follows. In Chromium on this machine 23 unassigned code points also draw nothing, and the layout does not know them.
+- A view can still declare a control that nobody can reach at any size. [The proposal](ideas.md#a-control-that-nobody-can-reach) waits for a measurement.
+- The memory of an ARM64 program holds between 200 and 400 projections of Prisma. It held between 1,600 and 3,200 before this rule. A session draws 65. A view with 200 controls also ran for a whole session.
 
-**Failed attempts.** The first wrong build for controls without a fill was accepted, because the filled caption of the upper button covered too. The fixture now has a button without a fill. The browser taps first aimed at the middle of each pixel and hit the next one, and a canvas centered on half a pixel did the same. They now use whole pixels, like the native surface. The first version of the color rule retired a white button on a white page although its black label was in plain sight. An older case of the fixture caught it. The next version compared each piece of a button with the piece under it and not with what lies behind the button. Chromium drops the focus of a disabled button on the next frame, so the observer sends the second Enter before it reads the focus. The first native check asked only that each value always draw the same frame. It accepted a build that activated `Void` every time instead of `Real`. The second run with the stated values replaced it.
+**Failed attempts.** The first version took the box of a text for its paint. The next one estimated where the letters are, from a table of widths. It cut short labels on ARM64, and letters under other text of the same color still took the press. Its limit of 24 for two equal colors let `#000019` on black pass. All of that is gone. The first build of this rule filled the memory of ARM64, because each comparison of two rectangles made a new one. The browser taps first aimed at the middle of each pixel and hit the next one. They now use whole pixels, like the native surface. Chromium drops the focus of a disabled button on the next frame, so the observer sends the second Enter before it reads the focus.
 
 ### Next step: a modal layer
 
@@ -301,13 +304,13 @@ The final two mutations report `route-failed` and `queue-failed`. All ten mutati
 
 ## Evidence and limits
 
-- [Layout checks](../../bench/ui/oracle/checks.aivl) cover ten groups including boundaries, empty children, layering, covered controls, controls that paint nothing, bad styles and duplicate identities. A temporary mutation that included the right edge failed the hit check.
+- [Layout checks](../../bench/ui/oracle/checks.aivl) cover thirteen groups including boundaries, empty children, layering, fills, labels, signs, faults, controls that paint nothing, bad styles and duplicate identities. A temporary mutation that included the right edge failed the hit check.
 - [Selector checks](../../bench/ui/selector/checks.aivl) compare the expected trees and transitions on OTP, JavaScript and ARM64, including a reversed row and invalid or stale events.
 - [Prisma checks](../../bench/ui/prisma/checks.aivl) verify 19 controls, both themes, 412 × 915 and 1120 × 764 layouts, visible edits and state preservation on all three targets. Copies with frozen artwork, lost edits or the wrong wide ordering failed.
 - Run `AIV_UI_AUDIT=1 just ui` for an instrumented build. After every change, it compares the ordered tags, attributes and text with freshly generated HTML before enhancement. A local browser run matched 11 enhanced projections and four portable projections, including reordering, a resize and a layer count change. This comparison excludes canvas pixels and native text rendering. Run `just ui` again for normal output.
 - The activation change took the portable page from 58,938 to 59,257 bytes and the enhanced page from 689,434 to 689,746 bytes, including notices. The ARM64 executable remained at 269,912 bytes. These measurements cover build size only.
-- The rule for covered controls and the refusal of invisible ones took the portable page from 60,157 to 78,156 bytes and the enhanced page from 690,648 to 708,735 bytes, all built with the same Kit.
-- The four library sources cost 2,287 o200k_base tokens before the rule for covered controls and the refusal of invisible ones, which add 198 lines to the layout. The lists of blank and measured characters are most of the added bytes. The sources were not counted again. Prisma's five Aiv files cost 4,171 and the selector cost 406, measured per file with tiktoken 0.14.0. These counts exclude manifests, adapters, tests, repairs and review. No fresh model trial or cost comparison was run.
+- The rule for covered controls and the refusal of invisible ones took the portable page from 60,157 to 77,458 bytes and the enhanced page from 690,648 to 708,030 bytes, all built with the same Kit.
+- The four library sources cost 2,287 o200k_base tokens before the rule for covered controls and the refusal of invisible ones, which add 272 lines to the layout. The list of characters that draw nothing is much of the added bytes. The sources were not counted again. Prisma's five Aiv files cost 4,171 and the selector cost 406, measured per file with tiktoken 0.14.0. These counts exclude manifests, adapters, tests, repairs and review. No fresh model trial or cost comparison was run.
 - A separate per-file o200k_base count with tiktoken-rs 0.12.1 found Prisma still at 4,171 tokens. The keyboard fixture grew from 583 to 874 Aiv source tokens with the extra edges and layers. Its first expansion exceeded eight leading bindings (`P003`). Splitting out the overlays and positions fixed it. The shared points use 93 tokens. The Prisma and layout checks grew by 135 and five respectively. The first points module mixed a type declaration and a function and failed with `P001`. The working version uses tuples and the existing hit type. Counts cover final Aiv source only.
 - Early attempts exposed a multiline function parse error, a shadowed label helper and an untyped equality unsupported on ARM64. Compiling a model-returning client directly as a native entry also failed. The machine adapter now supplies the integer exit status. The historical benchmark replay required a readable local Gleam 1.19.2 binary after an empty tool placeholder produced three mismatches.
 

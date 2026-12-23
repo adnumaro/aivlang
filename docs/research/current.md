@@ -2,7 +2,7 @@
 
 **0.3.0-dev.3 · Edition 4 · 22 December 2026**
 
-**Unreleased work** · Aiv UI retires a [covered control](ui.md#covered-controls). A button under a filled layer takes no click, Tab or Enter, and a panel without an action stops the click. One rule in the shared layout decides it for the browser and for Linux ARM64. A view with a [button that paints nothing](ui.md#controls-that-paint-nothing) is refused. A client that matches `design.Control` needs one more argument.
+**Unreleased work** · Every point of an Aiv UI view has [one owner or none](ui.md#covered-controls). A press, Tab and Enter reach a control only where nothing else is over it and no other control shares the point. The shared layout decides it from boxes, fills and order, for the browser and for Linux ARM64, and `layout.faults` tells the author which controls own nothing and why.
 
 **New in this build** · [Server-rendered forms](ssr.md#adapt-a-form-to-its-container) can place adjacent short controls side by side when space permits. The default `baseline` layout needs no manifest change. Choose `modern` for additional container queries.
 
@@ -34,7 +34,7 @@ Run `just publication-check` on PostgreSQL 19 to exercise the [online issuer](is
 
 **UI experiment** · [Aiv UI 0.1.0](ui.md) is separately installable from `packages/ui`. Check the model on OTP or use [`just kit-for PROJECT DESTINATION javascript`](workspace.md#build-a-browser-client) for the [optional browser target](ui.md#choose-the-dependencies). Run `just ui` for two standalone Prisma pages and `just ui-native` for Linux ARM64 pixels. Run `just savia` and open `examples/savia/build/index.html` to try the [Savia task manager](savia.md) with synthetic data.
 
-Use `just ui-chromium` with a local browser to [test keyboard access, clipping and rounded corners](ui.md#check-activation). A [covered control](ui.md#covered-controls) cannot be activated, by pointer or keyboard, and the shared layout decides it for both surfaces. With an existing Kit and OTP, use `just ui-equivalence` to [compare retained controls with a fresh view](ui.md#replay-a-moving-control) and `just ui-replies` to [check delayed replies](ui.md#replay-out-of-order-replies) during editing, remounts and concurrent sessions.
+Use `just ui-chromium` with a local browser to [test keyboard access, clipping and rounded corners](ui.md#check-activation). A [covered control](ui.md#covered-controls) takes no press and no focus, and the shared layout decides it for both surfaces. With an existing Kit and OTP, use `just ui-equivalence` to [compare retained controls with a fresh view](ui.md#replay-a-moving-control) and `just ui-replies` to [check delayed replies](ui.md#replay-out-of-order-replies) during editing, remounts and concurrent sessions.
 
 **[What the measurements support](evidence.md#which-objectives-have-evidence)** · Run `just guard-check` to test decisions and deliberately incorrect programs. The evidence still leaves total delivery cost and general throughput open.
 

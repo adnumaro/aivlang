@@ -1,6 +1,7 @@
 import * as app from 'aiv/app'
 import * as design from 'aiv/design'
 import * as ui from 'aiv/ui'
+import {paper} from 'aiv/layout'
 import {project, rgb, html} from './project.mjs'
 import enhance from 'aiv/enhancement'
 import settings from 'aiv/settings'
@@ -50,7 +51,7 @@ function draw() {
   root.style.width = width + 'px'
   root.style.height = height + 'px'
   root.style.zoom = Math.min(1,document.documentElement.clientWidth / width)
-  document.body.style.backgroundColor = rgb(rows[0].rule.fill)
+  document.body.style.backgroundColor = rgb(rows[0].rule.fill < 0 ? paper() : rows[0].rule.fill)
   reconcile(rows)
   if (AIV_AUDIT) {
     // Compare the platform projection with a fresh HTML render before any

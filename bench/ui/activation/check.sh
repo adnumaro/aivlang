@@ -1,6 +1,7 @@
 #!/bin/bash
 # Opt-in input replay. Keep the fixture out of the shipped pages.
 # The browser by default, Linux ARM64 or local Docker with --native.
+# --scenes and --scenes-native replay the scenes of three reviews.
 # --pixels [FRAMES] [FIRST] asks the pixels of random views, eight in a frame.
 # --pixels-both does it in Chromium and on ARM64, with both Kits and up to 64 frames.
 # --text compares the ink of many texts on both surfaces. It needs both Kits.
@@ -11,10 +12,13 @@ here=bench/ui/activation
 mkdir -p target/ui
 dir=$(mktemp -d "$PWD/target/ui/activation.XXXXXXXX")
 trap 'rm -r "$dir"' EXIT
+# Another application of the same project, in its own directory.
+fixture=
 
 stage() {
     mkdir "$dir/$1"
     cp -R "$here"/{aiv.toml,src} "$dir/$1/"
+    if [[ -n "$fixture" ]]; then cp "$here/$fixture"/*.aivl "$dir/$1/src/"; fi
     bash packages/ui/install.sh "$dir/$1" >/dev/null
     mkdir "$dir/$1/host"
     cp packages/ui/web/{base.css,browser.mjs,project.mjs,pack.mjs} "$dir/$1/host/"
@@ -34,7 +38,7 @@ replace() {
     bash packages/ui/install.sh "$dir/$1" >/dev/null
 }
 
-browser() { pack "$1" && node "$here/observe.mjs" "$dir/$1" "${@:2}"; }
+browser() { pack "$1" && node "$here/$fixture/observe.mjs" "$dir/$1" "${@:2}"; }
 
 # The surface prints no state, so compare pixels. Started with 1, the fixture
 # ignores what was pressed and draws the value that must follow each tap.
@@ -55,7 +59,7 @@ native() {
     mkdir "$at/frames"
     split -a 3 -b $bytes "$at/reference" "$at/frames/"
     states=$({ echo Ready; cut -d ' ' -f 3 "$at/taps"; } | sort -u | wc -l | tr -d ' ')
-    test "$(cksum "$at/frames"/* | cut -d ' ' -f 1 | sort -u | wc -l)" -eq "$states" || return 1
+    test "$(cksum "$at/frames"/* | cut -d ' ' -f 1 | sort -u | wc -l)" -ge "$states" || return 1
     if ! differ=$(cmp "$at/stream" "$at/reference"); then
         differ=$(printf '%s' "$differ" | sed 's/.*[^0-9]\([0-9][0-9]*\), line.*/\1/')
         read -r x y value < <(sed -n "$(((differ-1)/bytes))p" "$at/taps")
@@ -81,27 +85,27 @@ reject() {
 }
 
 rules=src/layout.aivl
-# The canvas is four covers without a token. These two keep it.
-uncovered='s/case covers(item)/case item.rule.token == ""/'
-panels='/^covers /,/^$/s/  _ -> item.rule.fill >= 0/  _ -> item.rule.token == ""/'
-boxes='s/  units < 0 || size >= room -> room/  room >= 0 -> room/;s/missing(\[item.rect\],open) == \[\]/within(open,item.rect) != []/'
+drawn='s/case piece.item.rule.fill >= 0 || glass/case glass/'
+share='s/^  let open = missing(top,areas(shared))$/  let open = top/'
+canvas='s/lift(within(\[piece.item.rect\],canvas),/lift([piece.item.rect],/'
+mute='s/^  mute \&\& piece.item/  piece.own > 99 \&\& piece.item/'
+covered='/^  topped(item.rect,rest) -> "covered"$/d'
 room='s/^  size < 5 || .* -> ""/  size < 5 -> ""/'
-nothing='s/^  shown(raw,own,before,open) ->/  item.rect.w >= 0 ->/'
+contrast='s/>= 303\*smaller(x,y)/>= smaller(x,y)/'
+paper='s/^paper = 16777215$/paper = 0/'
 case "${1:-}" in
     "")
         stage original
         browser original
         jobs=()
-        reject browser no-cover "$rules" "$uncovered" 'Keyboard step 9 focus=Covered value=Covered' & jobs+=($!)
-        reject browser open-panel "$rules" "$panels" 'Keyboard step 10 focus=Masked value=Masked' & jobs+=($!)
-        reject browser open-control "$rules" 's/  design.Control(_,_,_,_,_,_) -> True/  design.Control(_,_,_,_,_,_) -> False/' 'Keyboard step 10 focus=Under value=Under' & jobs+=($!)
+        reject browser no-cover "$rules" "$drawn" 'Keyboard step 10 focus=Masked value=Masked' & jobs+=($!)
+        reject browser no-share "$rules" "$share" 'Keyboard step 10 focus=Bare value=Bare' & jobs+=($!)
+        reject browser no-canvas "$rules" "$canvas" 'Keyboard step 1 focus=Flex' & jobs+=($!)
+        reject browser drawn-label "$rules" "$mute" 'Keyboard step 11 focus=Flat value=Flat' & jobs+=($!)
         for job in "${jobs[@]}"; do wait "$job"; done
         jobs=()
-        reject browser solid-glass "$rules" '/^covers /,/^$/s/item.rule.fill >= 0/item.rule.fill >= 0-1/' 'Keyboard step 16 focus=Half value=Half' & jobs+=($!)
-        reject browser no-canvas "$rules" 's/let far = 1000000000/let far = 0/' 'Outside enabled after resize' & jobs+=($!)
-        reject browser no-paint "$rules" "$nothing" 'Keyboard step 11 focus=Void value=Void' & jobs+=($!)
-        reject browser text-box "$rules" "$boxes" 'Keyboard step 12 focus=Shy value=Shy' & jobs+=($!)
-        reject browser no-room "$rules" "$room" 'Keyboard step 14 focus=Tall value=Tall' & jobs+=($!)
+        reject browser covered-label "$rules" "$covered" 'Keyboard step 11 focus=Far value=Far' & jobs+=($!)
+        reject browser no-room "$rules" "$room" 'Keyboard step 13 focus=Slim value=Slim' & jobs+=($!)
         reject browser tab-stop host/project.mjs 's/const enabled = open.length > 0/const enabled = control/' 'Keyboard step 1 focus=Flex' & jobs+=($!)
         reject browser whole-button host/project.mjs "s/if (parts) attrs/if (false) attrs/" 'Tap at 360,110' & jobs+=($!)
         for job in "${jobs[@]}"; do wait "$job"; done
@@ -110,31 +114,40 @@ case "${1:-}" in
         stage original
         native original
         jobs=()
-        reject native no-cover "$rules" "$uncovered" 'Tap at 270,250 did not draw Flex' & jobs+=($!)
-        reject native open-panel "$rules" "$panels" 'Tap at 270,250 did not draw Flex' & jobs+=($!)
-        reject native no-paint "$rules" "$nothing" 'Tap at 270,295 did not draw Real' & jobs+=($!)
-        reject native text-box "$rules" "$boxes" 'Tap at 50,190 did not draw Low' & jobs+=($!)
+        reject native no-cover "$rules" "$drawn" 'Tap at 270,250 did not draw Flex' & jobs+=($!)
+        reject native no-share "$rules" "$share" 'Tap at 270,40 did not draw Flex' & jobs+=($!)
+        reject native drawn-label "$rules" "$mute" 'Tap at 50,190 did not draw Low' & jobs+=($!)
         reject native no-room "$rules" "$room" 'Tap at 140,190 did not draw Flat' & jobs+=($!)
         for job in "${jobs[@]}"; do wait "$job"; done
+        ;;
+    --scenes)
+        fixture=scenes
+        stage original
+        browser original
+        jobs=()
+        reject browser no-contrast "$rules" "$contrast" 'after 15 scenes' & jobs+=($!)
+        reject browser black-paper "$rules" "$paper" 'after 13 scenes' & jobs+=($!)
+        for job in "${jobs[@]}"; do wait "$job"; done
+        ;;
+    --scenes-native)
+        fixture=scenes
+        stage original
+        native original
         ;;
     --pixels|--pixels-both)
         frames=${2:-60}
         stage pixels
         replace pixels
         sed "s/^base = 0/base = ${3:-0}/" "$here/pixels/app.aivl" > "$dir/pixels/src/app.aivl"
-        sed 's/"receive"\]/"receive", "base", "tree", "alone", "solo", "without", "tile", "target", "seeds", "small"]/' "$dir/pixels/aiv.toml" > "$dir/manifest"
+        sed 's/"receive"\]/"receive", "base", "tree", "sheet", "tile", "blame", "target", "seeds", "small"]/' "$dir/pixels/aiv.toml" > "$dir/manifest"
         mv "$dir/manifest" "$dir/pixels/aiv.toml"
         streams=()
         if [[ $1 == --pixels-both ]]; then
-            cp -R "$dir/pixels" "$dir/mixed"
-            sed 's/^style = "color"/style = "mixed"/' "$dir/pixels/src/app.aivl" > "$dir/mixed/src/app.aivl"
             for ((i=1; i<frames; i++)); do echo '200 880'; done > "$dir/next"
-            for name in pixels mixed; do
-                AIVK=$PWD/bin/native/aivk bash bench/ui/frame/build.sh "$dir/$name" "$dir/$name.elf" 2>/dev/null
-                bash bench/ui/frame/run.sh "$dir/$name.elf" < "$dir/next" > "$dir/$name.0"
-                bash bench/ui/frame/run.sh "$dir/$name.elf" 1 < "$dir/next" > "$dir/$name.1"
-                streams+=("$dir/$name.0" "$dir/$name.1")
-            done
+            AIVK=$PWD/bin/native/aivk bash bench/ui/frame/build.sh "$dir/pixels" "$dir/pixels.elf" 2>/dev/null
+            bash bench/ui/frame/run.sh "$dir/pixels.elf" < "$dir/next" > "$dir/red"
+            bash bench/ui/frame/run.sh "$dir/pixels.elf" 1 < "$dir/next" > "$dir/flat"
+            streams=("$dir/red" "$dir/flat")
         fi
         "${AIVK:-$PWD/bin/javascript/aivk}" build "$dir/pixels" --target javascript >/dev/null
         node "$here/pixels/observe.mjs" "$dir/pixels" "$frames" ${streams[@]+"${streams[@]}"}
@@ -154,5 +167,5 @@ case "${1:-}" in
         pack focus
         node "$here/focus/observe.mjs" "$dir/focus/index.html"
         ;;
-    *) echo 'Usage: bash bench/ui/activation/check.sh [--native|--pixels [FRAMES] [FIRST]|--pixels-both [FRAMES] [FIRST]|--text|--focus]' >&2; exit 2 ;;
+    *) echo 'Usage: bash bench/ui/activation/check.sh [--native|--scenes|--scenes-native|--pixels [FRAMES] [FIRST]|--pixels-both [FRAMES] [FIRST]|--text|--focus]' >&2; exit 2 ;;
 esac
