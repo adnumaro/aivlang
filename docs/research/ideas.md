@@ -133,7 +133,7 @@ Every fact was legal and the result was still wrong. Single letters removed the 
 
 ## A control that nobody can reach
 
-A view in [Aiv UI](ui.md#covered-controls) can declare a control that a cover always hides. It is a mistake, and nothing reports it. Looking at the first screen alone is the wrong check. It would refuse a page that opens with a dialog, and it would miss most real cases, which appear after a press.
+A view in [Aiv UI](ui.md#covered-controls) can declare a control that a cover always hides. It is a mistake. `layout.faults` reports it for one view at one size, and nothing reports it across the states of a program. Looking at the first screen alone is the wrong check. It would refuse a page that opens with a dialog, and it would miss most real cases, which appear after a press.
 
 The view and the update are pure functions. So the build can walk. Start from the first model. Press every live control, keep each new model and repeat. A control that some view declares and that is live in no visited view fails the build.
 

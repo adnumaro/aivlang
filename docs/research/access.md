@@ -8,7 +8,7 @@ In a [shared browser form](ssr.md#edit-together), an editor can also submit chan
 
 For a fresh guarded project, the [online issuer](issuer.md) can order revocation with in-flight operations. The [publication tests](publication.md) cover concurrent editors, policy activation and lost replies. An active directory check alone cannot establish issuer availability.
 
-Upgrade every reader before writing the new protected publication format. A prior unmarked published value cannot attest to intent. See the [upgrade boundary](release.md#upgrade-an-existing-service).
+Upgrade every reader before writing the protected publication format. A published value without the publication mark cannot attest to intent. See the [upgrade boundary](release.md#upgrade-an-existing-service).
 
 ## What the compiler checks
 
@@ -120,7 +120,7 @@ bin/aivk audit examples/review --postgres chapters --json
 
 `grants` returns the new epoch and enabled flag. A stale expectation fails. After a timeout or missing reply, check `audit --json` and coordinate with the operator before retrying. The default audit reports the enabled flag and epoch at its snapshot without inspecting a local file. Re-enabling requires a validated file and the latest epoch. Rotating a key preserves both grant columns.
 
-**Upgrading a dev.15 guarded namespace.** Stop old hosts and workers, back up the ledger and keys, verify the old history and retain the same manifest. Run `bin/aivk deploy examples/review --postgres chapters --upgrade-access` as owner. This checks the old catalog and key, adds the two columns disabled, and changes the SQL protocol binding in one transaction. Old services expect the previous binding. The sealed frames and inbox identity are unchanged. Verify with `audit --deep`, activate with `--expect 0` and restart matching hosts. [Upgrade test](../../tools/cli/tests/grant_upgrade.rs). This procedure cannot convert an earlier history without authorship.
+**Upgrading a 0.2.0-dev.15 guarded namespace.** Stop old hosts and workers, back up the ledger and keys, verify the old history and retain the same manifest. Run `bin/aivk deploy examples/review --postgres chapters --upgrade-access` as owner. This checks the old catalog and key, adds the two columns disabled, and changes the SQL protocol binding in one transaction. Old services expect the previous binding. The sealed frames and inbox identity are unchanged. Verify with `audit --deep`, activate with `--expect 0` and restart matching hosts. [Upgrade test](../../tools/cli/tests/grant_upgrade.rs). This procedure cannot convert an earlier history without authorship.
 
 ## Verify the local directory
 

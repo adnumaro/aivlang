@@ -46,13 +46,13 @@ For both `0.2.0` and `0.3.0-dev.1`, the book generator rejected a stale status h
 
 ## Promote a verified revision
 
-The [development preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.34) points to `b6dc6af`. Later workspace changes already exist under the same development version. Record the exact revision and profile with each observation.
+Record the exact revision and profile with each observation.
 
-1. Select the feature set and freeze a candidate. Keep unfinished native and UI work on separate branches. Assign independent owners for the issuer, approved policy, hidden cases and release decision. Preserve any failed attempts. A successful public replay alone cannot close acceptance.
+1. Select the feature set and freeze a candidate. Assign independent owners for the issuer, approved policy, hidden cases and release decision. Preserve any failed attempts. A successful public replay alone cannot close acceptance.
 2. Set `workspace.package.version` for the intended build and refresh the [lockfile](../../Cargo.lock) without unrelated dependency updates. Keep Edition 4 and upstream crate versions. Regenerate infrastructure with the matching Kit. The [loader](../../packages/postgres/src/lib.rs) rejects other generator versions. Renew scoped approvals against the new source identity.
 3. Give the candidate its own changelog entry. Update the briefing, status, roadmap, reference, access guide, README and Linux examples. Preserve earlier evidence and versioned links. Build the book, inspect its inventory and verify the matching checksum.
 4. Repeat the checks above on the exact candidate. Run the pinned adapter checks and exercise the Linux profiles on each architecture claimed. Record untested targets separately. Run the independent acceptance cases against that artifact. Recheck after changes to the candidate.
-5. Only after approval, tag the verified revision as `v0.2.0`, publish the matching notes, book and checksum and verify the downloaded assets. Keep earlier preview tags intact.
+5. Only after approval, tag the verified revision as `vVERSION`, publish the matching notes, book and checksum and verify the downloaded assets. Keep earlier preview tags intact.
 
 ## Starting 0.3.0-dev.x
 

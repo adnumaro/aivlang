@@ -39,7 +39,7 @@ Use `aivk teach --ui` for a short reference. The [starter](../../tools/cli/src/s
 
 ### Upgrade an earlier starter
 
-Generating a new project leaves existing sources and stored data alone. The new example adds a body and an editorial stage and uses a different record shape. Try it in a fresh namespace. For an existing application, review any schema migration separately, recompile the service, inspect the policy and activate the reviewed directory before rollout. Omitting `shared` retains strict owner-only saves.
+Generating a new project leaves existing sources and stored data alone. For an existing application, review any schema migration separately, recompile the service, inspect the policy and activate the reviewed directory before rollout. Omitting `shared` retains strict owner-only saves.
 
 ## Connect a view to a record
 

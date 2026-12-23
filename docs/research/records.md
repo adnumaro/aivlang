@@ -118,7 +118,7 @@ aivk check-rule app --cases cases.json --against approved
    "expect": null}]}]
 ```
 
-`expect` is the complete stored value or `null` for a refusal. The Kit places `actor` and `author` where the host would. On creation omit `author` and `old`, because the actor becomes the author. See the [complete set for the example](../../tools/cli/tests/fixtures/rule_records.json).
+`expect` is the complete stored value or `null` for a refusal. The Kit places `actor` and `author` where the host would. On creation omit `author` and `old`, because the actor becomes the author. A case file can hold up to 256 KiB, with 1 to 256 distinctly named cases for each operation, and past either limit the command answers with K001. See the [complete set for the example](../../tools/cli/tests/fixtures/rule_records.json).
 
 An exported pure function that returns `Bool` works too. Name the parameter or field that holds each identity and use the function's own parameter names. This is the start of the [cases for the three expense sentences](../../tools/cli/tests/fixtures/rule_expenses.json).
 
@@ -168,8 +168,8 @@ A part that cannot go back alone goes back with the other such parts of its row,
 A failure is K009. `unnoticed` lists every part, and `missing_case` gives the action with `approved_returns` and `rule_returns`. Decide the expected outcome from the request and never from the rule. A rewrite that means the same also fails, because no case can show that. Restore the approved text. A wanted change passes with the status `changes_examined`:
 
 ```json
-"authority": {"status": "changes_examined", "compared": ["settings", "infra", "stored_fields", "sql_projection", "actor_comparisons", "source_text"],
-  "changes": [{"kind": "changed", "file": "src/project.aivl", "line": 8,
+"authority": {"status": "changes_examined", "compared": ["aiv.toml", "product.toml", "decision.json", "infra", "query_fields", "stored_readers", "stored_types", "actor_comparisons", "sql_projection", "source_text"],
+  "changes": [{"kind": "changed", "file": "src/project.aivl", "line": 10,
     "approved": "!old.approved &&", "here": "",
     "noticed_by": {"operation": "project.edit", "case": "an approved task is final"}}]}
 ```
@@ -219,7 +219,7 @@ A 300-item batch takes 38 statements to read the current entity revisions. Autho
 
 ## Activate a new rule
 
-**Upgrading from dev.33 or earlier.** Compare `.access.policy` on both Kits with the same application. If `.web.rule_features` contains `guard_alias_utf8`, the emitter used the [corrected string guard](evidence.md#literal-emission-and-string-guards) in an application module. The correction changes the policy even if you have edited nothing. Follow the activation steps below. The storage layout stays the same. Exact authorized retries still recover the decision made at commit time. Review earlier accepted records separately if your business rule previously relied on the affected guard. Activation cannot undo them.
+**Upgrading from 0.2.0-dev.33 or earlier.** Compare `.access.policy` on both Kits with the same application. If `.web.rule_features` contains `guard_alias_utf8`, the emitter used the [corrected string guard](evidence.md#literal-emission-and-string-guards) in an application module. The correction changes the policy even if you have edited nothing. Follow the activation steps below. The storage layout stays the same. Exact authorized retries still recover the decision made at commit time. Review earlier accepted records separately if your business rule previously relied on the affected guard. Activation cannot undo them.
 
 For persistent deployments, follow the [PostgreSQL setup](../../README.md#run-a-postgresql-service) and [directory format](access.md#prepare-the-identity-file). The example uses login `aiv_records` and key variable `AIV_RECORDS_KEY`. Use a new namespace such as `work` and grant project `demo`. Deploy once and activate the initial directory at epoch 0. Keep deployment credentials out of the service.
 

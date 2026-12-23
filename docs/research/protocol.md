@@ -77,7 +77,7 @@ Earlier type, effect and result checks may reject a program before the lifetime 
 
 ## What the author sees
 
-The operation card from `teach` and the Markdown in `ticket` now include the resolved signature of a named callback once, using its imported spelling. In the reservation example, including `valid(domain.Reservation)->Bool` takes the card from 314 to 346 bytes and from 68 to 75 o200k tokens. The test removes that line to measure the difference. It checks that an unused helper disappears when a literal callback replaces the named predicate. The predicate body remains outside the card.
+The operation card from `teach` and the Markdown in `ticket` include the resolved signature of a named callback once, using its imported spelling. In the reservation example, including `valid(domain.Reservation)->Bool` takes the card from 314 to 346 bytes and from 68 to 75 o200k tokens. The test removes that line to measure the difference. It checks that an unused helper disappears when a literal callback replaces the named predicate. The predicate body remains outside the card.
 
 The card uses only checked references. The direct call graph still records `aiv/protocol.inspect`. Passing `valid` as a value cannot satisfy a protected requirement to call `reserve.valid` directly. Three additional controls reject that substitution with `D001` and reject an unauthorized predicate with `A010` both when named directly and when called inside a literal callback.
 

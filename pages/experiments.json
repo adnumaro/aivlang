@@ -167,7 +167,7 @@
     "method": "Run a task service with a temporary RSA certificate for localhost and a P-256 certificate for the loopback address.",
     "result": "The first run confirmed an owner write and a filtered member view. The second returned version 1 and a member estimate of three days.",
     "limit": "These local OTP 29 and PostgreSQL 19 observations used the former Postgrex setup.",
-    "source": "transport-earlier-observations-with-postgrex"
+    "source": "changelog-0-2-0-dev-24"
   },
   {
     "version": "0.2.0-dev.24",
@@ -177,7 +177,7 @@
     "method": "Run a generated service inside an internal Docker network and connect from another container with an independent trust root.",
     "result": "The client rejected the first self-signed leaf. With a temporary CA it received 403 for a request without credentials. Both explicit port 8443 and default port 443 worked.",
     "limit": "No web port was published. The historical test used the previous driver.",
-    "source": "transport-earlier-observations-with-postgrex"
+    "source": "changelog-0-2-0-dev-24"
   },
   {
     "version": "0.2.0-dev.24",

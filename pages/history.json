@@ -87,7 +87,7 @@
     "method": "Rotate plaintext, AES and ChaCha services through all six run orders on PostgreSQL 19. Check replies and final commits across 55,296 measured requests in the final series.",
     "result": "Separate checks initially reduced eight-client read throughput. A single-statement read reached 8,830.5 and 7,784.5 requests per second against 4,057.5 for plaintext. Replay rates fell by 5.1% and 12.8%.",
     "limit": "SQL and the service implementation changed together. These measurements cannot isolate the cost of encryption.",
-    "source": "measurements-end-to-end-http"
+    "source": "changelog-0-2-0-dev-13"
   },
   {
     "version": "0.2.0-dev.13",
@@ -127,7 +127,7 @@
     "method": "Warm up 32 writes, then send 512 requests per cell in three local rounds with one or eight clients. Verify 1,056 commits after each round.",
     "result": "At eight clients the service handled median rates of 845 commits, 2,022 replays and 3,937 reads per second. An initial driver run was retained separately after dependency updates.",
     "limit": "Unique keys avoided contention. The results include network, VM, database and client costs on one machine.",
-    "source": "measurements-historical-service-measurement-dev-12"
+    "source": "changelog-0-2-0-dev-12"
   },
   {
     "version": "0.2.0-dev.12",

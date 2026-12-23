@@ -28,7 +28,7 @@ For source installation use a POSIX host with OTP. Adapters also need curl, tar,
 
 The compiler considers typed references in all application functions, including helper bodies and operations called outside `main`. A private function still counts even when unreachable. The [installer](../../tools/cli/src/prepare.rs) accepts no project-supplied executable, package name, path or URL. It uses embedded installers and a trusted operator toolchain. Each component is published separately. A failure can leave an earlier verified component installed. An invalid cache blocks reuse. Repair it under operator control or prepare a clean Kit. The file checks cannot authenticate a compromised Kit or toolchain.
 
-Service commands ignore `ERL_LIBS`. The [bundle linker](../../runtime/beam/bundle.escript) checks that imports resolve to modules inside the archive or to OTP. A legacy `aiv-libs` directory beside the Kit is unnecessary.
+Service commands ignore `ERL_LIBS`. The [bundle linker](../../runtime/beam/bundle.escript) checks that imports resolve to modules inside the archive or to OTP.
 
 Choose a new output directory for a deployable [server bundle](bundle.md). Ship the resulting archive to a compatible OTP host. The server needs its own PostgreSQL configuration and credentials. It can start without the compiler or build tools.
 

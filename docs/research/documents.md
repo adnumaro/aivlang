@@ -29,7 +29,7 @@ An explicit `within` names the field on the child. An ambiguous choice produces 
 - A child ID belongs to one list inside one document. Two flows can both have node `a`. Local references must resolve in the resulting document. A link to another document names its root in the same project. Links to children in another document are rejected at compile time.
 - Root limits count active documents of that kind in each project. Child limits apply to one document. Both range from 1 to 256. Select 1–16 list collections in total. Add `collaborate` to enable partial edits and select shared root lists for presence and event streaming.
 - The profile requires per-project grants, `collection = true` and a new storage namespace. A changed partition or reference layout cannot reinterpret an existing ledger. For an existing aggregate, review the [migration procedure](repartition.md). Role and room changes require a matching grant activation and retain the same storage layout.
-- This profile excludes private parent allocation, publication approvals, plaintext SQL fields and project-wide named queries. Omitting `documents` preserves previous services.
+- This profile excludes private parent allocation, publication approvals, plaintext SQL fields and project-wide named queries. Omitting `documents` keeps one revision for the whole project.
 
 The [grouped reads](related.md#group-list-readers) in the narrative example also cover the document example. Keep every child in the same read role as its root. To restrict scenes to editors, move `scenes`, `layers` and `pins` together from `member` to `editor` and review the new policy. The separate `write` settings must still agree. H001 rejects a named query across document revisions, including a generated view.
 

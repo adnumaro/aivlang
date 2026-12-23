@@ -20,7 +20,7 @@ In the [context experiment](results.md), authorizing just one function kept the 
 
 **Working rule.** Derive each consequence of the approved contract once. Make the generated result, its origin and the way to verify it [available on demand](#5-generate-information-on-demand).
 
-The [architecture experiment](../architecture-by-goal.md) expanded a list of operations into a manifest with the same effective permissions in the editorial example. The compact representation took 71 tokens instead of 109. A script performed the expansion. The current CLI does not yet accept the shorthand.
+The [architecture experiment](../architecture-by-goal.md) expanded a list of operations into a manifest with the same effective permissions in the editorial example. The compact representation took 71 tokens instead of 109. A script performed the expansion. The CLI derives the module graph for the [two-module service form](web.md#start-with-two-modules). It accepts no shorthand for other programs.
 
 **Limit.** Deriving permissions from imports the AI just added would also be deterministic. Importing the store would be enough to grant itself access. Authorization must come from a protected policy. If the request allows manual or automatic publication, [a product example](specification.md) must settle the difference before generating the operation.
 
@@ -92,7 +92,7 @@ A violation of a required guarantee blocks adoption of that solution. When infor
 
 ### Two decisions applied to the prototype
 
-**Indirect writes from a query.** Keep effect checking in the core. Inspecting the private helper's signature would be insufficient. Aiv follows the call chain and emits `E201`. A read-only query remains valid. This capability exists in 0.1.0 with the [limits of the current analysis](language.md).
+**Indirect writes from a query.** Keep effect checking in the core. Inspecting the private helper's signature would be insufficient. Aiv follows the call chain and emits `E201`. A read-only query remains valid. The [reference](reference.md#effects-and-failures) describes effect rows and grants.
 
 **Mandatory directories for every program.** Defer a universal requirement. Moving files to `domain/` and `ops/` increased the original example from 472 to 483 tokens. The English rerun went from 461 to 472. Another variant with three roles and an opaque type still allowed writes to a membership. Try an Aiv Kit template first. Require roles in a profile only if they reduce errors or lookups under the same permissions without exposing protected constructors. That comparison remains open.
 

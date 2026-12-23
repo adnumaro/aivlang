@@ -1,6 +1,6 @@
 # Which calls deserve review after this change?
 
-**Kit experiment · 0.2.0-dev.15.** `aivk impact PROJECT --baseline PATH` checks both snapshots and lists application functions whose bodies changed plus the functions that may call them. Use it to decide what an agent should read first. **Always verify the full application.** The command cannot establish behavioral equivalence or authorize a change.
+**Kit experiment.** `aivk impact PROJECT --baseline PATH` checks both snapshots and lists application functions whose bodies changed plus the functions that may call them. Use it to decide what an agent should read first. **Always verify the full application.** The command cannot establish behavioral equivalence or authorize a change.
 
 ## Try a change through a callback
 

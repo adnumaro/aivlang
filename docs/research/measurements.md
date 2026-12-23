@@ -2,23 +2,6 @@
 
 These observations belong to the indicated builds. See [the current trials](evidence.md) and [version history](../../CHANGELOG.md) before comparing measurements. Test counts include inherited coverage where indicated.
 
-## Historical service measurement · dev.12
-
-[Three local rounds](../../bench/postgres/http.json) used PostgreSQL 19.0 in Docker, Postgrex 0.23.1, OTP 29, two BEAM schedulers, four connections and a single typed integer record. Each round warms 32 writes then tests 512 requests per cell with a new loopback HTTP connection per request. Unique keys avoid contention. After each round the database must contain exactly 1,056 commits including warmup. These are medians across the three rounds. Latencies are medians of the per-round p95 values.
-
-| Clients | Operation | Requests/s | p95 ms |
-|---|---|---|---|
-| 1 | Commit | 403 | 3.40 |
-| 1 | Replay | 788 | 1.75 |
-| 1 | Read | 1,495 | 0.96 |
-| 8 | Commit | 845 | 11.54 |
-| 8 | Replay | 2,022 | 4.73 |
-| 8 | Read | 3,937 | 2.58 |
-
-The [initial run](../../bench/postgres/http-0.22.4.json) used Postgrex 0.22.4. Hex reported advisories on three packages. We upgraded Postgrex, DBConnection and Decimal, ran `mix hex.audit` with no listed advisories and repeated all three rounds. Background load was uncontrolled. The difference between runs cannot be attributed to the upgrade.
-
-These numbers include the client, network, VM and database. They cannot establish a language speed advantage. Use the matching dev.12 revision to reproduce these historical numbers.
-
 ## Author trials and decision · dev.12
 
 For dev.12 we ran 39 fresh GPT-5.6 Luna xhigh contexts. Each author saw only their assigned brief by instruction. Authors wrote a prediction and one replacement without compiler feedback. The [sorter](../../bench/discovery/protocol.txt) used a new fixture with 32,768 frames. A [second task](../../bench/absence/protocol.txt) used 11,200 frames and an already exposed requirement. We hashed both Aiv evaluators before the initial responses and kept their bodies outside the working tree until the initial submissions were collected. This is procedural separation. The authors shared a machine, the evaluators have no independent owner and the follow-ups used exposed tasks. The benchmark cannot establish general performance or a causal effect from three trials.
@@ -43,24 +26,7 @@ The three sigil sessions above and [nine domain-error sessions](../../bench/erro
 
 ## Storage measurements · dev.13
 
-On this machine AES had the lower median cost for an isolated frame at every measured size. For small HTTP reads, removing round trips mattered more than that cost. For repeated submissions, both encrypted variants lost throughput at eight clients. We prefer AES for the example and keep the algorithm a mandatory deployment choice.
-
-### End-to-end HTTP
-
-[All final observations](../../bench/postgres/combined.json) compare dev.12 at `5f25510` with two dev.13 builds of the same typed integer service. Each used the same PostgreSQL 19 Docker instance, Postgrex 0.23.1, four pool connections, OTP 29, two schedulers and two async threads. Each of six rounds used a different order of the three variants. Each variant completed 32 warmup writes and 512 requests per cell with fresh loopback connections. Replies and a final count of 1,056 commits were checked for every run. No product database was involved.
-
-Each cell shows median requests per second / median of the per-round p95 latencies in milliseconds. Percentages compare throughput with the dev.12 median for that operation. This series includes 55,296 measured requests.
-
-| Clients | Operation | dev.12 plaintext | AES-256-GCM | ChaCha20-Poly1305 |
-|---|---|---|---|---|
-| 1 | commit | 280.5 / 5.38 | 281.5 / 5.04 (+0.4%) | 294.5 / 4.99 (+5%) |
-| 1 | replay | 584.5 / 2.78 | 554.0 / 2.75 (-5.2%) | 608.5 / 2.70 (+4.1%) |
-| 1 | read | 1,135.0 / 1.54 | 1,993.5 / 0.76 (+75.6%) | 1,996.0 / 0.82 (+75.9%) |
-| 8 | commit | 847.0 / 12.00 | 947.0 / 10.72 (+11.8%) | 949.5 / 10.42 (+12.1%) |
-| 8 | replay | 2,027.5 / 5.11 | 1,925.0 / 5.33 (-5.1%) | 1,768.5 / 5.71 (-12.8%) |
-| 8 | read | 4,057.5 / 2.71 | 8,830.5 / 1.35 (+117.6%) | 7,784.5 / 1.55 (+91.9%) |
-
-In the [first six rounds](../../bench/postgres/separate.json), eight-client read throughput dropped from 3,892.5 to 2,035.5 with AES and 1,967.5 with ChaCha. The [first implementation](../../bench/postgres/separate.patch) checked the binding separately inside a transaction. The new single-statement read beat the reference in all six final rounds for each cipher at each concurrency. The write path also combines two advisory lock calls. The comparison measures the full system, including changed SQL, policies, driver, runtime, client and background work. The initial series overlapped other work. Each series has its own control. The small commit gains varied across rounds. These medians provide neither a causal estimate of encryption alone nor a general performance claim.
+In 0.2.0-dev.13, the [first encrypted implementation](../../bench/postgres/separate.patch) checked the binding separately inside a transaction and nearly halved read throughput at eight clients in [six rounds](../../bench/postgres/separate.json).
 
 ### In-memory storage cost
 
@@ -74,7 +40,7 @@ The [frame test](../../bench/postgres/frame.escript) calls the same [seal and op
 
 ### Migration and verification
 
-In [three final runs](../../bench/postgres/migration.json), each history contained 1,024 revisions with 1 KiB values. The AES to ChaCha rewrite took 1.389–1.446 seconds, median **1.394 s**. Deep verification took 1.152–1.193 seconds, median **1.186 s**. These measurements include CLI startup, compilation and verification. Every old receipt replayed and the row count remained unchanged. The earlier series before process environment isolation is retained separately. The test only covers one small history.
+In [three final runs](../../bench/postgres/migration.json), each history contained 1,024 revisions with 1 KiB values. Every old receipt replayed and the row count remained unchanged. The test only covers one small history.
 
 The complete envelopes occupied 1,104,724 bytes in plaintext and 1,133,396 bytes encrypted, exactly 28 additional bytes per frame. The two 32-byte lookup values replace the earlier variable-length identifiers. These totals exclude revision columns, database indexes, page layout, compression, transaction logs and backups. Plan production capacity from measured database sizes and rewrite pressure.
 

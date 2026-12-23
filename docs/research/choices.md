@@ -4,7 +4,7 @@ The [original design record](decisions.md) explains why Aiv moved beyond its fir
 
 ## Core and optional components
 
-- **Share compiler inputs and select a Kit profile.** The [workspace](workspace.md) keeps common type and policy checks in both builds. Include the profile in the source identity. Exclude service crates from the console graph and select [optional adapters](external.md#prepare-a-project) by checked references. The server Kit embeds the PostgreSQL client. Revisit the boundary if optional components enter a plain installation or the two builds disagree about a plan.
+- **Share compiler inputs and select a Kit profile.** The [workspace](workspace.md) keeps common type and policy checks in every build. Include the profile in the source identity. Exclude service crates from the console graph and select [optional adapters](external.md#prepare-a-project) by checked references. The server Kit embeds the PostgreSQL client. Revisit the boundary if optional components enter a plain installation or two builds disagree about a plan.
 
 - **Derive common behavior once.** Record operations need one project lock, a trusted clock, checked input and durable receipts. The service generator owns these steps. The application still decides the deadline and which actors may approve.
 - **Group reads without weakening exclusion.** Fetch [bounded groups](records.md#read-a-batch) of requested revisions in order. Preserve the parent lock, authorization check and exact retries. If measured memory or tail latency outweighs the saved statements, reduce the group size in the host without changing the application.

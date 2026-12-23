@@ -60,9 +60,7 @@ A delivery reads its new rows back after commit. `Q502` means completion was not
 
 ## Upgrade and recovery limits
 
-Pause protected writers and drain in-flight requests. Resolve outstanding publication replies with the previous release. Back up the database and keys. Upgrade the Kit, rebuild all readers, maintenance tools and services, then restart only compatible hosts before permitting new writes. Older guarded readers may reject the additional sealed `publication` field. Allow space for that field within the existing 1 MiB frame limit.
-
-Unmarked drafts and older frames remain readable and can be re-encrypted. An unmarked `Published` value could have been written as ordinary data under a previous policy. It cannot prove a publication intent. The new host refuses publication replay for such a row. Installation and reconciliation reject an ambiguous history, a mismatched field or further edits after publication. Do not infer approval from the current directory or add markers to historical data. Use a fresh namespace for new work when historical intent cannot be established.
+The channel rejects a history that cannot prove a publication intent. A `Published` value without the sealed `publication` field could have been written as ordinary data. The host refuses publication replay for such a row. Installation and reconciliation reject an ambiguous history, a mismatched field or further edits after publication. Never infer approval from the current directory or add markers to existing data. Use a fresh namespace when the intent cannot be established.
 
 Back up and restore `aiv_tx_NS` and `aiv_followers_NS` together at the same consistent point, including grants and the corresponding keys. Protect the owner and the backups. Restoring one side alone or rolling both back can lose evidence of withdrawals or deliveries. The follower key has no online rotation path. The receiver can be unavailable independently of publication. A primary outage affects both.
 
@@ -94,7 +92,7 @@ The test holds the inbox insert for `east`, disables new receiver logins and ter
 
 A separate [OTP reader](../../tools/cli/tests/dispatch/followers/readback.escript) opens the authenticated ledger frames with the storage codec. It derives publication references from the original bytes and recipient references from the fixture's registration digests. The [Edition 4 oracle](../../tools/cli/tests/dispatch/followers/concurrent.aivl) compares those references with all twelve chapter and bearer lookups and their physical inbox rows. It must also reject four altered copies of the observations containing a same-revision swap, a duplicate, an omission and a receipt disclosed to another reader.
 
-**Local result on PostgreSQL 19.0, 0.3.0-dev.1.** Two notices survived the outage. Four were pending and two had been withdrawn. One process inserted four rows and the other inserted zero. The retry left all six rows unchanged, including their proofs and PostgreSQL insertion transaction IDs. Each expected pair had one notice and the six other pairs returned no notice. A request combining Bea's token with Ash's registration digest failed. The oracle rejected all four altered observations.
+**What the test requires.** Two notices survive the outage. Four are pending and two have been withdrawn. One process inserts four rows and the other inserts zero. The retry leaves all six rows unchanged, including their proofs and PostgreSQL insertion transaction IDs. Each expected pair has one notice and the six other pairs return no notice. A request combining Bea's token with Ash's registration digest fails. The oracle rejects all four altered observations.
 
 To isolate this case, use the same local setup and run `cargo test --locked --offline -p aivlang --test dispatch followers::concurrent::`. Cargo's `--offline` uses cached dependencies. The test still requires PostgreSQL and stays outside `just offline`.
 

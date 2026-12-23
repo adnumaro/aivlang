@@ -82,7 +82,7 @@ Tests in this repository exercise each item. A passing check says which behavior
 
 ### What is trusted
 
-- **The compiler and the Kit.** A defect in the parser, the checks or a code generator can run a decision that differs from the source. Before dev.34 the BEAM backend took a wrong branch in some string guards without a diagnostic. `just guard-check` now tests [that defect family](docs/research/evidence.md#literal-emission-and-string-guards) with six deliberately incorrect programs. It tests no other family.
+- **The compiler and the Kit.** A defect in the parser, the checks or a code generator can run a decision that differs from the source. `just guard-check` tests [one defect family, wrong branches in string guards](docs/research/evidence.md#literal-emission-and-string-guards), with six deliberately incorrect programs. It tests no other family.
 - **The host.** The [HTTP listener](packages/http/), the [transaction code](packages/server/) and the [PostgreSQL client](packages/postgres/README.md) hold the keys and the decoded records. A compromised host with the key can read the records. The service drops its key and database URL from the BEAM environment after opening storage. This cannot guarantee erasure from memory or stop a privileged OS user.
 - **The manifest and the contract.** Aiv trusts the manifest, the code that issues requests and the runtime. An issuer can choose the wrong target. A caller can skip confirmation or print a misleading message. Aiv cannot infer intent. It cannot tell whether a contract grants a right to the wrong person.
 - **The operator.** The operator attests the grants and approvals and protects the keys, the identity file and the CA bundle. Token issuance, expiry and SSO verification belong to the identity provider. See the [limits of trust](docs/research/access.md#limits-of-trust).
@@ -231,7 +231,7 @@ The first program prints `allowed`. The second prints `rejected` and emits one J
 
 ## Return a domain error
 
-Run `./bin/aivk run examples/errors`. The [username rule](examples/errors/src/main.aivl) returns `Result(String, domain.SignupError)`. Both `~e(domain.Missing)` and `Error(domain.Missing)` construct that failure value. A structured case can include named fields. The caller must handle each variant when matching without a catch-all. A discarded intermediate Result raises T004. Use `./bin/aivk teach --payload` for a minimal example.
+Run `./bin/aivk run examples/errors`. The [username rule](examples/errors/src/main.aivl) returns `Result(String, domain.SignupError)`. Both `~e(domain.Missing)` and `Error(domain.Missing)` construct that failure value. A structured case can include named fields. The caller must handle each variant when matching without a catch-all. A discarded intermediate Result raises T004. Use `./bin/aivk teach --payload` for a minimal example. When a project fails its check, `./bin/aivk repair PROJECT` lists each diagnostic with its contract and [any prechecked edit](docs/research/reference.md#repair-a-failing-project).
 
 ## Find a function by type
 
@@ -281,9 +281,9 @@ bin/aivk derive examples/review --change "Require 3 approvals."
 bin/aivk inspect examples/review --json
 ```
 
-Compare the [product choices](examples/review/product.toml) with the [unsafe example](examples/review/unsafe.toml). The advisor checks declared choices. The preview shows the decision that changes with two reviewers. Follow the [decision workflow](docs/research/advice.md) to generate a service and check it against an approved revision.
+Compare the [product choices](examples/review/product.toml) with the [unsafe example](examples/review/unsafe.toml). The advisor checks declared choices. The preview shows the decision that changes with two reviewers. Follow the [decision workflow](docs/research/advice.md) to generate a service and check it against an approved revision. Use `aivk reading` to [compare several readings of one request](docs/research/ideas.md#read-a-request-before-implementing-it) before any code enters a project. Use `aivk check-rule` to [run a rule against cases that somebody other than its author wrote](docs/research/records.md#check-the-rule-with-independent-cases).
 
-The [document service](docs/research/access.md) checks an operator-issued credential and [activated grants](docs/research/access.md#activate-a-directory). Fresh gated ledgers deny all requests until the operator activates a directory. [Single-use votes](docs/research/protocol.md) constrain what a function can do with a proposal. [Delivery](docs/research/dispatch.md) records opaque local inbox items. All three are opt-in experiments.
+The [document service](docs/research/access.md) checks an operator-issued credential and [activated grants](docs/research/access.md#activate-a-directory). Fresh gated ledgers deny all requests until the operator activates a directory. [Single-use votes](docs/research/protocol.md) constrain what a function can do with a proposal. [Delivery](docs/research/dispatch.md) records opaque local inbox items. All three are opt-in experiments. A project can also call an approved external HTTPS service through an [outbound declaration](docs/research/outbound.md), where an unknown outcome has its own type.
 
 ## Try a transaction
 
@@ -463,7 +463,7 @@ Use `just postgres-grants-bench` to time authorized reads and disable the active
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.3.0-dev.2` for this development build. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.3.0-dev.6` for this development build. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
 
 ## Acknowledgments
 

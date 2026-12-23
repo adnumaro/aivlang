@@ -11,7 +11,7 @@ owned = 8
 queries = ["estimate"]
 ```
 
-Omitting `owned` preserves the existing per-record directory and routes. The private mode requires an explicit quota from 1 to 64 and a guarded, encrypted service. Publication, approval quorums and plaintext SQL projections are unavailable. The mode and quota belong to the storage contract as well as the access policy. Changing either requires a fresh namespace. A route-only change requires a matching directory activation and preserves the storage format.
+Omitting `owned` keeps the per-record directory and routes. The private mode requires an explicit quota from 1 to 64 and a guarded, encrypted service. Publication, approval quorums and plaintext SQL projections are unavailable. The mode and quota belong to the storage contract as well as the access policy. Changing either requires a fresh namespace. A route-only change requires a matching directory activation and preserves the storage format.
 
 ## Provision a subject once
 

@@ -24,7 +24,7 @@ The equality checks every field against a copy of the prior record with one chan
 
 ## What the agent writes
 
-The last expression determines the return type. A function ending in a print returns Nil. Named arguments can be inferred from approved `[inputs]` or annotated in a header. The earlier edition 3 booking example spells out the three types.
+The last expression determines the return type. A function ending in a print returns Nil. Named arguments can be inferred from approved `[inputs]` or annotated in a header. The edition 3 booking example spells out the three types.
 
 ```aiv
 main key:String next:domain.Reservation prior:Result(domain.Reservation,Nil) =
@@ -82,7 +82,7 @@ Keep the labels on the declaration. Write the values in declaration order. Run `
 
 | Candidate | o200k_base | cl100k_base | Decision |
 |---|---|---|---|
-| `~e(domain.Error(field: "Username", reason: "reserved"))` | 14 | 14 | Legal when labels improve clarity |
+| `~e(domain.Error(field: "Username", reason: "reserved"))` | 14 | 14 | Edition 3 only. Edition 4 rejects labels with P007 |
 | `~e(domain.Error("Username", "reserved"))` | 10 | 10 | Legal |
 | `~e(domain.Error("Username","reserved"))` | 9 | 9 | Preferred sigil spelling for this example |
 | `~e(domain.Error "Username" "reserved")` | 10 | 10 | Rejected, P003 |
@@ -91,6 +91,6 @@ Keep the labels on the declaration. Write the values in declaration order. Run `
 
 The [counter](../../tools/cli/tests/error_forms.rs) also measures the proposed annotations and throw forms. `~e::CustomError"missing"` uses eight tokens and `~e(CustomError("missing"))` uses seven with o200k_base. `throw CustomError "missing"` would use six. Unwinding would change control flow, introduce a failure path across callers and require new effect, handler and recovery rules. The value form preserves ordinary composition. A branch can end in an error or pass it to another function. Abort remains a separate capability.
 
-The [new T004 check](../../tools/cli/src/effects.rs) rejects intermediate discarded Result expressions, underscore discards and unused direct Result bindings, including shadowed bindings and unused `as` aliases. Using either name of one binding satisfies the check. `{ ~e"missing" 42 }` used to return 42. A final Result, a match and an explicit handler are valid. Authorization diagnostics retain priority. The check cannot prove the handler made the right decision, prevent wrapping a Result in an ignored container, or force an external caller to inspect the returned value.
+The [T004 check](../../tools/cli/src/effects.rs) rejects intermediate discarded Result expressions, underscore discards and unused direct Result bindings, including shadowed bindings and unused `as` aliases. Using either name of one binding satisfies the check. `{ ~e"missing" 42 }` fails with T004 in edition 3. A final Result, a match and an explicit handler are valid. Authorization diagnostics retain priority. The check cannot prove the handler made the right decision, prevent wrapping a Result in an ignored container, or force an external caller to inspect the returned value.
 
 Arity and distinct argument types are checked. Swapping two String values still type checks. [A negative example](../../tools/cli/tests/error_values.rs) displays the swapped result. For consequential fields, use different nominal types or a closed variant per reason. For stable product labels, prefer a variant over a free-form reason string. A lookup itself costs ten tokens for the command and thirteen for this answer. At five tokens saved per construction, a fresh lookup recovers its visible cost after five uses. If the definition is already in scope, no extra query is needed.

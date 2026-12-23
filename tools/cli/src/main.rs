@@ -438,7 +438,7 @@ enum Action {
         #[arg(long, requires = "target", required_if_eq("target", "aarch64-linux"))]
         freestanding: bool,
     },
-    /// Package a PostgreSQL service and its precompiled driver for OTP.
+    /// Package a PostgreSQL service as one executable for OTP.
     Bundle {
         #[arg(default_value = ".")]
         path: PathBuf,

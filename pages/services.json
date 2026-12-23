@@ -667,7 +667,7 @@
     "method": "Package on an ARM64 Mac and run the 1,910,669-byte archive as an unprivileged user on Linux ARM64. Create metadata and a flow, retry, list and read presence.",
     "result": "The first client stopped before sending a request because its image lacked a CA bundle. With a read-only system bundle, every request returned 200 and a separate count found three ledger frames.",
     "limit": "The historical archive carried Postgrex and used database loopback. The check covered the generated application on ARM64.",
-    "source": "linux-independent-documents-on-linux-arm64"
+    "source": "changelog-0-2-0-dev-27"
   },
   {
     "version": "0.2.0-dev.27",

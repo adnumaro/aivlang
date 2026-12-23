@@ -49,12 +49,9 @@ role. Its outcome cannot satisfy a retry in the first project.
 
 ## Observed results
 
-On the workspace based on `9814c13` with these tests, both publication cases
-passed together on a fresh PostgreSQL 19.0 primary using OTP 29 and stable
-Rust 1.100.1. The final run used two test threads. The existing dispatch
-control also passed against that primary. The previous grant activation and
-projection rotation controls passed in a separate run. The commands below
-select those checks with the same setup.
+The commands below run both publication cases with the existing dispatch
+control, then the grant activation and projection rotation controls. Use the
+setup above.
 
 ```sh
 cargo test --locked --offline -p aivlang --test dispatch --test access_postgres publication:: -- --test-threads=2 protected_publication_derives_its_selector_and_rechecks_quorum_at_execution
@@ -121,12 +118,9 @@ checks that a stale operator cannot activate the original file (`P421`) and
 that auditing those bytes against the current directory fails (`P422`).
 The inactive listener must report `stale_directory` on each policy switch.
 
-On the workspace based on `a05c076`, all three publication cases passed
-together on PostgreSQL 19.0 with OTP 29 and stable Rust 1.100.1, using one
-test thread. The isolated round trip also passed on a fresh primary.
-The five audits matched the row counts above. The final history
-held three drafts and three publications. Neither retries nor policy changes
-rewrote any earlier row.
+The five audits match the row counts above. The final history holds three
+drafts and three publications. Neither retries nor policy changes rewrite any
+earlier row.
 
 The first oracle check reported P007 for a standalone expression on the line
 after `=`. Moving that expression onto the function header fixed the syntax.

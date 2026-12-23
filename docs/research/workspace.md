@@ -66,12 +66,17 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 |---|---|
 | [compiler/frontend](../../compiler/frontend/Cargo.toml) | Lower Aiv expressions with original source offsets |
 | [compiler/core](../../compiler/core/Cargo.toml) | Parser, types, inference and compiler internals with [upstream attribution](../../compiler/README.md) |
+| [compiler/erlang-term-format](../../compiler/erlang-term-format/Cargo.toml) | Encoder for Erlang external terms |
+| [compiler/hexpm](../../compiler/hexpm/Cargo.toml) | Hex package client library, used by the core for package metadata and versions |
+| [compiler/pretty-arena](../../compiler/pretty-arena/Cargo.toml) | Document layout for generated code and printed types |
+| [compiler/src-span](../../compiler/src-span/Cargo.toml) | Source spans and line numbers |
 | [compiler/transition](../../compiler/transition/Cargo.toml) | Checked transition plans, shared diagnostics and standalone transition tooling |
 | [backends/beam](../../backends/beam/Cargo.toml) | Erlang generation support |
 | [backends/javascript](../../backends/javascript/Cargo.toml) | Optional Rust library for client module emission and prelude linking |
 | [backends/native](../../backends/native/Cargo.toml) | Optional ARM64 encoder, instruction layout and static ELF writer |
 | [runtime/beam](../../runtime/beam/Cargo.toml) | OTP invocation, workers and execution templates |
 | [runtime/native](../../runtime/native/mem.aivl) | Freestanding runtime written in Aiv and embedded by the native Kit |
+| [runtime/surface](../../runtime/surface/pack.mjs) | Browser host and page packer for the [Savia](savia.md) client |
 | [packages/core](../../packages/core/Cargo.toml), [collections](../../packages/collections/Cargo.toml) and [json](../../packages/json/Cargo.toml) | Built-in language modules and codecs |
 | [packages/ui](../../packages/ui/src/ui.aivl) | Built-in `aiv/ui` node types shared with the HTTPS presenter |
 | [packages/adapters](../../packages/adapters/Cargo.toml) | External signatures, pins, linking and installer |
@@ -81,7 +86,7 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 | [packages/ui](../../packages/ui/INSTALL.md) | Standalone Edition 4 source library with optional browser and native adapters |
 | [tools/cli](../../tools/cli/Cargo.toml) | Project checks, effect analysis, planning, generation, commands and integration tests |
 
-The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected `server`, `native` and `javascript` features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server, native and JavaScript sources independently across eight feature combinations. Each change affects only Kits that enable the corresponding feature. The UI library and browser packers stay outside the compiler fingerprint. Refresh scoped approvals when changing profiles. The independent native target and browser experiments remain outside this release.
+The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected `server`, `native` and `javascript` features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server, native and JavaScript sources independently across eight feature combinations. Each change affects only Kits that enable the corresponding feature. The UI library and browser packers stay outside the compiler fingerprint. Refresh scoped approvals when changing profiles.
 
 ## Check the boundary
 
