@@ -1,0 +1,44 @@
+justfile
+  s_27c6fb9add026e::t_56ec63d8798e2a 346-353
+docs/guide/menu.json
+  s_27c6fb9add026e::t_21bf3b30d441bd 1-72
+docs/guide/PLAN.md
+  s_27c6fb9add026e::t_d7815d19692afa 3,61,69,104-105,204-208,211-215,218-220,224-226,234,238,249
+  s_27c6fb9add026e::t_cbef91d6ebf6e8 232
+docs/guide/modules/kernel.md
+  s_27c6fb9add026e::t_21bf3b30d441bd 33,235
+  s_27c6fb9add026e::t_725a77d9a9cb05 1-32,34-234,236-337
+docs/guide/pages/what-counts-as-an-assumption.md
+  s_27c6fb9add026e::t_fb7bb32776bbc7 1-66
+docs/guide/build.mjs
+  s_27c6fb9add026e::t_21bf3b30d441bd 1-92,94-202
+  s_27c6fb9add026e::t_56ec63d8798e2a 93
+docs/guide/guide.js
+  s_27c6fb9add026e::t_56ec63d8798e2a 62-64
+  s_27c6fb9add026e::t_21bf3b30d441bd 1-61
+docs/guide/pages/introduction.md
+  s_27c6fb9add026e::t_4d799eb352a420 1-85,87-95,97-112
+  s_27c6fb9add026e::t_21bf3b30d441bd 86,96
+docs/guide/guide.css
+  s_27c6fb9add026e::t_21bf3b30d441bd 1-46,48-58,60-111
+  s_27c6fb9add026e::t_cbef91d6ebf6e8 47
+  s_27c6fb9add026e::t_2faf108987e487 59
+docs/guide/pages/pattern-matching.md
+  s_27c6fb9add026e::t_3a18939b98fb7d 1-247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bd66ca5a832d3a1295c6d64e721fa5f3dda57409",
+  "prompts": {},
+  "sessions": {
+    "s_27c6fb9add026e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25a59ff0-11ba-4a33-9011-9068f5112026",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
