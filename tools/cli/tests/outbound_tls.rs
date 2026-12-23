@@ -81,10 +81,24 @@ impl Drop for Provider {
     }
 }
 
+/// Fill a form through the Kit, which alone writes one. `text` has a line for
+/// each field. One with ? stays open, and the Kit says itself what is claimed.
+fn fill_form(root: &Path, name: &str, text: &str) {
+    let given = text.lines().filter_map(|line| {
+        let (field, value) = line.split_once(": ")?;
+        let value = value.replace(" claimed", "");
+        (!value.starts_with('?')).then(|| format!("{field}={value}"))
+    });
+    let mut command = Command::new(KIT);
+    command.args(["form", name]).args(given);
+    let out = command.arg("--project").arg(root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+}
+
 /// The same destination as the table below, as filled contract files.
 const CONTRACTS: [(&str, &str); 4] = [
     (
-        ".form",
+        "",
         r#"host: $host
 port: $port
 timeout_ms: $timeout
@@ -98,20 +112,18 @@ error: Problem
 "#,
     ),
     (
-        ".probe.form",
+        ".probe",
         r#"method: GET
 path: /v1/{target}
-inputs: ProbeInput
 reply: Charge
 accept: 200 claimed
 refuse: 402 claimed
 "#,
     ),
     (
-        ".send.form",
+        ".send",
         r#"method: POST
 path: /v1/{target}
-inputs: SendInput
 reply: Short
 accept: 200 claimed
 refuse: none
@@ -198,7 +210,7 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
     );
     let mut source = String::new();
     if contracts {
-        fs::create_dir_all(root.join("contracts/outbound/call")).unwrap();
+        fs::create_dir_all(root.join("contracts/outbound")).unwrap();
     }
     for (name, host, port, timeout, loopback) in destinations {
         // The shape gives the two texts a type each. The provider sees no change.
@@ -217,10 +229,12 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
                     .replace("$port", &ports[port].to_string())
                     .replace("$timeout", &timeout.to_string())
                     .replace("$loopback", &loopback.to_string());
-                let call = file.matches('.').count() == 2;
-                let kind = if call { "outbound/call" } else { "outbound" };
-                let to = root.join(format!("contracts/{kind}/{name}{file}"));
-                fs::write(to, filled).unwrap();
+                if file == ".shape" {
+                    let to = root.join(format!("contracts/outbound/{name}{file}"));
+                    fs::write(to, filled).unwrap();
+                } else {
+                    fill_form(root, &format!("{name}{file}"), &filled);
+                }
             }
             continue;
         }
@@ -235,12 +249,14 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("aiv.toml"), manifest).unwrap();
     for (name, ..) in destinations.iter().filter(|_| contracts) {
-        let out = Command::new(KIT)
-            .args(["contract", "seal", name])
-            .arg(root)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "{out:?}");
+        for step in ["fill", "seal"] {
+            let out = Command::new(KIT)
+                .args(["contract", step, name])
+                .arg(root)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+        }
     }
     fs::write(root.join("src/main.aivl"), "main = 0\n").unwrap();
     fs::write(root.join("src/gateway.aivl"), source).unwrap();
@@ -494,7 +510,7 @@ fn exact(contracts: bool) {
         let folder = fs::read_dir(root.join("contracts/outbound")).unwrap();
         let names = folder.filter_map(|entry| {
             let file = entry.unwrap().file_name().into_string().unwrap();
-            file.strip_suffix(".form").map(str::to_owned)
+            file.strip_suffix(".aivf").map(str::to_owned)
         });
         let names: Vec<_> = names.collect();
         assert_eq!(names.len(), 14);
@@ -751,11 +767,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
         let (ok, text) = aivk(provider, args);
         assert!(!ok && text.contains(why), "{args:?} {text}");
     };
-    let place = |file: &str| {
-        let call = file.matches('.').count() == 2;
-        let kind = if call { "outbound/call" } else { "outbound" };
-        root.join("contracts").join(kind).join(file)
-    };
+    let place = |file: &str| root.join("contracts/outbound").join(file);
     let edit = |file: &str, from: &str, to: &str| {
         let text = fs::read_to_string(place(file)).unwrap();
         assert!(text.contains(from), "{from} · {text}");
@@ -768,24 +780,19 @@ fn the_kit_records_a_provider_that_nobody_described() {
     let form = format!(
         "host: localhost\nport: {port}\ntimeout_ms: 20000\nmax_bytes: 16384\nsecret_env: GATEWAY_KEY\ntest_loopback: true\nbody: form\nfixed: gateway-version \"2026-11-01\"\nkeep: request-id\nerror: ApiError\n"
     );
-    fs::create_dir_all(root.join("contracts/outbound/call")).unwrap();
-    for (file, text) in [
-        ("gateway.form", form.as_str()),
-        (
-            "gateway.charge.form",
-            "method: POST\npath: /v1/charges\ninputs: ChargeInput\nreply: Charge\naccept: ? 200..299 [claimed], ..\nrefuse: none\n",
-        ),
-        (
-            "gateway.search.form",
-            "method: GET\npath: /v1/charges?delivery={delivery}\ninputs: SearchInput\nreply: Page\naccept: 200\nrefuse: none\n",
-        ),
-        (
-            "gateway.shape",
-            "newtype Ticket String\nnewtype Order String\n\nrecord ChargeInput\n  key Ticket header idempotency-key\n  amount Int\n  currency String\n  order Order at metadata.order\n  delivery Ticket at metadata.delivery\n\nrecord SearchInput\n  delivery Ticket path\n",
-        ),
-    ] {
-        fs::write(place(file), text).unwrap();
-    }
+    fill_form(root, "gateway", &form);
+    fill_form(
+        root,
+        "gateway.charge",
+        "method: POST\npath: /v1/charges\nreply: Charge\naccept: ?\nrefuse: none\n",
+    );
+    fill_form(
+        root,
+        "gateway.search",
+        "method: GET\npath: /v1/charges?delivery={delivery}\nreply: Page\naccept: 200\nrefuse: none\n",
+    );
+    let inputs = "newtype Ticket String\nnewtype Order String\n\nrecord ChargeInput\n  key Ticket header idempotency-key\n  amount Int\n  currency String\n  order Order at metadata.order\n  delivery Ticket at metadata.delivery\n\nrecord SearchInput\n  delivery Ticket path\n";
+    fs::write(place("gateway.shape"), inputs).unwrap();
     let charge = |sample: &str, order: &str, key: &str| -> Vec<String> {
         let mut args = vec![
             "contract".into(),
@@ -837,11 +844,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
         "record Charge\n  ?\n",
         "set Status\n  succeeded\n  failed\n\nrecord Charge\n  id String\n  status Status\n  amount Int\n  currency String\n  order String at metadata.order\n",
     );
-    edit(
-        "gateway.charge.form",
-        "accept: ? 200..299 [claimed], ..\nrefuse: none",
-        "accept: 200\nrefuse: 402",
-    );
+    fill_form(root, "gateway.charge", "accept: 200\nrefuse: 402");
     let declined = charge("declined", "declined-2", "t-2");
     let declined: Vec<&str> = declined.iter().map(String::as_str).collect();
     assert!(done(&provider, &declined).contains("status 402"));
@@ -963,14 +966,18 @@ fn the_kit_records_a_provider_that_nobody_described() {
     assert_eq!(seen["authorized"], rehearsed);
     operator.approve(root, "gateway");
     // They serve no other contract, also for the same place and call.
-    for (file, twin) in [
-        ("gateway.form", "twin.form"),
-        ("gateway.shape", "twin.shape"),
-        ("gateway.charge.form", "twin.charge.form"),
-        ("gateway.search.form", "twin.search.form"),
-    ] {
-        fs::copy(place(file), place(twin)).unwrap();
-    }
+    fs::copy(place("gateway.shape"), place("twin.shape")).unwrap();
+    fill_form(root, "twin", &form);
+    fill_form(
+        root,
+        "twin.charge",
+        "method: POST\npath: /v1/charges\nreply: Charge\naccept: 200\nrefuse: 402\n",
+    );
+    fill_form(
+        root,
+        "twin.search",
+        "method: GET\npath: /v1/charges?delivery={delivery}\nreply: Page\naccept: 200\nrefuse: none\n",
+    );
     let twin = root.join("samples/twin.toml");
     fs::copy(root.join("samples/gateway.toml"), &twin).unwrap();
     let said = trusted(
@@ -982,12 +989,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
         "{said}"
     );
     fs::remove_file(twin).unwrap();
-    for file in [
-        "twin.form",
-        "twin.shape",
-        "twin.charge.form",
-        "twin.search.form",
-    ] {
+    for file in ["twin.aivf", "twin.shape"] {
         fs::remove_file(place(file)).unwrap();
     }
     // The same recordings serve no other project of the same recorder.
@@ -1025,11 +1027,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
     );
     // A real place takes a trusted approval and a recorder's key, before any
     // connection.
-    edit(
-        "gateway.form",
-        "test_loopback: true",
-        "test_loopback: false",
-    );
+    fill_form(root, "gateway", "test_loopback: false");
     refused(
         &provider,
         &[
@@ -1055,32 +1053,16 @@ fn the_kit_records_a_provider_that_nobody_described() {
         ],
     );
     assert!(said.contains("0 of 1 approvals"), "{said}");
-    edit(
-        "gateway.form",
-        "test_loopback: false",
-        "test_loopback: true",
-    );
+    fill_form(root, "gateway", "test_loopback: true");
     fs::write(root.join("samples/gateway.toml"), unsigned).unwrap();
 
     // A place without the right certificate gets no request.
     let expired = provider.ports["expired"].to_string();
-    edit(
-        "gateway.form",
-        &format!("port: {port}"),
-        &format!("port: {expired}"),
-    );
+    fill_form(root, "gateway", &format!("port: {expired}"));
     refused(&provider, &lost, "Nothing was sent · tls");
     // A reply that carries the credential never reaches the tree.
-    edit(
-        "gateway.form",
-        &format!("port: {expired}"),
-        &format!("port: {port}"),
-    );
-    edit(
-        "gateway.search.form",
-        "/v1/charges?delivery={delivery}",
-        "/v1/{delivery}",
-    );
+    fill_form(root, "gateway", &format!("port: {port}"));
+    fill_form(root, "gateway.search", "path: /v1/{delivery}");
     for echo in ["reflect", "reflect_undeclared", "reflect_escaped"] {
         let input = format!("delivery={echo}");
         let args = [
@@ -1103,7 +1085,7 @@ fn data_keys_and_alternatives_arrive_as_types() {
     let provider = Provider::expecting(DOUBLE);
     let dir = tempdir().unwrap();
     let root = dir.path();
-    fs::create_dir_all(root.join("contracts/outbound/call")).unwrap();
+    fs::create_dir_all(root.join("contracts/outbound")).unwrap();
     fs::create_dir(root.join("src")).unwrap();
     let program = |id: &str| {
         let main = format!(
@@ -1141,12 +1123,20 @@ datum value:parts.Datum = case value
     let shape = "record FindInput\n  ids String path\n\nrecord Found\n  parts List(Part)\n\nrecord Part\n  id String key\n  facts Result(List(Fact), Nil)\n\nrecord Fact\n  datum Datum\n\nchoice Datum by type\n  quantity\n    unit String at value.unit\n  string\n    text String at value\n  unknown\n";
     for (file, text) in [
         ("aiv.toml", "edition = 4\nentry = \"main\"\n\n[modules.main]\nimports = [\"aiv/console\"]\nexports = [\"main\"]\ngrants = [\"Print\", \"Http<parts>\"]\n".to_owned()),
-        ("contracts/outbound/parts.form", format!("host: localhost\nport: {}\ntimeout_ms: 20000\nmax_bytes: 16384\nsecret_env: PARTS_KEY\ntest_loopback: true\nbody: json\nfixed: none\nkeep: none\nerror: none\n", provider.ports["honest"])),
-        ("contracts/outbound/call/parts.find.form", "method: GET\npath: /v1/parts?ids={ids}\ninputs: FindInput\nreply: Found\naccept: 200\nrefuse: none\n".into()),
         ("contracts/outbound/parts.shape", shape.into()),
     ] {
         fs::write(root.join(file), text).unwrap();
     }
+    let form = format!(
+        "host: localhost\nport: {}\ntimeout_ms: 20000\nmax_bytes: 16384\nsecret_env: PARTS_KEY\ntest_loopback: true\nbody: json\nfixed: none\nkeep: none\nerror: none\n",
+        provider.ports["honest"]
+    );
+    fill_form(root, "parts", &form);
+    fill_form(
+        root,
+        "parts.find",
+        "method: GET\npath: /v1/parts?ids={ids}\nreply: Found\naccept: 200\nrefuse: none\n",
+    );
     let kit = |args: &[&str]| {
         let mut command = Command::new(KIT);
         provider.host(command.args(args).current_dir(root))

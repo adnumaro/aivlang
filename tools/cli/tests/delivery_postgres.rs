@@ -944,7 +944,6 @@ fn contract_files_deliver_what_their_seal_approves() {
     for (from, to) in [
         (example.join("src"), "src"),
         (fixture.join("outbound"), "contracts/outbound"),
-        (fixture.join("outbound/call"), "contracts/outbound/call"),
     ] {
         fs::create_dir_all(root.join(to)).unwrap();
         for entry in fs::read_dir(from).unwrap() {
@@ -961,13 +960,15 @@ fn contract_files_deliver_what_their_seal_approves() {
     let role = format!("{:?}", trial.service);
     let manifest = manifest.replacen("\"aiv_payments\"", &role, 1);
     fs::write(root.join("aiv.toml"), manifest).unwrap();
-    let form = root.join("contracts/outbound/gateway.form");
-    let text = fs::read_to_string(&form).unwrap();
-    assert!(text.contains("port: 8443\n") && text.contains("timeout_ms: 3000\n"));
-    let text = text
-        .replacen("port: 8443", &format!("port: {}", trial.port), 1)
-        .replacen("timeout_ms: 3000", "timeout_ms: 20000", 1);
-    fs::write(&form, &text).unwrap();
+    // Only the Kit writes a form.
+    let form = Command::new(KIT)
+        .args(["form", "gateway", "timeout_ms=20000"])
+        .arg(format!("port={}", trial.port))
+        .arg("--project")
+        .arg(&root)
+        .output()
+        .unwrap();
+    assert!(form.status.success(), "{form:?}");
     // Object keys that are data and a form that a text chooses, both read by
     // the program in the process that holds no credential.
     let shape = root.join("contracts/outbound/gateway.shape");

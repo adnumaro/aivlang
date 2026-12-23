@@ -1,10 +1,8 @@
-digest 914ab2e1e818789a8b6de861cf06724760b82037d8af3dace51026f0839b19de
+digest 0e3f2317c6e1147e587da2d97af5e5a24810dfda83d500ead11fa6ed82773b23
 
 authority
-  outbound/gateway.form 3f427c2c8e07aa50259e0902c35d1887c7654c554b54dd6ba1c23d4e9ee1d375
+  outbound/gateway.aivf c59841bc2ffa5cf9bb11ffb876d019e872f144e380c4042156f8aa178d6be88e
   outbound/gateway.shape 376bad895f8757881339014f937e9ee98d158146e67c97e3575cb5295b512a10
-  outbound/call/gateway.charge.form 05cd3da2a160e051d910715b90a385313eacd8e506aee1b078a00d90c0e6a022
-  outbound/call/gateway.search.form 05cd3da2a160e051d910715b90a385313eacd8e506aee1b078a00d90c0e6a022
   host localhost
   port 8443
   timeout_ms 3000

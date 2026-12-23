@@ -5,11 +5,11 @@
 //! `written` for a reply that nobody recorded. A new claim is no approval. The
 //! seal does not list it until an operator decides.
 use super::{
-    Basis, FORM, SHAPE, UNSEEN,
+    Basis, CALL, FORM, OUTBOUND, SHAPE, UNSEEN,
     evidence::{self, Survey, misfits},
-    file, named, place, report, say, say_lines,
+    file, form, named, place, report, say, say_lines,
     shape::Decl,
-    sheet, short,
+    short,
 };
 use crate::Diagnostic;
 use aiv_core::{parse::lexer::string_to_keyword, strings::to_snake_case};
@@ -193,21 +193,23 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         }
     }
 
-    // A status or a header is a claim until a recording shows it.
     let mut files = BTreeMap::from([(place(name, SHAPE), shape)]);
-    let forms = [(place(name, FORM), parts.outbound.as_ref())];
-    let calls = parts.calls.iter();
-    let calls = calls.map(|(call, text)| (place(&format!("{name}.{call}"), FORM), Some(text)));
-    for (file, text) in forms.into_iter().chain(calls) {
-        let text = text.map_or("", String::as_str);
-        files.insert(file, text.lines().map(str::to_owned).collect());
-    }
+    // A status or a header is a claim until a recording shows it.
+    let old = parts.sheet.as_ref().expect("a form that was read");
+    let mut sheet = old.clone();
     for stated in lowered.stated.iter().filter(|s| s.claimed == seen.shows(s)) {
-        let lines = files
-            .get_mut(&stated.row.file)
-            .expect("a form that was read");
-        let line = &mut lines[stated.row.line - 1];
-        let (field, items) = line.split_once(": ").expect("a filled line");
+        let (kind, values) = match &stated.call {
+            Some(call) => (
+                CALL,
+                sheet.calls.get_mut(call).expect("a call that was read"),
+            ),
+            None => (OUTBOUND, &mut sheet.fields),
+        };
+        let field = stated.row.name.rsplit('.').next().expect("a name");
+        let at = form::fields(kind).iter().position(|f| f.name == field);
+        let value = values[at.expect("a field")]
+            .as_mut()
+            .expect("a filled field");
         let bare = stated.row.value.clone();
         let claim = format!("{bare} claimed");
         let (from, to) = if stated.claimed {
@@ -215,11 +217,10 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         } else {
             (bare, claim)
         };
-        let items: Vec<_> = items
+        let items = value
             .split(", ")
-            .map(|item| if item == from { to.as_str() } else { item })
-            .collect();
-        *line = format!("{field}: {}", items.join(", "));
+            .map(|item| if item == from { &*to } else { item });
+        *value = items.collect::<Vec<_>>().join(", ");
     }
     let samples = format!("samples/{name}.toml");
     if basis.samples.iter().any(|sample| sample.unsaid) {
@@ -242,21 +243,10 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         files.insert(samples, lines);
     }
     let mut changed = Vec::new();
-    // A destination in a file of the Kit has its forms there.
-    let own = root.join(sheet::place(name));
-    if let Some((_, old)) = fs::read(&own).ok().and_then(|bytes| file::decode(&bytes)) {
-        let mut take = |at: String| file::values(&files.remove(&at).unwrap_or_default());
-        let calls = parts.calls.keys();
-        let now = file::Sheet {
-            fields: take(place(name, FORM)),
-            calls: calls
-                .map(|call| (call.clone(), take(place(&format!("{name}.{call}"), FORM))))
-                .collect(),
-        };
-        if now != old {
-            fs::write(&own, file::encode(name, &now))?;
-            changed.push(sheet::place(name));
-        }
+    if sheet != *old {
+        let at = place(name, FORM);
+        fs::write(root.join(&at), file::encode(name, &sheet))?;
+        changed.push(at);
     }
     for (file, lines) in &files {
         let text = lines.join("\n") + "\n";

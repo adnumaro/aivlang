@@ -1,5 +1,5 @@
 //! Contract files, in contracts/. The extension says which grammar and which
-//! judge apply. A .form holds values for a definition that the Kit owns. A
+//! judge apply. A .aivf holds values for a definition that the Kit owns. A
 //! .shape declares data that only the provider can name, and recordings judge
 //! it. Neither accepts what the other holds. Together they lower to the
 //! manifest's outbound table, which keeps one checker and one host plan. A .seal
@@ -29,15 +29,15 @@ pub use sheet::sheet;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    io::Write,
     path::{Path, PathBuf},
 };
 use trust::{Key, Role, Trust};
 
 const DIR: &str = "contracts";
 const OUTBOUND: &str = "outbound";
+/// The definition of a call. Its values lie in the file of the destination.
 const CALL: &str = "outbound/call";
-const FORM: &str = "form";
+const FORM: &str = file::AIVF;
 const SHAPE: &str = "shape";
 const SEAL: &str = "seal";
 
@@ -73,8 +73,10 @@ fn problem(code: &'static str, line: usize, field: &str, why: impl Into<Message>
 }
 
 /// What to do about every problem of a kind, said once under all of them.
-fn repair(code: &str) -> &'static str {
-    match code {
+fn repair(problem: &Problem) -> &'static str {
+    match problem.code {
+        // A hole in a shape has a line and says itself what belongs there.
+        "U001" if problem.line == 0 => "Fill it with aivk form.",
         "U006" => "Undo what you did not mean. An operator decides on the rest.",
         "U008" => "Inputs go by position, so a swap of two alike would compile.",
         _ => "",
@@ -102,7 +104,7 @@ fn report(problems: &[(String, Problem)]) -> Diagnostic {
         lines.push(shown!["and ", problems.len() - LINES, " more"]);
     }
     let (file, first) = &problems[0];
-    match (repair(first.code), problems.len()) {
+    match (repair(first), problems.len()) {
         ("", _) => {}
         (repair, 1) => {
             let line = lines.pop().unwrap_or_default();
@@ -141,10 +143,9 @@ fn located(file: &str, problem: Problem) -> Diagnostic {
     report(&[(file.into(), problem)])
 }
 
-/// Where the Kit keeps a file. A call has the name of its destination first.
+/// Where the Kit keeps a file of a destination.
 fn place(name: &str, extension: &str) -> String {
-    let kind = if name.contains('.') { CALL } else { OUTBOUND };
-    format!("{DIR}/{kind}/{name}.{extension}")
+    format!("{DIR}/{OUTBOUND}/{name}.{extension}")
 }
 
 /// The first word of a line when it can be a name. Anything else may be a
@@ -174,22 +175,19 @@ fn split(text: &str, separator: char) -> Option<Vec<&str>> {
     (!quoted && depth == 0 && pieces.iter().all(|p| !p.is_empty())).then_some(pieces)
 }
 
-/// The files of one destination: its form, its shape, its seal, one form a
-/// call, and the samples that judge them.
+/// The files of one destination: its form with its calls, its shape, its seal,
+/// and the samples that judge them.
 #[derive(Clone, Default, PartialEq)]
 struct Parts {
-    outbound: Option<String>,
+    sheet: Option<file::Sheet>,
     shape: Option<String>,
     seal: Option<String>,
-    calls: BTreeMap<String, String>,
     samples: Option<String>,
 }
 
-/// The regular files of one kind. Its folder says what they are, so nothing
-/// else may lie there and no other folder may exist.
-fn scan(root: &Path, kind: &str) -> Result<Vec<(String, String)>, Diagnostic> {
-    let folder = format!("{DIR}/{kind}").trim_end_matches('/').to_owned();
-    let dir = root.join(&folder);
+/// The files of a folder. Each is a regular one, so nothing else may lie there.
+fn scan(root: &Path, folder: &str) -> Result<Vec<String>, Diagnostic> {
+    let dir = root.join(folder);
     let mut found = Vec::new();
     if dir.is_symlink() || (dir.exists() && !dir.is_dir()) {
         return Err(Diagnostic::project(
@@ -205,23 +203,16 @@ fn scan(root: &Path, kind: &str) -> Result<Vec<(String, String)>, Diagnostic> {
     for entry in entries {
         let file = entry.file_name().to_string_lossy().to_string();
         let ty = entry.file_type()?;
-        if file == ".DS_Store" && ty.is_file() {
+        let inner = format!("{folder}/{file}");
+        if file == ".DS_Store" && ty.is_file()
+            || ty.is_dir() && inner == format!("{DIR}/{OUTBOUND}")
+        {
             continue;
         }
-        let inner = format!("{kind}/{file}");
-        let defined = |name: &str| form::KINDS.iter().any(|(kind, _)| *kind == name);
-        if ty.is_dir() && defined(inner.trim_start_matches('/')) {
-            continue;
-        }
-        if !ty.is_file() || kind.is_empty() {
+        if !ty.is_file() || folder == DIR {
             return Err(misplaced(&format!("{folder}/{}", Name(&file))));
         }
-        if kind == OUTBOUND && file.ends_with(&format!(".{}", file::AIVF)) {
-            continue;
-        }
-        let text = fs::read_to_string(entry.path())
-            .map_err(|e| Diagnostic::project("U000", format!("{folder}/{} · {e}", Name(&file))))?;
-        found.push((file, text));
+        found.push(file);
     }
     Ok(found)
 }
@@ -230,78 +221,36 @@ fn misplaced(at: &str) -> Diagnostic {
     Diagnostic::project(
         "U000",
         format!(
-            "{at} · The folder says what a file is. {DIR}/{OUTBOUND}/ holds NAME.{FORM}, NAME.{SHAPE} and NAME.{SEAL}, and {DIR}/{CALL}/ holds NAME.CALL.{FORM}. Nothing else is a contract."
+            "{at} · {DIR}/{OUTBOUND}/ holds NAME.{FORM}, NAME.{SHAPE} and NAME.{SEAL}. Nothing else is a contract. aivk form NAME writes the first."
         ),
     )
 }
 
-/// The destinations that the Kit keeps in a file of its own.
-fn sheets(root: &Path) -> Result<Vec<(String, file::Sheet)>, Diagnostic> {
-    let folder = root.join(DIR).join(OUTBOUND);
-    let mut found = Vec::new();
-    if !folder.is_dir() {
-        return Ok(found);
-    }
-    for entry in fs::read_dir(folder)? {
-        let file = entry?.file_name().to_string_lossy().to_string();
-        let Some(name) = file.strip_suffix(&format!(".{}", file::AIVF)) else {
-            continue;
-        };
-        let at = sheet::place(name);
-        let own = root.join(&at);
-        let bytes = if own.is_symlink() {
-            Vec::new()
-        } else {
-            fs::read(own)?
-        };
-        match file::decode(&bytes) {
-            Some((inside, sheet)) if inside == name && identifier(name) => {
-                found.push((name.into(), sheet));
-            }
-            _ => return Err(sheet::damaged(&at)),
-        }
-    }
-    Ok(found)
-}
-
 fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
     let mut contracts = BTreeMap::<String, Parts>::new();
-    scan(root, "")?;
-    // shortcut: a destination can still have text forms. Refuse them when the
-    // tests, the replay and `contract outbound` and `call` use the Kit's file.
-    for (name, sheet) in sheets(root)? {
-        let parts = contracts.entry(name).or_default();
-        parts.outbound = Some(file::lines(OUTBOUND, &sheet.fields));
-        let calls = sheet.calls.iter();
-        parts.calls = calls
-            .map(|(call, values)| (call.clone(), file::lines(CALL, values)))
-            .collect();
-    }
-    for (file, text) in scan(root, OUTBOUND)? {
+    scan(root, DIR)?;
+    let folder = format!("{DIR}/{OUTBOUND}");
+    for file in scan(root, &folder)? {
         let known = |(name, _): &(&str, &str)| identifier(name);
         let Some((name, extension)) = file.split_once('.').filter(known) else {
-            return Err(misplaced(&format!("{DIR}/{OUTBOUND}/{}", Name(&file))));
+            return Err(misplaced(&format!("{folder}/{}", Name(&file))));
         };
+        let at = format!("{folder}/{file}");
         let parts = contracts.entry(name.into()).or_default();
-        *match extension {
-            FORM => &mut parts.outbound,
+        if extension == FORM {
+            match file::decode(&fs::read(root.join(&at))?) {
+                Some((inside, sheet)) if inside == name => parts.sheet = Some(sheet),
+                _ => return Err(sheet::damaged(&at)),
+            }
+            continue;
+        }
+        let part = match extension {
             SHAPE => &mut parts.shape,
             SEAL => &mut parts.seal,
-            _ => {
-                return Err(misplaced(&format!("{DIR}/{OUTBOUND}/{}", Name(&file))));
-            }
-        } = Some(text);
-    }
-    for (file, text) in scan(root, CALL)? {
-        let words: Vec<_> = file.split('.').collect();
-        let [name, call, FORM] = words[..] else {
-            return Err(misplaced(&format!("{DIR}/{CALL}/{}", Name(&file))));
+            _ => return Err(misplaced(&format!("{folder}/{}", Name(&file)))),
         };
-        if !identifier(name) || !identifier(call) {
-            return Err(misplaced(&format!("{DIR}/{CALL}/{}", Name(&file))));
-        }
-        let parts = contracts.entry(name.into()).or_default();
-        parts.calls.insert(call.into(), text);
+        let text = fs::read_to_string(root.join(&at));
+        *part = Some(text.map_err(|e| Diagnostic::project("U000", format!("{at} · {e}")))?);
     }
     for (name, parts) in &mut contracts {
         parts.samples = match fs::read_to_string(root.join(format!("samples/{name}.toml"))) {
@@ -341,12 +290,10 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
     let absent = |file: &str, why: &str| {
         Diagnostic::project("U000", format!("{file} · This file is missing. {why}"))
     };
-    let Some(outbound) = &parts.outbound else {
+    let Some(sheet) = &parts.sheet else {
         return Err(absent(
             &file,
-            &format!(
-                "Other files refer to this destination. Create it with aivk contract outbound {name}."
-            ),
+            &format!("Other files refer to this destination. Fill it with aivk form {name}."),
         ));
     };
     let in_form = |p| located(&file, p);
@@ -354,7 +301,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
     // A check costs the author a round, so one says everything that is wrong
     // with any file of the destination.
     let mut wrong: Vec<(String, Problem)> = Vec::new();
-    let slots = form::read(outbound, form::OUTBOUND, draft).unwrap_or_else(|found| {
+    let slots = form::read(OUTBOUND, "", &sheet.fields, draft).unwrap_or_else(|found| {
         wrong.extend(found.into_iter().map(|p| (file.clone(), p)));
         Vec::new()
     });
@@ -364,9 +311,9 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
     }
     let mut calls = BTreeMap::new();
     let mut forms = BTreeMap::new();
-    for (call, text) in &parts.calls {
-        let at = place(&format!("{name}.{call}"), FORM);
-        let found = match form::read(text, form::CALL, draft) {
+    for (call, values) in &sheet.calls {
+        let at = file.clone();
+        let found = match form::read(CALL, call, values, draft) {
             Ok(slots) => match self::call(call, &slots) {
                 Ok(spec) => {
                     calls.insert(call.clone(), spec);
@@ -412,7 +359,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
 
     // A record that a call takes becomes its inputs. The rest are the types.
     let mut inputs = Vec::new();
-    for call in parts.calls.keys().filter(|call| !forms.contains_key(*call)) {
+    for call in sheet.calls.keys().filter(|call| !forms.contains_key(*call)) {
         // The form of this call is wrong. Its inputs may be too.
         let named = find(&input_type(call)).filter(|decl| clear(decl) && !decl.set);
         if let Some(decl) = named {
@@ -629,7 +576,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
         ["calls"] => Diagnostic::project(
             "U000",
             format!(
-                "{file} · A destination has 1 to 32 calls with distinct names. Create each with aivk contract call {name}.CALL."
+                "{file} · A destination has 1 to 32 calls with distinct names. Fill each with aivk form {name}.CALL."
             ),
         ),
         ["calls", call] => located(&forms[call].0, forms[call].1[1].refuse()),
@@ -695,7 +642,7 @@ fn statements(call: Option<&String>, file: &str, slots: &[form::Slot]) -> Res<Ve
                     name: format!("{owner}{}", slot.field.name),
                     value: text.into(),
                     file: file.into(),
-                    line: slot.line,
+                    line: 0,
                 },
                 claimed,
                 call: call.cloned(),
@@ -713,7 +660,7 @@ fn granted(owner: &str, file: &str, slots: &[form::Slot]) -> Vec<Row> {
             name: format!("{owner}{}", slot.field.name),
             value: slot.value.into(),
             file: file.into(),
-            line: slot.line,
+            line: 0,
         })
         .collect()
 }
@@ -1574,14 +1521,11 @@ impl Basis {
             file,
             line: 0,
         };
+        let definitions = form::mark(OUTBOUND) + &form::mark(CALL);
         let mut authority = vec![
-            row(place(name, FORM), form::mark(OUTBOUND)),
+            row(place(name, FORM), crate::runtime::shape_id(&definitions)),
             row(place(name, SHAPE), shape::mark()),
         ];
-        for call in parts.calls.keys() {
-            let file = place(&format!("{name}.{call}"), FORM);
-            authority.push(row(file, form::mark(CALL)));
-        }
         authority.append(&mut lowered.authority);
         authority.extend(seal::users(name, &manifest)?);
         Ok(Self {
@@ -1709,9 +1653,7 @@ fn seal(
     Ok(())
 }
 
-/// Write a file that belongs to the Kit: a new form, or the seal of a filled
-/// destination. Every field of the definition appears in a form. The Kit cannot
-/// know a shape, so a new destination gets an empty one to declare.
+/// What the Kit writes about a destination that somebody has filled.
 pub fn create(
     root: &Path,
     kind: &str,
@@ -1753,59 +1695,10 @@ pub fn create(
         "fill" => return fill::fill(root, name, true),
         _ => {}
     }
-    let refuse = |why: &'static str| Err(Diagnostic::project("U000", why));
-    let (destination, call) = match name.split_once('.') {
-        Some((destination, call)) => (destination, Some(call)),
-        None => (name, None),
-    };
-    let folder = if kind == "call" { CALL } else { kind };
-    let Some(form) = form::blank(folder, call.map(input_type).as_deref()) else {
-        return refuse(
-            "Write aivk contract outbound NAME, call NAME.CALL, seal NAME, record NAME.CALL.SAMPLE, fill NAME or key HOLDER.",
-        );
-    };
-    if !identifier(destination)
-        || !call.is_none_or(identifier)
-        || (folder == CALL) != call.is_some()
-    {
-        return refuse(
-            "Name a destination with one lowercase identifier, as gateway, and a call with its destination, as gateway.charge.",
-        );
-    }
-    // Another contract of the project may still have holes.
-    if !root.join(MANIFEST).is_file() {
-        return Err(Diagnostic::project(
-            "A000",
-            "Expected a regular aiv.toml file.",
-        ));
-    }
-    let shape = place(destination, SHAPE);
-    if call.is_some() && !root.join(place(destination, FORM)).is_file() {
-        return refuse("Create the destination first, with aivk contract outbound NAME.");
-    }
-    fs::create_dir_all(root.join(DIR).join(folder))?;
-    let write = |file: &str, text: &str| {
-        fs::File::create_new(root.join(file))
-            .and_then(|mut out| out.write_all(text.as_bytes()))
-            .map_err(|e| Diagnostic::project("IO02", format!("Could not create {file} · {e}")))
-    };
-    let file = place(name, FORM);
-    write(&file, &form)?;
-    match call {
-        Some(call) => say(format!(
-            "Created {file} · Replace each ? and declare record {} in {shape}, or write inputs: none.",
-            input_type(call)
-        )),
-        None => {
-            if !root.join(&shape).exists() {
-                write(&shape, "?\n")?;
-            }
-            say(format!(
-                "Created {file} and {shape} · Next: aivk contract call {name}.CALL for each call. Then replace each ?. See aivk teach --contract."
-            ));
-        }
-    }
-    Ok(())
+    Err(Diagnostic::project(
+        "U000",
+        "Write aivk contract seal NAME, record NAME.CALL.SAMPLE, fill NAME or key HOLDER. aivk form NAME lists and fills a destination, and aivk form NAME.CALL one of its calls.",
+    ))
 }
 
 #[cfg(test)]
@@ -1813,38 +1706,34 @@ mod tests {
     use super::*;
 
     const PAYMENTS: &str = include_str!("../../../examples/payments/aiv.toml");
-    const OUTBOUND: &str = include_str!("../tests/contracts/outbound/gateway.form");
-    const CHARGE: &str = include_str!("../tests/contracts/outbound/call/gateway.charge.form");
-    const SEARCH: &str = include_str!("../tests/contracts/outbound/call/gateway.search.form");
+    const FORMS: &[u8] = include_bytes!("../tests/contracts/outbound/gateway.aivf");
     const DATA: &str = include_str!("../tests/contracts/outbound/gateway.shape");
-    const FILES: [(&str, &str); 4] = [
-        ("gateway.form", OUTBOUND),
-        ("gateway.charge.form", CHARGE),
-        ("gateway.search.form", SEARCH),
-        ("gateway.shape", DATA),
-    ];
 
-    /// The example with one change, in whichever of its files has the text.
+    /// The example with one change in its shape, in its form or in a call.
     #[track_caller]
     fn lowered(file: &str, from: &str, to: &str) -> Result<Destination, Diagnostic> {
-        let text = |name: &str| {
-            let (_, text) = FILES.iter().find(|(n, _)| *n == name).unwrap();
+        let change = |name: &str, text: String| {
             if name != file {
-                return (*text).to_owned();
+                return text;
             }
             let changed = text.replacen(from, to, 1);
-            assert_ne!(changed, *text, "{from}");
+            assert_ne!(changed, text, "{from}");
             changed
         };
+        let change_form = |name: &str, kind: &str, values: &file::Values| {
+            file::values(&change(name, file::lines(kind, values)))
+        };
+        let (_, old) = file::decode(FORMS).unwrap();
+        let calls = old.calls.iter();
         let parts = Parts {
-            outbound: Some(text("gateway.form")),
-            shape: Some(text("gateway.shape")),
-            seal: None,
-            samples: None,
-            calls: BTreeMap::from([
-                ("charge".into(), text("gateway.charge.form")),
-                ("search".into(), text("gateway.search.form")),
-            ]),
+            sheet: Some(file::Sheet {
+                fields: change_form("gateway", self::OUTBOUND, &old.fields),
+                calls: calls
+                    .map(|(call, values)| (call.clone(), change_form(call, CALL, values)))
+                    .collect(),
+            }),
+            shape: Some(change("gateway.shape", DATA.into())),
+            ..Parts::default()
         };
         lower("gateway", &parts, false).map(|lowered| lowered.destination)
     }
@@ -1852,14 +1741,15 @@ mod tests {
     #[track_caller]
     fn refused(file: &str, from: &str, to: &str, code: &str, line: usize, field: &str) -> String {
         let found = lowered(file, from, to).err().expect("a refusal");
-        let (name, extension) = file.rsplit_once('.').unwrap();
+        let extension = if file.ends_with(SHAPE) { SHAPE } else { FORM };
+        let line = Some(line).filter(|line| *line > 0);
         assert_eq!(found.code, code, "{}", found.message);
         // One wrong line can be wrong for two inputs. The first is named here.
         let mut details = (**found.details.as_ref().expect("a place")).clone();
         details.as_object_mut().expect("an object").remove("count");
         assert_eq!(
             details,
-            serde_json::json!({"file":place(name, extension),"line":line,"field":field}),
+            serde_json::json!({"file":place("gateway", extension),"line":line,"field":field}),
             "{}",
             found.message
         );
@@ -1914,102 +1804,71 @@ mod tests {
     }
 
     #[test]
-    fn a_form_takes_only_the_fields_of_its_definition() {
-        let form = "gateway.form";
-        let call = "gateway.charge.form";
-        let why = refused(form, "host:", "hostname:", "U002", 1, "hostname");
-        assert!(why.contains("The field on this line is host"), "{why}");
-        let why = refused(form, "port:", "retries: 3\nport:", "U002", 2, "retries");
-        assert!(why.contains("Remove this line"), "{why}");
-        let why = refused(form, "max_bytes: 16384\n", "", "U002", 4, "max_bytes");
-        let line = "Insert this line: max_bytes: ? 1..1048576 (sealed)";
-        assert!(why.contains(line), "{why}");
-        refused(form, "error: ApiError\n", "", "U002", 10, "error");
-        let order = "port: 8443\ntimeout_ms: 3000\n";
-        let moved = "timeout_ms: 3000\nport: 8443\n";
-        refused(form, order, moved, "U002", 2, "timeout_ms");
-        refused(form, "body:", "port: 1\nbody:", "U002", 7, "port");
-        refused(form, "port: 8443", "port = 8443", "U002", 2, "port");
-        // A hole keeps its hint or not. It is a hole either way.
-        refused(form, "port: 8443", "port: ?", "U001", 2, "port");
-        refused(
-            form,
-            "port: 8443",
-            "port: ? 1..65535 (sealed)",
-            "U001",
-            2,
-            "port",
+    fn an_open_field_says_what_it_takes() {
+        let why = refused("gateway", "port: 8443", "port: ?", "U001", 0, "port");
+        assert!(
+            why.contains("Still open. It takes 1..65535"),
+            "{why}"
         );
-        // A call is a form under the same rule.
-        refused(call, "method:", "verb:", "U002", 1, "verb");
-        refused(call, "accept: 200 claimed\n", "", "U002", 5, "accept");
-        refused(call, "reply: Charge", "reply: ? Record", "U001", 4, "reply");
-        // A form declares nothing, neither data nor a place for it.
-        for declaration in [
-            "record Charge\n",
-            "set Status\n",
-            "type Charge { Charge }\n",
-        ] {
-            let word = declaration.split(' ').next().unwrap();
-            let text = format!("{declaration}reply:");
-            let why = refused(call, "reply:", &text, "U002", 4, word);
-            assert!(why.contains("never a declaration"), "{why}");
-        }
-        refused(call, "reply:", "  reply:", "U002", 4, "reply");
+        let from = "reply: Charge";
+        let why = refused("charge", from, "reply: ?", "U001", 0, "charge.reply");
+        assert!(why.contains("aivk form"), "{why}");
     }
 
-    /// Whoever grants or withholds authority says so. The Kit never does.
+    /// Whoever grants or withholds authority says so. The Kit never does. Each
+    /// field can tell what it is about.
     #[test]
     fn a_new_form_leaves_every_grant_open() {
-        for (kind, fields) in form::KINDS {
-            let blank = form::blank(kind, None).unwrap();
-            for (line, field) in blank.lines().zip(*fields) {
-                let open = line.starts_with(&format!("{}: ? ", field.name));
-                assert_eq!(open, field.start == "?", "{line}");
-                assert!(open || !field.sealed, "{line}");
-                assert_eq!(line.ends_with(" (sealed)"), field.sealed, "{line}");
-            }
+        for field in form::KINDS.iter().flat_map(|(_, fields)| *fields) {
+            assert!(!field.sealed || field.start == "?", "{}", field.name);
+            assert!(field.details.len() > 20, "{}", field.name);
+            let example = form::judge(field, field.example);
+            let same = example.is_ok_and(|value| value == field.example);
+            assert!(same, "{}", field.name);
         }
     }
 
     #[test]
-    fn a_refused_value_names_its_field_and_line_and_never_the_value() {
-        let (form, charge, search) = ("gateway.form", "gateway.charge.form", "gateway.search.form");
-        for (file, from, to, line, field) in [
-            (form, ": localhost", ": https://pay.example.test", 1, "host"),
-            (form, ": 8443", ": 0", 2, "port"),
-            (form, ": 8443", ": 8443 claimed", 2, "port"),
-            (form, ": 3000", ": 60001", 3, "timeout_ms"),
-            (form, ": 3000", ": none", 3, "timeout_ms"),
-            (form, ": 16384", ": 16 384", 4, "max_bytes"),
+    fn a_refused_value_names_its_field_and_never_the_value() {
+        let (form, charge, search) = ("gateway", "charge", "search");
+        for (file, from, to, field) in [
+            (form, ": localhost", ": https://pay.example.test", "host"),
+            (form, ": 8443", ": 0", "port"),
+            (form, ": 8443", ": 8443 claimed", "port"),
+            (form, ": 3000", ": 60001", "timeout_ms"),
+            (form, ": 3000", ": none", "timeout_ms"),
+            (form, ": 16384", ": 16 384", "max_bytes"),
             (
                 form,
                 ": GATEWAY_KEY",
                 ": synthetic credential",
-                5,
                 "secret_env",
             ),
-            (form, ": GATEWAY_KEY", ": AIV_DATABASE_URL", 5, "secret_env"),
-            (form, ": GATEWAY_KEY", ": PATH", 5, "secret_env"),
-            (form, ": true", ": yes", 6, "test_loopback"),
-            (form, ": form", ": multipart", 7, "body"),
-            (form, "\"2026-11-01\"", "2026-11-01", 8, "fixed"),
-            (form, ": gateway-version", ": authorization", 8, "fixed"),
-            (form, ": request-id", ": set-cookie", 9, "keep"),
+            (form, ": GATEWAY_KEY", ": AIV_DATABASE_URL", "secret_env"),
+            (form, ": GATEWAY_KEY", ": PATH", "secret_env"),
+            (form, ": true", ": yes", "test_loopback"),
+            (form, ": form", ": multipart", "body"),
+            (form, "\"2026-11-01\"", "2026-11-01", "fixed"),
+            (form, ": gateway-version", ": authorization", "fixed"),
+            (form, ": request-id", ": set-cookie", "keep"),
             // A reference names a declared record, and an input is not a reply.
-            (form, ": ApiError", ": Status", 10, "error"),
-            (form, ": ApiError", ": SyntheticKey", 10, "error"),
-            (charge, ": Charge\n", ": ChargeInput\n", 4, "reply"),
-            (charge, ": ChargeInput", ": SearchInput", 3, "inputs"),
-            (charge, ": POST", ": CONNECT", 1, "method"),
-            (charge, ": /v1/charges", ": v1/charges", 2, "path"),
-            (charge, ", 402 claimed", ", 400 claimed", 6, "refuse"),
-            (charge, ": 400 claimed", ": 302 claimed", 6, "refuse"),
-            (charge, ": 400 claimed", ": 400 proven", 6, "refuse"),
-            (search, "={delivery}", "=all", 2, "path"),
-            (search, "={delivery}", "={delivery}&page={page}", 2, "path"),
+            (form, ": ApiError", ": Status", "error"),
+            (form, ": ApiError", ": SyntheticKey", "error"),
+            (charge, ": Charge\n", ": ChargeInput\n", "reply"),
+            (charge, ": ChargeInput", ": SearchInput", "inputs"),
+            (charge, ": POST", ": CONNECT", "method"),
+            (charge, ": /v1/charges", ": v1/charges", "path"),
+            (charge, ", 402 claimed", ", 400 claimed", "refuse"),
+            (charge, ": 400 claimed", ": 302 claimed", "refuse"),
+            (charge, ": 400 claimed", ": 400 proven", "refuse"),
+            (search, "={delivery}", "=all", "path"),
+            (search, "={delivery}", "={delivery}&page={page}", "path"),
         ] {
-            let why = refused(file, from, to, "U003", line, field);
+            let field = match file {
+                "gateway" => field.to_owned(),
+                call => format!("{call}.{field}"),
+            };
+            let why = refused(file, from, to, "U003", 0, &field);
             let pasted = ["synthetic", "https", "AIV_DATABASE_URL", "SyntheticKey"];
             assert!(!pasted.iter().any(|value| why.contains(value)), "{why}");
         }
@@ -2148,7 +2007,7 @@ mod tests {
         assert!(why.contains("Declare newtype Order String"), "{why}");
         // The shape marks an input path and the call's own path does not use it.
         let found = lowered(file, ticket, "path").err().unwrap();
-        let start = "contracts/outbound/call/gateway.charge.form · line 2 · path · ChargeInput.key";
+        let start = "contracts/outbound/gateway.aivf · charge.path · ChargeInput.key";
         assert!(found.message.starts_with(start), "{}", found.message);
     }
 
@@ -2158,12 +2017,12 @@ mod tests {
     fn a_refusal_is_one_line_for_each_problem() {
         let words = "x\n\u{1b}[2JApproved · shop";
         let found = report(&[
-            ("a.form".into(), problem("U003", 1, words, words.to_owned())),
+            ("a.shape".into(), problem("U003", 1, words, words.to_owned())),
             ("b\nc".into(), problem("U003", 2, "host", "Plain.")),
         ]);
         assert_eq!(
             &*found.message,
-            "a.form · line 1 · \"x\\n\\u001b[2JApproved \\u00b7 shop\" · x\\u000a\\u001b[2JApproved · shop\n\
+            "a.shape · line 1 · \"x\\n\\u001b[2JApproved \\u00b7 shop\" · x\\u000a\\u001b[2JApproved · shop\n\
              \"b\\nc\" · line 2 · host · Plain."
         );
     }
@@ -2174,7 +2033,7 @@ mod tests {
     fn a_file_that_changes_after_it_was_read_changes_nothing() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        for folder in ["src", "contracts/outbound/call"] {
+        for folder in ["src", "contracts/outbound"] {
             fs::create_dir_all(root.join(folder)).unwrap();
         }
         let example = Path::new("../../examples/gateway");
@@ -2186,10 +2045,9 @@ mod tests {
         ] {
             fs::copy(example.join(file), root.join(file)).unwrap();
         }
-        for (file, text) in FILES {
-            let (name, extension) = file.rsplit_once('.').unwrap();
-            fs::write(root.join(place(name, extension)), text).unwrap();
-        }
+        let form = root.join(place("gateway", FORM));
+        fs::write(&form, FORMS).unwrap();
+        fs::write(root.join(place("gateway", SHAPE)), DATA).unwrap();
         create(root, SEAL, "gateway", &[], None, None).ok().unwrap();
         let manifest = fs::read_to_string(root.join(MANIFEST)).unwrap();
         let contracts = Contracts::read(root, manifest).ok().unwrap();
@@ -2198,8 +2056,9 @@ mod tests {
             ..Default::default()
         };
         // Everything that was judged changes before the program is made.
-        let form = root.join(place("gateway", FORM));
-        fs::write(&form, OUTBOUND.replace(": localhost", ": pay.example.test")).unwrap();
+        let (_, mut other) = file::decode(FORMS).unwrap();
+        other.fields[0] = Some("pay.example.test".into());
+        fs::write(&form, file::encode("gateway", &other)).unwrap();
         fs::remove_file(root.join(place("gateway", SEAL))).unwrap();
         fs::write(root.join(MANIFEST), "edition = 4").unwrap();
         fs::create_dir_all(root.join("samples")).unwrap();
@@ -2277,9 +2136,7 @@ mod tests {
             d.host = "pay.example.test".into();
             d.test_loopback = false;
         };
-        let mut d = lowered("gateway.form", "port: 8443", "port: 8444")
-            .ok()
-            .unwrap();
+        let mut d = lowered("gateway", "port: 8443", "port: 8444").ok().unwrap();
         let client = |d: &Destination, may: May| {
             crate::outbound::host(
                 &BTreeMap::from([("gateway".to_owned(), d.clone())]),

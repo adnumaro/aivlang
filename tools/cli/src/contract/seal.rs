@@ -404,7 +404,7 @@ mod tests {
     fn seal(program: &str, sample: &str, form: &str) -> Seal {
         let mut seal = Seal {
             rows: vec![
-                ("outbound/shop.form".into(), form.into()),
+                ("outbound/shop.aivf".into(), form.into()),
                 ("host".into(), "a.example".into()),
             ],
             samples: BTreeMap::from([("find.one".into(), format!("written {sample}"))]),
@@ -426,7 +426,7 @@ mod tests {
         for (changed, name) in [
             (seal(&two, &one, &one), "program src/main.aivl"),
             (seal(&one, &two, &one), "sample find.one written"),
-            (seal(&one, &one, &two), "outbound/shop.form"),
+            (seal(&one, &one, &two), "outbound/shop.aivf"),
         ] {
             let shown = format!("  - {name} {one}\n  + {name} {two}\n");
             assert_eq!(changed.changes(&base), shown);

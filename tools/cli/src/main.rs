@@ -370,13 +370,16 @@ enum Action {
         /// Values to fill in, as host=localhost port=8443.
         #[arg(value_name = "FIELD=VALUE")]
         values: Vec<String>,
+        /// Take this call out of its destination.
+        #[arg(long)]
+        remove: bool,
         /// The project that holds the form.
         #[arg(long, default_value = ".")]
         project: PathBuf,
     },
-    /// Write a form in contracts/, approve a destination, record one live exchange, fill a shape from the recordings, or make a key.
+    /// Approve a destination, record one live exchange, fill a shape from the recordings, or make a key.
     Contract {
-        /// outbound and call write a form. seal approves a destination, for an operator. record sends one request. fill lists what the recordings show. key makes the key pair of an approver or a recorder.
+        /// seal approves a destination, for an operator. record sends one request. fill lists what the recordings show. key makes the key pair of an approver or a recorder.
         kind: String,
         /// A destination, as gateway, one of its calls, as gateway.charge, or a new sample, as gateway.charge.paid. For key, its holder.
         name: String,
@@ -760,8 +763,9 @@ fn execute(
         Form {
             name,
             values,
+            remove,
             project,
-        } => return contract::sheet(project, name, values),
+        } => return contract::sheet(project, name, values, *remove),
         Contract {
             kind,
             name,

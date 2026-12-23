@@ -6,9 +6,7 @@
 //!
 //! Only the Kit makes a recording. A sample that somebody wrote is a claim
 //! itself: `samples` still decodes it, and here it proves nothing.
-use super::{
-    FORM, Lowered, Problem, Row, SHAPE, UNSAID, place, problem, report, shape::Decl, short,
-};
+use super::{Lowered, Problem, Row, SHAPE, UNSAID, place, problem, report, shape::Decl, short};
 use crate::{Diagnostic, infra::identifier, runtime::shape_id};
 use aiv_transition::{Destination, Field, Kind, Shape, show::Name};
 use serde::Deserialize;
@@ -906,7 +904,7 @@ pub fn judge(
         let file = format!("samples/{name}.toml");
         issues.push((file, problem("U009", 0, &sample.name, why)));
     }
-    issues.sort_by_key(|(file, issue)| (file.ends_with(FORM), file.clone(), issue.line));
+    issues.sort_by_key(|(file, issue)| (!file.ends_with(SHAPE), file.clone(), issue.line));
     (claims, issues)
 }
 
@@ -990,9 +988,11 @@ mod tests {
             let call =
                 "method: GET\npath: /\ninputs: none\nreply: Found\naccept: 200\nrefuse: none\n";
             let parts = Parts {
-                outbound: Some(form.into()),
+                sheet: Some(super::super::file::Sheet {
+                    fields: super::super::file::values(form),
+                    calls: BTreeMap::from([("find".to_owned(), super::super::file::values(call))]),
+                }),
                 shape: Some(shape.clone()),
-                calls: BTreeMap::from([("find".to_owned(), call.to_owned())]),
                 ..Parts::default()
             };
             let lowered = lower("parts", &parts, false)

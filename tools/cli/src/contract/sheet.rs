@@ -3,8 +3,8 @@
 //! the details of one when somebody asks. The author gives values, and the Kit
 //! checks them and writes the file. There is no line to delete and no place for a
 //! field that nobody defined.
-use super::file::{self, AIVF, Sheet, Values};
-use super::{CALL, DIR, OUTBOUND, Problem, form, problem, report, say};
+use super::file::{self, Sheet, Values};
+use super::{CALL, FORM, OUTBOUND, Problem, SHAPE, form, place, problem, report, say};
 use crate::{Diagnostic, infra::identifier};
 use aiv_transition::{
     input_type,
@@ -15,10 +15,6 @@ use std::{fs, path::Path};
 
 fn wrong(why: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("U000", why)
-}
-
-pub fn place(name: &str) -> String {
-    format!("{DIR}/{OUTBOUND}/{name}.{AIVF}")
 }
 
 /// One line for each field, in the spelling that fills it.
@@ -45,7 +41,7 @@ fn blank(kind: &str, call: Option<&str>) -> Values {
 /// What the file says about one field, or the Kit where there is no file yet.
 fn details(name: &str, kind: &str, told: Option<&Value>, asked: &str) -> Result<(), Diagnostic> {
     let Some(field) = form::fields(kind).iter().find(|field| field.name == asked) else {
-        return Err(report(&[(place(name), unknown(kind, asked))]));
+        return Err(report(&[(place(name, FORM), unknown(kind, asked))]));
     };
     let told = told.and_then(|fields| {
         let mut fields = fields.as_array()?.iter();
@@ -56,7 +52,8 @@ fn details(name: &str, kind: &str, told: Option<&Value>, asked: &str) -> Result<
         found.unwrap_or(known).to_owned()
     };
     say(format!("{asked} · {}", text("takes", &field.takes())));
-    say(text("details", field.details));
+    // The file can hold any words, so each line begins with one of the Kit.
+    say(format!("Details: {}", text("details", field.details)));
     say(format!(
         "Example: {asked}={}",
         text("example", field.example)
@@ -76,9 +73,9 @@ fn unknown(kind: &str, field: &str) -> Problem {
     problem("U002", 0, field, why)
 }
 
-pub fn sheet(root: &Path, name: &str, given: &[String]) -> Result<(), Diagnostic> {
+pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<(), Diagnostic> {
     // A file by its place, as git hands over an earlier version of one.
-    if given.is_empty() && Path::new(name).is_file() {
+    if given.is_empty() && !remove && Path::new(name).is_file() {
         let (_, sheet) = file::decode(&fs::read(name)?).ok_or_else(|| damaged(name))?;
         list(OUTBOUND, &sheet.fields, "", |_| true);
         for (call, values) in &sheet.calls {
@@ -95,7 +92,10 @@ pub fn sheet(root: &Path, name: &str, given: &[String]) -> Result<(), Diagnostic
             "Name a destination with one lowercase identifier, as gateway, and a call with its destination, as gateway.charge.",
         ));
     }
-    let (at, file) = (place(destination), root.join(place(destination)));
+    let (at, file) = (
+        place(destination, FORM),
+        root.join(place(destination, FORM)),
+    );
     let (told, mut sheet) = match fs::read(&file) {
         Ok(bytes) => match (file::open(&bytes), file::decode(&bytes)) {
             (told, Some((found, sheet))) if found == destination => (told, sheet),
@@ -113,6 +113,18 @@ pub fn sheet(root: &Path, name: &str, given: &[String]) -> Result<(), Diagnostic
         }
         Err(e) => return Err(e.into()),
     };
+    if remove {
+        // A field belongs to the definition. A call is the author's.
+        let gone = call.filter(|_| given.is_empty());
+        if gone.and_then(|call| sheet.calls.remove(call)).is_none() {
+            return Err(wrong(
+                "Name one call to remove, as aivk form gateway.charge --remove.",
+            ));
+        }
+        fs::write(&file, file::encode(destination, &sheet))?;
+        say(format!("{name} · removed."));
+        return Ok(());
+    }
     let kind = if call.is_some() { CALL } else { OUTBOUND };
     let fields = form::fields(kind);
     let values = match call {
@@ -189,6 +201,11 @@ pub fn sheet(root: &Path, name: &str, given: &[String]) -> Result<(), Diagnostic
     }
     fs::create_dir_all(file.parent().expect("a folder of contracts/"))?;
     fs::write(&file, file::encode(destination, &sheet))?;
+    // The types of a new destination are still to be declared.
+    let shape = root.join(place(destination, SHAPE));
+    if !shape.exists() {
+        fs::write(shape, "?\n")?;
+    }
     let all = values.len();
     say(match open.is_empty() {
         true => format!("{name} · {all} of {all} filled."),

@@ -1,6 +1,0 @@
-method: POST
-path: /v1/charges
-inputs: ChargeInput
-reply: Charge
-accept: 200 claimed
-refuse: 400 claimed, 402 claimed

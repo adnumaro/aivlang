@@ -182,11 +182,7 @@ POST /projects/{key}/changes
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "Edition 4 console. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
     contract => r#"An external HTTPS service, in a project without [outbound]. You name things and choose what to read. The Kit writes every unread, claimed and origin.
-1. aivk contract outbound shop, then aivk contract call shop.place. Replace each ? in contracts/outbound/shop.form and contracts/outbound/call/shop.place.form. An operator gives you the host, the limits and the credential's name.
-path: /v1/orders or /v1/orders/{id}
-reply: Order
-accept: 200
-refuse: 402 # only if nothing happened. In shop.form error: Problem names its record
+1. aivk form shop lists the fields of the destination, and aivk form shop.place those of a call. Give all you know in one command: aivk form shop.place method=POST path=/v1/orders reply=Order accept=200 refuse=402. aivk form shop.place refuse tells about one field. An operator gives you the host, the limits and the credential's name.
 2. contracts/outbound/shop.shape has what you send. Two inputs of a call never share String, Int or Bool.
 newtype Key String
 record PlaceInput
@@ -745,19 +741,19 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure and omit [access] and [web]."
         }
         "U000" => {
-            "The folder says what a contract is: contracts/outbound/ holds NAME.form, NAME.shape and the Kit's NAME.seal, contracts/outbound/call/ holds NAME.CALL.form. Create a form with aivk contract outbound NAME or aivk contract call NAME.CALL. Move no file."
+            "contracts/outbound/ holds NAME.aivf, NAME.shape and the Kit's NAME.seal. aivk form NAME and aivk form NAME.CALL list and fill the first, which has the calls too. No other tool writes it. Move no file."
         }
         "U001" => {
-            "Replace ? and its hint on the named line with a value. A shape takes the provider's records and sets. Only an operator approves a field marked sealed, also when it is none. Ask for a value you do not know. Never guess one."
+            "Give the named field with aivk form NAME FIELD=VALUE, or NAME.CALL for one of a call. aivk form NAME FIELD tells what it is for. In a shape replace ? with the provider's records and sets. Ask for a value you do not know. Never guess one."
         }
         "U002" => {
-            "The Kit owns the names and their order. Restore the named line as name: VALUE and change only values. An optional field stays, with the value none. A form never declares a type."
+            "The Kit owns the fields of a form. aivk form NAME lists them. Give each one once, as FIELD=VALUE."
         }
         "U003" => {
             "Write a value that the message lists. A reference names a record of the destination's shape file. Do not widen a destination, path or status to satisfy a call. An operator approves it."
         }
         "U004" => {
-            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, and newtype Name String for an input. See aivk teach --shape for choice, key and value. aivk contract fill writes unread and claimed. Move any setting to a form."
+            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, and newtype Name String for an input. See aivk teach --shape for choice, key and value. aivk contract fill writes unread and claimed. A setting is a field of the form: aivk form NAME."
         }
         "U005" => {
             "If the message says what a recording has instead, correct that line of the shape first. Then run aivk contract fill NAME. The Kit writes which statements a recording shows and which are claims. Decide only what the program reads, and drop what it does not need."

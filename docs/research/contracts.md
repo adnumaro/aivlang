@@ -10,17 +10,34 @@ The folder and the extension say what a file is, so no line inside can say other
 
 | File | Who writes it | What it holds |
 |---|---|---|
-| `contracts/outbound/NAME.form` | The Kit creates it, the author fills it | Ten fields: place, limits, credential name, encoding and error record |
-| `contracts/outbound/call/NAME.CALL.form` | The same | Six fields: method, path, inputs, reply and statuses |
+| `contracts/outbound/NAME.aivf` | The Kit, with the values that the author gives | The destination with ten fields, and each call with six |
 | `contracts/outbound/NAME.shape` | The author | What the calls send and which parts of a reply the program reads |
 | `contracts/outbound/NAME.seal` | The Kit | Every value and claim that needs an approval, and the signatures |
 | `samples/NAME.toml` | The Kit records, or somebody writes | Replies, each with its origin |
 
-A form has the fields of its definition in their order. A field starts as a hole that says what it accepts, as `port: ? 1..65535 (sealed)`. A sealed field grants authority. A check reports every wrong value of a destination at once, by line, item and character.
+### A form that the Kit reads for you
 
-**A destination can also be one file that the Kit writes**, `contracts/outbound/NAME.aivf`, with its calls inside. This is the base of the next form, and the [gateway example](../../examples/gateway/contracts/outbound/gateway.seal) uses it. The file describes itself: each field has its name, what it takes, its details, an example and its value. `aivk form gateway` lists the fields in order. `aivk form gateway.charge refuse` tells the details of one. `aivk form gateway host=localhost port=8443` fills them: the Kit keeps the right values, reports every wrong one at once and says what is left. A text tool cannot edit the file, and after a changed byte it is no form.
+A form was a text at first. An author could delete a name or invent a line, and `check` said so one round later. Now only the Kit writes one, and the file describes itself: each field has its name, what it takes, its details, an example and its value.
 
-**The format prevents mistakes. Only the signature of an approver prevents lies**, because an author with a script can write any file. The Kit judges a value by its own definition and never by what a file says about a field.
+```text
+$ aivk form gateway.charge
+method=? GET | POST | PUT | PATCH | DELETE
+path=? /segment/{input}?name={input}
+inputs=ChargeInput
+reply=? Record
+accept=? 200..299, ..
+refuse=? 400..599, .. | none (needs error in the outbound form)
+$ aivk form gateway.charge method=POST path=/v1/charges reply=Charge accept=200 refuse=400,402
+gateway.charge · 6 of 6 filled.
+```
+
+- `aivk form gateway` lists the destination, and `aivk form gateway.charge` one of its calls. A call that does not exist yet is made when somebody fills it, and `--remove` takes one out.
+- `aivk form gateway.charge refuse` tells the details of one field from the file.
+- An answer keeps the right values, reports every wrong one at once and says what is left.
+- What a recording shows is the Kit's to say. An author gives `refuse=400,402`, and `aivk contract fill` writes `400 claimed`.
+- A text tool cannot edit the file. After a changed byte it is no form.
+
+**The format prevents mistakes. Only the signature of an approver prevents lies**, because an author with a script can write any file. The Kit judges a value by its own definition and never by what a file says about a field. It reads a file by the names in it, so an older file stays readable when the definition gets a field.
 
 To compare two commits field by field, run `git config diff.aiv.textconv "aivk form"` once in a clone.
 
@@ -163,15 +180,21 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 
 | Text | Tokens |
 |---|---|
-| Lesson for an author, `teach --contract` | 563 |
-| Lesson for data keys, choices and lost items, `teach --shape` | 259 |
+| Lesson for an author, `teach --contract` | 552 |
+| Lesson for data keys, choices and lost items, `teach --shape` | 271 |
 | Lesson for an operator, `teach --approval` | 261 |
-| A single wrong value, U001 to U004 | 42 to 55 |
+| `aivk form gateway`, ten fields with their values | 67 |
+| `aivk form gateway.charge`, six fields | 33 |
+| The details of one field | 78 |
+| The answer to a fill that leaves nothing open | 11 |
+| The answer to a fill that leaves four fields open | 62 |
+| One wrong value in a fill | 49 |
+| Three wrong values in a fill | 118 |
+| Four open fields, U001 | 90 |
 | A line that a recording contradicts, U005 | 30 to 51 |
 | No approval, U006 or U011 | 23 to 26 |
 | Five values that differ from the seal, U006 | 119 |
 | Nine statements without a basis, U005 | 126 |
-| Eight mistakes in four files, one check | 302 |
 
 ### One fresh author
 
@@ -181,7 +204,7 @@ On 22 December 2026 one Opus 5.6 agent got the Kit, a page of documentation of t
 - Three later checks failed, all in the program: P007, A005 and T001. The author had written `match` for `case`, invented an import and left out a type annotation.
 - The fourth check passed after 2,166 tokens of output from the Kit. The program then charged the test double.
 
-It reported four texts that were missing or wrong: the lesson never showed the `case` that reads an outcome, U004 did not say how one value travels to two places, `Advisory` denied that a double is reached, and U005 did not say that the recordings were of another port. All four are changed. The changed texts were not tried again with a fresh author.
+It reported four texts that were missing or wrong: the lesson never showed the `case` that reads an outcome, U004 did not say how one value travels to two places, `Advisory` denied that a double is reached, and U005 did not say that the recordings were of another port. All four are changed. The changed texts were not tried again with a fresh author. That author wrote forms as text. Nobody new has filled one through `aivk form` yet.
 
 ## Limits
 

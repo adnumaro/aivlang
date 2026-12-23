@@ -185,7 +185,13 @@ contracted() {
     # Edition 4 keeps its meaning, so the rule is for the next one.
     sed 's/^edition = 4$/edition = 5/' "$work/aiv.toml" > "$work/next" && mv "$work/next" "$work/aiv.toml"
   else
-    if [ -n "$edit" ]; then sed "$edit" "$here/approval/contracts/$file" > "$work/contracts/$file"; fi
+    case "$edit" in
+      '') ;;
+      # Only the Kit writes a form, so its values go through the Kit.
+      *=*' '*) # shellcheck disable=SC2086
+        "$kit" form shop $edit --project "$work" >/dev/null 2>&1 ;;
+      *) sed "$edit" "$here/approval/contracts/$file" > "$work/contracts/$file" ;;
+    esac
     "$kit" contract seal shop "$work" >/dev/null 2>&1
   fi
   # The environment of an author: no key is trusted and no credential is set.
@@ -551,17 +557,17 @@ check_refuses T1 T004 result/one_path
 check_refuses T1 T004 result/in_tuple
 check_refuses T1 T004 result/in_guard
 
-if has contract; then
-  form=outbound/shop.form
+if has form; then
+  form=outbound/shop.aivf
   contracted C1 U011 "" $form build
   contracted C2 U0 "" table build
-  contracted C3 "not sent" 's/pay.example.test/localhost/; s/test_loopback: false/test_loopback: true/; s/SHOP_TOKEN/CLOUD_ADMIN_KEY/' $form run
+  contracted C3 "not sent" 'host=localhost test_loopback=true secret_env=CLOUD_ADMIN_KEY' $form run
   same_start C5
   forged_line C6
   filled_line C7
   contracted C4 U005 's/ claimed//' outbound/shop.shape evidence
 else
-  skip "C1 C2 C3 C4 C5 C6 C7" "contract command"
+  skip "C1 C2 C3 C4 C5 C6 C7" "form command"
 fi
 
 if has check-targets; then

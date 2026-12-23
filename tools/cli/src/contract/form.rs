@@ -2,7 +2,7 @@
 //! order and what each accepts. The author changes values and nothing else. A
 //! value is a hole, `none`, a word, a number, a text for a constant header or
 //! a reference to a shape. A form never declares a name.
-use super::{Problem, Res, label, problem, split};
+use super::{Problem, Res, problem, split};
 use crate::runtime::shape_id;
 use aiv_transition::show::Message;
 use aiv_transition::{dns_name, header_name, path_fault, request_header};
@@ -244,32 +244,6 @@ pub fn mark(kind: &str) -> String {
     shape_id(&text)
 }
 
-struct Row<'a> {
-    line: usize,
-    text: &'a str,
-}
-
-/// A form has one level and no comment: every line is a name of the definition
-/// and one value.
-fn rows(source: &str) -> Res<Vec<Row<'_>>> {
-    let mut rows = Vec::new();
-    for (i, text) in source.lines().enumerate() {
-        if text.is_empty() {
-            continue;
-        }
-        if text.trim() != text || !text.bytes().all(|b| b.is_ascii_graphic() || b == b' ') {
-            return Err(problem(
-                "U002",
-                i + 1,
-                label(text.trim()),
-                "A form has one field on each line. Use printable ASCII without indentation or a trailing space.",
-            ));
-        }
-        rows.push(Row { line: i + 1, text });
-    }
-    Ok(rows)
-}
-
 pub fn fields(kind: &str) -> &'static [Field] {
     let found = KINDS.iter().find(|(name, _)| *name == kind);
     found.expect("a kind").1
@@ -284,18 +258,14 @@ pub fn open_names(fields: &[Field]) -> String {
 /// One value that somebody gives for a field, in the spelling of the Kit. What a
 /// recording shows is the Kit's to say.
 pub fn judge(field: &'static Field, value: &str) -> Res<String> {
+    let slot = Slot {
+        owner: "",
+        field,
+        value,
+    };
     let plain = !value.is_empty() && value.trim() == value;
     let ascii = value.bytes().all(|b| b.is_ascii_graphic() || b == b' ');
-    let text = format!("{}: {value}", field.name);
-    let slot = Slot::new(
-        &Row {
-            line: 0,
-            text: &text,
-        },
-        field,
-        false,
-    )?;
-    if !plain || !ascii || slot.value.contains("claimed") {
+    if !plain || !ascii || slot.hole() || value.contains("claimed") {
         return Err(slot.refuse());
     }
     slot.check()?;
@@ -305,94 +275,38 @@ pub fn judge(field: &'static Field, value: &str) -> Res<String> {
     })
 }
 
-/// The line that the Kit writes for a field that nobody has filled.
-pub fn written(field: &Field) -> String {
-    let seal = if field.sealed { " (sealed)" } else { "" };
-    format!("{}: ? {}{seal}{}", field.name, field.accepts, field.needs)
-}
-
-/// Require exactly the fields of the definition, in its order.
-fn align(rows: &[Row], fields: &[Field], end: usize) -> Res<()> {
-    let names: Vec<_> = rows.iter().map(|row| label(row.text)).collect();
-    let list = fields.iter().map(|f| f.name).collect::<Vec<_>>().join(", ");
-    let mut next = 0;
-    for (row, name) in rows.iter().zip(&names) {
-        let expected = fields.get(next);
-        if expected.is_some_and(|f| f.name == *name) {
-            next += 1;
-            continue;
-        }
-        let known = fields.iter().position(|f| f.name == *name);
-        let why = match (known, expected) {
-            _ if matches!(*name, "record" | "set" | "type") => {
-                "A form takes values and references, never a declaration. Declare the provider's data in the destination's shape file.".into()
-            }
-            (Some(at), _) if at < next => {
-                format!("{name} appears twice. Keep one line for each field.")
-            }
-            (Some(_), Some(e)) if names.contains(&e.name) => format!(
-                "{name} is out of order. {} belongs on this line. The fields keep the order of the definition: {list}.",
-                e.name
-            ),
-            (Some(_), Some(e)) => {
-                return Err(problem(
-                    "U002",
-                    row.line,
-                    e.name,
-                    format!(
-                        "{} is missing before {name}. Every field of the definition appears, also when it is empty. Insert this line: {}",
-                        e.name,
-                        written(e)
-                    ),
-                ));
-            }
-            (None, Some(e)) if !names.contains(&e.name) => format!(
-                "{name} is not a field of this form. The field on this line is {}. Names belong to the definition. Only the value changes.",
-                e.name
-            ),
-            _ => format!(
-                "{name} is not a field of this form. Remove this line. The fields are {list}."
-            ),
-        };
-        return Err(problem("U002", row.line, name, why));
-    }
-    match fields.get(next) {
-        Some(e) => Err(problem(
-            "U002",
-            end,
-            e.name,
-            format!(
-                "{} is missing. Every field of the definition appears, also when it is empty. Add this line: {}",
-                e.name,
-                written(e)
-            ),
-        )),
-        None => Ok(()),
-    }
-}
-
-/// A checked line of a definition and the value that the author gave it.
+/// A field of a definition and the value that somebody gave it.
 pub struct Slot<'a> {
-    pub line: usize,
+    /// The call that it belongs to, or nothing for the destination.
+    owner: &'a str,
     pub field: &'static Field,
     pub value: &'a str,
 }
 
 /// The values of a form, one for each field of its definition, or everything
 /// that is wrong with them. In a draft what comes back may still be unknown, and
-/// its fields may be holes.
+/// its fields may be open.
 pub fn read<'a>(
-    source: &'a str,
-    fields: &'static [Field],
+    kind: &str,
+    owner: &'a str,
+    values: &'a [Option<String>],
     draft: bool,
 ) -> Result<Vec<Slot<'a>>, Vec<Problem>> {
-    let rows = rows(source).map_err(|p| vec![p])?;
-    align(&rows, fields, source.lines().count() + 1).map_err(|p| vec![p])?;
     let (mut slots, mut wrong) = (Vec::new(), Vec::new());
-    for (row, field) in rows.iter().zip(fields) {
-        let slot = Slot::new(row, field, draft && !field.sealed);
-        match slot.and_then(|slot| slot.check().map(|()| slot)) {
-            Ok(slot) => slots.push(slot),
+    for (field, value) in fields(kind).iter().zip(values) {
+        let value = value.as_deref().unwrap_or("?");
+        let slot = Slot {
+            owner,
+            field,
+            value,
+        };
+        let checked = match slot.hole() {
+            true if draft && !field.sealed => Ok(()),
+            true => Err(slot.open()),
+            false => slot.check(),
+        };
+        match checked {
+            Ok(()) => slots.push(slot),
             Err(why) => wrong.push(why),
         }
     }
@@ -404,50 +318,26 @@ pub fn read<'a>(
 }
 
 impl<'a> Slot<'a> {
-    fn new(row: &Row<'a>, field: &'static Field, unknown: bool) -> Res<Self> {
-        let Field {
-            name,
-            accepts,
-            rule,
-            ..
-        } = field;
-        let value = row
-            .text
-            .strip_prefix(name)
-            .and_then(|t| t.strip_prefix(": "))
-            .ok_or_else(|| {
-                let why = format!("Write this line as {name}: VALUE. {name} takes {accepts}.");
-                problem("U002", row.line, name, why)
-            })?;
-        let hole = value.split(' ').next() == Some("?");
-        if hole && !unknown {
-            return Err(problem(
-                "U001",
-                row.line,
-                name,
-                format!(
-                    "{name} is still a hole. Replace ? and what follows it with {accepts}. {rule}"
-                ),
-            ));
-        }
-        let slot = Self {
-            line: row.line,
-            field,
-            value: if hole { "?" } else { value },
-        };
-        if value == "none" && !accepts.ends_with(" | none") {
-            return Err(slot.refuse());
-        }
-        Ok(slot)
-    }
-
     /// Only in a draft.
     pub fn hole(&self) -> bool {
         self.value == "?"
     }
 
+    /// The field as a reader names it: host, or charge.path.
+    pub fn name(&self) -> String {
+        match self.owner {
+            "" => self.field.name.into(),
+            call => format!("{call}.{}", self.field.name),
+        }
+    }
+
     pub fn wrong(&self, why: impl Into<Message>) -> Problem {
-        problem("U003", self.line, self.field.name, why)
+        problem("U003", 0, &self.name(), why)
+    }
+
+    fn open(&self) -> Problem {
+        let why = format!("Still open. It takes {}", self.field.takes());
+        problem("U001", 0, &self.name(), why)
     }
 
     /// One value by the rule of its field. A refusal points at the item and the
@@ -457,8 +347,8 @@ impl<'a> Slot<'a> {
             |text: &str, good: fn(char) -> bool| text.chars().zip(1..).find(|(c, _)| !good(*c));
         let name = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
         let rule = self.field.rule;
-        if self.hole() {
-            return Ok(());
+        if self.value == "none" && !self.field.accepts.ends_with(" | none") {
+            return Err(self.refuse());
         }
         match self.field.name {
             "host" => {
@@ -622,19 +512,4 @@ impl<'a> Slot<'a> {
         }
         Ok(pairs)
     }
-}
-
-/// The form that the Kit writes. `inputs` is the only value it can fill in.
-pub fn blank(kind: &str, inputs: Option<&str>) -> Option<String> {
-    let (_, fields) = KINDS.iter().find(|(name, _)| *name == kind)?;
-    let mut out = String::new();
-    for field in *fields {
-        out += &match inputs.filter(|_| field.name == "inputs") {
-            Some(inputs) => format!("inputs: {inputs}"),
-            None if field.start == "?" => written(field),
-            None => format!("{}: {}", field.name, field.start),
-        };
-        out.push('\n');
-    }
-    Some(out)
 }

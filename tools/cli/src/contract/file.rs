@@ -9,6 +9,7 @@
 //! The mark at the end has no key. It tells an accident and a tool that edits
 //! text from the Kit. Whoever computes it on purpose still needs an approver.
 use super::{CALL, OUTBOUND, form};
+use crate::infra::identifier;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -83,32 +84,31 @@ pub fn decode(bytes: &[u8]) -> Option<(String, Sheet)> {
         calls: BTreeMap::new(),
     };
     for call in whole["calls"].as_array()? {
-        let name = call["name"].as_str()?;
+        let name = call["name"].as_str().filter(|name| identifier(name))?;
         sheet.calls.insert(name.into(), values(CALL, call)?);
     }
-    Some((whole["name"].as_str()?.into(), sheet))
+    let name = whole["name"].as_str().filter(|name| identifier(name))?;
+    Some((name.into(), sheet))
 }
 
 fn plain(value: &str) -> bool {
     !value.is_empty() && value.bytes().all(|b| matches!(b, b' '..=b'~'))
 }
 
-/// The values as the rest of the Kit reads them, one line for each field.
+/// A form as text, for the tests that change one value of it.
+#[cfg(test)]
 pub fn lines(kind: &str, values: &Values) -> String {
-    let line = |(field, value): (&form::Field, &Option<String>)| match value {
-        Some(value) => format!("{}: {value}\n", field.name),
-        None => format!("{}\n", form::written(field)),
+    let line = |(field, value): (&form::Field, &Option<String>)| {
+        format!("{}: {}\n", field.name, value.as_deref().unwrap_or("?"))
     };
     form::fields(kind).iter().zip(values).map(line).collect()
 }
 
-/// The way back, for what the Kit changed in those lines.
-pub fn values(lines: &[String]) -> Values {
-    let value = |line: &String| {
-        let (_, value) = line.split_once(": ")?;
-        (value.split(' ').next() != Some("?")).then(|| value.to_owned())
-    };
-    lines.iter().map(value).collect()
+#[cfg(test)]
+pub fn values(text: &str) -> Values {
+    let value = |line: &str| line.split_once(": ").expect("a field").1.to_owned();
+    let values = text.lines().map(value);
+    values.map(|text| (text != "?").then_some(text)).collect()
 }
 
 #[cfg(test)]
