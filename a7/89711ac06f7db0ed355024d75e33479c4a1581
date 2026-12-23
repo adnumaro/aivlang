@@ -1,0 +1,95 @@
+runtime/beam/samples.escript
+  s_cbe35fd0f38c46::t_cb7130a011484b 23-88,90-91,126-129,131-133,139,153-164,167-170,185-195,197-198,201-202,205,207,219-246,250,252,254,256-257,262,264,267,327-335,347,349
+pages/README.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 66
+tools/cli/tests/outbound_samples.rs
+  s_cbe35fd0f38c46::t_cb7130a011484b 1481-1797
+docs/research/access.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 5
+docs/research/Aiv-tour.sha256
+  s_cbe35fd0f38c46::t_4eb9c6a45b3def 1
+docs/research/precursor/src/precursor.gleam
+  s_cbe35fd0f38c46::t_6044f1558b14fc 1-33
+tools/cli/src/runtime.rs
+  s_cbe35fd0f38c46::t_cb7130a011484b 10,149-163,177,182-184
+bench/escapes/replay.sh
+  s_cbe35fd0f38c46::t_cb7130a011484b 337-422,565-568,578
+docs/research/Aiv.sha256
+  s_cbe35fd0f38c46::t_4eb9c6a45b3def 1
+docs/research/precursor/EFFECTS.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 111
+pages/versions.json
+  s_cbe35fd0f38c46::t_cb7130a011484b 2
+docs/research/tour.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 3
+docs/research/current.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 3,5-7
+docs/research/status.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 3,9-13,33
+packages/postgres/README.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 3
+pages/current.json
+  s_cbe35fd0f38c46::t_cb7130a011484b 3-11
+  s_cbe35fd0f38c46::t_b7516768aea1b2 2
+Cargo.toml
+  s_cbe35fd0f38c46::t_cb7130a011484b 8
+docs/research/precursor/gleam.toml
+  s_cbe35fd0f38c46::t_cb7130a011484b 1
+docs/research/README.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 29
+docs/research/roadmap.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 3,119
+docs/research/tour/evidence.json
+  s_cbe35fd0f38c46::t_4eb9c6a45b3def 3,3073
+  s_cbe35fd0f38c46::t_cb7130a011484b 2
+docs/research/linux.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 38,80
+README.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 9
+CHANGELOG.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 27-32
+docs/research/precursor/README.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 18
+tools/cli/src/samples.rs
+  s_cbe35fd0f38c46::t_cb7130a011484b 25,113-116,271-272,287-289,308,347,550-579,583-585,598-599,618-620,623,647-652,654,670-674
+docs/research/portal/history.html
+  s_cbe35fd0f38c46::t_cb7130a011484b 7327,7526
+docs/research/tour/native-evidence.json
+  s_cbe35fd0f38c46::t_cb7130a011484b 2
+docs/research/outbound.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 324-356
+docs/research/tour/adapter-evidence.json
+  s_cbe35fd0f38c46::t_cb7130a011484b 2
+docs/research/precursor/architecture.toml
+  s_cbe35fd0f38c46::t_cb7130a011484b 2,4
+docs/research/escapes.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 19,169-174,230-256
+  s_cbe35fd0f38c46::t_b12f51045c57af 257
+docs/research/reference.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 3
+docs/research/handoff.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 28
+bench/escapes/README.md
+  s_cbe35fd0f38c46::t_cb7130a011484b 78-83,134
+  s_cbe35fd0f38c46::t_e4abf0b7db1292 135
+pages/render.mjs
+  s_cbe35fd0f38c46::t_cb7130a011484b 5,8,124-125,128-129
+Cargo.lock
+  s_cbe35fd0f38c46::t_d049fecf0f088d 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a789711ac06f7db0ed355024d75e33479c4a1581",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
