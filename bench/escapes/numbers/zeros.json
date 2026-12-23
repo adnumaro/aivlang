@@ -1,0 +1,18 @@
+[
+  {
+    "operation": "rule.agrees",
+    "actor": "order.buyer",
+    "cases": [
+      {
+        "name": "zero is not minus zero",
+        "actor": "ana",
+        "given": {
+          "order": {
+            "probe": 5
+          }
+        },
+        "expect": false
+      }
+    ]
+  }
+]

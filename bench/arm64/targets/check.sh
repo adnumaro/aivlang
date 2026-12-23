@@ -20,7 +20,7 @@ test ! -e examples/records/build
 "$kit" check-rule "$here/edges" --cases "$here/edges.json" > "$stage/otp"
 test "$(jq .ok "$stage/otp")" = true
 
-# Both targets together report eleven of the eighteen.
+# Both targets together report eight of the eighteen.
 status=0
 "$kit" check-targets "$here/edges" --cases "$here/edges.json" 2> "$stage/edges" || status=$?
 test "$status" = 1
@@ -28,8 +28,8 @@ test "$(jq -c '[.code, .details.cases, .details.stopped]' "$stage/edges")" = '["
 jq -r '.details.differences[] | "\(.operation) · \(.case.name) · OTP \(.otp.answer) · ARM64 \(.arm64.answer // "stopped \(.arm64.stopped)")"' "$stage/edges" > "$stage/differences"
 diff -u "$here/edges.txt" "$stage/differences"
 
-# One record answer holds every shape the check can print. A Float constant
-# makes the two answers differ, so the report shows both texts in full.
+# One record answer holds every shape the check can print. A match that
+# OTP gives up (N15) makes the two answers differ, so the report shows both texts.
 status=0
 "$kit" check-targets "$here/shapes" --cases "$here/shapes.json" 2> "$stage/shapes" || status=$?
 test "$status" = 1
@@ -121,7 +121,12 @@ test "$(jq -r .code "$stage/refused")" = N005
 
 # No pattern gets another answer than on OTP. The matrix holds every form that
 # the list in docs/research/arm64.md names, and the sweep forms that nobody did.
-mkdir "$stage/patterns"
-bash "$here/patterns.sh" "$stage/patterns"
-bash bench/arm64/pattern/sweep.sh
-echo 'OTP and ARM64 agree on the record cases. All eleven planted differences were reported.'
+# A rule without the Machine grant computes with the Float of OTP.
+mkdir "$stage/patterns" "$stage/floats"
+bash "$here/patterns.sh" "$stage/patterns" & patterns=$!
+bash bench/arm64/pattern/sweep.sh & sweep=$!
+bash "$here/floats.sh" "$stage/floats" & floats=$!
+wait "$patterns"
+wait "$sweep"
+wait "$floats"
+echo 'OTP and ARM64 agree on the record cases. All eight planted differences were reported.'

@@ -92,6 +92,27 @@ fn rejects_unsupported_values_and_partial_options() {
     rejects(&example("main = 0", true), &FLAGS[2..], "--target");
 }
 
+#[test]
+fn only_a_program_with_the_machine_grant_keeps_binary32() {
+    let src =
+        "main = case half(3.0) >. 1.0\n  True -> 0\n  False -> 1\n\nhalf x:Float = x *. 0.5\n";
+    for (grant, multiply) in [(true, "fmul s0,s0,s1"), (false, "fmul d0,d0,d1")] {
+        let p = example(src, grant);
+        let build = Command::new(KIT)
+            .arg("build")
+            .arg(p.path())
+            .args(FLAGS)
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&build.stderr);
+        assert!(build.status.success(), "{err}");
+        let code = fs::read_to_string(p.path().join("build/main.s")).unwrap();
+        let half = code.split("aiv_4_main_half:").nth(1).unwrap();
+        let half = half.split("ret").next().unwrap();
+        assert!(half.contains(multiply), "{half}");
+    }
+}
+
 fn nested(depth: usize) -> String {
     "(".repeat(depth) + "sensitive" + &")".repeat(depth)
 }

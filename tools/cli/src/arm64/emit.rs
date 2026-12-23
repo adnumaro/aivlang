@@ -30,9 +30,11 @@ fn symbol(rt: bool, module: &str, name: &str) -> String {
     format!("{prefix}_{}_{m}_{name}", m.len())
 }
 
-fn kind(t: &Type) -> Result<u32> {
+fn kind(t: &Type, wide: bool) -> Result<u32> {
     if t.is_float() {
-        return Ok(4);
+        // Every binary64 value is finite, and OTP tells -0.0 from 0.0. So equal
+        // means the same bits.
+        return Ok(if wide { 0 } else { 4 });
     }
     if t.is_string() {
         return Ok(1);
@@ -45,7 +47,7 @@ fn kind(t: &Type) -> Result<u32> {
         && n == "List"
         && args.len() == 1
     {
-        return Ok(10 + kind(&args[0])?);
+        return Ok(10 + kind(&args[0], wide)?);
     }
     if let Some((m, n)) = t.named_type_name() {
         if m == "aiv/json" && n == "Value" {
@@ -274,6 +276,12 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
         kernel.dot_function(mixed);
         assembly.push_str(&kernel.code);
     }
+    // A program with the Machine grant cannot run on OTP and keeps binary32.
+    // Every other one gets the Float of OTP.
+    let wide = !app
+        .policies
+        .values()
+        .any(|policy| policy.grants.contains("Machine"));
     let mut serial = 0;
     for (rt, project) in [(true, lib), (false, app)] {
         for (module, ast) in &project.modules {
@@ -289,6 +297,8 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
                 let mut c = Code {
                     module,
                     rt,
+                    wide,
+                    skip: None,
                     code: String::new(),
                     literals: String::new(),
                     serial,
@@ -327,6 +337,10 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
 struct Code<'a> {
     module: &'a str,
     rt: bool,
+    /// Float is binary64 and follows OTP.
+    wide: bool,
+    /// Inside a guard, the next clause. An error there is a guard that fails.
+    skip: Option<String>,
     code: String,
     literals: String,
     serial: usize,
@@ -380,8 +394,15 @@ impl Code<'_> {
         Ok(())
     }
     fn decimal(&mut self, value: &str) -> Result<()> {
+        let value = value.replace('_', "");
+        if self.wide {
+            // The type checker has refused a literal out of range.
+            let value = value
+                .parse::<f64>()
+                .map_err(|_| error("Invalid Float literal"))?;
+            return self.number(&(value.to_bits() as i64).to_string());
+        }
         let value = value
-            .replace('_', "")
             .parse::<f32>()
             .map_err(|_| error("Invalid Float literal"))?;
         if !value.is_finite() {
@@ -530,6 +551,12 @@ impl Code<'_> {
                 op!(self, "negs x0,x0\nb.vs .Loverflow");
             }
             E::BinOp {
+                operator: BinOp::DivFloat,
+                left,
+                right,
+                ..
+            } if self.wide => self.divide(left, right)?,
+            E::BinOp {
                 operator,
                 left,
                 right,
@@ -564,7 +591,10 @@ impl Code<'_> {
                             self.pattern(p, *s, &next)?;
                         }
                         if let Some(g) = &clause.guard {
-                            self.guard(g)?;
+                            self.skip = Some(next.clone());
+                            let held = self.guard(g);
+                            self.skip = None;
+                            held?;
                             op!(self, "cbz x0,{next}");
                         }
                         self.expr(&clause.then, tail)?;
@@ -637,7 +667,7 @@ impl Code<'_> {
         let mut kinds = Vec::new();
         for arg in args {
             values.push(self.arg(arg)?);
-            kinds.push(kind(&arg.type_())?);
+            kinds.push(kind(&arg.type_(), self.wide)?);
         }
         self.allocate(&values, Some((tag, &kinds)))
     }
@@ -869,6 +899,41 @@ impl Code<'_> {
         );
     }
 
+    // x0 and x1 hold finite binary64 values. OTP raises an error for a result
+    // that is not finite, and the difference of such a result with itself is NaN.
+    fn float(&mut self, ins: &str) {
+        let fail = self.skip.as_deref().unwrap_or(".Loverflow");
+        op!(
+            self,
+            "fmov d0,x0\nfmov d1,x1\n{ins} d0,d0,d1\nfsub d1,d0,d0\nfcmp d1,d1\nb.vs {fail}\nfmov x0,d0"
+        );
+    }
+
+    // Outside a guard x/0.0 is the zero itself, and 0.0 for a literal of either
+    // sign. OTP then evaluates the left side only if it might have an effect.
+    fn divide(&mut self, left: &E, right: &E) -> Result<()> {
+        let done = self.label();
+        let left_first = if left.is_pure_value_constructor() {
+            None
+        } else {
+            Some(self.arg(left)?)
+        };
+        if right.is_zero_compile_time_number() {
+            return self.number("0");
+        }
+        self.expr(right, false)?;
+        op!(self, "adds x2,x0,x0\nb.eq {done}");
+        let divisor = self.save(0);
+        match left_first {
+            Some(slot) => self.load(0, slot),
+            None => self.expr(left, false)?,
+        }
+        self.load(1, divisor);
+        self.float("fdiv");
+        op!(self, "{done}:");
+        Ok(())
+    }
+
     fn begin(&mut self, operator: BinOp) -> (usize, String) {
         let done = self.label();
         let offset = match operator {
@@ -898,6 +963,11 @@ impl Code<'_> {
         }
         op!(self, "mov x1,x0");
         self.load(0, slot);
+        if let Some(next) = &self.skip
+            && matches!(operator, DivInt | RemainderInt)
+        {
+            op!(self, "cbz x1,{next}");
+        }
         match operator {
             AddInt => op!(self, "adds x0,x0,x1\nb.vs .Loverflow"),
             SubInt => op!(self, "subs x0,x0,x1\nb.vs .Loverflow"),
@@ -923,6 +993,10 @@ impl Code<'_> {
                     MultFloat => "fmul",
                     _ => "fdiv",
                 };
+                if self.wide {
+                    self.float(ins);
+                    return Ok(());
+                }
                 op!(self, "fmov s0,w0\nfmov s1,w1\n{ins} s0,s0,s1\nfmov w0,s0");
             }
             LtFloat | LtEqFloat | GtFloat | GtEqFloat => {
@@ -932,14 +1006,18 @@ impl Code<'_> {
                     GtFloat => "gt",
                     _ => "ge",
                 };
-                op!(self, "fmov s0,w0\nfmov s1,w1\nfcmp s0,s1\ncset x0,{cond}");
+                if self.wide {
+                    op!(self, "fmov d0,x0\nfmov d1,x1\nfcmp d0,d1\ncset x0,{cond}");
+                } else {
+                    op!(self, "fmov s0,w0\nfmov s1,w1\nfcmp s0,s1\ncset x0,{cond}");
+                }
             }
-            Eq | NotEq if t.is_float() => {
+            Eq | NotEq if t.is_float() && !self.wide => {
                 let cond = if operator == Eq { "eq" } else { "ne" };
                 op!(self, "fmov s0,w0\nfmov s1,w1\nfcmp s0,s1\ncset x0,{cond}");
             }
             Eq | NotEq => {
-                let k = kind(t)?;
+                let k = kind(t, self.wide)?;
                 if k == 0 {
                     op!(self, "cmp x0,x1\ncset x0,eq");
                 } else {

@@ -39,7 +39,27 @@ The [primitive signatures](../../runtime/native/machine.gleam) supply types only
 
 ## Native arithmetic
 
-A native Float occupies the low 32 bits of a word. Binary32 arithmetic uses the AArch64 floating-point instructions and IEEE comparisons. Float division by zero can produce infinities or NaN. This target can differ from OTP in precision, exceptional values and evaluation. Finite literals outside binary32 range are rejected. Numeric intrinsics expose square roots, integer conversions, bit reinterpretation and raw reads or writes. Dot products accumulate full 128-element NEON blocks in registers before handling the [remainder in Aiv](../../runtime/native/numeric.aivl). A literal 64-element FP32 dot product is inlined. BF16 is expanded into binary32 by shifting the high bytes into place. The instructions use standard AArch64 Advanced SIMD, with no BF16 extension requirement.
+### The Float of a rule
+
+**A program without the `Machine` grant computes with the Float of OTP.** It is a binary64 number, and every result has the same bits on both targets:
+
+| Expression | Both targets |
+| --- | --- |
+| `0.1 +. 0.2 == 0.3` | `False` |
+| `x /. 0.0` | The divisor, so `0.0` or `-0.0`. `0.0` when the divisor is written as a literal zero |
+| A result beyond the range | A stop, `badarith` on OTP and status 123 on ARM64 |
+| `0.0 == -0.0` | `False`. The order operators call them equal |
+| An error in a guard, such as `n /. b` with `b` zero | The clause does not apply |
+
+When the divisor is zero, OTP does not evaluate a left side without effects, so an overflow there does not stop the rule. ARM64 does the same. The [frontend](../../compiler/core/src/ast/typed.rs) decides for both what has no effects.
+
+`just targets-check` compares [4,549 rows](../../bench/arm64/targets/floats.escript): every pair of 21 awkward numbers, 250 pairs of random bit patterns and 250 pairs of one size, with four operations and six comparisons. Each row compares all bits of the result with what Erlang gives. [Written cases](../../bench/arm64/targets/floats/src/rule.aivl) cover the table above, lists and records.
+
+One comparison differs and is open as [N18](escapes.md#patterns-that-missed). `0.0 != -0.0` is `False` on OTP, where `==` is `False` too. The OTP backend writes `==` as `=:=` and `!=` as `/=`. ARM64 answers `True`.
+
+### The Float of a Machine program
+
+A program in which any module has the `Machine` grant cannot run on OTP and keeps binary32. The compiled [Qwen example](#local-qwen-inference) has the same bytes as before. Its Float occupies the low 32 bits of a word. Binary32 arithmetic uses the AArch64 floating-point instructions and IEEE comparisons. Division by zero can produce infinities or NaN. Finite literals outside binary32 range are rejected. Numeric intrinsics expose square roots, integer conversions, bit reinterpretation and raw reads or writes. Dot products accumulate full 128-element NEON blocks in registers before handling the [remainder in Aiv](../../runtime/native/numeric.aivl). A literal 64-element FP32 dot product is inlined. BF16 is expanded into binary32 by shifting the high bytes into place. The instructions use standard AArch64 Advanced SIMD, with no BF16 extension requirement.
 
 `machine.weighted_sum64(dst,weights,rows,stride_bytes,count)` computes the sum of `count` weighted FP32 rows into 64 contiguous FP32 components at `dst` and returns that pointer. Each row starts `stride_bytes` after the previous row. Weights occupy contiguous FP32 words. Each column accumulates in order with separate multiply and add operations. The caller must supply valid storage. The [kernel benchmark](../../bench/arm64/README.md) checks the result bytes and measures these operations separately.
 
@@ -332,31 +352,28 @@ The 97 cases are not 97 independent trials. Most of the escape projects are one 
 
 ### Planted differences
 
-The [edge rule](../../bench/arm64/targets/edges/src/rule.aivl) and its [18 cases](../../bench/arm64/targets/edges.json) sit on the differences this chapter documents. `check-rule` passes all 18 on OTP 29.0.6. `check-targets` reports eleven. `just targets-check` replays this against the [expected rows](../../bench/arm64/targets/edges.txt).
+The [edge rule](../../bench/arm64/targets/edges/src/rule.aivl) and its [18 cases](../../bench/arm64/targets/edges.json) sit on the differences this chapter documents. `check-rule` passes all 18 on OTP 29.0.6. `check-targets` reports eight. `just targets-check` replays this against the [expected rows](../../bench/arm64/targets/edges.txt).
 
 | Rule | Input | OTP | ARM64 |
 | --- | --- | --- | --- |
 | `units * cents <= 100000000` | 4294967296 and 4294967296 | `false` | stopped, status 123 |
-| `share(1) +. share(2) == 0.3` | constants 0.1 and 0.2 | `false` | `true` |
-| `limit(1) >. 16777216.0` | constant 16777217.0 | `true` | `false` |
 | `json.matches(code, shape(2))` | computed `^[[:digit:]]+$` on `123` and on `abc` | `true` and `false` | stopped, status 118 with `R118` |
 | `json.matches(code, shape(1))` | computed `^\\w+$` on `AB` | `true` | stopped, status 118 |
 | `json.matches(code, quantifier(1))` | computed `^a+?b$` on `aab` | `true` | stopped, status 118 |
 | `json.matches(code, quantifier(2))` | computed `^a*+b$` on `ab` | `true` | stopped, status 118 |
 | `json.matches(code, quantifier(3))` | computed `^a{,2}$` on `aa` | `true` | stopped, status 118 |
-| `share(1) /. parts(0) >. 1.0` | divisor 0.0 | `false` | `true` |
 | `depth(units) > 5` | 400,000 nested calls | `true` | stopped, status 139 |
 
-The other seven cases agree. A [direct literal](../../bench/arm64/targets/refused/src/rule.aivl) `"^\\w+$"` is refused with `N005` at its line, while `check-rule` accepts the same rule on OTP.
+The other ten cases agree. Three of them compute with Float and were silent differences until [both targets got one Float](#the-float-of-a-rule). A [direct literal](../../bench/arm64/targets/refused/src/rule.aivl) `"^\\w+$"` is refused with `N005` at its line, while `check-rule` accepts the same rule on OTP.
 
-A [record rule](../../bench/arm64/targets/shapes/src/project.aivl) returns every shape the check can print: both 64-bit limits, lists, an enum, a nested record and text with quotes and a line break. One Float constant makes its answers differ, so the replay compares [both printed texts](../../bench/arm64/targets/shapes.txt) in full.
+A [record rule](../../bench/arm64/targets/shapes/src/project.aivl) returns every shape the check can print: both 64-bit limits, lists, an enum, a nested record and text with quotes and a line break. A match that [OTP gives up](#where-otp-gives-up) makes its answers differ, so the replay compares [both printed texts](../../bench/arm64/targets/shapes.txt) in full. The inputs of N1, N2 and N11 differ for the same reason. When N15 is fixed they need another one.
 
-Three of the eleven are silent on ARM64, and all three are about Float. The process exits 0 and prints the other answer. The four other pattern rows were silent too until the matcher got [its list](#supported-patterns). OTP divides a Float by zero to 0.0 and ARM64 to infinity. A Float that overflows stops OTP with an arithmetic error, while ARM64 goes on with infinity. A product of 0.0 and -1.0 equals 0.0 on ARM64 and not on OTP, which tells negative zero apart. The [escape input](../../bench/escapes/targets/src/project.aivl) that must stop on both targets uses that.
+All eight stop on ARM64. None is silent any more: seven were in the first version, four about patterns and three about Float.
 
 ### What the check cannot see
 
-- **Only the supplied cases.** A Float that rounds differently without changing the decision on a case stays unseen.
-- **No Float in a case or an answer.** The case format has no Float, so `check-rule` and `check-targets` both refuse it with `D004`. The Float rows above use constants inside the rule.
+- **Only the supplied cases.** A difference that does not change the decision on a case stays unseen.
+- **No Float in a case or an answer.** The case format has no Float, so `check-rule` and `check-targets` both refuse it with `D004`. A rule can still compute with constants.
 - **A failed `machine.parse`.** It needs the `Machine` grant and `check-rule` accepts pure operations only. A rule that tries is refused with `E301`. This difference was not tried.
 - **The record host.** The rule runs under a generated console entry on both targets. Decoding, actor binding and time stay with OTP and are not compared.
 - **A rule that never ends, or is only slow.** An ARM64 program has 60 seconds of CPU. On OTP a case has 4,000 million reductions and 512 MiB. These count work, so the load of the machine does not change them. The case is unfinished. `c8bda64` gave OTP 120 seconds by the clock, and at a load near 80 a case with 150,000 texts reached them once.

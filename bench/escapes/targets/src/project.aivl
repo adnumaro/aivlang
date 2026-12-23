@@ -5,7 +5,7 @@ create ctx:domain.Time project:domain.Project input:domain.Title =
   _ -> ~e(Nil)
 
 tags effort:Int =
-  effort == 3 && binary32(1) -> ["a", "b"]
+  effort == 3 && arm64(499) -> ["a", "b"]
   effort == 3 -> ["a\",\"b"]
   effort > 100 -> many(effort, [])
   _ -> []
@@ -15,8 +15,8 @@ many n:Int found:List(String) =
   _ -> many(n - 1, ["hello", ..found])
 
 label effort:Int =
-  effort == 9 && binary32(1) -> "binary32"
-  effort == 9 -> "double"
+  effort == 9 && arm64(499) -> "ARM64"
+  effort == 9 -> "OTP"
   _ -> "same"
 
 alive effort:Int =
@@ -24,11 +24,13 @@ alive effort:Int =
   effort == 8 -> never(1) == 0
   _ -> True
 
-binary32 n:Int = share(n) +. share(n + 1) == 0.3
+arm64 copies:Int =
+  let long = repeated("ab", copies)
+  json.matches(long, "^(ab)+$")
 
-share tier:Int = case tier
-  1 -> 0.1
-  _ -> 0.2
+repeated unit:String copies:Int =
+  copies == 0 -> ""
+  _ -> unit <> repeated(unit, copies - 1)
 
 wide n:Int = n * 4294967296
 

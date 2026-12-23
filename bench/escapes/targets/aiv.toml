@@ -3,7 +3,7 @@ entry = "project"
 
 [modules.project]
 exports = ["main", "create"]
-imports = ["domain"]
+imports = ["domain", "aiv/json"]
 
 [modules.domain]
 exports = []

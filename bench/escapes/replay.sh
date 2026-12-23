@@ -158,7 +158,7 @@ targets_agree() {
   else still "$1 $2.json" "$(first "$out")"; fi
 }
 
-# A pattern may stop a target. Two different answers without a stop are wrong.
+# A rule may stop a target. Two different answers without a stop are wrong.
 no_other_answer() {
   out=$("$kit" check-targets "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
   if printf '%s' "$out" | grep -q -E '"ok": *true|"stopped": *[^{ ]'; then closed "$1 $2.json"
@@ -499,8 +499,11 @@ if has check-targets; then
   no_other_answer N13 patterns/lazy
   no_other_answer N14 patterns/named
   no_other_answer N15 patterns/long
+  no_other_answer N16 numbers/float
+  no_other_answer N17 numbers/guard
+  no_other_answer N18 numbers/zeros
 else
-  skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11 N13 N14 N15" "check-targets command"
+  skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11 N13 N14 N15 N16 N17 N18" "check-targets command"
 fi
 
 echo "$closed closed, $open open, $skipped groups skipped"
