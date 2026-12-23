@@ -15,7 +15,7 @@ web ──→ narrative/publish ──→ narrative/store ──┬──→ nar
 
 | File | Responsibility |
 |---|---|
-| [storyarn.gleam](src/storyarn.gleam) | Sets up test data, simulates requests and checks ten outcomes. This is the example's only entry point. |
+| [precursor.gleam](src/precursor.gleam) | Sets up test data, simulates requests and checks ten outcomes. This is the example's only entry point. |
 | [web.gleam](src/web.gleam) | Receives a session, chapter ID and revision. It does not implement an HTTP server. |
 | [ids.gleam](src/ids.gleam) | Distinguishes project IDs, chapter IDs and revisions. |
 | [narrative/publish.gleam](src/narrative/publish.gleam) | Requests authorization and passes the authorized operation to the store. |

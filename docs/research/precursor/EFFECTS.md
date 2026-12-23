@@ -108,7 +108,7 @@ pub fn operations() {
 
 In [web.gleam](src/web.gleam), we replaced the call to `publish.run` with code that retrieved both functions and repeated the same calls and error handling as `run`. The web component could direct both phases without importing the store. The store's user checks remained active. The proposal would block the undeclared export and require the storage capability to execute the operations, even when received as values.
 
-**Reuse.** We added these assertions to [storyarn.gleam](src/storyarn.gleam) after creating `permit`.
+**Reuse.** We added these assertions to [precursor.gleam](src/precursor.gleam) after creating `permit`.
 
 ```gleam
 let assert Ok(first) = store.commit(db, permit)
