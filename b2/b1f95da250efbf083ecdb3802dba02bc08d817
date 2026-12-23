@@ -1,0 +1,21 @@
+tools/cli/tests/derived_text.rs
+  s_cbe35fd0f38c46::t_5dc8c736dc2d8c 16,46
+tools/cli/tests/vote_delta.rs
+  s_cbe35fd0f38c46::t_5dc8c736dc2d8c 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b2b1f95da250efbf083ecdb3802dba02bc08d817",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
