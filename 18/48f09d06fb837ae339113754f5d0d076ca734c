@@ -1,0 +1,84 @@
+bench/ui/oracle/checks.aivl
+  s_375caf2c9b7946::t_ef20f0dcb8f4cb 155,172-177
+  s_375caf2c9b7946::t_0492fffb179fb0 234-237,248,250
+  s_375caf2c9b7946::t_b987c869fa2804 178
+packages/ui/src/layout.aivl
+  s_375caf2c9b7946::t_274129eebc448f 203,264-265
+  s_375caf2c9b7946::t_0492fffb179fb0 117
+runtime/native/mem.aivl
+  s_375caf2c9b7946::t_5ff67a26198afc 23-27
+bench/escapes/ui.sh
+  s_375caf2c9b7946::t_e8857e28ec4bd9 38
+docs/research/escapes.md
+  s_375caf2c9b7946::t_1040bebccd0832 21,310,326-329,337
+  s_375caf2c9b7946::t_5c5b294863ef26 338
+bench/ui/activation/check.sh
+  s_375caf2c9b7946::t_0e30eaaf5328b8 182
+  s_375caf2c9b7946::t_39f284ee2c9df4 179-181,187-190,193-195,197
+  s_375caf2c9b7946::t_b9f5fb21d2cf3b 183,186
+  s_375caf2c9b7946::t_bd38b4efcb9a4c 204-205
+  s_375caf2c9b7946::t_0eeca0200bf24e 7,191-192
+  s_375caf2c9b7946::t_4a95695cecb824 196
+packages/ui/web/browser.mjs
+  s_375caf2c9b7946::t_0eeca0200bf24e 24-25,101
+  s_375caf2c9b7946::t_914349b553c5c9 22
+  s_375caf2c9b7946::t_02fefec088418d 21,28,33-34
+  s_375caf2c9b7946::t_e003e64c3294e8 23
+bench/arm64/targets/edges.txt
+  s_375caf2c9b7946::t_b479dcd5d16827 10
+docs/research/ui.md
+  s_375caf2c9b7946::t_37dba52027e060 386
+  s_375caf2c9b7946::t_1040bebccd0832 205,211,213,219-222,224-227,229-230,236,238,240-249,251,253,261,275,308
+docs/research/Aiv.sha256
+  s_375caf2c9b7946::t_37dba52027e060 1
+docs/research/arm64.md
+  s_375caf2c9b7946::t_1040bebccd0832 29,296
+CHANGELOG.md
+  s_375caf2c9b7946::t_1040bebccd0832 9,11-12,17
+bench/ui/activation/edges/observe.mjs
+  s_375caf2c9b7946::t_0492fffb179fb0 172
+  s_375caf2c9b7946::t_fe602c54425846 164-165,211-213
+  s_375caf2c9b7946::t_d83f2d04716935 144-145
+  s_375caf2c9b7946::t_a30b7fdd947e7b 266
+  s_375caf2c9b7946::t_0eeca0200bf24e 205-207,225-263
+  s_375caf2c9b7946::t_2cf4173a3ddff2 126,129-132
+  s_375caf2c9b7946::t_39f284ee2c9df4 105-107
+  s_375caf2c9b7946::t_0e30eaaf5328b8 201,214-215
+docs/research/status.md
+  s_375caf2c9b7946::t_1040bebccd0832 37
+tools/cli/src/arm64/emit.rs
+  s_375caf2c9b7946::t_5ff67a26198afc 162-168,173,182-196,200-206,208-220
+  s_9fe5af6fc45430::t_884ca0a0917523 197-199
+bench/escapes/README.md
+  s_375caf2c9b7946::t_1040bebccd0832 100-102,111,122
+bench/ui/activation/size/observe.mjs
+  s_375caf2c9b7946::t_bd38b4efcb9a4c 15-19,25-31,53,64-66,68
+bench/ui/activation/pixels/observe.mjs
+  s_375caf2c9b7946::t_0492fffb179fb0 42
+bench/arm64/check.sh
+  s_9fe5af6fc45430::t_7c418e02cd2695 42-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1848f09d06fb837ae339113754f5d0d076ca734c",
+  "prompts": {},
+  "sessions": {
+    "s_375caf2c9b7946": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7864d041-ef9b-48b3-8fba-cc3b41679157",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
