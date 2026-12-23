@@ -43,6 +43,7 @@ mod operation;
 mod outbound;
 mod outcome;
 mod prepare;
+mod terms;
 mod project;
 mod protocol;
 mod readings;
@@ -384,6 +385,11 @@ enum Action {
         #[arg(long)]
         json: bool,
     },
+    /// Search files and directories for the terms of the list that AIV_PRIVATE_TERMS names.
+    CheckPrivate {
+        #[arg(required = true, value_name = "PATH")]
+        paths: Vec<PathBuf>,
+    },
     /// Apply aiv.toml to unmodified Gleam sources. Reports JSON. Run gleam build separately.
     CheckGleam {
         #[arg(default_value = ".")]
@@ -586,6 +592,15 @@ fn execute(
     sources: &mut BTreeMap<String, String>,
 ) -> Result<(), Diagnostic> {
     use Action::*;
+    // First, because every later diagnostic can print a name or a line of source.
+    match cmd {
+        Check { path, .. } | Build { path, .. } | Generate { path, .. } => {
+            terms::project(path, false)?
+        }
+        Bundle { path, .. } => terms::project(path, true)?,
+        Deploy { db, .. } => terms::project(&db.path, true)?,
+        _ => {}
+    }
     let root = match cmd {
         Evidence(_) => unreachable!("evidence owns both output streams"),
         Advise(opts) => return advice::run(opts),
@@ -598,6 +613,7 @@ fn execute(
             against,
             expect,
         } => return witness::run(operation, path, against, expect.as_deref(), sources),
+        CheckPrivate { paths } => return terms::run(paths),
         CheckRule(opts) => return check_rule::run(opts, sources),
         #[cfg(feature = "native")]
         CheckTargets(opts) => return check_rule::targets::run(opts, sources),
@@ -871,6 +887,7 @@ fn execute(
         | Evidence(_)
         | Witness { .. }
         | CheckRule(_)
+        | CheckPrivate { .. }
         | Derive(_)
         | Decide(_)
         | Advise(_)

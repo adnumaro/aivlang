@@ -26,7 +26,7 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 | How can a program call an external service and survive an unexpected answer? | [Outbound calls](outbound.md), [adapter example](../../examples/payments/src/adapter.aivl) |
 | Does it work on real tasks? | [Applications](evidence.md), [authors](../../bench/cold/README.md), [earlier measurements](measurements.md), [verification](changelog.md) |
 
-Use `just chapters` to list the live chapters and `just chapter changelog 0.3.0-dev.8` to read one version. Run `just docs-check` after editing. The interactive page embeds the Markdown, project sources, tests, results and historical exhibits. Its source inventory excludes build output, credentials and private applications.
+Use `just chapters` to list the live chapters and `just chapter changelog 0.3.0-dev.9` to read one version. Run `just docs-check` after editing. The interactive page embeds the Markdown, project sources, tests, results and historical exhibits. Its source inventory excludes build output, credentials and private applications.
 
 ## Research history
 

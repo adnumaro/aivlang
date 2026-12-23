@@ -4,7 +4,7 @@ Build the [task tracker](web.md#run-the-task-tracker) once, then copy one execut
 
 ## Bundle the editor
 
-Run `bin/aivk bundle examples/editor --out build/editor` after building the Kit. The [editor](ssr.md) requires HTTPS, including on loopback. Like other services it includes the [Aiv PostgreSQL client](../../packages/postgres/README.md). The remaining instructions describe the task tracker profile.
+`aivk bundle` refuses without a [declaration of private terms](terms.md#declare-the-terms). The examples hold none. Run `AIV_PRIVATE_TERMS=none bin/aivk bundle examples/editor --out build/editor` after building the Kit. The [editor](ssr.md) requires HTTPS, including on loopback. Like other services it includes the [Aiv PostgreSQL client](../../packages/postgres/README.md). The remaining instructions describe the task tracker profile.
 
 ## Build on a trusted machine
 
@@ -13,7 +13,7 @@ Use a trusted server Kit with OTP. From the checkout, build the Kit and inspect 
 ```sh
 just kit
 bin/aivk prepare examples/tasks --plan
-bin/aivk bundle examples/tasks --out build/task-service
+AIV_PRIVATE_TERMS=none bin/aivk bundle examples/tasks --out build/task-service
 ```
 
 Choose a **new directory** under a trusted parent. An existing output, including a symbolic link, is refused. The [command](../../tools/cli/src/bundle.rs) checks the source project, compiles in a fresh directory and runs a credential-free startup check with `ERL_LIBS` removed. A failed check leaves no executable at the destination.

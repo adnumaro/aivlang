@@ -338,3 +338,21 @@ fn all_qwen_sources_build_without_external_programs() {
         assert!(assembly.contains(expected), "Missing {expected}");
     }
 }
+
+#[test]
+fn a_private_term_that_only_the_output_holds_is_refused() {
+    let list = tempdir().unwrap();
+    let list = list.path().join("list.txt");
+    fs::write(&list, "main.elf").unwrap();
+    let project = example("main!Machine = machine.load(0)", true);
+    let out = Command::new(KIT)
+        .arg("build")
+        .arg(project.path())
+        .args(FLAGS)
+        .env("AIV_PRIVATE_TERMS", &list)
+        .output()
+        .unwrap();
+    let message = String::from_utf8_lossy(&out.stderr);
+    assert!(message.starts_with("P428"), "{message}");
+    assert_eq!(fs::read_dir(project.path().join("build")).unwrap().count(), 0);
+}

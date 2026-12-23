@@ -43,6 +43,7 @@ fn command(program: &str) -> Command {
         .env_remove("AIV_TRACE")
         .env_remove("AIV_NEW_SECRET")
         .env("ERL_FLAGS", "+S 1")
+        .env("AIV_PRIVATE_TERMS", "none")
         .env("AIV_SECRET", KEY);
     cmd
 }

@@ -13,7 +13,7 @@ issuer="$PWD/target/debug/aiv-issuer"
 
 Follow [the review setup](access.md#prepare-the-identity-file) with the original Aiv application and quorum. Reserve three separate database logins for deployment, the service and the issuer. Provision the issuer as an unprivileged `LOGIN NOINHERIT` role without role memberships, database creation rights, replication, bypass privileges or access to the ledger. Give the service no access to the issuer registry. Only the issuer process and its trusted operator receive `AIV_ISSUER_DATABASE_URL`. Use the same primary and database for all three clients. Only loopback permits plaintext. For a remote primary supply `AIV_PG_CA_FILE` and the verified DNS name.
 
-Use the deployment login and ledger key in the operator environment. The following example reserves issuer login `review_issuer` for a fresh namespace named `chapters`.
+Use the deployment login and ledger key in the operator environment. The following example reserves issuer login `review_issuer` for a fresh namespace named `chapters`. `aivk deploy` needs a [declaration of private terms](terms.md#declare-the-terms) on the command.
 
 ```sh
 AIV_ISSUER_ROLE=review_issuer bin/aivk deploy examples/review --postgres chapters

@@ -9,7 +9,7 @@ export function deployment({h, source, text}) {
     ${block('Checked locally · no credentials', `bin/aivk check PROJECT
 bin/aivk inspect PROJECT --web
 bin/aivk inspect PROJECT --json
-bin/aivk deploy PROJECT --postgres tour --dry-run`)}
+AIV_PRIVATE_TERMS=none bin/aivk deploy PROJECT --postgres tour --dry-run`)}
     <p>Find ${text('/pages/{key}')} in OpenAPI and ${text('access.policy')} in the JSON report.
     The SQL plan lets ${text('aiv_tour')} read the contract and ledger and append ledger rows.
     Compare <a href="#tour-postgres-ledger">revision storage</a> and
@@ -28,7 +28,7 @@ bin/aivk deploy PROJECT --postgres tour --dry-run`)}
     Both processes need the same ${text('AIV_TOUR_KEY')} from private storage
     (32 random bytes as 64 hex digits). This example uses a trusted loopback database.
     A remote database needs a DNS hostname and ${text('AIV_PG_CA_FILE')} pointing to its trusted PEM roots.</p>
-    ${block('Deployment owner · installs the reviewed plan', 'bin/aivk deploy PROJECT --postgres tour')}
+    ${block('Deployment owner · installs the reviewed plan', 'AIV_PRIVATE_TERMS=none bin/aivk deploy PROJECT --postgres tour')}
 
     ${step('3 · Link identities to one page')}
     <p>In the operator’s private directory, replace the policy placeholder with the inspected digest.

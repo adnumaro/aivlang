@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**0.3.0-dev.8.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**0.3.0-dev.9.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 Start with the [language tour](tour.md) for executable examples, or compare the [spellings and diagnostics](tour.md#inventory) for one operation. Run `just tour-check` to reproduce them with the current Kit.
 
@@ -456,7 +456,7 @@ Use the same invariant file at every step of `decide` when it formed part of the
 
 ## Collect operator evidence
 
-`aivk evidence PROJECT` emits a redacted point check. `--profile soc2` adds operator review areas. `--require-base` pins the project and Kit, `--postgres` requests live history and `--inbox` adds local delivery reconciliation. [Collection and verification](evidence.md#collect-a-record) cover failure records, custody and limits.
+`aivk evidence PROJECT` emits a redacted point check. Like `bundle` and `deploy`, it needs a [declaration of private terms](terms.md#declare-the-terms). `--profile soc2` adds operator review areas. `--require-base` pins the project and Kit, `--postgres` requests live history and `--inbox` adds local delivery reconciliation. [Collection and verification](evidence.md#collect-a-record) cover failure records, custody and limits.
 
 ## Ask for one lesson or edit
 

@@ -9,6 +9,13 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - **Behaviour change:** `matches` answers `False` for every pattern with a recursion, such as `(?R)`, `(?1)`, `(?&name)` or `\g<1>`, and for one that sets its own `(*LIMIT_HEAP=…)`. In both the engine could end the process and print part of the text in the log. A pattern with a back reference, `\X`, a script run, or `[^b]{100}` or more after `(?i)` answers `False` for a text of more than 2,048 bytes, because OTP does not count its work. Nothing tells the author of such a pattern.
 - Each search runs in a process of its own, which costs about 5 µs. A short match takes 8 to 9 µs in all. The search ends with its caller. `just match-check` measures time, load and cost through the Kit.
 
+## 0.3.0-dev.9
+
+- Refuse to publish a private name. The operator sets `AIV_PRIVATE_TERMS` to a [list of private terms](docs/research/terms.md) outside every checkout. `aivk check`, `aivk build` and `aivk generate` search the names and the bytes of the project and what they write. A refusal is P428. It names the file, the line and the line of the list, and never prints the term. No flag skips it.
+- **Behaviour change:** `aivk bundle`, `aivk deploy` and `aivk evidence` refuse with P429 until the variable is set. An operator who has nothing private sets it to `none`. That is a declaration and not a search.
+- Add `aivk check-private PATH...` for any file or directory. `just docs` and `node pages/build.mjs` call it on their sources and on what they are about to write. The book records whether it was searched, and the site refuses a book that was not.
+- Add `just push-check UPSTREAM`. It searches [what a push sends](docs/research/terms.md#before-a-push): the committed files, and the message, author and files of each new commit, with the names of the branch and its tags. `just push-hook` installs the same check as a `pre-push` hook.
+
 ## 0.3.0-dev.8
 
 - **Breaking.** Aiv has one [syntax](docs/research/reference.md#functions-and-decisions). The `edition` key, `--edition` and the grammars of editions 1 to 4 are gone. A manifest with the key is refused with A000. The Kit does not migrate an old project, but `aivk check` prints the finished rows and `aivk repair` writes them. No fresh author has tried this syntax, so nothing here says that it costs less.

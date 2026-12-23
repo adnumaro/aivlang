@@ -165,6 +165,7 @@ fn native_bundle(f: &Fixture, project: &Path, config: &Path) -> Host {
     let out = root.join("bundle");
     let build = isolated(KIT)
         .env("ERL_LIBS", unused)
+        .env("AIV_PRIVATE_TERMS", "none")
         .arg("bundle")
         .arg(project)
         .arg("--out")
