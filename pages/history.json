@@ -52,10 +52,10 @@
   {
     "version": "0.2.0-dev.12",
     "id": "domain-errors",
-    "title": "Positional and labelled username errors",
+    "title": "Three spellings of a username error",
     "topic": "Authoring",
     "method": "Compare nine worked-example edits with labelled sigils, direct labelled errors or positional sigils.",
-    "result": "All nine passed. The groups used 116, 110 and 96 code tokens per edit. Median visible costs were 308, 299 and 273, with zero, one and two correct prior predictions respectively.",
+    "result": "All nine edits passed. Labelled sigils, direct labelled errors and positional sigils used 116, 110 and 96 code tokens per edit. Median visible costs were 308, 299 and 273, with zero, one and two correct prior predictions respectively.",
     "limit": "The positional group followed the others. Some predictions described the requested future behavior.",
     "source": "measurements-author-trials-and-decision-dev-12"
   },
@@ -65,7 +65,7 @@
     "title": "Six edits with different parameter headers",
     "topic": "Authoring",
     "method": "Use three sessions per header, one attempt and no lesson. Check five invalid calls per style and 11,201 inputs per executing submission.",
-    "result": "Two explicit and one contracted edit passed. Three authors called an unavailable helper. The shorter header saved 26 tokens over two appearances while a new contract cost 31.",
+    "result": "Two edits with the explicit header and one with the contract header passed. Three authors called a helper that was not available. The shorter header saved 26 tokens over two appearances while a new contract cost 31.",
     "limit": "The sample concerns one operation. Prior predictions and edit correctness were scored separately.",
     "source": "topics-1"
   },
@@ -98,16 +98,6 @@
     "result": "The recursive lookup tied at 36 tokens. The proposed spelling added 22 tokens across the fragments and was left out of the grammar.",
     "limit": "The counts included unsupported text. No execution or author trial validated the proposed spelling.",
     "source": "equations-3"
-  },
-  {
-    "version": "0.2.0-dev.10",
-    "id": "nominal-approval",
-    "title": "Swapping types in an approval decision",
-    "topic": "Verification",
-    "method": "Give the approval example swapped values, lookalike records, incorrect IDs, malformed fields and duplicate votes.",
-    "result": "The compiler rejected mismatched record types and invalid fields. The approval count used distinct IDs.",
-    "limit": "A negative threshold or an approval from an earlier revision still needs a separate rule.",
-    "source": "equations-1"
   },
   {
     "version": "0.2.0-dev.10",
@@ -182,7 +172,7 @@
   {
     "version": "0.2.0-dev.8",
     "id": "equation-accounting",
-    "title": "Three edition 3 programs",
+    "title": "Three programs in editions 2 and 3",
     "topic": "Language",
     "method": "Compare compact edition 2 projects with equation declarations using the same acceptance cases.",
     "result": "Both editions passed 1,583 observations. Source fell from 207 to 165 tokens. Including manifests changed the totals to 288 and 246.",
@@ -195,14 +185,14 @@
     "title": "Nested cases or decision rows",
     "topic": "Language",
     "method": "Compare six first drafts on a console example and 400 distinct inputs, three per notation.",
-    "result": "All six passed. Median source fell from 85 to 64 tokens with rows. Counting the prompt too reduced the difference to 258 versus 246.",
+    "result": "All six passed. Median source fell from 85 to 64 tokens with rows. With the prompt counted too, the medians were 258 and 246 tokens.",
     "limit": "Two row drafts were identical and the examples also differed in Boolean and export guidance.",
     "source": "luna-4"
   },
   {
     "version": "0.2.0-dev.8",
     "id": "warehouse-changes",
-    "title": "A warehouse rule and a later reserve",
+    "title": "A two-stage warehouse task in Aiv, Go and Python",
     "topic": "Authoring",
     "method": "Give fifteen sessions a two-stage warehouse task with one allowed repair per stage. Require all 2,439 initial and 2,825 changed observations.",
     "result": "Three successive Aiv lessons yielded zero, two and three complete deliveries out of three each. Go and Python each delivered three. The final Aiv lesson cost 3,866 visible tokens per delivery against 2,343 and 1,762 for the controls.",
@@ -242,17 +232,17 @@
   {
     "version": "0.2.0-dev.7",
     "id": "workflow-recheck",
-    "title": "The six-language control after generation",
+    "title": "The publishing workload again: Aiv with a dictionary against Gleam",
     "topic": "Runtime",
     "method": "Replay the inventory and publishing workloads, including the original implementation and three dictionary submissions per language.",
-    "result": "The original Aiv long path took 17.804 ms per 2,000 events. With the dictionary the median fell to 1.334 ms, close to Gleam at 1.346 ms.",
+    "result": "The original Aiv implementation took 17.804 ms per 2,000 events on the long path. With a dictionary the median fell to 1.334 ms, close to Gleam at 1.346 ms.",
     "limit": "These loops excluded HTTP and database operations. Different data structures account for much of the observed spread.",
     "source": "infra-7"
   },
   {
     "version": "0.2.0-dev.7",
     "id": "caller-recheck",
-    "title": "The shipment extension revisited",
+    "title": "Does extending a shipment rule force edits in its callers?",
     "topic": "Verification",
     "method": "Repeat the change at 1, 32 and 256 callers and compare pure-worker controls.",
     "result": "All six implementations required zero caller edits. Both checked workers rejected a side effect while all variants accepted an incorrect business decision.",
@@ -302,7 +292,7 @@
   {
     "version": "0.2.0-dev.6",
     "id": "native-rerun",
-    "title": "Nine integer implementations revisited",
+    "title": "Native Aiv against Aiv on the BEAM for integer transfers",
     "topic": "Runtime",
     "method": "Repeat the 9,900 transfer cases and preloaded loop on the development machine.",
     "result": "Native Aiv measured 165.66 million calls per second with one worker and 689.10 million with eight. The BEAM application measured 18.58 and 108.91 million.",
@@ -332,10 +322,10 @@
   {
     "version": "0.2.0-dev.5",
     "id": "inventory-transition",
-    "title": "Replaying the inventory change",
+    "title": "Three notations for the inventory change",
     "topic": "Authoring",
     "method": "Compare ordinary Aiv, helper functions and transition schemas on the inventory request and its extension.",
-    "result": "All 18 submissions passed their respective 9,000 or 9,900 observations. Median visible text across both stages was 1,185, 1,045 and 892 tokens respectively.",
+    "result": "All 18 submissions passed their respective 9,000 or 9,900 observations. Median visible text across both stages was 1,185 tokens for ordinary Aiv, 1,045 for helper functions and 892 for transition schemas.",
     "limit": "This known task helped shape the notation. It was reused for the comparison.",
     "source": "teaching-2"
   },
@@ -345,7 +335,7 @@
     "title": "Starting with an empty transition file",
     "topic": "Authoring",
     "method": "Provide one author with a schema, project instructions, a compiler and an empty inventory implementation. Check the delivered file independently.",
-    "result": "The author chose the compiler lesson and reported no rejected attempt. The standalone replay checked 28,224 input rows.",
+    "result": "One author received a schema, the project instructions, a compiler and an empty file, and delivered the inventory transition without a rejected attempt. The author chose the compiler lesson. A separate replay checked the delivered file on 28,224 input rows.",
     "limit": "The controller prepared the schema and tests and explicitly directed the author to the project instructions.",
     "source": "teaching-3"
   },
@@ -355,7 +345,7 @@
     "title": "Three edits in six orders",
     "topic": "Verification",
     "method": "Assign access control, unit conversion and a transition to separate authors. Combine all six reply orders and substitute a constant success code.",
-    "result": "Every order produced the same files and matched 6,480 combinations. The constant success code passed composition but returned 5,724 wrong replies.",
+    "result": "Every order produced the same files and matched 6,480 combinations. A variant that always returns the success code passed composition but returned 5,724 wrong replies.",
     "limit": "The controller owned the base and authorized operations. Composition alone could not validate the product rule.",
     "source": "teaching-4"
   },
@@ -405,7 +395,7 @@
     "title": "Can a new grouping rule rescue old drafts?",
     "topic": "Language",
     "method": "Replay seven archived first drafts under two editions and check four malformed or unauthorized controls.",
-    "result": "Edition 1 accepted three drafts and edition 2 accepted seven. All 51,203 observations then matched. Both retained the four rejections.",
+    "result": "Edition 1 accepted three of the seven drafts and edition 2 accepted all seven. All 51,203 observations then matched. Both editions still rejected the four malformed or unauthorized controls.",
     "limit": "The grouping rule was designed around known errors. The possible saving of 1,947 submitted tokens was retrospective.",
     "source": "delivery-3"
   },
@@ -425,7 +415,7 @@
     "title": "Repeating the indexed workload",
     "topic": "Runtime",
     "method": "Repeat the six-language control and time dictionary and flow-library solutions over 33 warmed samples of 2,000 events.",
-    "result": "The original Aiv path took 18.391 ms. Both new Aiv variants took about 1.405 ms. Across 200 projects, flow raised the Aiv median from 0.817 to 0.918 ms.",
+    "result": "The original Aiv path took 18.391 ms. Both new Aiv variants took about 1.405 ms. Across 200 projects, the flow library raised the Aiv median from 0.817 to 0.918 ms.",
     "limit": "Compilation, startup and transport were excluded. The algorithms differed across the original and new submissions.",
     "source": "delivery-6"
   },
@@ -445,7 +435,7 @@
     "title": "A list scan versus an index",
     "topic": "Runtime",
     "method": "Swap compilers on two algorithms and time warmed batches of 2,000 publishing events.",
-    "result": "The Aiv list scan took 18.43 ms on the long path and 17.94 ms under Gleam. The indexed Gleam solution took 2.33 ms and 2.24 ms under Aiv.",
+    "result": "The list scan from the Aiv solution took 18.43 ms on the long path when Aiv compiled it and 17.94 ms when Gleam did. The index from the Gleam solution took 2.33 ms when Gleam compiled it and 2.24 ms when Aiv did. So the gap comes from the algorithm and not from the compiler.",
     "limit": "The workload excluded startup, compilation and transport. The original task had no latency budget.",
     "source": "benchmarks-1"
   },
@@ -481,16 +471,6 @@
   },
   {
     "version": "0.2.0-dev.3",
-    "id": "function-throughput",
-    "title": "Fee and inventory throughput",
-    "topic": "Runtime",
-    "method": "Run nine warmed samples of 8,388,608 calls on preloaded inputs per program, comparing six languages on one M1 Pro.",
-    "result": "Aiv sustained 37.28 million fee calls and 19.89 million ledger calls per second with one worker. With eight workers the medians reached 173.13 and 101.67 million.",
-    "limit": "The loops excluded shared state. Data layout, checksum work and inlining differed.",
-    "source": "benchmarks-4"
-  },
-  {
-    "version": "0.2.0-dev.3",
     "id": "credit-mutations",
     "title": "Seven defects in a credit operation",
     "topic": "Verification",
@@ -505,7 +485,7 @@
     "title": "A retry tied to one chapter",
     "topic": "Storage",
     "method": "Give a service only an opaque request and observe physical writes during conflicts, retries and later edits.",
-    "result": "The service lost the ability to read chapter 42 and redirect the write to 43. A successful retry recovered the original receipt without another write.",
+    "result": "Given only an opaque request, the service could no longer read chapter 42 and redirect the write to chapter 43. A successful retry recovered the original receipt without another write.",
     "limit": "The issuer chose the target. Receipts lasted only for the life of the process.",
     "source": "history-7"
   },

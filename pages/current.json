@@ -5,7 +5,7 @@
     "title": "Did the move to a single syntax change what programs mean?",
     "topic": "Language",
     "method": "28 examples were compared with the Kit of 0.3.0-dev.5: function by function where both Kits compile the program, and by its answers where it was written again. Three tests try 2,232 orders of field names, 600 programs of the earlier editions and 244 readings, and their answers never come from the Kit. One independent review read the tree before the corrections.",
-    "result": "19 examples compile to the same BEAM instructions. Nine were written again and eight of them answer the same. The worker now refuses a page given as text. The review found six cases after the authors' tests had passed. In one, two repairs that the Kit offered turned \"alice pays bob\" into \"bob pays alice\". Five are fixed and the worker's answer is kept on purpose.",
+    "result": "19 examples compile to the same BEAM instructions. Nine were written again and eight of them answer the same. The ninth, a worker, now refuses a page given as text. The review found six cases after the authors' tests had passed. In one, two repairs that the Kit offered turned \"alice pays bob\" into \"bob pays alice\". Five are fixed and the worker's answer is kept on purpose.",
     "limit": "No fresh author has written in this syntax, so its cost is not measured. Nobody has reviewed the corrected tree. The Kit does not migrate a project of an earlier version.",
     "source": "escapes-the-syntax-before-it-landed"
   },
@@ -15,7 +15,7 @@
     "title": "What did passing tests miss?",
     "topic": "Verification",
     "method": "Five agents each built one roadmap item on its own branch and reported a passing suite. Reviewers who had not written the code read each branch. Every defect was kept with its smallest reproduction.",
-    "result": "The authors’ own tests found none of the defects. Review found 11 in the first round and 5 in the second. Later reviews raised the record to 49 cases, and a script replays each of them against any Kit.",
+    "result": "The authors’ own tests found none of the defects. Review found 11 in the first round and 5 in the second. Later reviews added more cases, and a script replays them against any Kit.",
     "limit": "Sorting the cases into patterns is one reviewer’s judgement. Three cases remain open and no fresh author trial was run.",
     "source": "escapes-the-escapes"
   },
@@ -32,7 +32,7 @@
   {
     "version": "0.3.0-dev.2",
     "id": "syntax-parentheses",
-    "title": "When can parentheses go?",
+    "title": "When can parentheses be left out?",
     "topic": "Language",
     "method": "Place seven proposed spellings beside the recommended forms for printing, function calls, constructors and parameter types. Inspect the first diagnostic for each replacement.",
     "result": "Edition 4 rejected all seven alternatives. For example, printing the first string before joining it to a second one leaves a Nil value where the join needs a string.",
@@ -42,7 +42,7 @@
   {
     "version": "0.3.0-dev.2",
     "id": "syntax-cross-edition",
-    "title": "Rejections across editions",
+    "title": "Which spellings did edition 4 reject that edition 3 accepted?",
     "topic": "Language",
     "method": "Keep each rejected source fixed and repeat its project check with only the edition changed.",
     "result": "27 alternatives rejected by edition 4 passed under edition 3. The inventory separates them from 325 other rejections.",
@@ -52,10 +52,10 @@
   {
     "version": "0.3.0-dev.2",
     "id": "syntax-privacy",
-    "title": "Opaque replies in an edition 4 copy",
+    "title": "Which wrong policy bodies does the check accept?",
     "topic": "Verification",
     "method": "Inspect the entry policy and replace just the body with four alternatives, without identities or stored messages.",
-    "result": "The denial compiled. Two alternatives failed with T001 and one with P410. The accepted denial changed the decision.",
+    "result": "Of four replacement bodies for the entry policy, two failed with the diagnostic T001 and one with P410. The fourth, a denial, compiled and changed the decision.",
     "limit": "The check establishes type and policy constraints, leaving the intended decision to the application.",
     "source": "tour-privacy"
   },
@@ -115,7 +115,7 @@
     "title": "A blind change to the review vote",
     "topic": "Authoring",
     "method": "Freeze six cases and 28 steps before the author sees the task. Require a refusal for identical title and body except for an exact match on Index.",
-    "result": "The 264-token brief yielded 68 source tokens, zero tools and zero repairs. The session recorded 18,465 input and 72 output tokens. A digest-formatting error in the harness left the submission unchanged.",
+    "result": "The 264-token brief yielded 68 source tokens, zero tools and zero repairs. The session recorded 18,465 input and 72 output tokens. A digest-formatting error in the test harness did not change the submission.",
     "limit": "The exercise used an existing edition 3 example. Authoring cost and independent observation have separate evidence. Billing was unavailable.",
     "source": "source-bench-acceptance-020-README-md"
   },
@@ -125,7 +125,7 @@
     "title": "Can the public rehearsal detect an omitted rule?",
     "topic": "Verification",
     "method": "Replay four known cases against the observer. Compare receipts to snapshots with a missing append and repeat with a content rule omitted.",
-    "result": "After separating two contract identities, 21 public steps passed. All four missing appends were caught. The omitted rule escaped the first 11 steps and failed at the start of case three.",
+    "result": "The omitted rule escaped the first 11 steps and failed at the start of case three. All four missing appends were caught. After two contract identities were separated, 21 public steps passed.",
     "limit": "The public rehearsal cannot establish acceptance on an unseen change.",
     "source": "independent-public-rehearsal-on-the-development-build"
   },

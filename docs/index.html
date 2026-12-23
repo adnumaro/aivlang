@@ -119,12 +119,12 @@
         <a href="Aiv.html#changelog-0-3-0-dev-10">Read version notes <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
       </div>
       <div>
-        <h3>One match has a budget</h3>
-        <p>One <code>matches</code> call on OTP may use 1,000,000 reductions and 16 MB of memory, and past either one it answers <code>False</code>. Searches that took 2 to 51 s on 64 KB now end in about 0.1 s or less. A pattern with a recursion always answers <code>False</code>.</p>
+        <h3>Every pattern match has a budget</h3>
+        <p>On Erlang/OTP, one call to <code>matches</code>, which tests a text against a regular expression, may use 1,000,000 reductions and 16 MB of memory. Past either limit it answers <code>False</code>. Searches that took 2 to 51 s on 64 KB of text now end in about 0.1 s or less. A pattern with a recursion always answers <code>False</code>.</p>
       </div>
       <div>
-        <h3>Where the limits end</h3>
-        <p>When a search uses up its budget, OTP answers <code>False</code> and ARM64 can answer <code>True</code>. A file of recorded replies above 64 MiB is refused before the Kit reads it, but the files together have no limit.</p>
+        <h3>What the limits do not cover</h3>
+        <p>When a search uses up its budget, a program on Erlang/OTP answers <code>False</code> and the same program compiled for ARM64 can answer <code>True</code>. The Kit, the command-line tool of Aiv, refuses a file of recorded service replies above 64 MiB before it reads it, but the files together have no limit.</p>
       </div>
     </div>
   </div>
@@ -143,7 +143,7 @@
   <div>
     <div class="meta"><strong>Featured study</strong><time datetime="2026-12-20">20 Dec 2026</time><span>0.3.0-dev.2</span><span>Edition 4</span></div>
     <h3><a href="./branching-stories/index.html">Branching Stories · Authoring pilot <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></h3>
-    <p>36 isolated builds across six stacks used the same English brief for sheets, branching flows and private media. 14 voluntary finishes and 22 input stops. Authoring costs were recorded.</p>
+    <p>36 isolated builds across six stacks used the same English brief for sheets, branching flows and private media. 14 builds stopped on their own and handed off their work, and 22 reached the input limit. Authoring costs were recorded.</p>
     <p class="interim"><strong>Interim update · <time datetime="2026-12-21">21 Dec 2026</time></strong> Functional review is paused. Product quality remains open.</p>
   </div>
 </article>

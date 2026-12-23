@@ -22,10 +22,10 @@
   {
     "version": "0.2.0-dev.31",
     "id": "record-starter",
-    "title": "Creating a record service outside the checkout",
+    "title": "What does starting a record service cost in tokens?",
     "topic": "Authoring",
     "method": "Count the two starter commands and generated source with both tokenizers. Create a fresh project with Mix disabled, edit as the author and approve independently.",
-    "result": "Creation took eight command tokens and startup six, including newlines. Generated files totaled 440 tokens with o200k_base and 441 with cl100k_base. The exact receipt was recovered and shutdown removed the credentials.",
+    "result": "Creation took eight command tokens and startup six, including newlines. Generated files totaled 440 tokens with o200k_base and 441 with cl100k_base.",
     "limit": "These counts cover a fixed template. Selecting the profile, adapting rules, reviewing and repairing code would add work.",
     "source": "evidence-record-commands"
   },

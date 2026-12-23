@@ -42,10 +42,10 @@
   {
     "version": "0.2.0-dev.23",
     "id": "edition-spellings",
-    "title": "One spelling per project edition",
+    "title": "Does edition 4 refuse every competing spelling?",
     "topic": "Language",
     "method": "Take 29 particular forms accepted by edition 3 and check the same programs under edition 4.",
-    "result": "The edition 4 controls required P007 for each competing form. Separate cases covered invalid types, missing authority, discarded results and edits that changed body shape.",
+    "result": "Edition 4 refused each of the 29 competing forms with the diagnostic P007. Separate cases covered invalid types, missing authority, discarded results and edits that changed body shape.",
     "limit": "The corpus measures enforcement of selected rules. It cannot predict an author’s repair rate.",
     "source": "evidence-checking-one-syntax-per-project"
   },
@@ -105,7 +105,7 @@
     "title": "Building an inventory quote service",
     "topic": "Authoring",
     "method": "Compare five fresh first attempts under different lessons, then replay the successful project and a controller repair of the first failure.",
-    "result": "One original submission passed 23 HTTP probes and a separate count of three revisions. Four failed compilation. The first failure passed after three controller corrections.",
+    "result": "Of five first attempts, one passed its 23 HTTP probes and a separate check of three revisions, and four failed to compile. The first failure passed after three corrections by the controller of the trial.",
     "limit": "The successful lesson and source totaled 517 visible o200k tokens before the request, reasoning, tools and evaluation.",
     "source": "evidence-generating-a-service-module-graph"
   },
@@ -142,10 +142,10 @@
   {
     "version": "0.2.0-dev.20",
     "id": "typed-invariants",
-    "title": "Inherited violations and new roles",
+    "title": "What do invariants and explicit patterns catch?",
     "topic": "Verification",
     "method": "Check a 12-input visibility rule against nine distinct invariant cases and extend the role enum with an unreviewed fourth constructor.",
-    "result": "The rule allowed five inputs. G908 blocked an edit retaining an inherited violation. An early rule would have admitted the new role. Explicit patterns triggered T001 when the domain grew.",
+    "result": "The visibility rule returned true for five of its twelve inputs. The diagnostic G908 blocked an edit that kept an inherited violation of an invariant. When a fourth role was added without review, an early version of the rule would have admitted it. With explicit patterns, adding the role triggered the diagnostic T001.",
     "limit": "A finite invariant set can leave other mistakes uncovered.",
     "source": "evidence-decisions-without-an-author-body"
   },
@@ -162,10 +162,10 @@
   {
     "version": "0.2.0-dev.20",
     "id": "decision-context",
-    "title": "Scaling a decision from 3 to 67 modules",
+    "title": "Does the reply to an edit grow from 3 to 67 modules?",
     "topic": "Authoring",
     "method": "Generate the same rule in both projects and compare full and brief previews. Introduce a type error in an unused module.",
-    "result": "The generated bodies matched. Both brief replies used 85 bytes and 26 tokens. Full replies used 234 and 236 o200k tokens. The unrelated type error still blocked the edit.",
+    "result": "The generated bodies matched in both projects. Both brief replies used 85 bytes and 26 tokens. The full replies used 234 and 236 o200k tokens. A type error planted in an unused module still blocked the edit.",
     "limit": "Brief replies omit approval data. A bounded response leaves dependency checking and rule selection costs open.",
     "source": "evidence-decisions-without-an-author-body"
   },
@@ -215,7 +215,7 @@
     "title": "Generating a predicate from a truth table",
     "topic": "Language",
     "method": "Compile a five-input truth table and a deliberately incorrect table with the same nine approvals into separate Aiv predicates.",
-    "result": "Each predicate reproduced its input table. A separate reference found two errors in the incorrect one. The generated predicates took 45 and 46 tokens against 36 for the reference.",
+    "result": "Each predicate reproduced its input table. A separate reference found two errors in the predicate from the deliberately incorrect table. The generated predicates took 45 and 46 tokens against 36 for the reference.",
     "limit": "This test-only generator required a complete table, whose size grows exponentially with input count.",
     "source": "evidence-generate-the-finite-function-without-a-model"
   },
@@ -232,20 +232,20 @@
   {
     "version": "0.2.0-dev.16",
     "id": "queue-candidates",
-    "title": "Reusing an obsolete queue rule",
+    "title": "Can an obsolete rule pass with a new ticket?",
     "topic": "Verification",
     "method": "Compose twelve bodies with the new waiting-list ticket. Evaluate all 320 combinations of party sizes, activity and seats, then add two larger cases.",
-    "result": "The old ticket failed with C006, but the new ticket accepted all twelve bodies. Ten differed from the reference in the original grid and one more failed only on an added input.",
+    "result": "All twelve proposed bodies passed composition with the current ticket, and the old ticket itself failed with the diagnostic C006. Ten of the twelve disagreed with the reference within the 320 cases, and one more failed only on an added case.",
     "limit": "The candidates and reference shared a compiler and workspace. The cases were public.",
     "source": "source-bench-priority-README-md"
   },
   {
     "version": "0.2.0-dev.16",
     "id": "queue-projection",
-    "title": "Checking a queue through the old rule",
+    "title": "Can the earlier program check the new rule?",
     "topic": "Verification",
     "method": "Transform new queue inputs for the previous allocator, then introduce an incorrect equality boundary in the old rule.",
-    "result": "The flawed check disagreed with the correct implementation 32 times and accepted the inherited mistake. An independent example caught it. Projection plus example used 71 tokens against 70 for a compact reference.",
+    "result": "Checking the new rule against the earlier program worked while the earlier program was correct. With one wrong boundary planted in the earlier program, the check rejected the correct implementation 32 times and accepted the inherited mistake. An independent example on that boundary caught it. The check and the example cost 71 tokens together, against 70 for a compact separate reference.",
     "limit": "These source counts exclude the runner, diagnostics, previous code and repairs.",
     "source": "innovation-can-an-obsolete-rule-pass-with-a-fresh-ticket"
   },
@@ -265,7 +265,7 @@
     "title": "Wider permissions in a revised specification",
     "topic": "Verification",
     "method": "Compare 43 pairs of declarations in ordinary and strict review, including newly disclosed data and removed sections.",
-    "result": "Strict review blocked 18 comparisons. An additional mixed change failed ordinary review.",
+    "result": "Strict review blocked 18 of the 43 comparisons. An additional mixed change failed ordinary review.",
     "limit": "The comparisons cover declared policy choices. They cannot establish runtime enforcement.",
     "source": "evidence-checking-the-reported-change"
   },
@@ -275,7 +275,7 @@
     "title": "Distinguishing empty and blank fields",
     "topic": "Language",
     "method": "Generate four text policies and test each against 36 title and content pairs plus 58 additional probes.",
-    "result": "All 376 votes matched their structured rules. The four profiles disagreed with the original 36 expectations 16, 6, 6 and 0 times. An earlier trim accepted nonbreaking and em spaces.",
+    "result": "Four specifications of a rule that rejects a blank title or content were generated and checked against 36 pairs of title and content. The one that rejects neither field disagreed with the request 16 times, the two that reject one field 6 times each, and the one that rejects both never. All 376 votes matched their own rules. An earlier trim accepted a nonbreaking space and an em space.",
     "limit": "This is a finite pure decision. The trial ends before persistence.",
     "source": "evidence-what-counts-as-text"
   },
@@ -325,7 +325,7 @@
     "title": "Changing a product brief and its generated service",
     "topic": "Verification",
     "method": "Vary one group of requirements at a time in a synthetic document service. Compare the generated policy, program and history.",
-    "result": "Raising the quorum changed policy while retaining history. Two prose changes about privacy and delivery passed verification with the old program. Both external delivery variants failed derivation.",
+    "result": "Raising the quorum changed the generated policy and kept the history. Two changes made only in the prose of the brief, about privacy and delivery, passed verification with the old program. For both variants with external delivery the derivation failed.",
     "limit": "This intermediate build verified a template. It missed conflicts between prose and structured settings.",
     "source": "innovation-what-a-successful-derivation-can-miss"
   },
@@ -335,7 +335,7 @@
     "title": "Detecting a stale document decision",
     "topic": "Verification",
     "method": "Repeat the privacy, delivery and login probes on the revised document profile.",
-    "result": "Explicit owner-only titles and hidden SQL status changed policy. The login conflict produced ID12. Stale decisions failed with S004 even when prose changes left the same program in force.",
+    "result": "Setting owner-only titles and hiding the status in SQL changed the generated policy. The conflicting login setting raised the diagnostic ID12. A project with decisions from the earlier revision failed verification with S004, even when a change in the prose left the same program in force.",
     "limit": "A refreshed approval still requires an independent interpretation of the brief.",
     "source": "innovation-follow-up-after-the-document-profile-changed"
   },
@@ -382,7 +382,7 @@
   {
     "version": "0.2.0-dev.15",
     "id": "export-table",
-    "title": "Choosing offline export actions",
+    "title": "A state table or a function: which costs fewer tokens?",
     "topic": "Language",
     "method": "Compare a generated state table to an ordinary grouped Aiv function for all eight answer triples and 25 state and event pairs.",
     "result": "All 200 paired results agreed. Six separate questions cost 109 tokens and one labeled question cost 45. A 32 by 32 table grew to 1,177 tokens while the sparse function stayed at 78.",
@@ -425,7 +425,7 @@
     "title": "Showing a named callback to an author",
     "topic": "Authoring",
     "method": "Compare the reservation lesson with and without the resolved callback signature and substitute a literal callback.",
-    "result": "The signature increased the card from 68 to 75 tokens. The unused name disappeared for a literal callback. Three controls rejected a missing direct call or an unauthorized predicate.",
+    "result": "Adding the signature of the callback raised the lesson card from 68 to 75 tokens. With a literal callback in place of the named one, the card no longer showed a name. Three controls rejected a missing direct call or an unauthorized predicate.",
     "limit": "The lesson includes the signature only. It does not disclose or evaluate the callback body.",
     "source": "protocol-what-the-author-sees"
   }

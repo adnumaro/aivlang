@@ -90,7 +90,7 @@
   </form>
   <div class="results-bar" id="results" tabindex="-1">
     <div class="status">
-      <span role="status"><span id="count">135 records · 32 versions</span><span class="sr" id="range"></span></span>
+      <span role="status"><span id="count">133 records · 32 versions</span><span class="sr" id="range"></span></span>
       <button hidden id="clear" type="button">Clear filters</button>
     </div>
     <nav class="pagination" aria-label="Research pages" hidden>
@@ -109,7 +109,7 @@
   <div>
     <div class="meta"><strong>Featured study</strong><time datetime="2026-12-20">20 Dec 2026</time><span>0.3.0-dev.2</span><span>Edition 4</span></div>
     <h3><a href="./branching-stories/index.html">Branching Stories · Authoring pilot <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></h3>
-    <p>36 isolated builds across six stacks used the same English brief for sheets, branching flows and private media. 14 voluntary finishes and 22 input stops. Authoring costs were recorded.</p>
+    <p>36 isolated builds across six stacks used the same English brief for sheets, branching flows and private media. 14 builds stopped on their own and handed off their work, and 22 reached the input limit. Authoring costs were recorded.</p>
     <p class="interim"><strong>Interim update · <time datetime="2026-12-21">21 Dec 2026</time></strong> Functional review is paused. Product quality remains open.</p>
   </div>
 </article>
@@ -118,7 +118,7 @@
     <time datetime="2026-12-23">23 Dec 2026</time></div>
     <div class="studies"><details class="study" id="study-one-syntax-against-the-old-meaning" data-topic="Language">
   <summary><span class="summary-title">Did the move to a single syntax change what programs mean?</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">19 examples compile to the same BEAM instructions. Nine were written again and eight of them answer the same. The worker now refuses a page given as text. The review found six cases after the authors' tests had passed. In one, two repairs that the Kit offered turned &quot;alice pays bob&quot; into &quot;bob pays alice&quot;. Five are fixed and the worker's answer is kept on purpose.</span></summary>
+    <span class="outcome">19 examples compile to the same BEAM instructions. Nine were written again and eight of them answer the same. The ninth, a worker, now refuses a page given as text. The review found six cases after the authors' tests had passed. In one, two repairs that the Kit offered turned &quot;alice pays bob&quot; into &quot;bob pays alice&quot;. Five are fixed and the worker's answer is kept on purpose.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>28 examples were compared with the Kit of 0.3.0-dev.5: function by function where both Kits compile the program, and by its answers where it was written again. Three tests try 2,232 orders of field names, 600 programs of the earlier editions and 244 readings, and their answers never come from the Kit. One independent review read the tree before the corrections.</dd><dt>Limits</dt><dd>No fresh author has written in this syntax, so its cost is not measured. Nobody has reviewed the corrected tree. The Kit does not migrate a project of an earlier version.</dd></dl>
     <div class="actions">
@@ -134,7 +134,7 @@
     <time datetime="2026-12-22">22 Dec 2026</time></div>
     <div class="studies"><details class="study" id="study-review-escapes" data-topic="Verification">
   <summary><span class="summary-title">What did passing tests miss?</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The authors’ own tests found none of the defects. Review found 11 in the first round and 5 in the second. Later reviews raised the record to 49 cases, and a script replays each of them against any Kit.</span></summary>
+    <span class="outcome">The authors’ own tests found none of the defects. Review found 11 in the first round and 5 in the second. Later reviews added more cases, and a script replays them against any Kit.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Five agents each built one roadmap item on its own branch and reported a passing suite. Reviewers who had not written the code read each branch. Every defect was kept with its smallest reproduction.</dd><dt>Limits</dt><dd>Sorting the cases into patterns is one reviewer’s judgement. Three cases remain open and no fresh author trial was run.</dd></dl>
     <div class="actions">
@@ -161,7 +161,7 @@
   </div>
 </details>
 <details class="study" id="study-syntax-parentheses" data-topic="Language">
-  <summary><span class="summary-title">When can parentheses go?</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  <summary><span class="summary-title">When can parentheses be left out?</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     <span class="outcome">Edition 4 rejected all seven alternatives. For example, printing the first string before joining it to a second one leaves a Nil value where the join needs a string.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Place seven proposed spellings beside the recommended forms for printing, function calls, constructors and parameter types. Inspect the first diagnostic for each replacement.</dd><dt>Limits</dt><dd>These comparisons depend on the exact surrounding expression, bindings and edition.</dd></dl>
@@ -173,7 +173,7 @@
   </div>
 </details>
 <details class="study" id="study-syntax-cross-edition" data-topic="Language">
-  <summary><span class="summary-title">Rejections across editions</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  <summary><span class="summary-title">Which spellings did edition 4 reject that edition 3 accepted?</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     <span class="outcome">27 alternatives rejected by edition 4 passed under edition 3. The inventory separates them from 325 other rejections.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Keep each rejected source fixed and repeat its project check with only the edition changed.</dd><dt>Limits</dt><dd>Acceptance in an older edition leaves runtime equivalence open. Some inherited diagnostics still suggest unavailable forms.</dd></dl>
@@ -185,8 +185,8 @@
   </div>
 </details>
 <details class="study" id="study-syntax-privacy" data-topic="Verification">
-  <summary><span class="summary-title">Opaque replies in an edition 4 copy</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The denial compiled. Two alternatives failed with T001 and one with P410. The accepted denial changed the decision.</span></summary>
+  <summary><span class="summary-title">Which wrong policy bodies does the check accept?</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span class="outcome">Of four replacement bodies for the entry policy, two failed with the diagnostic T001 and one with P410. The fourth, a denial, compiled and changed the decision.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Inspect the entry policy and replace just the body with four alternatives, without identities or stored messages.</dd><dt>Limits</dt><dd>The check establishes type and policy constraints, leaving the intended decision to the application.</dd></dl>
     <div class="actions">
@@ -266,7 +266,7 @@
     <time datetime="2026-12-20">20 Dec 2026</time></div>
     <div class="studies"><details class="study" id="study-release-vote" data-topic="Authoring">
   <summary><span class="summary-title">A blind change to the review vote</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The 264-token brief yielded 68 source tokens, zero tools and zero repairs. The session recorded 18,465 input and 72 output tokens. A digest-formatting error in the harness left the submission unchanged.</span></summary>
+    <span class="outcome">The 264-token brief yielded 68 source tokens, zero tools and zero repairs. The session recorded 18,465 input and 72 output tokens. A digest-formatting error in the test harness did not change the submission.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Freeze six cases and 28 steps before the author sees the task. Require a refusal for identical title and body except for an exact match on Index.</dd><dt>Limits</dt><dd>The exercise used an existing edition 3 example. Authoring cost and independent observation have separate evidence. Billing was unavailable.</dd></dl>
     <div class="actions">
@@ -278,7 +278,7 @@
 </details>
 <details class="study" id="study-release-omission" data-topic="Verification">
   <summary><span class="summary-title">Can the public rehearsal detect an omitted rule?</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">After separating two contract identities, 21 public steps passed. All four missing appends were caught. The omitted rule escaped the first 11 steps and failed at the start of case three.</span></summary>
+    <span class="outcome">The omitted rule escaped the first 11 steps and failed at the start of case three. All four missing appends were caught. After two contract identities were separated, 21 public steps passed.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Replay four known cases against the observer. Compare receipts to snapshots with a missing append and repeat with a content rule omitted.</dd><dt>Limits</dt><dd>The public rehearsal cannot establish acceptance on an unseen change.</dd></dl>
     <div class="actions">
@@ -385,8 +385,8 @@
     <div class="stamp"><h3 id="v-0-2-0-dev-31"><a href="#v-0-2-0-dev-31">0.2.0-dev.31</a></h3>
     <time datetime="2026-12-20">20 Dec 2026</time></div>
     <div class="studies"><details class="study" id="study-record-starter" data-topic="Authoring">
-  <summary><span class="summary-title">Creating a record service outside the checkout</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">Creation took eight command tokens and startup six, including newlines. Generated files totaled 440 tokens with o200k_base and 441 with cl100k_base. The exact receipt was recovered and shutdown removed the credentials.</span></summary>
+  <summary><span class="summary-title">What does starting a record service cost in tokens?</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span class="outcome">Creation took eight command tokens and startup six, including newlines. Generated files totaled 440 tokens with o200k_base and 441 with cl100k_base.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Count the two starter commands and generated source with both tokenizers. Create a fresh project with Mix disabled, edit as the author and approve independently.</dd><dt>Limits</dt><dd>These counts cover a fixed template. Selecting the profile, adapting rules, reviewing and repairing code would add work.</dd></dl>
     <div class="actions">
@@ -521,8 +521,8 @@
     <div class="stamp"><h3 id="v-0-2-0-dev-23"><a href="#v-0-2-0-dev-23">0.2.0-dev.23</a></h3>
     <time datetime="2026-12-20">20 Dec 2026</time></div>
     <div class="studies"><details class="study" id="study-edition-spellings" data-topic="Language">
-  <summary><span class="summary-title">One spelling per project edition</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The edition 4 controls required P007 for each competing form. Separate cases covered invalid types, missing authority, discarded results and edits that changed body shape.</span></summary>
+  <summary><span class="summary-title">Does edition 4 refuse every competing spelling?</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span class="outcome">Edition 4 refused each of the 29 competing forms with the diagnostic P007. Separate cases covered invalid types, missing authority, discarded results and edits that changed body shape.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Take 29 particular forms accepted by edition 3 and check the same programs under edition 4.</dd><dt>Limits</dt><dd>The corpus measures enforcement of selected rules. It cannot predict an author’s repair rate.</dd></dl>
     <div class="actions">
@@ -598,7 +598,7 @@
 </details>
 <details class="study" id="study-stock-authoring" data-topic="Authoring">
   <summary><span class="summary-title">Building an inventory quote service</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">One original submission passed 23 HTTP probes and a separate count of three revisions. Four failed compilation. The first failure passed after three controller corrections.</span></summary>
+    <span class="outcome">Of five first attempts, one passed its 23 HTTP probes and a separate check of three revisions, and four failed to compile. The first failure passed after three corrections by the controller of the trial.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Compare five fresh first attempts under different lessons, then replay the successful project and a controller repair of the first failure.</dd><dt>Limits</dt><dd>The successful lesson and source totaled 517 visible o200k tokens before the request, reasoning, tools and evaluation.</dd></dl>
     <div class="actions">
@@ -653,8 +653,8 @@
   </div>
 </details>
 <details class="study" id="study-typed-invariants" data-topic="Verification">
-  <summary><span class="summary-title">Inherited violations and new roles</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The rule allowed five inputs. G908 blocked an edit retaining an inherited violation. An early rule would have admitted the new role. Explicit patterns triggered T001 when the domain grew.</span></summary>
+  <summary><span class="summary-title">What do invariants and explicit patterns catch?</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span class="outcome">The visibility rule returned true for five of its twelve inputs. The diagnostic G908 blocked an edit that kept an inherited violation of an invariant. When a fourth role was added without review, an early version of the rule would have admitted it. With explicit patterns, adding the role triggered the diagnostic T001.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Check a 12-input visibility rule against nine distinct invariant cases and extend the role enum with an unreviewed fourth constructor.</dd><dt>Limits</dt><dd>A finite invariant set can leave other mistakes uncovered.</dd></dl>
     <div class="actions">
@@ -677,8 +677,8 @@
   </div>
 </details>
 <details class="study" id="study-decision-context" data-topic="Authoring">
-  <summary><span class="summary-title">Scaling a decision from 3 to 67 modules</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The generated bodies matched. Both brief replies used 85 bytes and 26 tokens. Full replies used 234 and 236 o200k tokens. The unrelated type error still blocked the edit.</span></summary>
+  <summary><span class="summary-title">Does the reply to an edit grow from 3 to 67 modules?</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span class="outcome">The generated bodies matched in both projects. Both brief replies used 85 bytes and 26 tokens. The full replies used 234 and 236 o200k tokens. A type error planted in an unused module still blocked the edit.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Generate the same rule in both projects and compare full and brief previews. Introduce a type error in an unused module.</dd><dt>Limits</dt><dd>Brief replies omit approval data. A bounded response leaves dependency checking and rule selection costs open.</dd></dl>
     <div class="actions">
@@ -742,7 +742,7 @@
 </details>
 <details class="study" id="study-truth-table-emitter" data-topic="Language">
   <summary><span class="summary-title">Generating a predicate from a truth table</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">Each predicate reproduced its input table. A separate reference found two errors in the incorrect one. The generated predicates took 45 and 46 tokens against 36 for the reference.</span></summary>
+    <span class="outcome">Each predicate reproduced its input table. A separate reference found two errors in the predicate from the deliberately incorrect table. The generated predicates took 45 and 46 tokens against 36 for the reference.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Compile a five-input truth table and a deliberately incorrect table with the same nine approvals into separate Aiv predicates.</dd><dt>Limits</dt><dd>This test-only generator required a complete table, whose size grows exponentially with input count.</dd></dl>
     <div class="actions">
@@ -769,8 +769,8 @@
     <div class="stamp"><h3 id="v-0-2-0-dev-16"><a href="#v-0-2-0-dev-16">0.2.0-dev.16</a></h3>
     <time datetime="2026-12-20">20 Dec 2026</time></div>
     <div class="studies"><details class="study" id="study-queue-candidates" data-topic="Verification">
-  <summary><span class="summary-title">Reusing an obsolete queue rule</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The old ticket failed with C006, but the new ticket accepted all twelve bodies. Ten differed from the reference in the original grid and one more failed only on an added input.</span></summary>
+  <summary><span class="summary-title">Can an obsolete rule pass with a new ticket?</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span class="outcome">All twelve proposed bodies passed composition with the current ticket, and the old ticket itself failed with the diagnostic C006. Ten of the twelve disagreed with the reference within the 320 cases, and one more failed only on an added case.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Compose twelve bodies with the new waiting-list ticket. Evaluate all 320 combinations of party sizes, activity and seats, then add two larger cases.</dd><dt>Limits</dt><dd>The candidates and reference shared a compiler and workspace. The cases were public.</dd></dl>
     <div class="actions">
@@ -781,8 +781,8 @@
   </div>
 </details>
 <details class="study" id="study-queue-projection" data-topic="Verification">
-  <summary><span class="summary-title">Checking a queue through the old rule</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The flawed check disagreed with the correct implementation 32 times and accepted the inherited mistake. An independent example caught it. Projection plus example used 71 tokens against 70 for a compact reference.</span></summary>
+  <summary><span class="summary-title">Can the earlier program check the new rule?</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span class="outcome">Checking the new rule against the earlier program worked while the earlier program was correct. With one wrong boundary planted in the earlier program, the check rejected the correct implementation 32 times and accepted the inherited mistake. An independent example on that boundary caught it. The check and the example cost 71 tokens together, against 70 for a compact separate reference.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Transform new queue inputs for the previous allocator, then introduce an incorrect equality boundary in the old rule.</dd><dt>Limits</dt><dd>These source counts exclude the runner, diagnostics, previous code and repairs.</dd></dl>
     <div class="actions">
@@ -806,7 +806,7 @@
 </details>
 <details class="study" id="study-review-delta" data-topic="Verification">
   <summary><span class="summary-title">Wider permissions in a revised specification</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">Strict review blocked 18 comparisons. An additional mixed change failed ordinary review.</span></summary>
+    <span class="outcome">Strict review blocked 18 of the 43 comparisons. An additional mixed change failed ordinary review.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Compare 43 pairs of declarations in ordinary and strict review, including newly disclosed data and removed sections.</dd><dt>Limits</dt><dd>The comparisons cover declared policy choices. They cannot establish runtime enforcement.</dd></dl>
     <div class="actions">
@@ -818,7 +818,7 @@
 </details>
 <details class="study" id="study-text-profiles" data-topic="Language">
   <summary><span class="summary-title">Distinguishing empty and blank fields</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">All 376 votes matched their structured rules. The four profiles disagreed with the original 36 expectations 16, 6, 6 and 0 times. An earlier trim accepted nonbreaking and em spaces.</span></summary>
+    <span class="outcome">Four specifications of a rule that rejects a blank title or content were generated and checked against 36 pairs of title and content. The one that rejects neither field disagreed with the request 16 times, the two that reject one field 6 times each, and the one that rejects both never. All 376 votes matched their own rules. An earlier trim accepted a nonbreaking space and an em space.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Generate four text policies and test each against 36 title and content pairs plus 58 additional probes.</dd><dt>Limits</dt><dd>This is a finite pure decision. The trial ends before persistence.</dd></dl>
     <div class="actions">
@@ -882,7 +882,7 @@
 </details>
 <details class="study" id="study-document-derivation" data-topic="Verification">
   <summary><span class="summary-title">Changing a product brief and its generated service</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">Raising the quorum changed policy while retaining history. Two prose changes about privacy and delivery passed verification with the old program. Both external delivery variants failed derivation.</span></summary>
+    <span class="outcome">Raising the quorum changed the generated policy and kept the history. Two changes made only in the prose of the brief, about privacy and delivery, passed verification with the old program. For both variants with external delivery the derivation failed.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Vary one group of requirements at a time in a synthetic document service. Compare the generated policy, program and history.</dd><dt>Limits</dt><dd>This intermediate build verified a template. It missed conflicts between prose and structured settings.</dd></dl>
     <div class="actions">
@@ -894,7 +894,7 @@
 </details>
 <details class="study" id="study-document-revision-binding" data-topic="Verification">
   <summary><span class="summary-title">Detecting a stale document decision</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">Explicit owner-only titles and hidden SQL status changed policy. The login conflict produced ID12. Stale decisions failed with S004 even when prose changes left the same program in force.</span></summary>
+    <span class="outcome">Setting owner-only titles and hiding the status in SQL changed the generated policy. The conflicting login setting raised the diagnostic ID12. A project with decisions from the earlier revision failed verification with S004, even when a change in the prose left the same program in force.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Repeat the privacy, delivery and login probes on the revised document profile.</dd><dt>Limits</dt><dd>A refreshed approval still requires an independent interpretation of the brief.</dd></dl>
     <div class="actions">
@@ -953,7 +953,7 @@
   </div>
 </details>
 <details class="study" id="study-export-table" data-topic="Language">
-  <summary><span class="summary-title">Choosing offline export actions</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  <summary><span class="summary-title">A state table or a function: which costs fewer tokens?</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     <span class="outcome">All 200 paired results agreed. Six separate questions cost 109 tokens and one labeled question cost 45. A 32 by 32 table grew to 1,177 tokens while the sparse function stayed at 78.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Compare a generated state table to an ordinary grouped Aiv function for all eight answer triples and 25 state and event pairs.</dd><dt>Limits</dt><dd>This standalone prototype appears with the dev.15 research. It only selects an action and cannot establish the safety of a real retry.</dd></dl>
@@ -1002,7 +1002,7 @@
 </details>
 <details class="study" id="study-callback-lesson" data-topic="Authoring">
   <summary><span class="summary-title">Showing a named callback to an author</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The signature increased the card from 68 to 75 tokens. The unused name disappeared for a literal callback. Three controls rejected a missing direct call or an unauthorized predicate.</span></summary>
+    <span class="outcome">Adding the signature of the callback raised the lesson card from 68 to 75 tokens. With a literal callback in place of the named one, the card no longer showed a name. Three controls rejected a missing direct call or an unauthorized predicate.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Compare the reservation lesson with and without the resolved callback signature and substitute a literal callback.</dd><dt>Limits</dt><dd>The lesson includes the signature only. It does not disclose or evaluate the callback body.</dd></dl>
     <div class="actions">
@@ -1081,8 +1081,8 @@
   </div>
 </details>
 <details class="study" id="study-domain-errors" data-topic="Authoring">
-  <summary><span class="summary-title">Positional and labelled username errors</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">All nine passed. The groups used 116, 110 and 96 code tokens per edit. Median visible costs were 308, 299 and 273, with zero, one and two correct prior predictions respectively.</span></summary>
+  <summary><span class="summary-title">Three spellings of a username error</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span class="outcome">All nine edits passed. Labelled sigils, direct labelled errors and positional sigils used 116, 110 and 96 code tokens per edit. Median visible costs were 308, 299 and 273, with zero, one and two correct prior predictions respectively.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Compare nine worked-example edits with labelled sigils, direct labelled errors or positional sigils.</dd><dt>Limits</dt><dd>The positional group followed the others. Some predictions described the requested future behavior.</dd></dl>
     <div class="actions">
@@ -1098,7 +1098,7 @@
     <time datetime="2026-12-19">19 Dec 2026</time></div>
     <div class="studies"><details class="study" id="study-nominal-inputs" data-topic="Authoring">
   <summary><span class="summary-title">Six edits with different parameter headers</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">Two explicit and one contracted edit passed. Three authors called an unavailable helper. The shorter header saved 26 tokens over two appearances while a new contract cost 31.</span></summary>
+    <span class="outcome">Two edits with the explicit header and one with the contract header passed. Three authors called a helper that was not available. The shorter header saved 26 tokens over two appearances while a new contract cost 31.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Use three sessions per header, one attempt and no lesson. Check five invalid calls per style and 11,201 inputs per executing submission.</dd><dt>Limits</dt><dd>The sample concerns one operation. Prior predictions and edit correctness were scored separately.</dd></dl>
     <div class="actions">
@@ -1148,19 +1148,7 @@
 <section class="version" aria-labelledby="v-0-2-0-dev-10" data-version="0.2.0-dev.10" data-date="2026-12-19">
     <div class="stamp"><h3 id="v-0-2-0-dev-10"><a href="#v-0-2-0-dev-10">0.2.0-dev.10</a></h3>
     <time datetime="2026-12-19">19 Dec 2026</time></div>
-    <div class="studies"><details class="study" id="study-nominal-approval" data-topic="Verification">
-  <summary><span class="summary-title">Swapping types in an approval decision</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The compiler rejected mismatched record types and invalid fields. The approval count used distinct IDs.</span></summary>
-  <div class="expanded">
-    <dl><dt>Method</dt><dd>Give the approval example swapped values, lookalike records, incorrect IDs, malformed fields and duplicate votes.</dd><dt>Limits</dt><dd>A negative threshold or an approval from an earlier revision still needs a separate rule.</dd></dl>
-    <div class="actions">
-      <a href="Aiv.html#equations-1">View evidence <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      <a href="Aiv.html#changelog-0-2-0-dev-10">0.2.0-dev.10 notes <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      <a href="#study-nominal-approval"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 14 4-4m-5 0-3 3a4 4 0 1 0 5 6l3-3M10 8l3-3a4 4 0 1 1 6 5l-3 3"/></svg> Permalink</a>
-    </div>
-  </div>
-</details>
-<details class="study" id="study-long-sigils" data-topic="Language">
+    <div class="studies"><details class="study" id="study-long-sigils" data-topic="Language">
   <summary><span class="summary-title">Printing and errors without a lesson</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     <span class="outcome">All six edits passed. One explicit prediction missed a newline. Median visible text rose from 226 to 229 tokens with sigils.</span></summary>
   <div class="expanded">
@@ -1253,7 +1241,7 @@
     <div class="stamp"><h3 id="v-0-2-0-dev-8"><a href="#v-0-2-0-dev-8">0.2.0-dev.8</a></h3>
     <time datetime="2026-12-19">19 Dec 2026</time></div>
     <div class="studies"><details class="study" id="study-equation-accounting" data-topic="Language">
-  <summary><span class="summary-title">Three edition 3 programs</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  <summary><span class="summary-title">Three programs in editions 2 and 3</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     <span class="outcome">Both editions passed 1,583 observations. Source fell from 207 to 165 tokens. Including manifests changed the totals to 288 and 246.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Compare compact edition 2 projects with equation declarations using the same acceptance cases.</dd><dt>Limits</dt><dd>These are text counts from paired programs. No new author session or repair loop was involved.</dd></dl>
@@ -1266,7 +1254,7 @@
 </details>
 <details class="study" id="study-decision-rows" data-topic="Language">
   <summary><span class="summary-title">Nested cases or decision rows</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">All six passed. Median source fell from 85 to 64 tokens with rows. Counting the prompt too reduced the difference to 258 versus 246.</span></summary>
+    <span class="outcome">All six passed. Median source fell from 85 to 64 tokens with rows. With the prompt counted too, the medians were 258 and 246 tokens.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Compare six first drafts on a console example and 400 distinct inputs, three per notation.</dd><dt>Limits</dt><dd>Two row drafts were identical and the examples also differed in Boolean and export guidance.</dd></dl>
     <div class="actions">
@@ -1277,7 +1265,7 @@
   </div>
 </details>
 <details class="study" id="study-warehouse-changes" data-topic="Authoring">
-  <summary><span class="summary-title">A warehouse rule and a later reserve</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  <summary><span class="summary-title">A two-stage warehouse task in Aiv, Go and Python</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     <span class="outcome">Three successive Aiv lessons yielded zero, two and three complete deliveries out of three each. Go and Python each delivered three. The final Aiv lesson cost 3,866 visible tokens per delivery against 2,343 and 1,762 for the controls.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Give fifteen sessions a two-stage warehouse task with one allowed repair per stage. Require all 2,439 initial and 2,825 changed observations.</dd><dt>Limits</dt><dd>The lessons evolved after failures. One Aiv group spent 8,465 measured tokens for zero completed changes. Provider charges were unavailable.</dd></dl>
@@ -1329,8 +1317,8 @@
   </div>
 </details>
 <details class="study" id="study-workflow-recheck" data-topic="Runtime">
-  <summary><span class="summary-title">The six-language control after generation</span><span class="topic">Runtime</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The original Aiv long path took 17.804 ms per 2,000 events. With the dictionary the median fell to 1.334 ms, close to Gleam at 1.346 ms.</span></summary>
+  <summary><span class="summary-title">The publishing workload again: Aiv with a dictionary against Gleam</span><span class="topic">Runtime</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span class="outcome">The original Aiv implementation took 17.804 ms per 2,000 events on the long path. With a dictionary the median fell to 1.334 ms, close to Gleam at 1.346 ms.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Replay the inventory and publishing workloads, including the original implementation and three dictionary submissions per language.</dd><dt>Limits</dt><dd>These loops excluded HTTP and database operations. Different data structures account for much of the observed spread.</dd></dl>
     <div class="actions">
@@ -1341,7 +1329,7 @@
   </div>
 </details>
 <details class="study" id="study-caller-recheck" data-topic="Verification">
-  <summary><span class="summary-title">The shipment extension revisited</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  <summary><span class="summary-title">Does extending a shipment rule force edits in its callers?</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     <span class="outcome">All six implementations required zero caller edits. Both checked workers rejected a side effect while all variants accepted an incorrect business decision.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Repeat the change at 1, 32 and 256 callers and compare pure-worker controls.</dd><dt>Limits</dt><dd>These were saved workloads. The public timing series preceded the final contract and startup fixes.</dd></dl>
@@ -1405,7 +1393,7 @@
   </div>
 </details>
 <details class="study" id="study-native-rerun" data-topic="Runtime">
-  <summary><span class="summary-title">Nine integer implementations revisited</span><span class="topic">Runtime</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  <summary><span class="summary-title">Native Aiv against Aiv on the BEAM for integer transfers</span><span class="topic">Runtime</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     <span class="outcome">Native Aiv measured 165.66 million calls per second with one worker and 689.10 million with eight. The BEAM application measured 18.58 and 108.91 million.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Repeat the 9,900 transfer cases and preloaded loop on the development machine.</dd><dt>Limits</dt><dd>Other work shared the machine. The service ran on BEAM and the independent compiler handled only closed integer operations.</dd></dl>
@@ -1445,8 +1433,8 @@
   </div>
 </details>
 <details class="study" id="study-inventory-transition" data-topic="Authoring">
-  <summary><span class="summary-title">Replaying the inventory change</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">All 18 submissions passed their respective 9,000 or 9,900 observations. Median visible text across both stages was 1,185, 1,045 and 892 tokens respectively.</span></summary>
+  <summary><span class="summary-title">Three notations for the inventory change</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span class="outcome">All 18 submissions passed their respective 9,000 or 9,900 observations. Median visible text across both stages was 1,185 tokens for ordinary Aiv, 1,045 for helper functions and 892 for transition schemas.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Compare ordinary Aiv, helper functions and transition schemas on the inventory request and its extension.</dd><dt>Limits</dt><dd>This known task helped shape the notation. It was reused for the comparison.</dd></dl>
     <div class="actions">
@@ -1458,7 +1446,7 @@
 </details>
 <details class="study" id="study-empty-transition" data-topic="Authoring">
   <summary><span class="summary-title">Starting with an empty transition file</span><span class="topic">Authoring</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The author chose the compiler lesson and reported no rejected attempt. The standalone replay checked 28,224 input rows.</span></summary>
+    <span class="outcome">One author received a schema, the project instructions, a compiler and an empty file, and delivered the inventory transition without a rejected attempt. The author chose the compiler lesson. A separate replay checked the delivered file on 28,224 input rows.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Provide one author with a schema, project instructions, a compiler and an empty inventory implementation. Check the delivered file independently.</dd><dt>Limits</dt><dd>The controller prepared the schema and tests and explicitly directed the author to the project instructions.</dd></dl>
     <div class="actions">
@@ -1470,7 +1458,7 @@
 </details>
 <details class="study" id="study-station-composition" data-topic="Verification">
   <summary><span class="summary-title">Three edits in six orders</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">Every order produced the same files and matched 6,480 combinations. The constant success code passed composition but returned 5,724 wrong replies.</span></summary>
+    <span class="outcome">Every order produced the same files and matched 6,480 combinations. A variant that always returns the success code passed composition but returned 5,724 wrong replies.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Assign access control, unit conversion and a transition to separate authors. Combine all six reply orders and substitute a constant success code.</dd><dt>Limits</dt><dd>The controller owned the base and authorized operations. Composition alone could not validate the product rule.</dd></dl>
     <div class="actions">
@@ -1534,7 +1522,7 @@
 </details>
 <details class="study" id="study-edition-replay" data-topic="Language">
   <summary><span class="summary-title">Can a new grouping rule rescue old drafts?</span><span class="topic">Language</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">Edition 1 accepted three drafts and edition 2 accepted seven. All 51,203 observations then matched. Both retained the four rejections.</span></summary>
+    <span class="outcome">Edition 1 accepted three of the seven drafts and edition 2 accepted all seven. All 51,203 observations then matched. Both editions still rejected the four malformed or unauthorized controls.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Replay seven archived first drafts under two editions and check four malformed or unauthorized controls.</dd><dt>Limits</dt><dd>The grouping rule was designed around known errors. The possible saving of 1,947 submitted tokens was retrospective.</dd></dl>
     <div class="actions">
@@ -1558,7 +1546,7 @@
 </details>
 <details class="study" id="study-workflow-rerun" data-topic="Runtime">
   <summary><span class="summary-title">Repeating the indexed workload</span><span class="topic">Runtime</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The original Aiv path took 18.391 ms. Both new Aiv variants took about 1.405 ms. Across 200 projects, flow raised the Aiv median from 0.817 to 0.918 ms.</span></summary>
+    <span class="outcome">The original Aiv path took 18.391 ms. Both new Aiv variants took about 1.405 ms. Across 200 projects, the flow library raised the Aiv median from 0.817 to 0.918 ms.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Repeat the six-language control and time dictionary and flow-library solutions over 33 warmed samples of 2,000 events.</dd><dt>Limits</dt><dd>Compilation, startup and transport were excluded. The algorithms differed across the original and new submissions.</dd></dl>
     <div class="actions">
@@ -1586,7 +1574,7 @@
 </details>
 <details class="study" id="study-algorithm-swap" data-topic="Runtime">
   <summary><span class="summary-title">A list scan versus an index</span><span class="topic">Runtime</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The Aiv list scan took 18.43 ms on the long path and 17.94 ms under Gleam. The indexed Gleam solution took 2.33 ms and 2.24 ms under Aiv.</span></summary>
+    <span class="outcome">The list scan from the Aiv solution took 18.43 ms on the long path when Aiv compiled it and 17.94 ms when Gleam did. The index from the Gleam solution took 2.33 ms when Gleam compiled it and 2.24 ms when Aiv did. So the gap comes from the algorithm and not from the compiler.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Swap compilers on two algorithms and time warmed batches of 2,000 publishing events.</dd><dt>Limits</dt><dd>The workload excluded startup, compilation and transport. The original task had no latency budget.</dd></dl>
     <div class="actions">
@@ -1632,18 +1620,6 @@
     </div>
   </div>
 </details>
-<details class="study" id="study-function-throughput" data-topic="Runtime">
-  <summary><span class="summary-title">Fee and inventory throughput</span><span class="topic">Runtime</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">Aiv sustained 37.28 million fee calls and 19.89 million ledger calls per second with one worker. With eight workers the medians reached 173.13 and 101.67 million.</span></summary>
-  <div class="expanded">
-    <dl><dt>Method</dt><dd>Run nine warmed samples of 8,388,608 calls on preloaded inputs per program, comparing six languages on one M1 Pro.</dd><dt>Limits</dt><dd>The loops excluded shared state. Data layout, checksum work and inlining differed.</dd></dl>
-    <div class="actions">
-      <a href="Aiv.html#benchmarks-4">View evidence <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      <a href="Aiv.html#changelog-0-2-0-dev-3">0.2.0-dev.3 notes <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      <a href="#study-function-throughput"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 14 4-4m-5 0-3 3a4 4 0 1 0 5 6l3-3M10 8l3-3a4 4 0 1 1 6 5l-3 3"/></svg> Permalink</a>
-    </div>
-  </div>
-</details>
 <details class="study" id="study-credit-mutations" data-topic="Verification">
   <summary><span class="summary-title">Seven defects in a credit operation</span><span class="topic">Verification</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     <span class="outcome">Aiv and Gleam with the same policy each rejected four at compile time. Stock Gleam rejected two. A threshold error escaped every system until the amount rose from 3 to 10.</span></summary>
@@ -1662,7 +1638,7 @@
     <time datetime="2026-12-19">19 Dec 2026</time></div>
     <div class="studies"><details class="study" id="study-request-binding" data-topic="Storage">
   <summary><span class="summary-title">A retry tied to one chapter</span><span class="topic">Storage</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-    <span class="outcome">The service lost the ability to read chapter 42 and redirect the write to 43. A successful retry recovered the original receipt without another write.</span></summary>
+    <span class="outcome">Given only an opaque request, the service could no longer read chapter 42 and redirect the write to chapter 43. A successful retry recovered the original receipt without another write.</span></summary>
   <div class="expanded">
     <dl><dt>Method</dt><dd>Give a service only an opaque request and observe physical writes during conflicts, retries and later edits.</dd><dt>Limits</dt><dd>The issuer chose the target. Receipts lasted only for the life of the process.</dd></dl>
     <div class="actions">
@@ -1860,7 +1836,9 @@
   <h2>How to read the results</h2>
   <div>
     <h3>Dates and scope</h3>
-    <p>Dates identify version snapshots. A study may have run on another day. Each record describes a trial with an author, a comparison with a measured difference, or a probe of what the compiler and the Kit catch and miss. A version that ran none has no section. A single run can support several records. Counts across releases can overlap.</p>
+    <p>Dates identify version snapshots. A study may have run on another day. Each record describes a trial with an author, a comparison with a measured difference, or a probe of what the compiler and the Kit catch and miss. A version without such a study has no section. A single run can support several records. Counts across releases can overlap.</p>
+    <h3>Words in the records</h3>
+    <p>An author is the AI agent that writes or changes a program in a trial. The Kit is <code>aivk</code>, the command-line tool of Aiv. A lesson is the text that teaches an author one part of the language. An edition was a numbered version of the syntax, and Aiv now has a single syntax. A code such as P007 or T001 identifies one diagnostic of the compiler or the Kit.</p>
     <h3>What was measured</h3>
     <p>Open a record for its method, limits and original evidence. A replay checks a saved answer, including any failed attempts. It adds no new author submission. Source tokens, repair effort and full session costs measure different things. A general cost advantage remains unproven.</p>
     <h3>Reproducing a result</h3>
