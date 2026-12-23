@@ -1,0 +1,41 @@
+bench/beam/README.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 9,11
+bench/cold/README.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 36
+docs/research/evidence.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 299,321-322,324
+docs/research/roadmap.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 157
+docs/research/operations.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 85
+docs/research/handoff.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 37
+docs/research/tour.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 64
+docs/research/innovation.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 5,9-10,12,15,115,159-160,379
+docs/research/release.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 7
+docs/research/measurements.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 25-39
+docs/research/status.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 118
+docs/research/reference.md
+  s_cbe35fd0f38c46::t_50ec1fae8e6f15 224,232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8c10a43e1145415e251f2ee302589780d43896f4",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
