@@ -1,7 +1,7 @@
 {
-  "version": "0.3.0-dev.3",
+  "version": "0.3.0-dev.4",
   "edition": 4,
-  "fingerprint": "f84d0179c8ad7a65a1d8062a273538f9f37b9cade3ef26c6b6abfec9e2d46334",
+  "fingerprint": "ff420bf7de2de916e981ef6a0e95d66990fcfd6cd3140494b6bb25e1cf801866",
   "reference": {
     "api": {
       "available": {

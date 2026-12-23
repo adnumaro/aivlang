@@ -1,10 +1,10 @@
 # Aiv today
 
-**0.3.0-dev.3 · Edition 4 · 22 December 2026**
+**0.3.0-dev.4 · Edition 4 · 23 December 2026**
 
-**Unreleased work** · Every point of an Aiv UI view has [one owner or none](ui.md#covered-controls). A press, Tab and Enter reach a control only where nothing else is over it and no other control shares the point. The shared layout decides it from boxes, fills and order, for the browser and for Linux ARM64, and `layout.faults` tells the author which controls own nothing and why. In Chromium the [painted pixel](ui.md#the-painted-pixel) must show the same control, which fixes two wrong presses of `v0.3.0-dev.3`.
+**New in this build** · Every point of an Aiv UI view has [one owner or none](ui.md#covered-controls). A press, Tab and Enter reach a control only where nothing else is over it and no other control shares the point. The shared layout decides it from boxes, fills and order, for the browser and for Linux ARM64, and `layout.faults` tells the author which controls own nothing and why. In Chromium the [painted pixel](ui.md#the-painted-pixel) must show the same control, which fixes two wrong presses of `v0.3.0-dev.3`.
 
-**New in this build** · [Server-rendered forms](ssr.md#adapt-a-form-to-its-container) can place adjacent short controls side by side when space permits. The default `baseline` layout needs no manifest change. Choose `modern` for additional container queries.
+**New in 0.3.0-dev.3** · [Server-rendered forms](ssr.md#adapt-a-form-to-its-container) can place adjacent short controls side by side when space permits. The default `baseline` layout needs no manifest change. Choose `modern` for additional container queries.
 
 `aivk repair` prints each diagnostic of a failing project with its contract and [prechecked repairs](reference.md#repair-a-failing-project), and applies one on request. [`aivk check-rule`](records.md#check-the-rule-with-independent-cases) runs cases written by somebody other than the author and fails if they would miss a removed or inverted actor check, or any difference from the approved rule. A service can [list records across pages](ssr.md#list-records-across-pages) with plain links. A program can [call an approved external service](outbound.md) and must give `Unknown` its own row. During a delivery its operations run in a process that starts without the credential, the keys and the connections. [`aivk reading`](ideas.md#read-a-request-before-implementing-it) compares several replies to one vague request and reports each decision that the request left open. None of the five was tried with a fresh author. The [review record](escapes.md) lists what review found in them before they merged and what is still open.
 

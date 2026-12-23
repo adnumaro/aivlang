@@ -2,10 +2,10 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.3',
+  version: '0.3.0-dev.4',
   edition: 4,
   status: 'Development build',
-  notesDigest: 'ac86b45ce921a44ad04893aa8e06274bcc15cf4619f97d291ce5944897586620'
+  notesDigest: 'ec0c89fcc32a57dd24fed2d208e324d7fd753da9048079d718cf25451fb7c374'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -121,12 +121,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>Outbound calls</h3>
-        <p>Call an approved destination and receive one of four outcomes. The compiler rejects every use that could hide Unknown. The host keeps the credential out of the program’s environment.</p>
+        <h3>One owner for each point</h3>
+        <p>In an Aiv UI view a press, Tab and Enter reach a control only where its own paint shows. A covered control takes none of them, and between two buttons that touch a thin strip answers nobody. One rule decides it for the browser and for Linux ARM64.</p>
       </div>
       <div>
-        <h3>Repair and rule checks</h3>
-        <p>List prechecked repairs for a failing project and apply one. Run independent cases against a business rule and require them to notice a removed or inverted actor check.</p>
+        <h3>Faults of a layout</h3>
+        <p><code>layout.faults</code> lists every control of a view that owns no point, with the reason, so that a test can refuse the view. In Chromium a press counts only if the painted pixel shows the same control, which fixes two wrong presses of 0.3.0-dev.3.</p>
       </div>
     </div>
   </div>

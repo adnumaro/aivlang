@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.4
 
 - Give each point of an Aiv UI view [one owner or none](docs/research/ui.md#covered-controls). A press, Tab and Enter reach a control only where it is the only one, with nothing drawn over it. Before, a button under a panel still took Enter and a panel without an action let a click through. A control without a fill needs a whole label or filled child of its own, with a contrast of at least 3:1. The layout decides by boxes, fills and order, for the browser and for ARM64. `design.Control` has a new last field, `open`.
 - Add `layout.faults(tree,rules,width,height)`. It lists every control that owns no point, with the reason, the pairs that share points, and the refusal of a view without a projection, so that a test can refuse a view. Prisma's checks require an empty list.
