@@ -1,0 +1,78 @@
+docs/guide/modules/aiv-tx.md
+  s_27c6fb9add026e::t_c15793031ca88a 1-49
+docs/guide/pages/server-rendered-pages.md
+  s_27c6fb9add026e::t_118efd3ceff6b3 54,58
+  s_27c6fb9add026e::t_c724152386d86a 13-14,25-44
+  s_27c6fb9add026e::t_707aabcf7612e1 90
+  s_27c6fb9add026e::t_c9e4d97e8f1c0c 1-12,15-24,45-53,55-57,59-89,91-92
+docs/guide/pages/storage-keys-and-audit.md
+  s_27c6fb9add026e::t_09e7d2ea20eaf7 1-6,8-90,104-116
+  s_27c6fb9add026e::t_c724152386d86a 91-103
+  s_27c6fb9add026e::t_707aabcf7612e1 7
+docs/guide/pages/outside-services.md
+  s_27c6fb9add026e::t_c724152386d86a 71,86,89
+  s_27c6fb9add026e::t_09e7d2ea20eaf7 1-70,72-85,87-88,90-111
+docs/guide/pages/access-and-roles.md
+  s_27c6fb9add026e::t_ea2f303efe4f35 1-50,52-69,73-112,114-121,123-127,134-142,144-152,156-206,209-213
+  s_27c6fb9add026e::t_c724152386d86a 51,70-72,113,122,128-133,143,153-155,207-208
+docs/guide/pages/first-web-service.md
+  s_27c6fb9add026e::t_ea2f303efe4f35 1-17,19-27,33-41,58-91,93-104,107-118,121-133,139-149,153-159
+  s_27c6fb9add026e::t_c724152386d86a 18,28-32,42-57,92,105-106,119-120,134-138,150-152
+docs/guide/build.mjs
+  s_27c6fb9add026e::t_707aabcf7612e1 96-103,134,185
+  s_27c6fb9add026e::t_5b36558885a66b 2-3,16-17,150-161,191
+docs/guide/modules/aiv-outbound.md
+  s_27c6fb9add026e::t_c15793031ca88a 1-48
+docs/guide/pages/transactions-and-votes.md
+  s_27c6fb9add026e::t_c724152386d86a 10,15-21,45-47,62-63,77
+  s_27c6fb9add026e::t_ea2f303efe4f35 1-9,11-14,22-44,48-61,64-76,78-93
+docs/guide/PLAN.md
+  s_27c6fb9add026e::t_b41016e91d081e 211,217-219,228-229,245-246
+docs/guide/pages/delivery-and-recovery.md
+  s_27c6fb9add026e::t_09e7d2ea20eaf7 1-78,80-92,94-99,101-148
+  s_27c6fb9add026e::t_c15793031ca88a 93
+  s_27c6fb9add026e::t_707aabcf7612e1 79
+  s_27c6fb9add026e::t_c724152386d86a 100
+docs/guide/live.json
+  s_27c6fb9add026e::t_c724152386d86a 1-8
+docs/guide/pages/lists-and-documents.md
+  s_27c6fb9add026e::t_c9e4d97e8f1c0c 1-59,62-72,74-83,86-146,150-160,163-176,179-198
+  s_27c6fb9add026e::t_c724152386d86a 60-61,73,84-85,147-149,161-162,177-178
+docs/guide/pages/deployment.md
+  s_27c6fb9add026e::t_09e7d2ea20eaf7 1-20,22-55,57-104,107-115
+  s_27c6fb9add026e::t_707aabcf7612e1 21,56
+  s_27c6fb9add026e::t_c724152386d86a 105-106
+docs/guide/modules/aiv-ui.md
+  s_27c6fb9add026e::t_c724152386d86a 27
+  s_27c6fb9add026e::t_118efd3ceff6b3 34
+  s_27c6fb9add026e::t_c15793031ca88a 1-26,28-33,35-63
+docs/guide/modules/aiv-privacy.md
+  s_27c6fb9add026e::t_c15793031ca88a 1-39,41-69
+  s_27c6fb9add026e::t_c724152386d86a 40
+justfile
+  s_27c6fb9add026e::t_5b36558885a66b 350-354
+docs/guide/pages/records.md
+  s_27c6fb9add026e::t_ea2f303efe4f35 1-7,9-12,24-34,41-51,65-91,94-103,106-115,118-131,134-146,148-156
+  s_27c6fb9add026e::t_c724152386d86a 8,13-23,35-40,52-64,92-93,104-105,116-117,132-133,147
+docs/guide/run.mjs
+  s_27c6fb9add026e::t_5b36558885a66b 9,22,32,40,43,101-119,121-123,126,128-129,134,136-137,145,178,180
+  s_27c6fb9add026e::t_9a29b1311a875e 135
+docs/guide/guide.css
+  s_27c6fb9add026e::t_707aabcf7612e1 77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "888e9c2bd3a8fe4d030d86b18452d48aad6d0765",
+  "prompts": {},
+  "sessions": {
+    "s_27c6fb9add026e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25a59ff0-11ba-4a33-9011-9068f5112026",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
