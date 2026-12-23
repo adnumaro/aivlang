@@ -1478,3 +1478,320 @@ fn nothing_is_sent_from_a_tree_whose_samples_fail() {
     let console = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
     assert_eq!(kit(console.path(), &["run"]), "N103");
 }
+
+/// Replies of the shop with the largest body that a destination can allow. The call
+/// `rows` answers with the type `Rows`.
+fn large(rows: &str, replies: &[(&str, &str, String)]) -> TempDir {
+    let manifest = SHOP
+        .replace("max_bytes = 4096", "max_bytes = 1048576")
+        .replace(
+            "[outbound.shop.types]\n",
+            &format!("[outbound.shop.types]\n{rows}\n"),
+        )
+        + "\n[outbound.shop.calls.rows]\nmethod = \"GET\"\npath = \"/v1/rows\"\nreply = \"Rows\"\n";
+    let mut samples = String::new();
+    for call in ["find", "rows"] {
+        for (i, (_, expect, body)) in replies.iter().enumerate().filter(|(_, r)| r.0 == call) {
+            samples += &format!(
+                "[{call}.r{i:02}]\nexpect = \"{expect}\"\nstatus = 200\nbody = '{body}'\n\n"
+            );
+        }
+    }
+    project("outbound", &manifest, &[("shop.toml", &samples)])
+}
+
+fn nested(open: &str, inner: &str, close: &str, n: usize) -> String {
+    format!("{}{inner}{}", open.repeat(n), close.repeat(n))
+}
+
+/// What this command refuses. It prints nothing else.
+fn refusal(command: &[&str], dir: &Path, path: Option<&str>) -> String {
+    let mut kit = Command::new(KIT);
+    kit.args(command).arg(dir);
+    if let Some(path) = path {
+        kit.env("PATH", path);
+    }
+    let out = kit.output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(out.stdout.is_empty(), "{out:?}");
+    String::from_utf8(out.stderr).unwrap()
+}
+
+/// A reply can nest as deep as it is long. One of 100,000 lists took 40 GB in the
+/// script that compares it. Each reply has 256 MB now, and the largest one of any
+/// shape is compared within them.
+#[test]
+fn a_reply_of_any_shape_is_compared_with_bounded_memory() {
+    let long = |item: &str| {
+        let count = (1_048_576 - 11) / (item.len() + 1);
+        format!("{{\"rows\":[{}]}}", vec![item; count].join(","))
+    };
+    let cases = [
+        (
+            "find",
+            "[".repeat(200_000),
+            "The body is not one JSON value",
+        ),
+        (
+            "find",
+            nested("[", "", "]", 500_000),
+            "declared an object and the sample has a list",
+        ),
+        (
+            "find",
+            nested("[", "1", ",1]", 200_000),
+            "declared an object and the sample has a list",
+        ),
+        (
+            "find",
+            nested("{\"id\":", "1", "}", 140_000),
+            "\"id\" is declared String and the sample has an object",
+        ),
+        // 350,000 declared records. The host accepts them, or refuses each one.
+        (
+            "rows",
+            long("{}"),
+            "Row · No recorded reply has a value at \"b.c.d\".",
+        ),
+        (
+            "rows",
+            long("[]"),
+            "\"rows[0]\" is declared an object and the sample has a list",
+        ),
+    ];
+    let rows = "Rows = [\"rows:List(Row)\"]\nRow = [\"a:Int?@b.c.d\"]";
+    std::thread::scope(|scope| {
+        for (call, body, why) in &cases {
+            scope.spawn(move || {
+                let dir = large(rows, &[(call, "Answered", body.clone())]);
+                let said = refusal(&["check"], dir.path(), None);
+                assert!(said.starts_with("N104 · samples/shop.toml · "), "{said}");
+                assert!(said.contains(why), "{why} · {said}");
+            });
+        }
+    });
+}
+
+/// No reply of this file is too large. Together they have 900,000 keys that no field
+/// reads, beside a field that no reply has, and the check names such keys. So the
+/// refusal is about the file and does not blame one reply.
+#[test]
+fn what_is_kept_of_all_replies_has_a_limit_too() {
+    let reply = |j: usize| {
+        let keys: Vec<_> = (0..60_000).map(|i| format!("\"k{j}_{i}\":1")).collect();
+        (
+            "rows",
+            "Answered",
+            format!("{{\"b\":1,{}}}", keys.join(",")),
+        )
+    };
+    let rows = "Rows = [\"a:Int?\", \"b:Int\"]";
+    let replies: Vec<_> = (0..15).map(reply).collect();
+    let said = refusal(&["check"], large(rows, &replies[..1]).path(), None);
+    assert!(
+        said.contains("No recorded reply has a value at \"a\"."),
+        "{said}"
+    );
+    let said = refusal(&["check"], large(rows, &replies).path(), None);
+    let why = "N104 · samples · Reading this takes more than 256 MB of memory. Record fewer or smaller replies.\n";
+    assert!(said.starts_with(why), "{said}");
+}
+
+/// Whoever reads the replies gets every value of the longest one. One whose places
+/// alone are too long to hold is refused by its name, and nothing of it is shown.
+#[test]
+fn a_listing_is_whole_or_refused() {
+    let rows = "Rows = [\"rows:List(Int)\"]";
+    let list = |replies: &[(&str, &str, String)]| review(large(rows, replies).path());
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let numbers = format!("[{}]", vec!["1"; 524_287].join(","));
+            let (ok, listed, said) = list(&[("find", "Unknown", numbers)]);
+            assert!(ok && listed.contains("\n    [524286] = 1"), "{said}");
+        });
+        scope.spawn(|| {
+            let numbers = format!("{{\"rows\":[{}]}}", vec!["1"; 524_200].join(","));
+            let (ok, listed, said) = list(&[("rows", "Answered", numbers)]);
+            assert!(ok && listed.matches(" = 1\n").count() == 524_200, "{said}");
+        });
+        scope.spawn(|| {
+            let (ok, listed, said) = list(&[("find", "Unknown", nested("[", "7", "]", 500_000))]);
+            assert!(ok && listed.contains("[0] = 7"), "{said}");
+        });
+        scope.spawn(|| {
+            let steps = nested("[", "1", ",1]", 40_000);
+            let (ok, listed, said) = list(&[("find", "Unknown", "7".into()), ("find", "Unknown", steps)]);
+            assert!(!ok && listed.is_empty(), "{said}");
+            let why = "N104 · samples/shop.toml · find.r01 · Reading this takes more than 256 MB of memory.";
+            assert!(said.starts_with(why), "{said}");
+        });
+    });
+}
+
+/// A PATH whose `escript` changes the script that the Kit wrote and then runs it.
+/// The Kit has no switch for these limits, and nobody waits two minutes for a test.
+#[cfg(unix)]
+fn stand_in(dir: &Path, from: &str, to: &str) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    assert!(include_str!("../../../runtime/beam/samples.escript").contains(from));
+    let (file, path) = (dir.join("escript"), std::env::var("PATH").unwrap());
+    let script = format!(
+        "#!/bin/sh\necho $$ > '{0}/pid'\nsed 's/{from}/{to}/' samples.escript > edited\nmv edited samples.escript\nPATH='{path}' exec escript \"$@\"\n",
+        dir.display()
+    );
+    fs::write(&file, script).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+    format!("{}:{path}", dir.display())
+}
+
+/// Past a limit of the whole file there is a refusal and no script. The replies that
+/// were compared before it are no result.
+#[cfg(unix)]
+#[test]
+fn a_file_past_its_limits_is_refused_and_leaves_no_script() {
+    let numbers = format!("[{}]", vec!["1"; 200_000].join(","));
+    let dir = large(
+        "Rows = [\"rows:List(Int)\"]",
+        &vec![("find", "Unknown", numbers); 40],
+    );
+    let list: &[&str] = &["inspect", "--samples"];
+    for (command, from, to, why) in [
+        (
+            &["check"][..],
+            "after 120000 ",
+            "after 500 ",
+            "samples · The comparison of these replies takes more than two minutes.",
+        ),
+        (
+            list,
+            "All =< ?MOST div 2",
+            "All =< 20000000",
+            "samples/shop.toml · find.r02 · With this reply the list of values takes more than",
+        ),
+    ] {
+        let temp = tempdir().unwrap();
+        let path = stand_in(temp.path(), from, to);
+        let said = refusal(command, dir.path(), Some(&path));
+        assert!(said.starts_with(&format!("N104 · {why}")), "{said}");
+        assert_eq!(
+            said.matches(" · find.").count(),
+            usize::from(command == list),
+            "{said}"
+        );
+        let script = fs::read_to_string(temp.path().join("pid")).unwrap();
+        let left = Command::new("ps")
+            .args(["-p", script.trim()])
+            .output()
+            .unwrap();
+        assert!(!left.status.success(), "{left:?}");
+    }
+}
+
+/// A fault of the script is reported without the reply that led to it.
+#[cfg(unix)]
+#[test]
+fn a_fault_of_the_script_shows_no_reply() {
+    let temp = tempdir().unwrap();
+    let path = stand_in(
+        temp.path(),
+        "Size = byte_size(Body),",
+        "Size = byte_size(Body), {none, Body} = {Body, Body},",
+    );
+    let dir = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
+    let said = refusal(&["check"], dir.path(), Some(&path));
+    assert!(
+        said.starts_with("B002 · ") && said.contains(",sample,3,"),
+        "{said}"
+    );
+    assert!(
+        !said.contains("ord-1001") && !said.contains("badmatch"),
+        "{said}"
+    );
+}
+
+/// Nobody writes to this pipe, so a Kit that opens it waits for ever.
+#[cfg(unix)]
+#[test]
+fn a_pipe_is_no_recording() {
+    let dir = project("outbound", SHOP, &[]);
+    let pipe = dir.path().join("samples/shop.toml");
+    assert!(
+        Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let said = refusal(&["check"], dir.path(), None);
+    assert!(
+        said.starts_with("N104 · samples/shop.toml · Expected a regular file."),
+        "{said}"
+    );
+}
+
+/// Somebody ends the Kit, or the system does. The script that it started has minutes
+/// of work left and nobody to give the answer to, so it writes none.
+#[cfg(unix)]
+#[test]
+fn a_script_ends_with_the_kit_that_started_it() {
+    let numbers = format!("[{}]", vec!["1"; 200_000].join(","));
+    let dir = large(
+        "Rows = [\"rows:List(Int)\"]",
+        &vec![("find", "Unknown", numbers); 60],
+    );
+    let temp = tempdir().unwrap();
+    let mut kit = Command::new(KIT)
+        .arg("check")
+        .arg(dir.path())
+        .env("TMPDIR", temp.path())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let below = |parent: u32| {
+        let out = Command::new("ps")
+            .args(["-axo", "pid=,ppid="])
+            .output()
+            .unwrap();
+        let table = String::from_utf8(out.stdout).unwrap();
+        let parent = parent.to_string();
+        let mut rows = table.lines().map(|line| line.split_whitespace());
+        rows.find_map(|mut row| {
+            let pid = row.next()?.to_owned();
+            (row.next() == Some(&parent)).then_some(pid)
+        })
+    };
+    let wait = |what: &str, done: &mut dyn FnMut() -> bool| {
+        for _ in 0..1_200 {
+            if done() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        panic!("{what}");
+    };
+    let mut script = None;
+    wait("no script started", &mut || {
+        script = below(kit.id());
+        script.is_some()
+    });
+    // SIGKILL. No line of the Kit runs after it.
+    kit.kill().unwrap();
+    kit.wait().unwrap();
+    let script = script.unwrap();
+    wait("the script goes on", &mut || {
+        let out = Command::new("ps").args(["-p", &script]).output().unwrap();
+        !out.status.success()
+    });
+    let work = fs::read_dir(temp.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().path());
+    let work: Vec<_> = work
+        .filter(|path| path.join("samples.escript").exists())
+        .collect();
+    assert_eq!(work.len(), 1, "{work:?}");
+    assert!(
+        !work[0].join("results.json").exists(),
+        "it finished for nobody"
+    );
+}

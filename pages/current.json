@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.0-dev.6",
+    "id": "bounded-comparison-with-recorded-replies",
+    "title": "Can one recorded reply still exhaust a machine during a check?",
+    "topic": "Verification",
+    "method": "A reviewer who had not written the change ran 476 pairs of commands on this version and on 0.3.0-dev.5, over every sample file of the repository, both examples and 92 generated projects. It then gave the check the three saved inputs of the incident and 28 shapes of reply at the size limit, and ended the Kit 27 times while the comparison ran.",
+    "result": "For the check and for the listing of samples, standard output, standard error and exit status were equal in every pair. The three saved inputs passed with 186 MB at most, where 0.3.0-dev.5 passed 1,690 MB within five seconds. After each kill the script was gone within 1.83 seconds.",
+    "limit": "The Kit itself still reads a sample file of any size before the comparison starts, and a sparse file of 10 GB took it to 3 GB. A very large honest reply can be refused: rows with 60 optional fields are listed up to 96 KB and not at 128 KB. The two minutes are time on the clock, so a very busy machine can refuse an honest project.",
+    "source": "outbound-limits-of-the-comparison"
+  },
+  {
     "version": "0.3.0-dev.5",
     "id": "one-answer-on-two-targets",
     "title": "Does a pattern answer the same on OTP and on Linux ARM64?",

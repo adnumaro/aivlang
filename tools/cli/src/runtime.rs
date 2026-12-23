@@ -7,6 +7,7 @@ use crate::{
 };
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::{Output, Stdio};
 
 pub const TX: &str = aiv_standard::TX;
 pub const JSON: &str = aiv_json::CONTRACT;
@@ -123,6 +124,21 @@ pub(crate) fn tool(
     beam(program, plain, dir, args)
 }
 
+/// The output of a tool whose standard input is a pipe that nobody writes to. The
+/// system closes it when the Kit ends, also after SIGKILL. A script that waits for
+/// that does not outlive the Kit.
+pub(crate) fn held(command: &mut std::process::Command) -> std::io::Result<Output> {
+    let command = command.stdin(Stdio::piped());
+    let mut child = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let held = child.stdin.take();
+    let out = child.wait_with_output();
+    drop(held);
+    out
+}
+
 /// Run a BEAM tool of the Kit. `plain` drops the flags of the caller too.
 pub(crate) fn beam(
     program: &str,
@@ -136,12 +152,14 @@ pub(crate) fn beam(
     if plain {
         command.env_remove("ERL_FLAGS");
     }
-    let out = command.args(args).current_dir(dir).output().map_err(|e| {
+    let failed = |e| {
         Diagnostic::project(
             "B001",
             format!("Could not run {program}. Check that Erlang/OTP is on PATH. {e}"),
         )
-    })?;
+    };
+    command.args(args).current_dir(dir);
+    let out = held(&mut command).map_err(failed)?;
     if !out.status.success() {
         return Err(Diagnostic::project(
             "B002",
