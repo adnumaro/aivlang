@@ -18,7 +18,7 @@
   ]},
   {"operation": "rule.spelled", "actor": "order.buyer", "cases": [
     {"name": "a computed word escape", "actor": "ana", "given": {"order": {"units": 1, "cents": 0, "code": "AB"}}, "expect": true},
-    {"name": "a computed ASCII range", "actor": "ana", "given": {"order": {"units": 2, "cents": 0, "code": "ab"}}, "expect": true}
+    {"name": "a computed ASCII range", "actor": "ana", "given": {"order": {"units": 3, "cents": 0, "code": "ab"}}, "expect": true}
   ]},
   {"operation": "rule.counted", "actor": "order.buyer", "cases": [
     {"name": "a lazy quantifier", "actor": "ana", "given": {"order": {"units": 1, "cents": 0, "code": "aab"}}, "expect": true},

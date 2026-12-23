@@ -1,11 +1,11 @@
 main project:domain.Project = project.quota >= 0 && project.closes_at > 0
 
 create ctx:domain.Time project:domain.Project input:domain.Title =
-  ctx.now < project.closes_at && input.title != "" -> Ok(domain.Task(input.title, False, 0 - input.effort, input.tags, [input.effort, project.quota], input.status, domain.Label(mark(1), ctx.now)))
+  ctx.now < project.closes_at && input.title != "" -> Ok(domain.Task(input.title, False, 0 - input.effort, input.tags, [input.effort, project.quota], input.status, domain.Label(mark(30), ctx.now)))
   _ -> ~e(Nil)
 
 edit ctx:domain.Review project:domain.Project old:domain.Task input:domain.Title =
-  ctx.actor == ctx.author && input.title != "" -> Ok(domain.Task(..old, title: mark(1)))
+  ctx.actor == ctx.author && input.title != "" -> Ok(domain.Task(..old, title: mark(30)))
   _ -> ~e(Nil)
 
 approve ctx:domain.Review project:domain.Project old:domain.Task input:domain.Approval =
@@ -13,9 +13,13 @@ approve ctx:domain.Review project:domain.Project old:domain.Task input:domain.Ap
   _ -> ~e(Nil)
 
 mark n:Int =
-  share(n) +. share(n + 1) == 0.3 -> "binary32"
-  _ -> "double"
+  arm64(n) -> "ARM64"
+  _ -> "OTP"
 
-share tier:Int = case tier
-  1 -> 0.1
-  _ -> 0.2
+arm64 copies:Int =
+  let long = repeated("a", copies)
+  json.matches(long, "(a+)+b|a$")
+
+repeated unit:String copies:Int =
+  copies == 0 -> ""
+  _ -> unit <> repeated(unit, copies - 1)

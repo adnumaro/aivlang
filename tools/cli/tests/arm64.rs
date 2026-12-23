@@ -93,6 +93,55 @@ fn rejects_unsupported_values_and_partial_options() {
 }
 
 #[test]
+fn only_a_program_with_the_machine_grant_keeps_binary32() {
+    let src =
+        "main = case half(3.0) >. 1.0\n  True -> 0\n  False -> 1\n\nhalf x:Float = x *. 0.5\n";
+    for (grant, multiply) in [(true, "fmul s0,s0,s1"), (false, "fmul d0,d0,d1")] {
+        let p = example(src, grant);
+        let build = Command::new(KIT)
+            .arg("build")
+            .arg(p.path())
+            .args(FLAGS)
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&build.stderr);
+        assert!(build.status.success(), "{err}");
+        let code = fs::read_to_string(p.path().join("build/main.s")).unwrap();
+        let half = code.split("aiv_4_main_half:").nth(1).unwrap();
+        let half = half.split("ret").next().unwrap();
+        assert!(half.contains(multiply), "{half}");
+    }
+}
+
+fn nested(depth: usize) -> String {
+    "(".repeat(depth) + "sensitive" + &")".repeat(depth)
+}
+
+#[test]
+fn literal_patterns_at_the_limits_build() {
+    let states = "a{128}".repeat(15) + "a{127}";
+    let long = "[".repeat(1025);
+    for pattern in ["a{128}", &nested(32), &states, &long] {
+        let src = format!("main =\n  json.matches(\"\",\"{pattern}\") -> 0\n  _ -> 1\n");
+        let p = example(&src, false);
+        let path = p.path().join("aiv.toml");
+        let manifest = fs::read_to_string(&path).unwrap();
+        fs::write(path, manifest.replace("aiv/machine", "aiv/json")).unwrap();
+        let build = Command::new(KIT)
+            .arg("build")
+            .arg(p.path())
+            .args(FLAGS)
+            .output()
+            .unwrap();
+        assert!(
+            build.status.success(),
+            "{}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+    }
+}
+
+#[test]
 fn unsupported_patterns_point_to_the_literal_without_echoing_arguments() {
     for (module, pattern, reason) in [
         ("json", r"^sensitive\\w$", "pattern escape"),
@@ -105,6 +154,40 @@ fn unsupported_patterns_point_to_the_literal_without_echoing_arguments() {
         ("json", r"^sensitive\u{28}?<=a)b$", "group prefix"),
         ("text", "(?i)^a(?i:b)$", "group prefix"),
         ("json", "(*FAIL)", "group prefix"),
+        ("json", "^sensitive+?$", "pattern form"),
+        ("text", "^sensitive*+$", "pattern form"),
+        ("json", "^sensitive{,2}$", "pattern form"),
+        ("json", "^sensitive{2,}$", "pattern form"),
+        ("json", "^sensitive{0,}$", "pattern form"),
+        ("json", "^sensitive{2,1}$", "pattern form"),
+        ("json", "^sensitive{2$", "pattern form"),
+        ("text", "^(sensitive){2}$", "pattern form"),
+        ("json", "^sensitive]$", "pattern form"),
+        ("json", "^(sensitive$", "pattern form"),
+        ("json", "^sensitive)$", "pattern form"),
+        ("json", r"^sensitive\\", "pattern escape"),
+        ("json", "^sensitive[[:digit:]]$", "pattern form"),
+        ("json", "^sensitive[:digit:]$", "pattern form"),
+        ("text", "^sensitive[A-[:digit:]$", "pattern form"),
+        ("json", "^sensitive[]a]$", "pattern form"),
+        ("json", "^sensitive[a", "pattern form"),
+        ("json", "^sensitive[c-a]$", "pattern form"),
+        ("json", r"^sensitive[\\d-a]$", "pattern form"),
+        ("json", r"^sensitive[a-\\d]$", "pattern escape"),
+        ("json", "^sensitive[a[]$", "pattern form"),
+        ("json", "^sensitive[A-[]$", "pattern form"),
+        ("json", "^sensitive[ac-b]$", "pattern form"),
+        ("json", "^sensitive[]$", "pattern form"),
+        ("json", "^sensitive{1x2}$", "pattern form"),
+        ("json", "^sensitive{x}$", "pattern form"),
+        ("json", "^sensitive{", "pattern form"),
+        ("json", "^{sensitive$", "pattern form"),
+        ("json", "^sensitive}$", "pattern form"),
+        ("json", "+sensitive", "pattern form"),
+        ("json", "*sensitive", "pattern form"),
+        ("json", "^sensitive{129}$", "128 repetitions"),
+        ("json", &nested(33), "32 nested groups"),
+        ("json", &"a{128}".repeat(16), "2048 pattern states"),
     ] {
         let call = format!(r#"  let ok = {module}.matches("subject","#);
         let column = call.len() + 1;

@@ -192,8 +192,13 @@ fn encode(line: &str, pc: u64, labels: &BTreeMap<String, u64>) -> Option<u32> {
         ("scvtf", [rd, rn]) => 0x9e220000 | x(rn)? << 5 | s(rd)?,
         ("fcvtzs", [rd, rn]) => 0x9e380000 | s(rn)? << 5 | x(rd)?,
         ("fsqrt", [rd, rn]) => 0x1e21c000 | s(rn)? << 5 | s(rd)?,
+        ("fmov", [rd, rn]) if rd.starts_with('x') => 0x9e660000 | register(rn, 'd')? << 5 | x(rd)?,
+        ("fmov", [rd, rn]) if rd.starts_with('d') => 0x9e670000 | x(rn)? << 5 | register(rd, 'd')?,
         ("fmov", [rd, rn]) if rd.starts_with('w') => 0x1e260000 | s(rn)? << 5 | w(rd)?,
         ("fmov", [rd, rn]) => 0x1e270000 | w(rn)? << 5 | s(rd)?,
+        ("fcmp", [rn, rm]) if rn.starts_with('d') => {
+            0x1e602000 | register(rm, 'd')? << 16 | register(rn, 'd')? << 5
+        }
         ("fcmp", [rn, rm]) => 0x1e202000 | s(rm)? << 16 | s(rn)? << 5,
         ("movi", [rd, "#0"]) => 0x4f000400 | v(rd)?,
         ("dup", [rd, rn]) => 0x4e040c00 | w(rn)? << 5 | v(rd)?,
@@ -218,6 +223,10 @@ fn encode(line: &str, pc: u64, labels: &BTreeMap<String, u64>) -> Option<u32> {
                 "fdiv" => 0x1e201800,
                 _ => return None,
             };
+            if rd.starts_with('d') {
+                let d = |name| register(name, 'd');
+                return Some(code | 1 << 22 | d(rm)? << 16 | d(rn)? << 5 | d(rd)?);
+            }
             code | s(rm)? << 16 | s(rn)? << 5 | s(rd)?
         }
         _ => return None,
@@ -278,6 +287,24 @@ mod tests {
         ] {
             assert_eq!(instruction(src, 0, &labels), Ok(word), "{src}");
         }
+    }
+
+    // The words are those of clang.
+    #[test]
+    fn double_precision() {
+        let labels = BTreeMap::new();
+        for (src, word) in [
+            ("fmov d1,x1", 0x9e670021),
+            ("fmov x0,d0", 0x9e660000),
+            ("fadd d0,d0,d1", 0x1e612800),
+            ("fsub d1,d0,d0", 0x1e603801),
+            ("fmul d0,d0,d1", 0x1e610800),
+            ("fdiv d0,d0,d1", 0x1e611800),
+            ("fcmp d1,d1", 0x1e612020),
+        ] {
+            assert_eq!(instruction(src, 0, &labels), Ok(word), "{src}");
+        }
+        assert!(instruction("fadd d0,d0,s1", 0, &labels).is_err());
     }
 
     #[test]

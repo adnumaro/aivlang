@@ -385,6 +385,43 @@ The same review read two promises that nothing kept. A container went on after t
 
 **N12 was found by writing a test that was missing.** The review removed three lines of the check one at a time and no test failed. The test for one of them failed with the line in place. A failed write on OTP has `io:put_chars` on top of its stack, and the line expected the function of the runtime there. The comment above it said what the code did not do. A line that can be removed without a failing test is a claim, like a declared limit without a run.
 
+## Patterns that missed
+
+`json.matches` on ARM64 has its own matcher. N13 to N15 are older than [the comparison](#comparing-two-targets) that showed them. N16 to N18 are about numbers.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| N13 | `^a+?b$` on `aab` is `true` on OTP and was `false` on ARM64. So was every other form that the matcher does not read, as a literal or computed | Unlisted event | Fixed after `7b4d1867` |
+| N14 | `^[:digit:]$` on `d` is `false` on OTP, which rejects a class name outside a class. ARM64 read a set of characters and answered `true` | Wrong model | Fixed after `7b4d1867` |
+| N15 | `^(ab)+$` on 499 copies of `ab` was `false` on OTP and `true` on ARM64. A limit that Aiv had added gave up on ordinary long texts | Wrong model | Fixed after `f1d24ec` |
+| N16 | `0.1 +. 0.2 == 0.3` was `true` on ARM64 and is `false` on OTP. ARM64 computed in binary32, divided by zero to infinity, went on after an overflow and took `-0.0` for `0.0` | Wrong model | Fixed after `009f922` |
+| N17 | `n if n / b == 0` with `b` zero took the clause on ARM64. On OTP the guard fails and the next clause applies | Unlisted event | Fixed after `009f922` |
+| N18 | `0.0 != -0.0` was `false` on OTP, where `==` is `false` as well. So were `==` and `!=` on the JSON numbers `1` and `1.0`, in every service | Wrong model | Fixed after `be4b7b1` |
+| N19 | `(a+)+b\|a$` on 30 letters a is `false` on OTP, which gives up at its step limit, and `true` on ARM64 | Unlisted event | Open on ARM64 |
+| N20 | The book and the changelog said that a match ends after 100,000 steps. OTP counts them again at each position of the text. Fourteen `(?:a\|a)` and `[bc]` took 3 seconds of CPU on 4 KB | Wrong model | Open on OTP |
+| N21 | Three lines of the ARM64 compiler can go and every check still passes. Without one of them a division by zero in the body of a clause moves on to the next clause | Yes without looking | Open, the lines are right |
+| N22 | `^(ab)+$\|[`, 900 `(` and `]x` is `false` on 2 KB of `ab`. The memory limit counts every `(` as a group, also a literal one | Wrong model | Open on OTP |
+
+**N13 is a declared limit once more.** The chapter said that unsupported syntax can return an ordinary miss, and a review of the native branch had refused it for that. Three rounds each added a diagnostic for the forms that somebody had named: escapes, then ranges, then group prefixes. The parser kept one word, zero, for "malformed" and for "I do not know this", and the caller read zero as "does not match". So the default was an answer. Now the parser has no way to give one. The [list of forms](arm64.md#supported-patterns) says what it reads, and everything else stops.
+
+**N14 was found by a sweep and by no reader.** The brief, the reviews and the chapter all spoke of misses. This one is a false hit, the worse of the two in a rule that allows. A program wrote every pattern of up to three tokens and asked both targets. It took 24 seconds. The sweep is part of `just targets-check` now, because a list of forms can only be tested with the forms that somebody listed.
+
+**N15 was blamed on the wrong thing twice.** The first version of this entry called the `false` a fault of OTP and proposed to stop instead. The owner answered that Aiv follows the conventions of OTP. The second version then called it a convention of OTP and left ARM64 to adapt. Nobody had measured which limit was reached. `re:run/3` does report a limit as `nomatch`, but the limit of 1,000 levels was Aiv's own, and OTP allows 10,000,000. The question "how do others do this" led to the measurement. Without that limit the convention stays, explosions are still cut, and 21 times fewer texts that fit are refused. The third version was incomplete too. The limit had also bounded the memory of a match, and nobody had measured that until the lead asked. Without it one match reached [641 MB](arm64.md#memory-of-one-match). The limit is now 16 MB, and the number of levels follows from the groups of the pattern. It refuses the same 422 texts of 96,877 as the step limit alone.
+
+**N19 is what is left of it.** A pattern that explodes before it fits is cut on OTP and not on ARM64. [63 of 4,000 generated patterns](arm64.md#what-still-differs) do that and none of the 95 recorded ones. The memory limit adds patterns with many groups, from 6 nested ones on 4 KB. A rule that forbids a pattern needs a bound on its text first, or a text that explodes gets through. The class is not only about repeated groups. `^.*a.*b.*$` has none and differs on 452 bytes.
+
+**N20 is a number that nobody had multiplied.** The time in the chapter came from a pattern that passes the limit at the first position. That one ends in about a millisecond. The expensive search is the one that stays just under the limit and begins again at the next letter. The steps also leave out the letters that a repetition scans, so a pattern with `^` can take 8 seconds on 64 KB. The review, and this entry at first, took an anchor for enough. The review asked for it by looking for the longest time and not for a wrong answer. The code is older than the claim. `7b4d1867` and the released 0.3.0-dev.2 and dev.3 behave the same. [The chapter](arm64.md#time-of-one-match) now gives the times and what to do. A bound on the whole call is not built.
+
+**N21 is N12 once more.** The review removed lines one at a time and ran the checks. Without `self.skip = None` after a guard, `n if n > 0 -> n / b` with `b` zero moves on to the next clause. On OTP this clause answers. Without either count of an anchor in the size of a literal pattern, `^` before fifteen `a{128}` and `a{127}` builds, and the program stops when it runs. No test divided in the body after a guard, and the pattern at the limit of 2,048 states had no anchor.
+
+**N22 lowers the limit and never raises it.** The formula was written from the memory of a group and counted characters. A text of 1,024 bytes can hold 512 groups, and the chapter took that for the largest count. With literal brackets the count reaches 1,022.
+
+**N16 was declared and still silent.** The chapter named precision, division by zero and overflow as differences. Nobody had named negative zero. The fix does not list the cases. It gives a rule the numbers of OTP and compares every bit of 4,551 results.
+
+**N17 is about integers and came out of the work on Float.** The question was what OTP does with an error inside a guard. The chapter had said nothing about guards, and the integer row was one line away.
+
+**N18 was on OTP, in every service, and the comparison with ARM64 found it.** The backend wrote `==` as `=:=` and `!=` as `/=`, as the Gleam compiler does that it comes from. The first asks for the same number, the second for the same value. So two numbers could be neither equal nor different, and a rule that rejects on `!=` let one through that `==` did not accept. Before the fix for N16 both targets said `false`, each for its own reason. None of the 3,506 compiler tests covered `!=` outside a guard, where it was right. Now two do, and the pair of zeros is back in the rows that both targets compare.
+
 ## Where the defects lived
 
 All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U8](#eight-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
