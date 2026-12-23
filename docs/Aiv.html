@@ -22633,7 +22633,7 @@ emit ChapterPublished
 </thead>
 <tbody>
 <tr>
-<td data-label="File"><a href="#source-docs-research-precursor-src-storyarn-gleam" title="Open the current copy">storyarn.gleam</a></td>
+<td data-label="File"><a href="#source-docs-research-precursor-src-precursor-gleam" title="Open the current copy">precursor.gleam</a></td>
 <td data-label="Responsibility">Sets up test data, simulates requests and checks ten outcomes. This is the example's only entry point.</td>
 </tr>
 <tr>
@@ -22832,7 +22832,7 @@ component PublicationStore
 }
 </code></pre></div>
 <p>In <a href="#source-docs-research-precursor-src-web-gleam" title="Open the current copy">web.gleam</a>, we replaced the call to <code>publish.run</code> with code that retrieved both functions and repeated the same calls and error handling as <code>run</code>. The web component could direct both phases without importing the store. The store's user checks remained active. The proposal would block the undeclared export and require the storage capability to execute the operations, even when received as values.</p>
-<p><strong>Reuse.</strong> We added these assertions to <a href="#source-docs-research-precursor-src-storyarn-gleam" title="Open the current copy">storyarn.gleam</a> after creating <code>permit</code>.</p>
+<p><strong>Reuse.</strong> We added these assertions to <a href="#source-docs-research-precursor-src-precursor-gleam" title="Open the current copy">precursor.gleam</a> after creating <code>permit</code>.</p>
 <div class="snippet"><div class="codehead">Code<button class="copy js">Copy</button></div><pre><code class="language-gleam">let assert Ok(first) = store.commit(db, permit)
 let assert Ok(second) = store.commit(db, permit)
 let assert True = first == second
@@ -486312,7 +486312,7 @@ pub fn operations() {
 
 In [web.gleam](src/web.gleam), we replaced the call to `publish.run` with code that retrieved both functions and repeated the same calls and error handling as `run`. The web component could direct both phases without importing the store. The store's user checks remained active. The proposal would block the undeclared export and require the storage capability to execute the operations, even when received as values.
 
-**Reuse.** We added these assertions to [storyarn.gleam](src/storyarn.gleam) after creating `permit`.
+**Reuse.** We added these assertions to [precursor.gleam](src/precursor.gleam) after creating `permit`.
 
 ```gleam
 let assert Ok(first) = store.commit(db, permit)
@@ -486346,7 +486346,7 @@ web ──→ narrative/publish ──→ narrative/store ──┬──→ nar
 
 | File | Responsibility |
 |---|---|
-| [storyarn.gleam](src/storyarn.gleam) | Sets up test data, simulates requests and checks ten outcomes. This is the example's only entry point. |
+| [precursor.gleam](src/precursor.gleam) | Sets up test data, simulates requests and checks ten outcomes. This is the example's only entry point. |
 | [web.gleam](src/web.gleam) | Receives a session, chapter ID and revision. It does not implement an HTTP server. |
 | [ids.gleam](src/ids.gleam) | Distinguishes project IDs, chapter IDs and revisions. |
 | [narrative/publish.gleam](src/narrative/publish.gleam) | Requests authorization and passes the authorized operation to the store. |
@@ -486409,9 +486409,9 @@ just test
 4. **Product rules.** Test data assumes editorial review has already happened. The transition from draft to reviewed needs its own permission and a check that the review covers the exact content being published.
 </code></pre></div></details>
 <details data-path="docs/research/precursor/architecture.toml" id="source-docs-research-precursor-architecture-toml" data-label="Background material · Check its date"><summary>docs/research/precursor/architecture.toml</summary><div class="snippet"><div class="codehead">Background material · Check its date<button class="copy js">Copy</button></div><pre tabindex="0"><code># Closed list of modules and their direct imports.
-# storyarn wires together the simulation and runs its tests.
+# precursor wires together the simulation and runs its tests.
 [imports]
-storyarn = [&quot;web&quot;, &quot;ids&quot;, &quot;projects/access&quot;, &quot;narrative/chapter&quot;, &quot;narrative/store&quot;]
+precursor = [&quot;web&quot;, &quot;ids&quot;, &quot;projects/access&quot;, &quot;narrative/chapter&quot;, &quot;narrative/store&quot;]
 web = [&quot;ids&quot;, &quot;narrative/publish&quot;]
 &quot;narrative/publish&quot; = [&quot;ids&quot;, &quot;narrative/store&quot;]
 &quot;narrative/store&quot; = [&quot;ids&quot;, &quot;narrative/chapter&quot;, &quot;projects/access&quot;]
@@ -490060,7 +490060,7 @@ fn main() -&gt; ExitCode {
     }
 }
 </code></pre></div></details>
-<details data-path="docs/research/precursor/gleam.toml" id="source-docs-research-precursor-gleam-toml" data-label="Background material · Check its date"><summary>docs/research/precursor/gleam.toml</summary><div class="snippet"><div class="codehead">Background material · Check its date<button class="copy js">Copy</button></div><pre tabindex="0"><code>name = &quot;storyarn&quot;
+<details data-path="docs/research/precursor/gleam.toml" id="source-docs-research-precursor-gleam-toml" data-label="Background material · Check its date"><summary>docs/research/precursor/gleam.toml</summary><div class="snippet"><div class="codehead">Background material · Check its date<button class="copy js">Copy</button></div><pre tabindex="0"><code>name = &quot;precursor&quot;
 version = &quot;0.1.0&quot;
 target = &quot;erlang&quot;
 gleam = &quot;&gt;= 1.19.2 and &lt; 2.0.0&quot;
@@ -490269,27 +490269,7 @@ pub fn commit(
   }
 }
 </code></pre></div></details>
-<details data-path="docs/research/precursor/src/projects/access.gleam" id="source-docs-research-precursor-src-projects-access-gleam" data-label="Background material · Check its date"><summary>docs/research/precursor/src/projects/access.gleam</summary><div class="snippet"><div class="codehead">Background material · Check its date<button class="copy js">Copy</button></div><pre tabindex="0"><code>import ids.{type ProjectId, ProjectId}
-
-// Only this module can create sessions. Both users are test fixtures.
-pub opaque type Session {
-  Session(user: Int)
-}
-
-pub fn editor() -&gt; Session {
-  Session(1)
-}
-
-pub fn visitor() -&gt; Session {
-  Session(2)
-}
-
-// Only the editor of project 10 has permission in this simulation.
-pub fn can_publish(actor: Session, project: ProjectId, revoked: Bool) -&gt; Bool {
-  actor.user == 1 &amp;&amp; project == ProjectId(10) &amp;&amp; !revoked
-}
-</code></pre></div></details>
-<details data-path="docs/research/precursor/src/storyarn.gleam" id="source-docs-research-precursor-src-storyarn-gleam" data-label="Background material · Check its date"><summary>docs/research/precursor/src/storyarn.gleam</summary><div class="snippet"><div class="codehead">Background material · Check its date<button class="copy js">Copy</button></div><pre tabindex="0"><code>import ids.{ChapterId, ProjectId, Revision}
+<details data-path="docs/research/precursor/src/precursor.gleam" id="source-docs-research-precursor-src-precursor-gleam" data-label="Background material · Check its date"><summary>docs/research/precursor/src/precursor.gleam</summary><div class="snippet"><div class="codehead">Background material · Check its date<button class="copy js">Copy</button></div><pre tabindex="0"><code>import ids.{ChapterId, ProjectId, Revision}
 import narrative/chapter
 import narrative/store
 import projects/access
@@ -490321,6 +490301,26 @@ pub fn main() {
     store.commit(store.snapshot(other, False), permit)
   let assert Error(store.AlreadyPublished) = store.commit(updated, permit)
   Nil
+}
+</code></pre></div></details>
+<details data-path="docs/research/precursor/src/projects/access.gleam" id="source-docs-research-precursor-src-projects-access-gleam" data-label="Background material · Check its date"><summary>docs/research/precursor/src/projects/access.gleam</summary><div class="snippet"><div class="codehead">Background material · Check its date<button class="copy js">Copy</button></div><pre tabindex="0"><code>import ids.{type ProjectId, ProjectId}
+
+// Only this module can create sessions. Both users are test fixtures.
+pub opaque type Session {
+  Session(user: Int)
+}
+
+pub fn editor() -&gt; Session {
+  Session(1)
+}
+
+pub fn visitor() -&gt; Session {
+  Session(2)
+}
+
+// Only the editor of project 10 has permission in this simulation.
+pub fn can_publish(actor: Session, project: ProjectId, revoked: Bool) -&gt; Bool {
+  actor.user == 1 &amp;&amp; project == ProjectId(10) &amp;&amp; !revoked
 }
 </code></pre></div></details>
 <details data-path="docs/research/precursor/src/web.gleam" id="source-docs-research-precursor-src-web-gleam" data-label="Background material · Check its date"><summary>docs/research/precursor/src/web.gleam</summary><div class="snippet"><div class="codehead">Background material · Check its date<button class="copy js">Copy</button></div><pre tabindex="0"><code>import ids.{type ChapterId, type Revision}
