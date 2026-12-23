@@ -486,7 +486,7 @@ fn a_refusal_says_what_a_fresh_author_asked() {
     );
     let out = kit(&["form", "gateway", "port=8443", "--project"], root);
     let back = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-    let start = "gateway · 22 of 22 filled.\nWritten. Nothing builds yet, because a recording has something else:\n";
+    let start = "gateway · 22 of 22 filled.\n";
     assert!(out.status.success() && back.starts_with(start), "{back}");
     assert!(
         back.contains(" · Charge.amount · charge.succeeded has an Int"),
@@ -836,9 +836,9 @@ fn a_recording_fills_the_places_that_it_shows() {
         out.status.success() && left.contains("16 of 16 filled.\n"),
         "{left}"
     );
-    let still = "\nWritten. Nothing builds yet, because a recording has something else:\n";
     assert!(
-        left.contains(still) && left.contains(" · Found.parts · find.two has an object"),
+        left.contains(" · Written, but nothing builds until ")
+            && left.contains(" · Found.parts · find.two has an object"),
         "{left}"
     );
     set(root, &["Part.id={key}"]);
@@ -917,7 +917,7 @@ fn a_reply_that_does_not_fit_names_the_field() {
             );
             let said = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
             if out.status.success() {
-                assert!(said.contains("\nWritten. Nothing builds yet"), "{said}");
+                assert!(said.contains("\nU005 · 1 open, first "), "{said}");
                 return;
             }
             assert!(
@@ -3690,18 +3690,9 @@ fn nothing_that_can_send_is_made_without_an_approval() {
     held(secret(root, &alice, Some(&trust)), "does not list this key");
 }
 
-/// Every command that reads a project calls it fine or not by one rule.
-#[test]
-fn no_command_calls_a_contradicted_contract_fine() {
-    let dir = project();
-    let root = dir.path();
-    record(root, "charge.succeeded", "localhost:8443");
-    edit(
-        root,
-        TYPES,
-        "amount: Int, currency: String, order: String",
-        "amount: Bool, currency: String, order: String",
-    );
+/// Every command that judges, builds or sends refuses with U005.
+#[track_caller]
+fn contradicted_everywhere(root: &Path) {
     let out = tempdir().unwrap();
     let out = out.path().join("out");
     let mut commands = vec![
@@ -3725,6 +3716,53 @@ fn no_command_calls_a_contradicted_contract_fine() {
         let (ok, said) = environment(root, &args, None);
         assert!(!ok && said.contains("U005"), "{args:?} {said}");
     }
+    assert!(!out.exists() && !root.join("build").exists());
+}
+
+/// Every command that reads a project calls it fine or not by one rule.
+#[test]
+fn no_command_calls_a_contradicted_contract_fine() {
+    let dir = project();
+    let root = dir.path();
+    record(root, "charge.succeeded", "localhost:8443");
+    edit(
+        root,
+        TYPES,
+        "amount: Int, currency: String, order: String",
+        "amount: Bool, currency: String, order: String",
+    );
+    contradicted_everywhere(root);
+}
+
+/// A recording has something else than the form says. A fill of another value
+/// writes, and its last line says what stands. It stands until a fill corrects it.
+#[test]
+fn a_contradiction_stands_until_a_fill_corrects_it() {
+    let dir = project();
+    let root = dir.path();
+    set(root, &["Charge.order=order"]);
+    record(root, "charge.succeeded", "localhost:8443");
+    let fill = |value: &str| {
+        let out = kit(&["form", "gateway", value, "--project"], root);
+        assert!(out.status.success(), "{value} {out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let last =
+        "\nU005 · 1 open, first Charge.order · Written, but nothing builds until it is closed.\n";
+    for value in ["timeout_ms=4000", "timeout_ms=4000", "keep=request-id, x-b"] {
+        let said = fill(value);
+        assert!(said.ends_with(last), "{value} {said}");
+        contradicted_everywhere(root);
+    }
+    // A recording of another place shows nothing here. The reply still does not fit.
+    fill("port=8444");
+    let (ok, said) = environment(root, &["check"], None);
+    assert!(!ok && said.contains("N104"), "{said}");
+    assert!(fill("port=8443").ends_with(last));
+    let said = fill("Charge.order=metadata.order");
+    assert!(!said.contains("U005"), "{said}");
+    let (ok, said) = environment(root, &["check"], None);
+    assert!(ok, "{said}");
 }
 
 /// An operator can still look while a change waits.

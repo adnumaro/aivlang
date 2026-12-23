@@ -305,10 +305,19 @@ fn give(held: &Held, name: &str, mut parts: Parts, given: &[String]) -> Result<(
 
 /// What is written, and what still keeps it from building.
 pub fn contradicted(faults: &[Fault]) {
-    if !faults.is_empty() {
-        say("Written. Nothing builds yet, because a recording has something else:");
-        say_lines(&report(faults).message);
-    }
+    let Some(first) = faults.first() else {
+        return;
+    };
+    say_lines(&report(faults).message);
+    // The last line, because whoever reads exit 0 reads it as done.
+    let at = match first.problem.field.as_str() {
+        "" => first.file.as_str(),
+        field => field,
+    };
+    let (count, each) = (faults.len(), if faults.len() == 1 { "it" } else { "each" });
+    say(format!(
+        "U005 · {count} open, first {at} · Written, but nothing builds until {each} is closed."
+    ));
 }
 
 /// How many fields of the form have a value, as its listing has them, and which

@@ -572,6 +572,20 @@ fn stops(judged: &Judged) -> Vec<&Spot> {
         .collect()
 }
 
+/// A command that wrote has the count of all contradictions on its last line, or
+/// there is none. `judged` is what a check then finds in the files.
+#[track_caller]
+fn says_what_stands(said: &Said, judged: &Judged, told: &str) {
+    let last = said.out.lines().last().unwrap_or("");
+    let count = last
+        .strip_prefix("U005 · ")
+        .and_then(|rest| rest.split(' ').next());
+    let count = count.map_or(0, |count| count.parse().unwrap());
+    let stand = judged.wrong.iter().filter(|spot| spot.0 == "U005").count();
+    // Two of one name are one spot.
+    assert!(count >= stand && (count > 0) == (stand > 0), "{told}");
+}
+
 /// The lines of a listing that have a name, as they stand there.
 fn rows(text: &str) -> Vec<&str> {
     let name = |name: &str| {
@@ -615,6 +629,7 @@ fn filled(root: &Path, before: &Option<Vec<u8>>, given: &[&str], told: &str) -> 
     for spot in &judged.wrong {
         assert!(said.out.contains(&spot.2), "{spot:?} {told}");
     }
+    says_what_stands(&said, &judged, &told);
     // What the answer says is what the file has.
     let listing = kit(root, &["form", "shop"]);
     assert!(listing.ok, "{told} {}", listing.all());
@@ -920,6 +935,7 @@ fn stories(seed: u64) -> [usize; 3] {
                 if said.ok {
                     let judged = check(root);
                     assert!(stops(&judged).is_empty(), "{told} {:?}", judged.wrong);
+                    says_what_stands(&said, &judged, &format!("{told} {}", said.out));
                     let listing = kit(root, &["form", "shop"]);
                     assert!(listing.ok, "{told} {}", listing.all());
                 }

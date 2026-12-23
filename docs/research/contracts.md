@@ -47,7 +47,14 @@ gateway · Nothing was written. Correct what is wrong, and give every value agai
 U003 · contracts/outbound/gateway.aivf · charge.path · {amount} is no String but Int. A header and the path carry a String.
 ```
 
-**One thing can be wrong after a fill that exits 0: a recording that has something else than the types say.** The fill writes, and its answer says that nothing builds yet. Otherwise nobody could write the fill that corrects it. A value that this fill gives and a recording contradicts is refused like any other.
+**One thing can be wrong after a fill that exits 0: a recording that has something else than the types say.** The fill writes and exits 0, because nobody could write the fill that corrects it otherwise. Its last line has U005, how many stand and the first one. Every command that judges, builds or sends refuses with U005 as long as one stands. The Kit finds them again in the files each time, so a fill of another value does not hide one. A value that this fill gives and a recording contradicts is refused like any other.
+
+```text
+$ aivk form gateway timeout_ms=4000
+gateway · 22 of 22 filled.
+U005 · contracts/outbound/gateway.aivl · line 5 · Charge.order · charge.succeeded has no value at order. It has metadata.order. aivk contract fill gateway takes it.
+U005 · 1 open, first Charge.order · Written, but nothing builds until it is closed.
+```
 
 **One Kit at a time changes the contracts of a project.** Another one waits, so two fills, two recordings or two signatures at the same time are both there. If somebody ends the Kit in the middle, the form is the old one or the new one. What was not finished is `.aivk-unfinished` in the project, and the next command that writes replaces it.
 
