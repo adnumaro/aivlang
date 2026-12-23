@@ -1,0 +1,116 @@
+pages/experiments.json
+  s_99de0b69f91ee2::t_427c6cbe35c367 150,160,300,450,490,500,1100
+docs/research/outbound.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 197,353,361,476,491,493-494,498,521-522,525
+  s_99de0b69f91ee2::t_8da0b827c2da9a 359
+docs/research/publication.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 52-53,91
+docs/research/handoff.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 72
+  s_99de0b69f91ee2::t_4862665eb7b8bd 28
+pages/render.mjs
+  s_99de0b69f91ee2::t_8da0b827c2da9a 8
+  s_99de0b69f91ee2::t_1beb8272640ead 5,124-125,128-129
+docs/research/Aiv-tour.sha256
+  s_99de0b69f91ee2::t_ba5769c94cd386 1
+docs/research/issuer.md
+  s_99de0b69f91ee2::t_8da0b827c2da9a 98
+  s_99de0b69f91ee2::t_427c6cbe35c367 119
+docs/research/savia.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 100
+docs/research/ui.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 48,198,206,328
+  s_99de0b69f91ee2::t_1beb8272640ead 292
+  s_99de0b69f91ee2::t_8da0b827c2da9a 336,369
+pages/versions.json
+  s_99de0b69f91ee2::t_1beb8272640ead 2
+pages/current.json
+  s_99de0b69f91ee2::t_8da0b827c2da9a 9
+  s_99de0b69f91ee2::t_1beb8272640ead 3-8,10-11
+  s_99de0b69f91ee2::t_427c6cbe35c367 220,230,300,360,370
+  s_99de0b69f91ee2::t_b972142f513430 2
+docs/research/status.md
+  s_99de0b69f91ee2::t_8da0b827c2da9a 25
+  s_99de0b69f91ee2::t_427c6cbe35c367 9,29,132,136
+  s_99de0b69f91ee2::t_cb60b82237bc27 3,7
+pages/services.json
+  s_99de0b69f91ee2::t_427c6cbe35c367 290,300,490,660
+docs/research/workspace.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 107
+docs/research/reference.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 113
+  s_99de0b69f91ee2::t_b3fc9ec8a5c5e5 3
+docs/research/access.md
+  s_99de0b69f91ee2::t_ba5769c94cd386 5
+docs/research/followers.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 65-66
+docs/research/storage.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 152-153
+CHANGELOG.md
+  s_99de0b69f91ee2::t_1beb8272640ead 5-6,8-13
+  s_99de0b69f91ee2::t_8da0b827c2da9a 7
+docs/research/current.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 5
+  s_99de0b69f91ee2::t_84ee72047e3c4c 3
+docs/research/arm64.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 171,178-179,317,457
+  s_99de0b69f91ee2::t_8da0b827c2da9a 445
+docs/research/evidence.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 63,622-627,745
+docs/research/ssr.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 79,134
+pages/history.json
+  s_99de0b69f91ee2::t_427c6cbe35c367 20,30,110
+docs/research/dispatch.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 30
+  s_99de0b69f91ee2::t_8da0b827c2da9a 53
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_8da0b827c2da9a 149
+  s_99de0b69f91ee2::t_427c6cbe35c367 26,54,84,88,90,143,157,159,196,224,244,248
+  s_99de0b69f91ee2::t_e292029dceae98 3
+docs/research/protocol.md
+  s_99de0b69f91ee2::t_8da0b827c2da9a 76
+README.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 99,111,378
+  s_99de0b69f91ee2::t_e9916ae779c372 9,466
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_ba5769c94cd386 1
+docs/research/starter.md
+  s_99de0b69f91ee2::t_427c6cbe35c367 7
+Cargo.lock
+  s_99de0b69f91ee2::t_1422cdd8d3566b 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+Cargo.toml
+  s_99de0b69f91ee2::t_c175ff454ae89c 8
+docs/research/README.md
+  s_99de0b69f91ee2::t_210f321a9abd13 29
+docs/research/linux.md
+  s_99de0b69f91ee2::t_71891687fd650b 38,74
+docs/research/tour.md
+  s_99de0b69f91ee2::t_d5bf6907edbed7 3
+docs/research/tour/adapter-evidence.json
+  s_99de0b69f91ee2::t_f5183217760cfc 2
+docs/research/tour/evidence.json
+  s_99de0b69f91ee2::t_93ebfc120eaab2 2,4
+docs/research/tour/native-evidence.json
+  s_99de0b69f91ee2::t_f2e302ec381a7d 2
+packages/postgres/README.md
+  s_99de0b69f91ee2::t_462ee52b3bde2a 3
+pages/README.md
+  s_99de0b69f91ee2::t_287297d6d4bfd0 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8be0dff7fc7520ca351ec48e04470d4a98338d57",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
