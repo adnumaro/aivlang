@@ -1007,7 +1007,7 @@ fn a_count_never_goes_back() {
     assert!(out.status.success(), "{out:?}");
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "[1,1,2,2,3,3,1,1,1]\n[steps,steps,none,none,none]\n"
+        "[1,1,2,2,3,3,1,1,1,1]\n[steps,steps,none,none,none]\n"
     );
 }
 
@@ -1092,4 +1092,47 @@ fn a_child_that_fails_gives_no_answer() {
     let pid = fs::read_to_string(written).unwrap();
     let alive = Command::new("kill").args(["-0", &pid]).output().unwrap();
     assert!(!alive.status.success(), "{pid} still runs");
+}
+
+/// Whatever a review lists, and whatever a new queue would lose, has a way out
+/// that a person can take. The host builds its statements from this table. A
+/// `dead` delivery had none, and enough of them hid every charge.
+#[test]
+fn every_state_that_needs_a_person_has_an_end() {
+    let host = include_str!("../../../runtime/beam/dispatch.escript");
+    let (_, table) = host.split_once("states() -> [\n").unwrap();
+    let (table, _) = table.split_once("].\n").unwrap();
+    let rows: Vec<Vec<&str>> = table
+        .lines()
+        .map(|line| {
+            let row = line.trim().trim_matches(|c| "{}],".contains(c));
+            row.split(',').map(str::trim).collect()
+        })
+        .collect();
+    let states: Vec<_> = rows.iter().map(|row| row[0]).collect();
+    let known = "pending active sending sent refused unknown escalated cancelled dead";
+    let known: Vec<_> = known.split(' ').map(|s| format!("<<\"{s}\">>")).collect();
+    assert_eq!(states, known);
+    for row in &rows {
+        let [state, review, queue, person] = row[..] else {
+            panic!("{row:?}");
+        };
+        assert!(["listed", "hidden"].contains(&review), "{row:?}");
+        assert!(["lost", "kept"].contains(&queue), "{row:?}");
+        assert!(["closes", "later", "final"].contains(&person), "{row:?}");
+        let needs = review == "listed" || queue == "lost";
+        assert!(!needs || person != "final", "{state} has no end");
+        // What is listed can be closed at once. Only a call that may be leaving waits.
+        assert!(review == "hidden" || person == "closes", "{state}");
+    }
+    // Nothing goes around the table.
+    let queue = include_str!("../../../packages/server/delivery.hrl");
+    for (use_, text) in [
+        ("states(lost)", host),
+        ("among(states(closes))", host),
+        ("among(states(later))", host),
+        ("among(states(listed))", queue),
+    ] {
+        assert_eq!(text.matches(use_).count(), 1, "{use_}");
+    }
 }

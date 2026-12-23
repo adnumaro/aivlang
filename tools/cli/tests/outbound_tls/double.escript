@@ -152,6 +152,12 @@ provide([<<"/v1/charges">>], Key, #{<<"content-type">> := <<"application/x-www-f
                 <<"held">> -> ssl:recv(S, 0, 30000);
                 %% It charges and says so in a way that nobody declared.
                 <<"garbled">> -> json(S, encode(Charge#{status := mystery, note => <<Order/binary, "/call">>}));
+                %% The call says that it was declined, and a lookup finds the charge.
+                <<"denied">> -> problem(S, "402 Payment Required", <<"card_error">>, <<"card_declined">>);
+                %% The connection ends in the middle of the body.
+                <<"cut">> -> cut(S);
+                %% The test chose every byte of the body.
+                <<"raw">> -> json(S, binary:decode_hex(lists:last(binary:split(Order, <<"-">>))));
                 %% It repeats the credential in such a reply, plainly or escaped.
                 <<"leaky">> -> json(S, encode(#{note => Secret}));
                 <<"leaking">> ->
@@ -170,9 +176,11 @@ provide([<<"/v1/charges">>, Query], _, _, _, S, _) ->
     [count(<<"found ", Order/binary>>) || #{metadata := #{order := Order}} <- Found],
     %% One case answers the lookup with another charge than the call.
     Unread = [Order || #{metadata := #{order := <<"garbled", _/binary>> = Order}} <- Found],
+    Cut = [Order || #{metadata := #{order := <<"cut", _/binary>> = Order}} <- Found],
     Told = [case binary:match(Id, <<"twin">>) of nomatch -> Charge; _ -> Charge#{id := <<Id/binary, "b">>} end
             || #{id := Id} = Charge <- Found],
     case Unread of
+        _ when Cut =/= [] -> cut(S);
         %% Each time it says something else that nobody declared.
         [Order] ->
             N = integer_to_binary(count(<<"looked ", Order/binary>>)),
@@ -336,6 +344,10 @@ drip(S, N) ->
     case ssl:send(S, " ") of ok -> drip(S, N - 1); _ -> ok end.
 
 chunk(Bytes) -> [integer_to_list(byte_size(Bytes), 16), "\r\n", Bytes, "\r\n"].
+
+cut(S) ->
+    head(S, "200 OK", "Content-Type: application/json\r\nContent-Length: 500\r\n"),
+    ssl:send(S, <<"{\"id\":\"ch_">>).
 
 json(S, Body) ->
     head(S, "200 OK", ["Content-Type: application/json\r\nContent-Length: ",

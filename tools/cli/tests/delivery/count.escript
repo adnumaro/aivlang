@@ -19,10 +19,12 @@ main([Host]) ->
         %% Neither a note nor a person goes on from an earlier request.
         {<<"r">>, After(<<"t6">>, unknown), <<"t7">>},
         {<<"r">>, <<"person-3">>, <<"t8">>},
+        %% A person's revision with the id of a conclusion comes without one.
+        {<<"r">>, none, <<"t10">>},
         %% Another record has nothing to do with the tickets of this one.
         {<<"s">>, After(<<"t8">>, answered), <<"t9">>}
     ],
-    Counts = [maps:values(binary_to_term(M:delivery_steps(Record, #{<<"id">> => Id}, Ticket, <<"Pending">>)))
+    Counts = [maps:values(binary_to_term(M:delivery_steps(Record, Id, Ticket, <<"Pending">>)))
               || {Record, Id, Ticket} <- Revisions],
     io:format("~0p~n", [lists:append(Counts)]),
     %% The request is revision 4. The record is at the second number, and the

@@ -8,6 +8,9 @@
 %% 3. commit the conclusion     the checked entry votes on it in the ledger
 %% 4. finish, a final state or unknown
 %% Only claim selects work to send, and it never selects sending or unknown.
+%% Between the answer and step 4 the answer is in this process alone. If the
+%% ledger does not take it, the queue does. If neither does, the pass ends with
+%% an error that names the delivery.
 
 %% The client takes the provider's credential out of the environment before
 %% this host does any work.
@@ -24,7 +27,9 @@ delivery(State,Selection,Pool,S,Workers,Limit,Open) ->
     %% Fail the pass before it claims work for a service that may not commit.
     ok = delivery_transaction(State,fun(_) -> ok end),
     {_,_,Dispatch,_} = Selection,
-    persistent_term:put(delivery_answers,crypto:mac(hmac,sha256,Dispatch,<<"aiv/answer/1">>)),
+    persistent_term:put(delivery_answers,veil(Dispatch)),
+    <<"aiv_events_",Ns/binary>> = S,
+    persistent_term:put(delivery_mark,mark(Ns,Dispatch)),
     Sources = maps:from_list([{Ticket,{Source,Revision,binary_to_term(Steps)}}
                               || [Ticket,Source,Revision,Steps] <- Open]),
     delivery_rounds(State,Selection,Pool,S,Workers,Limit,Sources,#{},
@@ -92,8 +97,9 @@ delivery_round(State,Pool,S,Workers,Limit,Sources,Before) ->
     >>,[maps:keys(Sources),Deadline]),
     Found = lists:map(fun([Ticket,Owner,Late]) ->
         case delivery_kept(fun() -> delivery_resolve(State,Pool,S,maps:get(Ticket,Sources),Ticket,Owner,Late) end) of
+            {unstored,One} -> delivery_unstored([One]);
             %% The deadline also ends a delivery whose conclusion nobody can compute.
-            kept when Late -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>,none), none;
+            kept when Late -> delivery_finish(Pool,S,maps:get(Ticket,Sources),Ticket,Owner,<<"escalated">>,[]), none;
             kept -> none;
             Next -> {Ticket,Next}
         end
@@ -102,14 +108,52 @@ delivery_round(State,Pool,S,Workers,Limit,Sources,Before) ->
 
 %% Whatever goes wrong with one delivery stays with it. It keeps its state for
 %% the next pass, and the deadline ends it. A broken connection fails the next
-%% statement of the pass itself.
-delivery_kept(Fun) -> try Fun() catch _:_ -> kept end.
+%% statement of the pass itself. Only an answer that nothing took gets out.
+delivery_kept(Fun) ->
+    try Fun() catch exit:{unstored,One} -> {unstored,One}; _:_ -> kept end.
+
+%% The database can be away for a moment, or refuse a write. Ask again after
+%% each of these pauses. A program that gave no answer twice has had its tries.
+delivery_again(Fun,Pauses) ->
+    try {ok,Fun()} catch
+        exit:lost -> failed;
+        _:_ when Pauses =:= [] -> failed;
+        _:_ -> timer:sleep(hd(Pauses)), delivery_again(Fun,tl(Pauses))
+    end.
+
+delivery_retold(Tell) -> delivery_again(Tell,[1000,2000,4000]).
+
+%% Keep what the provider said. After half a minute of refusals this process
+%% has the only copy, and it must not end in silence. The same holds if the
+%% queue has another dispatch key by now. Its review can name the record and
+%% cannot read what this process has sealed.
+delivery_stored(Pool,S,Ticket,Answers,{Results,Write}) ->
+    Keep = fun() ->
+        _ = Write(),
+        #{rows := [[Lost]]} = pg_query(Pool,<<
+            "SELECT mark<>$1 AND EXISTS (SELECT FROM ",S/binary,".answers WHERE ticket=$2 AND result=ANY($3) AND NOT closed) "
+            "FROM ",S/binary,".binding WHERE singleton"
+        >>,[persistent_term:get(delivery_mark),Ticket,Results]),
+        Lost
+    end,
+    case delivery_again(Keep,[500,1000,2000,4000,8000,16000]) of
+        {ok,false} -> ok;
+        _ -> exit({unstored,#{ticket=>binary:encode_hex(Ticket,lowercase),
+                                   answers=>[delivery_shown(Answer) || Answer <- Answers]}})
+    end.
+
+delivery_named(Key,Fun) ->
+    try Fun() catch exit:{unstored,One} -> exit({unstored,One#{key=>Key}}) end.
+
+%% Nothing more is sent. The Kit prints what came and for which record.
+delivery_unstored(Lost) -> throw({refused,#{unstored=>length(Lost),deliveries=>Lost}}).
 
 %% Runs beside the temporary selection. Only this pass can find the frames.
 delivery_open(Queue,S) ->
     #{rows := Rows} = pg_query(Queue, <<
         "SELECT a.ticket,a.source,a.revision,a.steps FROM pg_temp.aiv_selection a "
-        "JOIN ",S/binary,".jobs j USING(ticket) WHERE j.state NOT IN ('sent','refused','cancelled')"
+        "JOIN ",S/binary,".jobs j USING(ticket) WHERE j.state NOT IN ('sent','refused','cancelled') "
+        "OR j.ticket IN (SELECT ticket FROM ",(waiting(S))/binary," w)"
     >>,[]),
     Rows.
 
@@ -131,6 +175,9 @@ delivery_send(State,Pool,S,Sources,Workers,Budget,Tickets,{Next,Report} = Done) 
                 {Pid,Ref,Ticket,Owner}
             end || {Ticket,Owner} <- Leases],
             Results = [{element(3,Worker),delivery_join(Pool,S,Worker)} || Worker <- Watch],
+            %% Each one may have an answer in hand, so all of them end first.
+            Lost = [One || {_,{unstored,One}} <- Results],
+            Lost =:= [] orelse delivery_unstored(Lost),
             #{claims := Claims, worker_failures := Failed} = Report,
             delivery_send(State,Pool,S,Sources,Workers,Budget-length(Leases),
                           Tickets -- [Ticket || {Ticket,_} <- Leases],
@@ -144,7 +191,8 @@ delivery_send(State,Pool,S,Sources,Workers,Budget,Tickets,{Next,Report} = Done) 
 delivery_join(Pool,S,{Pid,Ref,Ticket,Owner}) ->
     receive
         {'DOWN',Ref,process,Pid,{delivered,Next}} -> {ok,Next};
-        {'DOWN',Ref,process,Pid,_} -> _ = release(Pool,S,Ticket,Owner), failed
+        {'DOWN',Ref,process,Pid,{unstored,One}} -> {unstored,One};
+        {'DOWN',Ref,process,Pid,_} -> _ = delivery_kept(fun() -> release(Pool,S,Ticket,Owner) end), failed
     end.
 
 %% Send a commit only while it is still the current revision of its record. The
@@ -180,20 +228,28 @@ delivery_one(State,Pool,S,Source,Ticket,Owner) ->
             end;
         _ ->
             Kind = element(1,Outcome),
-            {Final,Next,Answer} = case delivery_told(State,Ticket,Kind,Key,{Route,send},Outcome,Source) of
+            Reply = delivery_reply(Kind,Heard),
+            Tell = fun() -> delivery_told(State,Ticket,Kind,Key,{Route,send},Outcome,Source) end,
+            Told = delivery_retold(Tell),
+            {Final,Next,Answer} = case Told of
                 %% Nobody could read the reply, if there was one. A person may.
-                {committed,_} when Kind =:= unknown -> {<<"unknown">>,none,delivery_reply(Heard)};
-                {duplicate,unknown} when Kind =:= unknown -> {<<"unknown">>,none,delivery_reply(Heard)};
-                {committed,After} -> {delivery_state(Kind),After,none};
-                {duplicate,Known} -> {delivery_state(Known),none,none};
-                {late,unread} -> {delivery_late(Kind),none,delivery_reply(Heard)};
-                {late,Made} -> {delivery_late(Kind),none,Made};
-                unchanged when Kind =:= unknown -> {<<"unknown">>,none,delivery_reply(Heard)};
+                {ok,{committed,_,_}} when Kind =:= unknown -> {<<"unknown">>,none,Reply};
+                {ok,{duplicate,unknown}} -> {<<"unknown">>,none,Reply};
+                {ok,{committed,After,Made}} -> {delivery_state(Kind),After,{concluded,Made}};
+                {ok,{duplicate,Known,Made}} -> {delivery_state(Known),none,{concluded,Made}};
+                {ok,{disputed,Known,Made,unread}} -> {delivery_state(Known),none,Made ++ Reply};
+                {ok,{disputed,Known,Made,Other}} -> {delivery_state(Known),none,Made ++ Other};
+                {ok,{late,unread}} -> {delivery_late(Kind),none,Reply};
+                {ok,{late,Made}} -> {delivery_late(Kind),none,Made};
+                {ok,unchanged} when Kind =:= unknown -> {<<"unknown">>,none,Reply};
+                %% The ledger did not take it. The delivery stays unknown.
+                failed -> {<<"unknown">>,none,delivery_saved(Kind,Key,{Route,send},Value,Outcome,Reply)};
                 %% The provider answered, and the program did nothing with it or
                 %% something that cannot be kept. This is not finished.
-                _ -> {<<"escalated">>,none,delivery_reply(Heard)}
+                _ -> {<<"escalated">>,none,Reply}
             end,
-            delivery_finish(Pool,S,Ticket,Owner,Final,Answer),
+            delivery_named(Key,fun() -> delivery_finish(Pool,S,Source,Ticket,Owner,Final,Answer) end),
+            Told =:= failed andalso exit(unsettled),
             Next
     end.
 
@@ -232,17 +288,18 @@ delivery_late(_) -> <<"escalated">>.
 %% declared how. A person takes over after the deadline.
 delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) ->
     {Key,#{?AIV_FIELD := Route}} = delivery_load(State,Source),
-    Finish = fun(Final) -> delivery_finish(Pool,S,Ticket,Owner,Final,none), none end,
+    Finish = fun(Final,Answers) ->
+        delivery_named(Key,fun() -> delivery_finish(Pool,S,Source,Ticket,Owner,Final,Answers) end), none
+    end,
     case delivery_conclude(State,Ticket,unknown,Key,{Route,send},{unknown,interrupted,[]},Source) of
-        {duplicate,Known} when Known =/= unknown -> Finish(delivery_state(Known));
-        Noted when Noted =:= rejected; Noted =:= full -> Finish(<<"escalated">>);
+        {duplicate,Known,Made} -> Finish(delivery_state(Known),{concluded,Made});
+        Noted when Noted =:= rejected; Noted =:= full -> Finish(<<"escalated">>,[]);
         _ ->
             case delivery_lookup(State,Ticket,Key,{Route,lookup},Source) of
-                {settled,Kind,Next} -> Finish(delivery_state(Kind)), Next;
-                {late,Answer} -> delivery_finish(Pool,S,Ticket,Owner,delivery_late(lookup),Answer), none;
-                {rejected,Answer} -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>,Answer), none;
-                {open,Answer} when Late -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>,Answer), none;
-                {open,Answer} -> delivery_stray(Pool,S,Ticket,Answer), none
+                {settled,Kind,Next,Answers} -> Finish(delivery_state(Kind),Answers), Next;
+                {over,Answers} -> Finish(<<"escalated">>,Answers);
+                {open,Answers} when Late -> Finish(<<"escalated">>,Answers);
+                {open,Answers} -> delivery_named(Key,fun() -> delivery_stray(Pool,S,Source,Ticket,Answers) end), none
             end
     end.
 
@@ -250,24 +307,29 @@ delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) ->
 %% program concludes something new. Its own Unknown proves nothing.
 delivery_lookup(State,Ticket,Key,Role,Source) ->
     case delivery_target(Role) of
-        none -> {open,none};
+        none -> {open,[]};
         _ ->
             {_,_,Asked} = delivery_transaction(State,fun(Ledger) ->
                 {_,Note} = delivery_concluded(Ticket,Key,Ledger),
                 delivery_decision(Source,Note,Key,Ledger)
             end),
-            {Told,Heard} = delivery_call(Role,Ticket,Asked,fun() -> true end),
-            case Told of
-                Outcome when element(1,Outcome) =:= answered; element(1,Outcome) =:= refused ->
-                    case delivery_told(State,Ticket,lookup,Key,Role,Outcome,Source) of
-                        {committed,Next} -> {settled,lookup,Next};
-                        {late,unread} -> {late,delivery_reply(Heard)};
-                        {late,Answer} -> {late,Answer};
-                        {duplicate,Known} -> {settled,Known,none};
-                        unchanged -> {open,none};
-                        _ -> {rejected,delivery_reply(Heard)}
-                    end;
-                _ -> {open,delivery_reply(Heard)}
+            {Outcome,Heard} = delivery_call(Role,Ticket,Asked,fun() -> true end),
+            Reply = delivery_reply(element(1,Outcome),Heard),
+            Tell = fun() -> delivery_told(State,Ticket,lookup,Key,Role,Outcome,Source) end,
+            case lists:member(element(1,Outcome),[answered,refused]) of
+                false -> {open,Reply};
+                true ->
+                    case delivery_retold(Tell) of
+                        {ok,{committed,Next,Made}} -> {settled,lookup,Next,{concluded,Made}};
+                        {ok,{duplicate,Known,Made}} -> {settled,Known,none,{concluded,Made}};
+                        {ok,{disputed,Known,Made,unread}} -> {settled,Known,none,Made ++ Reply};
+                        {ok,{disputed,Known,Made,Other}} -> {settled,Known,none,Made ++ Other};
+                        {ok,{late,unread}} -> {over,Reply};
+                        {ok,{late,Made}} -> {over,Made};
+                        {ok,unchanged} -> {open,[]};
+                        failed -> {open,delivery_saved(lookup,Key,Role,Asked,Outcome,Reply)};
+                        _ -> {over,Reply}
+                    end
             end
     end.
 
@@ -289,8 +351,19 @@ delivery_call(Role,Ticket,Value,Mark) ->
         _ -> {{unsent,denied},none}
     end.
 
-delivery_reply(none) -> none;
-delivery_reply(Heard) -> {reply,Heard}.
+%% An answer is {Definite,{record,Next,Fields}} or {Definite,{reply,Heard}}. It
+%% is definite if the provider gave a declared response.
+delivery_reply(_,none) -> [];
+delivery_reply(Kind,Heard) -> [{Kind =/= unknown,{reply,Heard}}].
+
+%% The ledger took no conclusion. What the program makes of the answer needs no
+%% ledger. If the program gives nothing either, the reply has to do.
+delivery_saved(unknown,_,_,_,_,Reply) -> Reply;
+delivery_saved(_,Key,Role,Value,Outcome,Reply) ->
+    case delivery_kept(fun() -> delivery_made(answered,Key,Role,Value,Outcome) end) of
+        {late,[_|_] = Made} -> Made;
+        _ -> Reply
+    end.
 
 %% The provider answered, and the ledger has no room for what the program made
 %% of it. Ask the program once more, about the record as it was, so that it can
@@ -307,7 +380,8 @@ delivery_told(State,Ticket,Kind,Key,Role,Outcome,Source) ->
 %% The host passes the outcome that it observed. The program can choose a
 %% wrong stage for it, and the queue still records what really happened.
 %% A ticket has one conclusion. A sender that wakes after its lease finds the
-%% one that somebody else reached, and adds nothing.
+%% one that somebody else reached. The ledger keeps it. If this answer says
+%% something else, a person has to see both.
 delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Source) ->
     Id = delivery_id(Ticket,Kind),
     delivery_transaction(State,fun(Ledger) ->
@@ -322,9 +396,42 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Source) ->
                     {over,_,Value} -> delivery_made(Kind,Key,Role,Value,Outcome)
                 end;
             {none,_} -> {duplicate,unknown};
-            {Known,_} -> {duplicate,Known}
+            {{Known,Revision},Note} -> delivery_compared(Kind,Key,Role,Outcome,Source,Known,Revision,Note,Ledger)
         end
     end).
+
+%% Compare an answer with the conclusion that the ledger has. Let the program
+%% read it about the same record, with the same count of calls. A refusal, a
+%% reply that nobody can read and a lookup from which the program concludes
+%% nothing name no second charge.
+delivery_compared(Kind,Key,Role,Outcome,Source,Known,Revision,Note,Ledger) ->
+    {Id,_,_} = Source,
+    Shape = aiv_schema(),
+    {_,Value} = delivery_at(Id,Revision-1,Ledger),
+    {_,Kept} = delivery_at(Id,Revision,Ledger),
+    %% Two notes of the queue are conclusions too, and hold no answer.
+    Made = [{true,delivery_record(Value,Kept)} || Known =/= full, Known =/= unsent],
+    Record = decode_record(Shape,Value),
+    Steps = delivery_follows(delivery_allows(Kind,Source),Revision-1,Note),
+    case element(1,Outcome) =:= answered andalso delivery_settled(Shape,Value,#{},Role,Record,Outcome,Steps) of
+        false -> {duplicate,Known,Made};
+        {ok,{_,#{<<"value">> := Kept},_}} -> {duplicate,Known,Made};
+        {ok,unchanged} when Kind =:= lookup -> {duplicate,Known,Made};
+        {ok,{_,#{<<"value">> := Next},_}} ->
+            {Entry,Arguments} = delivery_vote(Key,decode_record(Shape,Next),Record),
+            case delivery_apply(Entry,Arguments,fun delivery_verdict/1) of
+                {ok,commit} -> {disputed,Known,Made,[{true,delivery_record(Value,Next)}]};
+                lost -> exit(lost);
+                _ -> {disputed,Known,Made,unread}
+            end;
+        lost -> exit(lost);
+        _ -> {disputed,Known,Made,unread}
+    end.
+
+%% What a person gets: the fields that a record has and the one before had not.
+%% Among them is the reference that a person needs.
+delivery_record(Value,Next) ->
+    {record,Next,maps:filter(fun(Name,New) -> maps:get(Name,Value) =/= New end,Next)}.
 
 %% Let the program settle the record that its decision still holds. The entry
 %% votes on the result, and the ledger keeps it under the id of the conclusion.
@@ -343,7 +450,7 @@ delivery_commit(Id,Key,Version,Value,Role,Outcome,Steps,Ledger) ->
                     {committed,case Asks of
                         true -> {Source,Revision,Steps};
                         false -> none
-                    end};
+                    end,[{true,delivery_record(Value,Next)}]};
                 lost -> exit(lost);
                 _ -> rejected
             end;
@@ -377,11 +484,10 @@ delivery_decision({Source,Revision,_},Note,Key,Ledger) ->
 %% would close a newer decision that the provider never saw. Let the program
 %% read it about its own decision, and let the entry judge that. A record that
 %% it accepts is what the person gets, with the fields that would have changed.
-%% Among them is the reference that a person needs. A value of more than 256
-%% bytes stays out. Without such a record the reply itself has to do. A lookup
-%% counts only if the program concludes something from it. That a provider does
-%% not find the charge proves nothing, and a refused call did nothing.
-delivery_made(refused,_,_,_,_) -> {late,none};
+%% Without such a record the reply itself has to do. A lookup counts only if the
+%% program concludes something from it. That a provider does not find the charge
+%% proves nothing, and a refused call did nothing.
+delivery_made(refused,_,_,_,_) -> {late,[]};
 delivery_made(unknown,_,_,_,_) -> {late,unread};
 delivery_made(_,Key,Role,Value,Outcome) ->
     Shape = aiv_schema(),
@@ -391,11 +497,7 @@ delivery_made(_,Key,Role,Value,Outcome) ->
         {ok,Next} ->
             {Entry,Arguments} = delivery_vote(Key,decode_record(Shape,Next),Prior),
             case delivery_apply(Entry,Arguments,fun delivery_verdict/1) of
-                {ok,commit} ->
-                    Changed = fun(Name,New) ->
-                        maps:get(Name,Value) =/= New andalso iolist_size(json:encode(New)) =< 256
-                    end,
-                    {late,{record,Next,maps:filter(Changed,Next)}};
+                {ok,commit} -> {late,[{true,delivery_record(Value,Next)}]};
                 lost -> exit(lost);
                 _ -> {late,unread}
             end;
@@ -403,13 +505,13 @@ delivery_made(_,Key,Role,Value,Outcome) ->
         _ -> {late,unread}
     end.
 
-%% The conclusion of a ticket, and the revision of the note that its outcome is
-%% unknown. Everybody asks in this order. The first question takes the lock of
+%% The conclusion of a ticket with its revision, and the revision of the note
+%% that its outcome is unknown. Everybody asks in this order. The first question takes the lock of
 %% the record, and nobody who waits for it holds a lock that the other needs.
 delivery_concluded(Ticket,Key,Ledger) ->
     Find = fun(Kind) -> delivery_known(delivery_id(Ticket,Kind),Key,Ledger) end,
     Found = [{Kind,Find(Kind)} || Kind <- [answered,refused,lookup,full,unsent]],
-    {case [Kind || {Kind,Revision} <- Found, Revision =/= none] of [Kind|_] -> Kind; [] -> none end,Find(unknown)}.
+    {case [One || {_,Revision} = One <- Found, Revision =/= none] of [One|_] -> One; [] -> none end,Find(unknown)}.
 
 %% An answer leads on only from the request that it answers. If anybody has
 %% changed the record since, that decision is over. So the requests of one
@@ -429,7 +531,7 @@ delivery_allows(_,_) -> none.
 %% of the record. It goes on from the count of that ticket, whatever is written
 %% between the two. The program has no part in the number and cannot start it
 %% again.
-delivery_steps(Source,#{<<"id">> := Id},Ticket,Tag) ->
+delivery_steps(Source,Id,Ticket,Tag) ->
     Earlier = case get(delivery_sequence) of {Source,Known} -> Known; _ -> #{} end,
     Steps = delivery_count(Tag,maps:get(Id,Earlier,#{})),
     put(delivery_sequence,{Source,maps:merge(Earlier,
@@ -484,15 +586,16 @@ delivery_next(Shape,Value,Command,Result,Steps) ->
             end
     end.
 
-%% The revision in which the queue recorded this conclusion. Nobody else's
-%% revision counts.
+%% The revision in which the queue recorded this conclusion. Somebody else's
+%% revision with the same id does not count.
 delivery_known(Id,Key,Ledger) ->
     case prior(Id,Key,Ledger) of
         none -> none;
         #{<<"key">> := Key,<<"version">> := Version} = Command ->
-            Signed = delivery_signed(maps:remove(<<"actor">>,Command),Ledger),
-            Signed = Command,
-            Version+1
+            case delivery_signed(maps:remove(<<"actor">>,Command),Ledger) of
+                Command -> Version+1;
+                _ -> none
+            end
     end.
 
 %% Every revision of a guarded service names its author. The queue signs as
@@ -500,8 +603,7 @@ delivery_known(Id,Key,Ledger) ->
 %% grants are disabled takes no revision from anybody, so the queue waits too.
 -ifdef(AIV_GATED).
 delivery_signed(#{<<"key">> := Key} = Command,{postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}) ->
-    Queue = crypto:hash(sha256,[<<"aiv/access/2/queue">>,0,Ns,0,Key]),
-    Command#{<<"actor">> => binary:encode_hex(Queue,lowercase)}.
+    Command#{<<"actor">> => author(Ns,Key)}.
 
 delivery_enabled(Conn,Schema) ->
     #{rows := [[true]]} = pg_query(Conn, <<
@@ -514,10 +616,16 @@ delivery_enabled(_,_) -> ok.
 -endif.
 
 %% A conclusion asks at most three children, and each may take ten seconds.
-delivery_transaction({postgres,Pool,Storage},Fun) ->
+delivery_transaction(State,Fun) ->
+    delivery_reading(State,fun({postgres,Conn,{Schema,_}} = Ledger) ->
+        ok = delivery_enabled(Conn,Schema),
+        Fun(Ledger)
+    end).
+
+%% A review also has to name a record while the grants are disabled.
+delivery_reading({postgres,Pool,Storage},Fun) ->
     {ok,Result} = pg_transaction(Pool,fun(Conn) ->
         pg_authorize(Conn,Storage),
-        ok = delivery_enabled(Conn,element(1,Storage)),
         Fun({postgres,Conn,Storage})
     end,[{timeout,35000}]),
     Result.
@@ -540,90 +648,108 @@ delivery_current({postgres,_,{_,Seal}} = State,{Source,Revision,_}) ->
 %% A slow sender can finish after another process called its delivery unknown,
 %% after a person closed it, and after its queue was replaced. If the provider
 %% said what the ledger does not have, a person must see it once, whatever
-%% became of the delivery. That does not open the decision again. An answer is
-%% {record,Next,Fields}, {reply,Heard} or none.
-delivery_finish(Pool,S,Ticket,Owner,<<"sent">>,_) ->
-    pg_query(Pool, <<
-        "WITH completed AS (UPDATE ",S/binary,".jobs SET state='sent',expires=NULL "
-        "WHERE ticket=$1 AND owner=$2 AND state IN ('sending','unknown') RETURNING ticket,owner) "
-        "INSERT INTO ",S/binary,".inbox(ticket,owner) SELECT * FROM completed"
-    >>,[Ticket,Owner]);
-delivery_finish(Pool,S,Ticket,Owner,Final,Answer) ->
-    {Result,Sealed} = delivery_seal(Ticket,Answer),
-    pg_query(Pool, <<
-        "WITH job AS (UPDATE ",S/binary,".jobs SET state=$3,expires=NULL "
-        "WHERE ticket=$1 AND owner=$2 AND state IN ('sending','unknown')) "
-        "INSERT INTO ",S/binary,".answers(ticket,result,answer) SELECT $1::bytea,$4::bytea,$5::bytea "
-        "WHERE $4::bytea IS NOT NULL ON CONFLICT DO NOTHING"
-    >>,[Ticket,Owner,Final,Result,Sealed]).
+%% became of the delivery. That does not open the decision again. A conclusion
+%% is in the ledger and needs nobody. It is kept beside the answers only if one
+%% of them names something else.
+delivery_finish(Pool,S,Source,Ticket,Owner,Final,{concluded,Made}) ->
+    delivery_finished(Pool,S,Source,Ticket,Owner,Final,Made,true);
+delivery_finish(Pool,S,Source,Ticket,Owner,Final,Answers) ->
+    delivery_finished(Pool,S,Source,Ticket,Owner,Final,Answers,false).
+
+delivery_finished(Pool,S,Source,Ticket,Owner,Final,Answers,Concluded) ->
+    {_,Write} = Kept = delivery_write(Pool, <<
+        "WITH job AS (UPDATE ",S/binary,".jobs SET state=$5,expires=NULL "
+        "WHERE ticket=$1 AND owner=$6 AND state IN ('sending','unknown') RETURNING ticket,owner,state),"
+        "receipt AS (INSERT INTO ",S/binary,".inbox(ticket,owner) SELECT ticket,owner FROM job WHERE state='sent') "
+        "INSERT INTO ",S/binary,".answers(ticket,result,answer,definite,source,revision) "
+        "SELECT $1,n.*,$8::bytea,$9::bigint FROM unnest($2::bytea[],$3::bytea[],$4::boolean[]) n(result,answer,definite) "
+        "WHERE NOT $7::boolean OR EXISTS (SELECT FROM ",S/binary,".answers x "
+        "WHERE x.ticket=$1 AND x.definite AND x.result<>n.result) ON CONFLICT DO NOTHING"
+    >>,Ticket,Answers,[Final,Owner,Concluded,element(1,Source),element(2,Source)]),
+    case Answers =:= [] orelse Concluded of
+        true -> Write();
+        false -> delivery_stored(Pool,S,Ticket,Answers,Kept)
+    end.
 
 %% While a delivery is open the next pass looks it up again, so a lookup that
 %% nobody can read is not worth keeping. If a person has closed it meanwhile
 %% nobody asks again, and this reply is the last that there is.
-delivery_stray(_,_,_,none) -> ok;
-delivery_stray(Pool,S,Ticket,Answer) ->
-    {Result,Sealed} = delivery_seal(Ticket,Answer),
-    pg_query(Pool, <<
-        "INSERT INTO ",S/binary,".answers(ticket,result,answer) SELECT $1::bytea,$2::bytea,$3::bytea "
+delivery_stray(_,_,_,_,[]) -> ok;
+delivery_stray(Pool,S,Source,Ticket,Answers) ->
+    delivery_stored(Pool,S,Ticket,Answers,delivery_write(Pool, <<
+        "INSERT INTO ",S/binary,".answers(ticket,result,answer,definite,source,revision) "
+        "SELECT $1,n.*,$5::bytea,$6::bigint FROM unnest($2::bytea[],$3::bytea[],$4::boolean[]) n "
         "WHERE NOT EXISTS (SELECT FROM ",S/binary,".jobs WHERE ticket=$1 AND state IN ('sending','unknown')) "
         "ON CONFLICT DO NOTHING"
-    >>,[Ticket,Result,Sealed]).
+    >>,Ticket,Answers,[element(1,Source),element(2,Source)])).
+
+%% Seal once, so that a second try writes the same rows.
+delivery_write(Pool,SQL,Ticket,Answers,More) ->
+    Secret = persistent_term:get(delivery_answers),
+    Rows = [{delivery_result(Secret,Ticket,Answer),
+             veiled(Secret,Ticket,iolist_to_binary(json:encode(delivery_shown(Answer)))),Definite}
+            || {Definite,_} = Answer <- Answers],
+    {[Result || {Result,_,_} <- Rows],
+     fun() -> pg_query(Pool,SQL,[Ticket | [[element(I,Row) || Row <- Rows] || I <- [1,2,3]]] ++ More) end}.
 
 %% Two answers are the same if the review would show the same: the program's
 %% record if there is one, and the provider's reply if there is none. So the
 %% name of an answer is a keyed digest of that whole record, or of the status
 %% and the whole body. A reply that was cut off equals no other.
-delivery_result(Ticket,What) ->
-    crypto:mac(hmac,sha256,persistent_term:get(delivery_answers),[<<"aiv/result/1">>,0,Ticket,What]).
+delivery_result(_,_,{_,{reply,{_,cut}}}) -> crypto:strong_rand_bytes(32);
+delivery_result(Secret,Ticket,{_,What}) ->
+    crypto:mac(hmac,sha256,Secret,[<<"aiv/result/1">>,0,Ticket |
+        case What of
+            {record,Next,_} -> [<<"record">>,0,json:encode(Next)];
+            {reply,{Status,_,Hash,_}} -> [<<"reply">>,0,integer_to_binary(Status),0,Hash]
+        end]).
 
-%% The queue's tables hold no value in plain text. The key comes from the
-%% dispatch key, so a new storage key does not make an answer unreadable.
-delivery_seal(_,none) -> {nil,nil};
-delivery_seal(Ticket,Answer) ->
-    {Result,Shown} = case Answer of
-        {record,Next,Fields} -> {delivery_result(Ticket,[<<"record">>,0,json:encode(Next)]),#{answer=>Fields}};
-        {reply,{Status,cut}} -> {crypto:strong_rand_bytes(32),#{reply=>#{status=>Status}}};
-        {reply,{Status,Size,Hash,Text}} ->
-            Reply = #{status=>Status,bytes=>Size},
-            {delivery_result(Ticket,[<<"reply">>,0,integer_to_binary(Status),0,Hash]),
-             #{reply=>case Text of hidden -> Reply; _ -> Reply#{body=>Text} end}}
+%% A value of more than 256 bytes stays out, and its name says so.
+delivery_shown({_,{record,_,Fields}}) ->
+    Short = maps:filter(fun(_,Value) -> iolist_size(json:encode(Value)) =< 256 end,Fields),
+    case maps:keys(Fields) -- maps:keys(Short) of
+        [] -> #{answer=>Short};
+        Long -> #{answer=>Short,omitted=>lists:sort(Long)}
+    end;
+delivery_shown({_,{reply,{Status,cut}}}) -> #{reply=>#{status=>Status}};
+delivery_shown({_,{reply,{Status,Size,_,hidden}}}) -> #{reply=>#{status=>Status,bytes=>Size}};
+delivery_shown({_,{reply,{Status,Size,_,Text}}}) -> #{reply=>#{status=>Status,bytes=>Size,body=>Text}}.
+
+%% Name what a person has to look at, once for each answer that nobody has
+%% closed. The only values that leave are those of an answer that the ledger
+%% does not have. They count as shown once the report is out. A pass whose
+%% queue was replaced has no review. What it learned is in the next one's.
+%% Money that may have moved comes before a call that never left. The report
+%% says how many entries it left out, and closing the first ones brings them.
+%% A record that is newer than this pass's scan has its place in the queue, and
+%% an answer has one of its own, for a queue that never knew its delivery.
+delivery_review(State,{_,_,_,Epoch},Pool,S,Sources) ->
+    #{rows := Rows} = tx(Pool,fun(Queue) -> fence(Queue,S,Epoch), pg_query(Queue, <<
+        "WITH open AS (SELECT ticket,state FROM ",S/binary,".jobs WHERE state IN ",(among(states(listed)))/binary," "
+        "UNION ALL SELECT ticket,state FROM ",S/binary,".closed WHERE state='unread') "
+        "SELECT ticket,coalesce(o.state,'escalated'),a.result,a.answer,coalesce(j.source,c.source,a.source),"
+        "coalesce(j.revision,c.revision,a.revision),count(*) OVER () FROM open o FULL JOIN ",(waiting(S))/binary," a USING(ticket) "
+        "LEFT JOIN ",S/binary,".jobs j USING(ticket) LEFT JOIN ",S/binary,".closed c USING(ticket) "
+        "ORDER BY a.result IS NULL,coalesce(o.state,'')='dead',ticket,a.result LIMIT 32"
+    >>,[]) end),
+    Named = fun(Ticket,Place) ->
+        {Source,Revision,_} = maps:get(Ticket,Sources,Place),
+        Read = fun() -> delivery_reading(State,fun(Ledger) -> element(1,delivery_at(Source,Revision,Ledger)) end) end,
+        case delivery_kept(Read) of kept -> #{}; Key -> #{key=>Key} end
     end,
-    Nonce = crypto:strong_rand_bytes(12),
-    {Body,Tag} = crypto:crypto_one_time_aead(aes_256_gcm,persistent_term:get(delivery_answers),Nonce,
-                                              iolist_to_binary(json:encode(Shown)),Ticket,true),
-    {Result,<<Nonce/binary,Tag/binary,Body/binary>>}.
+    Report = #{review=>[maps:merge(delivery_answer(Ticket,Answer),
+                 (Named(Ticket,{Source,Revision,#{}}))#{state=>Name,ticket=>binary:encode_hex(Ticket,lowercase)})
+               || [Ticket,Name,_,Answer,Source,Revision,_] <- Rows],
+      told=>fun() -> told(Pool,S,[[Ticket,Result] || [Ticket,_,Result|_] <- Rows, Result =/= nil]) end},
+    case Rows of
+        [[_,_,_,_,_,_,All]|_] when All > length(Rows) -> Report#{more=>All-length(Rows)};
+        _ -> Report
+    end.
 
-delivery_answer(Ticket,<<Nonce:12/binary,Tag:16/binary,Text/binary>>) ->
-    case crypto:crypto_one_time_aead(aes_256_gcm,persistent_term:get(delivery_answers),Nonce,Text,Ticket,Tag,false) of
+delivery_answer(_,nil) -> #{};
+delivery_answer(Ticket,Answer) ->
+    case unveiled(persistent_term:get(delivery_answers),Ticket,Answer) of
         %% The queue has another dispatch key by now. The ticket still names it.
         error -> #{answer=>null};
         Plain -> json:decode(Plain)
-    end;
-delivery_answer(_,nil) -> #{}.
-
-%% Name the records that a person may have to look at, once for each answer that
-%% nobody has closed. The only values that leave are those of an answer that the
-%% ledger does not have. They count as shown once the report is out. A pass
-%% whose queue was replaced has no review. What it learned is in the next one's.
-%% An answer has no record if somebody dropped its queue by hand. One whose
-%% record is newer than this pass's scan is for the next pass. A delivery that
-%% ended in the ledger needs nobody, whatever was heard before.
-delivery_review(State,{_,_,_,Epoch},Pool,S,Sources) ->
-    #{rows := Rows} = tx(Pool,fun(Queue) -> fence(Queue,S,Epoch), pg_query(Queue, <<
-        "WITH open AS (SELECT ticket,state FROM ",S/binary,".jobs "
-        "WHERE state IN ('unknown','escalated','dead') AND ticket=ANY($1) "
-        "UNION ALL SELECT ticket,state FROM ",S/binary,".closed WHERE state='unread') "
-        "SELECT ticket,coalesce(o.state,'escalated'),a.result,a.answer FROM open o "
-        "FULL JOIN (SELECT * FROM ",S/binary,".answers w WHERE NOT closed AND NOT EXISTS (SELECT FROM ",
-        S/binary,".jobs j WHERE j.ticket=w.ticket AND (j.state IN ('sent','refused') OR j.ticket<>ALL($1))) "
-        "AND NOT EXISTS (SELECT FROM ",S/binary,".closed c WHERE c.ticket=w.ticket AND c.ticket<>ALL($1))) a USING(ticket) "
-        "ORDER BY ticket,a.result LIMIT 32"
-    >>,[maps:keys(Sources)]) end),
-    #{review=>[begin
-        Key = case Sources of
-            #{Ticket := Source} -> #{key=>element(1,delivery_load(State,Source))};
-            _ -> #{}
-        end,
-        maps:merge(delivery_answer(Ticket,Answer),Key#{state=>Name,ticket=>binary:encode_hex(Ticket,lowercase)})
-     end || [Ticket,Name,_,Answer] <- Rows],
-     told=>fun() -> told(Pool,S,[[Ticket,Result] || [Ticket,_,Result,_] <- Rows, Result =/= nil]) end}.
+    end.

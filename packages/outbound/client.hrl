@@ -271,10 +271,9 @@ out_heard(Outcome, Heard) ->
     case get(out_tell) of undefined -> ok; Tell -> Tell(Outcome, Heard), ok end.
 
 %% The text of a reply for a person, up to 1 KiB. It stays out if it is no text
-%% or if the credential is in it, also when JSON escapes spell it.
+%% or if the credential is in it.
 out_shown(Body, Secret) ->
-    Plain = try iolist_to_binary(json:encode(json:decode(Body))) catch _:_ -> <<>> end,
-    case out_free(Body, Secret) andalso out_free(Plain, Secret) of
+    case out_free(Body, Secret) of
         false -> hidden;
         true ->
             case unicode:characters_to_binary(binary:part(Body, 0, min(1024, byte_size(Body)))) of
@@ -288,9 +287,30 @@ out_visible(Value, Secret) ->
     re:run(Value, <<"\\A[!-~]([ -~]{0,254}[!-~])?\\z">>, [{capture, none}]) =:= match
         andalso out_free(Value, Secret).
 
-%% The exact value and nothing else. A copy that the provider changed first is
-%% not recognised.
-out_free(Value, Secret) -> Secret =:= none orelse binary:match(Value, Secret) =:= nomatch.
+%% The credential as it is, and as escapes in the raw text can spell it. That
+%% does not depend on what a decoder makes of the text, so a repeated key or a
+%% second value hides nothing. A copy that the provider changed in any other
+%% way is not recognised.
+out_free(_, none) -> true;
+out_free(Value, Secret) ->
+    binary:match(Value, Secret) =:= nomatch andalso binary:match(out_bare(Value, <<>>), Secret) =:= nomatch.
+
+%% Replace each \uXXXX by its character and drop every other backslash. A
+%% credential has none. An escape can spell the backslash of the next one.
+out_bare(<<$\\, Rest/binary>>, Bare) -> out_escaped(Rest, Bare);
+out_bare(<<Byte, Rest/binary>>, Bare) -> out_bare(Rest, <<Bare/binary, Byte>>);
+out_bare(<<>>, Bare) -> Bare.
+
+out_escaped(<<$\\, Rest/binary>>, Bare) -> out_escaped(Rest, Bare);
+out_escaped(<<$u, Hex:4/binary, Rest/binary>> = Text, Bare) ->
+    case try binary_to_integer(Hex, 16) catch _:_ -> none end of
+        none -> <<$u, Plain/binary>> = Text, out_bare(Plain, <<Bare/binary, $u>>);
+        $\\ -> out_escaped(Rest, Bare);
+        Code when Code >= 0, Code < 128 -> out_bare(Rest, <<Bare/binary, Code>>);
+        _ -> out_bare(Rest, <<Bare/binary, $?>>)
+    end;
+out_escaped(<<Byte, Rest/binary>>, Bare) -> out_bare(Rest, <<Bare/binary, Byte>>);
+out_escaped(<<>>, Bare) -> Bare.
 
 out_ok({error, _}) -> throw(interrupted);
 out_ok(Result) -> Result.

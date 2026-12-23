@@ -22,6 +22,8 @@ use tempfile::{TempDir, tempdir};
 mod fault;
 #[path = "delivery_postgres/promises.rs"]
 mod promises;
+#[path = "delivery_postgres/review.rs"]
+mod review;
 #[path = "delivery_postgres/routes.rs"]
 mod routes;
 #[path = "delivery_postgres/sequence.rs"]
@@ -182,6 +184,7 @@ impl Trial {
     }
 
     /// A PATH whose compiler changes one line of the generated dispatcher first.
+    /// It fails if the line is not there, so that no test loses its stop.
     fn changed_host(&self, name: &str, path: &str, line: &str, with: &str) -> String {
         let erlc = std::env::split_paths(path)
             .map(|folder| folder.join("erlc"))
@@ -192,7 +195,8 @@ impl Trial {
         fs::write(
             bin.join("erlc"),
             format!(
-                "#!/bin/sh\nsed -i.whole 's|{line}|{with}|' aiv_entry.erl\nexec '{}' \"$@\"\n",
+                "#!/bin/sh\nif [ -f aiv_entry.erl ]; then\n  sed -i.whole 's|{line}|{with}|' aiv_entry.erl\n  \
+                 grep -qF -- '{with}' aiv_entry.erl || exit 9\nfi\nexec '{}' \"$@\"\n",
                 erlc.display()
             ),
         )
@@ -207,6 +211,11 @@ impl Trial {
     }
 
     fn paused_host_in(&self, name: &str, line: &str) -> (String, Pause) {
+        self.paused_host_on(name, &std::env::var("PATH").unwrap(), line)
+    }
+
+    /// The same behind another change of the generated dispatcher.
+    fn paused_host_on(&self, name: &str, base: &str, line: &str) -> (String, Pause) {
         let (reached, gate) = (
             self.dir.path().join(format!("{name}-reached")),
             self.dir.path().join(format!("{name}-gate")),
@@ -217,7 +226,7 @@ impl Trial {
             "(fun Stop() -> case filelib:is_file({gate:?}) of true -> ok; false -> true = filelib:is_dir({home:?}), timer:sleep(10), Stop() end end)()"
         );
         let with = format!("begin ok = file:write_file({reached:?},<<>>), {wait} end, {line}");
-        let path = self.changed_host(name, &std::env::var("PATH").unwrap(), line, &with);
+        let path = self.changed_host(name, base, line, &with);
         (path, Pause { reached, gate })
     }
 
@@ -410,6 +419,14 @@ impl Trial {
     fn seen(&mut self) -> Value {
         self.input.write_all(b"report\n").unwrap();
         self.line()
+    }
+
+    /// The key that the provider got with the call for this order.
+    fn seen_ticket(&mut self, order: &str) -> String {
+        self.seen()[format!("ticket {order}")]
+            .as_str()
+            .unwrap()
+            .to_owned()
     }
 
     /// Let the gated replies of the provider go.
@@ -1372,9 +1389,9 @@ fn a_faulty_module_stops_the_pass_before_it_claims() {
 
 /// The provider charged, and no conclusion arrives, every time. No module that
 /// passes the gate can stop its process or outlast its clock. So this host
-/// takes a flood of bytes for a process that somebody stopped. The delivery
-/// follows a sender that died after its mark. It is never sent again, and
-/// nothing records it as sent or as failed.
+/// takes a flood of bytes for a process that somebody stopped. The delivery is
+/// never sent again, and nothing records it as sent or as failed. The reply is
+/// kept at once, so a person can read it.
 #[test]
 fn a_lost_conclusion_leaves_the_delivery_unknown() {
     let mut trial = Trial::new();
@@ -1399,14 +1416,13 @@ fn a_lost_conclusion_leaves_the_delivery_unknown() {
     };
     assert_eq!(
         counts(&pass(&trial)),
-        BTreeMap::from([("claims", 1), ("worker_failures", 1), ("sending", 1)])
+        BTreeMap::from([("claims", 1), ("worker_failures", 1), ("unknown", 1)])
     );
-    trial
-        .queue()
-        .batch_execute("UPDATE jobs SET expires=clock_timestamp()-interval '1 second'")
-        .unwrap();
     for _ in 0..2 {
-        assert_eq!(counts(&pass(&trial)), BTreeMap::from([("unknown", 1)]));
+        let report = pass(&trial);
+        assert_eq!(counts(&report), BTreeMap::from([("unknown", 1)]));
+        let reply = report["review"][0]["reply"]["body"].as_str().unwrap();
+        assert!(reply.contains("ch_good-1"), "{report}");
     }
     // A person takes over after the deadline, as for any unknown delivery.
     trial
@@ -1545,29 +1561,17 @@ fn a_failure_inside_one_delivery_leaves_the_others_alone() {
         command.env("PATH", &path);
         trial.report(command.spawn().unwrap())
     };
-    // The worker fails like a sender that died. The other delivery goes on.
+    // The worker fails, and its delivery stays unknown. The other one goes on.
     assert_eq!(
         counts(&pass(&trial)),
-        BTreeMap::from([
-            ("claims", 2),
-            ("worker_failures", 1),
-            ("sending", 1),
-            ("unknown", 1)
-        ])
+        BTreeMap::from([("claims", 2), ("worker_failures", 1), ("unknown", 2)])
     );
-    for (change, expected) in [
-        (
-            "UPDATE jobs SET expires=clock_timestamp()-interval '1 second' WHERE state='sending'",
-            BTreeMap::from([("unknown", 2)]),
-        ),
-        (
-            "UPDATE ownership SET started=started-interval '2 days'",
-            BTreeMap::from([("escalated", 2)]),
-        ),
-    ] {
-        trial.queue().batch_execute(change).unwrap();
-        assert_eq!(counts(&pass(&trial)), expected);
-    }
+    assert_eq!(counts(&pass(&trial)), BTreeMap::from([("unknown", 2)]));
+    trial
+        .queue()
+        .batch_execute("UPDATE ownership SET started=started-interval '2 days'")
+        .unwrap();
+    assert_eq!(counts(&pass(&trial)), BTreeMap::from([("escalated", 2)]));
     let seen = trial.seen();
     assert_eq!(
         (&seen["attempts lost-1"], &seen["attempts lost-2"]),

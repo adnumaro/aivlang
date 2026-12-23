@@ -38,6 +38,7 @@ pub(crate) struct Args {
     #[arg(long, conflicts_with_all = ["install","cancel","stage_only","workers","limit"])]
     status: bool,
     /// Cancel one ticket that was not sent, or close one that a person has settled.
+    /// This covers the answers that a review has shown. "unseen" counts the others.
     #[arg(long, value_name = "TICKET")]
     cancel: Option<String>,
     /// Maximum concurrent workers in this invocation.
@@ -254,6 +255,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
         let found: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap_or_default();
         return Err(match &found["refused"] {
             serde_json::Value::String(module) => refusal(module),
+            serde_json::Value::Object(lost) if lost.contains_key("unstored") => unstored(lost),
             serde_json::Value::Object(open) => forgotten(open),
             _ => error(),
         });
@@ -287,6 +289,30 @@ fn refusal(found: &str) -> Diagnostic {
             outbound::refused(found, "cannot run in the queue")
         ),
     )
+}
+
+/// The provider answered, and the database refused to keep it. The host had the
+/// only copy, so what it said goes to the person who started the pass.
+fn unstored(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
+    let mut lines = vec![Shown::from(
+        "An answer was received and not stored. The database refused it for half a minute, or the queue has another dispatch key by now.",
+    )];
+    for delivery in found["deliveries"].as_array().into_iter().flatten() {
+        let (key, ticket) = (delivery["key"].as_str(), delivery["ticket"].as_str());
+        for answer in delivery["answers"].as_array().into_iter().flatten() {
+            lines.push(shown![
+                Foreign(key.unwrap_or_default()),
+                ", ticket ",
+                Name(ticket.unwrap_or_default()),
+                ": ",
+                Foreign(answer.to_string().as_str())
+            ]);
+        }
+    }
+    lines.push(Shown::from(
+        "This is the only copy. Keep it. A later review may name the delivery without its answer. Settle the record with this one, then close the delivery with --cancel TICKET. Nothing is sent again.",
+    ));
+    Diagnostic::project("Q505", Message::lines(&lines))
 }
 
 /// A new queue has new tickets, so it knows nothing of what is still open.
@@ -341,7 +367,10 @@ fn forgotten(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
                 "escalated",
                 "escalated: ask the provider and settle the record. Then close it with --cancel TICKET and the project that installed the queue.",
             ),
-            (Some("sending"), _) => ("sending", UNKNOWN),
+            (Some("sending"), _) => (
+                "sending",
+                "sending: a host may be sending it at this moment, so nobody can close it yet. Its lease ends 40 seconds after the time limit of the call at the latest. Then run aivk dispatch with the project that installed the queue, or close it with --cancel TICKET.",
+            ),
             (_, Some(_)) => ("unknown", UNKNOWN),
             (_, None) => (
                 "unknown",
@@ -362,4 +391,4 @@ fn forgotten(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
     Diagnostic::project("Q504", Message::lines(&lines))
 }
 
-const UNKNOWN: &str = "unknown or sending: run aivk dispatch with the project that installed the queue. A lookup or the deadline ends it.";
+const UNKNOWN: &str = "unknown: run aivk dispatch with the project that installed the queue. A lookup or the deadline ends it. Or ask the provider, settle the record and close it with --cancel TICKET.";

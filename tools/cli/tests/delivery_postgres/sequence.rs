@@ -537,7 +537,7 @@ fn closing_a_page_closes_the_one_that_waits() {
     let mut served = feed(|text| text);
     let blind = served.trial.copy("feed", "blind", without_lookup);
     read(&served, "p1", "long-3");
-    let line = "delivery_finish(Pool,S,Ticket,Owner,Final,Answer),";
+    let line = "delivery_named(Key,fun() -> delivery_finish(Pool,S,Source,Ticket,Owner,Final,Answer) end),";
     let (path, pause) = served.trial.paused_host(line);
     let mut slow = served.trial.command("dispatch", &served.app);
     let mut slow = slow.env("PATH", path).process_group(0).spawn().unwrap();

@@ -469,6 +469,30 @@ The first version of this fix had the old mistake in a new place. It took all an
 
 *What Aiv could have refused.* `closed` was a yes or no about a delivery, and "closed after seeing which answers" had no place to stand. A constructor `Closed(shown)` with the answers in it would have asked the question where the row is written. Nothing would have forced the author to write that constructor.
 
+**The sixth review, O25 to O31.** The test had made up more than 800 stories by then, and it caught every defect that was planted in the queue. A reviewer needed no new order of events to break three of the seven promises.
+
+| Id | What was accepted | Pattern | State | What would have caught it |
+|---|---|---|---|---|
+| O25 | 64 calls that never left took the 32 places of the review for good, and hid eight charges. Nobody could close either | Unlisted event | Fixed | The table of states, before any story. `dead` was listed and had no end |
+| O26 | A host that was alive dropped the answer when the ledger refused it, and ended with exit 0 | Unlisted event | Fixed | A story in which the database says no between two steps |
+| O27 | The record took one charge, and nobody heard of the second | Yes without looking | Fixed | The test without its own excuse, `!self.settled` |
+| O28 | `--include-history` asks again for a payment that was declined | Wrong model | Open by design. The book says it now | One sentence about what the history contains |
+| O29 | The review printed the credential with one letter as an escape | Another shape | Fixed | A search in the bytes that are printed, not in what a decoder makes of them |
+| O30 | A new decision with a borrowed id was cancelled in silence | Two answers to one question | Fixed | The sentence in the book, tried once. The code that writes a conclusion checked the author, and the code that reads the history did not |
+| O31 | An answer counts as shown if the host dies between its report and its end | Unlisted event | Open, a limit that the book names | Nothing. The report and the mark are in two places |
+
+**One cause for the first two.** The stories changed the order of what an operator does. They never crossed a number, and they never let the database refuse. The review had 32 places, no story had more than nine records, and so no story could know what the 33rd entry does. The connection was always there, so nobody asked what happens between two statements if the second one fails. An order of events is one direction in which a system can be tried. A number is another, and a refusal is a third. The queue's fixed numbers are now [in one table](outbound.md#what-is-beyond-each-number), each with what is beyond it and what crosses it.
+
+**A limit is easier to cross if it is small.** 33 dead payments cost three minutes. In the newest stories the review has two places instead of 32, by a change of one line in the generated host, and almost every story crosses it. The real number is tried by a few tests of its own.
+
+**A state needs a way out.** The nine states of a delivery were in five statements, each with its own list, and `dead` was in the list of the review and not in the one of `--cancel`. They are one table now, with a column for what the review lists, one for what another queue would lose, and one for how a person ends it. A test without a database reads the table: whatever is listed or lost has an end. That takes a second and would have found O25 on the day `dead` was added to the review.
+
+**The oracle had an excuse.** The test said that an answer to a settled record is no news. The book said in one place that the review shows two different charges, and in another that a late answer adds nothing. The author wrote the test from the second sentence. An exemption in an oracle is a claim about the product, and nobody had checked this one.
+
+**The dice were loaded.** 54 of the new stories passed, and not one had a second charge. So one in three was made to begin with it, 30 more passed, and the count was still zero. The random stream multiplied the seed, and the first draws of neighbouring seeds were alike: none of 60 was divisible by three. With a mixed seed, the first 20 stories reached a second charge and found a defect in the fix of O27. The host that brings the second charge can wake after an installation under another dispatch key. The review then had an entry without a record and with `"answer":null`. The host prints such an answer now, and the review names its record. Four times in this work a green run meant that the test had not been there. Each time the count said it and the colour did not.
+
+*What Aiv could have refused.* O25 is a `case` over nine states with a row for each, and a type for "a person can close it" that the review requires. O26 is a value that has to be used: an answer that is neither stored nor printed when the function returns. A linear type says that. T004 says it for a `Result` and for nothing else. O30 is two functions that ask whether a revision is the queue's own, in Erlang, where one of them compared an id and the other one an author.
+
 **Found on the way, W1.** While a page got its first queue, its author called the form's button `send`. The host accepts one name, `save`. `aivk check` printed `OK` and each load of the page answered 503 without a reason. It is O11 in another place: the check of the source and the host that renders the page each decide what a valid page is. It is open. The page is a value that the program computes, so `check` would have to render it once with sample data, or the type of the action would have to allow nothing else.
 
 ## Patterns that missed

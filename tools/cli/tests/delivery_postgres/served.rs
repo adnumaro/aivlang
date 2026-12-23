@@ -110,7 +110,12 @@ impl Served {
 
     /// The owner writes the next revision of one payment.
     pub fn put(&self, key: &str, version: u64, value: Value) -> (u16, Value) {
-        let body = json!({"id": random(), "version": version, "value": value});
+        self.write(key, &random(), version, value)
+    }
+
+    /// The same with an id that the owner chooses.
+    pub fn write(&self, key: &str, id: &str, version: u64, value: Value) -> (u16, Value) {
+        let body = json!({"id": id, "version": version, "value": value});
         self.call(
             &self.owner,
             "PUT",
@@ -127,7 +132,7 @@ impl Served {
     }
 
     /// Draft a payment and decide to send it.
-    fn decide(&self, key: &str, order: &str) {
+    pub fn decide(&self, key: &str, order: &str) {
         for (version, stage) in [(0, "Draft"), (1, "Pending")] {
             let (code, reply) = self.put(key, version, payment(stage, order));
             assert_eq!(code, 200, "{reply}");
@@ -188,7 +193,7 @@ fn directory(trial: &Trial, app: &Path, tokens: &[(&str, &str)]) {
     fs::rename(next, trial.dir.path().join("directory")).unwrap();
 }
 
-fn grant(trial: &Trial, app: &Path, args: &[&str]) {
+pub fn grant(trial: &Trial, app: &Path, args: &[&str]) {
     let out = trial
         .command("grants", app)
         .args(args)
@@ -199,7 +204,7 @@ fn grant(trial: &Trial, app: &Path, args: &[&str]) {
     assert!(trial.quiet(out).status.success());
 }
 
-fn payment(stage: &str, order: &str) -> Value {
+pub fn payment(stage: &str, order: &str) -> Value {
     json!({"stage":stage,"order":order,"amount":1200,"currency":"eur","reference":"","reason":""})
 }
 
@@ -484,7 +489,11 @@ fn an_answer_after_the_closure_returns_to_the_review() {
         pause.open();
         // Without its queue the host has no review of its own to report.
         let out = served.trial.quiet(slow.wait_with_output().unwrap());
-        assert_eq!(out.stderr.starts_with(b"Q502 "), replaced, "{out:?}");
+        // Under a new key nobody could read what it stored, so it also prints it.
+        let said = String::from_utf8_lossy(&out.stderr);
+        let end = if renew { "Q505 " } else { "Q502 " };
+        assert_eq!(said.starts_with(end), replaced, "{said}");
+        assert_eq!(said.contains("ch_good-1"), renew, "{said}");
         let answer = if renew {
             Value::Null
         } else {
@@ -495,17 +504,14 @@ fn an_answer_after_the_closure_returns_to_the_review() {
         assert_eq!(report["review"], back);
         assert_eq!(report["escalated"], 1, "{report}");
         assert_eq!(served.get("p1")["value"]["stage"], "Draft");
-        // It blocks another queue until a person has seen it.
-        let refused = served.trial.forgets(
-            &served.trial.copy("checkout", "both", |text| {
-                text.replacen("on = \"stage=Pending\"", "on = \"stage=Confirmed\"", 1)
-            }),
-            &["--include-history"],
-        );
-        assert!(
-            refused.contains("\"p1\" is escalated, ticket "),
-            "{refused}"
-        );
+        // The delivery is closed, so it does not hold up another queue. The
+        // answer goes along, and there it stays until a person closes it.
+        let both = served.trial.copy("checkout", "both", |text| {
+            text.replacen("on = \"stage=Pending\"", "on = \"stage=Confirmed\"", 1)
+        });
+        served.trial.installs(&both, &["--include-history"]);
+        next = both;
+        assert_eq!(served.trial.dispatch(&next)["review"], back);
         served.trial.close(&next, &ticket);
         assert_eq!(served.trial.dispatch(&next)["review"], json!([]));
         assert_eq!(served.trial.seen()["attempts good-1"], 1);
@@ -548,7 +554,11 @@ fn seed_102_an_answer_that_was_seen_and_closed_does_not_return() {
         }
         pause.open();
         let out = served.trial.quiet(slow.wait_with_output().unwrap());
-        assert_eq!(out.stderr.starts_with(b"Q502 "), replaced, "{out:?}");
+        // The queue has another key now. An answer that nobody has seen is
+        // printed too, and one that a person has closed is not.
+        let said = String::from_utf8_lossy(&out.stderr);
+        let end = if order == "good-1" { "Q502 " } else { "Q505 " };
+        assert_eq!(said.starts_with(end), replaced, "{said}");
         let last = serde_json::from_slice(&out.stdout).ok();
         for report in last.into_iter().chain([served.trial.dispatch(&next)]) {
             let review = report["review"].as_array().unwrap();
@@ -584,7 +594,11 @@ fn replies_that_nobody_can_read_are_shown_one_by_one() {
     };
     let (call, first) = sleep(&served, "call", "Kind = element(1,Outcome),");
     served.trial.expire();
-    let (lookup, second) = sleep(&served, "lookup", "delivery_stray(Pool,S,Ticket,Answer),");
+    let (lookup, second) = sleep(
+        &served,
+        "lookup",
+        "delivery_named(Key,fun() -> delivery_stray(Pool,S,Source,Ticket,Answers) end), none",
+    );
     let report = served.trial.dispatch(&blind);
     let review = &report["review"][0];
     assert_eq!(review["state"], "unknown", "{report}");
