@@ -1,0 +1,35 @@
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_fe395a9f5cf3c6 1
+docs/research/Aiv-tour.sha256
+  s_9fe5af6fc45430::t_5f627db78d9ec0 1
+docs/research/tour/adapter-evidence.json
+  s_9fe5af6fc45430::t_68ae7c66beaa9a 2
+docs/research/tour/evidence.json
+  s_9fe5af6fc45430::t_1c31d538940517 2-3
+docs/research/tour/native-evidence.json
+  s_9fe5af6fc45430::t_330eef53b36e94 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6cf9aba452bb7e57c411e0d0b4cdba478aa4c031",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
