@@ -89,7 +89,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | N12 | none, see below | `aivk check-targets` | `ba9c198` | A write to a full disk on OTP is a stop of the rule with `badarg` | Unfinished, `failed write` |
 | N13 | `patterns/lazy.json` | `aivk check-targets` | `3c9445d`, declared in the ARM64 chapter as a limit | N006 with `true` on OTP and `false` on ARM64 | A stop of the ARM64 program, or one answer |
 | N14 | `patterns/named.json` | `aivk check-targets` | `3c9445d` | N006 with `false` on OTP and `true` on ARM64 | A stop of the ARM64 program, or one answer |
-| N15 | `patterns/long.json` | `aivk check-targets` | `3c9445d`, still open | N006 with `false` on OTP and `true` on ARM64 | A stop on OTP, or one answer |
+| N15 | `patterns/long.json` | `aivk check-targets` | `3c9445d`, still open | N006 with `false` on OTP and `true` on ARM64 | `ok: true`, or a stop of the ARM64 program. The answer of OTP stays |
 | N16 | `numbers/float.json` | `aivk check-targets` | `3c9445d`, declared in the ARM64 chapter as a limit | N006 with `false` on OTP and `true` on ARM64 for all three | `ok: true` |
 | N17 | `numbers/guard.json` | `aivk check-targets` | `3c9445d` | N006 with `false` on OTP and `true` on ARM64 | `ok: true` |
 | N18 | `numbers/zeros.json` | `aivk check-targets` | `be4b7b1`, the fix for N16. Before it both targets said `false`, and OTP always had | N006 with `false` on OTP and `true` on ARM64 | `ok: true` for a rule that says `true` |

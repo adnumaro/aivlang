@@ -181,7 +181,7 @@ The matrix can only hold forms that somebody thought of. The sweep found [one th
 
 ### Where OTP gives up
 
-The OTP binding allows each match a [recursion depth of 1,000 and 100,000 steps](../../packages/json/aiv_json.erl). When a match needs more, `matches` answers `False`, as if the text did not fit. ARM64 has no such limit and answers `True`:
+The OTP binding allows each match a [recursion depth of 1,000 and 100,000 steps](../../packages/json/aiv_json.erl). When a match needs more, `matches` answers `False`, as if the text did not fit. That is the convention of `re:run/3`, which reports a limit as `nomatch` unless it is asked for errors, and Aiv keeps it. The two numbers are Aiv's own. OTP allows 10,000,000 of each by default. ARM64 has no such limit and answers `True`:
 
 | Pattern | Text | OTP | ARM64 |
 | --- | --- | --- | --- |
@@ -190,7 +190,7 @@ The OTP binding allows each match a [recursion depth of 1,000 and 100,000 steps]
 | `^([a-z]+ ?)+$` | 250 copies of ab and a space | `False` | `True` |
 | `^[a-z]+$` | 4,096 letters | `True` | `True` |
 
-**This difference is silent and open** as [N15](escapes.md#patterns-that-missed). The wrong answer is the one of OTP, so the native matcher is not where to fix it. `check-targets` reports it when a case has such a text.
+**This difference is silent and open** as [N15](escapes.md#patterns-that-missed). OTP is the reference, so it is ARM64 that has to change. `check-targets` reports it when a case has such a text. On both targets, check `text.bytes` before `matches` in a rule that forbids a pattern. A `False` from the limit would let the text through.
 
 ## Pattern limits
 

@@ -291,7 +291,7 @@ The same review read two promises that nothing kept. A container went on after t
 |---|---|---|---|
 | N13 | `^a+?b$` on `aab` is `true` on OTP and was `false` on ARM64. So was every other form that the matcher does not read, as a literal or computed | Unlisted event | Fixed after `7b4d1867` |
 | N14 | `^[:digit:]$` on `d` is `false` on OTP, which rejects a class name outside a class. ARM64 read a set of characters and answered `true` | Wrong model | Fixed after `7b4d1867` |
-| N15 | `^(ab)+$` on 499 copies of `ab` is `false` on OTP and `true` on ARM64. OTP gives up at a limit and says that the text does not fit | Unlisted event | Open |
+| N15 | `^(ab)+$` on 499 copies of `ab` is `false` on OTP and `true` on ARM64. OTP gives up at a limit and says that the text does not fit, which is its convention | Unlisted event | Open on ARM64 |
 | N16 | `0.1 +. 0.2 == 0.3` was `true` on ARM64 and is `false` on OTP. ARM64 computed in binary32, divided by zero to infinity, went on after an overflow and took `-0.0` for `0.0` | Wrong model | Fixed after `009f922` |
 | N17 | `n if n / b == 0` with `b` zero took the clause on ARM64. On OTP the guard fails and the next clause applies | Unlisted event | Fixed after `009f922` |
 | N18 | `0.0 != -0.0` was `false` on OTP, where `==` is `false` as well. So were `==` and `!=` on the JSON numbers `1` and `1.0`, in every service | Wrong model | Fixed after `be4b7b1` |
@@ -300,7 +300,7 @@ The same review read two promises that nothing kept. A container went on after t
 
 **N14 was found by a sweep and by no reader.** The brief, the reviews and the chapter all spoke of misses. This one is a false hit, the worse of the two in a rule that allows. A program wrote every pattern of up to three tokens and asked both targets. It took 24 seconds. The sweep is part of `just targets-check` now, because a list of forms can only be tested with the forms that somebody listed.
 
-**N15 lies on OTP.** The [matcher options](../../packages/json/aiv_json.erl) limit the depth and the steps of a match, and `re:run/3` reports a limit as `nomatch` unless it is asked to say which. The limits are as old as `491ef02`, so services have them too. A rule that asks for a pattern refuses a valid text of 1,000 bytes, and a rule that forbids one lets it through. The fix is one option and a stop with a reason. It changes what a running service does, so it is a decision of its own.
+**N15 is a convention of OTP that nobody had written down.** The [matcher options](../../packages/json/aiv_json.erl) limit the depth and the steps of a match, and `re:run/3` reports a limit as `nomatch` unless it is asked for errors. The first version of this entry called that a fault and proposed to stop instead. The owner decided on 23 December 2026 that Aiv follows the conventions of OTP. So `False` stays, the chapter [says so](arm64.md#where-otp-gives-up) and what is open is that ARM64 answers `True`. A rule that forbids a pattern needs a bound on its text first, or a long one gets through.
 
 **N16 was declared and still silent.** The chapter named precision, division by zero and overflow as differences. Nobody had named negative zero. The fix does not list the cases. It gives a rule the numbers of OTP and compares every bit of 4,551 results.
 
