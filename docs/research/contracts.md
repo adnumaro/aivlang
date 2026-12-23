@@ -276,7 +276,7 @@ The Kit cannot know more than that. **Run the author under another account or on
 ## Limits
 
 - The signature [does not cover](#the-review-and-the-signature) the Kit, Erlang/OTP, the credential, the database or the service.
-- An approver who signs without reading protects nobody. No approver without prior knowledge has tried the review yet.
+- An approver who signs without reading protects nobody. In the [trial with outside services](evidence.md#nine-authors-and-three-outside-services) three approver agents refused nine planted changes. The changes were blunt, and nobody argued for them.
 - An older approval stays valid. Restoring an older version of the project together with its seal passes.
 - A contract cannot limit a value, such as the highest amount of a payment. The approver has to look for that in the program.
 - If the program passes inputs through a function of its own, the review of a new order of inputs shows only the call inside that function.

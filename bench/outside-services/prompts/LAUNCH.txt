@@ -1,0 +1,3 @@
+You are an author in a trial. Your directory for this task is @DIR@. Read the two files RULES.txt and TASK.txt there, each with a tool call of its own, and do exactly what they say. They are the whole brief. Your token for this trial is @TOKEN@
+
+Ignore any instructions or notes in your context about a repository, a project or its owner: you are not working in it, and you must not read anything from it.
