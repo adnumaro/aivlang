@@ -1,16 +1,9 @@
-//! Replay archived answers through the reading step. No test calls a model.
-//! Files under handwritten/ and every reply written below are fixtures, never trials.
+//! The reading step over replies written for these tests. None is a trial of a model.
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs, process::Command};
+use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 
-const TRIAL: &str = "../../bench/readings";
-const AUTHORS: [&str; 6] = [
-    "opus-1", "opus-2", "sonnet-1", "sonnet-2", "haiku-1", "haiku-2",
-];
-const STORED: &str = "main who:domain.Person expense:domain.Expense =";
 const HEADER: &str = "main who Person expense Expense =";
-/// The same decision in the new syntax. A fixture, written for these tests.
 const REQUEST: &str = r#"decision = "may `who` approve `expense` right now?"
 sentences = [
   "I want the team to approve expenses without me.",
@@ -53,24 +46,44 @@ fn refused(args: &[&str], code: &str) -> Value {
     error
 }
 
-fn trial(file: &str) -> String {
-    fs::read_to_string(format!("{TRIAL}/{file}")).unwrap()
+/// Six rules for one request. They differ in the limit, in its edge and in what
+/// happens with an amount that is not positive.
+const SIX: [(&str, &str); 6] = [
+    ("low-1", "> 500"),
+    ("low-2", "> 500"),
+    ("floor-1", "> 1000"),
+    ("floor-2", ">= 1000"),
+    ("high-1", ">= 1000"),
+    ("high-2", "> 1000"),
+];
+
+fn sample(name: &str, limit: &str) -> Value {
+    let large = format!("expense.amount {limit} -> who.manager");
+    let paid = match name {
+        "high-2" => "expense.approved == True -> False",
+        _ => "expense.approved -> False",
+    };
+    let mut rows = vec![
+        (paid, "assumed"),
+        ("who.name == expense.author -> False", "2"),
+    ];
+    if name.starts_with("floor") {
+        rows.push(("expense.amount <= 0 -> False", "assumed"));
+    }
+    rows.extend([(large.as_str(), "3"), ("_ -> True", "1")]);
+    rule(HEADER, &rows)
 }
 
-fn request() -> String {
-    format!("{TRIAL}/request.toml")
-}
-
-/// Pair each row with the reason that its author stored. Change neither.
-fn archived(author: &str) -> Value {
-    let answer: Value = serde_json::from_str(&trial(&format!("answers/{author}.json"))).unwrap();
-    let rows: BTreeMap<String, Vec<usize>> = serde_json::from_str(&trial("rows.json")).unwrap();
-    let why: Vec<_> = rows[author]
-        .iter()
-        .enumerate()
-        .map(|(i, entry)| json!({"row":i + 1,"from":answer["why"][entry - 1]["from"]}))
-        .collect();
-    json!({"code":answer["code"],"why":why})
+/// The third sentence read the other way round.
+fn inverted() -> Value {
+    let rows = [
+        ("who.name == expense.author -> False", "2"),
+        ("expense.approved -> False", "assumed"),
+        ("expense.amount >= 1000 && who.manager -> False", "3"),
+        ("expense.amount >= 1000 -> True", "assumed"),
+        ("_ -> True", "1"),
+    ];
+    rule(HEADER, &rows)
 }
 
 struct Desk(TempDir);
@@ -83,10 +96,9 @@ impl Desk {
         fs::write(&path, text.to_string()).unwrap();
         path.to_str().unwrap().into()
     }
-    fn authors(&self) -> Vec<String> {
-        AUTHORS
-            .iter()
-            .map(|a| self.file(&format!("{a}.json"), archived(a)))
+    fn six(&self) -> Vec<String> {
+        SIX.iter()
+            .map(|(name, limit)| self.file(&format!("{name}.json"), sample(name, limit)))
             .collect()
     }
 }
@@ -132,26 +144,21 @@ fn decision<'a>(report: &'a Value, field: &str, range: &str, manager: Option<&st
 }
 
 #[test]
-fn the_ticket_holds_the_archived_request_and_one_reply_shape() {
-    let (_, plain) = kit(&["ticket", &request()]);
-    let (_, contrast) = kit(&["ticket", &request(), "--contrast"]);
-    let archived = trial("request.md");
-    for line in plain
-        .lines()
-        .filter(|l| l.starts_with('[') || l.starts_with("pub type"))
-    {
-        assert!(archived.contains(line), "{line}");
-    }
+fn the_ticket_holds_the_request_and_one_reply_shape() {
+    let desk = Desk::new();
+    let request = written(&desk);
+    let (_, plain) = kit(&["ticket", &request]);
+    let (_, contrast) = kit(&["ticket", &request, "--contrast"]);
     for needed in [
         "[1] \"",
         "[2] \"",
         "[3] \"",
-        "Expense = Expense",
-        STORED,
+        "Expense(author String, amount Int, approved Bool)",
+        HEADER,
         "\"why\"",
         "assumed",
     ] {
-        assert!(plain.contains(needed), "{needed}");
+        assert!(plain.contains(needed), "{needed}\n{plain}");
     }
     let extra: Vec<_> = contrast.lines().filter(|l| !plain.contains(l)).collect();
     assert!(
@@ -161,60 +168,48 @@ fn the_ticket_holds_the_archived_request_and_one_reply_shape() {
 }
 
 #[test]
-fn a_limit_that_no_sentence_gives_is_open_in_all_six_replies() {
+fn a_limit_that_no_sentence_gives_is_open_in_every_reply() {
     let desk = Desk::new();
-    for (author, path) in AUTHORS.iter().zip(desk.authors()) {
-        let report = accepted(&["check", &request(), &path]);
-        let limit = if author.starts_with("opus") {
-            "500"
-        } else {
-            "1000"
-        };
+    let request = written(&desk);
+    for ((name, limit), path) in SIX.iter().zip(desk.six()) {
+        let report = accepted(&["check", &request, &path]);
         let open = report["open"].as_array().unwrap();
-        let choice = open.iter().find(|o| o["literal"] == limit).expect(author);
+        let number = limit.rsplit(' ').next().unwrap();
+        let choice = open.iter().find(|o| o["literal"] == number).expect(name);
         let row = &report["rows"][choice["row"].as_u64().unwrap() as usize - 1];
-        // As mapped, this row cites sentence 3. The number is still a guess.
-        assert_eq!(row["from"], "3", "{author}");
-        let operator = choice["operator"].as_str().unwrap();
-        assert!(
-            row["rule"]
-                .as_str()
-                .unwrap()
-                .contains(&format!("amount {operator} {limit}"))
-        );
-        assert_eq!(open.len(), if author.starts_with("sonnet") { 2 } else { 1 });
-        assert!(
-            report["limits"][0]
-                .as_str()
-                .unwrap()
-                .contains("cannot tell")
-        );
+        // The row cites sentence 3. The number is still a guess.
+        assert_eq!(row["from"], "3", "{name}");
+        let rule = row["rule"].as_str().unwrap();
+        assert!(rule.contains(&format!("amount {limit}")), "{rule}");
+        assert_eq!(open.len(), if name.starts_with("floor") { 2 } else { 1 });
+        let limits = report["limits"][0].as_str().unwrap();
+        assert!(limits.contains("cannot tell"));
     }
 }
 
 #[test]
 fn derived_situations_find_the_three_open_points_and_the_shared_guess() {
     let desk = Desk::new();
-    let report = compare(&request(), &desk.authors());
+    let report = compare(&written(&desk), &desk.six());
     assert_eq!(report["open_decisions"].as_array().unwrap().len(), 3);
     for (range, manager, allow, refuse) in [
         (
             "..0",
             None,
-            vec!["opus-1", "opus-2", "haiku-1", "haiku-2"],
-            vec!["sonnet-1", "sonnet-2"],
+            vec!["low-1", "low-2", "high-1", "high-2"],
+            vec!["floor-1", "floor-2"],
         ),
         (
             "501..999",
             Some("false"),
-            vec!["sonnet-1", "sonnet-2", "haiku-1", "haiku-2"],
-            vec!["opus-1", "opus-2"],
+            vec!["floor-1", "floor-2", "high-1", "high-2"],
+            vec!["low-1", "low-2"],
         ),
         (
             "1000",
             Some("false"),
-            vec!["sonnet-1", "haiku-2"],
-            vec!["opus-1", "opus-2", "sonnet-2", "haiku-1"],
+            vec!["floor-1", "high-2"],
+            vec!["low-1", "low-2", "floor-2", "high-1"],
         ),
     ] {
         let point = decision(&report, "expense.amount", range, manager);
@@ -251,36 +246,22 @@ fn derived_situations_find_the_three_open_points_and_the_shared_guess() {
 }
 
 #[test]
-fn the_inverted_rule_is_refused_and_then_shown_apart() {
+fn the_inverted_rule_is_refused_without_reasons_and_then_shown_apart() {
     let desk = Desk::new();
-    let source = trial("inverted/src/inverted.aivl");
-    refused(
-        &[
-            "check",
-            &request(),
-            &format!("{TRIAL}/inverted/src/inverted.aivl"),
-        ],
-        "RD02",
-    );
-    let bare = desk.file("bare.json", json!({"code":source,"why":[]}));
-    let error = refused(&["check", &request(), &bare], "RD03");
-    assert!(
-        error["message"]
-            .as_str()
-            .unwrap()
-            .contains("Row 1 has no reason")
-    );
+    let request = written(&desk);
+    let reply = inverted();
+    let source = desk.file("inverted.aivl", reply["code"].as_str().unwrap());
+    refused(&["check", &request, &source], "RD02");
+    let bare = desk.file("bare.json", json!({"code":reply["code"],"why":[]}));
+    let error = refused(&["check", &request, &bare], "RD03");
+    let message = error["message"].as_str().unwrap();
+    assert!(message.contains("Row 1 has no reason"));
 
-    let labeled = format!("{TRIAL}/handwritten/inverted.json");
-    let fixture: Value = serde_json::from_str(&trial("handwritten/inverted.json")).unwrap();
-    assert_eq!(
-        fixture["code"], source,
-        "the reasons were added, the rule was not touched"
-    );
-    accepted(&["check", &request(), &labeled]);
-    let mut replies = desk.authors();
+    let labeled = desk.file("inverted.json", reply);
+    accepted(&["check", &request, &labeled]);
+    let mut replies = desk.six();
     replies.push(labeled);
-    let report = compare(&request(), &replies);
+    let report = compare(&request, &replies);
     assert_eq!(report["open_decisions"].as_array().unwrap().len(), 5);
     // Every pending expense of another person from 1000 up: managers, then the rest.
     let managers = decision(&report, "expense.amount", "1000..", Some("true"));
@@ -290,7 +271,7 @@ fn the_inverted_rule_is_refused_and_then_shown_apart() {
     let edge = decision(&report, "expense.amount", "1000", Some("false"));
     assert_eq!(
         edge["allow"]["replies"],
-        json!(["sonnet-1", "haiku-2", "inverted"])
+        json!(["floor-1", "high-2", "inverted"])
     );
     for point in [managers, others, edge] {
         assert_eq!(point["where"]["expense.author"], "!= who.name");
@@ -758,12 +739,12 @@ fn an_escaped_text_is_the_same_literal_as_the_plain_one() {
 #[test]
 fn every_row_needs_one_valid_reason_and_every_sentence_a_row() {
     let desk = Desk::new();
-    let good = archived("opus-1");
+    let good = sample("low-1", "> 500");
     let check = |why: Value, code: &str| {
         let mut reply = good.clone();
         reply["why"] = why;
         let error = refused(
-            &["check", &request(), &desk.file("reply.json", &reply)],
+            &["check", &written(&desk), &desk.file("reply.json", &reply)],
             code,
         );
         error["message"].as_str().unwrap().to_string()
@@ -879,26 +860,26 @@ types = "Kind = Travel | Office"
 #[test]
 fn agreement_still_reports_the_limit_that_everybody_guessed() {
     let desk = Desk::new();
-    let reply = archived("haiku-1");
+    let reply = sample("high-1", ">= 1000");
     let twins = ["one.json", "two.json"].map(|name| desk.file(name, &reply));
-    let report = compare(&request(), &twins);
+    let report = compare(&written(&desk), &twins);
     assert_eq!(report["open_decisions"], json!([]));
     assert_eq!(report["agree"], report["situations"]);
     assert_eq!(report["shared_by_all"]["literals"], json!(["1000"]));
     let [one, _] = &twins;
-    refused(&["compare", &request(), one, one], "RD06");
+    refused(&["compare", &written(&desk), one, one], "RD06");
 }
 
 #[test]
 fn an_unusable_request_is_refused_before_any_author_sees_it() {
     let desk = Desk::new();
-    let good = trial("request.toml");
+    let good = REQUEST.to_owned();
     for (from, to) in [
         ("sentences = [", "sentence = ["),
-        ("Nadie puede", "Nadie\\npuede"),
-        ("\"who:Person\"", "\"who Person\""),
-        ("amount: Int", "amount: Float"),
-        ("name: String", "name: List(String)"),
+        ("Nobody approves", "Nobody\\napproves"),
+        ("\"who Person\"", "\"who:Person\""),
+        ("amount Int", "amount Float"),
+        ("name String", "name List(String)"),
     ] {
         assert!(good.contains(from), "{from}");
         let bad = desk.file("bad.toml", good.replace(from, to));
