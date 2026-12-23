@@ -1,0 +1,31 @@
+pages/experiments.json
+  s_99de0b69f91ee2::t_fda2d3ee4c7e3e 45,48,108,145,148,165,168,218,235,238,245,248,268,278,328,338,385,428
+pages/render.mjs
+  s_99de0b69f91ee2::t_fda2d3ee4c7e3e 7,79,123-124,127-128,183-185
+pages/services.json
+  s_99de0b69f91ee2::t_fda2d3ee4c7e3e 25,28
+CHANGELOG.md
+  s_99de0b69f91ee2::t_fda2d3ee4c7e3e 7-8,13
+pages/history.json
+  s_99de0b69f91ee2::t_fda2d3ee4c7e3e 55,58,68,175,188,195,235,238,245,295,325,328,338,348,398,418,438,488
+pages/current.json
+  s_99de0b69f91ee2::t_fda2d3ee4c7e3e 8,18,35,45,55,58,118,128
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_fda2d3ee4c7e3e 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3900f82cb5fb36bbe2c3f3cf39cda6844f457606",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
