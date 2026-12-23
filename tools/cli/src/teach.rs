@@ -709,7 +709,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Match the outcome with case and a row outbound.Unknown(_, _), pass it to a parameter declared as outbound.Outcome(reply, refusal), or return it, on every path. A timeout or an unexpected reply can follow a request that worked. Never treat it as a failure and never send it again. Bind the outcome after the decisions that do not need it."
         }
         "T007" => {
-            "The provider can add a form to a type of its reply. Where one row names a constructor of that type, write a row for each other one in place of _ or a name, also inside a list or a record. Then the compiler asks for the new one. A name that only passes the value on is fine."
+            "The provider can add a form to a type of its reply. Where one row names a constructor of that type, write a row for each other one in place of _ or a name, also inside a list or a record. Write case in place of == with a constructor. Then the compiler asks for the new one. A name that only passes the value on is fine."
         }
         "N101" | "N102" | "N103" => {
             "See aivk teach --outbound. Only an operator approves a destination, template or grant. Do not add one to satisfy a call. Supply the named credential in the host environment."

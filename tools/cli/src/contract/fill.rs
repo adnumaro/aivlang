@@ -7,6 +7,7 @@ use super::{
     evidence::Survey,
     file, lower, named, place, report, say, say_lines, short,
     types::{self, Decl},
+    write,
 };
 use crate::Diagnostic;
 use aiv_core::{parse::lexer::string_to_keyword, strings::to_snake_case};
@@ -14,7 +15,6 @@ use aiv_transition::{pascal, show::Name};
 use file::Given;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs,
     path::Path,
 };
 
@@ -77,17 +77,42 @@ fn shown(lowered: &Lowered, seen: &Survey) -> BTreeMap<String, Given> {
     found
 }
 
+/// What the Kit wrote into a form by itself.
+#[derive(Default)]
+pub struct Taken {
+    pub places: BTreeMap<String, Given>,
+    dropped: bool,
+}
+
 /// Write into the form what the recordings show, and return it. One place can
 /// uncover the next, so it goes on until nothing is new.
-pub fn take(
-    root: &Path,
-    name: &str,
-    parts: &mut Parts,
-) -> Result<BTreeMap<String, Given>, Diagnostic> {
-    let mut taken = BTreeMap::new();
+pub fn take(root: &Path, name: &str, parts: &mut Parts) -> Result<Taken, Diagnostic> {
+    let mut taken = Taken::default();
     let Some(mut sheet) = parts.sheet.clone() else {
         return Ok(taken);
     };
+    let before = sheet.clone();
+    let mut drop = |sheet: &mut file::Sheet, own: String, why: &str| {
+        sheet.places.remove(&own);
+        taken.dropped = true;
+        say(format!("{own} · dropped, {why}."));
+    };
+    // What nobody declares any more, where the types can be read.
+    let source = parts.types.as_deref().unwrap_or("");
+    let (decls, wrong) = types::read(name, source, &sheet, true);
+    let lost = sheet.places.keys().filter(|own| !types::knows(own, &decls));
+    let lost: Vec<_> = lost.filter(|_| wrong.is_empty()).cloned().collect();
+    for own in lost {
+        drop(&mut sheet, own, "the types have no such name");
+    }
+    parts.sheet = Some(sheet.clone());
+    if let Ok(lowered) = lower(name, parts, true) {
+        let samples = evidence::samples(name, parts.samples.as_deref(), &lowered.destination)?;
+        for own in evidence::forged(&lowered, &samples, &sheet.places) {
+            drop(&mut sheet, own, "its recording does not show it");
+        }
+        parts.sheet = Some(sheet.clone());
+    }
     // A type is at most six deep.
     for _ in 0..6 {
         let Ok(lowered) = lower(name, parts, true) else {
@@ -106,10 +131,10 @@ pub fn take(
         }
         sheet.places.extend(new.clone());
         parts.sheet = Some(sheet.clone());
-        taken.extend(new);
+        taken.places.extend(new);
     }
-    if !taken.is_empty() {
-        fs::write(root.join(place(name, FORM)), file::encode(name, &sheet))?;
+    if sheet != before {
+        write(root, &place(name, FORM), file::encode(name, &sheet))?;
     }
     Ok(taken)
 }
@@ -263,10 +288,10 @@ pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic
         1 => "1 recording".into(),
         n => format!("{n} recordings"),
     };
-    if !taken.is_empty() {
+    if !taken.places.is_empty() {
         say(format!("Filled {} from {from}:", place(name, FORM)));
-        tell(&taken, Some(&evidence::marks(&basis.samples)));
-    } else if new.is_none() {
+        tell(&taken.places, Some(&evidence::marks(&basis.samples)));
+    } else if new.is_none() && !taken.dropped {
         say(format!("Unchanged · {name} has what {from} can show."));
     }
     if let Some(at) = evidence::elsewhere(&basis.samples) {

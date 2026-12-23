@@ -181,6 +181,8 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
         ("mixed", "mixed.example.test", "refused", 10_000, false),
         ("public", "public.example.test", "refused", 10_000, true),
         ("unknown", "unknown.example.test", "refused", 10_000, false),
+        // Nobody knows this name, so a question about it would show.
+        ("foreign", "foreign.example.test", "refused", 10_000, true),
     ];
     let grants: Vec<_> = destinations
         .iter()
@@ -496,7 +498,7 @@ fn exact(contracts: bool) {
             file.strip_suffix(".aivf").map(str::to_owned)
         });
         let names: Vec<_> = names.collect();
-        assert_eq!(names.len(), 14);
+        assert_eq!(names.len(), 15);
         // Each approval is of its own contract and of the same program.
         for some in names.chunks(3) {
             std::thread::scope(|scope| {
@@ -596,6 +598,8 @@ fn exact(contracts: bool) {
         ("metadata:ok", unsent("denied")),
         ("mixed:ok", unsent("denied")),
         ("public:ok", unsent("denied")),
+        // A test destination asks no resolver. It would answer unreachable.
+        ("foreign:ok", unsent("denied")),
     ];
     let observed = provider.host(
         Command::new("escript")

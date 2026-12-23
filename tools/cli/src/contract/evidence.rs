@@ -7,7 +7,9 @@
 //! Only the Kit makes a recording. A sample that somebody wrote is a claim
 //! itself: `samples` still decodes it, and here it proves nothing.
 use super::{
-    FORM, Lowered, Problem, Row, TYPES, place, problem, report, short,
+    FORM, Lowered, Parts, Problem, Row, TYPES,
+    file::Given,
+    place, problem, report, short,
     types::{self, Decl},
 };
 use crate::{Diagnostic, infra::identifier, runtime::shape_id};
@@ -811,6 +813,7 @@ pub fn judge(
     name: &str,
     lowered: &Lowered,
     samples: &[Sample],
+    parts: &Parts,
 ) -> (Vec<Row>, Vec<(String, Problem)>) {
     let Lowered {
         destination,
@@ -845,13 +848,56 @@ pub fn judge(
             }
         }
     }
+    let places = parts.sheet.as_ref().map(|sheet| &sheet.places);
+    let forged = places.map_or(Vec::new(), |places| forged(lowered, samples, places));
+    let issues = forged.into_iter().map(|own| {
+        let why = format!(
+            "Only the Kit says that a recording shows a place, and this one does not. aivk contract fill {name} puts it right."
+        );
+        (super::place(name, FORM), problem("U009", 0, &own, why))
+    });
+    let issues = issues.collect();
     claims.extend(
         stated
             .iter()
             .filter(|s| !seen.shows(s))
             .map(|s| s.row.clone()),
     );
-    (claims, Vec::new())
+    (claims, issues)
+}
+
+/// The places with the mark of a recording that does not show them. The Kit takes
+/// one only from a recording that does. A recording that is gone, or of another
+/// host, says nothing either way.
+pub fn forged(
+    lowered: &Lowered,
+    samples: &[Sample],
+    places: &BTreeMap<String, Given>,
+) -> Vec<String> {
+    let mut found = Vec::new();
+    for sample in samples.iter().filter(|sample| sample.proves) {
+        let own = places
+            .iter()
+            .filter(|(_, given)| given.from.as_ref() == Some(&sample.mark));
+        let own: Vec<_> = own.map(|(name, _)| name).collect();
+        if own.is_empty() {
+            continue;
+        }
+        let seen = Survey::of(&lowered.destination, std::slice::from_ref(sample));
+        let shows = |name: &str| {
+            lowered.decls.iter().any(|decl| {
+                let whole = decl.of.is_some() && super::field(decl, None) == name
+                    || decl.by.is_some() && format!("{}.by", decl.name) == name;
+                let item = |item: &types::Item| {
+                    super::field(decl, Some(item)) == name
+                        && seen.names.contains(&(decl.name.clone(), item.name.clone()))
+                };
+                whole && seen.decls.contains(&decl.name) || decl.items.iter().any(item)
+            })
+        };
+        found.extend(own.into_iter().filter(|name| !shows(name)).cloned());
+    }
+    found
 }
 
 /// The name of each recording by its mark.

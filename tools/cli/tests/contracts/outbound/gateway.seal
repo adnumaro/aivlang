@@ -1,4 +1,4 @@
-digest fca9b5424566e738c84e211c548b5210f98177c3048cc8b8f1fcc2c25ee7641a
+digest 6a4fbe4a80b8aca18cc4b14d0dfcb1447ed15b6ed85cd9cfbe044385c6f124a8
 
 authority
   outbound/gateway.aivf d4150eda04e1599dc5576175e6bdfad25b03be26f8ff437bc9b5c9201f9b66c2
@@ -43,11 +43,27 @@ claims
   charge.refuse 402
   search.accept 200
 
-names
-  Charge.order is at metadata.order
-  Page.charges is at data
-  ApiError.kind is at error.type
-  ApiError.code is at error.code
+reads
+  keep request-id
+  error ApiError
+  charge.inputs ChargeInput
+  charge.reply Charge
+  charge.accept 200
+  charge.refuse 400, 402
+  search.inputs SearchInput
+  search.reply Page
+  search.accept 200
+  search.refuse none
+  Status.Succeeded is succeeded
+  Status.Failed is failed
+  Charge.id String
+  Charge.status Status
+  Charge.amount Int
+  Charge.currency String
+  Charge.order String at metadata.order
+  Page.charges List(Charge) at data
+  ApiError.kind String at error.type
+  ApiError.code Result(String, Nil) at error.code
 
 samples
   charge.declined written fabf602e12855366cdf90d3376265ec52b1a91a96b28314817df57f4138b5b11

@@ -366,8 +366,9 @@ enum Action {
     },
     /// List the fields of a form in contracts/, each with its value or with what it takes, or fill them.
     Form {
-        /// A destination, as gateway, or one of its calls, as gateway.charge.
-        name: String,
+        /// A destination, as gateway, one of its calls, as gateway.charge, or a type, as gateway.Charge. Never a path.
+        #[arg(required_unless_present = "file")]
+        name: Option<String>,
         /// Values to fill in, as host=localhost port=8443.
         #[arg(value_name = "FIELD=VALUE")]
         values: Vec<String>,
@@ -377,6 +378,9 @@ enum Action {
         /// Print how a program makes this call, with a row for each outcome.
         #[arg(long = "use", conflicts_with = "remove")]
         usage: bool,
+        /// Show one version of a form that lies anywhere, for git diff.
+        #[arg(long, value_name = "PATH", conflicts_with_all = ["name", "values", "remove", "usage"])]
+        file: Option<PathBuf>,
         /// The project that holds the form.
         #[arg(long, default_value = ".")]
         project: PathBuf,
@@ -769,11 +773,16 @@ fn execute(
             values,
             remove,
             usage,
+            file,
             project,
         } => {
-            return match usage {
-                true => contract::usage(project, name),
-                false => contract::sheet(project, name, values, *remove),
+            return match (file, name) {
+                (Some(file), _) => contract::shown(file),
+                (None, Some(name)) if *usage => contract::usage(project, name),
+                (None, name) => {
+                    let name = name.as_deref().unwrap_or_default();
+                    contract::sheet(project, name, values, *remove)
+                }
             };
         }
         Contract {

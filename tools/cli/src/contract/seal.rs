@@ -7,7 +7,7 @@
 //! The digest covers the whole record and has no key. Alone it stops a change
 //! that nobody sealed and not a person or agent who may write both the contract
 //! and the seal. The signatures under it close that where `trust` checks them.
-use super::{Basis, Problem, evidence::Sample, problem, short};
+use super::{Basis, Problem, Read, evidence::Sample, problem, short};
 use crate::{Diagnostic, MANIFEST, runtime::shape_id};
 use aiv_transition::show::Name;
 use std::{collections::BTreeMap, fmt::Write};
@@ -33,8 +33,9 @@ pub struct Seal {
     pub digest: String,
     rows: Vec<(String, String)>,
     claims: Vec<String>,
-    /// What the names of the program stand for.
-    meanings: Vec<String>,
+    /// What the program reads of a reply, and the values that need no approval. No
+    /// value of a contract changes behind a digest.
+    reads: Vec<String>,
     /// `written DIGEST` or `recorded DIGEST` by name.
     samples: BTreeMap<String, String>,
     /// The files of the program that was approved with it, by name.
@@ -110,7 +111,7 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
 
 /// The closed list of what an approval is about. Each file above is there with
 /// its digest, and nothing that is not a file of the project is.
-const COVERS: &str = "It covers these contracts and samples, aiv.toml, src/ and infra/. It does not cover the Kit, OTP, a credential, the database, or how long it holds: an older approval stays valid.\n";
+const COVERS: &str = "Eight digits after a name stand for a file. Open it. For contracts/ they stand for the client that the values above make. It covers these contracts and samples, aiv.toml, src/ and infra/. It does not cover the Kit, OTP, a credential, the database, or how long it holds: an older approval stays valid.\n";
 
 /// Authority rows start after the digest, a blank line and their heading.
 const FIRST: usize = 4;
@@ -125,7 +126,7 @@ impl Seal {
                 .map(|row| (row.name.clone(), row.value.clone()))
                 .collect(),
             claims: basis.claims.iter().map(Row::text).collect(),
-            meanings: basis.meanings.iter().map(Row::text).collect(),
+            reads: basis.reads.iter().map(|read| read.row.text()).collect(),
             samples: basis
                 .samples
                 .iter()
@@ -139,7 +140,7 @@ impl Seal {
     }
 
     fn identity(&self, destination: &str) -> String {
-        shape_id(&format!("aiv/seal/v3 {destination}\n{}", self.body()))
+        shape_id(&format!("aiv/seal/v4 {destination}\n{}", self.body()))
     }
 
     fn body(&self) -> String {
@@ -151,9 +152,9 @@ impl Seal {
         for claim in &self.claims {
             writeln!(out, "  {claim}").unwrap();
         }
-        out += "\nnames\n";
-        for name in &self.meanings {
-            writeln!(out, "  {name}").unwrap();
+        out += "\nreads\n";
+        for read in &self.reads {
+            writeln!(out, "  {read}").unwrap();
         }
         out += "\nsamples\n";
         for (name, sample) in &self.samples {
@@ -222,7 +223,7 @@ impl Seal {
             digest: String::new(),
             rows: pairs(part()?)?,
             claims: part()?.into_iter().map(str::to_owned).collect(),
-            meanings: part()?.into_iter().map(str::to_owned).collect(),
+            reads: part()?.into_iter().map(str::to_owned).collect(),
             samples: pairs(part()?)?.into_iter().collect(),
             program: BTreeMap::new(),
             signatures: BTreeMap::new(),
@@ -242,7 +243,7 @@ impl Seal {
         file: &str,
         rows: &[Row],
         claims: &[Row],
-        meanings: &[Row],
+        reads: &[Read],
         samples: (&str, &[Sample]),
     ) -> Vec<(String, Problem)> {
         let old: BTreeMap<_, _> = self.rows.iter().map(|(n, v)| (n, v)).collect();
@@ -276,12 +277,16 @@ impl Seal {
                 differ(&claim.file, claim.line, &claim.name, why);
             }
         }
-        // Where the claim says it, it says the place too.
-        let told = |name: &str| claims.iter().any(|claim| claim.name == name);
-        for name in meanings {
-            if !self.meanings.contains(&name.text()) && !told(&name.name) {
-                let why = format!("Not in the seal: {}.", name.value);
-                differ(&name.file, 0, &name.name, why);
+        // Where a claim says it, once is enough.
+        let told = |name: &Option<String>| {
+            claims
+                .iter()
+                .any(|claim| Some(&claim.name) == name.as_ref())
+        };
+        for Read { row, claim } in reads {
+            if !self.reads.contains(&row.text()) && !told(claim) {
+                let why = format!("Not in the seal: {}.", row.value);
+                differ(&row.file, row.line, &row.name, why);
             }
         }
         for sample in samples.1 {
@@ -363,7 +368,7 @@ impl Seal {
             .claims
             .iter()
             .map(|claim| words(format!("claimed {claim}")));
-        let names = self.meanings.iter().map(|name| words(name.clone()));
+        let reads = self.reads.iter().map(|read| words(format!("reads {read}")));
         let samples = self.samples.iter().map(|(name, sample)| {
             let (origin, mark) = sample.rsplit_once(' ').unwrap_or(("", sample));
             digest(format!("sample {name} {origin}"), mark)
@@ -371,7 +376,7 @@ impl Seal {
         let program = self.program.iter();
         let program = program.map(|(name, mark)| digest(format!("program {name}"), mark));
         rows.chain(claims)
-            .chain(names)
+            .chain(reads)
             .chain(samples)
             .chain(program)
             .collect()

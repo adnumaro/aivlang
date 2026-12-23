@@ -322,6 +322,26 @@ A second reviewer tried 60 ways to send without a signature and found none. Then
 
 **C7** is the same escape once more, one review later. The conversion covered every refusal, and `aivk contract fill` printed its suggestions by itself. The author plants text in the project's files, so 10,800 outputs were clean. A recorded reply is a text of the provider, and nobody had planted one: 2 of 112 outputs were raw. The line came with exit code 0. The cure is a type and no list. Since the merge with [the one way out](#three-more-in-what-the-kit-prints), nothing in the contract module can print a plain string, and a test searches the sources for any other way.
 
+### A file that speaks for the Kit
+
+On 23 December 2026 the forms became [a file of the Kit](contracts.md#a-form-that-the-kit-reads-for-you) that describes itself. A third reviewer found no way to send without a signature. The file itself was believed too much.
+
+| Id | Command | What was accepted | Pattern | State |
+|---|---|---|---|---|
+| C8 | `aivk form shop` | A file named `shop` in the current folder, shown in place of the contract. The lesson for an approver names this command | Another shape | Fixed |
+| C9 | `aivk form`, `check` | A form with fields in another order, unknown keys, a false origin, or two fields `host`: one was shown and the other one used | Yes without looking | Fixed |
+| C10 | `aivk form shop host` | Details and examples that somebody had written into the file, printed as the words of the Kit | Boundary | Fixed |
+
+**C8.** One argument had two meanings: the name of a contract, and a path for `git diff`. The path came first. A name is a name now, and `--file` takes the path. No link may lie on the way to a form either: `aivk form` had written through one, out of the project.
+
+**C9 and C10 are one mistake.** The end of the file is a SHA-256 of the rest, without a key. The author of the format knew that and wrote it down: "Whoever computes it on purpose still needs an approver." The sentence was about the values, and the file also held words, an order and names. Tests had changed bytes and computed the mark again, and asked only that nothing raw reached the screen. They never asked what a valid file is.
+
+The rule that replaced twelve checks is one comparison: **a form is valid if it is, byte for byte, what the Kit writes from the values in it.** A list of forbidden changes would have missed the next one. A test forges 3,000 forms at random and accepts one only if the Kit writes the same bytes. Another one fills a new form with what a forged one says and compares the files.
+
+The repair hid something itself. The seal now lists what each constructor stands for, and leaves out a line that a claim already says. `Failed=succeeded` and `Succeeded=failed` together matched the claims about both texts, so the swap showed nowhere. A test written the day before noticed.
+
+**What could Aiv have refused?** Nothing in these three: the defects are in Rust, in a reader of a format. The same shape exists in Aiv, though: a value that arrives with a description of itself. `Ok(told) -> told.details` is no error to any checker today. A type for text that somebody else wrote, which a program cannot print beside its own without a mark, would have made C10 a type error. The Kit has such a type since [the three in what it prints](#three-more-in-what-the-kit-prints), and this text went around it as a plain string.
+
 ## Where the defects lived
 
 All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.

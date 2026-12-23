@@ -5,8 +5,8 @@
 use super::{Problem, Res, problem, split, types};
 use crate::runtime::shape_id;
 use aiv_transition::show::Message;
-use aiv_transition::{dns_name, header_name, path_fault, request_header, type_name};
-use std::collections::BTreeMap;
+use aiv_transition::{dns_name, header_name, header_text, path_fault, request_header, type_name};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// One field of a definition. A hole shows `accepts`, so a new file says what to
 /// write. A filled line holds the value alone, and a refusal says the rest.
@@ -424,7 +424,12 @@ impl<'a> Slot<'a> {
                 None => Ok(()),
             },
             "port" | "timeout_ms" | "max_bytes" => self.number::<u32>().map(|_| ()),
-            "accept" | "refuse" => self.numbers::<u16>().map(|_| ()),
+            "accept" | "refuse" => {
+                let all = self.numbers::<u16>()?;
+                let once = all.iter().collect::<BTreeSet<_>>().len() == all.len();
+                once.then_some(())
+                    .ok_or_else(|| self.wrong("List each status once."))
+            }
             "method" | "test_loopback" | "body" => self.choice().map(|_| ()),
             // In a draft nobody has declared it yet, so only the name can be wrong.
             "reply" | "error" if self.value != "none" => type_name(self.value)
@@ -558,7 +563,7 @@ impl<'a> Slot<'a> {
             let (name, text) = item
                 .split_once(' ')
                 .and_then(|(name, text)| Some((name, text.strip_prefix('"')?.strip_suffix('"')?)))
-                .filter(|(_, text)| !text.contains('"'))
+                .filter(|(_, text)| header_text(text))
                 .ok_or_else(|| self.refuse())?;
             if pairs.insert(name.to_owned(), text.to_owned()).is_some() {
                 return Err(self.refuse());

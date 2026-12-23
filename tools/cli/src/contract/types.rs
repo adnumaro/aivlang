@@ -122,6 +122,11 @@ impl Item {
         self.kind == self.base
     }
 
+    /// One value that may be missing.
+    pub fn optional(&self) -> bool {
+        self.kind.strip_suffix('?') == Some(&self.base)
+    }
+
     /// The place in the body, as the provider spells it.
     pub fn key(&self) -> &str {
         match &self.place {
@@ -367,6 +372,12 @@ pub fn names(of: &str, decls: &[Decl]) -> Vec<Named> {
         }
     }
     found
+}
+
+/// Whether a name of the form is about something that the types declare.
+pub fn knows(whole: &str, decls: &[Decl]) -> bool {
+    let (ty, own) = whole.split_once('.').unwrap_or((whole, ""));
+    names(ty, decls).iter().any(|known| known.name == own)
 }
 
 /// The inputs that the path of a call takes, by the name of its record.

@@ -12,7 +12,7 @@ The folder and the extension say what a file is, so no line inside can say other
 |---|---|---|
 | `contracts/outbound/NAME.aivf` | The Kit, with the values that the author gives | The destination with ten fields, each call with six, and where the provider has a value that its name does not find |
 | `contracts/outbound/NAME.aivl` | The author | What the calls send and which parts of a reply the program reads, as Aiv types |
-| `contracts/outbound/NAME.seal` | The Kit | Every value and claim that needs an approval, what each name stands for, and the signatures |
+| `contracts/outbound/NAME.seal` | The Kit | Every value of the form, every claim, what the program reads, and the signatures |
 | `samples/NAME.toml` | The Kit records, or somebody writes | Replies, each with its origin |
 
 ### A form that the Kit reads for you
@@ -32,14 +32,22 @@ gateway.charge · 6 of 6 filled.
 ```
 
 - `aivk form gateway` lists the destination, and `aivk form gateway.charge` one of its calls. A call that does not exist yet is made when somebody fills it, and `--remove` takes one out.
-- `aivk form gateway.charge refuse` tells the details of one field from the file.
-- An answer keeps the right values, reports every wrong one at once and says what is left.
+- `aivk form gateway.charge refuse` tells the details of one field.
+- An answer keeps the right values and names them, reports every wrong one at once and says what is left. A fill refuses what `check` refuses where the value stands: a path without its input, a header that `fixed` has, a place that a recording contradicts.
 - `aivk form gateway.charge --use` prints the grant and the call with a row for each outcome. A test pastes it into a program and checks it.
 - A text tool cannot edit the file. After a changed byte it is no form.
 
-**The format prevents mistakes. Only the signature of an approver prevents lies**, because an author with a script can write any file. The Kit judges a value by its own definition and never by what a file says about a field. It reads a file by the names in it, so an older file stays readable when the definition gets a field.
+**The Kit does not believe the file.** It reads the values, writes the form again from its own definition and compares the bytes. Any difference is U000. The mark at the end of the file has no key, so anybody can compute it, and it proves nothing. What passes is a file that `aivk form` could have written, so forging one gains nothing. The words about a field are always those of the Kit. No text in a form comes from anywhere else today. The first one that does, such as a note from a recording, has to be shown as data.
 
-**To see what changed in a form between two commits, use `git diff` in a clone where `git config diff.aiv.textconv "aivk form"` ran once, and on GitHub, which shows a form as binary, read the text of the `.seal`.** The seal has each value that needs an approval and each place of a reply. It does not have `inputs`, `reply`, `error`, or a status or kept header that a recording shows.
+A place that the Kit took has the mark of its recording. U009 refuses a mark whose recording does not show that place.
+
+**The cost of this rule:** when a new Kit changes a text of the definition, it refuses each form that an older one wrote, and somebody fills it again. The seal has every value as text.
+
+**The format prevents mistakes. Only the signature of an approver prevents lies**, because an author with a script can write any file, also a valid one with a false value.
+
+`gateway` is a name and never a path. The Kit reads and writes `contracts/outbound/gateway.aivf` of the project, and refuses a symbolic link on the way.
+
+**To see what changed in a form between two commits, use `git diff` in a clone where `git config diff.aiv.textconv "aivk form --file"` ran once, and on GitHub, which shows a form as binary, read the text of the `.seal`.** The seal has every value of the form and every field that the program reads. A version that this Kit would not write shows as one line with its digest.
 
 ### Types are Aiv
 
@@ -72,7 +80,7 @@ Filled contracts/outbound/gateway.aivf from 1 recording:
 Charge.order=metadata.order · from charge.paid
 ```
 
-With two such keys, or with none, the author says it. A place that the author gave is never changed. **A recording shows that a value is there, and not that it is the right one.** So the seal lists every place of a reply, and every constructor whose name is not its text, as `Charge.order is at metadata.order`. An approver reads them there, because the form is no text.
+With two such keys, or with none, the author says it. A place that the author gave is never changed. **A recording shows that a value is there, and not that it is the right one.** So the seal lists everything that the program reads, as `Charge.order String at metadata.order` and `Status.Failed is failed`. An approver reads it there, because the form is no text.
 
 ### What a plain record cannot say
 
@@ -112,7 +120,8 @@ T007 · This row would also take a form that the provider adds later, and nobody
 - The question is whether the rows would still cover everything with one more constructor. So it also finds `[_, ..rest]` after `[gateway.Fact(_, gateway.Note(text)), ..rest]`, and it accepts `[_, _, ..]`, which is about the length of the list.
 - A `case` that only passes the value on is free, and so is a type that only the program sends.
 - It holds for the types of a contract, closed sets too, and not for a table in `aiv.toml`.
-- **It does not see a comparison.** `charge.status == gateway.Failed -> ..` with a row `_` after it hides a new form in the same way.
+- A comparison with a constructor, as `charge.status == gateway.Failed`, is refused as such. To it a new form is one of the others, and there is no row to add. Two values that arrived can be compared.
+- It does not follow a constructor under another name, as in `let bad = gateway.Failed`.
 - `Other(String)` stays the way to go on with a text that nobody declared. The program asks for that by name.
 
 ### How far a mismatch reaches
@@ -188,7 +197,8 @@ The review is what an approver decides on, so two rules hold for it.
 
 An approval covers this and nothing else:
 
-- every value, claim and written reply of the contract, and what each name stands for, by value
+- every value and claim of the contract and every field that the program reads, by value
+- each recorded or written reply, by name and digest
 - which modules may call the destination, and what the queue sends, when and until which deadline, by value
 - `aiv.toml`, each file of `src/` and `infra/`, and the client of every destination, by digest
 - the name of the project in the trust file
@@ -196,6 +206,8 @@ An approval covers this and nothing else:
 It does not cover the Kit, OTP, the credential, the database or the provider. It has no end: an older approval of an older tree stays valid. Any change to a source file needs a new signature. A new recording does not.
 
 A recording is signed for one project and one contract. Where a key is trusted, every recording needs the signature of a trusted recorder.
+
+**The review shows each changed value as a value.** A digest stands only for a file, which the approver opens, and for the client that the values make. The operator also approves the name in `secret_env`. The Kit refuses names of the runtime and of Aiv, as `PATH`, `ERL_FLAGS` or `AIV_…`, and it cannot know that `DATABASE_URL` is no credential for this place.
 
 ### What outside means
 
@@ -217,7 +229,7 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 | Text | Tokens |
 |---|---|
 | Lesson for an author, `teach --contract` | 481 |
-| Lesson for data keys, choices and lost items, `teach --alternatives` | 264 |
+| Lesson for data keys, choices and lost items, `teach --alternatives` | 269 |
 | Lesson for an operator, `teach --approval` | 268 |
 | `aivk form gateway`, ten fields and seven places | 127 |
 | `aivk form gateway.charge`, six fields | 32 |
@@ -226,8 +238,8 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 | The details of one field | 77 to 108 |
 | The answer to a fill that leaves nothing open | 11 |
 | The answer to a fill that leaves four fields open | 62 |
-| One wrong value in a fill | 49 |
-| Three wrong values in a fill | 118 |
+| One wrong value in a fill | 55 |
+| Three wrong values in a fill | 124 |
 | Four open fields, U001 | 90 |
 | A field that a recording contradicts, U005 | 28 to 58 |
 | No approval, U006 or U011 | 23 to 26 |

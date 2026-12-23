@@ -2,7 +2,7 @@
 //! provider, through the host's own client, written down as it came. This is
 //! the only place that writes a recorded origin.
 use super::{
-    Basis, DOUBLE, Key, May, Role, SEAL, Trust, approved, doubt, evidence, fill, named, place,
+    Basis, DOUBLE, Key, May, Role, SEAL, Trust, approved, doubt, evidence, fill, named, own, place,
     report, say, trust,
 };
 use crate::{Diagnostic, infra::identifier, outbound};
@@ -231,7 +231,7 @@ pub fn record(
         entry.origin += &format!(" {} {signature}", key.name);
     }
     let file = format!("samples/{name}.toml");
-    let mut text = match fs::read_to_string(root.join(&file)) {
+    let mut text = match fs::read_to_string(own(root, &file)?) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(e.into()),
@@ -240,8 +240,7 @@ pub fn record(
         text.push_str(if text.ends_with('\n') { "\n" } else { "\n\n" });
     }
     text += &written(&entry)?;
-    fs::create_dir_all(root.join("samples"))?;
-    fs::write(root.join(&file), text)?;
+    super::write(root, &file, text)?;
 
     say(format!(
         "Recorded {file} · {title} · status {status} · {} bytes · expect {}",

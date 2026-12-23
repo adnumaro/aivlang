@@ -8,14 +8,13 @@ use super::types::{self, About, Decl, Item, Named};
 use super::{
     Basis, CALL, FORM, OUTBOUND, Problem, TYPES,
     evidence::{self, Survey},
-    fill, form, load, place, problem, report, say,
+    fill, form, load, own, place, problem, report, say, write,
 };
 use crate::{Diagnostic, infra::identifier};
 use aiv_transition::{
     Call, input_type,
     show::{Message, Name},
 };
-use serde_json::Value;
 use std::{collections::BTreeMap, fs, path::Path};
 
 fn wrong(why: impl Into<Message>) -> Diagnostic {
@@ -43,30 +42,16 @@ fn blank(kind: &str, call: Option<&str>) -> Values {
     form::fields(kind).iter().map(known).collect()
 }
 
-/// What the file says about one field, or the Kit where there is no file yet.
-fn details(name: &str, kind: &str, told: Option<&Value>, asked: &str) -> Result<(), Diagnostic> {
-    let Some(field) = form::fields(kind).iter().find(|field| field.name == asked) else {
-        return Err(report(&[(place(name, FORM), unknown(kind, asked))]));
-    };
-    let told = told.and_then(|fields| {
-        let mut fields = fields.as_array()?.iter();
-        fields.find(|found| found["name"] == asked)
-    });
-    let text = |key: &str, known: &str| {
-        let found = told.and_then(|field| field[key].as_str());
-        found.unwrap_or(known).to_owned()
-    };
-    say(format!("{asked} · {}", text("takes", &field.takes())));
-    // The file can hold any words, so each line begins with one of the Kit.
-    say(format!("Details: {}", text("details", field.details)));
-    say(format!(
-        "Example: {asked}={}",
-        text("example", field.example)
-    ));
-    if let Some(value) = told.and_then(|field| field["value"].as_str()) {
-        say(format!("Now: {asked}={value}"));
+/// What one field is about, in the words of the Kit. A file has the same words,
+/// or it is no form.
+fn details(field: &form::Field, value: Option<&String>) {
+    let name = field.name;
+    say(format!("{name} · {}", field.takes()));
+    say(format!("Details: {}", field.details));
+    say(format!("Example: {name}={}", field.example));
+    if let Some(value) = value {
+        say(format!("Now: {name}={value}"));
     }
-    Ok(())
 }
 
 fn unknown(kind: &str, field: &str) -> Problem {
@@ -78,17 +63,39 @@ fn unknown(kind: &str, field: &str) -> Problem {
     problem("U002", 0, field, why)
 }
 
-pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<(), Diagnostic> {
-    // A file by its place, as git hands over an earlier version of one.
-    if given.is_empty() && !remove && Path::new(name).is_file() {
-        let (_, sheet) = file::decode(&fs::read(name)?).ok_or_else(|| damaged(name))?;
-        list(OUTBOUND, &sheet.fields, "", |_| true);
-        for (call, values) in &sheet.calls {
-            list(CALL, values, &format!("{call}."), |_| true);
-        }
-        fill::tell(&sheet.places, None);
-        return Ok(());
+/// The form of a destination, if there is one. Its name is a name and never a
+/// path, so a file of the author cannot stand in for it.
+fn stored(root: &Path, name: &str) -> Result<Option<Sheet>, Diagnostic> {
+    let at = place(name, FORM);
+    match fs::read(own(root, &at)?) {
+        Ok(bytes) => match file::decode(&bytes) {
+            Some((found, sheet)) if found == name => Ok(Some(sheet)),
+            _ => Err(damaged(&at)),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
     }
+}
+
+/// One version of a form, wherever it lies, as git hands it over to compare two.
+/// It answers for one that this Kit does not write too, since git shows nothing
+/// at all when this fails.
+pub fn shown(path: &Path) -> Result<(), Diagnostic> {
+    let bytes = fs::read(path)?;
+    let Some((_, sheet)) = file::decode(&bytes) else {
+        let digest = crate::runtime::shape_id(&format!("{bytes:?}"));
+        say(format!("No form that this Kit writes · {}", &digest[..16]));
+        return Ok(());
+    };
+    list(OUTBOUND, &sheet.fields, "", |_| true);
+    for (call, values) in &sheet.calls {
+        list(CALL, values, &format!("{call}."), |_| true);
+    }
+    fill::tell(&sheet.places, None);
+    Ok(())
+}
+
+pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<(), Diagnostic> {
     let (destination, call) = match name.split_once('.') {
         Some((destination, call)) => (destination, Some(call)),
         None => (name, None),
@@ -99,27 +106,13 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
             "Name a destination with one lowercase identifier, as gateway, a call with its destination, as gateway.charge, or a type, as gateway.Charge.",
         ));
     }
-    let (at, file) = (
-        place(destination, FORM),
-        root.join(place(destination, FORM)),
-    );
-    let (told, mut sheet) = match fs::read(&file) {
-        Ok(bytes) => match (file::open(&bytes), file::decode(&bytes)) {
-            (told, Some((found, sheet))) if found == destination => (told, sheet),
-            _ => return Err(damaged(&at)),
-        },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            let fields = blank(OUTBOUND, None);
-            (
-                None,
-                Sheet {
-                    fields,
-                    ..Sheet::default()
-                },
-            )
-        }
-        Err(e) => return Err(e.into()),
-    };
+    let at = place(destination, FORM);
+    let known = stored(root, destination)?;
+    let before = known.unwrap_or_else(|| Sheet {
+        fields: blank(OUTBOUND, None),
+        ..Sheet::default()
+    });
+    let mut sheet = before.clone();
     if let Some(ty) = ty {
         if remove {
             return Err(wrong("Remove a type in its own file."));
@@ -134,7 +127,7 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
                 "Name one call to remove, as aivk form gateway.charge --remove.",
             ));
         }
-        fs::write(&file, file::encode(destination, &sheet))?;
+        write(root, &at, file::encode(destination, &sheet))?;
         say(format!("{name} · removed."));
         return Ok(());
     }
@@ -174,21 +167,18 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
         return Ok(());
     }
     if given.iter().all(|text| !text.contains('=')) {
-        let told = told.as_ref().and_then(|whole| match call {
-            Some(call) => {
-                let mut calls = whole["calls"].as_array()?.iter();
-                Some(&calls.find(|found| found["name"] == call)?["fields"])
-            }
-            None => Some(&whole["fields"]),
-        });
-        return given
-            .iter()
-            .try_for_each(|asked| details(destination, kind, told, asked));
+        for asked in given {
+            let Some(i) = fields.iter().position(|field| field.name == asked) else {
+                return Err(report(&[(at, unknown(kind, asked))]));
+            };
+            details(&fields[i], values[i].as_ref());
+        }
+        return Ok(());
     }
 
     let mut values = values;
     let mut found: Vec<(String, Problem)> = Vec::new();
-    let (mut seen, mut refused) = (Vec::new(), Vec::new());
+    let (mut seen, mut good) = (Vec::new(), Vec::new());
     for text in given {
         let (field, value) = text.split_once('=').unwrap_or((text, ""));
         let Some(i) = fields.iter().position(|f| f.name == field) else {
@@ -201,22 +191,38 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
         }
         seen.push(i);
         match form::judge(&fields[i], value) {
-            Ok(value) => values[i] = Some(value),
-            Err(why) => {
-                refused.push(i);
-                found.push((at.clone(), why));
+            Ok(value) => {
+                values[i] = Some(value);
+                good.push(whole(call, field));
             }
+            Err(why) => found.push((at.clone(), why)),
         }
     }
+    match call {
+        Some(call) => drop(sheet.calls.insert(call.into(), values)),
+        None => sheet.fields = values,
+    }
     // What is right stays, so the author gives only the rest again.
+    settle(
+        root,
+        destination,
+        &before,
+        &mut sheet,
+        &mut good,
+        &mut found,
+    );
+    if sheet != before {
+        write(root, &at, file::encode(destination, &sheet))?;
+    }
+    let values = match call {
+        Some(call) => sheet.calls.get(call).cloned().unwrap_or_default(),
+        None => sheet.fields.clone(),
+    };
     let open = fields.iter().zip(&values).filter(|(_, v)| v.is_none());
     let open: Vec<_> = open.map(|(field, _)| field.name).collect();
-    match call {
-        Some(call) => drop(sheet.calls.insert(call.into(), values.clone())),
-        None => sheet.fields = values.clone(),
+    if !found.is_empty() {
+        say(format!("{name} · accepted: {}", accepted(&good)));
     }
-    fs::create_dir_all(file.parent().expect("a folder of contracts/"))?;
-    fs::write(&file, file::encode(destination, &sheet))?;
     let all = values.len();
     say(match open.is_empty() {
         true => format!("{name} · {all} of {all} filled."),
@@ -228,7 +234,11 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
     });
     // The reason below says what a refused one takes.
     list(kind, &values, "", |i| {
-        values[i].is_none() && !refused.contains(&i)
+        let refused = |p: &Problem| p.field.as_str() == whole(call, fields[i].name);
+        values[i].is_none()
+            && !found
+                .iter()
+                .any(|(_, p)| refused(p) || p.field.as_str() == fields[i].name)
     });
     taken(root, destination)?;
     if found.is_empty() {
@@ -272,9 +282,13 @@ pub fn usage(root: &Path, name: &str) -> Result<(), Diagnostic> {
     let blank = |text: &str| ("_".to_owned(), format!("{text:?}"));
     let text = reads(&spec.reply, "reply");
     let states = states(destination, call, spec, &lowered.decls, text.as_ref());
-    let (reply, answered) = match &states {
-        Some((name, _)) => ("reply".into(), format!("{name}(reply)")),
-        None => text.unwrap_or_else(|| blank("answered")),
+    let asked: Vec<_> = states
+        .iter()
+        .map(|(name, _)| format!("{name}(reply)"))
+        .collect();
+    let (reply, answered) = match asked.is_empty() {
+        false => ("reply".into(), asked.join(" <> \", \" <> ")),
+        true => text.unwrap_or_else(|| blank("answered")),
     };
     let error = d.error.as_deref();
     let problem = error.and_then(|error| reads(error, "problem"));
@@ -306,53 +320,159 @@ pub fn usage(root: &Path, name: &str) -> Result<(), Diagnostic> {
 }
 
 /// An answer is no success: a charge can arrive with the state Failed. So the
-/// example of a reply that has a state asks for each one. The name of that
-/// function, and its lines.
+/// example asks for each state that the reply has, also one that may be missing.
+/// The name of each function, and its lines.
 fn states(
     destination: &str,
     call: &str,
     spec: &Call,
     decls: &[Decl],
     text: Option<&(String, String)>,
-) -> Option<(String, Vec<String>)> {
+) -> Vec<(String, Vec<String>)> {
     let find = |name: &str| decls.iter().find(|decl| decl.name == name);
-    let state = |item: &&Item| {
-        item.single() && find(&item.base).is_some_and(|decl| decl.set || decl.by.is_some())
-    };
-    let item = find(&spec.reply)?.items.iter().find(state)?;
-    let decl = find(&item.base)?;
-    let set = decl.items.iter().map(|item| (item.constructor.clone(), 0));
-    let cases = decls.iter().filter(|d| d.of.as_ref() == Some(&decl.name));
-    let cases = cases.map(|case| (case.constructor.clone(), case.items.len()));
-    let other = decl.by.as_ref().and_then(|(_, other)| other.clone());
-    let name = format!("{call}_{}", item.name);
-    let mut lines = vec![
-        String::new(),
-        format!(
-            "{name} reply:{destination}.{} = case reply.{}",
-            spec.reply, item.name
-        ),
-    ];
-    let rest = text.map_or(String::new(), |(_, read)| format!(" <> {read}"));
-    for (constructor, fields) in set.chain(cases).chain(other.map(|name| (name, 1))) {
-        let fields = match fields {
-            0 => String::new(),
-            n => format!("({})", vec!["_"; n].join(", ")),
+    let state = |item: &&Item| find(&item.base).is_some_and(|decl| decl.set || decl.by.is_some());
+    let items = find(&spec.reply).into_iter().flat_map(|decl| &decl.items);
+    let items = items
+        .filter(|item| item.single() || item.optional())
+        .filter(state);
+    let one = |item: &Item| {
+        let decl = find(&item.base).expect("found above");
+        let set = decl.items.iter().map(|item| (item.constructor.clone(), 0));
+        let cases = decls.iter().filter(|d| d.of.as_ref() == Some(&decl.name));
+        let cases = cases.map(|case| (case.constructor.clone(), case.items.len()));
+        let other = decl.by.as_ref().and_then(|(_, other)| other.clone());
+        let name = format!("{call}_{}", item.name);
+        let mut lines = vec![
+            String::new(),
+            format!(
+                "{name} reply:{destination}.{} = case reply.{}",
+                spec.reply, item.name
+            ),
+        ];
+        let rest = text.map_or(String::new(), |(_, read)| format!(" <> {read}"));
+        let mut row = |pattern: String, word: String| {
+            let word = if rest.is_empty() { word } else { word + " " };
+            lines.push(format!("  {pattern} -> {word:?}{rest}"));
         };
-        let word = types::text_of(&constructor);
-        let word = if rest.is_empty() { word } else { word + " " };
-        lines.push(format!(
-            "  {destination}.{constructor}{fields} -> {word:?}{rest}"
-        ));
+        for (constructor, fields) in set.chain(cases).chain(other.map(|name| (name, 1))) {
+            let fields = match fields {
+                0 => String::new(),
+                n => format!("({})", vec!["_"; n].join(", ")),
+            };
+            let form = format!("{destination}.{constructor}{fields}");
+            let form = if item.optional() {
+                format!("Ok({form})")
+            } else {
+                form
+            };
+            row(form, types::text_of(&constructor));
+        }
+        if item.optional() {
+            row("Error(Nil)".into(), format!("no {}", item.name));
+        }
+        (name, lines)
+    };
+    items.map(one).collect()
+}
+
+/// The name of a field as a check says it: host, or charge.path.
+fn whole(call: Option<&str>, field: &str) -> String {
+    call.map_or(field.into(), |call| format!("{call}.{field}"))
+}
+
+fn accepted(good: &[String]) -> String {
+    let last = |name: &String| {
+        name.split_once('.')
+            .map_or(name.clone(), |(_, own)| own.into())
+    };
+    let good: Vec<_> = good.iter().map(last).collect();
+    match good.is_empty() {
+        true => "none".into(),
+        false => good.join(", "),
     }
-    Some((name, lines))
+}
+
+/// Take back each value of `good` that a check would refuse where it stands now.
+/// A new problem at another field is said too: the value is right, and something
+/// else is wrong since then. A type that nobody has declared yet is none.
+fn settle(
+    root: &Path,
+    name: &str,
+    before: &Sheet,
+    sheet: &mut Sheet,
+    good: &mut Vec<String>,
+    found: &mut Vec<(String, Problem)>,
+) {
+    let form = place(name, FORM);
+    loop {
+        let mut again = false;
+        let mut rest = Vec::new();
+        for (at, problem) in super::faults(root, name, sheet) {
+            let own = problem.field.as_str().to_owned();
+            // What nobody has given yet is no mistake: an open field, or no call.
+            if at != form || problem.code == "U001" || own.is_empty() {
+                continue;
+            }
+            let Some(i) = good.iter().position(|given| *given == own) else {
+                if !own.ends_with(".inputs") {
+                    rest.push((at, problem));
+                }
+                continue;
+            };
+            good.remove(i);
+            restore(before, sheet, &own);
+            found.push((at, problem));
+            again = true;
+        }
+        if !again {
+            let old = super::faults(root, name, before);
+            let old = |p: &Problem| {
+                old.iter()
+                    .any(|(_, o)| o.field.as_str() == p.field.as_str())
+            };
+            let told = |p: &Problem| {
+                found
+                    .iter()
+                    .any(|(_, o)| o.field.as_str() == p.field.as_str())
+            };
+            let new: Vec<_> = rest
+                .into_iter()
+                .filter(|(_, p)| !old(p) && !told(p))
+                .collect();
+            found.extend(new);
+            return;
+        }
+    }
+}
+
+/// Put one value back as it was before.
+fn restore(before: &Sheet, sheet: &mut Sheet, name: &str) {
+    let (owner, own) = name.split_once('.').unwrap_or(("", name));
+    if types::nominal(owner) {
+        match before.places.get(name) {
+            Some(old) => drop(sheet.places.insert(name.into(), old.clone())),
+            None => drop(sheet.places.remove(name)),
+        }
+        return;
+    }
+    let kind = if owner.is_empty() { OUTBOUND } else { CALL };
+    let i = form::fields(kind)
+        .iter()
+        .position(|field| field.name == own);
+    let i = i.expect("a field that was given");
+    if owner.is_empty() {
+        sheet.fields[i] = before.fields[i].clone();
+    } else if let Some(values) = sheet.calls.get_mut(owner) {
+        let old = before.calls.get(owner).cloned();
+        values[i] = old.unwrap_or_else(|| blank(CALL, Some(owner)))[i].clone();
+    }
 }
 
 /// What the recordings show now that the form says more.
 fn taken(root: &Path, name: &str) -> Result<(), Diagnostic> {
     if let Some(mut parts) = load(root)?.remove(name) {
         let taken = fill::take(root, name, &mut parts)?;
-        fill::tell(&taken, Some(&marks(root, name)));
+        fill::tell(&taken.places, Some(&marks(root, name)));
     }
     Ok(())
 }
@@ -446,6 +566,7 @@ fn typed(
     }
     let mut found: Vec<(String, Problem)> = Vec::new();
     let mut good = Vec::new();
+    let before = sheet.clone();
     // The place that chooses comes first: it makes the constructors known.
     let mut given: Vec<_> = given.iter().collect();
     given.sort_by_key(|text| !text.starts_with("by="));
@@ -465,11 +586,11 @@ fn typed(
         match form::judge(field, value) {
             Ok(at) if known.usual.as_ref() == Some(&at) => {
                 sheet.places.remove(&whole);
-                good.push(format!("{own}={at}"));
+                good.push(whole);
             }
             Ok(at) => {
-                good.push(format!("{own}={at}"));
-                sheet.places.insert(whole, Given { at, from: None });
+                sheet.places.insert(whole.clone(), Given { at, from: None });
+                good.push(whole);
             }
             Err(why) => {
                 let why = problem(why.code, 0, &whole, why.why);
@@ -480,23 +601,14 @@ fn typed(
             names = types::names(ty, &read(&sheet)?);
         }
     }
-    // What nobody declares any more goes with the next change.
-    let decls = read(&sheet)?;
-    let known = |whole: &String| {
-        let (ty, own) = whole.split_once('.').unwrap_or((whole, ""));
-        types::names(ty, &decls)
-            .iter()
-            .any(|known| known.name == own)
-    };
-    sheet.places.retain(|whole, _| known(whole));
-    fs::create_dir_all(root.join(place(name, FORM)).parent().expect("a folder"))?;
-    fs::write(root.join(place(name, FORM)), file::encode(name, &sheet))?;
-    if !good.is_empty() {
-        say(format!("{name}.{ty} · accepted: {}", good.join(", ")));
+    settle(root, name, &before, &mut sheet, &mut good, &mut found);
+    if sheet != before {
+        write(root, &place(name, FORM), file::encode(name, &sheet))?;
     }
+    say(format!("{name}.{ty} · accepted: {}", accepted(&good)));
     parts.sheet = Some(sheet);
     let taken = fill::take(root, name, &mut parts)?;
-    fill::tell(&taken, Some(&marks(root, name)));
+    fill::tell(&taken.places, Some(&marks(root, name)));
     if found.is_empty() {
         Ok(())
     } else {
@@ -517,7 +629,7 @@ fn problems(name: &str, ty: &str, own: &str, names: &[Named]) -> Vec<(String, Pr
 
 pub fn damaged(at: &str) -> Diagnostic {
     wrong(format!(
-        "{} · This is no form of the Kit, or a byte of it changed. Take it back from git, or remove it and fill it with aivk form.",
+        "{} · This is no form that this Kit writes. Take it back from git, or remove it and fill it again with aivk form.",
         Name(at)
     ))
 }

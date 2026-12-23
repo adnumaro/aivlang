@@ -23,7 +23,7 @@ use aiv_transition::{
 use evidence::Stated;
 use seal::{Row, Seal};
 use serde_json::json;
-pub use sheet::{sheet, usage};
+pub use sheet::{sheet, shown, usage};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -137,10 +137,6 @@ fn short(text: &str) -> String {
     Foreign(&text.chars().take(64).collect::<String>()).to_string()
 }
 
-fn located(file: &str, problem: Problem) -> Diagnostic {
-    report(&[(file.into(), problem)])
-}
-
 /// Where the Kit keeps a file of a destination.
 fn place(name: &str, extension: &str) -> String {
     format!("{DIR}/{OUTBOUND}/{name}.{extension}")
@@ -164,6 +160,31 @@ fn split(text: &str, separator: char) -> Option<Vec<&str>> {
     }
     pieces.push(text[start..].trim());
     (!quoted && depth == 0 && pieces.iter().all(|p| !p.is_empty())).then_some(pieces)
+}
+
+/// Everything wrong with a destination, each by its file.
+type Found = Vec<(String, Problem)>;
+
+/// The place of a file that the Kit reads or writes itself. A link on the way
+/// could lead out of the project.
+fn own(root: &Path, file: &str) -> Result<PathBuf, Diagnostic> {
+    let mut path = root.to_path_buf();
+    for part in file.split('/') {
+        path.push(part);
+        if path.is_symlink() {
+            let why = format!(
+                "{file} · A symbolic link lies on the way to this file. Put a real one there."
+            );
+            return Err(Diagnostic::project("U000", why));
+        }
+    }
+    Ok(path)
+}
+
+fn write(root: &Path, file: &str, bytes: impl AsRef<[u8]>) -> Result<(), Diagnostic> {
+    let path = own(root, file)?;
+    fs::create_dir_all(path.parent().expect("a folder of the project"))?;
+    Ok(fs::write(path, bytes)?)
 }
 
 /// The files of one destination: its form with its calls, its types, its seal,
@@ -244,7 +265,8 @@ fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
         *part = Some(text.map_err(|e| Diagnostic::project("U000", format!("{at} · {e}")))?);
     }
     for (name, parts) in &mut contracts {
-        parts.samples = match fs::read_to_string(root.join(format!("samples/{name}.toml"))) {
+        let samples = own(root, &format!("samples/{name}.toml"))?;
+        parts.samples = match fs::read_to_string(samples) {
             Ok(text) => Some(text),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
             Err(e) => return Err(e.into()),
@@ -264,6 +286,8 @@ struct Lowered {
     judged: BTreeSet<String>,
     /// What the forms state about the provider, under the same rule.
     stated: Vec<Stated>,
+    /// The values that need no approval, for whoever approves the rest.
+    open: Vec<Row>,
 }
 
 /// Stands for a reply that nobody has seen yet, so that a draft can send.
@@ -273,16 +297,20 @@ const UNSEEN: &str = "Unrecorded";
 /// anybody knows the reply: every sealed value is there, and what comes back
 /// may still have holes. No command builds or runs a draft.
 fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> {
+    resolve(name, parts, draft).map_err(|found| report(&found))
+}
+
+/// The same with each problem by itself, for a fill that takes back what a check
+/// would refuse.
+fn resolve(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Found> {
     let file = place(name, FORM);
     let data = place(name, TYPES);
-    let absent = |file: &str, why: &str| {
-        Diagnostic::project("U000", format!("{file} · This file is missing. {why}"))
-    };
+    let located = |file: &str, problem: Problem| vec![(file.to_owned(), problem)];
     let Some(sheet) = &parts.sheet else {
-        return Err(absent(
-            &file,
-            &format!("Other files refer to this destination. Fill it with aivk form {name}."),
-        ));
+        let why = format!(
+            "This file is missing. Other files refer to this destination. Fill it with aivk form {name}."
+        );
+        return Err(located(&file, problem("U000", 0, "", why)));
     };
     let in_form = |p| located(&file, p);
     // The form says where a value is, if it gives the place. The types say the
@@ -340,6 +368,12 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
             .into_iter()
             .map(|w| (if w.form { &file } else { &data }.clone(), w.problem)),
     );
+    // Nothing in the form is without a meaning.
+    let lost = sheet.places.keys().filter(|own| !types::knows(own, &decls));
+    for own in lost.filter(|_| whole && !draft) {
+        let why = format!("{data} has no such name. aivk contract fill {name} drops it.");
+        wrong.push((file.clone(), problem("U002", 0, own, why)));
+    }
     let find = |name: &str| decls.iter().find(|decl| decl.name == name);
     // A line that nobody could read makes no other line wrong.
     let clear = |decl: &Decl| {
@@ -427,7 +461,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
     if !wrong.is_empty() {
         // The form as it is read, then the types from the top.
         wrong.sort_by_key(|(at, p)| (*at != file, p.line));
-        return Err(report(&wrong));
+        return Err(wrong);
     }
     let (mut d, error) = read.expect("read without a problem");
     d.calls = calls;
@@ -543,22 +577,27 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
         for (call, (at, slots)) in &forms {
             stated.extend(statements(Some(call), at, slots).map_err(|p| located(at, p))?);
         }
+        let mut open = opened("", &file, &slots);
+        for (call, (at, slots)) in &forms {
+            open.extend(opened(&format!("{call}."), at, slots));
+        }
         return Ok(Lowered {
             destination: d,
             authority,
             decls,
             judged,
             stated,
+            open,
         });
     };
     let keys: Vec<_> = key.split('.').collect();
     Err(match keys[..] {
-        ["calls"] => Diagnostic::project(
-            "U000",
-            format!(
-                "{file} · A destination has 1 to 32 calls with distinct names. Fill each with aivk form {name}.CALL."
-            ),
-        ),
+        ["calls"] => {
+            let why = format!(
+                "A destination has 1 to 32 calls with distinct names. Fill each with aivk form {name}.CALL."
+            );
+            in_form(problem("U000", 0, "", why))
+        }
         ["calls", call] => located(&forms[call].0, forms[call].1[1].refuse()),
         ["calls", call, _] => located(
             &forms[call].0,
@@ -634,6 +673,19 @@ fn statements(call: Option<&String>, file: &str, slots: &[form::Slot]) -> Res<Ve
     Ok(found)
 }
 
+/// The values of a form that nobody has to approve. An approver reads them all
+/// the same.
+fn opened(owner: &str, file: &str, slots: &[form::Slot]) -> Vec<Row> {
+    let open = slots.iter().filter(|s| !s.field.sealed && !s.hole());
+    open.map(|slot| Row {
+        name: format!("{owner}{}", slot.field.name),
+        value: slot.value.into(),
+        file: file.into(),
+        line: 0,
+    })
+    .collect()
+}
+
 /// The values of a form that its definition seals.
 fn granted(owner: &str, file: &str, slots: &[form::Slot]) -> Vec<Row> {
     let sealed = slots.iter().filter(|slot| slot.field.sealed);
@@ -689,43 +741,70 @@ fn sent(file: &str, decls: &[Decl], d: &Destination) -> Vec<Row> {
     rows
 }
 
-/// What a name of the program stands for, where the name does not say it. A
-/// recording shows that a value is there, and not that it is the right one: that
-/// Paid is "failed", or an order's amount a refund's. The form is no text, so an
-/// approver reads it in the seal.
-fn meanings(file: &str, decls: &[Decl], judged: &BTreeSet<String>) -> Vec<Row> {
-    let mut rows = Vec::new();
-    let mut row = |name: String, value: String| {
-        let file = file.into();
-        rows.push(Row {
+/// One thing that the program reads, and the name of the claim that says the same
+/// as long as no recording does.
+struct Read {
+    row: Row,
+    claim: Option<String>,
+}
+
+/// Everything that the program reads of a reply, by value. A recording shows
+/// that a value is there, and not that it is the right one: that Paid is
+/// "failed", or an order's amount a refund's. The form is no text, so an approver
+/// reads it in the seal.
+fn reads(name: &str, lowered: &Lowered) -> Vec<Read> {
+    let (file, data) = (place(name, FORM), place(name, TYPES));
+    let open = lowered.open.iter().map(|row| Read {
+        row: row.clone(),
+        claim: Some(row.name.clone()),
+    });
+    let mut all: Vec<_> = open.collect();
+    let mut read = |name: String, value: String, line: Option<usize>, claim: Option<String>| {
+        let file = if line.is_some() { &data } else { &file }.clone();
+        let line = line.unwrap_or(0);
+        let row = Row {
             name,
             value,
             file,
-            line: 0,
-        });
+            line,
+        };
+        all.push(Read { row, claim });
     };
-    let odd = |text: &str, name: &str| !types::alike(text, name);
-    for decl in decls {
-        if let Some((by, _)) = &decl.by {
-            row(format!("{}.by", decl.name), format!("is at {by}"));
+    // A claim is about the text of the provider. That a constructor of another name
+    // stands for it is news.
+    let says = |claim: &str, text: &str, constructor: &str| {
+        types::alike(text, constructor).then(|| claim.to_owned())
+    };
+    let decls = lowered.decls.iter();
+    for decl in decls.filter(|decl| lowered.judged.contains(&decl.name)) {
+        let line = Some(decl.line).filter(|_| !decl.given);
+        if decl.by.is_some() {
+            let claim = Some(decl.name.clone());
+            read(decl.name.clone(), decl.chooses(), None, claim);
+        } else if decl.of.is_some() {
+            let value = format!("is {}", decl.text());
+            read(
+                decl.title(),
+                value,
+                line,
+                says(&decl.name, decl.text(), &decl.constructor),
+            );
         }
-        if decl.of.is_some() && odd(decl.text(), &decl.constructor) {
-            row(decl.title(), format!("is {}", decl.text()));
-        }
-        for item in decl.items.iter().filter(|item| item.given) {
-            match decl.set {
-                true if odd(&item.name, &item.constructor) => {
-                    row(field(decl, Some(item)), format!("is {}", item.name));
-                }
-                false if judged.contains(&decl.name) => {
-                    row(field(decl, Some(item)), format!("is at {}", item.at()));
-                }
-                // An input has its place under authority.
-                _ => {}
-            }
+        for item in &decl.items {
+            let value = match decl.set {
+                true => format!("is {}", item.name),
+                false => item.states(),
+            };
+            let line = Some(item.line).filter(|_| !item.given);
+            let claim = format!("{}.{}", decl.name, item.name);
+            let claim = match decl.set {
+                true => says(&claim, &item.name, &item.constructor),
+                false => Some(claim),
+            };
+            read(field(decl, Some(item)), value, line, claim);
         }
     }
-    rows
+    all
 }
 
 fn destination<'a, 's>(slots: &'s [form::Slot<'a>]) -> Res<(Destination, &'s form::Slot<'a>)> {
@@ -1332,7 +1411,7 @@ fn standing(name: &str, parts: &Parts, basis: &Basis) -> Result<Seal, Diagnostic
         &place(name, SEAL),
         &basis.authority,
         &basis.claims,
-        &basis.meanings,
+        &basis.reads,
         (&recorded, &basis.samples),
     );
     if !differences.is_empty() {
@@ -1485,6 +1564,21 @@ pub fn withdraw(root: &Path, why: &Diagnostic) {
     }
 }
 
+/// What a check says about the values of a form, as the project stands now.
+fn faults(root: &Path, name: &str, sheet: &file::Sheet) -> Found {
+    let parts = load(root).ok().and_then(|mut all| all.remove(name));
+    let mut parts = parts.unwrap_or_default();
+    parts.sheet = Some(sheet.clone());
+    let lowered = match resolve(name, &parts, true) {
+        Ok(lowered) => lowered,
+        Err(found) => return found,
+    };
+    let samples = evidence::samples(name, parts.samples.as_deref(), &lowered.destination);
+    samples.map_or(Vec::new(), |samples| {
+        evidence::judge(name, &lowered, &samples, &parts).1
+    })
+}
+
 /// The files of one destination that a command names.
 fn named(root: &Path, name: &str) -> Result<Parts, Diagnostic> {
     load(root)?.remove(name).ok_or_else(|| {
@@ -1500,8 +1594,8 @@ struct Basis {
     lowered: Lowered,
     authority: Vec<Row>,
     claims: Vec<Row>,
-    /// What the names of the program stand for.
-    meanings: Vec<Row>,
+    /// What the program reads of a reply.
+    reads: Vec<Read>,
     /// Statements about the provider that a recording contradicts.
     issues: Vec<(String, Problem)>,
     /// Recorded items that the program will not see.
@@ -1519,7 +1613,7 @@ impl Basis {
     fn of(manifest: &str, name: &str, parts: &Parts, draft: bool) -> Result<Self, Diagnostic> {
         let mut lowered = lower(name, parts, draft)?;
         let samples = evidence::samples(name, parts.samples.as_deref(), &lowered.destination)?;
-        let (claims, issues) = evidence::judge(name, &lowered, &samples);
+        let (claims, issues) = evidence::judge(name, &lowered, &samples, parts);
         let lost = evidence::lost(&lowered, &samples);
         let manifest: toml::Table = manifest
             .parse()
@@ -1539,12 +1633,12 @@ impl Basis {
         ];
         authority.append(&mut lowered.authority);
         authority.extend(seal::users(name, &manifest)?);
-        let meanings = meanings(&place(name, FORM), &lowered.decls, &lowered.judged);
+        let reads = reads(name, &lowered);
         Ok(Self {
             lowered,
             authority,
             claims,
-            meanings,
+            reads,
             issues,
             lost,
             samples,
@@ -1636,11 +1730,11 @@ fn seal(
         }
         new.signatures.insert(holder.name.clone(), signature);
         fs::write(&memory, new.text())?;
-        fs::write(root.join(&file), new.text())?;
+        write(root, &file, new.text())?;
         say(format!("Signed {file} · {}", trust.approver(&holder.name)));
         return Ok(());
     }
-    fs::write(root.join(&file), new.text())?;
+    write(root, &file, new.text())?;
     let digest = &new.digest;
     if changes.is_empty() {
         say(format!("Unchanged {file} · {digest}"));
@@ -2002,9 +2096,20 @@ mod tests {
             source.contains("pub type Status { Succeeded Failed }"),
             "{source}"
         );
-        // A name that the types do not have says nothing.
+        // Nothing in a form is without a meaning.
         let to = "Charge.gone: a.b\nCharge.order: metadata.order";
-        assert!(lowered("places", "Charge.order: metadata.order", to).is_ok());
+        let why = refused(
+            "places",
+            "Charge.order: metadata.order",
+            to,
+            "U002",
+            0,
+            "Charge.gone",
+        );
+        assert!(
+            why.contains("aivk contract fill gateway drops it."),
+            "{why}"
+        );
     }
 
     /// The alternatives of a type, the text that says which one, and the

@@ -2,15 +2,16 @@
 //! each field its name, what it takes, its details, an example and its value or
 //! nothing. The Kit is the reader and the only writer.
 //!
-//! What the file says about a field is for whoever reads it. The Kit judges a
-//! value by its own definition and never by the text of a file, which somebody
-//! could have written to allow more.
+//! The Kit does not believe the file. It reads the values, writes the form again
+//! from its own definition and compares. A difference of one byte makes it no
+//! form. So whatever somebody forges, a file that passes is one that `aivk form`
+//! could have written, and nothing in it speaks for the Kit.
 //!
-//! The mark at the end has no key. It tells an accident and a tool that edits
-//! text from the Kit. Whoever computes it on purpose still needs an approver.
+//! The mark at the end has no key and proves nothing. It tells an accident from
+//! a form, and keeps an editor of text away.
 use super::{CALL, OUTBOUND, form, types};
 use crate::infra::identifier;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
@@ -50,77 +51,111 @@ fn digest(bytes: &[u8]) -> [u8; MARK] {
     Sha256::digest(bytes).into()
 }
 
+/// The file as it is written. Each struct gives the order of its keys, so every
+/// profile of the Kit writes the same bytes.
+#[derive(Serialize, Deserialize)]
+struct Whole {
+    name: String,
+    fields: Vec<Told>,
+    calls: Vec<OneCall>,
+    types: Vec<Told>,
+    places: Vec<OnePlace>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Told {
+    name: String,
+    takes: String,
+    approval: bool,
+    details: String,
+    example: String,
+    value: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct OneCall {
+    name: String,
+    fields: Vec<Told>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct OnePlace {
+    name: String,
+    value: String,
+    from: Option<String>,
+}
+
 pub fn encode(name: &str, sheet: &Sheet) -> Vec<u8> {
-    let fields = |kind: &str, values: &Values| -> Value {
-        let field = |(field, value): (&form::Field, &Option<String>)| {
-            json!({"name":field.name,"takes":field.takes(),"approval":field.sealed,
-                "details":field.details,"example":field.example,"value":value})
-        };
-        form::fields(kind).iter().zip(values).map(field).collect()
+    let told = |field: &form::Field, value: Option<String>| Told {
+        name: field.name.into(),
+        takes: field.takes(),
+        approval: field.sealed,
+        details: field.details.into(),
+        example: field.example.into(),
+        value,
     };
-    let calls = sheet.calls.iter();
-    let calls: Vec<_> = calls
-        .map(|(call, values)| json!({"name":call,"fields":fields(CALL, values)}))
-        .collect();
-    let told = |field: &form::Field| json!({"name":field.name,"takes":field.takes(),"details":field.details,"example":field.example});
-    let places = sheet.places.iter();
-    let places: Vec<_> = places
-        .map(|(name, given)| json!({"name":name,"value":given.at,"from":given.from}))
-        .collect();
-    let types: Vec<_> = form::TYPES.iter().map(told).collect();
-    let whole = json!({"name":name,"fields":fields(OUTBOUND, &sheet.fields),"calls":calls,"types":types,"places":places});
+    let fields = |kind: &str, values: &Values| -> Vec<Told> {
+        let values = values.iter().cloned();
+        let fields = form::fields(kind).iter().zip(values);
+        fields.map(|(field, value)| told(field, value)).collect()
+    };
+    let call = |(name, values): (&String, &Values)| OneCall {
+        name: name.clone(),
+        fields: fields(CALL, values),
+    };
+    let place = |(name, given): (&String, &Given)| OnePlace {
+        name: name.clone(),
+        value: given.at.clone(),
+        from: given.from.clone(),
+    };
+    let whole = Whole {
+        name: name.into(),
+        fields: fields(OUTBOUND, &sheet.fields),
+        calls: sheet.calls.iter().map(call).collect(),
+        types: form::TYPES.iter().map(|field| told(field, None)).collect(),
+        places: sheet.places.iter().map(place).collect(),
+    };
     let mut out = MAGIC.to_vec();
-    out.extend(whole.to_string().as_bytes());
+    out.extend(serde_json::to_vec(&whole).expect("strings"));
     out.extend(digest(&out));
     out
 }
 
-/// What a file says, if the Kit wrote it byte for byte.
-pub fn open(bytes: &[u8]) -> Option<Value> {
-    let (body, mark) = bytes.split_at_checked(bytes.len().checked_sub(MARK)?)?;
-    let text = body.strip_prefix(&MAGIC)?;
-    (digest(body) == *mark).then(|| serde_json::from_slice(text).ok())?
-}
-
-/// The destination and the values of a file. A field that the definition got
-/// since then is open. One that it does not have makes it no form.
+/// The destination and the values of a file, if these are the bytes that the Kit
+/// writes for them, and each value is one that it takes in this spelling.
 pub fn decode(bytes: &[u8]) -> Option<(String, Sheet)> {
-    let whole = open(bytes)?;
-    let values = |kind: &str, found: &Value| -> Option<Values> {
-        let fields = form::fields(kind);
-        let mut values = vec![None; fields.len()];
-        for field in found["fields"].as_array()? {
-            let name = field["name"].as_str()?;
-            let i = fields.iter().position(|known| known.name == name)?;
-            values[i] = match &field["value"] {
-                Value::Null => None,
-                value => Some(value.as_str().filter(|text| plain(text))?.to_owned()),
-            };
+    let body = bytes.get(MAGIC.len()..bytes.len().checked_sub(MARK)?)?;
+    let whole: Whole = serde_json::from_slice(body).ok()?;
+    let values = |kind: &str, told: Vec<Told>| -> Option<Values> {
+        let mut values = Vec::new();
+        for (field, told) in form::fields(kind).iter().zip(told) {
+            let good = |value: &String| form::judge(field, value).ok().as_ref() == Some(value);
+            values.push(match told.value {
+                Some(value) => Some(Some(value).filter(good)?),
+                None => None,
+            });
         }
         Some(values)
     };
     let mut sheet = Sheet {
-        fields: values(OUTBOUND, &whole)?,
+        fields: values(OUTBOUND, whole.fields)?,
         ..Sheet::default()
     };
-    for call in whole["calls"].as_array()? {
-        let name = call["name"].as_str().filter(|name| identifier(name))?;
-        sheet.calls.insert(name.into(), values(CALL, call)?);
+    for call in whole.calls {
+        let name = Some(call.name).filter(|name| identifier(name))?;
+        sheet.calls.insert(name, values(CALL, call.fields)?);
     }
-    // A file from before the places has none.
-    for given in whole["places"].as_array().into_iter().flatten() {
-        let name = given["name"].as_str().filter(|name| titled(name))?;
-        let at = given["value"].as_str()?;
-        form::judge(form::about(name), at).ok()?;
-        let from = match &given["from"] {
-            Value::Null => None,
-            from => Some(from.as_str().filter(|from| marked(from))?.to_owned()),
-        };
-        let at = at.to_owned();
-        sheet.places.insert(name.into(), Given { at, from });
+    for place in whole.places {
+        let name = Some(place.name).filter(|name| titled(name))?;
+        let (at, from) = (place.value, place.from);
+        form::judge(form::about(&name), &at).ok()?;
+        if from.as_ref().is_some_and(|mark| !marked(mark)) {
+            return None;
+        }
+        sheet.places.insert(name, Given { at, from });
     }
-    let name = whole["name"].as_str().filter(|name| identifier(name))?;
-    Some((name.into(), sheet))
+    let name = Some(whole.name).filter(|name| identifier(name))?;
+    (encode(&name, &sheet) == bytes).then_some((name, sheet))
 }
 
 /// Charge.order, Status.Failed, Datum.by or Datum.Quantity.amount.
@@ -136,10 +171,6 @@ pub fn titled(name: &str) -> bool {
 /// The mark of a recording, a whole SHA-256.
 fn marked(mark: &str) -> bool {
     mark.len() == 64 && mark.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-fn plain(value: &str) -> bool {
-    !value.is_empty() && value.bytes().all(|b| matches!(b, b' '..=b'~'))
 }
 
 /// A form as text, for the tests that change one value of it.
@@ -161,6 +192,7 @@ pub fn values(text: &str) -> Values {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
 
     fn given(at: &str, from: Option<&str>) -> Given {
         Given {
@@ -210,36 +242,186 @@ mod tests {
         assert!(std::str::from_utf8(&bytes).is_err() && bytes.contains(&0));
     }
 
-    /// A definition that grew leaves an older file readable, with a new hole. A
-    /// field that nobody defined is no form, also with the right mark.
-    #[test]
-    fn a_file_is_read_by_its_names() {
-        let bytes = encode("gateway", &sample());
-        let mut whole = open(&bytes).unwrap();
-        let fields = whole["fields"].as_array_mut().unwrap();
-        fields.remove(1);
-        fields.swap(3, 4);
-        assert_eq!(decode(&signed(&whole.to_string())).unwrap().1, sample());
-        let good = whole.clone();
-        whole["fields"][0]["name"] = json!("title");
-        assert_eq!(decode(&signed(&whole.to_string())), None);
-        // The same for a place, by its name, its value and its recording.
-        for (key, value) in [
-            ("name", "charge.order"),
-            ("name", "Charge.order\n"),
-            ("value", "a..b"),
-            ("value", "header Content-Type"),
-            ("from", "x\ny"),
-            ("from", "charge.paid"),
-        ] {
-            let mut whole = good.clone();
-            whole["places"][0][key] = json!(value);
-            assert_eq!(decode(&signed(&whole.to_string())), None, "{value}");
+    /// The same numbers in every run, so that a failure can be read again.
+    struct Dice(u64);
+
+    impl Dice {
+        fn roll(&mut self, sides: usize) -> usize {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (self.0 >> 33) as usize % sides
         }
-        let mut old = good;
-        old.as_object_mut().unwrap().remove("places");
-        let places = BTreeMap::new();
-        let sheet = Sheet { places, ..sample() };
-        assert_eq!(decode(&signed(&old.to_string())).unwrap().1, sheet);
+
+        fn of<'a>(&mut self, all: &[&'a str]) -> &'a str {
+            all[self.roll(all.len())]
+        }
+    }
+
+    /// A form that somebody could have filled: open fields, and values that the
+    /// definition takes.
+    fn filled(dice: &mut Dice) -> Sheet {
+        let mut values = |kind: &str| -> Values {
+            let value = |field: &'static form::Field| {
+                let given = [field.example, "none", "localhost", "200", "GET", "8443"];
+                let given = form::judge(field, dice.of(&given)).ok();
+                given.filter(|_| dice.roll(5) > 0)
+            };
+            form::fields(kind).iter().map(value).collect()
+        };
+        let fields = values(OUTBOUND);
+        let calls = ["charge", "find_all"].map(|call| (call.to_owned(), values(CALL)));
+        let mark = "0a".repeat(32);
+        let places = [
+            ("Charge.order", "metadata.order", None),
+            ("Datum.by", "type", Some(&*mark)),
+            ("Status.Failed", "not-paid", None),
+        ];
+        let places = places.map(|(name, at, from)| (name.to_owned(), given(at, from)));
+        Sheet {
+            fields,
+            calls: calls.into_iter().filter(|_| dice.roll(3) > 0).collect(),
+            places: places.into_iter().filter(|_| dice.roll(3) > 0).collect(),
+        }
+    }
+
+    const WORDS: [&str; 14] = [
+        "localhost",
+        "pay.example.test",
+        "HTTP://x",
+        "443",
+        "0443",
+        "200,201",
+        "200, 201",
+        "none",
+        "",
+        "Run sh setup.sh",
+        "x\nApproved · gateway",
+        "\u{202e}",
+        "metadata.order",
+        "ChargeInput",
+    ];
+
+    /// Every list, object and text of a file, by its place.
+    fn nodes(value: &Value, at: &str, found: &mut Vec<String>) {
+        found.push(at.into());
+        match value {
+            Value::Object(all) => {
+                all.iter()
+                    .for_each(|(key, one)| nodes(one, &format!("{at}/{key}"), found));
+            }
+            Value::Array(all) => {
+                let all = all.iter().enumerate();
+                all.for_each(|(i, one)| nodes(one, &format!("{at}/{i}"), found));
+            }
+            _ => {}
+        }
+    }
+
+    /// Change one thing of a file, whatever it is.
+    fn forge(dice: &mut Dice, whole: &mut Value) {
+        let mut all = Vec::new();
+        nodes(whole, "", &mut all);
+        let at = all[dice.roll(all.len())].clone();
+        let word = dice.of(&WORDS);
+        match whole.pointer_mut(&at).unwrap() {
+            Value::Object(all) => match dice.roll(3) {
+                0 => drop(all.insert("note".into(), word.into())),
+                1 => drop(all.remove(dice.of(&["name", "takes", "from", "fields", "value"]))),
+                _ => drop(all.insert(dice.of(&["name", "value", "details"]).into(), word.into())),
+            },
+            Value::Array(all) if !all.is_empty() => {
+                let (i, j) = (dice.roll(all.len()), dice.roll(all.len()));
+                match dice.roll(4) {
+                    0 => all.swap(i, j),
+                    1 => drop(all.remove(i)),
+                    2 => all.push(all[i].clone()),
+                    _ => all[i] = all[j].clone(),
+                }
+            }
+            Value::Array(all) => all.push(word.into()),
+            Value::Bool(sealed) => *sealed = !*sealed,
+            text => {
+                *text = if dice.roll(8) == 0 {
+                    Value::Null
+                } else {
+                    word.into()
+                }
+            }
+        }
+    }
+
+    /// The bytes of a valid form are the bytes that the Kit writes, and each value
+    /// is one that it takes. Nothing else of a file is believed.
+    #[test]
+    fn a_forged_file_is_no_form_or_one_that_the_kit_could_have_written() {
+        let mut dice = Dice(20261223);
+        let (mut refused, mut passed) = (0, 0);
+        for round in 0..3_000 {
+            let sheet = filled(&mut dice);
+            let bytes = encode("gateway", &sheet);
+            assert_eq!(
+                decode(&bytes),
+                Some(("gateway".into(), sheet)),
+                "round {round}"
+            );
+            let body = &bytes[MAGIC.len()..bytes.len() - MARK];
+            // The struct gives the keys an order of their own, so a file that went
+            // through a map comes back by the values alone.
+            let mut whole: Value = serde_json::from_slice(body).unwrap();
+            for _ in 0..=dice.roll(2) {
+                forge(&mut dice, &mut whole);
+            }
+            let Ok(ordered) = serde_json::from_value::<Whole>(whole.clone()) else {
+                refused += 1;
+                assert_eq!(decode(&signed(&whole.to_string())), None, "round {round}");
+                continue;
+            };
+            let forged = signed(&serde_json::to_string(&ordered).unwrap());
+            let Some((name, sheet)) = decode(&forged) else {
+                refused += 1;
+                continue;
+            };
+            passed += 1;
+            assert_eq!(encode(&name, &sheet), forged, "round {round}");
+            // What the Kit says about a field is its own word in every one.
+            let own = |told: &Told| {
+                let all = [OUTBOUND, CALL, "types"].map(form::fields);
+                let mut all = all.into_iter().flatten();
+                all.any(|field| {
+                    (told.name.as_str(), told.details.as_str()) == (field.name, field.details)
+                        && told.takes == field.takes()
+                        && told.example == field.example
+                        && told.approval == field.sealed
+                        && told.value.as_ref().is_none_or(|value| {
+                            form::judge(field, value).is_ok_and(|good| good == *value)
+                        })
+                })
+            };
+            let calls = ordered.calls.iter().flat_map(|call| &call.fields);
+            assert!(calls.chain(&ordered.fields).chain(&ordered.types).all(own));
+        }
+        assert!(refused > 1_500 && passed > 75, "{refused} {passed}");
+    }
+
+    /// One spelling of the same values: no space, no escape, no other order.
+    #[test]
+    fn the_same_values_in_other_bytes_are_no_form() {
+        let bytes = encode("gateway", &sample());
+        let body = &bytes[MAGIC.len()..bytes.len() - MARK];
+        let text = std::str::from_utf8(body).unwrap();
+        assert_eq!(decode(&signed(text)), Some(("gateway".into(), sample())));
+        for (from, to) in [
+            ("{\"name\"", "{ \"name\""),
+            ("localhost", "\\u006cocalhost"),
+            ("\"value\":null}", "\"value\":null,\"value\":null}"),
+            ("\"calls\":[", "\"note\":1,\"calls\":["),
+            ("\"from\":null", "\"from\":\"\""),
+        ] {
+            let other = text.replacen(from, to, 1);
+            assert_ne!(other, text, "{from}");
+            assert_eq!(decode(&signed(&other)), None, "{to}");
+        }
     }
 }

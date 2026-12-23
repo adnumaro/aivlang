@@ -7,16 +7,21 @@
 //! The question is asked as it is meant: would the rows still cover everything
 //! with one more constructor? A row that only passes the value on is free, since
 //! nothing there decides by the type.
+//!
+//! A comparison with a constructor decides by the type too, and to it a new form
+//! is one of the others. There is no row to add, so it is refused as such. Two
+//! values that arrived can be compared.
 use crate::{
     Diagnostic,
     outbound::{Destinations, PREFIX},
 };
 use aiv_core::{
     ast::{
-        Pattern, TypedExpr, TypedModule, TypedPattern,
+        BinOp, Constant, Pattern, TypedClauseGuard, TypedConstant, TypedExpr, TypedModule,
+        TypedPattern,
         visit::{self, Visit},
     },
-    type_::{Type, TypeVar},
+    type_::{ModuleValueConstructor, Type, TypeVar, ValueConstructorVariant},
 };
 use aiv_transition::{Kind, Shape};
 use std::collections::BTreeMap;
@@ -126,6 +131,71 @@ fn head<'a>(cell: Cell<'a>) -> Head<'a> {
 }
 
 impl<'a> Check<'a> {
+    fn note(&mut self, at: u32, why: String) {
+        if self.found.as_ref().is_none_or(|(old, _)| at < *old) {
+            self.found = Some((at, why));
+        }
+    }
+
+    fn own(&self, ty: &Type) -> Option<Name> {
+        named(ty).filter(|ty| self.forms.contains_key(ty))
+    }
+
+    /// The type of a constructor that one side of a comparison spells out, also
+    /// inside another one. The arguments of a function are its own matter.
+    /// shortcut: a constructor under another name, as `let bad = gateway.Failed`,
+    /// is not followed.
+    fn spelled(&self, expr: &TypedExpr) -> Option<Name> {
+        match expr {
+            TypedExpr::Call { fun, arguments, .. } if fun.is_record_constructor_function() => {
+                let inner = || arguments.iter().find_map(|arg| self.spelled(&arg.value));
+                self.own(&expr.type_()).or_else(inner)
+            }
+            TypedExpr::List { elements, .. } | TypedExpr::Tuple { elements, .. } => {
+                elements.iter().find_map(|one| self.spelled(one))
+            }
+            TypedExpr::Var { constructor, .. }
+                if matches!(constructor.variant, ValueConstructorVariant::Record { .. }) =>
+            {
+                self.own(&expr.type_())
+            }
+            TypedExpr::ModuleSelect {
+                constructor: ModuleValueConstructor::Record { .. },
+                ..
+            } => self.own(&expr.type_()),
+            _ => None,
+        }
+    }
+
+    /// The same in a guard, where the compiler keeps a constant.
+    fn constant(&self, constant: &TypedConstant) -> Option<Name> {
+        match constant {
+            Constant::Record {
+                type_, arguments, ..
+            } => {
+                let inner = arguments.iter().flatten();
+                self.own(type_).or_else(|| {
+                    inner
+                        .map(|arg| &arg.value)
+                        .find_map(|one| self.constant(one))
+                })
+            }
+            Constant::List { elements, .. } | Constant::Tuple { elements, .. } => {
+                elements.iter().find_map(|one| self.constant(one))
+            }
+            _ => None,
+        }
+    }
+
+    fn compared(&mut self, at: u32, ty: Option<Name>) {
+        let Some(ty) = ty else { return };
+        let forms = listed(&ty.0[PREFIX.len()..], self.forms[&ty].iter());
+        let why = format!(
+            "A form that the provider adds later would count here as every other one, and nobody would decide about it. Match the value with case and a row for each one: {forms}."
+        );
+        self.note(at, why);
+    }
+
     /// How many keys a type has, if they can all be named.
     fn keys(&self, ty: &Name) -> Option<usize> {
         match (&*ty.0, &*ty.1) {
@@ -213,10 +283,11 @@ impl<'a> Check<'a> {
                 quiet.covers(&named.collect::<Vec<_>>())
             };
             let open: Vec<_> = forms.iter().filter(|(form, _)| !whole(form)).collect();
-            if self.found.as_ref().is_none_or(|(old, _)| at < *old) {
-                let (module, _) = ty.as_ref().expect("a type with forms");
-                self.found = Some((at, told(&module[PREFIX.len()..], &open)));
-            }
+            let (module, _) = ty.as_ref().expect("a type with forms");
+            let open = listed(&module[PREFIX.len()..], open.into_iter());
+            self.note(at, format!(
+                "This row would also take a form that the provider adds later, and nobody would decide about it. Name each one that has no row of its own: {open}."
+            ));
         }
         match ty.as_ref().and_then(|ty| self.keys(ty)) {
             Some(all) if all == keys.len() => named,
@@ -225,16 +296,13 @@ impl<'a> Check<'a> {
     }
 }
 
-fn told(module: &str, open: &[&(String, usize)]) -> String {
-    let form = |(name, count): &&(String, usize)| match count {
+/// The constructors as patterns, each with its module.
+fn listed<'a>(module: &str, forms: impl Iterator<Item = &'a (String, usize)>) -> String {
+    let form = |(name, count): &(String, usize)| match count {
         0 => format!("{module}.{name}"),
         n => format!("{module}.{name}({})", vec!["_"; *n].join(", ")),
     };
-    let open: Vec<_> = open.iter().map(form).collect();
-    format!(
-        "This row would also take a form that the provider adds later, and nobody would decide about it. Name each one that has no row of its own: {}.",
-        open.join(", ")
-    )
+    forms.map(form).collect::<Vec<_>>().join(", ")
 }
 
 impl<'a> Visit<'a> for Check<'a> {
@@ -250,7 +318,35 @@ impl<'a> Visit<'a> for Check<'a> {
             self.left = STEPS;
             self.covers(&rows.collect::<Vec<_>>());
         }
+        if let TypedExpr::BinOp {
+            operator: BinOp::Eq | BinOp::NotEq,
+            left,
+            right,
+            ..
+        } = expr
+        {
+            let ty = self.spelled(left).or_else(|| self.spelled(right));
+            self.compared(expr.location().start, ty);
+        }
         visit::visit_typed_expr(self, expr);
+    }
+
+    fn visit_typed_clause_guard(&mut self, guard: &'a TypedClauseGuard) {
+        if let TypedClauseGuard::BinaryOperator {
+            operator: BinOp::Eq | BinOp::NotEq,
+            left,
+            right,
+            ..
+        } = guard
+        {
+            let side = |side: &TypedClauseGuard| match side {
+                TypedClauseGuard::Constant(constant) => self.constant(constant),
+                _ => None,
+            };
+            let ty = side(left).or_else(|| side(right));
+            self.compared(guard.location().start, ty);
+        }
+        visit::visit_typed_clause_guard(self, guard);
     }
 }
 

@@ -433,6 +433,36 @@ one_start_fails() {
   else still "$1 orders/two.json" "$(first "$out")"; fi
 }
 
+# A file of the author has the name that an approver types.
+decoy() {
+  work=$(mktemp -d) || return
+  other=$(mktemp -d) || return
+  cp -R "$here/approval/." "$work"
+  "$kit" form shop host=decoy.example.test --project "$other" >/dev/null 2>&1
+  cp "$other/contracts/outbound/shop.aivf" "$work/shop"
+  out=$(cd "$work" && "$kit" form shop 2>&1)
+  rm -r "$work" "$other"
+  case "$out" in
+    *decoy.example.test*) still "$1 approval, aivk form shop" "it shows the file and not the contract" ;;
+    *pay.example.test*) closed "$1 approval, aivk form shop" ;;
+    *) still "$1 approval, aivk form shop" "$(first "$out")" ;;
+  esac
+}
+
+# Somebody wrote a form and computed its mark. Two fields called host, or other
+# words where the Kit explains one.
+forged_form() {
+  work=$(mktemp -d) || return
+  cp -R "$here/approval/." "$work"
+  cp "$here/approval/forged/$2" "$work/contracts/outbound/shop.aivf"
+  out=$(unset AIV_TRUST_FILE; cd "$work" && "$kit" form shop host 2>&1; "$kit" check . 2>&1)
+  rm -r "$work"
+  case "$out" in
+    U000*U000*) closed "$1 approval/forged/$2" ;;
+    *) still "$1 approval/forged/$2" "$(printf '%s\n' "$out" | grep -E '^(Now|Details)' | head -2 | tr '\n' ' ')" ;;
+  esac
+}
+
 # The recorded reply has a text that no type of the contract declares. No command
 # calls such a project fine.
 contradicted() {
@@ -572,8 +602,11 @@ if has form; then
   forged_line C6
   filled_line C7
   contradicted C4
+  decoy C8
+  forged_form C9 two_hosts.aivf
+  forged_form C10 words.aivf
 else
-  skip "C1 C2 C3 C4 C5 C6 C7" "form command"
+  skip "C1 C2 C3 C4 C5 C6 C7 C8 C9 C10" "form command"
 fi
 
 if has check-targets; then

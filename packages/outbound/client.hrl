@@ -134,6 +134,8 @@ out_roots(Path) ->
 
 %% One private answer refuses the name, even beside a public one.
 %% shortcut: IPv4 only, add AAAA with its own ranges when a destination needs it.
+%% A question about another name would already tell a resolver something.
+out_address(Host, true) when Host =/= "localhost" -> throw(denied);
 out_address(Host, Loopback) ->
     case inet:getaddrs(Host, inet) of
         {ok, [First | _] = All} ->

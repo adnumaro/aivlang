@@ -404,6 +404,15 @@ pub fn path_fault(path: &str) -> Option<(usize, String)> {
             let why = ". An input fills a whole segment or query value, as /{id} or ?page={page}.";
             return Some((at(open), why.into()));
         };
+        if !service_name(name) {
+            let why = ". An input has the name of a field, as {id}.";
+            return Some((at(open), why.into()));
+        }
+        if path[..open].contains(&format!("{{{name}}}")) {
+            let why =
+                format!(". {{{name}}} is already in this path, and a value goes to one place.");
+            return Some((at(open), why));
+        }
         (start, rest) = (open + name.len() + 2, after);
     }
     let mut start = 0;
@@ -414,6 +423,15 @@ pub fn path_fault(path: &str) -> Option<(usize, String)> {
         start += segment.len() + 1;
     }
     None
+}
+
+/// The text of a constant header.
+pub fn header_text(value: &str) -> bool {
+    (1..=256).contains(&value.len())
+        && value.trim() == value
+        && value
+            .bytes()
+            .all(|b| (b' '..=b'~').contains(&b) && b != b'"' && b != b'\\')
 }
 
 /// The host owns framing, identity and authentication.
@@ -688,19 +706,14 @@ impl Destination {
                 );
             }
         }
-        let text = |value: &str| {
-            (1..=256).contains(&value.len())
-                && value.trim() == value
-                && value
-                    .bytes()
-                    .all(|b| (b' '..=b'~').contains(&b) && b != b'"' && b != b'\\')
-        };
         let kept: BTreeSet<_> = d.keep.iter().collect();
         for (key, valid) in [
             ("body", matches!(d.body.as_str(), "json" | "form")),
             (
                 "fixed",
-                d.fixed.iter().all(|(k, v)| request_header(k) && text(v)),
+                d.fixed
+                    .iter()
+                    .all(|(k, v)| request_header(k) && header_text(v)),
             ),
             (
                 "keep",
