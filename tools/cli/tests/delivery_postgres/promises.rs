@@ -788,7 +788,7 @@ impl World {
                     .any(|d| d.escalated || (d.attempts > 0 && !d.settled && !d.closed));
             assert!(
                 same || (lost || unclear) && !review,
-                "An installation was refused for nothing"
+                "An installation was refused for nothing: {out:?}"
             );
             let code: &[u8] = if same { b"Q502 " } else { b"Q504 " };
             assert!(out.stderr.starts_with(code), "{out:?}");

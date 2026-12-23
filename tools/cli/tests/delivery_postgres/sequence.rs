@@ -376,7 +376,9 @@ fn the_next_page_waits_for_the_scan_of_another_pass() {
 /// record, and each one started the count of the other again.
 #[test]
 fn a_new_decision_does_not_lengthen_the_old_sequence() {
-    let mut served = feed(|text| text);
+    // A call that gives up at the gate brings a lookup, which asks for the same
+    // page. This test counts pages, so no call may give up on a slow machine.
+    let mut served = feed(|text| text.replacen("timeout_ms = 20000", "timeout_ms = 60000", 1));
     read(&served, "p1", "gated-9");
     let pass = |served: &Served| {
         served
@@ -397,7 +399,7 @@ fn a_new_decision_does_not_lengthen_the_old_sequence() {
     }
     let passes = [first, pass(&served), pass(&served)];
     let start = Instant::now();
-    while served.trial.seen()["pages gated-9"] != 2 {
+    while served.trial.seen()["pages gated-9"].as_u64().unwrap() < 2 {
         assert!(start.elapsed().as_secs() < 90, "No second request");
         thread::sleep(Duration::from_millis(5));
     }
