@@ -343,11 +343,11 @@ docs:
 docs-check:
     node docs/research/portal/pack.mjs --check
 
-# Run every program of the new documentation and write its pages to pages/build/aivlang/docs.
+# Run the new or changed examples of the new documentation and write its pages to pages/build/aivlang/docs.
 guide:
     node docs/guide/build.mjs
 
-# Run the same checks without writing.
+# Run every example of the new documentation without writing its pages.
 guide-check:
     node docs/guide/build.mjs --check
 

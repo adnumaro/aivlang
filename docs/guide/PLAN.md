@@ -64,9 +64,9 @@ The sidebar has two tabs, as in Elixir. An entry opens to show the sections of i
 - Introduction to the Kit: `new`, `check`, `run`, `build`
 - Learning the language on demand: `teach`, `discover`, `context`, `describe`
 - Repairing a project: `repair`, `skeleton` and holes
-- Editing one operation: `ticket`, `fill`, `compose`
+- Editing one operation: `ticket`, `fill`, `compose`, `impact`
 - Generating and comparing decisions: `decide`, `witness`, `check-rule`
-- Reviewing a requirement: `advise`, `impact`, `reading`
+- Reviewing a requirement: `advise`, `reading`
 - Contracts: `form`, `contract`
 
 **Services on PostgreSQL** · 10 pages
@@ -103,7 +103,7 @@ The sidebar has two tabs, as in Elixir. An entry opens to show the sections of i
 - Patterns and guards
 - `aiv.toml`
 - `aivk` commands, 43 in dev.12
-- Diagnostics, 217 codes in dev.12
+- Diagnostics, 218 codes in dev.12
 - What you trust and known limits
 
 ### Modules
@@ -194,7 +194,7 @@ docs/guide/run.mjs            runs the programs of a page and asks the Kit what 
 docs/guide/guide.css, .js     look and menu
 ```
 
-`just guide` checks and builds. `just guide-check` only checks. Both need `just build` and Erlang. The builder imports the Markdown renderer of the book, `docs/research/portal/current.mjs`, without changing it.
+`just guide` checks and builds, and skips the examples that already passed with the same `aivk`. `just guide-check` runs them all and does not build. Both need `just build` and Erlang. The builder imports the Markdown renderer of the book, `docs/research/portal/current.mjs`, without changing it.
 
 A page has these kinds of block.
 
@@ -207,7 +207,13 @@ A page has these kinds of block.
 | `values` | Expressions, one on each line. All of them have to be `True` |
 | `toml` | The `aiv.toml` for the programs below it. Without one, a program runs with `aivk single` |
 | `aiv NAME` | The module `NAME` of that project |
+| `run` | Commands that run in order, in one folder for the whole page. The project is in `shop`, and `aiv main` writes its entry. `BASE`, `ID`, `REVISION`, `DIGEST` and `PUBLIC` take their value from the answer before |
+| `json FILE`, `text FILE`, `toml FILE` | A file that the commands use |
 | `sh` | A command for the reader. Nothing runs it |
+
+After a `run` block, `…` in the output stands for a part of a line and `...` for any number of lines. A long JSON object can take several lines, and all but the first start with a space.
+
+The lines `@commands NAME NAME` and `@diagnostics T` fill the two references with the text of the Kit.
 
 The page of a module explains each function and type under its name. The builder adds the signature, the effects and the summary from what the Kit says.
 
@@ -215,7 +221,7 @@ The check fails in these cases.
 
 - A program on a page does not give the output shown under it.
 - A module page lacks a function that the Kit exports or has one that does not exist, or a project never runs.
-- The command or diagnostic pages differ from what the Kit prints. (Phase 3)
+- The pages on commands and diagnostics leave one out, list one twice or name one that does not exist.
 - A page about services names no check, or names one that does not exist. (Phase 4)
 - A page outside Assumptions uses words such as "unproven", "we expect" or "probably".
 - A quote is not in the principles or the product definition, word for word.
@@ -231,7 +237,7 @@ The site build already searches everything it publishes for private terms. The n
 |---|---|---|
 | 1. Sample, done | The builder, both tabs and four real pages: Introduction, Pattern matching, Kernel and What counts as an assumption | The owner of the project has read them in a browser and approved the tone and the look |
 | 2. Language, done | The other 13 pages of Getting started, Kernel forms, the module pages for data, effects, streams and protocols, the changelog page and the references for syntax, operators and patterns | Every program and signature passes `just guide-check` |
-| 3. Kit | The seven Kit pages, `aiv.toml`, commands and diagnostics | The three references match the Kit |
+| 3. Kit, done | The seven Kit pages, `aiv.toml`, commands and diagnostics | The three references match the Kit |
 | 4. Services and targets | The 14 pages on services and targets, the seven module pages that go with them, the known limits and the three remaining pages of assumptions | Each page names a check, and that check has passed on this branch |
 | 5. Change over | New header with Home, Docs and Research, a new home page, a shorter README and updated project instructions | The site builds, the old links work and this file is gone |
 

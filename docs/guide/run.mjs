@@ -6,7 +6,8 @@ import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const kit = fileURLToPath(new URL('../../bin/aivk', import.meta.url));
-const kinds = ['aiv', 'output', 'values', 'types', 'sh', 'toml', 'input'];
+const kinds = ['aiv', 'output', 'values', 'types', 'sh', 'toml', 'input', 'run', 'json', 'text'];
+const file = ({kind, name}) => kind === 'aiv' ? name : name?.includes('.') && ['toml', 'json', 'text'].includes(kind);
 export const refused = output => /^[A-Z]+\d+ · /.test(output);
 
 /** The page with @@N@@ in place of block N, the blocks, and what is wrong with them. */
@@ -17,8 +18,8 @@ export function extract(id, source) {
   for (const [i, {kind, name}] of blocks.entries()) {
     const at = `${id}, block ${i + 1}`, before = blocks[i - 1], after = blocks[i + 1];
     const joined = text.includes(`@@${i - 1}@@\n\n@@${i}@@`);
-    if (!kinds.includes(kind) || name && kind !== 'aiv') problems.push(`${at} has the unknown kind "${kind}"`);
-    if (kind === 'output' && !(joined && (before.kind === 'input' || before.kind === 'aiv' && !before.name))
+    if (!kinds.includes(kind) || name && !file(blocks[i]) || ['json', 'text'].includes(kind) && !name) problems.push(`${at} has the unknown kind "${kind}"`);
+    if (kind === 'output' && !(joined && (['input', 'run'].includes(before.kind) || before.kind === 'aiv' && !before.name))
       || kind === 'input' && !(joined && before.kind === 'aiv')) problems.push(`${at} does not follow a program`);
     if (kind === 'aiv' && !name && !['output', 'input'].includes(after?.kind)
       || kind === 'input' && after?.kind !== 'output') problems.push(`${at} does not show its output`);
@@ -28,14 +29,28 @@ export function extract(id, source) {
 
 /** Every program of a page. A toml block starts a project, `aiv NAME` adds a module to it and `aiv` is its entry. */
 export function programs(id, blocks, problems = []) {
-  const list = [];
-  let manifest, modules = {}, entry = 'main', idle;
+  const list = [], commands = blocks.some(({kind}) => kind === 'run');
+  let manifest, modules = {}, entry = 'main', idle, session;
+  const step = item => {
+    if (!session) list.push(session = {at: id, steps: []});
+    session.steps.push(item);
+  };
   for (const [i, {kind, name, code}] of blocks.entries()) {
     const at = `${id}, block ${i + 1}`;
-    if (kind === 'toml') {
+    if (kind === 'run') {
+      // A command without an output block prints nothing.
+      const output = blocks[i + 1]?.kind === 'output' ? blocks[i + 1] : null;
+      step({at, command: code, output, expected: output?.code ?? ''}), idle = null;
+    }
+    else if (file(blocks[i]) && kind !== 'aiv') step({path: name, code});
+    else if (kind === 'toml') {
+      if (commands) session = null, step({path: 'shop/aiv.toml', code});
       if (idle) problems.push(`${idle} starts a project that never runs`);
       manifest = code, modules = {}, entry = code.match(/^entry = "(.+)"$/m)?.[1], idle = at;
-    } else if (kind === 'aiv' && name) modules[name] = code;
+    } else if (kind === 'aiv' && name) {
+      modules[name] = code;
+      if (commands) step({path: `shop/src/${name}.aivl`, code});
+    }
     else if (kind === 'aiv') {
       const input = blocks[i + 1]?.kind === 'input' ? blocks[i + 1].code : undefined;
       const output = blocks[i + (input === undefined ? 1 : 2)];
@@ -52,10 +67,11 @@ export function programs(id, blocks, problems = []) {
   return list;
 }
 
-export function aivk(args, input = '') {
+export const aivk = (args, input) => start(kit, args, input);
+function start(program, args, input = '', cwd) {
   return new Promise((resolve, reject) => {
-    const env = {PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'en_US.UTF-8', ERL_FLAGS: '+S 2:2'};
-    const child = spawn(kit, args, {env, timeout: 45000});
+    const env = {PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'en_US.UTF-8', ERL_FLAGS: '+S 2:2', KIT: kit};
+    const child = spawn(program, args, {env, cwd, timeout: 45000});
     let out = '', err = '';
     child.stdout.on('data', data => out += data);
     child.stderr.on('data', data => err += data);
@@ -82,6 +98,40 @@ export async function execute({manifest, modules, input}, command = ['run']) {
   }
 }
 
+/** Run the commands of a page in order, in one directory. The project of the page is in `shop`. */
+export async function play({steps}, check) {
+  const place = mkdtempSync(join(tmpdir(), 'aiv-guide-')), last = {};
+  // BASE, ID, REVISION, DIGEST and PUBLIC stand for the value in the answer before, as the reader would copy it.
+  const copied = text => text.replace(/\b(?:BASE|ID|REVISION|DIGEST|PUBLIC)\b/g, name => last[name] ?? name);
+  try {
+    for (const {path, code, command, ...rest} of steps) {
+      if (path) {
+        mkdirSync(dirname(join(place, path)), {recursive: true});
+        writeFileSync(join(place, path), (path.endsWith('.aivl') ? code : copied(code)) + '\n');
+        continue;
+      }
+      const {out} = await start('sh', ['-c', `aivk() { "$KIT" "$@"; }\n{ ${copied(command)}\n} 2>&1`], '', place);
+      for (const [, name, value] of out.matchAll(/"(base|id|revision)": ?"([^"]+)"/g)) last[name.toUpperCase()] = value;
+      last.DIGEST = out.match(/--expect ([0-9a-f]+)/)?.[1] ?? last.DIGEST;
+      last.PUBLIC = out.match(/^Public half.* ([0-9a-f]+)$/m)?.[1] ?? last.PUBLIC;
+      const problem = check({...rest, out: out.trimEnd()});
+      if (problem) return problem;
+    }
+    return null;
+  } finally {
+    rmSync(place, {recursive: true, force: true});
+  }
+}
+/** In an answer, … stands for a part of a line and a line with ... for any number of lines.
+ * The page breaks a long JSON object into lines, and all after the first start with a space. */
+export function fits(expected, actual) {
+  const line = text => text.split('…').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+  if (!expected) return !actual;
+  expected = expected.replace(/^\{.*(?:\n .*)+/gm, json => json.replace(/\n +/g, ''));
+  const pattern = expected.split('\n').map(text => text === '...' ? '(?:.*\n)*' : line(text) + '\n').join('');
+  return new RegExp(`^${pattern}$`).test(actual + '\n');
+}
+
 /** Run `work` over `items`, a few at a time. */
 export async function each(items, work) {
   const queue = [...items];
@@ -103,6 +153,7 @@ async function mistyped({at, types}) {
 /** A refusal shows the first lines of the message, each of them complete. */
 export async function wrong(program) {
   if (program.types) return mistyped(program);
+  if (program.steps) return play(program, ({at, expected, out}) => fits(expected, out) ? null : `${at} answered something else\n${out.replace(/^/gm, '    ')}`);
   // A service needs its database to run, so the page shows what aivk check says.
   const {status, out, err} = await execute(program, program.expected.startsWith('OK · ') ? ['check'] : ['run']);
   const fine = refused(program.expected) ? status !== 0 && err.startsWith(program.expected + '\n')

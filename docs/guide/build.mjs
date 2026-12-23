@@ -1,8 +1,9 @@
 // Run every program of the documentation, then write one HTML file per page.
 // Usage: node docs/guide/build.mjs [--check]. It needs just build and Erlang.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {escape, renderCurrent} from '../research/portal/current.mjs';
 import {siteHeader, siteStyles} from '../../pages/shell.mjs';
@@ -80,6 +81,38 @@ function describe(page) {
   page.text = parts.join('');
 }
 
+// Commands and diagnostics describe themselves. A page only puts them in groups, with lines such as
+// `@commands new check` and `@diagnostics T`, and has to name every one of them.
+const listing = async command => (await aivk([...command, '--help'])).out;
+const commands = [...(await listing([])).split('Options:')[0].matchAll(/^  ([a-z][a-z-]*) /gm)].map(match => match[1]).filter(name => name !== 'help');
+const sources = path => readdirSync(join(root, path), {recursive: true}).filter(file => extname(file) === '.rs').map(file => path + '/' + file);
+const codes = new Map([...new Set(['tools/cli/src', 'compiler/transition/src', 'compiler/core/src', 'compiler/frontend/src'].flatMap(sources)
+  .flatMap(file => Array.from(read(file).matchAll(/"([A-Z]{1,4}\d{2,3})"/g), match => match[1])))].sort().map(code => [code, null]));
+await each(codes.keys(), async code => {
+  const {status, out} = await aivk(['teach', '--error', code]);
+  status ? codes.delete(code) : codes.set(code, out.split('\n').slice(1).join('\n').trim());
+});
+async function group(page) {
+  const found = {commands: new Set(), diagnostics: new Set()};
+  const plain = code => `@@${page.blocks.push({kind: 'plain', code}) - 1}@@`;
+  const lines = await Promise.all(page.text.split('\n').map(async line => {
+    const [, kind, names] = line.match(/^@(commands|diagnostics) (.+)$/) ?? [];
+    if (!kind) return line;
+    const chosen = kind === 'commands' ? names.split(' ') : [...codes.keys()].filter(code => names.split(' ').some(start => code.startsWith(start) && /^\d/.test(code.slice(start.length))));
+    for (const name of chosen) found[kind].has(name) ? problems.push(`${page.id} lists ${name} twice`) : found[kind].add(name);
+    return (await Promise.all(chosen.map(async name => {
+      if (kind === 'diagnostics') return `### ${name}\n\n${plain(codes.get(name))}`;
+      const [about, usage] = (await listing([name])).trim().split(/\n\n(?=Usage: )/);
+      return `### ${name}\n\n${plain(about)}\n\n@@${page.blocks.push({kind: 'signature', code: usage ?? ''}) - 1}@@`;
+    }))).join('\n\n');
+  }));
+  page.text = lines.join('\n');
+  for (const [kind, all] of [['commands', commands], ['diagnostics', [...codes.keys()]]]) if (found[kind].size) {
+    const missing = all.filter(name => !found[kind].has(name)), extra = [...found[kind]].filter(name => !all.includes(name));
+    if (missing.length || extra.length) problems.push(`${page.id} ${missing.length ? 'does not list ' + missing.join(' ') : 'lists unknown ' + extra.join(' ')}`);
+  }
+}
+
 for (const page of written) {
   const {id, title, source} = page;
   if (!source.startsWith(`# ${title}\n`)) problems.push(`${id} does not start with its title in menu.json`);
@@ -88,6 +121,7 @@ for (const page of written) {
   problems.push(...found);
   page.programs = programs(id, blocks, problems);
   if (title.startsWith('aiv/')) describe(page);
+  await group(page);
   // A quote repeats the project's own words. A note starts with a bold title instead.
   for (const [, quote] of page.text.matchAll(/^> (?!\*\*)(.+)$/gm))
     if (!origins.includes(quote.replaceAll('**', ''))) problems.push(`${id} quotes "${quote.slice(0, 40)}...", which is not in the principles`);
@@ -96,11 +130,20 @@ for (const page of written) {
   if (hedge) problems.push(`${id} says "${hedge[0]}". Move that statement to Assumptions`);
 }
 
+// A build skips the examples that passed before with this Kit and this runner. --check runs them all.
 const list = written.flatMap(page => page.programs);
+const digest = (...parts) => parts.reduce((hash, part) => hash.update(part), createHash('sha256')).digest('hex');
+const same = digest(readFileSync(join(root, 'bin/aivk')), read('docs/guide/run.mjs'));
+const memory = join(root, 'pages/build/guide-passed.json');
+const passed = new Set(!checkOnly && existsSync(memory) ? JSON.parse(readFileSync(memory, 'utf8')) : []);
+const now = new Set();
 await each(list, async program => {
-  const problem = await wrong(program);
-  if (problem) problems.push(problem);
+  const {at, ...rest} = program, key = digest(same, JSON.stringify(rest).replace(/"at":"[^"]*"/g, ''));
+  const problem = passed.has(key) ? null : await wrong(program);
+  problem ? problems.push(problem) : now.add(key);
 });
+mkdirSync(join(root, 'pages/build'), {recursive: true});
+writeFileSync(memory, JSON.stringify([...now]));
 
 function highlight(code) {
   const token = /f?"(?:\\.|[^"\\])*"|\b(?:case|let|if|as)\b|\b[A-Z]\w*|^[a-z]\w*|\b[a-z]\w*(?=\()|\b\d\w*(?:\.\d+)?|\|>|->|<>|==|!=|&&|\|\||[<>]=?\.?|[!=]/gm;
@@ -117,10 +160,12 @@ const caption = text => `<div class="file">${escape(text)}</div>`;
 function example(blocks, i) {
   const {kind, name, code} = blocks[i];
   const result = (label, text) => `<div class="result ${label === 'Refused' ? 'refused' : ''}"><span>${label}</span>${text === undefined ? '' : pre(escape(text))}</div>`;
+  if (kind === 'plain') return `<p>${escape(code)}</p>`;
   if (kind === 'signature') return `<div class="signature">${pre(highlight(code))}</div>`;
   if (kind === 'output' || kind === 'input') return '';
-  if (kind === 'toml') return `<div class="example">${caption('aiv.toml')}${pre(escape(code))}</div>`;
-  if (name) return `<div class="example">${caption(`src/${name}.aivl`)}${pre(highlight(code))}</div>`;
+  if (kind === 'toml' && !name) return `<div class="example">${caption('aiv.toml')}${pre(escape(code))}</div>`;
+  if (name) return `<div class="example">${caption(kind === 'aiv' ? `src/${name}.aivl` : name)}${pre(kind === 'aiv' ? highlight(code) : escape(code))}</div>`;
+  if (kind === 'run') return `<div class="example">${pre(escape(code))}${blocks[i + 1]?.kind === 'output' ? result('Output', blocks[i + 1].code) : ''}</div>`;
   if (kind === 'values') return `<div class="example">${pre(highlight(code))}${result('All true')}</div>`;
   if (kind === 'types') return `<div class="example types"><pre tabindex="0"><code>${code.split('\n').map(line => line.split(/ {2,}/))
     .map(([value, type]) => `<span>${highlight(value)}</span><i>${escape(type)}</i>`).join('\n')}</code></pre></div>`;
@@ -222,4 +267,4 @@ if (!checkOnly) {
   for (const [name, text] of html) writeFileSync(join(target, name), text);
   for (const name of ['guide.css', 'guide.js']) writeFileSync(join(target, name), readFileSync(join(here, name)));
 }
-console.log(`OK · ${written.length} of ${pages.size} pages written · ${list.length} programs run with aivk ${version}`);
+console.log(`OK · ${written.length} of ${pages.size} pages written · ${list.flatMap(item => item.steps?.filter(step => step.command) ?? item).length} examples run with aivk ${version}`);
