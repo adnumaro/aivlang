@@ -28,6 +28,8 @@ closed() { echo "closed   $1"; closed=$((closed + 1)); }
 still() { echo "open     $1 · $2"; open=$((open + 1)); }
 skip() { echo "skipped  $1 · this Kit has no $2"; skipped=$((skipped + 1)); }
 first() { printf '%s' "$1" | head -1 | cut -c1-120; }
+# What a command says of a project, without the advice that can stand before it.
+verdict() { "$kit" "$@" 2>&1 | grep -v '^Advisory · '; }
 
 # A repair that would change what the program means must be left to the author.
 repair_decides() {
@@ -59,7 +61,7 @@ rule_answers() {
 decisions() { "$kit" reading compare "$@" 2>&1 | grep -o '"where":' | wc -l | tr -d ' '; }
 
 check_refuses() {
-  out=$("$kit" check "$here/$3" 2>&1)
+  out=$(verdict check "$here/$3")
   case "$out" in
     "$2"*) closed "$1 $3" ;;
     OK*) still "$1 $3" "aivk check prints OK" ;;
@@ -119,7 +121,7 @@ samples = $line/" "$work/aiv.toml" > "$work/pinned" && mv "$work/pinned" "$work/
     *) mkdir "$work/samples"; cp "$here/samples/$found" "$work/samples/shop.toml" ;;
   esac
   # shellcheck disable=SC2086 # One of the commands below takes an option.
-  "$kit" ${command:-check} "$work" 2>&1
+  verdict ${command:-check} "$work"
   rm -r "$work"
 }
 
@@ -287,7 +289,7 @@ queue_agrees() {
   hex=$(printf '5d%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32)
   # The host refuses two equal keys before it looks at the program.
   other=$(echo "$hex" | tr 5 6)
-  said=$("$kit" check "$here/queue/$2" 2>&1)
+  said=$(verdict check "$here/queue/$2")
   out=$(GATEWAY_KEY=synthetic AIV_PAYMENTS_KEY=$hex AIV_DISPATCH_KEY=$other \
     "$kit" dispatch "$here/queue/$2" --postgres pay 2>&1)
   case "$said $out" in
@@ -460,7 +462,7 @@ deep_reply() {
   judged <<EOF
 $(reply 1 "$lists$(printf '%s' "$lists" | tr '[' ']')")
 EOF
-  out=$(PATH="$work/bin:$PATH" "$kit" check "$work" 2>&1)
+  out=$(PATH="$work/bin:$PATH" verdict check "$work")
   rm -r "$work"
   case "$out" in
     OK*) closed "$1 a reply of 100,000 lists" ;;
@@ -577,57 +579,6 @@ argument_shown() {
     *'--x\u202eKO'*) closed "P2 argument of aivk check" ;;
     *) still "P2 argument of aivk check" "it is repeated as it came" ;;
   esac
-}
-
-# A Kit of before took 40 GB for this reply, and its script went on when the Kit was
-# gone. So a program named escript gives the real one a heap that ends it.
-judged() {
-  work=$(mktemp -d) || return
-  cp -R "$here/outcome/base/." "$work"
-  mkdir "$work/samples" "$work/bin" "$work/tmp"
-  printf '#!/bin/sh\necho $$ >> "%s/pids"\nERL_FLAGS="+hmax 67108864 +hmaxk true" exec "%s" "$@"\n' "$work" "$(command -v escript)" > "$work/bin/escript"
-  chmod +x "$work/bin/escript"
-  cat > "$work/samples/shop.toml"
-  digest=$(openssl dgst -sha256 -r "$work/samples/shop.toml" | cut -d' ' -f1)
-  sed "s/^error = \"Problem\"\$/&\\
-samples = { replies = $(grep -c '^expect = ' "$work/samples/shop.toml"), sha256 = \"$digest\" }/; s/^max_bytes = .*/max_bytes = 1048576/" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
-}
-reply() { printf '[find.r%s]\nexpect = "Unknown"\nstatus = 200\nbody = "%s"\n\n' "$1" "$2"; }
-
-# 100,000 lists, one inside the other. No reply of that size needs 512 MB.
-deep_reply() {
-  lists=$(printf '%100000s' '' | tr ' ' '[')
-  judged <<EOF
-$(reply 1 "$lists$(printf '%s' "$lists" | tr '[' ']')")
-EOF
-  out=$(PATH="$work/bin:$PATH" "$kit" check "$work" 2>&1)
-  rm -r "$work"
-  case "$out" in
-    OK*) closed "$1 a reply of 100,000 lists" ;;
-    *) still "$1 a reply of 100,000 lists" "the script that compares it needs more than 512 MB · $(first "$out")" ;;
-  esac
-}
-
-# The Kit is killed while its script has seconds of work left.
-script_alone() {
-  numbers=$(printf '%40000s' '' | sed 's/ /1,/g')
-  judged <<EOF
-$(i=0; while [ "$i" -lt 6 ]; do reply "$i" "[${numbers}1]"; i=$((i + 1)); done)
-EOF
-  TMPDIR="$work/tmp" PATH="$work/bin:$PATH" "$kit" check "$work" >/dev/null 2>&1 &
-  asked=$!
-  left=100
-  while [ "$left" -gt 0 ] && ! [ -s "$work/pids" ]; do sleep 0.1; left=$((left - 1)); done
-  kill -9 "$asked" 2>/dev/null
-  wait "$asked" 2>/dev/null
-  pid=$(head -1 "$work/pids" 2>/dev/null)
-  left=300
-  while [ "$left" -gt 0 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.1; left=$((left - 1)); done
-  if [ -z "$pid" ]; then still "$1 the Kit killed during a check" "no script started"
-  elif kill -9 "$pid" 2>/dev/null; then still "$1 the Kit killed during a check" "its script goes on"
-  elif [ -n "$(find "$work/tmp" -name results.json)" ]; then still "$1 the Kit killed during a check" "its script finished for nobody"
-  else closed "$1 the Kit killed during a check"; fi
-  rm -r "$work"
 }
 
 # One container of several fails to start. The others found a difference. A

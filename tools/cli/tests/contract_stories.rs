@@ -1213,8 +1213,8 @@ const ODD: [(&str, &str); 42] = [
     ),
     ("A type has no parameters", "X(a) = X(b a)"),
     ("P007", "import main\nX(b Int)"),
-    ("The file holds types", "x = 1"),
-    ("The file holds types", "X(b Int)\nx = 1"),
+    ("The file holds only types", "x = 1"),
+    ("The file holds only types", "X(b Int)\nx = 1"),
     ("The type of a field", "X(b Float)"),
     ("The type of a field", "X(b fn(Int) -> Int)"),
     ("The type of a field", "X(b Result(Int, String))"),
@@ -1226,8 +1226,8 @@ const ODD: [(&str, &str); 42] = [
         "Types nest at most six",
         "A(b B)\nB(b C)\nC(b D)\nD(b E)\nE(b F)\nF(b G)\nG(b Int)",
     ),
-    ("Only the inputs of a call", "X = A | OneInput"),
-    ("What comes back holds no type", "K(Int)\nX(b K)"),
+    ("The name ChargeInput is reserved", "X = A | OneInput"),
+    ("A reply holds no wrapper", "K(Int)\nX(b K)"),
     ("P003", "X(a Int) extra"),
 ];
 
