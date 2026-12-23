@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_9fe5af6fc45430::t_4b86914eb1d156 9-10
+bench/escapes/README.md
+  s_9fe5af6fc45430::t_141859a79e6e4b 78
+  s_9fe5af6fc45430::t_4b86914eb1d156 79,106
+docs/research/escapes.md
+  s_9fe5af6fc45430::t_4b86914eb1d156 19,167-168,225,227-233,375,386,397
+  s_9fe5af6fc45430::t_141859a79e6e4b 224,226
+tools/cli/src/contract/sheet.rs
+  s_9fe5af6fc45430::t_4b86914eb1d156 490,497
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "34df0b4834c3c2f8ea123c4f9698d4a37c3516be",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
