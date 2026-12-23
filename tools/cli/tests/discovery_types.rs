@@ -12,7 +12,7 @@ fn project(app: &str, policy: &str) -> TempDir {
     fs::write(dir.path().join("src/app.aivl"), app).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        format!("edition=3\nentry='app'\n[modules.app]\nexports=['main']\n{policy}"),
+        format!("entry='app'\n[modules.app]\nexports=['main']\n{policy}"),
     )
     .unwrap();
     dir
@@ -52,42 +52,50 @@ fn reject(dir: &TempDir, op: &str, flags: &[&str]) {
 
 fn records() -> TempDir {
     let dir = project(
-        "import domain as d
-type User { User(id: Int) }
-pub pure main() { 0 }
-pure route(request: d.Request, local: User) { 0 }
-pure remote_id(user: d.User) { user.id }
-pure local_id(user: User) { user.id }
-pure increment(n: Int) { n + 1 }",
-        "imports=['domain']\n[modules.domain]",
+        "main = 0
+route request Request local staff.User = 0
+remote_id user domain.User = user.id
+local_id user staff.User = user.id
+increment n = n + 1",
+        "imports=['domain','staff','vault']
+[modules.domain]
+imports=['vault']
+[modules.staff]
+[modules.vault]
+exports=['issue']",
     );
-    fs::write(
-        dir.path().join("src/domain.aivl"),
-        "pub type User { User(id: Int) }
-pub type Box(a) { Box(value: a) }
-pub opaque type Token { Token(secret: Int) }
-pub type Request { Request(owner: Box(User), token: Token) }",
-    )
-    .unwrap();
+    for (module, source) in [
+        (
+            "domain",
+            "User(id Int)
+Box(a) = Box(value a)
+Request(owner Box(User), token Token)",
+        ),
+        // The same name in another module. Then a type that only its module builds.
+        ("staff", "User(id Int)"),
+        ("vault", "Token(secret String)\nissue text = Token(text)"),
+    ] {
+        fs::write(dir.path().join(format!("src/{module}.aivl")), source).unwrap();
+    }
     dir
 }
 
 #[test]
 fn nested_fields_substitute_generic_arguments_and_preserve_nominal_identity() {
     let dir = records();
-    for selector in ["request.owner.value", "d.User"] {
+    for selector in ["request.owner.value", "domain.User"] {
         expect(
             &dir,
             "app.route",
             &["--from", selector, "--to", "request.owner.value.id"],
-            &["remote_id(d.User)->Int"],
+            &["remote_id(domain.User)->Int"],
         );
     }
     expect(
         &dir,
         "app.route",
         &["--from", "local"],
-        &["local_id(User)->Int"],
+        &["local_id(staff.User)->Int"],
     );
     expect(
         &dir,
@@ -100,16 +108,12 @@ fn nested_fields_substitute_generic_arguments_and_preserve_nominal_identity() {
 #[test]
 fn unqualified_type_imports_accept_the_name_printed_in_the_signature() {
     let dir = project(
-        "import domain.{type User as Person} as _
-pub pure main() { 0 }
-pure identify(user: Person) { user.id }",
-        "imports=['domain']\n[modules.domain]",
+        "main = 0
+identify user Person = user.id",
+        "imports=['domain']\n[modules.domain]\n[modules.staff]",
     );
-    fs::write(
-        dir.path().join("src/domain.aivl"),
-        "pub type User { User(id: Int) }",
-    )
-    .unwrap();
+    fs::write(dir.path().join("src/domain.aivl"), "Person(id Int)").unwrap();
+    fs::write(dir.path().join("src/staff.aivl"), "User(id Int)").unwrap();
     expect(
         &dir,
         "app.main",
@@ -125,7 +129,7 @@ fn inaccessible_fields_and_invalid_selectors_are_diagnostics() {
     for flags in [
         ["--from", "request.owner.unknown"],
         ["--from", "request.token.secret"],
-        ["--to", "d.Box"],
+        ["--to", "Box"],
         ["--to", "List(Int, String)"],
         ["--args", "Result(Int, String"],
         ["--args", "Int,,String"],
@@ -138,11 +142,11 @@ fn inaccessible_fields_and_invalid_selectors_are_diagnostics() {
 fn default_search_uses_each_named_input_and_empty_arguments_match_only_nullary_calls() {
     let dir = project(
         "main = 0
-route x:Int enabled:Bool = x
-increase n:Int = n + 1
-show label:String enabled:Bool = label
-label text:String = text
-empty = false",
+route x Int enabled Bool = x
+increase n = n + 1
+show label String enabled Bool = label
+label text String = text
+empty = False",
         "",
     );
     expect(
@@ -152,19 +156,21 @@ empty = false",
         &["increase(Int)->Int", "show(String,Bool)->String"],
     );
     reject(&dir, "app.main", &[]);
-    expect(&dir, "app.main", &["--args", "()"], &["empty()->Bool"]);
+    expect(&dir, "app.main", &["--args", "()"], &["empty->Bool"]);
 }
 
 #[test]
 fn ordered_inputs_and_return_share_candidate_bindings_but_caller_variables_stay_rigid() {
     let dir = project(
-        "pub pure main() { 0 }
-pure route(x: a, y: b, xs: List(a)) { x }
-pure choose(first: item, rest: List(item)) -> item { first }
-pure increase(n: Int) { n + 1 }",
+        "main = 0
+route x y xs = choose(x, xs)
+choose first rest = case rest
+  [item, ..] -> item
+  [] -> first
+increase n = n + 1",
         "",
     );
-    let choose = &["choose(item,List(item))->item"];
+    let choose = &["choose(a,List(a))->a"];
     for (args, required) in [("x,xs", "x"), ("String, List(String)", "String")] {
         expect(
             &dir,
@@ -199,8 +205,8 @@ pure increase(n: Int) { n + 1 }",
 #[test]
 fn argument_commas_inside_a_type_belong_to_that_selector() {
     let dir = project(
-        "pub pure main() { 0 }
-pure fallback(result: Result(Int, List(String)), text: String) { text }",
+        "main = 0
+fallback result Result(Int, List(String)) text String = text",
         "",
     );
     expect(
@@ -217,8 +223,8 @@ fn tuple_types_in_printed_signatures_can_be_used_as_selectors() {
     expect(
         &dir,
         "app.main",
-        &["--args", "List(#(String,json.Value))"],
-        &["json.obj(List(#(String,json.Value)))->json.Value"],
+        &["--args", "List(#(String,Value))"],
+        &["json.obj(List(#(String,Value)))->Value"],
     );
 }
 
@@ -233,25 +239,18 @@ fn json_value_lists_only_the_four_concrete_inputs_accepted_by_the_checker() {
         json!({
             "ok": true, "operation": "app.main",
             "functions": [
-                {"operation":"aiv/json.value", "signature":"json.value(Bool)->json.Value"},
-                {"operation":"aiv/json.value", "signature":"json.value(Int)->json.Value"},
-                {"operation":"aiv/json.value", "signature":"json.value(String)->json.Value"},
-                {"operation":"aiv/json.value", "signature":"json.value(json.Value)->json.Value"}
+                {"operation":"aiv/json.value", "signature":"json.value(Bool)->Value"},
+                {"operation":"aiv/json.value", "signature":"json.value(Int)->Value"},
+                {"operation":"aiv/json.value", "signature":"json.value(String)->Value"},
+                {"operation":"aiv/json.value", "signature":"json.value(Value)->Value"}
             ]
         })
     );
     expect(
         &dir,
         "app.main",
-        &[
-            "--name",
-            "json.value",
-            "--args",
-            "String",
-            "--to",
-            "json.Value",
-        ],
-        &["json.value(String)->json.Value"],
+        &["--name", "json.value", "--args", "String", "--to", "Value"],
+        &["json.value(String)->Value"],
     );
     for input in ["Float", "List(String)"] {
         expect(
@@ -269,27 +268,35 @@ fn constructors_report_order_without_revealing_an_opaque_representation() {
     expect(
         &dir,
         "app.route",
-        &["--name", "d.Request"],
-        &["d.Request(owner:d.Box(d.User),token:d.Token)->d.Request"],
+        &["--name", "Request"],
+        &["Request(owner Box(domain.User),token Token)->Request"],
     );
     expect(
         &dir,
         "app.route",
-        &["--name", "d.User", "--args", "Int", "--to", "d.User"],
-        &["d.User(id:Int)->d.User"],
+        &[
+            "--name",
+            "domain.User",
+            "--args",
+            "Int",
+            "--to",
+            "domain.User",
+        ],
+        &["domain.User(Int)->domain.User"],
     );
     expect(
         &dir,
         "app.route",
-        &["--name", "d.User", "--args", "String"],
+        &["--name", "domain.User", "--args", "String"],
         &["none"],
     );
-    expect(&dir, "app.route", &["--name", "d.Token"], &["none"]);
-    expect(&dir, "app.route", &["--name", "domain.User"], &["none"]);
+    expect(&dir, "app.route", &["--name", "Token"], &["none"]);
+    // Two modules declare User, so the name alone selects none.
+    reject(&dir, "app.route", &["--name", "User"]);
     expect(
         &dir,
         "app.route",
-        &["--name", "d.Box", "--args", "Int", "--to", "d.Box(String)"],
+        &["--name", "Box", "--args", "Int", "--to", "Box(String)"],
         &["none"],
     );
 }
@@ -316,11 +323,11 @@ fn nullary_and_record_error_constructors_are_verified_in_the_callers_scope() {
     };
     assert_eq!(
         query("domain.Error", "String,String"),
-        json!([{"operation":"domain.Error","signature":"domain.Error(field:String,reason:String)->domain.SignupError"}])
+        json!([{"operation":"domain.Error","signature":"domain.Error(field String,reason String)->SignupError"}])
     );
     assert_eq!(
-        query("domain.Missing", "()")[0]["signature"],
-        "domain.Missing->domain.SignupError"
+        query("Missing", "()")[0]["signature"],
+        "Missing->SignupError"
     );
     assert_eq!(query("domain.Error", "String"), json!([]));
 }

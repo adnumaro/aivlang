@@ -1,1 +1,0 @@
-{"code":"P003","column":3,"file":"src/main.aivl","hint":"Use Boolean rows ending in _ -> result. Match a list with case xs { [] -> 0 [x, ..rest] -> x }.","line":42,"message":"Write one condition -> result per line.","ok":false}

@@ -24,7 +24,7 @@ edges!Print =
   let _ = request(17,repeat("\u{800}",1365) <> "aa")
   pressure(18,repeat("中",1366))
 
-pressure id:Int s:String!Print =
+pressure id s!Print =
   id > 37 -> finish()
   _ -> reject(id,s)
 
@@ -36,12 +36,12 @@ finish!Print =
   let _ = request(38,"a")
   request(39,"b")
 
-repeat unit:String count:Int =
+repeat unit count =
   count == 0 -> ""
   count%2 == 1 -> unit <> repeat(unit,count-1)
   _ -> repeat(unit <> unit,count/2)
 
-request id:Int s:String!Print =
+request id s String!Print =
   let reply = gate.main(#{id:id,text:s,bytes:1})
-  reply@id(0) == id -> ~p(reply@status("missing"))
-  _ -> ~p"wrong id"
+  reply@id(0) == id -> print(reply@status("missing"))
+  _ -> print("wrong id")

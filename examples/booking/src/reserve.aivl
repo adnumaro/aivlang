@@ -1,12 +1,11 @@
-valid items:List(domain.Item) =
-  case items
-    [] -> True
-    [item, ..rest] -> item.sku != "" && item.units > 0 && valid(rest)
+valid items List(Item) = case items
+  [] -> True
+  [item, ..rest] -> item.sku != "" && item.units > 0 && valid(rest)
 
-main key:String next:domain.Reservation prior:Result(domain.Reservation,Nil) =
+main key next Reservation prior =
   let allowed = case prior
-    Error(Nil) -> next.stage == domain.Held
-    Ok(old) -> old.stage == domain.Held && old.items == next.items && next.stage != domain.Held
-  key == "" || next.items == [] || !valid(next.items) -> tx.Reject("bad_items")
-  !allowed -> tx.Reject("bad_transition")
-  _ -> tx.Commit
+    Error(Nil) -> next.stage == Held
+    Ok(old) -> old.stage == Held && old.items == next.items && next.stage != Held
+  key == "" || next.items == [] || !valid(next.items) -> Reject("bad_items")
+  !allowed -> Reject("bad_transition")
+  _ -> Commit

@@ -5,7 +5,7 @@ lines texts!Print = case texts
   [text, ..rest] -> line(tag(text) <> " " <> exact(text) <> " " <> any(text),rest)
 
 line text rest!Print =
-  let _ = ~p"$text"
+  let _ = print(text)
   lines(rest)
 
 tag text = case <<text:utf8>>

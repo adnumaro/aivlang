@@ -1,11 +1,10 @@
-edition = 2
 entry = "main"
 
 [modules.main]
 imports = ["inventory", "aiv/console"]
 calls = ["inventory.step"]
 exports = ["main"]
-grants = ["Print", "Abort"]
+grants = ["Print"]
 
 [modules.inventory]
 exports = ["step"]

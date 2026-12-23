@@ -6,23 +6,23 @@ The [six-language study](benchmarks.md) follows this earlier pilot. It adds appl
 
 ## A paired pilot before 0.2
 
-Six fresh agents each received one brief, without conversation history, tools or feedback. A separate agent had already prepared [the cases](lab/pilot/cases.json) from the requirements without seeing the submissions. The agents used the same default model settings and shared the same host. The briefs forbade file access and no tools were called. The separation was procedural. The cases are public now.
+Six fresh agents each received one brief, without conversation history, tools or feedback. A separate agent had already prepared [the cases](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/cases.json) from the requirements without seeing the submissions. The agents used the same default model settings and shared the same host. The briefs forbade file access and no tools were called. The separation was procedural. The cases are public now.
 
 | Task | Aiv files, tokens | Gleam files, tokens | Observations per language |
 |---|---:|---:|---|
-| Publish once, reject stale revisions | [88](lab/pilot/submissions/aiv/publish.aivl) | [79](lab/pilot/submissions/gleam/publish.gleam) + [8](lab/pilot/submissions/gleam/publish.toml) | 14 calls, 4 writes |
-| Claim a seat, handle retries and disabled access | [97](lab/pilot/submissions/aiv/claim.aivl) | [89](lab/pilot/submissions/gleam/claim.gleam) + [8](lab/pilot/submissions/gleam/claim.toml) | 18 calls, 4 writes |
-| Classify sensor readings with a mute rule | [74](lab/pilot/submissions/aiv/alarm.aivl) | [74](lab/pilot/submissions/gleam/alarm.gleam) + [3](lab/pilot/submissions/gleam/alarm.toml) | 16 calls, 0 writes |
+| Publish once, reject stale revisions | [88](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/submissions/aiv/publish.aivl) | [79](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/submissions/gleam/publish.gleam) + [8](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/submissions/gleam/publish.toml) | 14 calls, 4 writes |
+| Claim a seat, handle retries and disabled access | [97](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/submissions/aiv/claim.aivl) | [89](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/submissions/gleam/claim.gleam) + [8](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/submissions/gleam/claim.toml) | 18 calls, 4 writes |
+| Classify sensor readings with a mute rule | [74](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/submissions/aiv/alarm.aivl) | [74](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/submissions/gleam/alarm.gleam) + [3](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/submissions/gleam/alarm.toml) | 16 calls, 0 writes |
 
-**What we counted.** Submitted files totaled 259 tokens for Aiv and 261 for Gleam including its separate effect files. Briefs added 795 and 780 respectively, giving 1,054 and 1,041. The [plan](lab/pilot/plan.json) counts each file with `o200k_base`. No billing data, internal reasoning, latency, retries or long-term maintenance costs were measured. The sample consists of three paired tasks. The 48 calls per language are repeated observations within those tasks.
+**What we counted.** Submitted files totaled 259 tokens for Aiv and 261 for Gleam including its separate effect files. Briefs added 795 and 780 respectively, giving 1,054 and 1,041. The [plan](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/plan.json) counts each file with `o200k_base`. No billing data, internal reasoning, latency, retries or long-term maintenance costs were measured. The sample consists of three paired tasks. The 48 calls per language are repeated observations within those tasks.
 
 **What ran.** Aiv 0.1.0 built its executable. Gleam 1.19.2 compiled the original Gleam code natively. Both used the same Erlang store. For static checking only, the [runner](lab/pilot/run.py) attached each external contract to a temporary copy of a single-line declaration. This narrow adapter does not support arbitrary Gleam projects. Contracts were illustrated in each brief and the function bodies use essentially the same syntax. There was no repository navigation or repair loop.
 
-**What we observed.** The [BEAM observer](lab/pilot/observe.escript) traced the ordered keys and values passed to `aiv_rt:put_value/2` separately from each reply. In both languages it detected omitted, misdirected and duplicate writes even though all six mutants passed static checking. Double writes escaped a response-only check on every call. These are calls to a volatile store. They establish neither durability nor atomicity.
+**What we observed.** The [BEAM observer](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/docs/research/lab/pilot/observe.escript) traced the ordered keys and values passed to `aiv_rt:put_value/2` separately from each reply. In both languages it detected omitted, misdirected and duplicate writes even though all six mutants passed static checking. Double writes escaped a response-only check on every call. These are calls to a volatile store. They establish neither durability nor atomicity.
 
 **Coverage cost.** A valid sensor implementation using a local closure passed all 16 calls in native Gleam. Both Aiv and Gleam under the shared checker rejected it with `E203`. This isolates a cost of the analysis shared by both checked conditions.
 
-**Replay.** From the project root run `just pilot` with the [build prerequisites](../../README.md), Gleam 1.19.2 and Erlang/OTP 29. This checks the current compiler version against Cargo.toml, then compares every outcome and count against the [0.1.0 record](lab/pilot/results.json) with Gleam held at 1.19.2. Compatibility replays with 0.2.0-dev.1 and 0.2.0-dev.2 matched. It used the original unscoped API. It does not call an AI model. The six [briefs](lab/pilot/briefs/) and source responses are available in the archive. Run only reviewed submissions on a trusted host.
+**Replay.** At the [tag of dev.11](../../bench/README.md#replay-an-old-trial) run `just pilot` with the [build prerequisites](../../README.md), Gleam 1.19.2 and Erlang/OTP 29. This checks the current compiler version against Cargo.toml, then compares every outcome and count against the [0.1.0 record](lab/pilot/results.json) with Gleam held at 1.19.2. Compatibility replays with 0.2.0-dev.1 and 0.2.0-dev.2 matched. It used the original unscoped API. It does not call an AI model. The six [briefs](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/docs/research/lab/pilot/briefs) and source responses are available in the archive. Run only reviewed submissions on a trusted host.
 
 ### Can a patch grant itself more authority?
 
@@ -60,7 +60,7 @@ By extending the HumanEval tests, [EvalPlus](https://proceedings.neurips.cc/pape
 
 ## Does binding the target require more tokens?
 
-**Observed in two examples.** Run `just intent-cost` to check the [saved counts](lab/intent_cost.json) with the [measurement script](lab/intent_cost.py). Both examples use Aiv 0.2.0-dev.2. The tokenizer is `o200k_base` from tiktoken 0.14.0. Each source file, manifest and complete `context --json` response is counted separately, including its final newline.
+**Observed in two examples.** At the same tag run `just intent-cost` to check the [saved counts](lab/intent_cost.json) with the [measurement script](lab/intent_cost.py). Both examples use Aiv 0.2.0-dev.2. The tokenizer is `o200k_base` from tiktoken 0.14.0. Each source file, manifest and complete `context --json` response is counted separately, including its final newline.
 
 | Input | [Raw store](../../examples/publishing/) | [Request library](../../examples/intent/) | Change |
 |---|---:|---:|---:|

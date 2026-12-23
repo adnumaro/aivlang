@@ -1,6 +1,7 @@
 //! First-order effect checking on Gleam's typed syntax tree.
 //! Grants authorize local use of primitives. A function's effects
 //! also include the effects of the operations it calls.
+use crate::equations::words::{Change, respelled};
 use crate::{Diagnostic, Policy, once, outbound, resources};
 use aiv_core::{
     ast::{
@@ -48,18 +49,20 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         };
     }
     let effect = match name {
-        "aiv/privacy.reply" | "aiv/privacy.deny" => return Some(Primitive::Pure),
+        "aiv/privacy.reply" | "aiv/privacy.deny" | "aiv/$template.decimal" => {
+            return Some(Primitive::Pure);
+        }
         "aiv/flow.run" | "aiv/text.length" | "aiv/text.bytes" | "aiv/text.trim"
         | "aiv/text.nonblank" | "aiv/text.matches" | "aiv/list.length" => {
             return Some(Primitive::Pure);
         }
         "aiv/dict.new" | "aiv/dict.get" | "aiv/dict.insert" | "aiv/dict.delete"
         | "aiv/dict.size" => return Some(Primitive::Pure),
-        "aiv/console.println" => Some("Print"),
+        "aiv/console.println" | "aiv/console.print" => Some("Print"),
         "aiv/external/decimal.add"
         | "aiv/external/gleam_string.reverse"
         | "aiv/external/gleam_string.uppercase" => Some("External"),
-        "aiv/observe.tap" => Some("Trace"),
+        "aiv/observe.tap" | "aiv/observe.trace" => Some("Trace"),
         "aiv/clock.now" => Some("Clock"),
         "aiv/store.get" => Some("Read"),
         "aiv/store.put" => Some("Write"),
@@ -84,7 +87,7 @@ pub(crate) fn function_name(expr: &TypedExpr) -> Option<String> {
     Some(format!("{module}.{name}"))
 }
 
-fn is_constructor(expr: &TypedExpr) -> bool {
+pub(crate) fn is_constructor(expr: &TypedExpr) -> bool {
     match expr {
         TypedExpr::Var { constructor, .. } => constructor.variant.is_record(),
         TypedExpr::ModuleSelect {
@@ -185,9 +188,18 @@ impl<'ast> Visit<'ast> for Body {
                         {
                             self.reject(
                                 at,
-                                "Use ~t(expression) instead of calling observe.tap directly.",
+                                "Use trace(value) instead of calling observe.tap directly.",
                             );
                         }
+                    }
+                    // Only the compiler knows the place of a trace.
+                    if name == "aiv/observe.trace"
+                        && !matches!(
+                            arguments.last().map(|arg| &arg.value),
+                            Some(TypedExpr::String { location, .. }) if location.is_empty()
+                        )
+                    {
+                        self.reject(at, "Use trace(value) with one value.");
                     }
                     if name == "aiv/json.value"
                         && let Some(arg) = arguments.first()
@@ -265,12 +277,17 @@ impl<'ast> Visit<'ast> for Body {
                 if let Some(name) = function_name(expr) {
                     self.reject(
                         at,
-                        format!("Cannot pass {name} as a value. Call the operation directly."),
+                        format!(
+                            "Cannot pass {} as a value. Call the operation directly.",
+                            public_name(&name)
+                        ),
                     );
                 }
             }
             TypedExpr::Echo { .. } => self.direct.push(("Print".into(), "echo".into(), at)),
             TypedExpr::Panic { .. } => self.direct.push(("Abort".into(), "panic".into(), at)),
+            // A hole does nothing yet. No program with one is built.
+            TypedExpr::Todo { location, .. } if location.end - location.start == 1 => {}
             TypedExpr::Todo { .. } => self.direct.push(("Abort".into(), "todo".into(), at)),
             TypedExpr::PositionalAccess { record, .. } => self.visit_typed_expr(record),
             TypedExpr::Invalid { .. } => {
@@ -332,10 +349,10 @@ struct Function<'a> {
 
 // Use source-level identities for diagnostics and agent-facing contracts.
 // Keep resolved module identities inside the compiler and code generator.
-pub(crate) fn public_name(key: &str, canonical: bool) -> &str {
-    match (canonical, key) {
-        (true, "aiv/console.println") => "~p",
-        (true, "aiv/observe.tap") => "~t",
+pub(crate) fn public_name(key: &str) -> &str {
+    match key {
+        "aiv/console.print" => "print",
+        "aiv/observe.trace" => "trace",
         _ => key,
     }
 }
@@ -345,7 +362,6 @@ pub fn analyze(
     policies: &BTreeMap<String, Policy>,
     annotations: &Summary,
     stores: &BTreeSet<String>,
-    canonical: bool,
 ) -> Result<(Summary, Summary), Diagnostic> {
     let mut functions = BTreeMap::new();
     // The compiler owns these library modules. Their public contracts propagate
@@ -486,7 +502,7 @@ pub fn analyze(
                         *at,
                         format!(
                             "{module} needs the {effect} capability to use {} in {key}.",
-                            public_name(origin, canonical)
+                            public_name(origin)
                         ),
                     )
                     .unapproved(&["modules", module, "grants", effect]));
@@ -511,7 +527,7 @@ pub fn analyze(
             .expects(serde_json::json!({"definition":format!("{module}.{name}")})));
         }
     }
-    let (summary, reachable) = infer(&functions, annotations, canonical)?;
+    let (summary, reachable) = infer(&functions, annotations)?;
     for function in functions.values() {
         for (callee, at) in &function.body.callbacks {
             let effects = &summary[callee];
@@ -553,7 +569,6 @@ pub fn analyze(
 fn infer(
     functions: &BTreeMap<String, Function<'_>>,
     annotations: &Summary,
-    canonical: bool,
 ) -> Result<(Summary, Summary), Diagnostic> {
     let mut callers = BTreeMap::<&str, Vec<(&str, u32)>>::new();
     let mut work = VecDeque::new();
@@ -616,7 +631,7 @@ fn infer(
                     format!(
                         "{effect} exceeds the contract of {name} ({}).",
                         path.into_iter()
-                            .map(|name| public_name(name, canonical))
+                            .map(|name| public_name(name))
                             .collect::<Vec<_>>()
                             .join(" → ")
                     ),
@@ -642,6 +657,142 @@ fn infer(
     Ok((effects, reachable))
 }
 
+/// Rules that need the checked effects of each call.
+///
+/// Named arguments run in the order of the declaration. Free order is safe while at
+/// most one of them has an effect, so refuse the calls where the text misleads.
+///
+/// A declaration without parameters is a value while it has no effects, so its name
+/// is its only spelling. With effects each use acts again, and `()` says so.
+struct Uses<'a> {
+    effects: &'a Summary,
+    issue: Option<(&'static str, u32, String)>,
+    /// Parentheses to drop or to add. Each one repairs itself.
+    calls: Vec<(u32, &'static str, Change)>,
+}
+
+fn acts(effects: &Summary, name: &str) -> bool {
+    matches!(primitive(name), Some(Primitive::Effect(_)))
+        || effects.get(name).is_some_and(|row| !row.is_empty())
+}
+
+/// Whether evaluating this expression can perform an effect.
+struct Performs<'a>(&'a Summary, bool);
+
+impl<'ast> Visit<'ast> for Performs<'_> {
+    fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+        self.1 |= match expr {
+            TypedExpr::Call { fun, .. } => {
+                function_name(fun).is_some_and(|name| acts(self.0, &name))
+            }
+            TypedExpr::Echo { .. } | TypedExpr::Panic { .. } | TypedExpr::Todo { .. } => true,
+            TypedExpr::PositionalAccess { record, .. } => {
+                return self.visit_typed_expr(record);
+            }
+            _ => false,
+        };
+        visit::visit_typed_expr(self, expr);
+    }
+}
+
+impl<'ast> Visit<'ast> for Uses<'_> {
+    fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+        let mut arguments: &[_] = &[];
+        match expr {
+            TypedExpr::PositionalAccess { record, .. } => {
+                return self.visit_typed_expr(record);
+            }
+            TypedExpr::Call {
+                fun,
+                arguments: given,
+                open_parenthesis,
+                ..
+            } => {
+                if is_constructor(fun) {
+                    arguments = given;
+                } else if given.is_empty()
+                    && let Some(name) = function_name(fun)
+                {
+                    let (end, whole) = (fun.location().end as usize, expr.location());
+                    match (open_parenthesis, acts(self.effects, &name)) {
+                        (Some(open), false) => {
+                            let why = "A declaration without effects is a value.";
+                            let cut = (end..whole.end as usize, String::new());
+                            self.calls.push((*open, why, cut));
+                        }
+                        (None, true) => {
+                            let why = "Each use of a declaration with effects runs them again.";
+                            let add = (end..end, "()".to_owned());
+                            self.calls.push((fun.location().start, why, add));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            TypedExpr::RecordUpdate {
+                arguments: given, ..
+            } => arguments = given,
+            _ => {}
+        }
+        // The typed tree already holds them in the order in which they run.
+        let run: Vec<_> = arguments
+            .iter()
+            .filter(|arg| arg.implicit.is_none())
+            .filter(|arg| {
+                let mut performs = Performs(self.effects, false);
+                performs.visit_typed_expr(&arg.value);
+                performs.1
+            })
+            .collect();
+        if let Some(pair) = run
+            .windows(2)
+            .find(|pair| pair[0].location.start > pair[1].location.start)
+        {
+            let labels: Vec<_> = run.iter().filter_map(|arg| arg.label.as_deref()).collect();
+            let why = format!(
+                "These arguments have effects and run in the declared order: {}. Write them in that order, or bind each one with let first.",
+                labels.join(", ")
+            );
+            self.issue
+                .get_or_insert(("P009", pair[1].location.start, why));
+        }
+        visit::visit_typed_expr(self, expr);
+    }
+}
+
+pub fn uses(
+    modules: &BTreeMap<String, TypedModule>,
+    sources: &BTreeMap<String, String>,
+    effects: &Summary,
+) -> Result<(), Diagnostic> {
+    for (module, ast) in modules {
+        let mut uses = Uses {
+            effects,
+            issue: None,
+            calls: Vec::new(),
+        };
+        uses.visit_typed_module(ast);
+        uses.calls.sort_by_key(|(at, ..)| *at);
+        if let Some((at, why, _)) = uses.calls.first() {
+            let changes = uses.calls.iter().map(|(_, _, change)| change.clone());
+            let changes = changes.collect();
+            let source = &sources[module];
+            return Err(respelled(
+                "P007",
+                module,
+                source,
+                *at as usize,
+                *why,
+                changes,
+            ));
+        }
+        if let Some((code, at, why)) = uses.issue {
+            return Err(Diagnostic::at(code, module, at, why));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -655,11 +806,12 @@ mod tests {
         let name = "app".to_owned();
         let parsed = BTreeMap::from([(name.clone(), backend::parse(&name, source)?)]);
         let sources = BTreeMap::from([(name.clone(), source.to_owned())]);
-        let modules = backend::infer(
+        let (modules, _) = backend::infer(
             std::slice::from_ref(&name),
             parsed,
             &sources,
             aiv_core::build::Target::Erlang,
+            None,
         )?;
         let policy = Policy {
             exports: Effects::from(["main".to_owned()]),
@@ -675,7 +827,6 @@ mod tests {
             &BTreeMap::from([(name, policy)]),
             &annotations,
             &BTreeSet::new(),
-            false,
         )
     }
 

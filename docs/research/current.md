@@ -1,6 +1,6 @@
 # Aiv today
 
-**0.3.0-dev.7 · Edition 4 · 23 December 2026**
+**0.3.0-dev.7 · 23 December 2026**
 
 **New in this build** · The product chapters state what this version does, and each was compared with its code. The records keep their versions. [Outbound calls](outbound.md#keep-the-program-away-from-the-credentials) states where the vote on a delivery runs: in the dispatcher's own process, beside the credential. [Status](status.md#still-unproven) lists the service timings that nobody has measured with this version's PostgreSQL client.
 
@@ -31,10 +31,12 @@ Aiv is an experimental language for software written by an agent from product re
 
 **Publish and deliver** · An optional [online issuer](issuer.md) controls current approvals. [Publication](publication.md) survives races and lost replies, and [follower inboxes](followers.md) recover notices. Run `just publication-check` on PostgreSQL 19.
 
+**Unreleased work** · Aiv has [one syntax](reference.md#functions-and-decisions) and no editions. A record is `Order(id String, total Int)` and alternatives are `Stage = Paid | Held(String)`. `print(text)` and `trace(value)` are functions that give their argument back, and a failure is `Error(reason)`. `let s = "Aiv" |> print` stores the String and prints it. A `?` marks a missing expression, and `aivk skeleton` drafts an equation up to its decisions. Start with `bin/aivk teach`. A project from an earlier Kit has to be rewritten: remove its `edition` line and follow `bin/aivk check`, which prints the finished rows. Published binaries keep their own grammar.
+
 **Build a client or a standalone program** · These targets are experimental, and `just kit-for` [selects a Kit](workspace.md#select-a-kit) for each one.
 
 - [Aiv UI](ui.md) gives each point of a view [one owner or none](ui.md#covered-controls), for the browser and for Linux ARM64 pixels. Run `just ui` for two standalone pages and `just savia` for the [Savia task manager](savia.md).
-- The [native backend](arm64.md) builds static Linux ARM64 programs from a subset of Edition 4 and refuses every pattern outside [its list](arm64.md#supported-patterns). `aivk check-targets` in the native Kit [compares a pure rule on both targets](arm64.md#compare-a-rule-on-both-targets).
+- The [native backend](arm64.md) builds static Linux ARM64 programs from a subset of the language and refuses every pattern outside [its list](arm64.md#supported-patterns). `aivk check-targets` in the native Kit [compares a pure rule on both targets](arm64.md#compare-a-rule-on-both-targets).
 
 **What the evidence supports** · Read [which objectives have evidence](evidence.md#which-objectives-have-evidence) and [what review found](escapes.md) after the authors' tests passed. `aivk repair`, `aivk check-rule`, `aivk reading`, server lists and outbound calls were not tried with a fresh author. Total delivery cost and general throughput remain open.
 

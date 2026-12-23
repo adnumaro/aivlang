@@ -110,10 +110,10 @@ fn charge_full_contracts_and_conflicting_edits_on_both_encoders() {
         let policies = [&flat, &grouped].map(|s| tokens(&policy(s)));
         let programs = [&flat, &grouped].map(|s| project(s));
         let expected = match name {
-            "tasks" => [[325, 325], [318, 318]],
-            "shipments" => [[507, 506], [488, 487]],
-            "narrative" => [[1218, 1211], [1202, 1193]],
-            "documents" => [[739, 730], [723, 712]],
+            "tasks" => [[279, 279], [272, 272]],
+            "shipments" => [[410, 411], [391, 392]],
+            "narrative" => [[1000, 993], [984, 975]],
+            "documents" => [[632, 623], [616, 605]],
             _ => unreachable!(),
         };
         assert_eq!(programs, expected);
@@ -166,7 +166,7 @@ fn all_four_field_policies_preserve_each_approval_even_for_role_named_fields() {
     // These are parser inputs only. The typed checks run on the services above.
     let fields = ["owner", "editor", "member", "sql_plaintext"];
     let manifest = |declaration: &str| {
-        let input = format!("edition=4\nentry='app'\n[modules.app]\n[access]\n{declaration}");
+        let input = format!("entry='app'\n[modules.app]\n[access]\n{declaration}");
         aiv_transition::manifest(&input)
             .unwrap()
             .access
@@ -235,13 +235,6 @@ fn refuse_overlaps_unknowns_and_implicit_disclosure() {
     ] {
         invalid(&path, &access(&flat, &format!("{fields}\n")), code);
     }
-    invalid(
-        &path,
-        &access(&flat, TASK)
-            .replace("edition = 4", "edition = 3")
-            .replace("queries.estimate = [\"effort\", \"status\"]", ""),
-        "P427",
-    );
     let shipments = materialize("shipments", dir.path());
     invalid(
         &dir.path().join("shipments"),
@@ -322,7 +315,7 @@ fn grouping_changes_the_ticket_but_preserves_collection_and_owner_scope() {
 #[test]
 fn the_access_lesson_preserves_publication_and_the_independent_sql_selection() {
     let dir = tempfile::tempdir().unwrap();
-    let flat = materialize("review", dir.path()).replace("edition = 3", "edition = 4");
+    let flat = materialize("review", dir.path());
     let path = dir.path().join("review");
     let before = "[access]\npublish='status'\nminimum=2\nread={status='member Exp',title='member',content='editor'}\nOwner writes. Omitted fields owner only. Exp is SQL plaintext. Publish by id, key, version, publish:true.\n";
     let lesson = kit(&path, &["teach", "--access"], true);

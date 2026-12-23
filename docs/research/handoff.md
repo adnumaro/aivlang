@@ -34,7 +34,7 @@ just chapter language
 
 ## First session
 
-Read `edition` in `aiv.toml` first. Keep the approved edition. [Edition 4](reference.md#functions-and-decisions) is the default for new work. Check a scoped reply with `aivk fill`. Use `aivk teach --error P007` for rejected spellings and `aivk teach --pipe` only for a complete chain.
+Read `aiv.toml` first. Aiv has [one syntax](reference.md#functions-and-decisions). For a project of an earlier preview, read [how to convert it](reference.md#what-to-expect). Check a scoped reply with `aivk fill`. Use `aivk teach --error P007` for rejected spellings and `aivk teach --pipe` only for a complete chain.
 
 For one resource with a pure write vote and named calculations, ask for `bin/aivk teach --service --encryption`. The [short form](web.md#start-with-two-modules) derives the module graph. Freeze the [query selections](web.md#generate-the-query-record) with the manifest and domain before editing any bodies. Compare the generated API, field lists, access policy and stored shape before activation.
 
@@ -56,7 +56,7 @@ For service manifest changes, use `aiv_transition::manifest`. It normalizes the 
 |---|---|---|
 | Syntax or type inference | [Canonical forms](../../tools/cli/src/equations/canonical.rs), [chains](../../tools/cli/src/equations/chain.rs), [parser](../../compiler/core/src/parse.rs), [project](../../tools/cli/src/project.rs), [reference](reference.md) | `just aiv-check` and `just core-test` |
 | Effects or authorization | [Effect analysis](../../tools/cli/src/effects.rs), [access checks](../../tools/cli/src/access.rs), [runtime](../../packages/server/access.hrl) | `cargo test --locked --test advice --test protocol` plus authenticated PostgreSQL cases |
-| Agent guidance | [Lessons](../../tools/cli/src/teach.rs), [signatures](../../tools/cli/src/describe.rs), [type search](../../tools/cli/src/discover.rs) | `just bench-check` and `just cold-check` |
+| Agent guidance | [Lessons](../../tools/cli/src/teach.rs), [signatures](../../tools/cli/src/describe.rs), [type search](../../tools/cli/src/discover.rs) | `just aiv-check` and `just cold-check` |
 | Live editor | [UI](ssr.md), [Aiv decisions](../../packages/ui/src/live.aivl), [reader](../../packages/http/ssr_sync.hrl) | `just editor-check` and `just live-check` on a disposable primary with Chromium |
 | HTTP applications | [Service](web.md), [compiler](../../tools/cli/src/web.rs), [transport](../../packages/http/web.hrl) | `just tasks-check` and the live [query tests](../../tools/cli/tests/access_postgres/query.rs) |
 | Data or delivery | [PostgreSQL](../../tools/cli/src/database.rs), [catalog](../../packages/postgres/src/policy/catalog.rs), [worker](../../packages/server/dispatch_pool.hrl) | `just test` with disposable PostgreSQL, then targeted recovery trials |

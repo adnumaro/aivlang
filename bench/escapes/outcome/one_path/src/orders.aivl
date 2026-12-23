@@ -3,10 +3,10 @@ place key sku units!Http<shop> = key,sku,units |> shop.place describe
 find key!Http<shop> = key |> shop.find describe
 
 describe result = case result
-  outbound.Answered(shop.Order(id, _, _), _) -> f"order $id"
-  outbound.Refused(_, shop.Problem(code), _) -> f"refused $code"
-  outbound.Unsent(_) -> "not sent"
-  outbound.Unknown(_, _) -> "unknown"
+  Answered(reply: Order(id, ..), ..) -> f"order $id"
+  Refused(refusal: Problem(code), ..) -> f"refused $code"
+  Unsent(_) -> "not sent"
+  Unknown(..) -> "unknown"
 
 rush key units!Http<shop> =
   let r = shop.place(key,"s",units)

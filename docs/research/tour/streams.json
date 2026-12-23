@@ -2,33 +2,32 @@
   {
     "id": "json-worker",
     "title": "Read one JSON line at a time",
-    "intro": "A pure main taking and returning json.Value can run as a worker. Feed one JSON value per line. The Kit serializes each answer on its own line.",
-    "source": "main request:json.Value =\n  let key = request@field(\"gate\")\n  #{found:json.has(request,key)}\n",
+    "intro": "A pure main that takes and returns a JSON Value can run as a worker. Feed one JSON value per line. The Kit writes each answer on its own line.",
+    "source": "main request =\n  let key = request@field(\"gate\")\n  #{found:json.has(request,key)}\n",
     "output": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}",
     "operations": [
       {
         "id": "worker-entry",
         "title": "Receive one JSON value",
-        "canonical": "main request:json.Value",
-        "note": "The worker receives one parameter and returns JSON.",
+        "canonical": "main request =",
+        "note": "The worker receives one parameter and returns JSON. Write a type only where the equation needs it.",
         "variants": [
           {
-            "code": "main request",
-            "kind": "equivalent",
-            "note": "The field read constrains the input to json.Value."
-          },
-          {
-            "code": "main request: json.Value",
-            "kind": "spacing"
-          },
-          {
-            "code": "main request:Value",
+            "code": "main request Value =",
             "kind": "rejected",
-            "error": "T001"
+            "note": "The field read already gives this type.",
+            "error": "P010"
           },
           {
-            "code": "main request:String",
+            "code": "main request:json.Value =",
             "kind": "rejected",
+            "note": "A type follows its name after a space, without a colon.",
+            "error": "P007"
+          },
+          {
+            "code": "main request String =",
+            "kind": "rejected",
+            "note": "A String has no JSON fields.",
             "error": "T001"
           }
         ]
@@ -44,7 +43,7 @@
             "kind": "spacing"
           },
           {
-            "code": "json.get(request,key) != json.null()",
+            "code": "json.get(request,key) != json.null",
             "kind": "different",
             "note": "The comparison loses the distinction between an absent field and a present null.",
             "output": "{\"found\":false}\n{\"found\":false}\n{\"found\":true}"
@@ -57,16 +56,17 @@
           {
             "code": "json.has(request,request@field)",
             "kind": "rejected",
+            "note": "Without a default, the read gives a Value. The key must be a String.",
             "error": "T001"
           }
         ]
       }
     ],
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]\n",
     "lines": [
       [
-        "request:json.Value",
-        "One invocation receives one decoded value. The worker needs no Print grant."
+        "main request",
+        "One invocation receives one decoded value. The field read shows the Kit that request is a Value. The worker needs no Print grant."
       ],
       [
         "json.has(request,key)",
@@ -79,7 +79,7 @@
     "id": "list-module",
     "title": "Count items in a JSON array",
     "intro": "The JSON module unwraps an array into a List. The list module can count its elements without inspecting their values.",
-    "source": "main row:json.Value =\n  let names = json.items(row@names)\n  #{count:list.length(names)}\n",
+    "source": "main row =\n  let names = json.items(row@names)\n  #{count:list.length(names)}\n",
     "output": "{\"count\":2}\n{\"count\":0}\n{\"count\":0}",
     "operations": [
       {
@@ -95,11 +95,19 @@
           {
             "code": "row@names",
             "kind": "rejected",
+            "note": "list.length takes a List. The field read gives one Value.",
             "error": "T001"
+          },
+          {
+            "code": "json.items(row@names([]))",
+            "kind": "rejected",
+            "note": "An empty list is no default for a read. json.items already gives an empty list.",
+            "error": "P004"
           },
           {
             "code": "json.items(row@names(\"\"))",
             "kind": "rejected",
+            "note": "A default of \"\" turns the read into a String.",
             "error": "T001"
           }
         ]
@@ -117,12 +125,13 @@
           {
             "code": "json.size(row@names)",
             "kind": "different",
-            "note": "json.size also counts code points in a string. The second input now contributes two.",
+            "note": "json.size also counts the characters of a string. The second input now contributes two.",
             "output": "{\"count\":2}\n{\"count\":2}\n{\"count\":0}"
           },
           {
             "code": "names.length",
             "kind": "rejected",
+            "note": "A list has no fields.",
             "error": "T001"
           },
           {
@@ -138,15 +147,15 @@
         ]
       }
     ],
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\", \"aiv/list\"]\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\", \"aiv/list\"]\n",
     "lines": [
       [
         "json.items",
-        "The value becomes a List(json.Value). Non-array inputs give an empty list."
+        "The value becomes a List(Value). Non-array inputs give an empty list."
       ],
       [
         "list.length",
-        "The imported function works with any element type. A JSON string is a single value until you choose how to interpret it."
+        "The imported function works with any element type. A JSON string stays one value until you choose how to read it."
       ]
     ],
     "stdin": "{\"names\":[\"Ada\",\"Bo\"]}\n{\"names\":\"Cy\"}\n{}"
@@ -155,7 +164,7 @@
     "id": "text-module",
     "title": "Clean a gate code",
     "intro": "Use aiv/text for whitespace and pattern checks. This helper accepts a single uppercase letter followed by one or more digits.",
-    "source": "main!Print = ~p(gate(\"  B12  \"))\n\ngate raw:String =\n  let code = text.trim(raw)\n  !text.nonblank(raw) -> \"missing\"\n  text.matches(code,\"^[A-Z][0-9]+$\") -> code\n  _ -> \"invalid\"\n",
+    "source": "main!Print = \"  B12  \" |> gate print\n\ngate raw =\n  let code = text.trim(raw)\n  !text.nonblank(raw) -> \"missing\"\n  text.matches(code,\"^[A-Z][0-9]+$\") -> code\n  _ -> \"invalid\"\n",
     "output": "B12",
     "operations": [
       {
@@ -177,6 +186,7 @@
           {
             "code": "raw.trim()",
             "kind": "rejected",
+            "note": "A String has no methods. Call the function of the module.",
             "error": "T001"
           },
           {
@@ -215,7 +225,7 @@
         ]
       }
     ],
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/text\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/text\"]\ngrants = [\"Print\"]\n",
     "lines": [
       [
         "text.trim",
@@ -235,32 +245,41 @@
     "id": "pure-flow",
     "title": "Replay an event in memory",
     "intro": "flow.run processes a list in order. The first addition produces two and the next raises the total to five. A retry of the first event returns its saved reply.",
-    "source": "Event = Add(Int,Int,Int)\n\nmain!Print =\n  let a = Add(1,0,2)\n  let events = [a,Add(2,1,3),a]\n  let codes = flow.Codes(\"ok\",\"conflict\",\"stale\")\n  let rows = flow.run(events,0,key,gate,add,show,codes)\n  ~p(join(rows))\n\nkey _event = \"A\"\n\ngate _n event = case event\n  Add(id,rev,_) -> flow.Change(id,rev)\n\nadd n event _rev = case event\n  Add(_,_,by) -> Ok(n + by)\n\nshow n _rev code =\n  code != \"ok\" -> code\n  n == 2 -> \"two\"\n  n == 5 -> \"five\"\n  _ -> \"unexpected\"\n\njoin rows = case rows\n  [a,b,c] -> a <> \" / \" <> b <> \" / \" <> c\n  _ -> \"unexpected\"\n",
+    "source": "Event = Add(id Int, rev Int, by Int)\n\nmain!Print =\n  let a = Add(id: 1, rev: 0, by: 2)\n  let b = Add(id: 2, rev: 1, by: 3)\n  let events = [a,b,a]\n  let codes = Codes(success: \"ok\", conflict: \"conflict\", stale: \"stale\")\n  events,0,key,gate,add,show,codes |> flow.run join print\n\nkey _event = \"A\"\n\ngate _n event = case event\n  Add(id, rev, ..) -> Change(id, rev)\n\nadd n event _rev = case event\n  Add(by, ..) -> Ok(n + by)\n\nshow n _rev code =\n  code != \"ok\" -> code\n  n == 2 -> \"two\"\n  n == 5 -> \"five\"\n  _ -> \"unexpected\"\n\njoin rows = case rows\n  [a,b,c] -> a <> \" / \" <> b <> \" / \" <> c\n  _ -> \"unexpected\"\n",
     "output": "two / five / two",
     "operations": [
       {
         "id": "flow-callbacks",
         "title": "Supply four named pure callbacks",
-        "canonical": "flow.run(events,0,key,gate,add,show,codes)",
+        "canonical": "events,0,key,gate,add,show,codes |> flow.run join print",
         "note": "Pass the list and starting state first, then the four named steps and the status codes.",
         "variants": [
           {
-            "code": "flow.run(events, 0, key, gate, add, show, codes)",
+            "code": "events, 0, key, gate, add, show, codes |> flow.run join print",
             "kind": "spacing"
           },
           {
-            "code": "flow.run(events,0,key(),gate,add,show,codes)",
+            "code": "print(join(flow.run(events,0,key,gate,add,show,codes)))",
             "kind": "rejected",
+            "note": "Three calls in a row are one pipe.",
+            "error": "P007"
+          },
+          {
+            "code": "events,0,key(),gate,add,show,codes |> flow.run join print",
+            "kind": "rejected",
+            "note": "flow.run needs the function. The parentheses call it here.",
             "error": "T001"
           },
           {
-            "code": "flow.run(events,0,gate,key,add,show,codes)",
+            "code": "events,0,gate,key,add,show,codes |> flow.run join print",
             "kind": "rejected",
+            "note": "The swapped callbacks have the wrong types.",
             "error": "T001"
           },
           {
-            "code": "flow.run(events,0,fn(e) { key(e) },gate,add,show,codes)",
+            "code": "events,0,fn(e) { key(e) },gate,add,show,codes |> flow.run join print",
             "kind": "rejected",
+            "note": "A callback is a named equation. There are no anonymous functions.",
             "error": "P007"
           }
         ]
@@ -268,30 +287,31 @@
       {
         "id": "flow-replay",
         "title": "Retry the first addition",
-        "canonical": "[a,Add(2,1,3),a]",
-        "note": "The last element reuses the first event after a second addition has succeeded.",
+        "canonical": "[a,b,a]",
+        "note": "The last element reuses the first event after the second addition has succeeded.",
         "variants": [
           {
-            "code": "[a,Add(2,1,3),Add(1,0,2)]",
+            "code": "[a,b,Add(id: 1, rev: 0, by: 2)]",
             "kind": "equivalent",
-            "note": "Repeating the original constructor yields the same event value."
+            "note": "Repeating the original constructor gives the same event value."
           },
           {
-            "code": "[a,Add(2,1,3),Add(1,0,4)]",
+            "code": "[a,b,Add(id: 1, rev: 0, by: 4)]",
             "kind": "different",
             "note": "The same identifier now carries a different amount.",
             "output": "two / five / conflict"
           },
           {
-            "code": "[a,Add(2,1,3),Add(3,0,2)]",
+            "code": "[a,b,Add(id: 3, rev: 0, by: 2)]",
             "kind": "different",
-            "note": "The new identifier requests an outdated revision.",
+            "note": "The new identifier asks for an outdated revision.",
             "output": "two / five / stale"
           },
           {
-            "code": "[a,Add(2,1,3),Add(1,0)]",
+            "code": "[a,b,Add(1,0,2)]",
             "kind": "rejected",
-            "error": "T001"
+            "note": "Two integers could swap in silence. Three fields take their names.",
+            "error": "P009"
           }
         ]
       },
@@ -302,34 +322,34 @@
         "note": "The callback can read its argument. Only the surrounding main command may print here.",
         "variants": [
           {
-            "kind": "spacing",
-            "code": "key _event=\"A\""
+            "code": "key _event=\"A\"",
+            "kind": "spacing"
           },
           {
+            "code": "key _event!Print =\n  let _ = print(\"seen\")\n  \"A\"",
             "kind": "rejected",
-            "code": "key _event!Print =\n  let _ = ~p\"seen\"\n  \"A\"",
             "error": "E207"
           }
         ]
       }
     ],
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/flow\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/flow\"]\ngrants = [\"Print\"]\n",
     "lines": [
       [
-        "Add(id,rev,by)",
-        "Each event supplies an identifier, an expected revision and an amount. The key function groups all three events into partition A."
+        "Add(id Int, rev Int, by Int)",
+        "Each event has an identifier, an expected revision and an amount. The key function puts all three events into partition A."
       ],
       [
         "key,gate,add,show",
         "These four callback positions accept named pure functions. The caller prints only after the run."
       ],
       [
-        "flow.Change",
+        "Change(id, rev)",
         "Within one run, the same partition and identifier replay the saved reply for an identical event. A changed event with the same identifier conflicts."
       ],
       [
-        "flow.Codes",
-        "The three status values represent success, a reused identifier with different input and a stale revision. The receipts live only for this call."
+        "Codes",
+        "The three status values stand for success, a reused identifier with different input and a stale revision. The receipts live only for this call."
       ]
     ]
   }

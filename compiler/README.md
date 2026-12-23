@@ -5,7 +5,7 @@
 
 # Aiv core
 
-The implementation in this directory defines Aiv. Change it in place when a language decision changes. The compiler crate and the Kit share the Aiv release version from the [workspace](../Cargo.toml). The standard Gleam CLI builds the alternative profile from unchanged `.gleam` sources. `aivk check-gleam` runs our type and effect checks over that source independently. `parse_module` preserves the original grammar. `parse_aiv_module` enables experimental grouping for Aiv edition 2. New projects use edition 4. The equation frontend introduced in edition 3 opts into sigil tokenization. A missing edition retains edition 1.
+The implementation in this directory defines Aiv. Change it in place when a language decision changes. The compiler crate and the Kit share the Aiv release version from the [workspace](../Cargo.toml). The standard Gleam CLI builds the alternative profile from unchanged `.gleam` sources. `aivk check-gleam` runs our type and effect checks over that source independently. `parse_module` preserves the original grammar and reads those sources. `parse_aiv_module` adds grouping with parentheses and reads the libraries that the Kit writes in that form. The equation front end of the Kit reads Aiv.
 
 | Component | Responsibility |
 |---|---|
@@ -43,6 +43,6 @@ Aiv removed unused `lsp-server` and build-time `serde_derive` from the compiler 
 
 The [transition compiler](transition/src/lib.rs) shares the release version, manifest and transition grammar with Kit. It has no dependency on the Gleam-derived crates. Run `cargo tree -p aiv-transition --locked` to see the complete build graph. `cargo build -p aiv-transition --locked --release` builds the standalone compiler without the Kit or Erlang. Clang is needed to compile its generated C++23.
 
-## Edition 3
+## The equation parser
 
 [The token entry point](core/src/parse.rs) accepts spanned tokens from the [equation parser](../tools/cli/src/equations.rs). It preserves source byte coordinates when the Kit supplies visibility, imports and punctuation. [The manifest](transition/src/manifest.rs) carries optional intent. The Kit checks its parameter and call references after inference. See the [language reference](../docs/research/reference.md).

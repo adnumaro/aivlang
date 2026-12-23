@@ -1,4 +1,4 @@
-window duration:Int start:Int stop:Int resume:Int =
+window duration start stop resume =
   duration <= 0 || start < 0 || stop > duration || stop <= start -> -2
   resume >= stop -> -1
   resume <= start -> start

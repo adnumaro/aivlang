@@ -7,17 +7,17 @@ The 0.4 experiment runs on the resolved Aiv syntax tree. Opt in by granting `aiv
 [The checked reservation](../../examples/protocol/src/reserve.aivl) runs on the typed transaction host. The record is already available as immutable data. The handle controls the final vote.
 
 ```aiv
-main key:String next:domain.Reservation prior:Result(domain.Reservation,Nil) =
+main key next Reservation prior =
   let t = protocol.begin(next)
   key != "" && protocol.inspect(t,valid) -> protocol.commit(t)
   _ -> protocol.cancel(t,"invalid")
 ```
 
 - In a protocol project the typed transaction entry must begin exactly once on its second argument. A substituted record, recursive call to the entry, unbound vote, hidden commit or second terminal step is rejected. Each returning branch must resolve the same transaction. The host still owns persistence, authorization and retries.
-- For a direct condition use `valid(next)`. For a synchronous check pass a pure named function or `protocol.inspect(t,fn(row){ row.seats <= limit })`. The library calls the callback immediately, once. Captured ordinary values are allowed. The compiler attributes the body, indirect effects, discarded results and call grants to the caller. Returning a closure remains forbidden.
-- A named loan uses `let b = protocol.borrow(t)` and `protocol.read(b)`. Read returns the immutable record. The handle itself cannot escape through a closure, container, helper or return value. Multiple local reads are allowed. This checks authority over a vote, without conferring secrecy on the proposed data. It makes no guarantees about reference counting or memory ownership in BEAM.
+- For a direct condition use `valid(next)`. For a synchronous check pass the name of a pure function, as in `protocol.inspect(t,valid)`. The library calls it immediately, once. The compiler attributes its body, indirect effects, discarded results and call grants to the caller. P007 refuses a function written in place, because a function is no value.
+- A named loan uses `let b = protocol.borrow(t)` and `protocol.read(b)`. Read returns the immutable record. The handle itself cannot escape through a container, helper or return value. Multiple local reads are allowed. This checks authority over a vote, without conferring secrecy on the proposed data. It makes no guarantees about reference counting or memory ownership in BEAM.
 
-The [embedded library](../../tools/cli/src/protocol.rs) supplies nominal opaque types. The [lifetime pass](../../tools/cli/src/protocol/check.rs) keys handles by resolved binding locations and compares remaining live sets at branch joins. Compiler-inferred identities survive import aliases and shadowing. State changes belong in sequenced bindings, direct statements or case subjects. A helper can operate on data. It cannot consume the caller's authority. Merely returning `tx.Commit` leaves the obligation unresolved. An always-affirmative rule that consumes its handle legally can still violate the product requirement.
+The [embedded library](../../tools/cli/src/protocol.rs) supplies nominal types that only it can build. The [lifetime pass](../../tools/cli/src/protocol/check.rs) keys handles by resolved binding locations and compares remaining live sets at branch joins. Compiler-inferred identities survive import aliases and shadowing. State changes belong in sequenced bindings, direct statements or case subjects. A helper can operate on data. It cannot consume the caller's authority. Merely returning `Commit` leaves the obligation unresolved. An always-affirmative rule that consumes its handle legally can still violate the product requirement.
 
 ## Move a handle
 
@@ -39,7 +39,7 @@ Reusing `t` or `b` now fails with L003. A move cannot create a second binding th
 The [executable view](../../examples/protocol/view/src/main.aivl) models two revisions of the same screen. Each view is a distinct local capability. Each request belongs to exactly one view.
 
 ```aiv
-answer generation:Int current:Int =
+answer generation current =
   let old = protocol.open("screen",generation)
   let fresh = protocol.reopen(old)
   let ticket = protocol.ask(fresh)
@@ -48,7 +48,7 @@ answer generation:Int current:Int =
   outcome
 ```
 
-`reply` consumes the request. `drop` cancels one pending request. `close` and `reopen` invalidate all requests for that original view, even when a new one has the same key and numerical generation. The compiler rejects mismatched handles and known unequal literal generations. At runtime a mismatch with the supplied current generation returns `Error(protocol.Expired)`. The example accepts generation 5 after reopening generation 4 and rejects a late answer for generation 4.
+`reply` consumes the request. `drop` cancels one pending request. `close` and `reopen` invalidate all requests for that original view, even when a new one has the same key and numerical generation. The compiler rejects mismatched handles and known unequal literal generations. At runtime a mismatch with the supplied current generation returns `Error(Expired)`. The example accepts generation 5 after reopening generation 4 and rejects a late answer for generation 4.
 
 The caller must supply a trustworthy current generation at the point of use. There is no cross-process freshness proof, draining of an existing mailbox, asynchronous capability transport or atomic link to a changing external screen. These checks cover one invocation and its synchronous callbacks. They assume the approved manifest and host. They neither prove termination nor protect against a caller fabricating its own current generation.
 
@@ -58,7 +58,7 @@ The caller must supply a trustworthy current generation at the point of use. The
 bin/aivk protocol examples/protocol --json
 bin/aivk teach reserve.main examples/protocol
 bin/aivk ticket reserve.main examples/protocol
-bin/aivk discover reserve.main examples/protocol --from 'protocol.Transaction(next)' --to Bool
+bin/aivk discover reserve.main examples/protocol --from 'Transaction(next)' --to Bool
 bin/aivk run examples/protocol/view
 cargo test --locked --test protocol -- --test-threads=1 --nocapture
 ```
@@ -77,9 +77,9 @@ Earlier type, effect and result checks may reject a program before the lifetime 
 
 ## What the author sees
 
-The operation card from `teach` and the Markdown in `ticket` include the resolved signature of a named callback once, using its imported spelling. In the reservation example, including `valid(domain.Reservation)->Bool` takes the card from 314 to 346 bytes and from 68 to 75 o200k tokens. The test removes that line to measure the difference. It checks that an unused helper disappears when a literal callback replaces the named predicate. The predicate body remains outside the card.
+The operation card from `teach` and the Markdown in `ticket` include the resolved signature of a named callback once, using its imported spelling. In the reservation example that is `valid(Reservation)->Bool`. The test removes that line to measure the difference. The predicate body remains outside the card.
 
-The card uses only checked references. The direct call graph still records `aiv/protocol.inspect`. Passing `valid` as a value cannot satisfy a protected requirement to call `reserve.valid` directly. Three additional controls reject that substitution with `D001` and reject an unauthorized predicate with `A010` both when named directly and when called inside a literal callback.
+The card uses only checked references. The direct call graph still records `aiv/protocol.inspect`. Passing `valid` as a value cannot satisfy a protected requirement to call `reserve.valid` directly. The tests reject that substitution with `D001` and an unauthorized predicate with `A010`.
 
 ## Cost of the guarantee
 

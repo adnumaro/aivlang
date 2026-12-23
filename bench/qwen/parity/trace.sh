@@ -9,9 +9,9 @@ mkdir -p "$stage/src"
 cp examples/qwen/aiv.toml "$stage/"
 cp examples/qwen/src/{bpe,nfc,nfc_data,weights}.aivl "$stage/src/"
 sed '/^advance job ids pos token!Machine,Print =$/a\
-  let _ = ~p(machine.dump(#{input:token}))
+  let _ = #{input: token} |> machine.dump print
 /^decode job id pos count raw visible!Machine,Print =$/a\
-  let _ = ~p(machine.dump(#{output:id}))
+  let _ = #{output: id} |> machine.dump print
 ' examples/qwen/src/infer.aivl > "$stage/src/infer.aivl"
 sed -e 's/^  let best = argmax(/  let winner = argmax(/' \
     -e '/^  let winner = argmax(/a\
@@ -29,7 +29,7 @@ next_write p left result wrote!Machine =
   wrote <= 0 -> 0-1
   _ -> write_scores(p+wrote,left-wrote,result)
 AIV
-test "$(grep -c 'machine.dump(#{input:token})' "$stage/src/infer.aivl")" = 1
-test "$(grep -c 'machine.dump(#{output:id})' "$stage/src/infer.aivl")" = 1
+test "$(grep -c '#{input: token} |> machine.dump print' "$stage/src/infer.aivl")" = 1
+test "$(grep -c '#{output: id} |> machine.dump print' "$stage/src/infer.aivl")" = 1
 test "$(grep -c 'let best = write_scores(' "$stage/src/transformer.aivl")" = 1
 "$kit" build "$stage" --target aarch64-linux --freestanding

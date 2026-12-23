@@ -53,10 +53,10 @@ fn project() -> TempDir {
     fs::create_dir(root.join("infra")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition = 2\nentry = \"main\"\n\n[encryption.visible]\nbooks = 'id title hidden author cover'\npages = 'id book position title body weight'\nremarks = 'id page message'\n[modules.main]\nexports = [\"main\"]\n",
+        "entry = \"main\"\n\n[encryption.visible]\nbooks = 'id title hidden author cover'\npages = 'id book position title body weight'\nremarks = 'id page message'\n[modules.main]\nexports = [\"main\"]\n",
     )
     .unwrap();
-    fs::write(root.join("src/main.aivl"), "pub pure main() { Nil }").unwrap();
+    fs::write(root.join("src/main.aivl"), "main = Nil").unwrap();
     fs::write(root.join("infra/storage.toml"), STORAGE).unwrap();
     dir
 }

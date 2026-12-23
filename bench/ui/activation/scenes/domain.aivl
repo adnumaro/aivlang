@@ -1,1 +1,1 @@
-pub type Model { Model(value: String, step: Int, scene: Int) }
+Model(value String, step Int, scene Int)

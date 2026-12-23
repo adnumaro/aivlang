@@ -29,6 +29,12 @@ for test_case in codec native; do
     echo "$actual"
     test "$actual" = "$test_case-ok"
 done
+# A decimal slot prints as it does on OTP.
+cp examples/arm64/aiv.toml "$stage/aiv.toml"
+cp tools/cli/tests/fixtures/arm64/decimal.aivl "$stage/src/main.aivl"
+compile
+test "$(run_elf)" = "$(printf '%s\n' '0 and 42' '[-9223372036854775808]' '[9223372036854775807]' '500000!')"
+sed 's/"aiv\/console"/"aiv\/json","aiv\/console"/' examples/arm64/aiv.toml > "$stage/aiv.toml"
 cp tools/cli/tests/fixtures/arm64/prefix_bounds.aivl "$stage/src/main.aivl"
 compile
 test "$(run_elf)" = bounds-ok

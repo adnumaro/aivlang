@@ -16,7 +16,7 @@ fn blanks_in_a_manifest_cannot_move_a_forged_verdict_to_the_next_line() {
         " ".repeat(44)
     );
     let rest = |entry: &str, name: &str, more: &str| {
-        format!("edition = 4\nentry = \"{entry}\"\n[modules.{name}]\nexports = [\"main\"]\n{more}")
+        format!("entry = \"{entry}\"\n[modules.{name}]\nexports = [\"main\"]\n{more}")
     };
     for (code, manifest) in [
         ("A005", rest(&forged, "main", "")),

@@ -30,7 +30,7 @@ waited p stop texts n out status pid!Machine,Print =
   let _ = machine.sys(260,pid,status,0,0,0,0)
   let code = machine.load(status)
   let _ = verdict(code,status)
-  each(after(p),stop,texts,n,out,status)
+  p |> after each(stop,texts,n,out,status)
 
 verdict code at!Machine,Print =
   code == 0 -> 0

@@ -1,4 +1,4 @@
-// The native transition target has its own manifest edition and compiler.
+// The native transition target has its own compiler.
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
@@ -37,13 +37,10 @@ try {
   const overflow = run(binary,[],withLF(input.overflow),3);
   assert.equal(overflow.stdout,'');
   assert.match(overflow.stderr,/^N004/);
-  writeFileSync(join(cwd,'aiv.toml'),withLF(input.files['aiv.toml'].replace('edition = 2','edition = 4')));
-  const rejection = JSON.parse(run(compiler,['check',input.operation],undefined,1).stderr);
-  assert.equal(rejection.code,'R010');
   const snapshot = JSON.stringify({version, fingerprint, check, stdout:result.stdout,
-    overflow:overflow.stderr.trimEnd(), edition4:rejection.code},null,2)+'\n';
+    overflow:overflow.stderr.trimEnd()},null,2)+'\n';
   const path = directory+'native-evidence.json';
   if (record) writeFileSync(path,snapshot);
   else if (snapshot!==read(path)) throw Error('Native evidence changed. Review before recording.');
-  console.log('Native transition · 4 rows · N004 overflow · R010 in edition 4');
+  console.log('Native transition · 4 rows · N004 overflow');
 } finally { rmSync(cwd,{recursive:true,force:true}) }

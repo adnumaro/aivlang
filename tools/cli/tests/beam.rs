@@ -38,11 +38,7 @@ fn packaged_program_is_self_contained_and_type_checked_before_writing() {
     assert!(!String::from_utf8_lossy(&ok.stdout).contains("Hello"));
     let file = path.join("build/main.escript");
     let bytes = fs::read(&file).unwrap();
-    fs::write(
-        path.join("src/main.aivl"),
-        "pub pure main() -> String { 1 }",
-    )
-    .unwrap();
+    fs::write(path.join("src/main.aivl"), "main!Print = print(1)").unwrap();
     assert!(!build().status.success());
     assert_eq!(bytes, fs::read(&file).unwrap());
     let program = Command::new("escript")
@@ -70,15 +66,10 @@ grants = ["Clock","Print"]"#,
     .unwrap();
     fs::write(
         path.join("src/example.aivl"),
-        r#"import aiv/console
-import aiv/clock
-pub fn main() -> Nil ! {Clock, Print} {
-  case clock.now() > 0 {
-    True -> "ok"
-    False -> "clock error"
-  }
-  |> console.println
-}"#,
+        r#"main!Clock,Print = clock.now() > 0 |> status print
+status running = case running
+  True -> "ok"
+  False -> "clock error""#,
     )
     .unwrap();
     assert_eq!(run(path), "ok\n");

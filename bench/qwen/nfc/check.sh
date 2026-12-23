@@ -12,8 +12,9 @@ source_file() {
     local version=$1 name=$2 digest=$3 target="$cache/${4:-$2}"
     if [[ ! -f "$target" ]]; then
         if [[ ${AIV_OFFLINE:-0} == 1 ]]; then echo "Missing cached $target" >&2; exit 1; fi
-        curl -fsSL --retry 3 --connect-timeout 15 --proto '=https' --proto-redir '=https' \
-            "https://www.unicode.org/Public/$version/ucd/$name" -o "$stage/download"
+        local url="https://www.unicode.org/Public/$version/ucd/$name"
+        if [[ ${AIV_FETCH:-0} != 1 ]]; then echo "Missing $target. Set AIV_FETCH=1 to fetch $url" >&2; exit 1; fi
+        curl -fsSL --retry 3 --connect-timeout 15 --proto '=https' --proto-redir '=https' "$url" -o "$stage/download"
         printf '%s  %s\n' "$digest" "$stage/download" | shasum -a 256 -c - >/dev/null
         mv "$stage/download" "$target"
     fi

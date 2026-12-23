@@ -32,6 +32,19 @@ fn rejects(project: &TempDir, flags: &[&str], why: &str) -> String {
     message.into_owned()
 }
 
+/// bench/arm64/check.sh runs this program and compares what it prints.
+#[test]
+fn a_decimal_slot_builds() {
+    let project = example(include_str!("fixtures/arm64/decimal.aivl"), false);
+    let out = Command::new(KIT)
+        .arg("build")
+        .arg(project.path())
+        .args(FLAGS)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+}
+
 #[test]
 fn raw_memory_is_effect_checked() {
     rejects(
@@ -95,7 +108,7 @@ fn rejects_unsupported_values_and_partial_options() {
 #[test]
 fn only_a_program_with_the_machine_grant_keeps_binary32() {
     let src =
-        "main = case half(3.0) >. 1.0\n  True -> 0\n  False -> 1\n\nhalf x:Float = x *. 0.5\n";
+        "main = case half(3.0) >. 1.0\n  True -> 0\n  False -> 1\n\nhalf x = x *. 0.5\n";
     for (grant, multiply) in [(true, "fmul s0,s0,s1"), (false, "fmul d0,d0,d1")] {
         let p = example(src, grant);
         let build = Command::new(KIT)
@@ -229,7 +242,7 @@ fn string_prefix_bindings_build_without_machine_grants() {
 #[test]
 fn byte_patterns_take_literals_and_refuse_the_rest() {
     let source = |arm: &str| {
-        format!("main!Print = ~p(name(\"a\"))\n\nname text = case <<text:utf8>>\n  {arm} -> \"yes\"\n  _ -> \"no\"\n")
+        format!("main!Print = \"a\" |> name print\n\nname text = case <<text:utf8>>\n  {arm} -> \"yes\"\n  _ -> \"no\"\n")
     };
     let build = |arm: &str| {
         let p = example(&source(arm), false);

@@ -32,6 +32,7 @@ mod evidence;
 mod external;
 mod gleam;
 mod hex_policy;
+mod holes;
 mod impact;
 mod infra;
 mod inputs;
@@ -52,12 +53,11 @@ mod resources;
 mod runtime;
 mod samples;
 mod single;
+mod skeleton;
 mod starter;
-mod suggestions;
 mod syntax;
 mod teach;
 mod typed_vote;
-mod variants;
 mod web;
 mod witness;
 pub use aiv_transition::Policy;
@@ -95,7 +95,6 @@ impl From<aiv_transition::Diagnostic> for Diagnostic {
 
 #[derive(Debug)]
 pub struct Diagnostic {
-    grouping: bool,
     cause: Option<Box<repair::Cause>>,
     issues: Option<Box<[Message]>>,
     details: Option<Box<serde_json::Value>>,
@@ -103,6 +102,8 @@ pub struct Diagnostic {
     module: String,
     offset: u32,
     message: Message,
+    /// What else is wrong in a program that also has holes.
+    hidden: Option<Box<Diagnostic>>,
 }
 /// One-based line and column of a byte.
 fn position(text: &str, offset: usize) -> (usize, usize) {
@@ -114,7 +115,6 @@ fn position(text: &str, offset: usize) -> (usize, usize) {
 impl Diagnostic {
     pub fn at(code: &str, module: &str, offset: u32, message: impl Into<Message>) -> Self {
         Self {
-            grouping: false,
             cause: None,
             issues: None,
             details: None,
@@ -122,18 +122,19 @@ impl Diagnostic {
             module: module.into(),
             offset,
             message: message.into(),
+            hidden: None,
         }
     }
     fn project(code: &str, message: impl Into<Message>) -> Self {
         Self::at(code, "", 0, message)
     }
-    fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str, stdin: bool) {
+    fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str, single: bool) {
         let mut file = None;
         let mut line = None;
         let mut col = None;
         let mut excerpt = None;
         if let Some(source) = src.get(&self.module) {
-            file = Some(if stdin {
+            file = Some(if single {
                 "<stdin>".into()
             } else {
                 format!("src/{}.{extension}", self.module)
@@ -146,7 +147,11 @@ impl Diagnostic {
                 excerpt = source.lines().nth(row - 1);
             }
         }
-        let hint = teach::hint(&self.code, &self.message);
+        // A refusal with its finished line needs no lesson.
+        let hint = match project::finished(self) {
+            true => None,
+            false => teach::hint(&self.code, &self.message),
+        };
         if as_json {
             let mut value = json!({"ok":false,"code":self.code,"file":file,"line":line,"column":col,"message":self.message});
             if let Some(issues) = &self.issues {
@@ -193,7 +198,7 @@ enum BuildTarget {
     #[cfg(feature = "native")]
     #[value(name = "aarch64-linux")]
     Aarch64Linux,
-    /// Emit the entire pure Edition 4 client. Keep service code separate.
+    /// Emit the entire pure client. Keep service code separate.
     #[cfg(feature = "javascript")]
     Javascript,
 }
@@ -241,7 +246,7 @@ enum Action {
     /// Recover pending deliveries from a typed encrypted history.
     #[cfg(feature = "server")]
     Dispatch(dispatch::Args),
-    /// Check or run a closed edition 4 console program from stdin.
+    /// Check or run a closed console program from stdin.
     Single {
         #[arg(long)]
         check: bool,
@@ -331,10 +336,16 @@ enum Action {
         #[arg(long)]
         gleam: bool,
     },
-    /// Print checked JSON edits for single-line arithmetic and Boolean grouping errors. Never write files.
-    Suggest {
+    /// Write the header of an equation, one row per alternative and a hole for each decision.
+    /// Name a module for all its missing equations. Never write files.
+    Skeleton {
+        /// MODULE.FUNCTION, or MODULE for every equation that it calls and lacks.
+        operation: String,
         #[arg(default_value = ".")]
         path: PathBuf,
+        /// List the alternatives of this parameter.
+        #[arg(long)]
+        case: Option<String>,
     },
     /// Print each diagnostic with its contract and prechecked repairs as JSON. Apply one by identifier.
     Repair {
@@ -350,17 +361,15 @@ enum Action {
     /// Create a project in a new directory.
     New {
         path: PathBuf,
-        /// Start a typed, guarded PostgreSQL service using edition 4.
+        /// Start a typed, guarded PostgreSQL service.
         #[arg(long)]
         web: bool,
         /// Start a project with typed child operations and host-assigned keys.
         #[arg(long, conflicts_with = "web")]
         records: bool,
-        /// Start a server-rendered Aiv UI editor with HTTPS and PostgreSQL on edition 4.
+        /// Start a server-rendered Aiv UI editor with HTTPS and PostgreSQL.
         #[arg(long, conflicts_with_all = ["web", "records"])]
         ui: bool,
-        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
-        edition: u8,
     },
     /// Run a local web project on a fresh disposable PostgreSQL database.
     #[cfg(feature = "server")]
@@ -550,26 +559,18 @@ fn at(path: &Path) -> Shown {
     Name(&path.display().to_string()).into()
 }
 
-fn create(path: &Path, edition: u8) -> Result<(), Diagnostic> {
+fn create(path: &Path) -> Result<(), Diagnostic> {
     fs::create_dir(path).map_err(|e| {
         Diagnostic::project("IO02", shown!["Could not create ", at(path), " · ", Name(&e.to_string())])
     })?;
     fs::create_dir(path.join("src"))?;
     fs::write(
         path.join(MANIFEST),
-        include_str!("../../../examples/hello/aiv.toml").replacen(
-            "edition = 1",
-            &format!("edition = {edition}"),
-            1,
-        ),
+        include_str!("../../../examples/hello/aiv.toml"),
     )?;
     fs::write(
         path.join("src/main.aivl"),
-        if edition >= 3 {
-            include_str!("../../../examples/equations/src/main.aivl")
-        } else {
-            include_str!("../../../examples/hello/src/main.aivl")
-        },
+        include_str!("../../../examples/hello/src/main.aivl"),
     )?;
     fs::write(path.join(".gitignore"), "/build/\n")?;
     fs::write(path.join("AGENTS.md"), teach::BOOTSTRAP)?;
@@ -596,7 +597,7 @@ fn execute(
             path,
             against,
             expect,
-        } => return witness::run(operation, path, against, expect.as_deref()),
+        } => return witness::run(operation, path, against, expect.as_deref(), sources),
         CheckRule(opts) => return check_rule::run(opts, sources),
         #[cfg(feature = "native")]
         CheckTargets(opts) => return check_rule::targets::run(opts, sources),
@@ -662,7 +663,12 @@ fn execute(
                 clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
                     "--branch selects case only. Omit it for Boolean guards or a guarded tail call.\n").exit();
             }
-            let card = if let Some(sample) = topic.samples(matches) {
+            let lessons = topic.samples(matches);
+            if error.is_some() && lessons.as_ref().is_some_and(|text| text != teach::SYNTAX) {
+                clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
+                    "--error explains one code. Ask for a topic in another call.\n").exit();
+            }
+            let card = if let Some(sample) = lessons.filter(|_| error.is_none()) {
                 sample
             } else if let Some(op) = operation {
                 teach::card(path, op, *gleam, *reference, sources)?
@@ -699,10 +705,11 @@ fn execute(
             };
             return operation::run(path, operation, sources, mode, *gleam);
         }
-        Suggest { path } => {
-            *sources = project::load(path)?;
-            return suggestions::show(path, sources);
-        }
+        Skeleton {
+            operation,
+            path,
+            case,
+        } => return skeleton::run(path, operation, case.as_deref(), sources),
         Repair { path, base, apply } => {
             // Like `check`, a failing project exits with 1. Its report is already on stdout.
             if !repair::run(path, base.as_deref().zip(apply.as_deref()))? {
@@ -712,19 +719,18 @@ fn execute(
         }
         New {
             path,
-            edition,
             web,
             records,
             ui,
         } => {
             return if *ui {
-                starter::web(path, *edition, starter::Profile::Ui)
+                starter::web(path, starter::Profile::Ui)
             } else if *records {
-                starter::web(path, *edition, starter::Profile::Records)
+                starter::web(path, starter::Profile::Records)
             } else if *web {
-                starter::web(path, *edition, starter::Profile::Tasks)
+                starter::web(path, starter::Profile::Tasks)
             } else {
-                create(path, *edition)
+                create(path)
             };
         }
         #[cfg(feature = "server")]
@@ -792,10 +798,13 @@ fn execute(
         Dispatch(opts) => !opts.delivers(),
         _ => false,
     };
-    let app = if unsampled {
-        project::check_without_samples(root, sources)?
-    } else {
-        project::check(root, sources)?
+    let app = match cmd {
+        // An author asks these while a hole is still open.
+        Discover { .. } | Describe { .. } | Context { .. } => {
+            project::check_open(&project::config(root)?, sources, &project::Beside::read(root)?)?
+        }
+        _ if unsampled => project::check_without_samples(root, sources)?,
+        _ => project::check(root, sources)?,
     };
     let bundle = &app.bundle;
     hex_policy::announce(&app.external);
@@ -869,7 +878,7 @@ fn execute(
         | Single { .. }
         | New { .. }
         | Teach { .. }
-        | Suggest { .. }
+        | Skeleton { .. }
         | Repair { .. }
         | Ticket { .. }
         | Reading(_)
@@ -1068,7 +1077,6 @@ fn main() -> ExitCode {
                     | Action::Single { json: true, .. }
                     | Action::Describe { json: true, .. }
                     | Action::Discover { json: true, .. }
-                    | Action::Suggest { .. }
                     | Action::Repair { .. }
                     | Action::Generate { .. }
                     | Action::Ticket { .. }

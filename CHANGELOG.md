@@ -2,6 +2,28 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- **Breaking.** Aiv has one [syntax](docs/research/reference.md#functions-and-decisions). The `edition` key, `--edition` and the grammars of editions 1 to 4 are gone. A manifest with the key is refused with A000. The Kit does not migrate an old project, but `aivk check` prints the finished rows and `aivk repair` writes them. No fresh author has tried this syntax, so nothing here says that it costs less.
+- Declare a record as `Order(id String, total Int)` and alternatives as `Stage = Paid | Held(String)`. A type follows its name after a space, also on a parameter. P010 refuses an annotation that says nothing, and `fill` and `compose` keep the header right for a new body.
+- Write a type or constructor without its module when one authorised module declares it. Build and match two or more fields by name. P008 and P009 print the repair. `Order(total, id)` can mean the fields of these names or the fields at these places, as every edition before read it. So P009 prints both rows and `aivk repair` writes neither.
+- `print(text)`, `trace(value)` and `Error(reason)` are ordinary calls. There are no sigils. `print` and `trace` give their argument back, also as a stage, as in `let s = "Aiv" |> print`.
+- Two or more calls in a row are one pipe, also with constructors, as in `name,count |> f"$0 ($1:d)" print`. Any `f"..."` writes an Int with `:d`. A plain String that holds `$name` for a name in scope shows the row for its value and the row for its characters.
+- A declaration without parameters and effects is a value. With effects it keeps `()`.
+- A pattern cannot repeat a name in scope. P012 prints the guard that compares and the row that binds. A guard can name a value directly, as in `User(id, ..) if id == admin`.
+- A type beside equations belongs to its module. Others can name it, hold it and pass it on. T008 refuses to build one from outside and T009 to look inside, and both name the equations to call.
+- T006 refuses a call to itself that keeps every value that led to it, as in `[x, ..rest] -> x + sum(xs)`, because it never ends. It reads the call through a pipe and a `let` too.
+- Write `?` for a missing expression. `aivk check` reports its type and scope, and nothing with a hole builds or runs. `aivk skeleton` drafts an equation from its contract or its calls.
+- One round of `check` names every equation at fault, with every finished row. Where a row would have to guess, the message prints both readings. The Kit places a row into the program and checks it before it prints it. A type declaration that does not parse still ends the round.
+- `aivk teach` starts with a program of nine lines. `aivk teach --syntax` prints the rules in one page, and `--error P007` shows the order of effects. The `AGENTS.md` of a new project names the commands that test it.
+- `aivk check-rule` compares two versions with every type written in every header, so a deleted check counts as one change and not as two. Its variants no longer fail with P010.
+- A needless annotation is no longer looked for in the generated body of a transition. Its place pointed into the author's text, and `aivk repair` could delete a condition.
+- The [worker example](examples/worker/src/main.aivl) reads its page as a number, like every other example. It answered `{"page":"3"}` with `{"read":3}` and now answers `{"error":"invalid_page"}`.
+- `aivk suggest` is gone. It turned parentheses into braces, which only edition 1 needed.
+- The programs, prompts and answers of the trials in older syntax left the tree. Their results stay in the book, with links to the tag `v0.3.0-dev.3`, which replays them with its own Kit. `just cold-check` still compares two decisions with independent references over 28,561 and 7,488 inputs.
+- The case folding check of `just arm64-strings`, `just qwen-nfc-check`, `just qwen-check` and `just qwen-parity` fetch their files only with `AIV_FETCH=1`. With `AIV_OFFLINE=1` and no files the first one says that it was skipped and the others stop. The book lists [every check that fetches files](docs/research/workspace.md#checks-that-fetch-files).
+- The [cold replay](bench/cold/oracle/README.md) limits the processor time of a program instead of its clock time, so a busy machine changes no result.
+
 ## 0.3.0-dev.7
 
 - State in the product chapters of the book only what this version does. Each chapter was compared with the code. A statement that the code contradicts is corrected. A mention of a part that this version does not have is gone, and so is the past that the chapters told. [Aiv today](docs/research/current.md) lists what a program, a service and a client can do. The roadmap keeps the open question of each delivered checkpoint without its version, or drops it. The records keep their versions: the evidence, the review record, this changelog and the research archive of the site.
@@ -205,16 +227,16 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - [Prefer one concise spelling](docs/research/principles.md#4-prefer-one-concise-spelling) when guarantees agree. Track source tokens, nesting and cost per correct delivery separately.
 - [Edition 4](docs/research/reference.md#functions-and-decisions) is the default for new projects, single input and generated projects. One project selects one edition. Earlier projects retain their declared parser.
 - [Write a chain](tools/cli/tests/chains.rs) with one separator. The first stage receives the positional inputs. Later stages receive the prior result first and can take extra literals or variables. A final `~p` prints it with the existing permission checks.
-- [P007](tools/cli/tests/canonical.rs) rejects competing spellings including braced control flow, repeated contract types, named constructor arguments and long-form printing. The Kit chooses the indentation when an operation changes shape. [Teaching](tools/cli/tests/teaching.rs) and [discovery](tools/cli/src/discover.rs) show the accepted forms.
+- [P007](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/canonical.rs) rejects competing spellings including braced control flow, repeated contract types, named constructor arguments and long-form printing. The Kit chooses the indentation when an operation changes shape. [Teaching](tools/cli/tests/teaching.rs) and [discovery](tools/cli/src/discover.rs) show the accepted forms.
 - [Generate decisions](tools/cli/tests/decision.rs) with aligned exhaustive matches. The [task API](examples/tasks/src/task.aivl) and [approval rule](examples/approval/src/main.aivl) now use edition 4. [Source counts](docs/research/innovation.md#call-order-and-token-cost) vary with chain length. Total agent cost remains unmeasured for this edition.
 - [Delete each computation token](tools/cli/tests/chain_failures.rs) in two equivalent programs. All six same-type stage omissions change the output without a compile error. Five private intermediate types make all six fail type checking.
-- [Replay three first attempts](bench/pipes/replay.sh) with `just chain-check`. Two authors used different lesson budgets and passed. One tried unsupported syntax without a lesson.
+- [Replay three first attempts](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/replay.sh) with `just chain-check`. Two authors used different lesson budgets and passed. One tried unsupported syntax without a lesson.
 
 ## 0.2.0-dev.22
 
 - [Describe a two-module service](docs/research/web.md#start-with-two-modules) with its module name, resource path and authorized queries. The compiler derives the entry, imports, exports and handler names. Access, encryption and the service login stay explicit.
 - Combine `aivk teach --service --encryption` for a [checked example](tools/cli/tests/teaching.rs). H003 rejects conflicting declarations. Existing explicit services keep their module contracts.
-- [Replay inventory](bench/web/stock.md) with `just stock-check`. One of five initial submissions compiled and passed all 23 HTTP probes. The command also checks the controller's repair of the first attempt. H004 diagnoses an unsupported write policy without showing supplied values. A query process now receives only the fields in the approved view, even on an owner request.
+- [Replay inventory](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) with `just stock-check`. One of five initial submissions compiled and passed all 23 HTTP probes. The command also checks the controller's repair of the first attempt. H004 diagnoses an unsupported write policy without showing supplied values. A query process now receives only the fields in the approved view, even on an owner request.
 
 ## 0.2.0-dev.21
 
@@ -315,7 +337,7 @@ Guarded PostgreSQL ledgers start disabled. [Activate the directory](docs/researc
 
 - Derived PostgreSQL services from a [typed transaction signature](examples/booking/src/reserve.aivl). The host checks the record shape, persists the exact proposal after acceptance and returns the original receipt on retry. This snapshot stored plaintext histories.
 - Added `aivk discover` to find authorized calls by input, field or result type. Added T004 for discarded results and shortened equation sigils to `~p`, `~t` and `~e`. [Typed error examples](examples/errors/src/main.aivl) show positional construction.
-- The [sorter trial](bench/discovery/results.json) found that a type query improved Aiv delivery over the unassisted condition. Both controls with prewritten helpers still used fewer visible tokens per successful edit. In the [missing-helper trial](bench/absence/results.json) some authors invented a function even after seeing a negative lookup.
+- The [sorter trial](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/discovery/results.json) found that a type query improved Aiv delivery over the unassisted condition. Both controls with prewritten helpers still used fewer visible tokens per successful edit. In the [missing-helper trial](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/absence/results.json) some authors invented a function even after seeing a negative lookup.
 
 ## 0.2.0-dev.11
 

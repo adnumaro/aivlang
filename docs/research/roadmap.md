@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.7 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.7.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -19,9 +19,9 @@ The [freestanding compiler experiment](arm64.md) has its own acceptance tests. C
 
 ## Independent web applications
 
-Use the [edition 4 syntax inventory](tour.md#inventory) as a baseline for syntax changes. Before removing a spelling, test both editions, its expansion and a case where an apparently similar expression changes a binding or result. Extend the sample as new operations appear. The measured counts apply to the sampled contexts only.
+Use the [syntax inventory](tour.md#inventory) as a baseline for syntax changes. Before removing a spelling, test it, its expansion and a case where an apparently similar expression changes a binding or result. Extend the sample as new operations appear. The measured counts apply to the sampled contexts only.
 
-Track [Aiv source, manifests and infrastructure](tour.md#inventory) separately. Keep the [parenthesis probes](Aiv-tour.html#tour-syntax-review) and [annotation cases](Aiv-tour.html#tour-explicit-parameters) reproducible in the original edition when testing a candidate grammar.
+Track [Aiv source, manifests and infrastructure](tour.md#inventory) separately. Keep the [parenthesis probes](Aiv-tour.html#tour-syntax-review) and [annotation cases](Aiv-tour.html#tour-explicit-parameters) reproducible when testing a change of the grammar.
 
 **Distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately. The optional [JavaScript backend](../../backends/javascript/README.md) has a distinct [compiler identity](../../tools/cli/tests/kit_sources.rs).
 
@@ -154,6 +154,10 @@ Drop the reply after a successful charge and reconcile through verified webhooks
 
 **SSR layout.** Compare the [two compatibility targets](ssr.md#adapt-a-form-to-its-container) on the same single-record form. Require a usable edit at narrow widths with scripts and container queries disabled. Record browser versions and repeat the [upgrade checks](ssr.md#review-each-kit-upgrade) when the Kit changes its layout rules. Picture updates remain a separate exit test.
 
+**Open grammar trial.** The [one syntax](reference.md#functions-and-decisions) replaced four editions without a fresh author. Give the same hidden edits to authors who use this Kit and to authors who use [dev.3](https://github.com/adnumaro/aivlang/releases/tag/v0.3.0-dev.3) with edition 4. Keep the project, author model, reviewer and behavioral oracle fixed apart from the required spellings. Track the first attempt, repair count, input and output tokens and authority violations separately. The [five source examples](../../bench/edition5/printpipe.md) of an earlier candidate with sigils total 112 tokens in each edition. Each word that replaces a sigil costs the same or one token less. If authors do worse, change the syntax that failed. There is no older one to go back to.
+
+Evaluate [pipe templates](reference.md#pipe-templates) separately. Include typed integer suffixes, reordered inputs with visible effects, tuple paths and literal data from worker requests. Compare the first submission, time to repair and semantic errors against an executable baseline. A shorter source example alone cannot establish a reduction in model cost.
+
 The [HTTPS editor](ssr.md#edit-together) reconciles separate fields on save. Two writers can compare the original, local and stored values before resolving an overlap. The [live test](../../tools/cli/tests/access_postgres/ssr.rs) checks revocation and verifies the committed record after restart. The [browser trial](../../bench/live/README.md) covers live updates, cursor positions, opt-in autosave, a disconnected writer, draft recovery and two-browser convergence after review. Use the same acceptance path for a separate implementation and collect independent author costs before comparing languages.
 
 **Two-stage trial.** The [trial](../../bench/revision/README.md) checked 810 initial decisions and 2,430 revised decisions against an independent Aiv oracle. An explicit handoff gave a second author context the first submission. The next trial should carry one unseen change from the request through the running service and independent acceptance. The [0.2.0 evidence](release.md) remains pinned to the original build.
@@ -162,7 +166,7 @@ The [permission checks](advice.md#keep-a-quorum-change-in-scope) distinguish fiv
 
 **Finite results.** A Boolean summary can miss a change between two different outcomes on the same side of a decision. For an operation returning a closed enum, try generating a test-only equality check against each constructor, then compare the two revisions with `witness`. Keep this check outside the shipped application. Compare the number of cases, changed inputs and author cost with a direct result comparison. The existing limit of 256 combinations applies to the complete test signature. Require an independent specification to decide which changes are correct.
 
-**Scoped edits.** Compare unseen tasks with fixed models, contracts and semantics under the [project edition](reference.md#functions-and-decisions). Record first-pass failures, P007 repairs and all input and output tokens. A source-token improvement alone cannot justify a new spelling.
+**Scoped edits.** [The compiler and the generator](reference.md#functions-and-decisions) share one spelling. Compare unseen tasks with fixed models, contracts and semantics. Record first-pass failures, P007 repairs and all input and output tokens. A source-token improvement alone cannot justify a new spelling.
 
 **Open experiment.** [Six missing transformations](evidence.md#can-a-shorter-chain-hide-a-missing-step) survived ordinary String typing. Try generating ordered type obligations from an independently approved sequence. Test omissions, reordering, duplicated steps and an implementation that returns its input unchanged. A compiler cannot infer the need for a transformation from a candidate that omitted it.
 
@@ -193,7 +197,7 @@ For an existing operation, use `discover` to find authorized calls, `teach` for 
 
 ### Ideas beyond the roadmap
 
-The [ideas chapter](ideas.md) collects experiments that move away from objects and functions as the unit of a program. The first one [keeps every reading of a request alive](ideas.md#keep-every-reading-alive) and acts where they agree. It adds no release requirement. Run `just readings-check` to replay its prototype. `aivk reading` [issues the task, checks each reply and compares them](ideas.md#read-a-request-before-implementing-it) without a model. Its value for an author is not measured.
+The [ideas chapter](ideas.md) collects experiments that move away from objects and functions as the unit of a program. The first one [keeps every reading of a request alive](ideas.md#keep-every-reading-alive) and acts where they agree. It adds no release requirement. Run `just readings-check` at [its tag](../../bench/README.md#replay-an-old-trial) to replay its prototype. `aivk reading` [issues the task, checks each reply and compares them](ideas.md#read-a-request-before-implementing-it) without a model. Its value for an author is not measured.
 
 ### The Kit directs the agent
 
@@ -241,7 +245,7 @@ The [dispatcher](dispatch.md) runs in batches and scans the entire source histor
 
 ## 0.6 Adapters and deployment
 
-**Narrow updates.** In the single-record web profile, the [inventory change](../../bench/web/stock.md) requires the owner to supply every protected field on an update. A smaller request should name the operation, include the expected version and carry only the fields it can change. Bind the operation and its exact input to the authenticated receipt. Keep the existing host in charge of all unchanged values. Exercise collisions between an old replacement and a new command, including identical final states, and close alternate update paths before granting a narrower role.
+**Narrow updates.** In the single-record web profile, the [inventory change](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) requires the owner to supply every protected field on an update. A smaller request should name the operation, include the expected version and carry only the fields it can change. Bind the operation and its exact input to the authenticated receipt. Keep the existing host in charge of all unchanged values. Exercise collisions between an old replacement and a new command, including identical final states, and close alternate update paths before granting a narrower role.
 
 **Web baselines.** Compare the next two changes to the [task service](web.md) against [Phoenix routing](https://hexdocs.pm/phoenix/routing.html) and [Wisp on Mist](https://hexdocs.pm/wisp/wisp/wisp_mist.html) using the same product cases. Count the code and operational setup outside the language too.
 
@@ -260,7 +264,7 @@ Version the language specification, format compatibility rules, dependency resol
 
 Two local trials used synthetic data for a small bilingual publication service and a larger graph editor. Both exercised versioned publication and authorization. The graph trial also highlighted the cost of translating nested variants into the narrower [storage types](../../tools/cli/tests/typed_records.rs). The trial applications are outside this repository. Treat these observations as design feedback until independently reproducible application tests cover the same workflows.
 
-The [earlier author data](../../bench/discovery/results.json) show why a smaller prompt is insufficient. On one sorter, a type query led to two correct Aiv edits in three attempts. A complete inventory led to three. Go with equivalent helpers also delivered three at lower visible token cost. These were small samples without complete provider billing.
+The [earlier author data](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/discovery/results.json) show why a smaller prompt is insufficient. On one sorter, a type query led to two correct Aiv edits in three attempts. A complete inventory led to three. Go with equivalent helpers also delivered three at lower visible token cost. These were small samples without complete provider billing.
 
 1. Freeze a small service and a larger application with interacting rules. Protect independent cases and capture the agent's prediction before revealing the change. Compare Aiv with an established language using equivalent helpers and the same host. Include a control that isolates what the compiler adds.
 2. Hold model, effort, authority, repair budget and workload constant within each comparison. Count failures, setup, lessons, tool traffic, billed usage and elapsed time per accepted delivery. Report zero deliveries explicitly. Record clarifications, unintended behavior, false rejections, operational incidents and time to recovery.

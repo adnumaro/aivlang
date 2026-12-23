@@ -32,7 +32,7 @@ fn scope(root: &Path) -> Vec<Case> {
     let types = &context["types"];
     assert_eq!(
         types["domain.Document"]["constructors"],
-        json!(["Document(status: Status, title: String, content: String)"])
+        json!(["Document(status Status, title String, content String)"])
     );
     let statuses = ["Draft", "Published"];
     assert_eq!(types["domain.Status"]["constructors"], json!(statuses));

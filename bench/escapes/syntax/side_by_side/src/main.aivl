@@ -1,0 +1,2 @@
+main!Print = print("a")
+data Shape = Round Paid | Flat

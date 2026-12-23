@@ -2,27 +2,27 @@ main = start(0)
 
 base = 0
 
-start initial:Int = domain.Model(looks(initial),0)
+start initial = Model(value: looks(initial),step: 0)
 
 looks n = case n
   1 -> "flat"
   _ -> ""
 
-receive m:domain.Model name:String key:Int value:String = domain.Model(m.value,m.step+1)
+receive m Model name String key Int value String = Model(value: m.value,step: m.step+1)
 
-roll seed:Int salt:Int n:Int = mix(seed,salt)/64%n
+roll seed salt n = mix(seed,salt)/64%n
 
-mix seed:Int salt:Int = (seed+salt*7919)%2147483647*48271%2147483647*48271%2147483647
+mix seed salt = (seed+salt*7919)%2147483647*48271%2147483647*48271%2147483647
 
-seeds n:Int = mix(n+1,97)
+seeds n = mix(n+1,97)
 
 target seed = roll(seed,1,count(seed))
 
 count seed = 2+roll(seed,2,4)
 
-tree n:Int =
+tree n =
   let seed = seeds(n)
-  ui.Box("page",pieces(seed,0,count(seed)))
+  Box(style: "page",children: pieces(seed,0,count(seed)))
 
 pieces seed i n =
   i == n -> []
@@ -74,9 +74,9 @@ digit n = case n
   4 -> "e"
   _ -> "f"
 
-sheet n mode:Int =
+sheet n mode =
   let seed = seeds(n)
-  let page = design.Rule(..compose.rule("page"),axis: design.Layer,fill: 16777215)
+  let page = Rule(..compose.rule("page"),axis: Layer,fill: 16777215)
   [page, ..styles(seed,0,count(seed),target(seed),mode)]
 
 styles seed i n aim mode =
@@ -104,11 +104,11 @@ shift mode n =
 
 outer seed token color mode =
   let r = look(seed,token,color,mode)
-  design.Rule(..r,dx: roll(seed,5,170) - 60,dy: roll(seed,6,100) - 25,width: size(seed,7,150),height: size(seed,8,80))
+  Rule(..r,dx: roll(seed,5,170) - 60,dy: roll(seed,6,100) - 25,width: size(seed,7,150),height: size(seed,8,80))
 
 child seed token color mode =
   let r = look(seed,token,color,mode)
-  design.Rule(..r,dx: roll(seed,5,60) - 20,dy: roll(seed,6,40) - 15,width: size(seed,7,90),height: size(seed,8,50))
+  Rule(..r,dx: roll(seed,5,60) - 20,dy: roll(seed,6,40) - 15,width: size(seed,7,90),height: size(seed,8,50))
 
 size seed salt n =
   roll(seed,salt+30,4) == 0 -> 0
@@ -119,17 +119,17 @@ look seed token color mode =
   let fill = case roll(seed,9,2) == 0
     True -> color
     False -> 0-1
-  design.Rule(..r,axis: axis(roll(seed,10,3)),pad: pads(roll(seed,11,5)),radius: radii(roll(seed,12,6)),fill: fill,ink: color,size: sizes(roll(seed,13,5)),align: align(roll(seed,14,3)),weight: 400+roll(seed,15,3)*250)
+  Rule(..r,axis: axis(roll(seed,10,3)),pad: pads(roll(seed,11,5)),radius: radii(roll(seed,12,6)),fill,ink: color,size: sizes(roll(seed,13,5)),align: align(roll(seed,14,3)),weight: 400+roll(seed,15,3)*250)
 
 axis n = case n
-  0 -> design.Down
-  1 -> design.Across
-  _ -> design.Layer
+  0 -> Down
+  1 -> Across
+  _ -> Layer
 
 align n = case n
-  0 -> design.Start
-  1 -> design.Center
-  _ -> design.End
+  0 -> Start
+  1 -> Center
+  _ -> End
 
 pads n = case n
   0 -> 4
@@ -151,40 +151,40 @@ sizes n = case n
 
 tile n mode = layout.project(tree(n),sheet(n,mode),120,90)
 
-blame n:Int = layout.faults(tree(n),sheet(n,0),120,90)
+blame n = layout.faults(tree(n),sheet(n,0),120,90)
 
-view m:domain.Model width:Int = compose.group("page",[])
+view m Model width Int = compose.group("page",[])
 
-draw m:domain.Model w:Int h:Int =
-  let back = design.Rule(..compose.rule("page"),fill: 16777215)
-  let next = design.Rule(..compose.rule("next"),fill: 14540253)
-  let button = design.Item(design.Control("Next","next",1,"",False,[design.Rect(0,860,412,50)]),design.Rect(0,860,412,50),next)
-  [design.Item(design.Panel,design.Rect(0,0,w,h),back), ..tiles(base()+m.step*8,0,[button],m.value)]
+draw m Model w h =
+  let back = Rule(..compose.rule("page"),fill: 16777215)
+  let next = Rule(..compose.rule("next"),fill: 14540253)
+  let button = Item(kind: Control(label: "Next",name: "next",key: 1,value: "",pressed: False,open: [Rect(x: 0,y: 860,w: 412,h: 50)]),rect: Rect(x: 0,y: 860,w: 412,h: 50),rule: next)
+  [Item(kind: Panel,rect: Rect(x: 0,y: 0,w,h),rule: back), ..tiles(base+m.step*8,0,[button],m.value)]
 
 tiles n i tail kind =
   i == 8 -> tail
   _ -> near(chosen(n+i,kind),i%2*206+43,i/2*200+45,tiles(n,i+1,tail,kind))
 
 chosen n kind = case kind
-  "flat" -> plain(tile(n,1))
+  "flat" -> n,1 |> tile plain
   _ -> tile(n,0)
 
-plain items:List(design.Item) = case items
+plain items = case items
   [] -> []
-  [item, ..rest] -> [design.Item(..item,kind: mute(item.kind)), ..plain(rest)]
+  [item, ..rest] -> [Item(..item,kind: mute(item.kind)), ..plain(rest)]
 
 mute kind = case kind
-  design.Caption(_) -> design.Caption("")
+  Caption(_) -> Caption("")
   _ -> kind
 
 near items x y tail =
   small(items) -> move(items,x,y,tail)
   _ -> tail
 
-small items:List(design.Item) = case items
+small items List(Item) = case items
   [] -> True
   [item, ..rest] -> item.rect.x > 0-80 && item.rect.y > 0-80 && item.rect.x+item.rect.w < 200 && item.rect.y+item.rect.h < 170 && small(rest)
 
-move items:List(design.Item) x y tail = case items
+move items x y tail = case items
   [] -> tail
-  [item, ..rest] -> [design.Item(..item,rect: design.Rect(item.rect.x+x,item.rect.y+y,item.rect.w,item.rect.h)), ..move(rest,x,y,tail)]
+  [item, ..rest] -> [Item(..item,rect: Rect(x: item.rect.x+x,y: item.rect.y+y,w: item.rect.w,h: item.rect.h)), ..move(rest,x,y,tail)]

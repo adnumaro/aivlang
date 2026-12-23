@@ -1,5 +1,5 @@
 //! Observe the receiver independently of both competing dispatch processes.
-//! Only the Edition 4 oracle decides which chapter belongs in each inbox.
+//! Only the Aiv oracle decides which chapter belongs in each inbox.
 use super::*;
 
 const ORACLE: &str = include_str!("concurrent.aivl");

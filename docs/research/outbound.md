@@ -1,6 +1,6 @@
 # Outbound calls and unknown outcomes
 
-**Edition 4.** An external service can time out, answer with an unexpected body or fail with a status that nobody foresaw. The request may still have worked. Aiv gives that situation a type. Every outbound call returns one of four outcomes, and the compiler accepts it only where `Unknown` stays visible.
+An external service can time out, answer with an unexpected body or fail with a status that nobody foresaw. The request may still have worked. Aiv gives that situation a type. Every outbound call returns one of four outcomes, and the compiler accepts it only where `Unknown` stays visible.
 
 This work covers two items of the [parallel service research](roadmap.md#parallel-service-research). Every trial uses synthetic data and a local provider. No real provider was contacted.
 
@@ -43,7 +43,7 @@ The operator describes the answers that the product understands. Everything else
 
 | Declaration | Meaning |
 |---|---|
-| `Status = ["accepted", "shipped"]` | A closed set. The program receives constructors such as `shop.Accepted`. Another text makes the reply unknown. |
+| `Status = ["accepted", "shipped"]` | A closed set. The program receives constructors such as `Accepted`. Write `shop.Accepted` only if another module declares the same name. Another text makes the reply unknown. |
 | `Order = ["id:String", ...]` | A record. Fields use `String`, `Int`, `Bool`, `List(T)` and other declared types. |
 | `"order:String@metadata.order"` | A field at another place in the body. It also places an input there. |
 | `"code:String?@error.code"` | An optional field. It arrives as `Result(String, Nil)`. JSON null and an absent key mean the same. |
@@ -59,10 +59,10 @@ Each input has exactly one place: a segment or query value in the path, a header
 
 ```aivl
 describe result = case result
-  outbound.Answered(shop.Order(id, _, _), _) -> f"order $id"
-  outbound.Refused(_, shop.Problem(code), _) -> f"refused $code"
-  outbound.Unsent(_) -> "not sent"
-  outbound.Unknown(_, _) -> "unknown"
+  Answered(reply: Order(id, ..), ..) -> f"order $id"
+  Refused(refusal: Problem(code), ..) -> f"refused $code"
+  Unsent(_) -> "not sent"
+  Unknown(..) -> "unknown"
 ```
 
 | Outcome | The host saw | Did the request leave? |
@@ -81,14 +81,14 @@ Only the host can decide the row. It knows whether application bytes left. The w
 Gleam already requires every constructor or a wildcard. The wildcard is the problem. It lets an author write "everything else is a failure", and a timeout recorded as a failed payment is how a customer pays twice.
 
 ```text
-T005 · This row also matches outbound.Unknown. Add the row outbound.Unknown(_, _)
-before it and decide what an unanswered request means.
+T005 · This row also matches Unknown. Add the row Unknown(..) before it and decide
+what an unanswered request means.
 ```
 
 An outcome has three uses. The compiler rejects every other one with T005.
 
 1. A `case` matches it and has a row for `Unknown`.
-2. A call passes it to a parameter that is declared as `outbound.Outcome(reply, refusal)`.
+2. A call passes it to a parameter of the type `Outcome(reply, refusal)`.
 3. A function returns it.
 
 A `let` can give it a name first. The name must then reach one of the three uses **on every path**. This function is rejected, because the first row answers without looking.
@@ -100,12 +100,12 @@ rush key units!Http<shop> =
   _ -> describe(r)
 ```
 
-The rule needs no list of forbidden tricks. A guard such as `_ if r == ...`, a comparison, a tuple whose other field is read later, a list, a `Result`, a declared type that stores the outcome, a generic helper, an ignored parameter and a discarded call are all outside the three uses. A wildcard is valid only after a complete `outbound.Unknown(_, _)` row without a guard. It then covers the remaining outcomes.
+The rule needs no list of forbidden tricks. A guard such as `_ if r == ...`, a comparison, a tuple whose other field is read later, a list, a `Result`, a declared type that stores the outcome, a generic helper, an ignored parameter and a discarded call are all outside the three uses. A wildcard is valid only after a complete `Unknown(..)` row without a guard. It then covers the remaining outcomes.
 
-**Limit of the guarantee.** The compiler makes the author decide. It cannot judge the decision. This row compiles and is wrong.
+**Limit of the guarantee.** The compiler makes the author decide. It cannot judge the decision. This row of the [payments adapter](../../examples/payments/src/adapter.aivl) compiles and is wrong. It names the module because the domain has an `Unknown` stage too.
 
 ```aivl
-outbound.Unknown(_, _) -> failed(p,"assumed")
+outbound.Unknown(..) -> failed(p,"assumed")
 ```
 
 An independent test catches it. The [oracle](../../tools/cli/tests/delivery/oracle.aivl) reports `doubt` for this change. The queue described below also records what the host saw, whatever the program concluded.
@@ -356,13 +356,13 @@ Nesting has the same effect, because each value stands there with its whole path
 
 ### One verdict for every command
 
-Every command that judges, builds or sends from a project refuses a tree whose samples fail, `aivk repair`, `aivk suggest`, `aivk evidence` and `aivk deploy` included. The table names the few that go on. [S4](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) records what happens when each command checks for itself.
+Every command that judges, builds or sends from a project refuses a tree whose samples fail, `aivk repair`, `aivk evidence` and `aivk deploy` included. The table names the few that go on. [S4](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) records what happens when each command checks for itself.
 
 There is one definition of a checked project, `check_config` in [project.rs](../../tools/cli/src/project.rs): types, architecture and effects, then `infra/`, then the recorded replies. It takes what lies beside the manifest and `src/` as a parameter, so a caller that leaves it out does not compile. A new check goes in that function and every command has it.
 
 | Commands | With a tree that `aivk check` refuses |
 |---|---|
-| `check`, `repair`, `suggest`, `evidence`, `inspect`, `context`, `describe`, `discover`, `teach OPERATION`, `focus`, `fill`, `ticket`, `compose`, `impact`, `protocol`, `witness`, `check-rule`, `check-targets`, `decide --from` | Refuse it. `impact` says only that the project does not check |
+| `check`, `repair`, `evidence`, `inspect`, `context`, `describe`, `discover`, `teach OPERATION`, `focus`, `fill`, `ticket`, `compose`, `impact`, `protocol`, `witness`, `check-rule`, `check-targets`, `decide --from` | Refuse it. `impact` says only that the project does not check |
 | `generate`, `prepare`, `build`, `bundle`, `run`, `serve`, `dev`, `deploy`, `grants`, `migrate`, `rebalance`, `placement`, `provision`, `repartition`, `dispatch` | Refuse it before they write, start or connect |
 | `audit`, `grants --disable`, `dispatch` with `--status`, `--stage-only`, `--install` or `--cancel` | Go on. An operator looks at, prepares or stops what is deployed. They send nothing and do not judge the tree |
 | `inspect --samples` | Refuses samples that fail and goes on with samples that nobody approved, because it is how an operator approves them |
@@ -519,11 +519,11 @@ Each delivery starts two children, and each start costs about 235 ms. Nothing is
 These are the [questions for admitting a feature](principles.md#questions-for-admitting-a-feature), answered for the `Unknown` outcome.
 
 1. **Which problem does it prevent?** A request that worked is recorded as failed and sent again. The customer pays twice. Without the rule, `Error(_) -> failed(p)` compiles and `aivk check` prints OK.
-2. **What exactly does it prevent, and what remains?** Within the application's modules, an outcome can only be matched with a row for `Unknown`, passed to a parameter declared for it or returned, on every path. Three programs that an independent review wrote against the rule are its tests: a comparison in a guard, a tuple field and a branch that ignores the value. The rule does not judge the row. An explicit wrong row compiles, and so does a function that never returns.
+2. **What exactly does it prevent, and what remains?** Within the application's modules, an outcome can only be matched with a row for `Unknown`, passed to a parameter of its type or returned, on every path. Three programs that an independent review wrote against the rule are its tests: a comparison in a guard, a tuple field and a branch that ignores the value. The rule does not judge the row. An explicit wrong row compiles, and so does a function that never returns.
 3. **How will the AI know what to fix?** T005 points at the row, names the missing one and keeps every permission unchanged. `aivk teach --error T005` explains the consequence.
 4. **What is derived and what does product engineering decide?** The host derives the outcome from the declaration and from what left the machine. The operator declares the expected answers, the lookup and the deadline. The author decides what an unknown result means for the product.
 5. **Would a library or the Kit suffice?** No for the row check. A wildcard absorbs a library type. The check needs types and control flow. The formats and the queue binding stay in a package and the Kit.
-6. **What does it cost?** The row in the adapter takes 16 tokens, against 8 for the wildcard that hid the case (`o200k_base`). The rule is one [pass of 338 lines](../../tools/cli/src/outcome.rs). No trial with a fresh author has measured repairs or total cost.
+6. **What does it cost?** The row in the adapter took 16 tokens in the syntax of dev.3, against 8 for the wildcard that hid the case (`o200k_base`). The rule is one [pass of 338 lines](../../tools/cli/src/outcome.rs). No trial with a fresh author has measured repairs or total cost.
 7. **Who verifies the outcome when something fails?** The compiler checks the rows. The host owns the outcome. The queue keeps it as an independent signal, and a program that concluded something else ends in `escalated`. Missing evidence stays `unknown`.
 8. **How will it evolve or be retired?** A new cause extends `Cause` without breaking a complete row. A fifth outcome would break every adapter on purpose. Revisit the rule if authors satisfy it by copying the failure row.
 
@@ -549,7 +549,7 @@ Four failures are worth keeping. The first test observer registered two names fo
 
 - The check for a reply that repeats the credential covers text fields only. A credential made only of digits reaches the program when a provider repeats it in a field declared as `Int`. Use a credential that is not a number.
 - The client supports IPv4, HTTP/1.1, JSON replies and bearer tokens. It has no proxy, client certificate, revocation check, connection reuse or rate limit. Inputs cannot be lists or optional.
-- Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction without `[access]` or `[web]`, and one destination per namespace.
+- Direct calls run from a console entry. `[dispatch]` requires a transaction without `[access]` or `[web]`, and one destination per namespace.
 - An operator starts each pass. There is no schedule and nobody is notified of an escalation. No command closes an escalated delivery.
 - A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider.
 - The child runs as the same operating system user as the dispatcher. A faulty module could still start a program, read that user's files or open a new connection. `ps` shows the environment that a process started with, and removing a variable does not change that copy. A module planted by hand ran `ps` from the child and found the credential in six process lines, two of them the dispatcher's. That probe is not in the suite. For that, generated code has to start a program or open a file. Reading a variable is not enough. No operator setting closes it. The next step is a check of the child's modules before they load. The modules behind the example's `request` import three functions from outside the program, so a short list of permitted calls would refuse `os`, `file` and `gen_tcp`.

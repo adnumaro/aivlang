@@ -19,24 +19,20 @@ const CHACHA: &str = "chacha20-poly1305";
 const KEY: &str = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 const NEXT_KEY: &str = "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
 
-const VOTER: &str = r#"main intent:json.Value state:json.Value =
+const VOTER: &str = r#"main intent state =
   let n = intent@value@amount(0)
   n < 0 -> spin(n)
-  n > state@amount(0) -> tx.Commit
-  _ -> tx.Reject("increase required")
+  n > state@amount(0) -> Commit
+  _ -> Reject("increase required")
 
 spin n =
-  n == 0 -> tx.Reject("zero")
-  _ -> spin(n)"#;
+  n == 0 -> Reject("zero")
+  _ -> spin(n - 1)"#;
 
-const TYPED_VOTER: &str = r#"import aiv/tx
-pub type Row { Row(amount: Int) }
-pub pure main(key: String, next: Row, previous: Result(Row, Nil)) -> tx.Decision {
-  case next.amount > 0 {
-    True -> tx.Commit
-    False -> tx.Reject("positive amount required")
-  }
-}"#;
+const TYPED_VOTER: &str = r#"Row(amount Int)
+main _key next Row _previous =
+  next.amount > 0 -> Commit
+  _ -> Reject("positive amount required")"#;
 
 // A worker must never inherit the test administrator's credentials.
 fn command(program: &str) -> Command {
@@ -59,10 +55,18 @@ fn build_for(source: &str, storage: Option<(&str, &str)>) -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("src/main.aivl"), source).unwrap();
     let mut manifest = String::from(
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/tx']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/tx']\n",
     );
+    let mut voter = source;
+    // A stored record needs a module that holds only types.
+    if source.starts_with("Row(") {
+        let (record, equations) = source.split_once('\n').unwrap();
+        fs::write(root.join("src/domain.aivl"), record).unwrap();
+        manifest = manifest.replace("'aiv/tx'", "'aiv/tx','domain'") + "[modules.domain]\n";
+        voter = equations;
+    }
+    fs::write(root.join("src/main.aivl"), voter).unwrap();
     if let Some((role, cipher)) = storage {
         manifest.push_str(&format!(
             "[encryption]\ncipher='{cipher}'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{role}'\n"
@@ -434,7 +438,7 @@ fn postgres_dry_run_shows_the_append_only_policy_without_credentials() {
 
 #[test]
 fn non_transaction_entries_cannot_start_a_ledger() {
-    for source in ["main = 0", "main value:json.Value = value"] {
+    for source in ["main = 0", "main value Value = value"] {
         let dir = build_for(source, None);
         assert_eq!(ledger(&dir).output().unwrap().status.code(), Some(64));
         assert!(!dir.path().join("store").exists());
@@ -1148,7 +1152,7 @@ fn postgres_trace_only_reports_settled_outcomes_and_timings() {
 fn postgres_migration_measurement() {
     const ROWS: u64 = 1024;
     const VALUE_BYTES: usize = 1024;
-    let voter = TYPED_VOTER.replace("amount: Int", "amount: Int, pad: String");
+    let voter = TYPED_VOTER.replace("amount Int", "amount Int, pad String");
     let mut db = Database::new(&voter, AES);
     let mut old = Host::postgres(&db, true);
     let address = old.address();

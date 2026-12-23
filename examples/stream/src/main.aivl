@@ -1,45 +1,25 @@
-import aiv/console
-import aiv/flow
+Input = Add(account String, id Int, expected Int, quantity Int) | Inspect(String)
 
-type Input {
-  Add(String, Int, Int, Int)
-  Inspect(String)
-}
+key event = case event
+  Add(account, ..) -> account
+  Inspect(account) -> account
 
-fn key(event) {
-  case event {
-    Add(account, _, _, _) | Inspect(account) -> account
-  }
-}
+gate stock event = case event
+  Inspect(_) -> Read
+  Add(..) if stock >= 50 -> Deny(10)
+  Add(id, expected, ..) -> Change(id,expected)
 
-fn gate(stock, event) {
-  case event {
-    Inspect(_) -> flow.Read
-    Add(_, _, _, _) if stock >= 50 -> flow.Deny(10)
-    Add(_, id, expected, _) -> flow.Change(id, expected)
-  }
-}
+apply stock event _revision = case event
+  Add(quantity, ..) if quantity > 0 -> Ok(stock + quantity)
+  _ -> Error(13)
 
-fn apply(stock, event, _revision) {
-  case event {
-    Add(_, _, _, quantity) if quantity > 0 -> Ok(stock + quantity)
-    _ -> Error(13)
-  }
-}
+render stock revision status = #(status,revision,stock)
 
-fn render(stock, revision, status) { #(status, revision, stock) }
+add id expected quantity = Add(account: "a", id, expected, quantity)
 
-pub command main() -> Nil ! {Print} {
-  let first = Add("a", 1, 0, 7)
-  let inputs = [
-    first, Add("a", 2, 1, 2), first, Add("a", 1, 0, 8), Add("a", 3, 0, 1),
-    Add("a", 3, 2, 0), Add("a", 3, 2, 41), first, Inspect("a"), Add("b", 1, 0, 1),
-  ]
-  let rows = flow.run(inputs, 0, key, gate, apply, render, flow.Codes(0, 11, 12))
-  case rows {
-    [#(0, 1, 7), #(0, 2, 9), #(0, 1, 7), #(11, 2, 9), #(12, 2, 9),
-     #(13, 2, 9), #(0, 3, 50), #(10, 3, 50), #(0, 3, 50), #(0, 1, 1)] ->
-      console.println("10 observations matched.")
-    _ -> console.println("Unexpected result.")
-  }
-}
+main!Print =
+  let first = add(1,0,7)
+  let inputs = [first, add(2,1,2), first, add(1,0,8), add(3,0,1), add(3,2,0), add(3,2,41), first, Inspect("a"), Add(account: "b", id: 1, expected: 0, quantity: 1)]
+  case flow.run(inputs,0,key,gate,apply,render,Codes(success: 0, conflict: 11, stale: 12))
+    [#(0, 1, 7), #(0, 2, 9), #(0, 1, 7), #(11, 2, 9), #(12, 2, 9), #(13, 2, 9), #(0, 3, 50), #(10, 3, 50), #(0, 3, 50), #(0, 1, 1)] -> print("10 observations matched.")
+    _ -> print("Unexpected result.")

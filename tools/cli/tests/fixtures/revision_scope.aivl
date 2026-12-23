@@ -6,7 +6,7 @@ emit row!Print =
 
 observe row!Print =
   let votes = count(row % 16)
-  let result = ~p(expected(row < 128, votes))
+  let result = row < 128, votes |> expected print
   emit(row + 1)
 
 count mask =

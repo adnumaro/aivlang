@@ -1,13 +1,13 @@
-main project:domain.Project = project.quota >= 0
+main project Project = project.quota >= 0
 
-create ctx:domain.Who project:domain.Project input:domain.Title =
-  !project.archived && input.title != "" -> Ok(domain.Task(input.title, ctx.actor))
-  _ -> ~e(Nil)
+create ctx Who project Project input Title =
+  !project.archived && input.title != "" -> Ok(Task(title: input.title, owner: ctx.actor))
+  _ -> Error(Nil)
 
-edit ctx:domain.Who project:domain.Project old:domain.Task input:domain.Title =
-  !project.archived && input.title != "" -> Ok(domain.Task(..old, title: input.title))
-  _ -> ~e(Nil)
+edit ctx Who project Project old input Title =
+  !project.archived && input.title != "" -> Ok(Task(..old, title: input.title))
+  _ -> Error(Nil)
 
-approve ctx:domain.Review project:domain.Project old:domain.Task input:domain.Approval =
-  ctx.actor != ctx.author && input.confirm -> Ok(domain.Task(..old, title: "ok"))
-  _ -> ~e(Nil)
+approve ctx Review project Project old input Approval =
+  ctx.actor != ctx.author && input.confirm -> Ok(Task(..old, title: "ok"))
+  _ -> Error(Nil)

@@ -4,8 +4,8 @@ main!Machine,Print =
   let ctx = bpe.init(raw,7031645)
   let dst = machine.alloc(2048)
   let ok = ctx > 0 && english(ctx,dst) && spanish(ctx,dst) && chat(ctx,dst) && bounded(ctx,dst) && unicode(ctx,dst) && normalized(ctx,dst) && damaged(raw)
-  ok -> ~p"qwen-bpe-ok"
-  _ -> ~p"qwen-bpe-failed"
+  ok -> print("qwen-bpe-ok")
+  _ -> print("qwen-bpe-failed")
 
 ids ctx dest input expected!Machine =
   let n = bpe.encode(ctx,input,dest,256)

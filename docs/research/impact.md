@@ -50,7 +50,7 @@ Use trusted, immutable snapshots. A path is neither a lock nor evidence of appro
 cargo test --locked --test impact -- --nocapture
 ```
 
-The [test](../../tools/cli/tests/impact.rs) generates the [research fixture](innovation.md), asks `discover` for the 32 calls of type `domain.Facts -> Bool` and runs the original and four revised Aiv programs on BEAM. Each program receives all 640 synthetic inputs. Each comparison checks 20,480 Boolean answers. The driver, two policy sources and a sample caller bring the project total to 36 functions. The table counts only the 32 candidates when evaluating selection quality.
+The [test](../../tools/cli/tests/impact.rs) generates the [research fixture](innovation.md), asks `discover` for the 32 calls of type `Facts -> Bool` and runs the original and four revised Aiv programs on BEAM. Each program receives all 640 synthetic inputs. Each comparison checks 20,480 Boolean answers. The driver, two policy sources and a sample caller bring the project total to 36 functions. The table counts only the 32 candidates when evaluating selection quality.
 
 | Body change | Selected candidates | Candidates with observed changes | Different answers | Selected signature tokens | Text report tokens | JSON report tokens |
 |---|---:|---:|---:|---:|---:|---:|

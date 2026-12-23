@@ -3,9 +3,9 @@
     "id": "module-boundaries",
     "title": "Call an exported function",
     "intro": "The routes module exports two helpers. The main module imports routes and has permission to call just one helper.",
-    "source": "main!Print = ~p(routes.label(\"Lima\"))\n",
+    "source": "main!Print = \"Lima\" |> routes.label print\n",
     "output": "To Lima",
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"routes\", \"aiv/console\"]\ncalls = [\"routes.label\"]\ngrants = [\"Print\"]\n\n[modules.routes]\nexports = [\"label\", \"code\"]\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"routes\", \"aiv/console\"]\ncalls = [\"routes.label\"]\ngrants = [\"Print\"]\n\n[modules.routes]\nexports = [\"label\", \"code\"]\n",
     "files": {
       "src/routes.aivl": "label city = \"To \" <> city\ncode city = \"[\" <> city <> \"]\"\nhidden city = \"Private \" <> city\n"
     },
@@ -27,30 +27,32 @@
       {
         "id": "public-call",
         "title": "Call a public helper",
-        "canonical": "routes.label(\"Lima\")",
+        "canonical": "\"Lima\" |> routes.label print",
         "note": "The helper must be visible to this module and allowed at this call site.",
         "variants": [
           {
-            "code": "routes.code(\"Lima\")",
+            "code": "\"Lima\" |> routes.code print",
             "kind": "rejected",
             "note": "The function is public but missing from the caller’s list.",
             "error": "A010"
           },
           {
-            "code": "routes.hidden(\"Lima\")",
+            "code": "\"Lima\" |> routes.hidden print",
             "kind": "rejected",
             "note": "The function exists but the routes module keeps it private.",
             "error": "T001"
           },
           {
-            "code": "label(\"Lima\")",
+            "code": "\"Lima\" |> label print",
             "kind": "rejected",
-            "note": "The imported operation requires its module prefix.",
+            "note": "A function of another module always keeps its module.",
             "error": "T001"
           },
           {
-            "code": "routes.label( \"Lima\" )",
-            "kind": "spacing"
+            "code": "print(routes.label(\"Lima\"))",
+            "kind": "rejected",
+            "note": "Two calls in a row are one pipe.",
+            "error": "P007"
           }
         ]
       },
@@ -83,9 +85,9 @@
     "id": "required-call",
     "title": "Require a direct call",
     "intro": "A policy can make one call mandatory. Here the entry must use sign directly. Even the same printed text fails the check if the call disappears.",
-    "source": "main!Print = ~p(sign(\"Lima\"))\n\nsign city = \"To \" <> city\nindirect city = sign(city)\n",
+    "source": "main!Print = \"Lima\" |> sign print\n\nsign city = \"To \" <> city\nindirect city = sign(city)\n",
     "output": "To Lima",
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n\n[intent.\"main.main\"]\nvia = \"main.sign\"\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n\n[intent.\"main.main\"]\nvia = \"main.sign\"\n",
     "lines": [
       [
         "via",
@@ -104,21 +106,23 @@
       {
         "id": "obligatory-call",
         "title": "Keep the required call",
-        "canonical": "~p(sign(\"Lima\"))",
+        "canonical": "\"Lima\" |> sign print",
         "note": "A call requirement examines the function body, even if a replacement would print the same message.",
         "variants": [
           {
-            "code": "~p\"To Lima\"",
+            "code": "print(\"To Lima\")",
             "kind": "rejected",
+            "note": "The text is right, but the call is gone.",
             "error": "D001"
           },
           {
-            "code": "~p(indirect(\"Lima\"))",
+            "code": "\"Lima\" |> indirect print",
             "kind": "rejected",
+            "note": "The call to sign is one step away.",
             "error": "D001"
           },
           {
-            "code": "~p(sign(\"Quito\"))",
+            "code": "\"Quito\" |> sign print",
             "kind": "different",
             "note": "The required call remains but its input changes.",
             "output": "To Quito"
@@ -135,6 +139,7 @@
           {
             "code": "via = \"sign\"",
             "kind": "rejected",
+            "note": "The bare name is not enough, even for a function of the same module.",
             "error": "D001"
           },
           {
@@ -159,9 +164,9 @@
     "id": "scoped-resource",
     "title": "Scope an effect to a store",
     "intro": "Write a title and read it back in the same process. This console example uses the local BEAM store. It has no persistent database.",
-    "source": "main!Print,Read<pages>,Write<pages> =\n  let key = pages.key(\"7\")\n  let _ = pages.put(key,\"Map\")\n  let found = pages.get(key)\n  ~p(title(found))\n\ntitle result = case result\n  Ok(value) -> value\n  Error(Nil) -> \"missing\"\n",
+    "source": "main!Print,Read<pages>,Write<pages> =\n  let key = pages.key(\"7\")\n  let _ = pages.put(key,\"Map\")\n  key |> pages.get title print\n\ntitle result = case result\n  Ok(value) -> value\n  Error(Nil) -> \"missing\"\n",
     "output": "Map",
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/store/pages\", \"aiv/store/users\"]\ngrants = [\"Print\", \"Read<pages>\", \"Write<pages>\"]\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/store/pages\", \"aiv/store/users\"]\ngrants = [\"Print\", \"Read<pages>\", \"Write<pages>\"]\n",
     "lines": [
       [
         "Read<pages>",
@@ -191,6 +196,7 @@
           {
             "code": "main!Print,Read<pages>,Write",
             "kind": "rejected",
+            "note": "An effect without a resource does not cover this store.",
             "error": "E201"
           },
           {
@@ -222,12 +228,12 @@
             "error": "T001"
           },
           {
-            "code": "pages.put(users.key(\"7\"),\"Map\")",
+            "code": "\"7\" |> users.key pages.put(\"Map\")",
             "kind": "rejected",
             "error": "T001"
           },
           {
-            "code": "pages.put(pages.key(\"8\"),\"Map\")",
+            "code": "\"8\" |> pages.key pages.put(\"Map\")",
             "kind": "different",
             "note": "The later read still looks up key 7.",
             "output": "missing"
@@ -240,9 +246,9 @@
     "id": "view-generation",
     "title": "Reject a late reply",
     "intro": "Reopen generation 4 as generation 5. The same answer succeeds when the caller reports 5 and expires when the caller reports 4.",
-    "source": "main!Print = ~p(show(5) <> \" / \" <> show(4))\n\nshow current = case answer(4,current)\n  Ok(text) -> text\n  Error(protocol.Expired) -> \"expired\"\n\nanswer generation:Int current:Int =\n  let old = protocol.open(\"screen\",generation)\n  let fresh = protocol.reopen(old)\n  let ticket = protocol.ask(fresh)\n  let result = protocol.reply(fresh,ticket,current,\"applied\")\n  let _ = protocol.close(fresh)\n  result\n",
+    "source": "main!Print = print(show(5) <> \" / \" <> show(4))\n\nshow current = case answer(4,current)\n  Ok(text) -> text\n  Error(Expired) -> \"expired\"\n\nanswer generation current =\n  let old = protocol.open(\"screen\",generation)\n  let fresh = protocol.reopen(old)\n  let ticket = protocol.ask(fresh)\n  let result = protocol.reply(fresh,ticket,current,\"applied\")\n  let _ = protocol.close(fresh)\n  result\n",
     "output": "applied / expired",
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"answer\"]\nimports = [\"aiv/console\", \"aiv/protocol\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"answer\"]\nimports = [\"aiv/console\", \"aiv/protocol\"]\ngrants = [\"Print\"]\n",
     "lines": [
       [
         "protocol.reopen",

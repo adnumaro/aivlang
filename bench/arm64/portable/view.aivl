@@ -1,26 +1,26 @@
 main!Print =
-  let card = domain.Card("café",False)
-  let _ = ~p(render(update(card,domain.Rename("  東京 🌍  "))))
-  let _ = ~p(render(update(card,domain.Toggle)))
-  let _ = ~p(render(update(card,domain.Rename(" "))))
-  let pinned = domain.Card(..card,pinned:True)
-  ~p(render(update(pinned,domain.Rename("new"))))
+  let card = Card(label: "café",pinned: False)
+  let _ = card,Rename("  東京 🌍  ") |> update render print
+  let _ = card,Toggle |> update render print
+  let _ = card,Rename(" ") |> update render print
+  let pinned = Card(..card,pinned:True)
+  pinned,Rename("new") |> update render print
 
-update card:domain.Card action:domain.Action = case action
-  domain.Toggle -> Ok(domain.Card(..card,pinned:!card.pinned))
-  domain.Rename(text) -> rename(card,json.trim(text))
+update card action = case action
+  Toggle -> Ok(Card(..card,pinned:!card.pinned))
+  Rename(text) -> rename(card,json.trim(text))
 
-rename card:domain.Card label:String =
-  card.pinned -> ~e(domain.Frozen(card.label))
-  label == "" -> ~e(domain.Empty)
-  _ -> Ok(domain.Card(..card,label:label))
+rename card Card label =
+  card.pinned -> Error(Frozen(card.label))
+  label == "" -> Error(Empty)
+  _ -> Ok(Card(..card,label))
 
-render result:Result(domain.Card, domain.Refusal) = case result
+render result = case result
   Ok(card) -> caption(card)
-  Error(domain.Empty) -> "empty"
-  Error(domain.Frozen(label)) -> "frozen " <> label
+  Error(Empty) -> "empty"
+  Error(Frozen(label)) -> "frozen " <> label
 
-caption card:domain.Card =
+caption card Card =
   card.pinned -> "pinned " <> card.label
   json.utf16(card.label) == 5 -> "ready " <> card.label
   _ -> "unexpected width"

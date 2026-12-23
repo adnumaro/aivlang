@@ -34,10 +34,9 @@ Run `just tasks` with the [local toolchain](../../README.md#build-and-run), Dock
 
 Run `bin/aivk teach --service --encryption` for an example. Append the encryption and PostgreSQL sections to `aiv.toml`, replacing the example key reference and role with operator-approved settings. Keep the actual key out of the project. The [lesson check](../../tools/cli/tests/teaching.rs) compiles the printed sections and inspects the generated contract.
 
-For the [explicit task service](../../examples/tasks/aiv.toml), keep the `[access]`, `[encryption]` and `[postgres]` sections and replace the rest of the manifest with these lines. Remove the `pub type Summary` line from the domain. The [starter](starter.md) already makes both changes.
+For the [explicit task service](../../examples/tasks/aiv.toml), keep the `[access]`, `[encryption]` and `[postgres]` sections and replace the rest of the manifest with these lines. Remove the `Summary(effort Int, status Status)` line from the domain. The [starter](starter.md) already makes both changes.
 
 ```toml
-edition = 4
 [web]
 service = "task"
 base = "/tasks"
@@ -52,21 +51,21 @@ The short and explicit forms produce [identical API and access reports](evidence
 
 ## Generate the query record
 
-In edition 4, `queries.estimate` fixes the ordered fields for one route. The proposal in `main` names the stored type `domain.Task`. The first parameter of `estimate` names a fresh type `domain.Summary`. Keep the [function](../../examples/tasks/src/task.aivl) unchanged.
+`queries.estimate` fixes the ordered fields for one route. The proposal in `main` names the stored type `Task`. The first parameter of `estimate` names a fresh type `Summary`. Keep the [function](../../examples/tasks/src/task.aivl) unchanged.
 
 ```aiv
-estimate task:domain.Summary request:domain.Estimate =
+estimate task Summary request Estimate =
   let hours = request.hours_per_day
-  hours <= 0 -> ~e(domain.InvalidCapacity("hours_per_day"))
-  task.status == domain.Done -> Ok(domain.Plan(0, True))
-  _ -> Ok(domain.Plan((task.effort + hours - 1) / hours, False))
+  hours <= 0 -> Error(InvalidCapacity("hours_per_day"))
+  task.status == Done -> Ok(Plan(days: 0, completed: True))
+  _ -> Ok(Plan(days: (task.effort + hours - 1) / hours, completed: False))
 ```
 
 The [compiler](../../tools/cli/src/web/projection.rs) copies the selected field annotations into a new domain record before inference. Its constructor follows selection order, even when the stored record lists `status` first. The ordinary web checker then verifies the exact field set, nominal types and member access. See the [two independent queries](../../examples/shipments/aiv.toml) for nested records, lists and nullable values.
 
 ```sh
 bin/aivk teach shipment.track examples/shipments
-bin/aivk discover shipment.track examples/shipments --name domain.History
+bin/aivk discover shipment.track examples/shipments --name History
 bin/aivk inspect examples/shipments --json
 bin/aivk inspect examples/shipments --web
 ```
@@ -130,19 +129,19 @@ Swagger Parser 12.1.0 accepted the document. Hyperjump 1.18.1 accepted its struc
 
 ## Build a different service
 
-The [parcel delivery trial](../../bench/web/README.md) used the same compiler and host. Run `just parcels-check` to replay it. To change the domain, review these names together.
+The [parcel delivery trial](../../bench/web/README.md) used the same compiler and host. [Replay it from its tag](../../bench/README.md#replay-an-old-trial). To change the domain, review these names together.
 
-1. The manifest `entry` names the module containing `main`. List the domain module too. Export `main` and the named query. Grant the vote module imports for `domain` and `aiv/tx` if it uses `tx.Commit`.
-2. In edition 4 write `main key next:domain.Parcel prior =`. The saved edition 3 trial has a fully annotated header. Use an indented `case prior` with branches for `Error(Nil)` and `Ok(old)`. Extract a helper if a branch has several decision rows.
+1. The manifest `entry` names the module containing `main`. List the domain module too. Export `main` and the named query. Grant the vote module imports for `domain` and `aiv/tx` if it uses `Commit`.
+2. Write `main key next Parcel prior =`. The saved trial has a fully annotated header in the syntax of its release. Use an indented `case prior` with branches for `Error(Nil)` and `Ok(old)`. Bind a Boolean or extract a helper if a branch has several decision rows.
 3. Keep the allowed fields, route bindings and deployment identity under separate review. Check with `aivk inspect PROJECT --json`. Only then activate an identity directory. The [private operator setup](access.md#activate-a-directory) and the [disposable launcher](../../packages/postgres/web-demo.sh) serve different purposes.
 
 ## An inventory service
 
-The [inventory trial](../../bench/web/stock.md) exercises owner-only creation and updates, a private cost field, and a typed quote for an order that may exceed current stock. Run `just stock-check` to exercise the repaired application and [an independent submission that worked on the first attempt](../../bench/web/stock-d/src/stock.aivl). Four of the five original submissions failed to compile. H002 caught the use of an entire stored record as a quote input. H004 flags an unsupported `access.write` declaration without printing its value. Stop and review the requirement if owner-only writes are insufficient.
+The [inventory trial](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) exercises owner-only creation and updates, a private cost field, and a typed quote for an order that may exceed current stock. It keeps the repaired application and [an independent submission that worked on the first attempt](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock-d/src/stock.aivl). Four of the five original submissions failed to compile. H002 caught the use of an entire stored record as a quote input. H004 flags an unsupported `access.write` declaration without printing its value. Stop and review the requirement if owner-only writes are insufficient.
 
 The [HTTP worker](../../packages/http/web.hrl) receives only the fields in the checked projection. The [generated selector](../../tools/cli/src/web.rs) filters before starting the process. The worker also validates the closed shape.
 
-The [additional contention test](../../bench/web/stock.md#additional-contention-check) uses eight distinct requests for the same version. Both inventory implementations recorded one additional revision. A different actor or proposed value could not recover the winning receipt. An identical retry by the same actor could.
+The [additional contention test](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md#additional-contention-check) uses eight distinct requests for the same version. Both inventory implementations recorded one additional revision. A different actor or proposed value could not recover the winning receipt. An identical retry by the same actor could.
 
 ## What this preview covers
 

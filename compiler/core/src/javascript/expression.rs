@@ -2624,6 +2624,10 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
         constructor: &'a ModuleValueConstructor,
     ) -> Document<'a, 'doc> {
         match constructor {
+            // The decimal slot of an Aiv template. No module declares it.
+            ModuleValueConstructor::Fn { module, .. } if module == "aiv/$template" => {
+                "((n) => BigInt(n).toString())".to_doc(arena)
+            }
             ModuleValueConstructor::Fn { .. } | ModuleValueConstructor::Constant { .. } => {
                 docvec![
                     arena,

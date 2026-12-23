@@ -155,7 +155,7 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
 pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic> {
     if app.vote_shape.is_none() || app.gate.is_some() || !app.canonical {
         return Err(invalid(
-            "[dispatch] requires an edition 4 typed transaction main(String, T, Result(T, Nil)) without [access] or [web].",
+            "[dispatch] requires a typed transaction main(String, T, Result(T, Nil)) without [access] or [web].",
         ));
     }
     if !(1..=2_592_000).contains(&delivery.deadline_seconds) {

@@ -8,7 +8,7 @@ replay rows first step focus previous =
   let model = journey.advance(previous,journey.press(step-1))
   let items = journey.project(model,412,320)
   let next = patch.update(rows,items,step)
-  let fresh = journey.project(expected(step),412,320)
+  let fresh = step |> expected journey.project(412,320)
   model != expected(step) -> "state-failed"
   patch.content(next) != fresh || fresh == [] -> "rebuild-failed"
   !order(fresh,step) -> "order-failed"
@@ -22,15 +22,15 @@ replay rows first step focus previous =
 order items step =
   let left = layout.hit(items,50,130)
   let right = layout.hit(items,350,130)
-  let day = design.Press("mode",10,"day")
-  let year = design.Press("mode",40,"year")
+  let day = design.Press(name: "mode",key: 10,value: "day")
+  let year = design.Press(name: "mode",key: 40,value: "year")
   step == 1 -> left == day && right == year
   _ -> left == year && right == day
 
 expected step =
-  step == 1 -> state.Model(1,30,False)
-  step == 2 || step == 3 -> state.Model(2,30,True)
-  _ -> state.Model(3,20,True)
+  step == 1 -> Model(revision: 1,selected: 30,reversed: False)
+  step == 2 || step == 3 -> Model(revision: 2,selected: 30,reversed: True)
+  _ -> Model(revision: 3,selected: 20,reversed: True)
 
 distinct rows =
   let order = patch.handle(rows,"order",30)

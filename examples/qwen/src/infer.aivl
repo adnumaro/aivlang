@@ -35,7 +35,7 @@ request model tok buf mark length!Machine,Print =
   let _ = machine.store(buf,0)
   let _ = machine.store(buf+32,length-1)
   let _ = machine.put(buf+39+length,0)
-  let job = machine.parse(machine.str(buf+32))
+  let job = buf+32 |> machine.str machine.parse
   let _ = answer(model,tok,buf,job)
   loop(model,tok,buf,mark)
 
@@ -68,14 +68,14 @@ settings model job!Machine =
   transformer.configure(model,k,temp,p,seed)
 
 option job key fallback =
-  json.has(job,key) -> json.integer(json.get(job,key),0)
+  json.has(job,key) -> job,key |> json.get json.integer(0)
   _ -> fallback
 
-failure id:Int reason:String!Machine,Print =
-  let _ = ~p(machine.dump(#{id:id,done:True,text:"",error:reason}))
+failure id Int reason String!Machine,Print =
+  let _ = #{id:id,done:True,text:"",error:reason} |> machine.dump print
   0
 
-begin model:Int tok:Int buf:Int id:Int prompt context limit:Int!Machine,Print =
+begin model Int tok buf Int id prompt context limit!Machine,Print =
   let start = millis()
   let ids = machine.alloc(2048*8)
   let size = template(tok,ids,prompt,context)
@@ -142,7 +142,7 @@ append job id pos count raw visible!Machine,Print =
   done -> count
   _ -> decode(job,transformer.step(job@model(0),id,pos,True),pos+1,count,raw,text)
 
-send job text:String count:Int done:Bool!Machine,Print =
+send job text String count Int done Bool!Machine,Print =
   let delta = millis() - job@start(0)
-  let _ = ~p(machine.dump(#{id:job@id,text:text,done:done,tokens:count,promptTokens:job@size,elapsedMs:delta}))
+  let _ = #{id:job@id,text:text,done:done,tokens:count,promptTokens:job@size,elapsedMs:delta} |> machine.dump print
   count

@@ -1,0 +1,259 @@
+//! Aiv writes the type of a parameter only where it says something. An
+//! annotation stays if the signature of its equation needs it.
+use super::words::respelled;
+use crate::{Diagnostic, repair::Edit};
+use aiv_core::{
+    ast::{
+        Arg, Definition, Publicity, TargetedDefinition, TypedFunction, TypedModule, UntypedExpr,
+        UntypedFunction, UntypedModule,
+    },
+    ast_folder::{PatternFolder, TypeAstFolder, UntypedConstantFolder, UntypedExprFolder},
+    type_::printer::Printer,
+};
+
+/// An equation and the place of one of its parameters.
+type Place = (String, usize);
+
+/// A recursive equation must meet itself without the annotation.
+struct Rename<'a> {
+    from: &'a str,
+    to: &'a str,
+}
+
+impl TypeAstFolder for Rename<'_> {}
+impl UntypedConstantFolder for Rename<'_> {}
+impl PatternFolder for Rename<'_> {}
+impl UntypedExprFolder for Rename<'_> {
+    fn update_expr(&mut self, mut expression: UntypedExpr) -> UntypedExpr {
+        if let UntypedExpr::Var { name, .. } = &mut expression
+            && name == self.from
+        {
+            *name = self.to.into();
+        }
+        expression
+    }
+}
+
+/// The host adds the types of [inputs]. Those have no place of their own.
+fn written(arg: &Arg<()>) -> bool {
+    let ty = arg.annotation.as_ref().map(|ty| ty.location());
+    ty.is_some_and(|at| at != arg.location)
+}
+
+fn functions(ast: &UntypedModule) -> impl Iterator<Item = &UntypedFunction> {
+    ast.definitions
+        .iter()
+        .filter_map(|item| match &item.definition {
+            Definition::Function(fun) => Some(fun),
+            _ => None,
+        })
+}
+
+fn signature(module: &TypedModule, fun: &TypedFunction) -> Vec<String> {
+    let mut printer = Printer::new(&module.names);
+    let types = fun.arguments.iter().map(|arg| &arg.type_);
+    let types = types.chain([&fun.return_type]);
+    types.map(|ty| printer.print_type(ty).to_string()).collect()
+}
+
+fn find<'a>(module: &'a TypedModule, name: &str) -> Option<&'a TypedFunction> {
+    let named = |fun: &&TypedFunction| fun.name.as_ref().is_some_and(|(_, own)| own == name);
+    module.definitions.functions.iter().find(named)
+}
+
+/// The type that the header of each parameter leaves out, with its place, as this module
+/// spells it. A type with a variable has no spelling.
+pub(crate) fn missing(module: &TypedModule) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    for fun in &module.definitions.functions {
+        let mut printer = Printer::new(&module.names);
+        for arg in fun.arguments.iter().filter(|arg| arg.annotation.is_none()) {
+            let ty = printer.print_type(&arg.type_).to_string();
+            let mut words = ty.split(|c: char| !c.is_alphanumeric());
+            if !words.any(|word| word.len() == 1 && word.starts_with(char::is_lowercase)) {
+                found.push((arg.location.end as usize, format!(" {ty}")));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// Every annotation that says nothing. Canonical source costs one inference for the
+/// first annotation of all its equations, one for the second, and so on. `infer` gives
+/// the module and the offset of each error.
+pub(crate) fn redundant(
+    ast: &UntypedModule,
+    checked: &TypedModule,
+    infer: impl Fn(UntypedModule) -> Option<(TypedModule, Vec<u32>)>,
+) -> Vec<Place> {
+    let same = |module: &TypedModule, copy: &str, name: &str| {
+        let pair = find(module, copy).zip(find(checked, name));
+        pair.is_some_and(|(new, old)| signature(module, new) == signature(checked, old))
+    };
+    let annotated: Vec<(&UntypedFunction, &str, Vec<usize>)> = functions(ast)
+        .filter_map(|fun| {
+            let places = fun.arguments.iter().enumerate();
+            let places = places.filter(|(_, arg)| written(arg)).map(|(i, _)| i);
+            let name = fun.name.as_ref()?.1.as_str();
+            // A hole says nothing about the parameters yet.
+            let places = match find(checked, name).is_some_and(crate::holes::open) {
+                true => vec![],
+                false => places.collect(),
+            };
+            Some((fun, name, places))
+        })
+        .collect();
+    let rounds = annotated.iter().map(|(.., places)| places.len()).max();
+    let mut found: Vec<Place> = Vec::new();
+    for round in 0..rounds.unwrap_or(0) {
+        // Infer a copy of each equation beside the original, so that a caller still
+        // sees the signature that it had.
+        let mut probe = ast.clone();
+        let mut copies = Vec::new();
+        for (fun, name, places) in &annotated {
+            let Some(&place) = places.get(round) else {
+                continue;
+            };
+            let mut copy = format!("{name}_probe");
+            while annotated.iter().any(|(_, name, _)| *name == copy) {
+                copy.push('0');
+            }
+            let mut folder = Rename {
+                from: name,
+                to: &copy,
+            };
+            let mut next = (*fun).clone();
+            next.arguments[place].annotation = None;
+            next.publicity = Publicity::Private;
+            next.body = next
+                .body
+                .into_iter()
+                .map(|statement| folder.fold_statement(statement))
+                .collect();
+            if let Some((_, own)) = &mut next.name {
+                *own = copy.as_str().into();
+            }
+            probe.definitions.push(TargetedDefinition {
+                definition: Definition::Function(next),
+                target: None,
+            });
+            copies.push((*fun, *name, copy, place));
+        }
+        let Some((module, errors)) = infer(probe) else {
+            continue;
+        };
+        for (fun, name, copy, place) in copies {
+            let body = fun.full_location();
+            let fails = errors.iter().any(|at| body.contains(*at));
+            if !fails && same(&module, &copy, name) {
+                found.push((name.into(), place));
+            }
+        }
+    }
+    // Two of them can lean on each other. Then only one goes.
+    let without = |places: &[Place]| {
+        let mut next = ast.clone();
+        for item in &mut next.definitions {
+            if let Definition::Function(fun) = &mut item.definition
+                && let Some((_, name)) = &fun.name
+            {
+                for (_, i) in places.iter().filter(|(own, _)| name == own) {
+                    fun.arguments[*i].annotation = None;
+                }
+            }
+        }
+        infer(next).is_some_and(|(module, errors)| {
+            errors.is_empty()
+                && annotated
+                    .iter()
+                    .all(|(_, name, _)| same(&module, name, name))
+        })
+    };
+    if found.is_empty() || without(&found) {
+        return found;
+    }
+    let mut kept: Vec<Place> = Vec::new();
+    for place in found {
+        kept.push(place);
+        if !without(&kept) {
+            kept.pop();
+        }
+    }
+    kept
+}
+
+/// An annotation that its equation does without. The host can still read it.
+#[derive(Clone, Debug)]
+pub(crate) struct Needless {
+    pub cut: Edit,
+    at: u32,
+    parameter: String,
+}
+
+pub(crate) fn needless(
+    module: &str,
+    source: &str,
+    ast: &UntypedModule,
+    places: &[Place],
+) -> Vec<Needless> {
+    let mut found = Vec::new();
+    for fun in functions(ast) {
+        let Some((_, name)) = &fun.name else { continue };
+        for (_, i) in places.iter().filter(|(own, _)| name == own) {
+            let arg = &fun.arguments[*i];
+            let Some(ty) = &arg.annotation else { continue };
+            let ty = ty.location();
+            let start = source[..ty.start as usize].trim_end().len();
+            found.push(Needless {
+                cut: Edit {
+                    module: module.into(),
+                    start,
+                    from: source[start..ty.end as usize].into(),
+                    to: String::new(),
+                },
+                at: ty.start,
+                parameter: arg.get_variable_name().map_or("_", |own| own).to_string(),
+            });
+        }
+    }
+    found.sort_by_key(|needless| needless.at);
+    found
+}
+
+/// Those of one module that go together without breaking any rule. `checks` tells
+/// whether the project passes every rule without them.
+pub(crate) fn removable(
+    needless: Vec<Needless>,
+    checks: impl Fn(&[Needless]) -> bool,
+) -> Vec<Needless> {
+    if needless.is_empty() || checks(&needless) {
+        return needless;
+    }
+    let mut kept = Vec::new();
+    for annotation in needless {
+        kept.push(annotation);
+        if !checks(&kept) {
+            kept.pop();
+        }
+    }
+    kept
+}
+
+pub(crate) fn refuse(source: &str, needless: &[Needless]) -> Option<Diagnostic> {
+    let first = needless.first()?;
+    let module = &first.cut.module;
+    let own = needless.iter().filter(|n| n.cut.module == *module);
+    let changes = own.map(|n| (n.cut.start..n.cut.start + n.cut.from.len(), String::new()));
+    Some(respelled(
+        "P010",
+        module,
+        source,
+        first.at as usize,
+        format!(
+            "The type of {} is inferred without this annotation.",
+            first.parameter
+        ),
+        changes.collect(),
+    ))
+}

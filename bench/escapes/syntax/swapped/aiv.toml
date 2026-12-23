@@ -1,0 +1,8 @@
+entry = "main"
+
+[modules.main]
+imports = ["aiv/console", "domain"]
+exports = ["main"]
+grants = ["Print"]
+
+[modules.domain]

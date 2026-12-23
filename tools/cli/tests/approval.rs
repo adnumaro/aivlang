@@ -19,9 +19,9 @@ fn candidate(source: &str) -> TempDir {
         dir.path().join("src/domain.aivl"),
         format!(
             "{DOMAIN}
-pub type OtherPolicy {{ OtherPolicy(minimum: Int) }}
-pub type ViewerId {{ ViewerId(String) }}
-pub type OtherChapter {{ OtherChapter(approvers: List(ApproverId)) }}"
+OtherPolicy(minimum Int)
+ViewerId(String)
+OtherChapter(approvers List(ApproverId))"
         ),
     )
     .unwrap();
@@ -57,10 +57,10 @@ fn rejected(before: &str, after: &str) {
 
 #[test]
 fn nominal_inputs_cannot_be_substituted_by_identical_shapes() {
-    rejected("domain.Policy(", "domain.OtherPolicy(");
-    rejected("domain.Chapter(", "domain.OtherChapter(");
-    rejected("domain.ApproverId(", "domain.ViewerId(");
-    rejected("allowed(chapter, policy)", "allowed(policy, chapter)");
+    rejected("= Policy(", "= OtherPolicy(");
+    rejected("= Chapter(", "= OtherChapter(");
+    rejected("= ApproverId(", "= ViewerId(");
+    rejected("chapter, policy |> allowed", "policy, chapter |> allowed");
 }
 
 #[test]
@@ -94,7 +94,7 @@ fn missing_contract_requires_the_original_nominal_annotations() {
     );
     let partial = PROGRAM.replace(
         "allowed chapter policy =",
-        "allowed chapter policy:domain.Policy =",
+        "allowed chapter policy Policy =",
     );
     fs::write(dir.path().join("src/main.aivl"), partial).unwrap();
     let out = kit(&dir).args(["check", "--json"]).output().unwrap();
@@ -105,7 +105,7 @@ fn missing_contract_requires_the_original_nominal_annotations() {
     );
     let annotated = PROGRAM.replace(
         "allowed chapter policy =",
-        "allowed chapter:domain.Chapter policy:domain.Policy =",
+        "allowed chapter Chapter policy Policy =",
     );
     fs::write(dir.path().join("src/main.aivl"), annotated).unwrap();
     let out = kit(&dir).arg("check").output().unwrap();

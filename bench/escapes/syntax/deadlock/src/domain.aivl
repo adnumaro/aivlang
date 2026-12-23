@@ -1,0 +1,3 @@
+Task(effort Int)
+Estimate(per_day Int)
+Plan(days Int)

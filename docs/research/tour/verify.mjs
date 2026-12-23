@@ -13,7 +13,7 @@ const kit = resolve('bin/aivk');
 const env = {PATH:process.env.PATH, HOME:process.env.HOME, ERL_FLAGS:'+S 2:2', LANG:'en_US.UTF-8'};
 const record = process.argv[2] === '--record';
 assert(process.argv.length === (record ? 3 : 2), 'Usage: node docs/research/tour/verify.mjs [--record]');
-const consolePolicy = 'edition = 4\nentry="main"\n[modules.main]\nexports=["main"]\nimports=["aiv/console"]\ngrants=["Print"]\ncalls=[]\n';
+const consolePolicy = 'entry="main"\n[modules.main]\nexports=["main"]\nimports=["aiv/console"]\ngrants=["Print"]\ncalls=[]\n';
 
 function run(args, cwd, input) {
   const r = spawnSync(kit,args,{cwd,env,input,encoding:'utf8',timeout:45000});
@@ -40,7 +40,7 @@ function captureReference() {
     const discovery = output(['discover','main.board','--args','town','--to','Int']);
     const fill = output(['fill','main.board'],withLF(reference.replacement));
     assert.equal(read(join(cwd,main)),withLF(lesson.source));
-    assert.equal(signature,'main.board(town:String,gate:String)->String');
+    assert.equal(signature,'main.board(town String,gate String)->String');
     assert.equal(JSON.parse(fill).ok,true);
     const decision = output(['decide',resolve('examples/decisions/visibility.toml'),'--invariants',
       resolve('examples/decisions/invariants.toml'),'--brief']);
@@ -52,14 +52,18 @@ function captureReference() {
 const reference = captureReference();
 const results = {};
 const problems = [];
-let executed = 0, rejected = 0, historical = 0;
+let executed = 0, rejected = 0;
+// ONLY=basics,types checks some groups while they are edited. It records nothing.
+const only = process.env.ONLY?.split(',');
+assert(!only || !record, 'ONLY cannot record');
 for (const {id,lesson,v,files} of cases(lessons)) {
+  if (only && !only.includes(lesson.key)) continue;
   const cwd = mkdtempSync(join(tmpdir(), 'aiv-tour-'));
   const manifest = files['aiv.toml'] || consolePolicy;
   const input = lesson.manifest ? undefined : withLF(files[main]);
-  const check = (edition, project) => {
-    if (project) writeFileSync(join(cwd,'aiv.toml'), manifest.replace(/^(edition\s*=\s*)4\s*$/m, (_,s)=>s+edition));
-    const r = project ? run(['check','--json'],cwd) : run(['single','--check','--json'],cwd,input);
+  const check = () => {
+    if (lesson.manifest) writeFileSync(join(cwd,'aiv.toml'), manifest);
+    const r = lesson.manifest ? run(['check','--json'],cwd) : run(['single','--check','--json'],cwd,input);
     const report = JSON.parse(r.status === 0 ? r.stdout : r.stderr);
     assert.equal(report.ok,r.status === 0, id);
     if (!report.ok) assert(report.code && report.message, id);
@@ -69,21 +73,14 @@ for (const {id,lesson,v,files} of cases(lessons)) {
     mkdirSync(join(cwd,'src'));
     if (lesson.generate) mkdirSync(join(cwd,'infra'));
     for (const [name,text] of Object.entries(files)) writeFileSync(join(cwd,name),withLF(text));
-    const report = check(4,!!lesson.manifest);
+    const report = check();
     if (report.code !== v?.error) {
       problems.push([id,v?.code,v?.error || 'accept',report]);
       continue;
     }
     if (!report.ok) {
       rejected++;
-      // Compare only like-for-like project checks. Single has an additional profile gate.
-      const current = lesson.manifest ? report : check(4,true);
-      const prior = check(3,true);
-      const legacy = !current.ok && prior.ok;
-      if (legacy) historical++;
-      if ((v.kind === 'historical') !== legacy)
-        problems.push([id,v.code,legacy ? 'mark historical' : 'remove historical',current.code,prior.code]);
-      results[id] = {diagnostic:report,project4:current.code || 'ok',project3:prior.code || 'ok'};
+      results[id] = {diagnostic:report};
     } else if (lesson.output !== undefined) {
       const r = lesson.manifest ? run(['run'],cwd,lesson.stdin && withLF(lesson.stdin)) : run(['single'],cwd,input);
       assert.equal(r.status,0,r.stderr);
@@ -123,8 +120,9 @@ if (problems.length) {
   for (const problem of problems) console.error(JSON.stringify(problem));
   throw Error(problems.length + ' unexpected results. No snapshot written.');
 }
-const snapshot = JSON.stringify({version, edition:4, fingerprint, reference, results},null,2) + '\n';
+if (only) process.exit(0);
+const snapshot = JSON.stringify({version, fingerprint, reference, results},null,2) + '\n';
 const path = directory+'evidence.json';
 if (record) writeFileSync(path,snapshot);
 else if (read(path) !== snapshot) throw Error('Tour evidence changed. Review before recording.');
-console.log('Aiv ' + version, Object.keys(results).length, 'cases ·', executed, 'runs ·', rejected, 'rejections ·', historical, 'accepted in edition 3');
+console.log('Aiv ' + version, Object.keys(results).length, 'cases ·', executed, 'runs ·', rejected, 'rejections');

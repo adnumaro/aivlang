@@ -1,8 +1,8 @@
-init tensors:Int!Machine =
+init tensors!Machine =
   let ctx = machine.alloc(cache(0,24)+151936*4+64*16)
   let _ = machine.store(ctx,tensors)
   let _ = machine.store(ctx+8,1)
-  let _ = frequencies(rotary(ctx),0,1.0)
+  let _ = ctx |> rotary frequencies(0,1.0)
   ctx
 
 residual ctx = ctx + 64
@@ -65,7 +65,7 @@ silu x!Machine =
 
 negative_silu x e = x *. e /. (1.0 +. e)
 
-step ctx:Int id:Int pos:Int predict:Bool!Machine =
+step ctx id pos predict!Machine =
   ctx <= 0 || pos < 0 || pos >= 2048 || id < 0 || id >= 151936 -> 0-1
   _ -> forward(ctx,machine.load(ctx),id,pos,predict)
 
@@ -101,7 +101,7 @@ rms ctx weight!Machine =
   let x = residual(ctx)
   let avg = machine.dot_f32(x,x,896) /. 896.0
   let scale = 1.0 /. machine.sqrt(avg +. 0.000001)
-  normalize(normalized(ctx),x,weight,scale,896)
+  ctx |> normalized normalize(x,weight,scale,896)
 
 normalize dst x weight scale left!Machine =
   left == 0 -> 0
@@ -227,7 +227,7 @@ scale_value dst scale left!Machine =
   let _ = machine.put_f32(dst,machine.f32(dst) *. scale)
   scale_head(dst+4,scale,left-1)
 
-configure ctx:Int k:Int temp:Int p:Int seed:Int!Machine =
+configure ctx k temp p seed!Machine =
   ctx <= 0 || k < 1 || k > 64 || temp < 1 || temp > 10000 || p < 1 || p > 1000 -> False
   seed < 1 || seed >= 2147483647 -> False
   _ -> machine.store(ctx+8,k) == k && machine.store(ctx+16,temp) == temp && machine.store(ctx+24,p) == p && machine.store(ctx+32,seed) == seed

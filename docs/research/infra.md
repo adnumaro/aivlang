@@ -91,17 +91,17 @@ The schema had 168 nonblank, non-comment lines. An approximate count of Python l
 
 ## Can an unfamiliar author deliver a service?
 
-Three fresh GPT-6.3 Astra contexts at Ultra received the [same product brief](../../bench/rooms/brief.txt). Each submitted one untested draft. Two authors had only an Aiv example and an invocation. The third had Python 3.13 and its standard library. All three passed seven HTTP probes, initial schema and seed checks, an external database edit and one restart. The evaluator added 57 rooms and checked that a caller could not retrieve a secret field or bypass the 50-row limit.
+Three fresh GPT-6.3 Astra contexts at Ultra received the [same product brief](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/rooms/brief.txt). Each submitted one untested draft. Two authors had only an Aiv example and an invocation. The third had Python 3.13 and its standard library. All three passed seven HTTP probes, initial schema and seed checks, an external database edit and one restart. The evaluator added 57 rooms and checked that a caller could not retrieve a secret field or bypass the 50-row limit.
 
 | First draft | Brief | Example | Submitted files | Sum |
 |---|---:|---:|---:|---:|
 | Aiv with [notebook](../../examples/notebook/) | 278 | 397 | 316 | 991 |
-| Aiv with [compact card](../../bench/rooms/tiny.txt) | 278 | 270 | 258 | 806 |
+| Aiv with [compact card](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/rooms/tiny.txt) | 278 | 270 | 258 | 806 |
 | [Python standard library](../../bench/rooms/pyroom/main.py) | 278 | 0 | 661 | 939 |
 
-Use `just read-card` for the short example and `uv run bench/rooms/replay.py --check` to [replay](../../bench/rooms/replay.py) the [stored drafts](../../bench/rooms/results.json). The short example saved 133 visible tokens relative to this Python draft. The longer example cost 52 more. These are brief, example and source counts only. No billing, tool logs, orchestration, implicit model context or hidden reasoning are counted. The trial uses one author per arm, public checks and a task close to the examples. The Aiv runtime supplies service features that a Python framework could also provide. This experiment cannot isolate syntax, unfamiliarity or model-wide error rates.
+At the [tag of dev.11](../../bench/README.md#replay-an-old-trial) use `just read-card` for the short example and `uv run bench/rooms/replay.py --check` to [replay](../../bench/rooms/replay.py) the [stored drafts](../../bench/rooms/results.json). The short example saved 133 visible tokens relative to this Python draft. The longer example cost 52 more. These are brief, example and source counts only. No billing, tool logs, orchestration, implicit model context or hidden reasoning are counted. The trial uses one author per arm, public checks and a task close to the examples. The Aiv runtime supplies service features that a Python framework could also provide. This experiment cannot isolate syntax, unfamiliarity or model-wide error rates.
 
-In the [loopback speed probe](../../bench/rooms/timing.json), the Aiv notebook and compact drafts took 1.378 and 1.438 ms at p50. Python took 0.325 ms. The [runner](../../bench/rooms/timing.py) used all six server orders with three warmups and 40 measured connections per arm and order. The service had only two rooms. The Python application used one process and an open SQLite connection. Each generated request used a worker pipe and a new read snapshot. Other development activity shared the machine. The measurement warrants profiling those costs before adding more convenience features.
+In the [loopback speed probe](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/rooms/timing.json), the Aiv notebook and compact drafts took 1.378 and 1.438 ms at p50. Python took 0.325 ms. The [runner](../../bench/rooms/timing.py) used all six server orders with three warmups and 40 measured connections per arm and order. The service had only two rooms. The Python application used one process and an open SQLite connection. Each generated request used a worker pipe and a new read snapshot. Other development activity shared the machine. The measurement warrants profiling those costs before adding more convenience features.
 
 ## Performance on the public workloads
 
@@ -122,7 +122,7 @@ The [reservation worker](../../bench/runs/dev7/paired.json) processed 10,478 dec
 
 In the [change trial](../../bench/runs/dev7/scale.json), all six implementations accommodated the extension with zero edits to existing callers at 1, 32 and 256 callers. In the [worker comparison](../../bench/runs/dev7/paired.json), both checked variants rejected a side effect under a pure entry. All variants accepted an incorrect business decision. The median time to the first response after killing the writer was 152.062 ms before commit and 4.315 ms after commit, each over three samples. These small recovery samples do not predict production downtime.
 
-Use the dev.7 selectors in [benchmarks](benchmarks.md), [native compilation](native.md) and [service recovery](service.md) to compare runs on this machine. These figures characterize implementations and local conditions. They do not measure error rates on future tasks or a speedup caused by infrastructure generation. The public timing run preceded the final contract guards and WAL startup fix. Neither code path runs in those twelve workloads. Replay the saved programs with the final compiler using `just bench-check`.
+Use the dev.7 selectors in [benchmarks](benchmarks.md), [native compilation](native.md) and [service recovery](service.md) to compare runs on this machine. These figures characterize implementations and local conditions. They do not measure error rates on future tasks or a speedup caused by infrastructure generation. The public timing run preceded the final contract guards and WAL startup fix. Neither code path runs in those twelve workloads. At the [tag of dev.11](../../bench/README.md#replay-an-old-trial), `just bench-check` replays the saved programs.
 
 ## What the backend replay established
 

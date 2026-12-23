@@ -1,4 +1,4 @@
-Glyph = Glyph(Int,Int)
+Glyph(size Int, bits Int)
 
 label p text x y scale limit ink!Machine =
   let src = machine.ptr(text)
@@ -30,7 +30,7 @@ measure src end n w!Machine =
   _ -> advance(src,end,n,w,decode(src,end))
 
 advance src end n w c!Machine = case glyph(c)
-  Glyph(size,_) -> measure(next(src,c),end,n,w+(size+1)*n)
+  Glyph(size,..) -> measure(next(src,c),end,n,w+(size+1)*n)
 
 decode src end!Machine =
   let c = machine.byte(src)
@@ -82,7 +82,7 @@ dot p x y n ink bits!Machine =
   let _ = paint.box(p,x,y,n,n,ink)
   pixels(p,x-n,y,n,ink,bits/2)
 
-g w a b c d e f h = Glyph(w,a+32*(b+32*(c+32*(d+32*(e+32*(f+32*h))))))
+g w a b c d e f h = Glyph(size: w,bits: a+32*(b+32*(c+32*(d+32*(e+32*(f+32*h))))))
 
 glyph c = case c
   32 -> g(2,0,0,0,0,0,0,0)
@@ -181,7 +181,7 @@ space src finish n remaining last!Machine =
   _ -> step(src,finish,n,remaining,last,decode(src,finish))
 
 step src finish n remaining last c!Machine = case glyph(c)
-  Glyph(size,_) -> room(src,finish,n,remaining,last,c,(size+1)*n)
+  Glyph(size,..) -> room(src,finish,n,remaining,last,c,(size+1)*n)
 
 room src finish n remaining last c w!Machine =
   c == 32 -> space(src+1,finish,n,remaining-w,src)

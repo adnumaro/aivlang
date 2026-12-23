@@ -51,9 +51,7 @@ fn advisory_choice_cannot_relax_native_checks() {
         reject(&config, &SOURCE.replace("Error(Nil)", "Ok(Nil)"), &["T001"]);
         reject(
             &config,
-            &SOURCE
-                .replace("~p\"$label", "console.println(f\"$label")
-                .replace("$sample\"", "$sample\")"),
+            &SOURCE.replace("print(", "console.println("),
             &["P007"],
         );
         reject(
@@ -81,11 +79,6 @@ fn closed_catalog_and_explicit_policy_vocabulary() {
         &MANIFEST.replace("aiv/external/decimal", "aiv/external/other"),
         SOURCE,
         &["A005"],
-    );
-    reject(
-        &MANIFEST.replace("edition = 4", "edition = 3"),
-        SOURCE,
-        &["X105"],
     );
     let root = project(&MANIFEST.replace("strict", "skip"), SOURCE);
     fs::write(root.path().join("src/aiv_bridge.aivl"), "main = 0").unwrap();
@@ -127,7 +120,7 @@ fn skipped_advisories_still_show_exact_pins_and_resolved_effects() {
 #[test]
 fn skip_cannot_reclassify_an_aiv_dependency_or_silence_its_type_error() {
     let root = project(
-        "edition=4\nentry='main'\n[external]\npolicy='skip'\n[modules.main]\nexports=['main']\nimports=['local']\n[modules.local]\nexports=['double']\n",
+        "entry='main'\n[external]\npolicy='skip'\n[modules.main]\nexports=['main']\nimports=['local']\n[modules.local]\nexports=['double']\n",
         "main = local.double(2)",
     );
     let local = root.path().join("src/local.aivl");
@@ -191,7 +184,7 @@ fn discovery_respects_the_effects_of_the_operation() {
 #[test]
 fn authorized_but_unreferenced_adapters_need_decisions_without_installed_libraries() {
     let manifest = MANIFEST.replace("strict", "skip");
-    let source = "main!Print = ~p\"decimal.add and gleam_string.reverse\"\n";
+    let source = "main!Print = print(\"decimal.add and gleam_string.reverse\")\n";
     reject(&manifest.replace("\"External\", ", ""), source, &["X105"]);
     reject(&manifest.replace("skip", "ignore"), source, &["X101"]);
     let root = project(&manifest, source);

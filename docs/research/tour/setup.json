@@ -4,11 +4,11 @@
     "title": "Configure a server in aiv.toml",
     "intro": "Save these three files in one project. The manifest connects a pure vote to a resource, an access policy and a PostgreSQL login. Inspect the result without a running database.",
     "focus": "aiv.toml",
-    "manifest": "edition = 4\n\n[web]\nservice = \"main\"\nbase = \"/pages\"\n\n[access]\nmember = [\"title\"]\nowner = [\"notes\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"",
+    "manifest": "[web]\nservice = \"main\"\nbase = \"/pages\"\n\n[access]\nmember = [\"title\"]\nowner = [\"notes\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"",
     "files": {
-      "src/domain.aivl": "pub type Page { Page(title: String, notes: String) }"
+      "src/domain.aivl": "Page(title String, notes String)"
     },
-    "source": "main key next:domain.Page prior =\n  next.title == \"\" -> tx.Reject(\"empty_title\")\n  _ -> tx.Commit",
+    "source": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit",
     "route": "PUT /pages/{key}",
     "lines": [
       [
@@ -71,19 +71,20 @@
       {
         "id": "vote-prior",
         "title": "Type the vote inputs",
-        "canonical": "main key next:domain.Page prior =",
+        "canonical": "main key next Page prior =",
         "note": "The entry contract fixes the key type and the prior result type.",
         "file": "src/main.aivl",
         "variants": [
           {
-            "code": "main key:String next:domain.Page prior:Result(domain.Page,Nil) =",
-            "note": "This expands the same transaction signature in the same order.",
-            "kind": "equivalent"
+            "code": "main key String next Page prior Result(Page,Nil) =",
+            "kind": "rejected",
+            "note": "The entry contract already gives the other two types.",
+            "error": "P010"
           },
           {
-            "code": "main key next:domain.Page prior:domain.Page =",
-            "note": "The prior can be absent on creation.",
+            "code": "main key next Page prior Page =",
             "kind": "rejected",
+            "note": "The prior can be absent on creation.",
             "error": "D004"
           }
         ]
@@ -95,11 +96,11 @@
     "id": "publication",
     "title": "Require independent approval",
     "intro": "The write vote checks content. A separate access rule governs publication of the exact draft revision. Reading the draft, approving it and publishing it are separate capabilities.",
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/protocol\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[access]\npublish = \"status\"\nminimum = 2\nmember = [\"title\", \"status\"]\neditor = [\"notes\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/protocol\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[access]\npublish = \"status\"\nminimum = 2\nmember = [\"title\", \"status\"]\neditor = [\"notes\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"",
     "files": {
-      "src/domain.aivl": "pub type Status { Draft Published }\npub type Page { Page(title: String, notes: String, status: Status) }"
+      "src/domain.aivl": "Status = Draft | Published\nPage(title String, notes String, status Status)"
     },
-    "source": "main key next:domain.Page prior =\n  let t = protocol.begin(next)\n  next.title == \"\" -> protocol.cancel(t,\"empty\")\n  _ -> protocol.commit(t)",
+    "source": "main key next Page prior =\n  let t = protocol.begin(next)\n  next.title == \"\" -> protocol.cancel(t,\"empty\")\n  _ -> protocol.commit(t)",
     "route": "POST /pages/{key}/publish",
     "lines": [
       [
@@ -148,8 +149,9 @@
             "error": "T001"
           },
           {
-            "code": "protocol.commit(protocol.begin(next))",
+            "code": "next |> protocol.begin protocol.commit",
             "kind": "rejected",
+            "note": "The handle needs a name in a let before a step can use it.",
             "error": "L002"
           }
         ]

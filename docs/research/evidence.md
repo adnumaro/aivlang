@@ -1,6 +1,6 @@
 # What the trials establish
 
-These are development observations from builds up to 0.3.0-dev.2. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
+These are development observations from builds up to 0.3.0-dev.2. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
 
 ## Which objectives have evidence
 
@@ -44,15 +44,15 @@ In dev.33 a probe reproduced B002 on OTP 29.0.6 when the source contained the es
 
 ## Literal emission and string guards
 
-An edition 4 function selected its fallback for both `Xb` and U+FFFF followed by `a` in dev.33. The following reduced example should return true for `Xb`.
+In dev.33 a function selected its fallback for both `Xb` and U+FFFF followed by `a`. The following reduced example should return true for `Xb`.
 
 ```aiv
-starts s:String = case s
+starts s = case s
   "X" as prefix <> tail if prefix <> tail == s -> True
   _ -> False
 ```
 
-The [compiler](../../compiler/core/src/erlang.rs) substitutes the literal value of the prefix inside the guard before the local variable is bound. Treating it as a dynamic binary caused the guard to fail. The correction emits a UTF-8 segment for the substituted string. The [source builder](../../backends/beam/src/lib.rs) emits numeric segments for U+FFFE and U+FFFF while retaining the specified encoding and byte order. It leaves escaped backslashes intact. The [edition 4 worker](../../tools/cli/tests/text_bytes.rs), [encoded segment checks](../../tools/cli/tests/worker.rs) and [compiler snapshot](../../compiler/core/src/erlang/tests/bit_arrays.rs) cover separate parts of this path.
+The [compiler](../../compiler/core/src/erlang.rs) substitutes the literal value of the prefix inside the guard before the local variable is bound. Treating it as a dynamic binary caused the guard to fail. The correction emits a UTF-8 segment for the substituted string. The [source builder](../../backends/beam/src/lib.rs) emits numeric segments for U+FFFE and U+FFFF while retaining the specified encoding and byte order. It leaves escaped backslashes intact. The [worker](../../tools/cli/tests/text_bytes.rs), [encoded segment checks](../../tools/cli/tests/worker.rs) and [compiler snapshot](../../compiler/core/src/erlang/tests/bit_arrays.rs) cover separate parts of this path.
 
 The [policy check](../../tools/cli/tests/records_compiler.rs) uses a marker produced by that same emission step. A record rule can acquire a different identity with byte-identical application code. Ordinary concatenation and using an alias in an equality comparison keep the previous fingerprint. The marker covers emitted code, even when a particular input never reaches that branch.
 
@@ -276,7 +276,7 @@ Inspection of the packaged `aiv_entry.beam` found no `live_broker`, `related_ops
 
 ## Checking external releases
 
-The [edition 4 example](external.md) called Elixir Decimal 3.2.1 and Gleam standard library 0.65.0. The release Kit produced a 64,370-byte executable on macOS. The same file printed `STRASSE 0.3 cba` on a Linux ARM64 OTP 29 image without a network or an application dependency tree. No Gleam or Elixir CLI was present at runtime.
+The [example](external.md) called Elixir Decimal 3.2.1 and Gleam standard library 0.65.0. The release Kit produced a 64,370-byte executable on macOS. The same file printed `STRASSE 0.3 cba` on a Linux ARM64 OTP 29 image without a network or an application dependency tree. No Gleam or Elixir CLI was present at runtime.
 
 The two pinned releases had clear Hex metadata when checked. A separate [metadata-only control](https://hex.pm/api/packages/decimal/releases/2.0.0) returned three entries for Decimal 2.0.0. Entries may overlap. The control never installed that version. A separate invocation of the [same policy code](../../tools/cli/src/hex_policy.rs) rejected it with X104 in strict mode, reported DANGER in warning mode and marked the observation unverified when skipped. A new advisory can change the outcome.
 
@@ -296,7 +296,7 @@ Two live HTTPS lookups dominated this small check. Warn still performs both. A d
 
 ## Checking one syntax per project
 
-The [paired corpus](../../tools/cli/tests/canonical.rs) selects 29 specific alternative spellings accepted by edition 3. The same programs under edition 4 must report P007. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tools/cli/tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
+Dev.23 first enforced one spelling, in edition 4. The [paired corpus](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/canonical.rs) of that time selected 29 specific alternative spellings that edition 3 accepted, and edition 4 had to report P007 for each. Today the [refused spellings](../../tools/cli/tests/syntax.rs) and the [forms of other languages](../../tools/cli/tests/refusals.rs) do this work for the one syntax of Aiv. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tools/cli/tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
 
 ### First use of a parameterized chain
 
@@ -306,11 +306,11 @@ Three new author sessions received the same small task and had no project histor
 
 | Syntax guide | Lesson tokens | Source tokens | Total visible | First outcome |
 |---|---:|---:|---:|---|
-| None | 0 | 118 | 118 | [P007 on line one](../../bench/pipes/first/no-lesson.txt) |
-| [Pipe and Boolean rows](../../bench/pipes/first/focused-lesson.txt) | 73 | 62 | 135 | [Executed](../../bench/pipes/first/focused.txt) |
-| [Five topics](../../bench/pipes/first/expanded-lesson.txt) | 102 | 62 | 164 | [Executed](../../bench/pipes/first/expanded.txt) |
+| None | 0 | 118 | 118 | [P007 on line one](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/first/no-lesson.txt) |
+| [Pipe and Boolean rows](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/first/focused-lesson.txt) | 73 | 62 | 135 | [Executed](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/first/focused.txt) |
+| [Five topics](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/first/expanded-lesson.txt) | 102 | 62 | 164 | [Executed](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/first/expanded.txt) |
 
-Run `just chain-check`. The [replay](../../bench/pipes/replay.sh) checks the exact lessons, the original rejection and the successful outputs. Both successful submissions returned `ok`. Changing the initial input to 0 and 9 returned `bad` each time. The successful sources differed only in empty lines. Counts include final LF. The o200k_base and cl100k_base tokenizers agree. The focused guide removed 29 visible tokens. These totals exclude instructions, tool protocol, reasoning, evaluation and billed cost. One attempt per condition on a prompted example cannot establish comparative accuracy or independent discovery of the required topics.
+At [its tag](../../bench/README.md#replay-an-old-trial), `just chain-check` replays the answers. The [replay](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/replay.sh) checks the exact lessons, the original rejection and the successful outputs. Both successful submissions returned `ok`. Changing the initial input to 0 and 9 returned `bad` each time. The successful sources differed only in empty lines. Counts include final LF. The o200k_base and cl100k_base tokenizers agree. The focused guide removed 29 visible tokens. These totals exclude instructions, tool protocol, reasoning, evaluation and billed cost. One attempt per condition on a prompted example cannot establish comparative accuracy or independent discovery of the required topics.
 
 ### Can a shorter chain hide a missing step?
 
@@ -321,13 +321,13 @@ The [omission test](../../tools/cli/tests/chain_failures.rs) starts at `"0"`. Si
 | Edition 3 nested calls | 19 | 13 | 6 | 5 |
 | Edition 4 linear chain | 8 | 2 | 6 | 5 |
 
-Removing any one function name preserves the String type in both programs. Grouping parentheses are legal in edition 3. The chain removes eleven opportunities to make a syntactic mistake. It leaves all six stage omissions possible. The one required call catches its own omission. Replacing the intermediate Strings with five distinct private variants rejects all six stage omissions with T001. First the unmodified typed program must produce the same output. The helper definitions grow from 49 to 120 o200k_base tokens, including the leading and trailing line breaks in the fixture.
+The nested form belongs to edition 3, which the Kit no longer reads. Removing any one function name preserves the String type in both programs. Grouping parentheses were legal in edition 3. The chain removes eleven opportunities to make a syntactic mistake. It leaves all six stage omissions possible. The one required call catches its own omission. Replacing the intermediate Strings with five distinct private variants rejects all six stage omissions with T001. First the unmodified typed program must produce the same output. The helper definitions grow from 49 to 120 o200k_base tokens, including the leading and trailing line breaks in the fixture.
 
 Run `cargo test --locked --test chain_failures -- --nocapture`. These are exhaustive single deletions in two specific source expressions. Lexer tokens differ from model tokens. The test does not model an author's error distribution, stage reordering, substitution or incorrect helper logic. The next design question is whether an independently approved contract can generate these checks without requiring the author to write the wrappers.
 
 ## Grouping read approvals
 
-In the [shipment contract](../../examples/shipments/aiv.toml) the author repeats the member role nine times. Edition 4 can expand one [approved list per role](access.md#group-approved-reads-by-role). The Kit consumes only manifest declarations. It needs no new Aiv expression, driver, runtime representation or policy version. Existing field maps still work. An empty map and a list together are an error.
+In the [shipment contract](../../examples/shipments/aiv.toml) the author repeats the member role nine times. Aiv can expand one [approved list per role](access.md#group-approved-reads-by-role). The Kit consumes only manifest declarations. It needs no new Aiv expression, driver, runtime representation or policy version. Existing field maps still work. An empty map and a list together are an error.
 
 Run these deterministic controls with cached dependencies and local OTP.
 
@@ -410,7 +410,7 @@ cargo test --locked --offline --test compose a_query_body
 cargo test --locked --offline --bin aivk web::
 ```
 
-The [paired test](../../tools/cli/tests/projections.rs) keeps the edition, service graph, access roles, operator directory model, encryption, application logic and requests fixed. Its reference uses a route list and manually typed records. It counts the complete manifest, domain and application in that order, concatenated with original LF endings using `tiktoken-rs` ordinary encoding. Each cell gives o200k_base / cl100k_base. The declaration count includes all query bindings plus any manual view records.
+The [paired test](../../tools/cli/tests/projections.rs) keeps the service graph, access roles, operator directory model, encryption, application logic and requests fixed. Its reference uses a route list and manually typed records. It counts the complete manifest, domain and application in that order, concatenated with original LF endings using `tiktoken-rs` ordinary encoding. Each cell gives o200k_base / cl100k_base. The declaration count includes all query bindings plus any manual view records.
 
 | Service | Manual declarations | Selected fields | Manual project | Generated project | OpenAPI in both |
 |---|---:|---:|---:|---:|---:|
@@ -458,7 +458,7 @@ The [type comparison](../../tools/cli/src/inputs.rs) compiles the last two versi
 
 The [transition test](../../tools/cli/tests/task_update.rs) evaluates two starting statuses, two proposed statuses and every subset of changes to three other fields. All 32 outcomes agree. Adding an `audit` string then distinguishes the implementations. Both let the owner keep its value. Only the exact-change rule rejects changing it while closing the task. This test runs the decoder and vote without HTTP or persistence. It proves no general equivalence of arbitrary rules.
 
-The [lesson comparison](../../tools/cli/tests/teaching.rs) measures `teach --service --encryption` against the [saved teaching example](../../bench/web/stock-d/card.txt). The saved, derived-signature and generated-view lessons use 235, 233 and 224 tokens on o200k_base and 233, 231 and 222 on cl100k_base. With grouped reads the lesson costs 222 and 220 respectively. The lesson teaches an exact update even when only one other field needs protection. These are counts of text. A starter request still takes eight source tokens, and the controller can keep the generated files out of the model context. No fresh author cost follows from this measurement.
+The [lesson comparison](../../tools/cli/tests/teaching.rs) measures `teach --service --encryption` against the [saved teaching example](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock-d/card.txt). The saved, derived-signature and generated-view lessons use 235, 233 and 224 tokens on o200k_base and 233, 231 and 222 on cl100k_base. With grouped reads the lesson costs 222 and 220 respectively. The lesson teaches an exact update even when only one other field needs protection. These are counts of text. A starter request still takes eight source tokens, and the controller can keep the generated files out of the model context. No fresh author cost follows from this measurement.
 
 ## Generating a service module graph
 
@@ -469,9 +469,9 @@ The [controlled comparison](../../tools/cli/tests/web_service.rs) replaces only 
 | Tasks (edition 4, dev.26) | 371 | 335 | 371 | 335 |
 | Parcels | 320 | 287 | 319 | 286 |
 
-Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Each count includes the manifest, domain file and service file in that order. On o200k_base the manifests alone fall from 126 to 90 and from 118 to 85. The savings across each whole application are 9.7% and 10.3%. These figures exclude tool calls, errors, reasoning and instructions. [Fresh inventory attempts](../../bench/web/stock.md) document earlier lesson versions. Even a single lesson can cost more than the saved source tokens. The dev.22 edition 3 task service measured 397 and 361 tokens. The new comparison keeps both task manifests on edition 4 and the saved parcel program on its original edition.
+Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Each count includes the manifest, domain file and service file in that order. On o200k_base the manifests alone fall from 126 to 90 and from 118 to 85. The savings across each whole application are 9.7% and 10.3%. These figures exclude tool calls, errors, reasoning and instructions. [Fresh inventory attempts](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) document earlier lesson versions. Even a single lesson can cost more than the saved source tokens. The dev.22 edition 3 task service measured 397 and 361 tokens. The new comparison keeps both task manifests on edition 4 and the saved parcel program on its original edition.
 
-[Inventory](../../bench/web/stock.md) provided a further small domain. Across five fresh first attempts with changing lesson budgets, one unedited program passed 23 HTTP probes and an independent count of three revisions. The [first failed delivery](../../bench/web/stock-first/) also passed after three controller corrections. The final canned lesson plus D's unedited project total 517 o200k_base tokens before the requirement, reasoning, tool protocol or any evaluation. This does not measure total spend.
+[Inventory](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) provided a further small domain. Across five fresh first attempts with changing lesson budgets, one unedited program passed 23 HTTP probes and an independent count of three revisions. The [first failed delivery](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/web/stock-first) also passed after three controller corrections. The final canned lesson plus D's unedited project total 517 o200k_base tokens before the requirement, reasoning, tool protocol or any evaluation. This does not measure total spend.
 
 ## A web operation with a filtered input
 
@@ -501,9 +501,9 @@ In the [edit size test](../../tools/cli/tests/decision_scale.rs), the same rule 
 
 ## A fresh decision edit
 
-Two new GPT-5.6 Luna sessions at xhigh edited an eight-argument gallery rule from a [natural-language request](../../bench/decisions/requirement.md). Both programs compiled. A separately authored Aiv reference and a separately enumerated change list agreed on all 256 inputs. The first submission matched every case. The second matched 255. It let a paying nonmember with an invitation and a curator role see a preview. One W007 example was enough for that session to correct the rule in its next attempt.
+Two new GPT-5.6 Luna sessions at xhigh edited an eight-argument gallery rule from a [natural-language request](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/decisions/requirement.md). Both programs compiled. A separately authored Aiv reference and a separately enumerated change list agreed on all 256 inputs. The first submission matched every case. The second matched 255. It let a paying nonmember with an invitation and a curator role see a preview. One W007 example was enough for that session to correct the rule in its next attempt.
 
-The repair added 1,070 model output tokens. The trial had no group receiving a second attempt without feedback. It cannot isolate the value of the example or compare languages. The [saved programs and limitations](../../bench/decisions/README.md) include all first submissions. `just decision-check` replays the original error and both successful results without a model.
+The repair added 1,070 model output tokens. The trial had no group receiving a second attempt without feedback. It cannot isolate the value of the example or compare languages. The [saved programs and limitations](../../bench/decisions/README.md) include all first submissions. At [its tag](../../bench/README.md#replay-an-old-trial), `just decision-check` replays the original error and both successful results without a model.
 
 ## What an approved change can miss
 
@@ -790,7 +790,7 @@ The nine opt-in tests passed separately during integration. The [six database ex
 
 The final dev.23 workspace run on disposable PostgreSQL 19 passed **4,238 tests** with zero failures. Of these, **535** belong to the Kit and transition packages and **3,703** to the compiler core and supporting crates. All seven opt-in jobs passed separately. The [six database exercises](../../bench/postgres/dev23.json) include 16 denials after disable, 1,040 confirmed deliveries across four process kills, 1,024 verified receipts after migration, privacy and HTTP observations, and four public observer cases. Other jobs overlapped the timing window.
 
-The saved cross-language comparison ran in an isolated copy with the same compiler sources. Its first attempt lacked Go on the search path. With the installed tools on the path it reproduced the expected results, including saved failures. The cold and decision replays also matched. The task service confirmed eight retries against a single revision. Both stock variants passed 23 HTTP probes each and the parcel service passed 12. The [chain replay](../../bench/pipes/replay.sh) reproduced all three first attempts.
+The saved cross-language comparison ran in an isolated copy with the same compiler sources. Its first attempt lacked Go on the search path. With the installed tools on the path it reproduced the expected results, including saved failures. The cold and decision replays also matched. The task service confirmed eight retries against a single revision. Both stock variants passed 23 HTTP probes each and the parcel service passed 12. The [chain replay](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/replay.sh) reproduced all three first attempts.
 
 During development a change to the effect checker left a test caller on the prior signature. Expanding the chain rule also invalidated two JSON lessons. The updated tests compile the examples under the same edition as a new project. These counts describe the final snapshot.
 
@@ -798,7 +798,7 @@ All seven opt-in jobs ran separately from the dev.22 workspace suite. The cross-
 
 The dev.22 workspace run passed **4,210 tests** with zero failures on disposable PostgreSQL 19. **507** belong to the Kit and transition packages and **3,703** to compiler core and supporting crates. An earlier run passed 4,208 before the selected-field worker test and the inventory repair regression. Formatting and Clippy passed. Acceptance and replay passed 105 overlapping checks. The cold replay still accepts five of ten archived answers. None of those replays is a new author session.
 
-The [task service](web.md#measured-boundaries) replayed one receipt under eight identical writes. [Both inventory implementations](../../bench/web/stock.md#additional-contention-check) accepted one of eight different writes competing for a single revision. Each passed all 23 original HTTP probes before the separate contention test. [Parcels](../../bench/web/README.md) passed 12 HTTP probes. Each service also passed direct history checks.
+The [task service](web.md#measured-boundaries) replayed one receipt under eight identical writes. [Both inventory implementations](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md#additional-contention-check) accepted one of eight different writes competing for a single revision. Each passed all 23 original HTTP probes before the separate contention test. [Parcels](../../bench/web/README.md) passed 12 HTTP probes. Each service also passed direct history checks.
 
 The final dev.21 workspace run passed **4,199 tests**, including **496** in the Kit and transition packages and **3,703** in compiler core and supporting crates. All seven opt-in jobs ran separately during development. The first complete run passed 4,198 checks before the reserved-name fix and additional generator case. The [task replay](web.md#measured-boundaries) and [parcel exercise](../../bench/web/README.md) are additional end-to-end checks. A separate disposable copy with the compact syntax experiment passed 46 focused checks including eight specific to the prototype. Those are outside the default suite.
 
@@ -830,4 +830,4 @@ The dev.15 workspace run with disposable PostgreSQL passed **4,095 tests** with 
 
 We then added a separate [offline regression](../../tools/cli/tests/access_offline.rs). A [pure Aiv decision](../../tools/cli/tests/fixtures/access_oracle.aivl) and the [production host with in-memory I/O](../../tools/cli/tests/fixtures/access_host.escript) agreed on all 4,000 combinations of writer, owner, publisher and approvals. The host allowed 856 publications and denied 3,144. The runner reopens each successful command under the other cipher and tests receipt identity after a grant change. A fixed positive application vote isolates authorization. The live SQL tests cover separate failure modes. These are 4,000 comparisons in one additional test, not 4,000 separate tests.
 
-Use `just offline` for compiler and local-only checks, `just test` for the full workspace with PostgreSQL, `just bench-check` for earlier saved answers and `just cold-check` for the ten recent ones. The full suite includes inherited compiler tests. The [changelog](../../CHANGELOG.md) distinguishes releases from milestone experiments.
+Use `just offline` for compiler and local-only checks, `just test` for the full workspace with PostgreSQL, and `just cold-check` for two decisions against independent references. Saved answers [replay from their tag](../../bench/README.md#replay-an-old-trial). The full suite includes inherited compiler tests. The [changelog](../../CHANGELOG.md) distinguishes releases from milestone experiments.

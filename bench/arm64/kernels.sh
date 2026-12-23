@@ -3,7 +3,7 @@
 # Each case checks every output lane against the same fixed SHA-256 digest.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-before=${1:?pass an aivk from 162970c}
+before=${1:?pass an earlier aivk that reads this syntax}
 after=${AIVK:-"$root/bin/native/aivk"}
 out=${2:?pass a new output directory}
 image=rust@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819

@@ -318,13 +318,13 @@ pub(super) fn upgrade(f: &Fixture, path: &Path, prior: &Value) {
     for (file, from, to) in [
         (
             "src/domain.aivl",
-            "approved: Bool)",
-            "approved: Bool, note: Result(String, Nil), priority: Int)",
+            "approved Bool)",
+            "approved Bool, note Result(String, Nil), priority Int)",
         ),
         (
             "src/project.aivl",
-            "domain.Task(input.title, False)",
-            "domain.Task(input.title, False, ~e(Nil), 3)",
+            "Task(title: input.title, approved: False)",
+            "Task(title: input.title, approved: False, note: Error(Nil), priority: 3)",
         ),
         (
             "aiv.toml",

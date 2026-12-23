@@ -1,6 +1,6 @@
 # Freestanding Linux ARM64
 
-This experiment adds an independent output path to `aivk build`. It compiles standalone Edition 4 programs to static little-endian Linux AArch64 ELF executables. The existing Kit commands still target OTP by default. The [independent transition compiler](native.md) is a separate tool for one integer transition.
+This experiment adds an independent output path to `aivk build`. It compiles standalone programs to static little-endian Linux AArch64 ELF executables. The existing Kit commands still target OTP by default. The [independent transition compiler](native.md) is a separate tool for one integer transition.
 
 ## Build a program
 
@@ -75,7 +75,7 @@ Treat the `Machine` grant as full process authority. A profile relying on constr
 
 ## String parity
 
-Run `just arm64-strings` with OTP 29, stable Rust and Linux ARM64 or Docker with the pinned image already cached. The first run downloads two checksummed Unicode data files for the host tests. Set `AIV_OFFLINE=1` to require the local `target/ucd16` cache or supply `UCD_FOLD_CACHE`. Building the Kit alone requires neither download.
+Run `just arm64-strings` with OTP 29, stable Rust and Linux ARM64 or Docker with the pinned image already cached. The last check compares case folding with two Unicode data files in `target/ucd16`, or in the directory that `UCD_FOLD_CACHE` names. It fetches them only with `AIV_FETCH=1`, as in `AIV_FETCH=1 bash bench/arm64/unicode/fold/check.sh`. Without the files and without that word it stops with their addresses. With `AIV_OFFLINE=1` it reports that it skipped the check. Building the Kit needs neither file. See [which checks fetch files](workspace.md#checks-that-fetch-files).
 
 For a quick check with an existing Kit, run [`bash bench/arm64/strings.sh`](../../bench/arm64/strings.sh). It saves outputs and diagnostics under the printed `target/string-parity.*` path. Only `Print` is granted to the [portable entry](../../bench/arm64/strings/main.aivl). The shared [cases](../../bench/arm64/strings/cases.aivl) have no grants. The two targets run identical source and must match the independent expected bytes as well as each other.
 
@@ -314,7 +314,7 @@ Use OTP for lookaround. A recoverable result for dynamic patterns remains open.
 
 ### Recoverable input check
 
-An Edition 4 [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) checks `text.bytes(s) > 4096` on the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity. Critical processes need per-request reclamation even with the constant-time size check. **Failed attempt.** A gate that computed its bounds from scalar and UTF-16 counts could scan the text 2,048 times with `json.split`, and a run at `289cc61` exhausted the arena after 15 complete rejections. [memory.sh](../../bench/arm64/pattern/recovery/memory.sh) builds both gates and compares them. It needs commit `00098a3` in the local repository.
+A [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) checks `text.bytes(s) > 4096` on the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity. Critical processes need per-request reclamation even with the constant-time size check. **Failed attempt.** A gate that computed its bounds from scalar and UTF-16 counts could scan the text 2,048 times with `json.split`, and a run at `289cc61` exhausted the arena after 15 complete rejections. [memory.sh](../../bench/arm64/pattern/recovery/memory.sh) builds both gates and compares them. It needs commit `00098a3` in the local repository.
 
 | Decoded text | UTF-8 bytes | Worker response |
 | --- | --- | --- |
@@ -442,13 +442,13 @@ All eight stop on ARM64. None is silent.
 
 The inputs that broke this check in review are kept as [N1 to N12](escapes.md#comparing-two-targets).
 
-The first harness called every case from one body. Edition 4 refused it with `P003` at nine bindings, so each case called the next until each became its own program. The first long input built the list in one function and passed the 4,080 bytes of an ARM64 frame. Split into parts, 32,000 items gave `N004`, because the code that builds them put the rule more than 1 MiB away from its overflow handler. That code comes first in the program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
+The first harness called every case from one body. The syntax of that time refused it with `P003` at nine bindings, so each case called the next until each became its own program. The first long input built the list in one function and passed the 4,080 bytes of an ARM64 frame. Split into parts, 32,000 items gave `N004`, because the code that builds them put the rule more than 1 MiB away from its overflow handler. That code comes first in the program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
 
 ## Local Qwen inference
 
-The [worked example](../../examples/qwen/README.md) implements a restricted Qwen2.5-0.5B-Instruct engine in Edition 4. It loads the pinned BF16 tensors through a read-only Linux mapping, reads the byte-pair vocabulary and merge ranks, and runs all 24 layers. It normalizes input to NFC, reserves 48 MiB for a 2,048-position key/value cache and returns incremental UTF-8 output on a pipe. Generation can select the maximum or sample with a seed, temperature, top-k and top-p. The compiler supplies machine operations and has no model-specific path.
+The [worked example](../../examples/qwen/README.md) implements a restricted Qwen2.5-0.5B-Instruct engine in Aiv. It loads the pinned BF16 tensors through a read-only Linux mapping, reads the byte-pair vocabulary and merge ranks, and runs all 24 layers. It normalizes input to NFC, reserves 48 MiB for a 2,048-position key/value cache and returns incremental UTF-8 output on a pipe. Generation can select the maximum or sample with a seed, temperature, top-k and top-p. The compiler supplies machine operations and has no model-specific path.
 
-Run `just arm64-check` for arithmetic and model-independent layer tests. Run `just qwen-check` with Docker for the full check, including the tokenizer and checkpoint. The latter downloads about one gigabyte on the first run. Set `QWEN_CACHE` to an existing directory and `AIV_OFFLINE=1` for a cached run. The test needs the pinned ARM64 container image in the local Docker cache for offline use.
+Run `just arm64-check` for arithmetic and model-independent layer tests. Run `just qwen-check` with Docker for the full check, including the tokenizer and checkpoint. The first run of the latter needs `AIV_FETCH=1` and downloads about one gigabyte. Set `QWEN_CACHE` to an existing directory and `AIV_OFFLINE=1` for a cached run. The test needs the pinned ARM64 container image in the local Docker cache for offline use.
 
 Use [`just qwen-nfc-check`](../../bench/qwen/nfc/README.md) for the Unicode suites. [`just qwen-parity`](../../bench/qwen/parity/README.md) compares both the unmodified stream and a temporary instrumented build with a separate Candle CPU reference. It checks generated IDs and logits at equal prefixes. The special-marker case preserves two distinct policies for user input, with an additional literal control. Use `just qwen-bench SAVED_ELF` to time the original executable and a fresh build on identical prompts. Reference tools stay on the host.
 

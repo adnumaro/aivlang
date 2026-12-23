@@ -43,7 +43,7 @@ Generating a new project leaves existing sources and stored data alone. For an e
 
 ## Connect a view to a record
 
-Start with a [guarded service](web.md) over one edition 4 PostgreSQL resource. Add these sections once to your own manifest. The [example](../../examples/editor/aiv.toml) already includes them.
+Start with a [guarded service](web.md) over one PostgreSQL resource. Add these sections once to your own manifest. The [example](../../examples/editor/aiv.toml) already includes them.
 
 ```toml
 [modules.screen]
@@ -60,14 +60,14 @@ multiline = ["body"]
 The [domain](../../examples/editor/src/domain.aivl) keeps private notes outside the form. The Summary and Edit records share the title, body and editorial stage. The [screen](../../examples/editor/src/screen.aivl) constructs the same [Aiv UI nodes](../../packages/ui/src/ui.aivl) that the server knows how to render.
 
 ```aiv
-view page:domain.Summary =
-  let title = ui.Field("field", "title", "Page title", page.title, "Enter a title")
-  let body = ui.Area("area", "body", "Page text", page.body, "Up to 4,096 UTF-8 bytes")
-  let stage = ui.Field("field", "stage", "Editorial stage", page.stage, "draft, review or ready")
-  let save = ui.Action("primary", "Save changes", "save", 0, "", False, [])
-  ui.Box("panel", [ui.Text("heading", page.title), title, body, stage, save])
+view page Summary =
+  let title = Field(style: "field", name: "title", label: "Page title", value: page.title, hint: "Enter a title")
+  let body = Area(style: "area", name: "body", label: "Page text", value: page.body, hint: "Up to 4,096 UTF-8 bytes")
+  let stage = Field(style: "field", name: "stage", label: "Editorial stage", value: page.stage, hint: "draft, review or ready")
+  let save = Action(style: "primary", label: "Save changes", name: "save", key: 0, value: "", pressed: False, children: [])
+  Box(style: "panel", children: [Text(style: "heading", value: page.title), title, body, stage, save])
 
-update page:domain.Summary edit:domain.Edit = domain.Summary(edit.title, edit.body, edit.stage)
+update page Summary edit Edit = Summary(title: edit.title, body: edit.body, stage: edit.stage)
 ```
 
 The [compiler](../../tools/cli/src/web/ui.rs) checks two pure functions with the same nominal projection. Only fields readable by a member may enter the view, even when the owner signs in. It checks 1–16 string fields in the form, reserves host controls and binds the generated functions and their helpers to the grant policy. Use `aivk inspect PROJECT --json` to review `web.ui` and `aivk inspect PROJECT --web` for `x-aiv-ui`. Review and activate the new policy after a change.
@@ -76,7 +76,7 @@ The [presenter](../../packages/http/ssr_html.hrl) supports panel boxes, heading,
 
 ## List records across pages
 
-**Edition 4.** Add `row` to `[web.ui]` to render the records a session may read. The [catalog example](../../examples/catalog/aiv.toml) uses it.
+Add `row` to `[web.ui]` to render the records a session may read. The [catalog example](../../examples/catalog/aiv.toml) uses it.
 
 ```toml
 [modules.screen]
@@ -90,10 +90,10 @@ update = "screen.update"
 ```
 
 ```aiv
-row entry:domain.Summary = ui.Box("panel", [ui.Text("eyebrow", entry.stage), ui.Text("heading", entry.title)])
+row entry Summary = Box(style: "panel", children: [Text(style: "eyebrow", value: entry.stage), Text(style: "heading", value: entry.title)])
 ```
 
-The application owns the content of one row. `row` is an exported pure function from a member-visible record to `ui.Node`. Its record can differ from the one in `view`. The host owns everything else.
+The application owns the content of one row. `row` is an exported pure function from a member-visible record to `Node`. Its record can differ from the one in `view`. The host owns everything else.
 
 | Decision | Host rule |
 |---|---|
@@ -131,12 +131,12 @@ Run `just rows-check` to repeat the live checks on a disposable PostgreSQL 19 pr
 
 ## Adapt a form to its container
 
-**Edition 4.** Write controls in reading order. Within each panel or disclosure group, the [presenter](../../packages/http/ssr_html.hrl) groups adjacent `ui.Field` and `ui.Select` controls after evaluating the view. It skips `ui.Empty`. A text area (`ui.Area`) occupies a row of its own and ends the group. The browser fits controls side by side when space permits and stacks them as the form narrows. The Kit supplies the HTML and CSS. No layout tags, breakpoints or user-agent checks are required.
+Write controls in reading order. Within each panel or disclosure group, the [presenter](../../packages/http/ssr_html.hrl) groups adjacent `Field` and `Select` controls after evaluating the view. It skips `Empty`. A text area (`Area`) occupies a row of its own and ends the group. The browser fits controls side by side when space permits and stacks them as the form narrows. The Kit supplies the HTML and CSS. No layout tags, breakpoints or user-agent checks are required.
 
 For example, the order `title, body, stage` above keeps the two short controls apart. To let the title and stage share a row, put them next to each other in the view. Keep the same form names and update function.
 
 ```aiv
-ui.Box("panel", [ui.Text("heading", page.title), title, stage, body, save])
+Box(style: "panel", children: [Text(style: "heading", value: page.title), title, stage, body, save])
 ```
 
 Omitting `compatibility` in `[web.ui]` is equivalent to `compatibility = "baseline"`. To opt in to the additional rules, add this line to the existing table.

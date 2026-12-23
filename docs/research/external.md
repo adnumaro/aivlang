@@ -2,7 +2,7 @@
 
 See the [offline adapter example](Aiv-tour.html#tour-adapters) for the full program, its three signatures and the captured console output.
 
-An Aiv program can call selected functions from two Hex packages on BEAM. The compiler knows their Aiv signatures, requires an explicit effect and checks the published advisory status of the pinned releases by default. Application code never supplies a foreign symbol, a download URL or a BEAM file. This preview supports edition 4 console entries. A protected vote must remain pure.
+An Aiv program can call selected functions from two Hex packages on BEAM. The compiler knows their Aiv signatures, requires an explicit effect and checks the published advisory status of the pinned releases by default. Application code never supplies a foreign symbol, a download URL or a BEAM file. This preview supports console entries. A protected vote must remain pure.
 
 ## Prepare a project
 
@@ -48,10 +48,10 @@ The [program](../../examples/external/src/main.aivl) prints `STRASSE 0.3 cba`. D
 
 ```aiv
 main!External,Print =
-  let total = display(decimal.add("0.1","0.2"))
-  let label = display(gleam_string.uppercase("straße"))
-  let sample = display(gleam_string.reverse("abc"))
-  ~p"$label $total $sample"
+  let total = "0.1","0.2" |> decimal.add display
+  let label = "straße" |> gleam_string.uppercase display
+  let sample = "abc" |> gleam_string.reverse display
+  print(f"$label $total $sample")
 
 display result = case result
   Ok(text) -> text
@@ -61,7 +61,6 @@ display result = case result
 The [manifest](../../examples/external/aiv.toml) authorizes each import and grants the effects. Use `aivk teach --beam` for the compact author card.
 
 ```toml
-edition = 4
 entry = "main"
 
 [external]

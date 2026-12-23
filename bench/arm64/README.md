@@ -1,6 +1,6 @@
 # CPU kernel comparison
 
-Use the Aiv Kit from commit `162970c` as the first argument. The second argument names a new results directory. The current executable defaults to `bin/native/aivk` and can be overridden with `AIVK`. Use a Kit built with the default `native` Cargo feature.
+The published times compare the Kit of commit `162970c` with the Kit of its day. That Kit cannot read the current syntax, so repeat them from the tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/arm64). In this tree, pass as the first argument an earlier Kit that reads these sources. The second argument names a new results directory. The current executable defaults to `bin/native/aivk` and can be overridden with `AIVK`. Use a Kit built with the default `native` Cargo feature.
 
 ```sh
 just native-kit

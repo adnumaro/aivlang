@@ -1,13 +1,13 @@
 main!Machine,Print =
   let ctx = transformer.init(0)
-  !bounds(ctx) -> ~p"bounds-failed"
-  !math() -> ~p"math-failed"
-  !rope(ctx) -> ~p"rope-failed"
-  !heads(ctx) -> ~p"attention-failed"
-  !projections(ctx) -> ~p"projections-failed"
-  !rank() -> ~p"argmax-failed"
-  !sampling(ctx) -> ~p"sampling-failed"
-  _ -> ~p"transformer-ok"
+  !bounds(ctx) -> print("bounds-failed")
+  !math() -> print("math-failed")
+  !rope(ctx) -> print("rope-failed")
+  !heads(ctx) -> print("attention-failed")
+  !projections(ctx) -> print("projections-failed")
+  !rank() -> print("argmax-failed")
+  !sampling(ctx) -> print("sampling-failed")
+  _ -> print("transformer-ok")
 
 zero n!Machine =
   let p = machine.alloc(n)
@@ -57,9 +57,9 @@ check_heads q k!Machine =
   let _ = machine.put_f32(k+1048576+512+256,9.0)
   let dst = machine.alloc(896*4)
   let _ = transformer.heads(dst,q,k,machine.alloc(2048*4),2,0)
-  let a = near(machine.f32(dst),1.53788284)
-  let b = near(machine.f32(dst+6*256),2.0)
-  let c = near(machine.f32(dst+7*256),4.5)
+  let a = dst |> machine.f32 near(1.53788284)
+  let b = dst+6*256 |> machine.f32 near(2.0)
+  let c = dst+7*256 |> machine.f32 near(4.5)
   a && b && c && near(machine.f32(dst+13*256),4.5)
 
 projections ctx!Machine =
@@ -79,7 +79,7 @@ mlp!Machine =
   let dst = machine.alloc(8)
   let _ = transformer.swiglu(dst,w,w,x,1)
   let _ = transformer.project(dst,w,x,896,1)
-  near(machine.f32(dst),5.52318832)
+  dst |> machine.f32 near(5.52318832)
 
 rank!Machine =
   let x = zero(896*4)

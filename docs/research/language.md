@@ -1,6 +1,6 @@
 # Architecture and syntax
 
-This is the historical long-form reference through dev.11. Start with the [current language reference](reference.md), [typed operations](operations.md) and [agent handoff](handoff.md) for executable instructions.
+This is the historical long-form reference through dev.11. Start with the [current language reference](reference.md), [typed operations](operations.md) and [agent handoff](handoff.md) for executable instructions. The programs and `edition` settings on this page belong to those releases, and the Kit of today refuses them.
 
 Aiv checks two questions separately. What effects can a function cause, including through its callees? Which resources can its module access directly?
 
@@ -23,7 +23,7 @@ Read [equations and properties](equations.md) for the grammar and [lesson select
 
 For a short type query, `describe --signature` prints only the inferred signature including effects. It can inspect private helpers without authorizing edits. Use `--json` separately for the full graph and intent. Optional `[inputs]` in `aiv.toml` ties a specific equation to ordered nominal parameters. The [input checks](../../tools/cli/src/inputs.rs) run before and after type inference. Use `aivk teach --error D002` for a mismatch. A layout match uses a single header line and aligned arm rows with spaces. See `aivk teach --error P006` for indentation errors.
 
-A function returns its last expression. Named fields require a known record type. The [approval rule](../../examples/approval/src/main.aivl) accepts distinct nominal input types even when another record has identical fields. [The sigil example](../../examples/sigils/src/main.aivl) returns a recoverable `Result`, handles it with `case` and optionally records its shape. See [equations](equations.md) for permissions and failure modes.
+A function returns its last expression. Named fields require a known record type. The [approval rule](../../examples/approval/src/main.aivl) accepts distinct nominal input types even when another record has identical fields. [The sigil example](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/examples/sigils/src/main.aivl) returns a recoverable `Result`, handles it with `case` and optionally records its shape. See [equations](equations.md) for permissions and failure modes.
 
 Use `json.has(v,k)` to check key presence on a JSON value, including explicit null. It returns false for a missing key or non-object. `json.get(v,k)` returns null for either a missing or explicitly null field.
 
@@ -216,7 +216,7 @@ In edition 2, put the opening parenthesis of a call on the same line as the call
 
 Each `start` is a zero-based UTF-8 byte offset in the original file. Verify `from` before applying an edit. A valid project yields an empty `edits` list.
 
-The [implementation](../../tools/cli/src/suggestions.rs) handles up to 16 groups per invocation. Each must fit on one line with an arithmetic, comparison, equality or Boolean operator. The parser must identify each opening delimiter as a grouping error. Real call and tuple parentheses remain intact, including inside a condition. If any error remains after the supported edits, the command returns a diagnostic on standard error and withholds all edits. The [tests](../../tools/cli/tests/suggestions.rs) include a later type error and a forbidden effect. Passing the checks does not prove that the calculation matches the requirement.
+The [implementation](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/src/suggestions.rs) handles up to 16 groups per invocation. Each must fit on one line with an arithmetic, comparison, equality or Boolean operator. The parser must identify each opening delimiter as a grouping error. Real call and tuple parentheses remain intact, including inside a condition. If any error remains after the supported edits, the command returns a diagnostic on standard error and withholds all edits. The [tests](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/suggestions.rs) include a later type error and a forbidden effect. Passing the checks does not prove that the calculation matches the requirement.
 
 ### Edit one operation
 

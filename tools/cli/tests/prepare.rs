@@ -208,7 +208,7 @@ fn minimal_kit_rejects_machine_and_never_falls_back_to_an_escript() {
     let app = project.path();
     fs::create_dir(app.join("src")).unwrap();
     fs::write(app.join("src/main.aivl"), "main = 0\n").unwrap();
-    let manifest = "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
+    let manifest = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
     fs::write(app.join("aiv.toml"), manifest).unwrap();
     let out = Command::new(&binary)
         .arg("build")

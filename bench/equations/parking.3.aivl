@@ -1,3 +1,0 @@
-main = charge(90, 150)
-charge minutes cents = case minutes <= 15 { True -> 0 False -> hours(minutes - 15) * cents }
-hours minutes = (minutes + 59) / 60

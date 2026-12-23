@@ -1,1 +1,1 @@
-pub type Order { Order(buyer: String, units: Int) }
+Order(buyer String, units Int)
