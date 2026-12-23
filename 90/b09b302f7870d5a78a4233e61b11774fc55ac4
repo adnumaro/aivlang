@@ -1,0 +1,39 @@
+CHANGELOG.md
+  s_99de0b69f91ee2::t_80e32bc549b254 14
+docs/research/handoff.md
+  s_99de0b69f91ee2::t_80e32bc549b254 37
+docs/research/reference.md
+  s_99de0b69f91ee2::t_80e32bc549b254 224,232
+docs/research/measurements.md
+  s_99de0b69f91ee2::t_80e32bc549b254 25-39
+docs/research/operations.md
+  s_99de0b69f91ee2::t_80e32bc549b254 85
+docs/research/innovation.md
+  s_99de0b69f91ee2::t_80e32bc549b254 5,9-10,12,15,115,159-160,379
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_80e32bc549b254 157
+docs/research/release.md
+  s_99de0b69f91ee2::t_80e32bc549b254 7
+docs/research/evidence.md
+  s_99de0b69f91ee2::t_80e32bc549b254 299,321-322,324
+bench/beam/README.md
+  s_99de0b69f91ee2::t_80e32bc549b254 9,11
+bench/cold/README.md
+  s_99de0b69f91ee2::t_80e32bc549b254 36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90b09b302f7870d5a78a4233e61b11774fc55ac4",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
