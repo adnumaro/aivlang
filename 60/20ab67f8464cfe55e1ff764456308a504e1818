@@ -1,0 +1,28 @@
+bench/arm64/targets/floats/src/rule.aivl
+  s_1917232f90adf5::t_7eefd58cad86bc 24-25,53-55
+  s_1917232f90adf5::t_5c920ac3d74043 56
+tools/cli/tests/text_bytes.rs
+  s_1917232f90adf5::t_b27021d3e9ad99 173-176,184-186
+tools/cli/tests/arm64.rs
+  s_1917232f90adf5::t_7eefd58cad86bc 122-124,126,148,194-195
+bench/arm64/pattern/check.sh
+  s_1917232f90adf5::t_7eefd58cad86bc 129-131
+bench/arm64/targets/floats.sh
+  s_1917232f90adf5::t_7eefd58cad86bc 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6020ab67f8464cfe55e1ff764456308a504e1818",
+  "prompts": {},
+  "sessions": {
+    "s_1917232f90adf5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8bf1707a-6c52-4c6b-bbf5-2fc8db46df3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
