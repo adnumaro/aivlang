@@ -50,13 +50,18 @@ bool(_, F) -> F.
 matches(Text, Regex) when byte_size(Regex) =< 1024 ->
     try case re:compile(Regex, [unicode]) of
         {ok, Pattern} ->
-            Groups = element(2, Pattern), %% Not documented. text_bytes.rs checks it.
-            Levels = 16777216 div (3 * (144 + 16 * Groups)),
+            Levels = 16777216 div (3 * (144 + 16 * groups(Pattern, Regex))),
             re:run(Text, Pattern, [{capture, none}, {match_limit, 100000},
                                    {match_limit_recursion, Levels}]) =:= match;
         {error, _} -> false
     end catch error:badarg -> false end;
 matches(_, _) -> false.
+%% OTP keeps the number of groups in a field, but "the arity of the tuple or the
+%% content of the other fields can change". No pattern has more groups than "(",
+%% so that count is the upper bound, and the answer if the field looks wrong.
+groups({re_pattern, N, _, _, _}, Regex) when is_integer(N), N >= 0 ->
+    min(N, groups(other, Regex));
+groups(_, Regex) -> length(binary:matches(Regex, <<"(">>)).
 split(B, <<>>) -> [B];
 split(B, Sep) -> binary:split(B, Sep, [global]).
 trim(B) -> string:trim(B).

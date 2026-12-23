@@ -181,9 +181,9 @@ The matrix can only hold forms that somebody thought of. The sweep found [one th
 
 ### Where OTP gives up
 
-The OTP binding gives each match [two limits](../../packages/json/aiv_json.erl): 100,000 steps for each position of the text where it can begin, and 16 MB of memory. Past either one, `matches` answers `False`, as if the text did not fit. That is the convention of `re:run/3`, which reports a limit as `nomatch` unless it is asked for errors, and Aiv keeps it. The numbers are Aiv's own. OTP allows 10,000,000 steps by default and any memory. On one Mac a pattern that passes the limit at the first position ends after 1.5 ms instead of 150 ms. [The whole match has no limit of time](#time-of-one-match).
+The OTP binding gives each match [two limits](../../packages/json/aiv_json.erl): 100,000 steps for each position of the text where it can begin, and 16 MB of memory. Past either one, `matches` answers `False`, as if the text did not fit. That is the convention of `re:run/3`, which reports a limit as `nomatch` unless it is asked for errors, and Aiv keeps it. One case is open: a pattern that begins with a lower memory limit of its own, `(*LIMIT_HEAP=…)`, can [end the program](escapes.md#patterns-that-missed). The numbers are Aiv's own. OTP allows 10,000,000 steps by default and any memory. On one Mac a pattern that passes the limit at the first position ends after 1.5 ms instead of 150 ms. [The whole match has no limit of time](#time-of-one-match).
 
-The engine counts memory in levels. A level takes 144 bytes and 16 for each group, and three times that while its block doubles. So the binding allows `16777216 div (3 * (144 + 16 * groups))` levels, where `groups` counts the groups that capture, as OTP reports them for the compiled pattern. `(?:...)` and a literal `(` take no memory and do not count. A pattern of 1,024 bytes holds at most 512 groups:
+The engine counts memory in levels. A level takes 144 bytes and 16 for each group, and three times that while its block doubles. So the binding allows `16777216 div (3 * (144 + 16 * groups))` levels, where `groups` counts the groups that capture. `(?:...)` and a literal `(` take no memory and do not count. The number comes from a field of the compiled pattern, and OTP says that its fields can change. So Aiv takes the smaller of that field and the count of `(`, and the count alone when the field is gone or holds anything but a whole number from 0 up. No pattern has more groups than `(`. A wrong small number in the same place would raise the limit, and only the [test](../../tools/cli/tests/text_bytes.rs) on that version of OTP would notice. A pattern of 1,024 bytes holds at most 512 groups:
 
 | Groups | 0 | 1 | 5 | 30 | 150 | 512 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -212,6 +212,8 @@ CPU time of one call through the shipped binding on one Mac. None of these texts
 | Fourteen `(?:a\|a)`, then `[bc]` | 512 bytes of `a` | 0.35 s | 1 ms |
 | The same | 4 KB of `a` | 2.8 to 3.1 s | 1 ms |
 | The same | 64 KB of `a` | 51 s | 1 ms |
+
+**The memory limit cut some of these searches by accident.** Up to 0.3.0-dev.5, that version included, it counted every `(`, also a literal one. `(?:\w{2})*\z|[`, 900 `(` and `]x` fits every text at its end. On 20 KB of `a` and an exclamation mark it was `False` in under 1 ms. Now it is `True` after 2.5 s, and on 60 KB after 22 s.
 
 **An anchor alone is not enough for a long text.** The steps do not count the letters that a repetition scans. These two patterns have one position, and the scans repeat inside it:
 

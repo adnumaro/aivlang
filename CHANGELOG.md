@@ -4,7 +4,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- The memory limit of `matches` now counts only the groups that capture. A literal `(` or a `(?:...)` no longer lowers it, so a pattern with many of them fits longer texts.
+- The memory limit of `matches` now counts only the groups that capture. A literal `(` or a `(?:...)` no longer lowers it, so a pattern with many of them fits longer texts. Such a pattern can also run longer, because the old count stopped it early by accident. `(?:\w{2})*\z|[`, 900 `(` and `]x` on 20 KB went from `False` in under 1 ms to `True` after 2.5 s of CPU. The time of a match is [still not bounded](docs/research/arm64.md#time-of-one-match). A pattern that sets its own `(*LIMIT_HEAP=…)` can end the program where it answered `False`. It is open as [N23](docs/research/escapes.md#patterns-that-missed).
 
 ## 0.3.0-dev.5
 

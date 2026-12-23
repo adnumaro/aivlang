@@ -2,7 +2,7 @@
 
 **0.3.0-dev.5 · Edition 4 · 23 December 2026**
 
-**Unreleased work** · The [memory limit of `matches`](arm64.md#where-otp-gives-up) counts only the groups that capture. A pattern with many literal `(` or `(?:...)` fits longer texts.
+**Unreleased work** · The [memory limit of `matches`](arm64.md#where-otp-gives-up) counts only the groups that capture. A pattern with many literal `(` or `(?:...)` fits longer texts, and some of them [take longer](arm64.md#time-of-one-match).
 
 **New in this build** · On ARM64 a pattern outside [one list of supported forms](arm64.md#supported-patterns) no longer answers. A literal is refused at build time and a computed one stops the program. A rule computes with [the same Float](arm64.md#the-float-of-a-rule) on OTP and on ARM64. On OTP `matches` accepts long texts that it used to refuse, within [16 MB for one match](arm64.md#where-otp-gives-up), and `!=` is the opposite of `==` for every number.
 

@@ -1,6 +1,10 @@
 //! Check the typed text API against decoded UTF-8 input on BEAM.
 use serde_json::{Value, json};
-use std::{fs, io::Write, process::Stdio};
+use std::{
+    fs,
+    io::Write,
+    process::{Command, Stdio},
+};
 
 #[test]
 fn text_bytes_counts_utf8_without_normalizing_or_counting_scalars() {
@@ -224,4 +228,52 @@ fn a_long_text_fits_a_repeated_group_and_an_explosion_is_cut() {
             text.len()
         );
     }
+}
+
+const CHANGED: &str = r#"#!/usr/bin/env escript
+%%! -noinput
+main([]) ->
+    {ok, M, Beam} = compile:file("aiv_json.erl", [binary, report]),
+    {module, M} = code:load_binary(M, "aiv_json.erl", Beam),
+    %% One group and five brackets.
+    Regex = <<"^(a)+$|[((((]x">>,
+    {ok, Real} = re:compile(Regex, [unicode]),
+    Levels = fun(Pattern) ->
+        put(compile, fun(_, _) -> {ok, Pattern} end),
+        put(run, fun(_, _, Limits) ->
+            put(levels, proplists:get_value(match_limit_recursion, Limits)), match end),
+        true = M:matches(<<"a">>, Regex),
+        get(levels)
+    end,
+    34952 = Levels(Real),
+    [{24966, _} = {Levels(Pattern), Pattern} || Pattern <- [
+        setelement(2, Real, make_ref()), setelement(2, Real, groups), setelement(2, Real, 1.0),
+        setelement(2, Real, -9), setelement(2, Real, 1 bsl 40), {re_pattern, make_ref()},
+        erlang:append_element(Real, 0)]],
+    io:format("ok~n").
+"#;
+
+/// OTP may change every field of a compiled pattern but the first. Then the
+/// limit falls back to one group for each bracket and `matches` still answers.
+#[test]
+fn a_changed_pattern_of_otp_gives_the_cautious_limit() {
+    let mut source = include_str!("../../../packages/json/aiv_json.erl").to_owned();
+    for (call, fake) in [
+        ("re:compile(", "(get(compile))("),
+        ("re:run(", "(get(run))("),
+    ] {
+        assert_eq!(source.matches(call).count(), 1, "{call}");
+        source = source.replace(call, fake);
+    }
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("aiv_json.erl"), source).unwrap();
+    fs::write(dir.path().join("changed.escript"), CHANGED).unwrap();
+    let out = Command::new("escript")
+        .arg("changed.escript")
+        .current_dir(dir.path())
+        .env("ERL_CRASH_DUMP_SECONDS", "0")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "ok\n");
 }
