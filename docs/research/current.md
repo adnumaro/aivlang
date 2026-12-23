@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.7 · 23 December 2026**
+**0.3.0-dev.8 · 23 December 2026**
 
-**New in this build** · The product chapters state what this version does, and each was compared with its code. The records keep their versions. [Outbound calls](outbound.md#keep-the-program-away-from-the-credentials) states where the vote on a delivery runs: in the dispatcher's own process, beside the credential. [Status](status.md#still-unproven) lists the service timings that nobody has measured with this version's PostgreSQL client.
+**New in this build** · Aiv has [one syntax](reference.md#functions-and-decisions) and no editions. A record is `Order(id String, total Int)` and alternatives are `Stage = Paid | Held(String)`. `print(text)` and `trace(value)` are functions that give their argument back, and a failure is `Error(reason)`. `let s = "Aiv" |> print` stores the String and prints it. A `?` marks a missing expression, and `aivk skeleton` drafts an equation up to its decisions. Start with `bin/aivk teach`. A project from an earlier Kit has to be rewritten: remove its `edition` line and follow `bin/aivk check`, which prints the finished rows. Published binaries keep their own grammar.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
@@ -30,8 +30,6 @@ Aiv is an experimental language for software written by an agent from product re
 **Call an external service** · A program can [call an approved destination](outbound.md) and must give `Unknown` its own row. Keep recorded replies in `samples/DESTINATION.toml` and `aivk check` [compares them with the declaration](outbound.md#compare-the-declaration-with-recorded-replies). A provider that changes after the recording stays invisible.
 
 **Publish and deliver** · An optional [online issuer](issuer.md) controls current approvals. [Publication](publication.md) survives races and lost replies, and [follower inboxes](followers.md) recover notices. Run `just publication-check` on PostgreSQL 19.
-
-**Unreleased work** · Aiv has [one syntax](reference.md#functions-and-decisions) and no editions. A record is `Order(id String, total Int)` and alternatives are `Stage = Paid | Held(String)`. `print(text)` and `trace(value)` are functions that give their argument back, and a failure is `Error(reason)`. `let s = "Aiv" |> print` stores the String and prints it. A `?` marks a missing expression, and `aivk skeleton` drafts an equation up to its decisions. Start with `bin/aivk teach`. A project from an earlier Kit has to be rewritten: remove its `edition` line and follow `bin/aivk check`, which prints the finished rows. Published binaries keep their own grammar.
 
 **Build a client or a standalone program** · These targets are experimental, and `just kit-for` [selects a Kit](workspace.md#select-a-kit) for each one.
 

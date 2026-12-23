@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.8
 
 - **Breaking.** Aiv has one [syntax](docs/research/reference.md#functions-and-decisions). The `edition` key, `--edition` and the grammars of editions 1 to 4 are gone. A manifest with the key is refused with A000. The Kit does not migrate an old project, but `aivk check` prints the finished rows and `aivk repair` writes them. No fresh author has tried this syntax, so nothing here says that it costs less.
 - Declare a record as `Order(id String, total Int)` and alternatives as `Stage = Paid | Held(String)`. A type follows its name after a space, also on a parameter. P010 refuses an annotation that says nothing, and `fill` and `compose` keep the header right for a new body.

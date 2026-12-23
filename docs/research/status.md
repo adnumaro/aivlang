@@ -1,16 +1,12 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.7.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.8.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
-## Unreleased work
+## New in 0.3.0-dev.8
 
 Aiv has [one syntax](reference.md#functions-and-decisions). Editions 1 to 4 and the `edition` key are gone, and a manifest with the key is refused. Every example, library, native program and test in the tree uses it. Of the examples, 19 compile to the same BEAM instructions as before and nine were written again. [The record](escapes.md#the-syntax-before-it-landed) lists them and what shows that they answer the same. No fresh author has tried it, so nothing here says that it costs less. The Kit has no migration. The sources of trials in older syntax are at the tag `v0.3.0-dev.3`, and their results stay in this book.
-
-## New in 0.3.0-dev.7
-
-The product chapters state what this version does, and each was compared with its code. The records, such as the evidence and the review record, keep their versions. [Outbound calls](outbound.md#keep-the-program-away-from-the-credentials) states where the vote on a delivery runs. The service timings that nobody has measured with this version's PostgreSQL client are under [Still unproven](#still-unproven).
 
 ## What runs now
 
