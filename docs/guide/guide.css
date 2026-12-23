@@ -74,6 +74,7 @@ th { font: 600 11px/1.45 var(--mono); letter-spacing: .085em; text-transform: up
 td:first-child { min-width: 128px }
 .modules td:first-child { white-space: nowrap }
 
+.checks { margin-top: 48px; font-size: 14px; color: var(--muted) }
 .signature pre { margin: 10px 0 14px; padding: 10px 14px; background: var(--mint); border-radius: 7px; white-space: pre-wrap }
 .signature code { font-size: 14px; background: none; padding: 0 }
 

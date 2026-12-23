@@ -1,5 +1,6 @@
 // Run every program of the documentation, then write one HTML file per page.
-// Usage: node docs/guide/build.mjs [--check]. It needs just build and Erlang.
+// Usage: node docs/guide/build.mjs [--check | --live]. It needs just build and Erlang.
+// --live runs the examples that need a service, with Docker, and records that they passed.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
@@ -12,8 +13,8 @@ import {aivk, declaration, each, extract, library, programs, refused, signature,
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const here = join(root, 'docs/guide');
 const target = join(root, 'pages/build/aivlang/docs');
-const checkOnly = process.argv[2] === '--check';
-assert(process.argv.length === (checkOnly ? 3 : 2), 'Usage: node docs/guide/build.mjs [--check]');
+const checkOnly = process.argv[2] === '--check', live = process.argv[2] === '--live';
+assert(process.argv.length === (checkOnly || live ? 3 : 2), 'Usage: node docs/guide/build.mjs [--check | --live]');
 const read = file => readFileSync(join(root, file), 'utf8');
 const version = read('Cargo.toml').match(/\[workspace\.package\]\s+version\s*=\s*"([^"]+)"/)[1];
 const slug = title => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -92,6 +93,14 @@ await each(codes.keys(), async code => {
   const {status, out} = await aivk(['teach', '--error', code]);
   status ? codes.delete(code) : codes.set(code, out.split('\n').slice(1).join('\n').trim());
 });
+// A page about a service names the checks of the repository that exercise it. They have to exist.
+const recipes = new Set(Array.from(read('justfile').matchAll(/^([a-z][a-z-]*)(?: [^:]*)?:/gm), match => match[1]));
+function checks(page) {
+  let names;
+  page.text = page.text.replace(/^@checks (.+)$/m, (_, line) => (names = line.split(', '), `@@${page.blocks.push({kind: 'checks', code: line}) - 1}@@`));
+  if (!names && ['Services on PostgreSQL', 'Experimental targets'].includes(page.group)) problems.push(`${page.id} names no check`);
+  for (const name of names ?? []) if (name.startsWith('just ') ? !recipes.has(name.slice(5)) : !existsSync(join(root, name))) problems.push(`${page.id} names the check ${name}, which does not exist`);
+}
 async function group(page) {
   const found = {commands: new Set(), diagnostics: new Set()};
   const plain = code => `@@${page.blocks.push({kind: 'plain', code}) - 1}@@`;
@@ -122,6 +131,7 @@ for (const page of written) {
   page.programs = programs(id, blocks, problems);
   if (title.startsWith('aiv/')) describe(page);
   await group(page);
+  checks(page);
   // A quote repeats the project's own words. A note starts with a bold title instead.
   for (const [, quote] of page.text.matchAll(/^> (?!\*\*)(.+)$/gm))
     if (!origins.includes(quote.replaceAll('**', ''))) problems.push(`${id} quotes "${quote.slice(0, 40)}...", which is not in the principles`);
@@ -137,6 +147,18 @@ const same = digest(readFileSync(join(root, 'bin/aivk')), read('docs/guide/run.m
 const memory = join(root, 'pages/build/guide-passed.json');
 const passed = new Set(!checkOnly && existsSync(memory) ? JSON.parse(readFileSync(memory, 'utf8')) : []);
 const now = new Set();
+// The examples with a live service ran with this version, or somebody has to run them again.
+const services = list.filter(item => item.steps?.some(step => step.live));
+const stamp = item => digest(version, JSON.stringify(item.steps));
+if (live) {
+  for (const item of services) {
+    const problem = await wrong(item, true);
+    if (problem) problems.push(problem);
+  }
+  if (!problems.length) writeFileSync(join(here, 'live.json'), JSON.stringify(services.map(stamp), null, 2) + '\n');
+}
+const recorded = JSON.parse(read('docs/guide/live.json'));
+for (const item of services) if (!recorded.includes(stamp(item)) && !live) problems.push(`${item.at} has examples with a service that did not run with this version. Use just guide-live`);
 await each(list, async program => {
   const {at, ...rest} = program, key = digest(same, JSON.stringify(rest).replace(/"at":"[^"]*"/g, ''));
   const problem = passed.has(key) ? null : await wrong(program);
@@ -160,12 +182,13 @@ const caption = text => `<div class="file">${escape(text)}</div>`;
 function example(blocks, i) {
   const {kind, name, code} = blocks[i];
   const result = (label, text) => `<div class="result ${label === 'Refused' ? 'refused' : ''}"><span>${label}</span>${text === undefined ? '' : pre(escape(text))}</div>`;
+  if (kind === 'checks') return `<p class="checks">Checks in the repository for this page: ${code.split(', ').map(name => `<code>${escape(name)}</code>`).join(', ')}</p>`;
   if (kind === 'plain') return `<p>${escape(code)}</p>`;
   if (kind === 'signature') return `<div class="signature">${pre(highlight(code))}</div>`;
   if (kind === 'output' || kind === 'input') return '';
   if (kind === 'toml' && !name) return `<div class="example">${caption('aiv.toml')}${pre(escape(code))}</div>`;
   if (name) return `<div class="example">${caption(kind === 'aiv' ? `src/${name}.aivl` : name)}${pre(kind === 'aiv' ? highlight(code) : escape(code))}</div>`;
-  if (kind === 'run') return `<div class="example">${pre(escape(code))}${blocks[i + 1]?.kind === 'output' ? result('Output', blocks[i + 1].code) : ''}</div>`;
+  if (kind === 'run' || kind === 'live') return `<div class="example">${pre(escape(code))}${blocks[i + 1]?.kind === 'output' ? result('Output', blocks[i + 1].code) : ''}</div>`;
   if (kind === 'values') return `<div class="example">${pre(highlight(code))}${result('All true')}</div>`;
   if (kind === 'types') return `<div class="example types"><pre tabindex="0"><code>${code.split('\n').map(line => line.split(/ {2,}/))
     .map(([value, type]) => `<span>${highlight(value)}</span><i>${escape(type)}</i>`).join('\n')}</code></pre></div>`;

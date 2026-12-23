@@ -347,7 +347,11 @@ docs-check:
 guide:
     node docs/guide/build.mjs
 
-# Run every example of the new documentation without writing its pages.
+# Run the examples of the new documentation that need a service. It needs Docker and starts its own PostgreSQL 19.
+guide-live:
+    node docs/guide/build.mjs --live
+
+# Run every other example of the new documentation without writing its pages.
 guide-check:
     node docs/guide/build.mjs --check
 

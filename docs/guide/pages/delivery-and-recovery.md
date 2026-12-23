@@ -1,0 +1,148 @@
+# Delivery and recovery
+
+In this guide a person decides something, and an outside service has to hear about it. We want that to happen once, even if a program stops halfway.
+
+## A decision and its request
+
+Somebody presses "Pay". If the service called the bank at that moment and stopped before it stored the answer, nobody would know whether the money moved. So it works in two steps. First the decision is stored, as any other change. Later a separate command, `aivk dispatch`, looks for decisions that are waiting and sends their requests.
+
+```toml
+entry = "payment"
+
+[modules.payment]
+exports = ["main"]
+imports = ["aiv/tx", "shop"]
+
+[modules.shop]
+exports = []
+
+[modules.bank]
+exports = ["charge", "charged"]
+imports = ["aiv/outbound/gateway", "shop"]
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_SHOP_KEY"
+
+[postgres]
+role = "aiv_shop"
+
+[access]
+member = ["stage", "amount"]
+
+[web]
+base = "/payments"
+
+[dispatch]
+on = "stage=Pending"
+people = ["Draft"]
+send = { call = "gateway.charge", key = "key", request = "bank.charge", settle = "bank.charged" }
+deadline_seconds = 86400
+
+[outbound.gateway]
+host = "localhost"
+port = 8443
+test_loopback = true
+timeout_ms = 3000
+max_bytes = 16384
+secret_env = "GATEWAY_KEY"
+error = "Problem"
+
+[outbound.gateway.types]
+Charge = ["id:String", "amount:Int"]
+Problem = ["code:String"]
+
+[outbound.gateway.calls.charge]
+method = "POST"
+path = "/v1/charges"
+headers = { idempotency-key = "key" }
+inputs = ["key:String", "amount:Int"]
+reply = "Charge"
+refuse = [402]
+```
+
+The table `dispatch` connects the two steps. A payment whose `stage` is `Pending` is waiting. `send` names the call, the function that builds the request and the one that reads the outcome.
+
+```aiv shop
+Stage = Draft | Pending | Paid | Failed | Unclear
+Payment(stage Stage, amount Int, reference String)
+```
+
+These are the two functions. They are pure, and neither of them sends anything:
+
+```aiv bank
+charge key payment Payment = ChargeInput(key, amount: payment.amount)
+charged payment Payment result = case result
+  Answered(reply: Charge(id, amount), ..) if amount == payment.amount -> Payment(..payment, stage: Paid, reference: id)
+  Answered(..) -> Payment(..payment, stage: Unclear)
+  Refused(refusal: Problem(_), ..) -> Payment(..payment, stage: Failed)
+  Unsent(_) -> Payment(..payment, stage: Failed)
+  Unknown(..) -> Payment(..payment, stage: Unclear)
+```
+
+`charged` returns the payment as it should be stored now. The rule of the service votes on it like on any other change:
+
+```aiv
+main key next Payment prior =
+  let allowed = case prior
+    Error(Nil) -> next.stage == Draft && next.reference == ""
+    Ok(old) -> follows(old, next)
+  allowed && next.amount > 0 -> Commit
+  _ -> Reject("not allowed")
+follows old Payment next = case old.stage
+  Draft -> next == Payment(..old, stage: Pending)
+  Pending -> next.stage != Draft && next.amount == old.amount
+  _ -> False
+```
+
+```output
+OK · 3 modules · 4 functions · types, architecture, and effects · no recorded reply for gateway.charge 200, gateway.charge 402
+```
+
+`people = ["Draft"]` says which stages a person may write, besides asking for the payment. Only the queue can write `Paid`. Otherwise somebody could mark a payment as paid without paying.
+
+## Running it
+
+The person who operates the service installs the queue once, for a login of its own. After that, each run of the command sends what is waiting:
+
+```sh
+aivk dispatch shop --postgres payments --install shop_sender
+aivk dispatch shop --postgres payments
+```
+
+Nothing runs the second command by itself. Use the scheduler of your system.
+
+The command prints a report. If something needs a person, it is in the report, with what the service answered. When that person has settled it, they close it with `--cancel` and its ticket.
+
+## If something stops
+
+Just before the first byte leaves, the queue notes in the database that it is sending. That note is what makes the rest possible:
+
+- If the command stops before the note, nothing has left, and the next run sends the request.
+- If it stops after the note, nobody can know whether the request arrived. The delivery becomes `unknown`, and the queue never sends it again.
+
+An unknown delivery can be settled by asking. If the service has a call that searches, `lookup` in the table names it, and each run uses it until there is an answer. After `deadline_seconds`, a person has to look.
+
+## What the queue promises
+
+- One decision makes one request, and that request leaves the machine once at most.
+- A request leaves only while the record still holds the decision. If the person has taken it back, nothing is sent.
+- Once a person closes a delivery, nothing more leaves for that decision.
+- Every answer that the service gave ends up in the record or in the report.
+- If the project changes and the new queue would forget an open delivery, the installation stops and names it.
+
+A test makes up orders of events, such as a crash or a change of mind at a bad moment, and checks these promises after each step.
+
+## What it does not promise
+
+- A person can take the decision back while the request is on its way. The charge happens, and the report says so.
+- A database restored from an old copy does not know what was sent after that copy. It sends those requests again, with the same key. Whether that charges twice depends on the service.
+- If the key of the queue is lost, it cannot read its own notes.
+- It has been tried with a server on the same machine. No real provider and no real restart of a database have been tried.
+
+## Telling the readers
+
+There is another kind of delivery, for a service that [publishes with approvals](access-and-roles.md#approving-a-publication). Readers can follow a chapter and get a notice in an inbox of the service for each new publication. It uses the same command, with `--followers`. The notice stays inside the service, and nothing goes out by mail.
+
+@checks just delivery-check, just dispatch-load, just publication-check, tools/cli/tests/delivery.rs

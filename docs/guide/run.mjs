@@ -6,7 +6,7 @@ import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const kit = fileURLToPath(new URL('../../bin/aivk', import.meta.url));
-const kinds = ['aiv', 'output', 'values', 'types', 'sh', 'toml', 'input', 'run', 'json', 'text'];
+const kinds = ['aiv', 'output', 'values', 'types', 'sh', 'toml', 'input', 'run', 'live', 'json', 'text'];
 const file = ({kind, name}) => kind === 'aiv' ? name : name?.includes('.') && ['toml', 'json', 'text'].includes(kind);
 export const refused = output => /^[A-Z]+\d+ · /.test(output);
 
@@ -19,7 +19,7 @@ export function extract(id, source) {
     const at = `${id}, block ${i + 1}`, before = blocks[i - 1], after = blocks[i + 1];
     const joined = text.includes(`@@${i - 1}@@\n\n@@${i}@@`);
     if (!kinds.includes(kind) || name && !file(blocks[i]) || ['json', 'text'].includes(kind) && !name) problems.push(`${at} has the unknown kind "${kind}"`);
-    if (kind === 'output' && !(joined && (['input', 'run'].includes(before.kind) || before.kind === 'aiv' && !before.name))
+    if (kind === 'output' && !(joined && (['input', 'run', 'live'].includes(before.kind) || before.kind === 'aiv' && !before.name))
       || kind === 'input' && !(joined && before.kind === 'aiv')) problems.push(`${at} does not follow a program`);
     if (kind === 'aiv' && !name && !['output', 'input'].includes(after?.kind)
       || kind === 'input' && after?.kind !== 'output') problems.push(`${at} does not show its output`);
@@ -29,7 +29,7 @@ export function extract(id, source) {
 
 /** Every program of a page. A toml block starts a project, `aiv NAME` adds a module to it and `aiv` is its entry. */
 export function programs(id, blocks, problems = []) {
-  const list = [], commands = blocks.some(({kind}) => kind === 'run');
+  const list = [], commands = blocks.some(({kind}) => kind === 'run' || kind === 'live');
   let manifest, modules = {}, entry = 'main', idle, session;
   const step = item => {
     if (!session) list.push(session = {at: id, steps: []});
@@ -37,10 +37,10 @@ export function programs(id, blocks, problems = []) {
   };
   for (const [i, {kind, name, code}] of blocks.entries()) {
     const at = `${id}, block ${i + 1}`;
-    if (kind === 'run') {
+    if (kind === 'run' || kind === 'live') {
       // A command without an output block prints nothing.
       const output = blocks[i + 1]?.kind === 'output' ? blocks[i + 1] : null;
-      step({at, command: code, output, expected: output?.code ?? ''}), idle = null;
+      step({at, command: code, live: kind === 'live', output, expected: output?.code ?? ''}), idle = null;
     }
     else if (file(blocks[i]) && kind !== 'aiv') step({path: name, code});
     else if (kind === 'toml') {
@@ -98,20 +98,43 @@ export async function execute({manifest, modules, input}, command = ['run']) {
   }
 }
 
-/** Run the commands of a page in order, in one directory. The project of the page is in `shop`. */
-export async function play({steps}, check) {
+/** Start the service of the page on a disposable PostgreSQL. It answers with its address and a curl file for each person. */
+async function serve(place) {
+  const {PATH, HOME} = process.env;
+  const child = spawn(kit, ['dev', 'shop'], {cwd: place, env: {PATH, HOME, LANG: 'en_US.UTF-8'}});
+  let out = '', err = '';
+  child.stderr.on('data', data => err += data);
+  const ended = new Promise(resolve => child.on('close', resolve));
+  const ready = await new Promise((resolve, reject) => {
+    const limit = setTimeout(() => reject(Error('aivk dev gave no answer in 60 seconds. ' + err)), 60000);
+    child.stdout.on('data', data => (out += data).includes('\n') && (clearTimeout(limit), resolve(JSON.parse(out.split('\n')[0]))));
+    ended.then(() => (clearTimeout(limit), reject(Error('aivk dev ended. ' + err))));
+  }).catch(async error => { child.kill('SIGINT'); await ended; throw error; });
+  const names = Object.entries(ready).filter(([, value]) => typeof value === 'string');
+  return {names: names.map(([name, value]) => `${name}='${value}'\n`).join(''), stop: () => (child.kill('SIGINT'), ended)};
+}
+
+/** Run the commands of a page in order, in one directory. The project of the page is in `shop`.
+ * A live command needs the service, and runs only when `live` is set. */
+export async function play({steps}, check, live = false) {
   const place = mkdtempSync(join(tmpdir(), 'aiv-guide-')), last = {};
-  // BASE, ID, REVISION, DIGEST and PUBLIC stand for the value in the answer before, as the reader would copy it.
-  const copied = text => text.replace(/\b(?:BASE|ID|REVISION|DIGEST|PUBLIC)\b/g, name => last[name] ?? name);
+  let service;
+  // BASE, ID, REVISION, DIGEST, KEY and PUBLIC stand for the value in the answer before, as the reader would copy it.
+  const copied = text => text.replace(/\b(?:BASE|ID|REVISION|DIGEST|KEY|PUBLIC)\b/g, name => last[name] ?? name);
   try {
     for (const {path, code, command, ...rest} of steps) {
+      if (rest.live && !live) continue;
       if (path) {
+        await service?.stop();
+        service = null;
         mkdirSync(dirname(join(place, path)), {recursive: true});
         writeFileSync(join(place, path), (path.endsWith('.aivl') ? code : copied(code)) + '\n');
         continue;
       }
-      const {out} = await start('sh', ['-c', `aivk() { "$KIT" "$@"; }\n{ ${copied(command)}\n} 2>&1`], '', place);
-      for (const [, name, value] of out.matchAll(/"(base|id|revision)": ?"([^"]+)"/g)) last[name.toUpperCase()] = value;
+      if (rest.live) service ??= await serve(place);
+      const setup = `aivk() { "$KIT" "$@"; }\ncurl() { command curl -s "$@" && echo; }\n${rest.live ? service.names : ''}`;
+      const {out} = await start('sh', ['-c', `${setup}{ ${copied(command)}\n} 2>&1`], '', place);
+      for (const [, name, value] of out.matchAll(/"(base|id|revision|key)": ?"([^"]+)"/g)) last[name.toUpperCase()] = value;
       last.DIGEST = out.match(/--expect ([0-9a-f]+)/)?.[1] ?? last.DIGEST;
       last.PUBLIC = out.match(/^Public half.* ([0-9a-f]+)$/m)?.[1] ?? last.PUBLIC;
       const problem = check({...rest, out: out.trimEnd()});
@@ -119,6 +142,7 @@ export async function play({steps}, check) {
     }
     return null;
   } finally {
+    await service?.stop();
     rmSync(place, {recursive: true, force: true});
   }
 }
@@ -151,9 +175,9 @@ async function mistyped({at, types}) {
 }
 
 /** A refusal shows the first lines of the message, each of them complete. */
-export async function wrong(program) {
+export async function wrong(program, live) {
   if (program.types) return mistyped(program);
-  if (program.steps) return play(program, ({at, expected, out}) => fits(expected, out) ? null : `${at} answered something else\n${out.replace(/^/gm, '    ')}`);
+  if (program.steps) return play(program, ({at, expected, out}) => fits(expected, out) ? null : `${at} answered something else\n${out.replace(/^/gm, '    ')}`, live);
   // A service needs its database to run, so the page shows what aivk check says.
   const {status, out, err} = await execute(program, program.expected.startsWith('OK · ') ? ['check'] : ['run']);
   const fine = refused(program.expected) ? status !== 0 && err.startsWith(program.expected + '\n')

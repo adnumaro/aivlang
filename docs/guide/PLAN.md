@@ -208,12 +208,15 @@ A page has these kinds of block.
 | `toml` | The `aiv.toml` for the programs below it. Without one, a program runs with `aivk single` |
 | `aiv NAME` | The module `NAME` of that project |
 | `run` | Commands that run in order, in one folder for the whole page. The project is in `shop`, and `aiv main` writes its entry. `BASE`, `ID`, `REVISION`, `DIGEST` and `PUBLIC` take their value from the answer before |
+| `live` | The same as `run`, while `aivk dev shop` serves the project on a disposable PostgreSQL. `$url`, `$owner` and the other names come from its answer. `KEY` is the last key in the answer before |
 | `json FILE`, `text FILE`, `toml FILE` | A file that the commands use |
 | `sh` | A command for the reader. Nothing runs it |
 
 After a `run` block, `…` in the output stands for a part of a line and `...` for any number of lines. A long JSON object can take several lines, and all but the first start with a space.
 
-The lines `@commands NAME NAME` and `@diagnostics T` fill the two references with the text of the Kit.
+`just guide-live` runs the `live` blocks. It needs Docker, and writes to `live.json` which pages passed with which version. After a change in one of those pages, or with a new version, `just guide` asks for it again.
+
+The lines `@commands NAME NAME` and `@diagnostics T` fill the two references with the text of the Kit. `@checks` ends a page about services or targets with the tests of the repository that exercise it.
 
 The page of a module explains each function and type under its name. The builder adds the signature, the effects and the summary from what the Kit says.
 
@@ -222,7 +225,8 @@ The check fails in these cases.
 - A program on a page does not give the output shown under it.
 - A module page lacks a function that the Kit exports or has one that does not exist, or a project never runs.
 - The pages on commands and diagnostics leave one out, list one twice or name one that does not exist.
-- A page about services names no check, or names one that does not exist. (Phase 4)
+- A page about services or targets names no check, or names one that does not exist.
+- A page with `live` blocks has not passed with this version.
 - A page outside Assumptions uses words such as "unproven", "we expect" or "probably".
 - A quote is not in the principles or the product definition, word for word.
 - A link or an anchor leads nowhere.
@@ -238,7 +242,8 @@ The site build already searches everything it publishes for private terms. The n
 | 1. Sample, done | The builder, both tabs and four real pages: Introduction, Pattern matching, Kernel and What counts as an assumption | The owner of the project has read them in a browser and approved the tone and the look |
 | 2. Language, done | The other 13 pages of Getting started, Kernel forms, the module pages for data, effects, streams and protocols, the changelog page and the references for syntax, operators and patterns | Every program and signature passes `just guide-check` |
 | 3. Kit, done | The seven Kit pages, `aiv.toml`, commands and diagnostics | The three references match the Kit |
-| 4. Services and targets | The 14 pages on services and targets, the seven module pages that go with them, the known limits and the three remaining pages of assumptions | Each page names a check, and that check has passed on this branch |
+| 4a. Services, done | The ten pages on services and the modules `aiv/tx`, `aiv/privacy`, `aiv/outbound` and `aiv/ui` |
+| 4b. Targets and limits | The four pages on targets, the three experimental modules, the known limits and the three remaining pages of assumptions | Each page names a check, and that check has passed on this branch |
 | 5. Change over | New header with Home, Docs and Research, a new home page, a shorter README and updated project instructions | The site builds, the old links work and this file is gone |
 
 Phases 2 to 4 only add files under `docs/guide`, so they do not collide with the work on the next version. Move the branch onto each new version before a phase starts, because it can add commands and diagnostics.
