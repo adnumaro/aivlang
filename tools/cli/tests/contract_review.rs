@@ -12,7 +12,6 @@ use serde_json::json;
 use std::{
     collections::BTreeMap,
     fs,
-    path::Path,
     process::{Command, Stdio},
 };
 use tempfile::{TempDir, tempdir};
@@ -682,4 +681,238 @@ fn a_review_says_what_changed_after_any_change() {
     }
     println!("{seen:?}");
     assert!(seen.len() >= 12, "{seen:?}");
+}
+
+/// The files beside a key are a help for its holder and no witness.
+#[test]
+fn a_copy_counts_only_by_the_seal_that_the_key_signed() {
+    let desk = Desk::new();
+    desk.write("src/uses.aivl", USES);
+    let body = "{\"name\":\"Ana Example\"}";
+    let reply = format!(
+        "[move.one]\norigin = \"written\"\nexpect = \"Unknown\"\nstatus = 503\nbody = {}\n",
+        json!(body)
+    );
+    desk.write(SAMPLES, &reply);
+    let first = desk.sign();
+    assert!(
+        first.contains(&format!("    body {}\n", quoted(body))),
+        "{first}"
+    );
+    let (kept, files) = (desk.kept(), desk.kept().with_extension("shop.files"));
+    let copies = || -> Vec<_> {
+        let all = fs::read_dir(&files)
+            .unwrap()
+            .map(|entry| entry.unwrap().path());
+        all.collect()
+    };
+    // aiv.toml and two files of src/. No reply of anybody leaves the project.
+    assert_eq!(copies().len(), 3);
+    for copy in copies().iter().chain([&kept]) {
+        assert!(
+            !fs::read_to_string(copy).unwrap().contains("Ana"),
+            "{copy:?}"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = |path: &std::path::Path| fs::metadata(path).unwrap().permissions().mode();
+            assert_eq!((mode(copy) & 0o777, mode(&files) & 0o777), (0o600, 0o700));
+        }
+    }
+    let changed = USES.replace("shop.Place(b), 3)", "shop.Place(b), 4)");
+    desk.write("src/uses.aivl", &changed);
+    let open = format!(
+        "\n  src/uses.aivl · changed, {} bytes. No copy of the approved one is left. Open it.\n",
+        changed.len()
+    );
+    assert!(
+        desk.review()
+            .contains("\n  src/uses.aivl · changed\n    - 1 ")
+    );
+    // Another text in the place of a copy, and then none.
+    let copy = copies()
+        .into_iter()
+        .find(|copy| fs::read_to_string(copy).unwrap() == USES);
+    let copy = copy.unwrap();
+    fs::write(&copy, &changed).unwrap();
+    assert!(desk.review().contains(&open));
+    fs::remove_dir_all(&files).unwrap();
+    assert!(desk.review().contains(&open));
+    // The next signature brings them back, and only those of the last state.
+    desk.sign();
+    assert_eq!(copies().len(), 3);
+    assert!(
+        copies()
+            .iter()
+            .all(|copy| fs::read_to_string(copy).unwrap() != USES)
+    );
+    assert!(desk.review().contains("\n  none\n"));
+
+    // A seal that this key did not sign is no last approval, whoever put it there.
+    let signed = fs::read_to_string(&kept).unwrap();
+    let (at, line) = signed.lines().enumerate().last().unwrap();
+    assert!(line.starts_with("  alice "), "{at} {line}");
+    let end = if line.ends_with('0') { "1" } else { "0" };
+    let forged = format!("{}{end}\n", &signed[..signed.len() - 2]);
+    for text in [&*forged, "", "digest 0\n"] {
+        fs::write(&kept, text).unwrap();
+        let said = desk.review();
+        assert!(
+            said.starts_with("Review · shop · your first approval, so all of it\n"),
+            "{said}"
+        );
+        assert!(said.contains("\n  host pay.example.test\n"), "{said}");
+    }
+}
+
+/// Many changed lines are better read in two files, and the review names both.
+#[test]
+fn a_long_change_names_the_two_files_to_compare() {
+    let desk = Desk::new();
+    let text =
+        |c: char, n: usize| -> String { (0..n).map(|i| format!("{c}{i} = {i}\n")).collect() };
+    let old = text('a', 150);
+    desk.write("src/long.aivl", &old);
+    desk.sign();
+    desk.write("src/long.aivl", &text('b', 50));
+    // 200 lines are shown, each of them.
+    let said = desk.review();
+    assert_eq!(
+        said.matches("\n    - ").count() + said.matches("\n    + ").count(),
+        200,
+        "{said}"
+    );
+    desk.write("src/long.aivl", &text('b', 51));
+    let said = desk
+        .kit(&["contract", "seal", "shop", "--key", &desk.key()])
+        .1;
+    let line = said
+        .lines()
+        .find(|line| line.contains("src/long.aivl"))
+        .unwrap();
+    let start = "  src/long.aivl · changed, 201 lines. Compare src/long.aivl with ";
+    let copy = line.strip_prefix(start).unwrap_or_else(|| panic!("{line}"));
+    let copy = copy
+        .strip_suffix(", the text that this key approved.")
+        .unwrap();
+    assert_eq!(fs::read_to_string(copy).unwrap(), old);
+}
+
+/// An approval covers the program, and another contract is a part of it. It has an
+/// approver of its own, and still this one has to know.
+#[test]
+fn a_change_of_another_contract_is_said_by_name() {
+    let desk = Desk::new();
+    let two = |name: &str| {
+        for (file, text) in [("aivf", None), ("aivl", Some(GOOD))] {
+            let file = format!("contracts/outbound/{name}.{file}");
+            match text {
+                Some(text) => desk.write(&file, text),
+                None => {
+                    let (ok, said) = desk.kit(&[&["form", name][..], &FILLED].concat());
+                    assert!(ok, "{said}");
+                }
+            }
+        }
+    };
+    two("depot");
+    let named = |how: &str| {
+        format!(
+            "\n  contracts/outbound/depot · another contract, {how}. It sends nothing without an approval of its own. Read aivk form depot, and open contracts/outbound/depot.aivl.\n"
+        )
+    };
+    let first = desk.sign();
+    assert!(first.contains(&named("new")), "{first}");
+    let (ok, said) = desk.kit(&["form", "depot", "host=other.example.test"]);
+    assert!(ok, "{said}");
+    let said = desk.sign();
+    assert!(said.contains(&named("changed")), "{said}");
+    // Its seal is a file of its own beside the key.
+    assert!(desk.kept().exists() && !desk.keys.path().join("alice.shop.depot").exists());
+    fs::remove_file(desk.at("contracts/outbound/depot.aivl")).unwrap();
+    fs::remove_file(desk.at("contracts/outbound/depot.aivf")).unwrap();
+    let said = desk.review();
+    assert!(
+        said.contains("\n  contracts/outbound/depot · another contract, gone\n"),
+        "{said}"
+    );
+}
+
+/// A form that this Kit does not write is refused. The seal has its values, so the
+/// refusal has the command that fills it again, to run as it stands.
+#[test]
+fn a_seal_fills_a_form_that_no_kit_reads() {
+    let desk = Desk::new();
+    let odd = "fixed=x-tier \"it's gold; $(id) `id` !\", x-version \"2\"";
+    desk.form(odd);
+    desk.form("Step.id={key}");
+    desk.form("Problem.code=error.code");
+    let form = fs::read(desk.at(FORM)).unwrap();
+    let (ok, said) = desk.kit(&["contract", "seal", "shop"]);
+    assert!(ok, "{said}");
+    let mut other = form.clone();
+    let at = other.len() / 2;
+    other[at] ^= 1;
+    let spoil = || fs::write(desk.at(FORM), &other).unwrap();
+    spoil();
+    let start = "U000 · contracts/outbound/shop.aivf · This is no form that this Kit writes. Take it back from git, or remove it and fill it again with ";
+    for args in [
+        &["check"][..],
+        &["form", "shop"],
+        &["contract", "seal", "shop"],
+    ] {
+        let (ok, said) = desk.kit(args);
+        assert!(!ok && said.starts_with(start), "{args:?} {said}");
+        // Whoever approved these values is another question.
+        assert!(!said.to_lowercase().contains("approv"), "{said}");
+    }
+    let (_, said) = desk.kit(&["check"]);
+    let command = said.strip_prefix(start).unwrap().lines().next().unwrap();
+    assert!(
+        command.starts_with("aivk form shop host=pay.example.test "),
+        "{command}"
+    );
+    fs::remove_file(desk.at(FORM)).unwrap();
+    let command = command.replacen("aivk", "\"$AIVK\"", 1);
+    let mut shell = Command::new("sh");
+    shell.args(["-c", &command]).env("AIVK", KIT);
+    let out = shell.current_dir(desk.root.path()).output().unwrap();
+    assert!(out.status.success(), "{command} {out:?}");
+    assert!(fs::read(desk.at(FORM)).unwrap() == form);
+    // Without a seal that this Kit writes there are no values to offer.
+    spoil();
+    let seal = desk.read(SEAL);
+    for text in [seal.replacen("port=8443", "port=8444", 1), String::new()] {
+        desk.write(SEAL, &text);
+        let (_, said) = desk.kit(&["check"]);
+        let line = said.lines().next().unwrap();
+        assert_eq!(line, format!("{start}aivk form"), "{said}");
+    }
+}
+
+/// Before anybody knows the reply, an approver says yes to a place and a request.
+#[test]
+fn a_draft_says_what_is_still_open() {
+    let desk = Desk::new();
+    let (types, _) = GOOD.split_once("pub type State").unwrap();
+    desk.write(TYPES, types);
+    fs::remove_file(desk.at(FORM)).unwrap();
+    let sent = ["error", "move.reply", "move.accept", "move.refuse"];
+    let own = FILLED
+        .iter()
+        .filter(|value| !sent.iter().any(|name| value.starts_with(name)));
+    let own: Vec<_> = [&["form", "shop"][..], &own.copied().collect::<Vec<_>>()].concat();
+    let (ok, said) = desk.kit(&own);
+    assert!(ok, "{said}");
+    let said = desk.sign();
+    let open =
+        "\nStill open, so nothing builds yet:\n  error, move.reply, move.accept, move.refuse\n";
+    assert!(said.contains(open), "{said}");
+    desk.form("move.accept=200");
+    let said = desk.review();
+    assert!(
+        said.contains("\n  move.accept · Not in the seal: 200.\n"),
+        "{said}"
+    );
 }
