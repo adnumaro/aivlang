@@ -1,14 +1,13 @@
 //! Preview prechecked repairs for a failing project and apply exactly one.
 //! Edits come from checker evidence, never from message text. The Kit applies
 //! each one in memory and checks the project again before giving it an identifier.
-//! A repair spells a name or groups an expression in one source file. The manifest
+//! A repair spells a name in one source file. The manifest
 //! belongs to the operator, so a missing approval is named and never written.
 //! Comparisons, connectives, negations and literals stay with the author.
 use crate::{
-    Diagnostic, MANIFEST, compose,
+    Diagnostic, EXT, MANIFEST, compose,
     operation::Sources,
     project, runtime, samples,
-    suggestions::{self, Edit},
     teach,
 };
 use aiv_core::{
@@ -36,6 +35,29 @@ const MAX_OPTIONS: usize = 128;
 const MAX_NAMES: usize = 8;
 const LOCK_SECONDS: u64 = 5;
 const STAGED: &str = "aivk-repair.tmp";
+
+/// One replacement in a module. No edit can name the manifest.
+#[derive(Clone, Debug)]
+pub struct Edit {
+    pub module: String,
+    pub start: usize,
+    pub from: String,
+    pub to: String,
+}
+
+impl Edit {
+    pub fn file(&self) -> String {
+        format!("src/{}.{EXT}", self.module)
+    }
+
+    pub fn json(&self) -> Value {
+        json!({"file":self.file(), "start":self.start, "from":self.from, "to":self.to})
+    }
+
+    pub fn apply(&self, text: &mut String) {
+        text.replace_range(self.start..self.start + self.from.len(), &self.to);
+    }
+}
 
 /// `aivk check` reports one message. Keep the evidence behind it and its other type errors.
 #[derive(Debug)]
@@ -616,42 +638,6 @@ fn rule(d: &Diagnostic) -> Value {
 /// Decide the contract and the next action for one reported failure.
 fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action) {
     let d = &before[own];
-    if d.grouping {
-        let (mut next, mut edits, mut error) = (project.clone(), Vec::new(), None);
-        while edits.len() < 2 * suggestions::MAX_GROUPS {
-            let current = error.as_ref().unwrap_or(d);
-            let Some(pair) = next
-                .sources
-                .get(&d.module)
-                .filter(|_| current.module == d.module)
-                .and_then(|source| suggestions::group(current, source))
-            else {
-                break;
-            };
-            next = next.edited(&pair);
-            edits.extend(pair);
-            let Some(found) = next.failures().into_iter().next() else {
-                break;
-            };
-            error = Some(found);
-        }
-        if !edits.is_empty()
-            && let Some(trial) = attempt(project, before, own, edits)
-        {
-            return (
-                rule(d),
-                match trial.exposed.first() {
-                    Some(next) => exposes("Grouping with braces", next),
-                    None => Action::Repair {
-                        class: "grouping",
-                        trial,
-                    },
-                },
-            );
-        }
-        return (rule(d), decide());
-    }
-
     match known(d) {
         Some(Evidence::Contract(contract)) => (contract.clone(), decide()),
         Some(Evidence::Manifest {

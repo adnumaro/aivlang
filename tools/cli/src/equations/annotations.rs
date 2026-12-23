@@ -1,7 +1,7 @@
 //! Aiv writes the type of a parameter only where it says something. An
 //! annotation stays if the signature of its equation needs it.
 use super::words::respelled;
-use crate::{Diagnostic, suggestions::Edit};
+use crate::{Diagnostic, repair::Edit};
 use aiv_core::{
     ast::{
         Arg, Definition, Publicity, TargetedDefinition, TypedFunction, TypedModule, UntypedExpr,
@@ -59,6 +59,24 @@ fn signature(module: &TypedModule, fun: &TypedFunction) -> Vec<String> {
 fn find<'a>(module: &'a TypedModule, name: &str) -> Option<&'a TypedFunction> {
     let named = |fun: &&TypedFunction| fun.name.as_ref().is_some_and(|(_, own)| own == name);
     module.definitions.functions.iter().find(named)
+}
+
+/// The type that the header of each parameter leaves out, with its place, as this module
+/// spells it. A type with a variable has no spelling.
+pub(crate) fn missing(module: &TypedModule) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    for fun in &module.definitions.functions {
+        let mut printer = Printer::new(&module.names);
+        for arg in fun.arguments.iter().filter(|arg| arg.annotation.is_none()) {
+            let ty = printer.print_type(&arg.type_).to_string();
+            let mut words = ty.split(|c: char| !c.is_alphanumeric());
+            if !words.any(|word| word.len() == 1 && word.starts_with(char::is_lowercase)) {
+                found.push((arg.location.end as usize, format!(" {ty}")));
+            }
+        }
+    }
+    found.sort();
+    found
 }
 
 /// Every annotation that says nothing. Canonical source costs one inference for the

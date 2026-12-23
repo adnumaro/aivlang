@@ -78,14 +78,13 @@ pub(crate) fn finish_parse(
 ) -> Result<UntypedModule, Diagnostic> {
     let mut parsed = result.map_err(|error| {
         use aiv_core::parse::error::ParseErrorType;
-        let grouping = matches!(error.error, ParseErrorType::ExprLparStart);
         let tokens = match &error.error {
             ParseErrorType::UnexpectedToken { expected, .. } if !expected.is_empty() => {
                 Some(serde_json::json!({"tokens":expected}))
             }
             _ => None,
         };
-        let mut report = diagnostic(
+        let report = diagnostic(
             "P001",
             name,
             Error::Parse {
@@ -94,7 +93,6 @@ pub(crate) fn finish_parse(
                 error: Box::new(error),
             },
         );
-        report.grouping = grouping;
         match tokens {
             Some(tokens) => report.expects(tokens),
             None => report,

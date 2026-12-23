@@ -3,7 +3,7 @@
 //! names the module behind each word, so a local name still shadows it, and refuses
 //! every sigil with the line that replaces it.
 use super::{Diagnostic, Policy, Spanned, Token, declarations, names::arguments};
-use crate::{repair::Evidence, suggestions::Edit};
+use crate::repair::{Edit, Evidence};
 use aiv_transition::show::Message;
 use serde_json::json;
 use std::{
@@ -201,7 +201,21 @@ pub(super) fn lower(
                 i += 1;
                 continue;
             }
-            let (end, text) = sigil(source, &tokens, i);
+            let (end, mut text) = sigil(source, &tokens, i);
+            // `keep~p` has its input in front, without a pipe.
+            let before = &tokens[super::explain::row(&tokens, i)..i];
+            let alone = end == i + 2
+                && matches!(
+                    before.last(),
+                    Some((_, Name { .. } | String { .. } | Int { .. } | RightParen, _))
+                );
+            if alone && !before.iter().any(|t| t.1 == Pipe) {
+                let message = format!("Aiv has no sigils. {text} is a function, as in {text}(x).");
+                return Err(Diagnostic::at("P005", module, tokens[i].0, message));
+            }
+            if alone && before.last().is_some_and(|t| t.2 == tokens[i].0) {
+                text.insert(0, ' ');
+            }
             changes.push((tokens[i].0 as usize..tokens[end - 1].2 as usize, text));
             i = end;
         }
@@ -234,7 +248,11 @@ pub(super) fn lower(
         if matches!(name.as_str(), "console" | "observe")
             && !matches!(before, Some(Dot | At))
             && let Some((_, Dot, _)) = after
-            && let Some((_, Name { .. }, stop)) = tokens.get(i + 2)
+            && let Some((_, Name { name: call }, stop)) = tokens.get(i + 2)
+            && matches!(
+                call.as_str(),
+                "print" | "println" | "printf" | "puts" | "log" | "write" | "trace" | "tap"
+            )
             && policy
                 .imports
                 .iter()

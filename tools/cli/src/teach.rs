@@ -1072,7 +1072,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Check deployment permissions and the approved login. Existing plaintext needs an explicit offline import."
         }
         "P001" => {
-            "Check delimiters and commas. Use #(a,b) for tuples and f(x) for calls. Try aivk suggest on an Aiv project."
+            "Check delimiters and commas. Use #(a,b) for tuples and f(x) for calls."
         }
         "P006" => {
             "Indent pattern -> result rows two spaces under case and align them. Keep each pattern on one line. Move complex arms to helpers."

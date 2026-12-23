@@ -194,12 +194,6 @@ fn generated_calls_require_the_json_grant_and_cannot_introduce_attributes() {
     );
 }
 
-// Only for old editions. Every module of the one syntax holds equations.
-#[test]
-fn gone_a_module_with_blocks_has_no_field_reads() {
-    reject("pub pure main(req) { req@id }", JSON, "A003");
-}
-
 #[test]
 fn scoped_edits_replace_the_whole_path_and_preserve_neighboring_equations() {
     let source = "main req = req@last@id  \r\nhelper req = req@qty(-1)\r\n";

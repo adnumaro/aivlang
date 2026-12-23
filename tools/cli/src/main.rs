@@ -55,7 +55,6 @@ mod samples;
 mod single;
 mod skeleton;
 mod starter;
-mod suggestions;
 mod syntax;
 mod teach;
 mod typed_vote;
@@ -96,7 +95,6 @@ impl From<aiv_transition::Diagnostic> for Diagnostic {
 
 #[derive(Debug)]
 pub struct Diagnostic {
-    grouping: bool,
     cause: Option<Box<repair::Cause>>,
     issues: Option<Box<[Message]>>,
     details: Option<Box<serde_json::Value>>,
@@ -117,7 +115,6 @@ fn position(text: &str, offset: usize) -> (usize, usize) {
 impl Diagnostic {
     pub fn at(code: &str, module: &str, offset: u32, message: impl Into<Message>) -> Self {
         Self {
-            grouping: false,
             cause: None,
             issues: None,
             details: None,
@@ -349,11 +346,6 @@ enum Action {
         /// List the alternatives of this parameter.
         #[arg(long)]
         case: Option<String>,
-    },
-    /// Print checked JSON edits for single-line arithmetic and Boolean grouping errors. Never write files.
-    Suggest {
-        #[arg(default_value = ".")]
-        path: PathBuf,
     },
     /// Print each diagnostic with its contract and prechecked repairs as JSON. Apply one by identifier.
     Repair {
@@ -605,7 +597,7 @@ fn execute(
             path,
             against,
             expect,
-        } => return witness::run(operation, path, against, expect.as_deref()),
+        } => return witness::run(operation, path, against, expect.as_deref(), sources),
         CheckRule(opts) => return check_rule::run(opts, sources),
         #[cfg(feature = "native")]
         CheckTargets(opts) => return check_rule::targets::run(opts, sources),
@@ -718,10 +710,6 @@ fn execute(
             path,
             case,
         } => return skeleton::run(path, operation, case.as_deref(), sources),
-        Suggest { path } => {
-            *sources = project::load(path)?;
-            return suggestions::show(path, sources);
-        }
         Repair { path, base, apply } => {
             // Like `check`, a failing project exits with 1. Its report is already on stdout.
             if !repair::run(path, base.as_deref().zip(apply.as_deref()))? {
@@ -890,7 +878,6 @@ fn execute(
         | Single { .. }
         | New { .. }
         | Teach { .. }
-        | Suggest { .. }
         | Skeleton { .. }
         | Repair { .. }
         | Ticket { .. }
@@ -1090,7 +1077,6 @@ fn main() -> ExitCode {
                     | Action::Single { json: true, .. }
                     | Action::Describe { json: true, .. }
                     | Action::Discover { json: true, .. }
-                    | Action::Suggest { .. }
                     | Action::Repair { .. }
                     | Action::Generate { .. }
                     | Action::Ticket { .. }

@@ -36,24 +36,6 @@ fn ask_source(source: &str, props: &str, args: &[&str], success: bool) -> Value 
 }
 
 #[test]
-fn descriptions_and_intent_include_calls_in_let_assert_messages() {
-    let source = r#"main!Abort = {
-  let assert Ok(value) = sample() as message()
-  value
-}
-sample = Ok(1)
-message = "Missing sample""#;
-    let props = "grants=['Abort']\n[intent.'main.main']\nvia='main.message'";
-    let entry = ask_source(source, props, &["describe", "main.main"], true);
-    assert_eq!(
-        entry["inferred"]["calls"],
-        json!(["main.message", "main.sample"])
-    );
-    let message = ask_source(source, props, &["describe", "main.message"], true);
-    assert_eq!(message["inferred"]["called_by"], json!(["main.main"]));
-}
-
-#[test]
 fn properties_do_not_invent_observations_or_add_comments_to_the_prompt() {
     let props =
         "[intent.'main.greeting']\ngoal='Redact the display name.'\nparams.name='Public label'";

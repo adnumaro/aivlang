@@ -134,28 +134,6 @@ fn callbacks_in_flow_and_inspect_are_dependencies() {
     assert_eq!(report["callers"], json!(["reserve.main"]));
 }
 
-// Only for old editions. The one syntax has no function without a name.
-#[test]
-fn gone_an_anonymous_callback_of_inspect_is_a_dependency() {
-    let reserve = |s: &str| {
-        project(
-            include_str!("../../../examples/protocol/aiv.toml"),
-            &[
-                (
-                    "domain",
-                    include_str!("../../../examples/protocol/src/domain.aivl"),
-                ),
-                ("reserve", s),
-            ],
-        )
-    };
-    let source = include_str!("../../../examples/protocol/src/reserve.aivl");
-    let src = source.replace("inspect(t,valid)", "inspect(t,fn(r){ valid(r) })");
-    let report = checked(&reserve(&src), &reserve(&src.replace("<= 8", "<= 9")));
-    assert_eq!(report["roots"], json!(["reserve.valid"]));
-    assert_eq!(report["callers"], json!(["reserve.main"]));
-}
-
 #[test]
 fn case_rows_and_tuple_reads_are_edges() {
     let manifest = format!("{BASIC}grants=['Abort']\n");
@@ -174,33 +152,6 @@ message = "Missing sample""#;
         assert_eq!(report["roots"], json!([operation]));
         assert_eq!(report["callers"], json!(["main.main"]));
     }
-}
-
-// Only for old editions. The one syntax has no import lines and no assert.
-#[test]
-fn gone_import_aliases_and_assert_messages_are_edges() {
-    let manifest = "entry=\"main\"\n[modules.main]\nimports=[\"rules\"]\nexports=[\"main\"]\n[modules.rules]\nexports=[\"run\"]\n";
-    let main = "import rules as r\nfn cutoff() { 0 }\npub pure main() { r.run(4) + cutoff() }\n";
-    let rules = "fn cutoff() { 3 }\nfn walk(n) { case n > cutoff() { True -> walk(n-1) False -> n } }\npub pure run(n) { walk(n) }\n";
-    let make = |rules: &str| project(manifest, &[("main", main), ("rules", rules)]);
-    let report = checked(&make(rules), &make(&rules.replace("3", "1")));
-    assert_eq!(report["roots"], json!(["rules.cutoff"]));
-    assert_eq!(
-        report["callers"],
-        json!(["main.main", "rules.run", "rules.walk"])
-    );
-
-    let manifest = format!("{BASIC}grants=['Abort']\n");
-    let make = |s: &str| project(&manifest, &[("main", s)]);
-    let src = r#"main!Abort = {
-  let assert Ok(value) = sample().0 as message()
-  value
-}
-sample = #(Ok(1), Nil)
-message = "Missing sample""#;
-    let report = checked(&make(src), &make(&src.replace("Missing sample", "Empty")));
-    assert_eq!(report["roots"], json!(["main.message"]));
-    assert_eq!(report["callers"], json!(["main.main"]));
 }
 
 #[test]

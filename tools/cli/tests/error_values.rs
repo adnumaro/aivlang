@@ -110,49 +110,6 @@ fn throwing_is_not_an_error_value_and_aborting_requires_authority() {
 }
 
 #[test]
-fn replay_nine_domain_error_edits() {
-    let root = std::path::Path::new("../../bench/errors");
-    let probe = fs::read_to_string(root.join("probe.aivl")).unwrap();
-    let enc = tiktoken_rs::o200k_base_singleton();
-    let tokens = |s: &str| enc.encode_ordinary(s).len();
-    for arm in ["sigil", "value", "positional"] {
-        let brief = fs::read_to_string(root.join(format!("{arm}.brief.txt"))).unwrap();
-        let initial = brief.split_once("Existing operation\n\n").unwrap().1;
-        let old = project(&format!(
-            "main!Print = case username(\"root\") {{ Ok(s) -> ~p(s) Error(_) -> ~p\"error\" }}\n{initial}"
-        ));
-        let out = kit(&old).arg("run").output().unwrap();
-        assert!(out.status.success(), "{out:?}");
-        assert_eq!(out.stdout, b"root\n");
-        for i in 1..=3 {
-            let answer = fs::read_to_string(root.join(format!("{arm}{i}.txt"))).unwrap();
-            let prediction = fs::read_to_string(root.join(format!("{arm}{i}.prediction"))).unwrap();
-            let predicts = prediction.trim() == r#"Ok("root")"#;
-            eprintln!(
-                "{arm}{i} prediction={predicts} tokens={}+{}+{} total={}",
-                tokens(&brief),
-                tokens(&prediction),
-                tokens(&answer),
-                tokens(&brief) + tokens(&prediction) + tokens(&answer)
-            );
-            assert_eq!(answer.lines().next(), Some("username name ="));
-            assert!(
-                answer
-                    .lines()
-                    .skip(1)
-                    .all(|s| s.is_empty() || s.starts_with(' '))
-            );
-            assert_eq!(answer.contains("~e("), arm != "value");
-            let candidate = project(&format!("{probe}\n{answer}"));
-            let out = kit(&candidate).arg("run").output().unwrap();
-            assert!(out.status.success(), "{out:?}");
-            assert_eq!(out.stdout, b"pass\n");
-            assert!(out.stderr.is_empty());
-        }
-    }
-}
-
-#[test]
 fn payloads_keep_arity_and_names_so_equal_types_are_never_swapped() {
     const NAMED: &str = r#"domain.Error(field: "Username", reason: "reserved")"#;
     for (payload, code) in [

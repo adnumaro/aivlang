@@ -90,27 +90,6 @@ fn type_only_module_exposes_fields_and_parameters() {
     );
 }
 
-// Only for old editions. The one syntax has no second name for a type.
-#[test]
-fn gone_type_aliases_name_their_target() {
-    let dir = project();
-    let path = dir.path().join("src/flow/model.aivl");
-    let aliases = "pub type Transform(input, output) = fn(input) -> #(output, List(input))\npub type Title = String\n";
-    fs::write(path, aliases).unwrap();
-    let data = report(dir.path(), "flow/model");
-    assert_eq!(
-        data["types"]["flow/model.Title"],
-        json!({"alias": "String"})
-    );
-    assert_eq!(
-        data["types"]["flow/model.Transform"],
-        json!({
-            "parameters": ["input", "output"],
-            "alias": "fn(input) -> #(output, List(input))"
-        })
-    );
-}
-
 #[test]
 fn direct_types_survive_an_empty_call_list_without_leaking_transitive_definitions() {
     let dir = project();

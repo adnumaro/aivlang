@@ -235,11 +235,6 @@ fn refuse_overlaps_unknowns_and_implicit_disclosure() {
     ] {
         invalid(&path, &access(&flat, &format!("{fields}\n")), code);
     }
-    invalid(
-        &path,
-        &access(&flat, TASK).replace("queries.estimate = [\"effort\", \"status\"]", ""),
-        "P427",
-    );
     let shipments = materialize("shipments", dir.path());
     invalid(
         &dir.path().join("shipments"),

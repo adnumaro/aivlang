@@ -376,7 +376,7 @@ fn compare_complete_programs_with_identical_sources() {
             "tests/fixtures/parcels",
             "parcel",
             PARCELS,
-            ((320, 319), (282, 281)),
+            ((249, 248), (216, 215)),
         ),
     ] {
         let source = fs::read_to_string(format!("{root}/src/domain.aivl")).unwrap()

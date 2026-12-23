@@ -109,16 +109,6 @@ fn tickets_bind_the_checked_project_to_the_compiler_card() {
     rejected(run(root, &["ticket", "app.add"], ""), "T001");
 }
 
-// Only for old editions. No header of the one syntax states a result.
-#[test]
-fn gone_a_header_without_its_result_type_gets_no_ticket() {
-    let dir = project();
-    let root = dir.path();
-    let source = "pub pure main() { 42 }\r\npub pure add(n: Int) -> Int { n + 12345 }\r\n";
-    fs::write(root.join("src/app.aivl"), source).unwrap();
-    rejected(run(root, &["ticket", "app.main"], ""), "C003");
-}
-
 #[test]
 fn same_module_edits_preserve_surrounding_bytes_in_either_order() {
     let dir = project();

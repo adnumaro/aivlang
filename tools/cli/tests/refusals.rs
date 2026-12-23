@@ -790,3 +790,26 @@ fn the_only_equation_leaves_no_second_fault() {
     let said = String::from_utf8_lossy(&out.stderr);
     assert!(said.starts_with("A009") && !said.contains("Then"), "{said}");
 }
+
+/// The Kit names the next step and never one that fails.
+#[test]
+fn a_habit_from_another_language_gets_the_right_advice() {
+    one_round("T001", "main = \"a\" + \"b\"", "main = \"a\" <> \"b\"");
+    for (source, says) in [
+        (
+            "main = f(1)\nf n =\n  42 -> 1\n  _ -> n",
+            "is a condition. This one is Int",
+        ),
+        (
+            "main = row(#(1,2))\nrow seat = seat.0",
+            "needs the type of seat",
+        ),
+        (
+            "main = f(\"a\")\nf s = case s\n  prefix <> id -> id\n  _ -> s",
+            "starts with a literal",
+        ),
+    ] {
+        let d = refused(source);
+        assert!(d["message"].as_str().unwrap().contains(says), "{d}");
+    }
+}

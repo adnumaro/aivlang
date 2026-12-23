@@ -67,16 +67,6 @@ fn dropping_a_same_typed_step_needs_a_behavioral_or_contract_check() {
     drop_each("", r#""0" |> one two three four five six"#, 8);
 }
 
-// Only for old editions. The one syntax refuses the nested calls.
-#[test]
-fn gone_dropping_a_nested_call_needs_the_same_check() {
-    drop_each(
-        "edition=3\n",
-        r#"six(five(four(three(two(one("0"))))))"#,
-        19,
-    );
-}
-
 fn drop_each(edition: &str, expr: &str, expected_tokens: usize) {
     let nested = !edition.is_empty();
     let dir = tempfile::tempdir().unwrap();

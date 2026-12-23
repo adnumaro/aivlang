@@ -5,7 +5,8 @@
 use aiv_transition::show::{self, Message, Name};
 use aiv_transition::shown;
 use crate::{
-    Diagnostic, EXT, backend, compose, evidence, project, runtime, typed_vote, web,
+    Diagnostic, EXT, backend, compose, equations::annotations, evidence, project, runtime,
+    typed_vote, web,
 };
 use crate::{advice::comparison, operation::InterfaceType as Ty, operation::Sources, witness};
 use aiv_core::ast::TypedFunction;
@@ -83,11 +84,29 @@ struct Snapshot {
     beside: project::Beside,
     settings: BTreeMap<String, Value>,
     base: String,
+    /// What `sources` has more than the files: where, and how many bytes.
+    typed: BTreeMap<String, Vec<(usize, usize)>>,
+}
+
+/// Name every type in every header. A header says only what its body needs, so a deleted
+/// check can change the header too. That would count as one more change, and the check
+/// could not go back without its header.
+fn with_types(app: &project::Checked, sources: &Sources) -> (Sources, BTreeMap<String, Vec<(usize, usize)>>) {
+    let (mut next, mut typed) = (sources.clone(), BTreeMap::new());
+    for (name, module) in &app.modules {
+        let Some(source) = next.get_mut(name) else { continue };
+        let missing = annotations::missing(module);
+        for (at, text) in missing.iter().rev() {
+            source.insert_str(*at, text);
+        }
+        typed.insert(name.clone(), missing.iter().map(|(at, text)| (*at, text.len())).collect());
+    }
+    (next, typed)
 }
 
 fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
     let manifest = project::config(path)?;
-    let sources = project::load(path)?;
+    let mut sources = project::load(path)?;
     let beside = project::Beside::read(path)?;
     let product = evidence::product(path)?;
     let decision = evidence::decision(path)?;
@@ -99,7 +118,15 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
         &beside.infra,
         &sources,
     );
-    let app = project::check_config(&manifest, &mut sources.clone(), &beside)?;
+    let mut app = project::check_config(&manifest, &mut sources.clone(), &beside)?;
+    let mut typed = BTreeMap::new();
+    if app.transitions.is_empty() {
+        let (full, places) = with_types(&app, &sources);
+        // A module cannot name a type of a module that it does not import.
+        if let Ok(same) = project::check_given(&manifest, &mut full.clone(), &beside) {
+            (app, sources, typed) = (same, full, places);
+        }
+    }
 
     let mut settings = BTreeMap::new();
     let table = |text: &str| {
@@ -132,6 +159,7 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
         beside,
         settings,
         base,
+        typed,
     })
 }
 
@@ -784,7 +812,7 @@ impl<'a> Edits<'a> {
             text.get(splice.bytes.clone())?;
             text.replace_range(splice.bytes.clone(), &splice.text);
         }
-        let app = project::check_config(&self.new.manifest, &mut sources, &self.new.beside).ok()?;
+        let app = project::check_given(&self.new.manifest, &mut sources, &self.new.beside).ok()?;
         let differs = |(name, text): &(String, String)| self.written.get(name) != Some(text);
         Some(compiled(&app).into_iter().filter(differs).collect())
     }
@@ -1246,6 +1274,20 @@ fn observer() -> String {
 pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> {
     *sources = project::load(&args.path)?;
     let new = snapshot(&args.path)?;
+    review(args, &new).map_err(|mut error| {
+        // The author sees the file, without the types that were added here.
+        let mut at = error.offset as usize;
+        for (place, bytes) in new.typed.get(&error.module).into_iter().flatten() {
+            if at > *place {
+                at = at.saturating_sub(*bytes).max(*place);
+            }
+        }
+        error.offset = at as u32;
+        error
+    })
+}
+
+fn review(args: &Args, new: &Snapshot) -> Result<(), Diagnostic> {
     let (suites, digest) = read(&args.cases)?;
     let old = match &args.against {
         Some(path) => {
@@ -1274,7 +1316,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
         let covered = records
             .filter(|name| !known.contains(name))
             .chain(suites.iter().map(|suite| suite.operation.as_str()));
-        added = authority(old, &new, &covered.collect())?;
+        added = authority(old, new, &covered.collect())?;
     }
     // Generated transition offsets do not belong to the original file.
     if !new.app.transitions.is_empty() {
@@ -1289,7 +1331,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
     });
     let rules = rules.collect::<Result<Vec<_>, _>>()?;
     if let Some(old) = &old {
-        let deleted = deleted(old, &new, &rules)?;
+        let deleted = deleted(old, new, &rules)?;
         if let Some(first) = deleted.first() {
             let operation = first["operation"].as_str().unwrap();
             let message = if let Some(text) = first["approved"].as_str() {
@@ -1328,7 +1370,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
     let mut plans: Vec<Plan> = Vec::new();
     let mut heads = Vec::new();
     let mut variants = Vec::new();
-    let edits = old.as_ref().map(|old| Edits::find(old, &new));
+    let edits = old.as_ref().map(|old| Edits::find(old, new));
     let constants = edits.as_ref().map(Edits::constants).unwrap_or_default();
     for (suite, rule) in suites.iter().zip(&rules) {
         let neighbors = rule.neighbors(&suite.cases);
@@ -1347,13 +1389,13 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
         let inputs = inputs
             .map(|c| rule.arguments(c))
             .collect::<Result<Vec<_>, _>>()?;
-        let targets = targets(&new, rule)?;
+        let targets = targets(new, rule)?;
         let mut files = Vec::new();
         for target in &targets {
             for variant in &target.variants {
                 let mut changed = new.sources.clone();
                 changed.insert(target.module.clone(), variant.source.clone());
-                let app = project::check_config(&new.manifest, &mut changed, &new.beside).map_err(|e| {
+                let app = project::check_given(&new.manifest, &mut changed, &new.beside).map_err(|e| {
                     Diagnostic::at(
                         "K003",
                         &target.module,
@@ -1411,7 +1453,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
         true => alone.after(&variants, &names(&approved)),
         false => variants.clone(),
     };
-    let results = observe(&new, &heads, all, &[&modules, &approved, &alone.files])?;
+    let results = observe(new, &heads, all, &[&modules, &approved, &alone.files])?;
 
     let mut mismatches = Vec::new();
     let mut total = 0;
@@ -1611,7 +1653,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             let results = match wider.builds.is_empty() {
                 true => Vec::new(),
                 false => observe(
-                    &new,
+                    new,
                     &heads,
                     wider.after(&vec![Vec::new(); heads.len()], &names(&approved)),
                     &[&approved, &wider.files],

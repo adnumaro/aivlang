@@ -207,27 +207,6 @@ fn a_dependent_module_can_settle_the_name() {
     assert_eq!(found["expected"], json!({"names":["minimum"]}));
 }
 
-#[test]
-fn grouping_is_one_repair_with_the_same_edits_as_suggest() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    fs::create_dir(root.join("src")).unwrap();
-    write(
-        root,
-        "aiv.toml",
-        "entry='main'\n[modules.main]\nexports=['main']\n",
-    );
-    let source = "// λ (a + b)\npub pure main() { (5 - 2) * ((4 + 8) - 1) }\n";
-    write(root, "src/main.aivl", source);
-    let suggested = success(&run(root, &["suggest"]));
-    let found = repaired(root, "grouping");
-    assert_eq!(found["actions"][0]["edits"], suggested["edits"]);
-    assert_eq!(
-        fs::read_to_string(root.join("src/main.aivl")).unwrap(),
-        "// λ (a + b)\npub pure main() { {5 - 2} * {{4 + 8} - 1} }\n"
-    );
-}
-
 /// A private operation of another module that holds a grant the caller lacks.
 fn guarded(call: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -341,22 +320,6 @@ fn a_missing_approval_names_its_manifest_entry_and_writes_nothing() {
         found["expected"],
         json!({"manifest":"modules", "value":"extra"})
     );
-}
-
-// Only for old editions. The manifest no longer names one.
-#[test]
-fn gone_an_edition_has_its_own_failures() {
-    let edition = |n| broken("aiv.toml", "entry = ", &format!("edition = {n}\nentry = "));
-    let found = decides(edition(6).path(), "A000");
-    assert_eq!(
-        json!([found["line"], found["column"], found["expected"]]),
-        json!([1, 1, {"edition":4}])
-    );
-    // Edition 3 rejects external adapters, which hides the failure without resolving it.
-    let dir = edition(3);
-    replace(dir.path(), "aiv.toml", ", \"aiv/console\"", "");
-    let found = decides(dir.path(), "A002");
-    assert_eq!(found["expected"]["value"], "aiv/console");
 }
 
 #[test]
@@ -733,24 +696,6 @@ fn a_missing_qualifier_names_the_qualified_candidate() {
         reason.contains("already used at modules.rules.exports"),
         "{reason}"
     );
-}
-
-// Only for old editions. The one syntax writes a type without its module.
-#[test]
-fn gone_a_type_without_its_module_names_the_qualified_one() {
-    let edition = "edition = 4\nentry = ";
-    let old = "pub type Reader { Reader(String) }\npub type Policy { Policy(minimum: Int, label: String) }\n";
-    for main in [
-        "main = Policy(2, \"two\").minimum\n",
-        "main = domain.Policy(2, \"two\") |> size double\nsize policy:Policy = policy.minimum\ndouble n = n * 2\n",
-    ] {
-        let dir = broken("aiv.toml", "entry = ", edition);
-        write(dir.path(), "src/domain.aivl", old);
-        write(dir.path(), "src/main.aivl", main);
-        let report = preview(dir.path());
-        let found = &report["diagnostics"][0];
-        assert_eq!(found["expected"], json!({"names":["domain.Policy"]}));
-    }
 }
 
 #[test]

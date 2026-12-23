@@ -846,7 +846,13 @@ mod records {
             (format!(" && {MEMBER}"), vec![0, 2], "parent.members[]"),
         ] {
             assert_eq!(rules.matches(&check_text).count(), 1, "{check_text}");
-            let gone = service(&manifest, &domain, &rules.replace(&check_text, ""));
+            // Without its first check, the header of create needs one type less.
+            let lean = |rules: String| match check_text.starts_with(BOSS) {
+                true => rules.replace("create ctx Time project Project", "create ctx Time project"),
+                false => rules,
+            };
+            let gone = lean(rules.replace(&check_text, ""));
+            let gone = service(&manifest, &domain, &gone);
             for cases in [stored(&suites), stored(&[0, 1, 2])] {
                 let error = check(gone.path(), &cases, Some(base.path()), Some("K005"));
                 assert_eq!(error["details"]["deleted"][0]["compared_with"], place);
@@ -857,7 +863,9 @@ mod records {
                 let row = rows.find(|row| row.contains(check_text.trim())).unwrap();
                 let extra = row.replace("input.title != \"\"", "input.title == \"Reset\"");
                 let both = format!("{}\n{row}", extra.replace(&check_text, first));
-                service(&manifest, &domain, &rules.replace(row, &both))
+                let rules = rules.replace(row, &both);
+                let rules = if first.is_empty() { lean(rules) } else { rules };
+                service(&manifest, &domain, &rules)
             };
             let (one, two) = (twice(""), twice(&check_text));
             let cases = stored(&[0, 1, 2]);
@@ -1088,12 +1096,18 @@ mod records {
             RULES.replace(&format!("{RENAME}\n"), &format!("{RENAME}\n{row}")),
         ] {
             let message = unnoticed(&rules, CASES);
-            assert!(message.contains("the new row `input.title == \"admin\""), "{message}");
+            assert!(
+                message.contains("the new row `input.title == \"admin\""),
+                "{message}"
+            );
         }
         // One more alternative, written out, behind a new helper or negated.
         let wider = format!("({OWN} || input.title == \"admin\")");
         let message = unnoticed(&RULES.replacen(OWN, &wider, 1), CASES);
-        assert!(message.contains("the new alternative `input.title == \"admin\"`"), "{message}");
+        assert!(
+            message.contains("the new alternative `input.title == \"admin\"`"),
+            "{message}"
+        );
         let helper = RULES
             .replacen(OWN, &format!("({OWN} || special(input))"), 1)
             .replace("old Task input Title =\n", "old Task input =\n")
@@ -1104,7 +1118,9 @@ mod records {
         assert!(message.contains("No case notices"), "{message}");
         // The same with a case for the change as a whole. The new comparison
         // still has to decide something on its own.
-        let two = format!("!(ctx.actor != ctx.author && !(input.title == \"admin\" && project.quota == 7))");
+        let two = format!(
+            "!(ctx.actor != ctx.author && !(input.title == \"admin\" && project.quota == 7))"
+        );
         let message = unnoticed(&RULES.replacen(OWN, &two, 1), CASES);
         assert!(message.contains("No case notices"), "{message}");
         // A rule that no case runs, and a rewrite that decides nothing new.
@@ -1132,12 +1148,16 @@ mod records {
         let changes = authority["changes"].as_array().unwrap();
         assert_eq!(changes.len(), 1, "{report}");
         assert_eq!(changes[0]["approved"], "!old.approved &&");
-        assert_eq!(changes[0]["noticed_by"]["case"], "an approved task is final");
+        assert_eq!(
+            changes[0]["noticed_by"]["case"],
+            "an approved task is final"
+        );
 
         // The same change with one more way to allow, in three shapes. The
         // last two share tokens with the wanted change, so no part of the text
         // goes back alone. The constant still has to decide in a case.
-        let row = format!("  input.title == \"admin\" -> {RENAME}\n  open(project, ctx.now) && {OWN}");
+        let row =
+            format!("  input.title == \"admin\" -> {RENAME}\n  open(project, ctx.now) && {OWN}");
         let rules = wanted.replacen(&format!("  open(project, ctx.now) && {OWN}"), &row, 1);
         assert!(unnoticed(&rules, &cases).contains("the new row"));
         let negated = format!("!(ctx.actor != ctx.author && input.title != \"admin\")");
@@ -1149,7 +1169,10 @@ mod records {
         let fields = format!("!(ctx.actor != ctx.author && input.title != old.title)");
         let reads = wanted.replacen(OWN, &fields, 1).replace(SHORT, TYPED);
         let message = unnoticed(&reads, &cases);
-        assert!(message.contains("`input.title != old.title` always holds"), "{message}");
+        assert!(
+            message.contains("`input.title != old.title` always holds"),
+            "{message}"
+        );
         // No new comparison and no new row. The value arrives as data, and
         // the approved rule and this one decide it differently.
         let listed = wanted.replacen(OWN, "(ctx.actor == ctx.author || special(input.title))", 1)
@@ -1162,7 +1185,10 @@ mod records {
             v[1]["cases"].as_array_mut().unwrap().push(case);
         });
         let message = unnoticed(&listed, &urgent);
-        assert!(message.contains("with input.title = \"admin\"\" differently"), "{message}");
+        assert!(
+            message.contains("with input.title = \"admin\"\" differently"),
+            "{message}"
+        );
     }
 
     #[test]

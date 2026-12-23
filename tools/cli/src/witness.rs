@@ -4,7 +4,7 @@
 //! file and choose a trusted baseline. Matching cannot establish authority or
 //! detect incorrect baseline decisions on rows the reviewer left unchanged.
 use aiv_transition::show;
-use crate::{Diagnostic, EXT, backend, compose, evidence, project, runtime};
+use crate::{Diagnostic, EXT, backend, compose, evidence, operation::Sources, project, runtime};
 use aiv_core::{
     ast::{ArgNames, TypedFunction},
     strings::to_snake_case,
@@ -465,8 +465,11 @@ pub(crate) fn run(
     path: &Path,
     baseline: &Path,
     expect: Option<&Path>,
+    sources: &mut Sources,
 ) -> Result<(), Diagnostic> {
     let old = snapshot(baseline, operation)?;
+    // From here a place belongs to this project.
+    *sources = project::load(path)?;
     let new = snapshot(path, operation)?;
     if old.contract != new.contract
         || old.app.mode != new.app.mode

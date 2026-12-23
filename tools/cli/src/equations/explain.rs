@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 type Text = std::string::String;
 
 /// Start of the row that holds this token.
-fn row(tokens: &[Spanned], at: usize) -> usize {
+pub(super) fn row(tokens: &[Spanned], at: usize) -> usize {
     let before = tokens[..at].iter().rposition(|t| t.1 == Token::NewLine);
     before.map_or(0, |i| i + 1)
 }
@@ -249,6 +249,37 @@ pub(crate) fn explain(
         ).into();
         return error;
     }
+    if error
+        .message
+        .contains("To index into a tuple we need to know its size")
+        && let Some((_, Token::Name { name }, _)) = tokens.iter().find(|t| t.0 as usize == at)
+    {
+        error.message = format!(
+            "Reading a part of {name} needs the type of {name}. Write it in the header, as in {name} #(Int, String), or match the tuple with case."
+        )
+        .into();
+        return error;
+    }
+    let absent = [
+        "Unknown variable\nThe custom type variant constructor",
+        "Unknown type\nThe type",
+    ];
+    if let Some(name) = absent
+        .iter()
+        .any(|start| error.message.starts_with(start))
+        .then(|| {
+            let mut parts = error.message.split('`');
+            parts.nth(1).unwrap_or_default().to_owned()
+        })
+        && let Some(path) = index.elsewhere(&name)
+    {
+        error.message = format!(
+            "{path} declares {name}, and {0} does not import {path}. An operator adds it to imports of {0} in aiv.toml.",
+            error.module
+        )
+        .into();
+        return error;
+    }
     if error.message.starts_with("Constant todo found") {
         error.message =
             "A guard cannot have a hole. Leave the guard out and put the hole in the result."
@@ -344,12 +375,32 @@ pub(crate) fn explain(
     if let (Some(wanted), Some(given)) = (ty("type"), ty("given"))
         && error.message.starts_with("Type mismatch")
     {
+        let arrow = |t: &Spanned| t.0 as usize == at && t.1 == Token::RArrow;
+        if given == "Bool" && tokens.iter().any(arrow) {
+            error.message = format!(
+                "The left side of a row is a condition. This one is {wanted} and not Bool. Compare it, or match the values with case."
+            )
+            .into();
+            return error;
+        }
         let has = |field: &str| {
             let owners = index.owners(&error.module, policy, &BTreeSet::from([field.to_owned()]));
             owners.contains(&given)
         };
         if let Some(better) = slot(&error.module, source, &tokens, at, &given, has) {
             return better;
+        }
+        // `"a" + "b"`, as other languages join text.
+        let place = tokens.iter().position(|t| t.0 as usize == at);
+        let beside = place.into_iter().flat_map(|i| [i + 1, i.wrapping_sub(1)]);
+        let plus = |i: &usize| matches!(tokens.get(*i), Some((_, Token::Plus, _)));
+        let text = |i: usize| matches!(tokens.get(i), Some((_, Token::String { .. }, _)));
+        if let Some(i) = beside.into_iter().find(plus)
+            && (given == "String" || text(i - 1) || text(i + 1))
+        {
+            let change = vec![(tokens[i].0 as usize..tokens[i].2 as usize, "<>".to_owned())];
+            let why = "+ adds numbers. <> joins text.";
+            return respelled("T001", &error.module, source, at, why, change);
         }
         if wanted == "String" && given == "Int" {
             error.message =

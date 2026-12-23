@@ -971,6 +971,9 @@ pub fn parse(
     let mut ast =
         backend::finish_parse(module, source, parse_aiv_tokens(out)).map_err(|mut d| {
             d.code = "P003".into();
+            if d.message.contains("We can't tell what size this prefix should be") {
+                d.message = "A pattern for text starts with a literal, as in \"id-\" <> rest. For one character of any kind, count or split the text first.".into();
+            }
             d
         })?;
     // A closing brace or another declaration on the right must never escape

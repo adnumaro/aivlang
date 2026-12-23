@@ -101,25 +101,6 @@ fn print_needs_both_its_import_and_its_grant() {
     rejects(&project("imports = [\"aiv/console\"]", main), "E301");
 }
 
-// Only for old editions. The one syntax has no import lines, so no aliases.
-#[test]
-fn gone_forbidden_import_keeps_its_identity_through_an_alias() {
-    let dir = project(
-        "grants = [\"Print\"]",
-        "import aiv/console as log\npub fn main() -> Nil ! {Print} { log.println(\"hi\") }",
-    );
-    rejects(&dir, "A002");
-}
-
-#[test]
-fn gone_grant_is_required_even_for_renamed_unqualified_imports() {
-    let dir = project(
-        "imports = [\"aiv/console\"]",
-        "import aiv/console.{println as log}\npub fn main() -> Nil ! {Print} { log(\"hi\") }",
-    );
-    rejects(&dir, "E301");
-}
-
 #[test]
 fn foreign_functions_are_forbidden() {
     let dir = project(
@@ -133,18 +114,6 @@ fn foreign_functions_are_forbidden() {
 fn gleam_type_errors_survive_translation() {
     let dir = project("", "main = 1 + True");
     rejects(&dir, "T001");
-}
-
-#[test]
-fn exports_and_public_contracts_are_checked_separately() {
-    let dir = project("", "pub fn main() -> Nil { Nil }");
-    rejects(&dir, "E202");
-    module(
-        &dir,
-        "main",
-        &format!("{MAIN}\npub fn extra() -> Nil ! {{}} {{ Nil }}"),
-    );
-    rejects(&dir, "A006");
 }
 
 #[test]
@@ -220,58 +189,6 @@ fn annotation_lookalikes_in_strings_are_ignored() {
     result(dir.path(), true);
 }
 
-// Only for old editions. The one syntax has no comments.
-#[test]
-fn gone_annotation_lookalikes_in_comments_are_ignored() {
-    let dir = project(
-        CONSOLE,
-        r#"import aiv/console
-// pub fn fake() ! {Clock} { todo }
-pub fn main() -> Nil ! {Print} {
-  console.println("Hello! ! {Write} // @external(erlang)")
-}"#,
-    );
-    result(dir.path(), true);
-}
-
-#[test]
-fn keyword_contracts_work_with_private_helpers() {
-    let dir = project(
-        CONSOLE,
-        r#"import aiv/console
-pure greeting(name: String) -> String { "Hello " <> name }
-pub command main() -> Nil ! {
-  Print,
-} {
-  console.println(greeting("Ada"))
-}"#,
-    );
-    result(dir.path(), true);
-}
-
-#[test]
-fn query_cannot_authorize_or_hide_a_write() {
-    let dir = project("", "pub query main() -> Nil ! {Write} { Nil }");
-    rejects(&dir, "E205");
-    module(
-        &dir,
-        "main",
-        "pub query main() -> Nil { save() }\nfn save() -> Nil { Nil }",
-    );
-    result(dir.path(), true);
-    module(
-        &dir,
-        "main",
-        "pub query main() -> Nil { save() }\npub command save() -> Nil ! {Write} { Nil }",
-    );
-    fs::write(
-        dir.path().join("aiv.toml"),
-        "entry = \"main\"\n[modules.main]\nexports = [\"main\", \"save\"]\n",
-    )
-    .unwrap();
-    rejects(&dir, "E201");
-}
-
 #[test]
 fn invalid_contracts_fail_in_the_language_front_end() {
     for (source, code) in [
@@ -281,12 +198,6 @@ fn invalid_contracts_fail_in_the_language_front_end() {
     ] {
         rejects(&project("", source), code);
     }
-}
-
-// Only for old editions. The one syntax has no word for a command.
-#[test]
-fn gone_a_command_without_effects_is_refused() {
-    rejects(&project("", "pub command main() -> Nil { Nil }"), "P002");
 }
 
 #[test]

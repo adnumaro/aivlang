@@ -106,27 +106,6 @@ fn calls_with_two_values_keep_field_boundaries() {
     reject("main = #{x:case 1, y:2}", "T001");
 }
 
-// Only for old editions. The one syntax gives a case rows of its own.
-#[test]
-fn gone_a_block_inside_an_object_keeps_field_boundaries() {
-    for source in [
-        "main = #{n:{ let x = 1 x + 2 }}",
-        r#"main = #{flag:case 1, 2 { 1, 2 -> true _, _ -> false }, next:3}"#,
-        r#"main = #{flag:case {1}, "x", false { _, _, _ -> "ok" }, "next":true,}"#,
-        "main = #{v:case 1,\n  case 2,3 { _, _ -> 1 } { _, _ -> #{a:0} },\n  b:2}",
-    ] {
-        let out = check(source, JSON);
-        assert!(out.status.success(), "{source}: {out:?}");
-    }
-    for source in [
-        "main = #{x:case 1,2 { _, _ -> 0 },x:1}",
-        "main = #{x:case 1,2 { _, _ -> 0 },1}",
-        "main = #{x:case 1,2 { _, _ -> 0 },,}",
-    ] {
-        reject(source, "P004");
-    }
-}
-
 #[test]
 fn objects_need_the_authorized_json_module_and_keep_tuple_syntax() {
     for imports in ["[]", "['other/json']"] {
@@ -245,15 +224,6 @@ fn an_object_on_several_rows_is_refused_with_its_single_row() {
             let out = check(&place.replace("OBJECT", row), JSON);
             assert!(out.status.success(), "{row}: {out:?}");
         }
-    }
-}
-
-// Only for old editions. The one syntax keeps an object on one row.
-#[test]
-fn gone_an_object_can_stand_on_several_rows() {
-    for object in ["#{\n    n:1\n  }", "#{n:1,\n    m:2}", "#{n:1,\r\n  }"] {
-        let out = check(&format!("main = {object}"), JSON);
-        assert!(out.status.success(), "{object}: {out:?}");
     }
 }
 

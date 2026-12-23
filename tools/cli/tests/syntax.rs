@@ -527,7 +527,6 @@ fn every_command_refuses_the_same_program() {
         &["inspect", "--json"],
         &["prepare", "--plan"],
         &["protocol"],
-        &["suggest"],
         &["context", "main"],
         &["describe", "main.main"],
         &["discover", "main.main", "--all"],

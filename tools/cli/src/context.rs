@@ -74,6 +74,7 @@ fn constructor_signature(variant: &TypedRecordConstructor) -> String {
 
 fn collect_types(
     ast: &TypedModule,
+    own: bool,
     bare: Option<&BTreeMap<String, String>>,
     canonical: bool,
     types: &mut BTreeMap<String, PublicType>,
@@ -82,7 +83,8 @@ fn collect_types(
         if !data.publicity.is_public() {
             continue;
         }
-        let definition = if data.opaque {
+        // A module looks inside its own types.
+        let definition = if data.opaque && !own {
             Definition::Opaque(true)
         } else {
             Definition::Constructors(
@@ -177,7 +179,7 @@ pub(crate) fn interface(
             .expect("import already validated");
         if include_types {
             let bare = app.bare.get(dep);
-            collect_types(ast, bare, app.canonical, &mut types);
+            collect_types(ast, own, bare, app.canonical, &mut types);
         }
         for fun in &ast.definitions.functions {
             let Some((_, name)) = &fun.name else {

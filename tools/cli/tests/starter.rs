@@ -76,7 +76,7 @@ fn web_starter_is_a_checked_two_module_application() {
     let app = dir.path().join(name);
     let manifest = fs::read_to_string(app.join("aiv.toml")).unwrap();
     let config = manifest.parse::<toml::Table>().unwrap();
-    for key in ["edition", "entry", "modules"] {
+    for key in ["entry", "modules"] {
         assert!(!config.contains_key(key), "{key}");
     }
     assert_eq!(config["web"]["service"].as_str(), Some("task"));
@@ -294,20 +294,4 @@ fn record_starter_installs_checked_sources_and_one_policy() {
         let template = encoder.encode_ordinary(&source).len();
         println!("{name} records new={create} dev={launch} generated={template}");
     }
-}
-
-// Only for old editions. `aivk new` has no option for the syntax.
-#[test]
-fn gone_service_starters_require_edition_four() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    for profile in ["--web", "--ui", "--records"] {
-        for edition in ["1", "2", "3"] {
-            let err = run(root, &["new", "app", profile, "--edition", edition], false);
-            assert!(err.contains("edition 4"));
-            assert!(!root.join("app").exists());
-        }
-    }
-    run(root, &["new", "app", "--web", "--edition", "4"], true);
-    run(root, &["new", "page", "--ui", "--edition", "4"], true);
 }

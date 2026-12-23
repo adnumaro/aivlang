@@ -156,23 +156,6 @@ fn decided(count: usize) -> String {
     format!("main = value(7)\nvalue x =\n{rows}  _ -> 0")
 }
 
-// Only for old editions. The one syntax has neither limit, and a pure value
-// without a name is an ordinary binding.
-#[test]
-fn gone_an_equation_has_eight_bindings_sixteen_rows_and_no_unnamed_value() {
-    let d = reject(&bound(9), "P003");
-    assert_eq!(d["line"], 11);
-    let d = reject(&decided(17), "P003");
-    assert_eq!(d["line"], 19);
-    reject("main =\n  let _ = 1\n  2", "P003");
-}
-
-// Only for old editions. The one syntax has no function without a name.
-#[test]
-fn gone_an_anonymous_function_has_no_effect_contract() {
-    reject("main = fn(x:Int) -> Int { x }", "E203");
-}
-
 #[test]
 fn binding_errors_preserve_scope_effects_and_original_positions() {
     let d = reject("main =\r\n  let n = print(\"λ\")\r\n  n", "E201");

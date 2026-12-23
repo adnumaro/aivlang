@@ -18,7 +18,7 @@ combine left right = left + right\r\n\
 keep x = x";
 const HELLO: &str = "=   \"Hello, \" <> name <> \"!\"";
 /// What every card says between the signature and the calls.
-const BODY: &str = "Edition 5 body only. A declaration without parameters is a value. With effects write ().
+const BODY: &str = "Body only. A declaration without parameters is a value. With effects write ().
 name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.
 ";
 
@@ -110,7 +110,6 @@ fn equation_cards_reveal_checked_names_types_and_effects_without_the_answer() {
         let reference = success(run(root, &["teach", op, "--reference", "--json"], ""));
         let text = reference["markdown"].as_str().unwrap();
         for expected in [
-            "edition 5",
             signature,
             "one expression",
             "Indent two spaces per level",
@@ -172,24 +171,6 @@ fn indented_case_can_replace_or_be_replaced_by_a_short_expression() {
         assert!(out.status.success(), "{out:?}");
         assert_eq!(out.stdout, SOURCE.replace(before, new).as_bytes());
     }
-}
-
-// Only for old editions. In the one syntax a case starts beside its =.
-#[test]
-fn gone_a_case_can_start_below_the_header() {
-    let before = "left + right";
-    let after = "case left {\r\n  0 -> 0\r\n  _ -> left * right\r\n}";
-    let source = SOURCE.replace(before, &format!("\r\n  {after}"));
-    let dir = project(POLICY, &source);
-    let root = dir.path();
-    let focused = success(run(root, &["focus", "app.combine"], ""));
-    assert_eq!(
-        focused["source"],
-        format!("combine left:Int right = \r\n  {after}")
-    );
-    let out = run(root, &["fill", "app.combine", "--emit"], before);
-    assert!(out.status.success(), "{out:?}");
-    assert_eq!(out.stdout, source.replace(after, before).as_bytes());
 }
 
 #[test]
@@ -463,19 +444,4 @@ fn compose_rechecks_each_equation_and_the_combined_byte_ranges() {
     }
     fs::write(root.join("src/app.aivl"), SOURCE.replace("97931", "1")).unwrap();
     reject(run(root, &command, &batch), "C006");
-}
-
-#[test]
-fn ordinary_inferred_functions_still_need_explicit_signatures() {
-    for edition in [1, 2, 3] {
-        let policy = format!("edition={edition}\nentry='app'\n[modules.app]\nexports=['main']");
-        let dir = project(&policy, "pub pure main() { 42 }");
-        reject(
-            run(dir.path(), &["teach", "app.main", "--json"], ""),
-            "C003",
-        );
-        for cmd in ["focus", "ticket", "fill"] {
-            reject(run(dir.path(), &[cmd, "app.main"], "0"), "C003");
-        }
-    }
 }

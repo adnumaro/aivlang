@@ -47,8 +47,8 @@ fn nominal_inputs_and_effect_rows_use_the_checked_types() {
         "main.allowed(chapter Chapter,policy Policy)->Bool\n"
     );
     assert_eq!(
-        signature(Path::new("../../examples/sigils"), "main.main"),
-        "main.main()->Nil!Print,Trace\n"
+        signature(Path::new("../../examples/errors"), "main.main"),
+        "main.main()->String!Print\n"
     );
 }
 

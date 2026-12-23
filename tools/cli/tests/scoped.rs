@@ -5,7 +5,7 @@ use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 
 /// What every card says between the signature and the calls.
-const BODY: &str = "Edition 5 body only. A declaration without parameters is a value. With effects write ().
+const BODY: &str = "Body only. A declaration without parameters is a value. With effects write ().
 name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.
 ";
 
@@ -46,32 +46,6 @@ fn cards(dir: &TempDir, gleam: bool, expected: &str) -> String {
     let full = cli(dir.path(), &teach);
     assert!(!dir.path().join("build").exists());
     full["markdown"].as_str().unwrap().to_string()
-}
-
-#[test]
-fn all_aiv_editions_show_the_written_alias_and_one_effect() {
-    let source = r#"import aiv/console.{println as say} as _
-import aiv/dict
-pub command main() -> Nil ! {Print} { say(secret()) }
-pure secret() -> String { "hidden answer" }"#;
-    for edition in 1..=3 {
-        let config = format!(
-            "edition={edition}\nentry='app'\n[modules.app]\nexports=['main']\nimports=['aiv/console','aiv/dict']\ngrants=['Print']"
-        );
-        let dir = project(&config, &[("app.aivl", source)]);
-        let full = cards(
-            &dir,
-            false,
-            "pub command main()->Nil!Print\nBody only.\nsay(String)->Nil\n",
-        );
-        assert!(full.contains(&format!("Aiv edition {edition}")));
-        assert!(
-            full.contains("aiv/console.println fn(String) -> Nil as say"),
-            "{full}"
-        );
-        assert!(full.contains("aiv/dict.size"), "{full}");
-        assert!(!full.contains("secret") && !full.contains("hidden answer"));
-    }
 }
 
 #[test]

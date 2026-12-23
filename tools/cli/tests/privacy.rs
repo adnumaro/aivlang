@@ -146,7 +146,6 @@ fn protected_projects_reject_effects_even_when_granted() {
             "viewer,email |> privacy.reply trace",
         ),
         ("Print", &["aiv/console"], r#"print("constant")"#),
-        ("Print", &[], "echo email"),
         ("Clock", &["aiv/clock"], "clock.now()"),
         ("Write", &["aiv/store"], r#"store.put("k","v")"#),
         (

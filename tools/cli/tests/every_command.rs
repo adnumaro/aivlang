@@ -79,7 +79,6 @@ const CONSOLE: &[Step] = &[
     ("inspect", &["--json"], "", "ok"),
     ("impact", &["--baseline", "."], "", "ok"),
     ("protocol", &[], "", "L001"),
-    ("suggest", &[], "", "ok"),
     ("repair", &[], "", "ok"),
     ("generate", &[], "", "I000"),
     ("prepare", &["--plan"], "", "ok"),

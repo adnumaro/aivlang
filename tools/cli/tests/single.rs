@@ -56,18 +56,6 @@ greeting name = f"Hello, $name!""#
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
 }
 
-// Only for old editions. The one syntax has no flag and the report no edition.
-#[test]
-fn gone_edition_five_requires_a_flag() {
-    let dir = tempdir().unwrap();
-    let source = b"main!Print = print(ready)\nready = \"All aboard\"\n";
-    reject(&dir, source, "T001");
-    let flags = ["--edition", "5", "--check", "--json"];
-    let checked = single(&dir, &flags, source);
-    let info: Value = serde_json::from_slice(&checked.stdout).unwrap();
-    assert_eq!(info["edition"], 5);
-}
-
 #[test]
 fn single_input_keeps_the_console_ceiling() {
     let dir = tempdir().unwrap();
@@ -76,7 +64,7 @@ fn single_input_keeps_the_console_ceiling() {
     // The old spelling prints its finished line here too.
     let old = single(&dir, &flags, b"main!Print = ~p(ready())\nready = \"a\"\n");
     let d: Value = serde_json::from_slice(&old.stderr).unwrap();
-    let line = "Edition 5 has no sigils. Write main!Print = print(ready)";
+    let line = "Aiv has no sigils. Write main!Print = print(ready)";
     assert_eq!((&d["code"], &d["message"]), (&json!("P005"), &json!(line)));
     let checked = single(&dir, &flags, source);
     assert!(checked.status.success(), "{checked:?}");

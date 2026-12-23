@@ -69,17 +69,6 @@ fn context_is_one_public_declaration_and_its_policy() {
 }
 
 #[test]
-fn inferred_or_partly_annotated_signatures_cannot_be_delegated() {
-    for s in [
-        "pub pure main() { 1 }",
-        "pub pure main() -> _ { 1 }",
-        "pub pure main() -> List(_) { [1] }",
-    ] {
-        reject(s, "app.main", None, "C003");
-    }
-}
-
-#[test]
 fn checked_emission_preserves_other_bytes_and_is_read_only() {
     let body = "case \"β }\"\n  \"\" -> 1\n  _ -> 8 + 1";
     assert_eq!(

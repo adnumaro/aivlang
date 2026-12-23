@@ -204,12 +204,11 @@ fn review(root: &Path, op: &str, mut changes: Value, file: &Path) {
 fn synthesize_the_frozen_gallery_change_without_an_author_body() {
     let dir = tempdir().unwrap();
     let out = dir.path().join("candidate");
-    let root = Path::new("../../bench/decisions/old");
+    let root = Path::new("tests/fixtures/gallery");
     let file = dir.path().join("delta.json");
     let reference = dir.path().join("reference");
     let op = "main.visible";
-    let delta: Value =
-        serde_json::from_str(include_str!("../../../bench/decisions/review.json")).unwrap();
+    let delta: Value = serde_json::from_str(include_str!("fixtures/gallery/review.json")).unwrap();
     review(root, op, delta.clone(), &file);
     let result = generate(
         &["decide", op, "--from", path(root), "--expect", path(&file)],
@@ -234,11 +233,7 @@ fn synthesize_the_frozen_gallery_change_without_an_author_body() {
     assert_eq!(proof["newly_denied"], 1);
     fs::create_dir_all(reference.join("src")).unwrap();
     fs::copy(root.join("aiv.toml"), reference.join("aiv.toml")).unwrap();
-    fs::copy(
-        "../../bench/decisions/reference-first.aivl",
-        reference.join("src/main.aivl"),
-    )
-    .unwrap();
+    fs::copy(root.join("reference.aivl"), reference.join("src/main.aivl")).unwrap();
     let independent = run(
         &["witness", op, path(&out), "--against", path(&reference)],
         "",
@@ -404,18 +399,6 @@ fn match_returning_bare_parameters_keeps_their_inferred_boolean_type() {
     check_boolean_match("", "Role = Guest | Editor", "role Role", "role", "Guest");
 }
 
-// Only for old editions. The one syntax has no second spelling of this match.
-#[test]
-fn gone_a_boolean_match_of_edition_four_keeps_its_annotation() {
-    check_boolean_match(
-        "edition=4\n",
-        "pub type Role { Guest Editor }",
-        "role:domain.Role",
-        "role:domain.Role",
-        "domain.Guest",
-    );
-}
-
 fn check_boolean_match(key: &str, domain: &str, role: &str, generated: &str, first: &str) {
     let dir = tempdir().unwrap();
     let root = dir.path().join("baseline");
@@ -461,32 +444,4 @@ fn check_boolean_match(key: &str, domain: &str, role: &str, generated: &str, fir
         "{source}"
     );
     assert_eq!(source.matches(" == True").count(), 1);
-}
-
-#[test]
-fn reuse_constructor_alias_and_legacy_grouping_without_new_imports() {
-    let dir = tempdir().unwrap();
-    let root = dir.path().join("baseline");
-    let file = dir.path().join("delta.json");
-    let op = "main.visible";
-    fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"),"entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n").unwrap();
-    fs::write(root.join("src/domain.aivl"), "Role = Guest | Member\n").unwrap();
-    fs::write(root.join("src/main.aivl"), "import domain as d\npub pure main() -> Nil { Nil }\npub pure visible(role: d.Role, owner: Bool, paid: Bool, live: Bool) -> Bool { False }\n").unwrap();
-    review(
-        &root,
-        op,
-        json!({"parameters":["role","owner","paid","live"],"allow":[["Member",true,true,true]],"deny":[]}),
-        &file,
-    );
-    let args = ["decide", op, "--from", path(&root), "--expect", path(&file)];
-    let out = dir.path().join("generated");
-    let made = generate(&args, &out);
-    assert_eq!(made["allowed"], 1);
-    let body = fs::read_to_string(out.join("src/main.aivl")).unwrap();
-    assert!(body.contains("d.Member"));
-    assert_eq!(
-        fs::read(root.join("aiv.toml")).unwrap(),
-        fs::read(out.join("aiv.toml")).unwrap()
-    );
 }

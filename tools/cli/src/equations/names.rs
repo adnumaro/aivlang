@@ -7,9 +7,8 @@ use crate::{
     inputs, once,
     outbound::{self, Destinations},
     project,
-    repair::Evidence,
+    repair::{Edit, Evidence},
     resources, runtime,
-    suggestions::Edit,
 };
 use aiv_core::{
     ast::{Definition, UntypedModule},
@@ -296,6 +295,15 @@ impl Index {
             }
         }
         found
+    }
+
+    /// The type module of the project that declares this name.
+    pub(super) fn elsewhere(&self, name: &str) -> Option<&str> {
+        let declares = |names: &Names| names.contains_key(name);
+        let own = self.0.iter().filter(|(path, _)| !path.starts_with("aiv/"));
+        own.into_iter()
+            .find(|(_, names)| declares(names))
+            .map(|(path, _)| path.as_str())
     }
 
     fn find<'a>(&self, policy: &'a Policy, own: &Names, name: &str) -> Found<'a> {

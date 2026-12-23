@@ -137,9 +137,9 @@ fn vote_types_never_come_from_argument_names_fields_or_extra_authority() {
     error(&config.replace(", \"domain\"", ""), DOMAIN, &simple, "T001");
     error(
         config,
-        &format!("{DOMAIN}\npub type Alias = Task"),
+        &format!("{DOMAIN}\nAlias = Task"),
         &simple.replace("Task", "Alias"),
-        "P007",
+        "P003",
     );
 
     let helper = format!("{simple}\nother key next Task prior = key + prior");

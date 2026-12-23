@@ -164,12 +164,6 @@ fn chains_of_two_and_five_calls_run_on_beam() {
     prints_positive("", [CHAIN, LONG_CHAIN], HELPERS);
 }
 
-// Only for old editions. The one syntax refuses the six other spellings.
-#[test]
-fn gone_edition_three_nested_and_piped_calls_agree_on_beam() {
-    prints_positive("edition=3\n", TWO.into_iter().chain(FIVE), OLD_HELPERS);
-}
-
 fn prints_positive<'a>(edition: &str, lines: impl IntoIterator<Item = &'a str>, helpers: &str) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
@@ -226,7 +220,7 @@ fn teach_pipe_composes_in_request_order_and_runs_with_the_list_lesson() {
     assert!(focused.status.success(), "{focused:?}");
     assert_eq!(
         focused.stdout,
-        b"main->String!Print\nEdition 5 body only. A declaration without parameters is a value. With effects write ().\nname,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.\nprint(String)->String\nlabel(Int)->String\nsum(List(Int),Int)->Int\n"
+        b"main->String!Print\nBody only. A declaration without parameters is a value. With effects write ().\nname,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.\nprint(String)->String\nlabel(Int)->String\nsum(List(Int),Int)->Int\n"
     );
     let mut child = Command::new(KIT)
         .arg("single")

@@ -82,45 +82,6 @@ secret n = n * 2",
 }
 
 #[test]
-fn regular_modules_need_an_import_and_use_in_scope_aliases() {
-    let dir = project(
-        "entry='app'
-[modules.app]
-exports=['main']
-imports=['math','metrics','unused']
-[modules.math]
-exports=['inc','dec']
-[modules.metrics]
-exports=['size','width']
-[modules.unused]
-exports=['double']",
-        &[
-            (
-                "app",
-                "import math.{inc as bump} as _
-import metrics as m
-pub pure main() -> Int { m.size(bump(1)) }",
-            ),
-            ("math", "inc n = n + 1\ndec n = n - 1"),
-            ("metrics", "size n Int = n\nwidth n = n + 3"),
-            ("unused", "double n = n * 2"),
-        ],
-    );
-    expect(
-        dir.path(),
-        "app.main",
-        &["--from", "Int"],
-        &["bump(Int)->Int", "m.size(Int)->Int", "m.width(Int)->Int"],
-    );
-    expect(
-        dir.path(),
-        "app.main",
-        &["--name", "bump"],
-        &["bump(Int)->Int"],
-    );
-}
-
-#[test]
 fn direct_grants_and_caller_effects_are_independent() {
     for granted in [false, true] {
         let grants = if granted {
@@ -210,32 +171,6 @@ fn a_parameter_can_hide_a_local_helper() {
         &[("app", "main = 0\ncompute inc Int = inc\ninc n = n + 1")],
     );
     expect(dir.path(), "app.compute", &["--from", "inc"], &["none"]);
-}
-
-#[test]
-fn a_shadowed_import_requires_a_usable_qualified_fallback() {
-    for (alias, expected) in [("m", "m.inc(Int)->Int"), ("_", "none")] {
-        let dir = project(
-            "entry='app'
-[modules.app]
-exports=['main']
-imports=['math']
-[modules.math]
-exports=['inc']",
-            &[
-                ("math", "inc n = n + 1"),
-                (
-                    "app",
-                    &format!(
-                        "import math.{{inc as bump}} as {alias}
-pub pure main() -> Int {{ bump(0) }}
-pure compute(bump: Int) -> Int {{ bump }}"
-                    ),
-                ),
-            ],
-        );
-        expect(dir.path(), "app.compute", &["--from", "bump"], &[expected]);
-    }
 }
 
 #[test]

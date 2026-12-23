@@ -131,18 +131,6 @@ fn a_function_named_f_takes_an_ordinary_string() {
     );
 }
 
-// Only for old editions. Every module of the one syntax holds equations.
-#[test]
-fn gone_a_module_with_blocks_keeps_its_own_string_syntax() {
-    run(
-        r#"import aiv/console
-pub command main() ! {Print} { console.println(f("$name")) }
-pure f(value) { value }"#,
-        "$name\n",
-    );
-    reject(r#"pub pure main() { f"$" }"#, "T001");
-}
-
 #[test]
 fn malformed_placeholders_report_the_dollar_in_original_columns() {
     for invalid in [

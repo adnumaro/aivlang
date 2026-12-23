@@ -5,7 +5,7 @@ use crate::equations::{
 use crate::{
     Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, gleam, once, resources, runtime,
 };
-use crate::{holes::Hole, repair::Evidence, suggestions::Edit};
+use crate::{holes::Hole, repair::{Edit, Evidence}};
 use aiv_core::{
     ast::{TypedModule, UntypedModule},
     build::Target,
@@ -392,17 +392,18 @@ fn check_rules(
     }
 }
 
-/// A program whose headers the Kit wrote. Its author cannot remove their annotations, and
-/// P010 is the last rule, so a program that gets there has passed every other one.
+/// A program whose text the Kit wrote or changed. Its author cannot remove the annotations,
+/// and P010 is the last rule, so a program that gets there has passed every other one.
 pub(crate) fn check_given(
     config: &str,
     sources: &mut BTreeMap<String, String>,
+    beside: &Beside,
 ) -> Result<Checked, Diagnostic> {
     let written = sources.clone();
-    match check_config(config, sources, &Default::default()) {
+    match check_config(config, sources, beside) {
         Err(error) if error.code == "P010" => {
             *sources = written;
-            check_once(config, sources, Target::Erlang)
+            whole(check_once(config, sources, Target::Erlang)?, beside)
         }
         checked => checked,
     }

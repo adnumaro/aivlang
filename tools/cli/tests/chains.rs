@@ -17,7 +17,7 @@ label n =
   _ -> "wrong""#;
 
 const CARD: &str = "main->String!Print
-Edition 5 body only. A declaration without parameters is a value. With effects write ().
+Body only. A declaration without parameters is a value. With effects write ().
 name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.
 print(String)->String
 label(Int)->String
@@ -312,15 +312,6 @@ fn reject_ambiguous_chains_and_point_to_the_malformed_stage() {
 
 fn chained(body: &str) -> String {
     format!("main = {body}\ninc n = n+1\nadd a b = a+b")
-}
-
-// Only for old editions. In the one syntax a branch can hold a chain, and an
-// operator can stand before the pipe.
-#[test]
-fn gone_a_chain_is_a_whole_equation_without_operators() {
-    for body in ["case 1\n  _ -> 1 |> inc inc", "1 + 2 |> inc inc"] {
-        reject(&chained(body), PRINT, "P007");
-    }
 }
 
 #[test]
