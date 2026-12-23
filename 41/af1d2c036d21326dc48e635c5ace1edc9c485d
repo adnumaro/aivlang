@@ -1,0 +1,21 @@
+compiler/transition/src/witness.rs
+  s_cbe35fd0f38c46::t_59219f895b3d39 221-260,264
+docs/research/Aiv.sha256
+  s_cbe35fd0f38c46::t_6d5acf0abf7555 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "41af1d2c036d21326dc48e635c5ace1edc9c485d",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
