@@ -1493,7 +1493,10 @@ fn an_entry_that_also_holds_the_operations_is_delivered() {
     });
     let adapter = fs::read_to_string(one.join("src/adapter.aivl")).unwrap();
     fs::remove_file(one.join("src/adapter.aivl")).unwrap();
-    let entry = fs::read_to_string(one.join("src/payment.aivl")).unwrap();
+    // The module sees two types with a Failed now, so the entry names its own.
+    let entry = fs::read_to_string(one.join("src/payment.aivl"))
+        .unwrap()
+        .replace("old == Failed", "old == domain.Failed");
     fs::write(one.join("src/payment.aivl"), format!("{entry}\n{adapter}")).unwrap();
     let checked = Command::new(KIT).arg("check").arg(&one).output().unwrap();
     assert!(checked.status.success(), "{checked:?}");
