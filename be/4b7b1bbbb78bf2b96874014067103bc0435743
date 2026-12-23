@@ -1,0 +1,104 @@
+bench/arm64/targets/check.sh
+  s_1917232f90adf5::t_dd7128fdb88d23 23,31-32,124,132
+  s_1917232f90adf5::t_8779f46e3707c9 125-131
+bench/escapes/replay.sh
+  s_1917232f90adf5::t_b702fd3fc47cb8 161,502-504,506
+docs/research/status.md
+  s_1917232f90adf5::t_c008a5a182c64f 25,31
+docs/research/current.md
+  s_1917232f90adf5::t_c008a5a182c64f 5
+bench/arm64/targets/shapes.txt
+  s_1917232f90adf5::t_dd7128fdb88d23 3,5,7-8
+CHANGELOG.md
+  s_1917232f90adf5::t_c008a5a182c64f 9-11
+bench/arm64/targets/shapes/aiv.toml
+  s_1917232f90adf5::t_fda7e7483dbbb4 6
+bench/arm64/targets/floats.sh
+  s_1917232f90adf5::t_dd386f094b4c68 1-18,26-35
+  s_1917232f90adf5::t_5ce264015d3c95 19-24,36
+  s_1917232f90adf5::t_3526905f65c4fc 25
+bench/escapes/numbers/zeros.json
+  s_1917232f90adf5::t_b702fd3fc47cb8 1-18
+docs/research/arm64.md
+  s_1917232f90adf5::t_c008a5a182c64f 42-62,355,367,369,371,375-376
+bench/arm64/targets/floats/src/domain.aivl
+  s_1917232f90adf5::t_669655493dfed8 1-2
+backends/native/src/encode.rs
+  s_1917232f90adf5::t_f3e8ea079fa6f7 292,294-309
+  s_1917232f90adf5::t_7cbec6f33573ef 195-196,199-201,226-229
+  s_1917232f90adf5::t_c85b4a92ba7221 293
+bench/escapes/numbers/src/domain.aivl
+  s_1917232f90adf5::t_b702fd3fc47cb8 1
+bench/escapes/numbers/guard.json
+  s_1917232f90adf5::t_b702fd3fc47cb8 1-18
+bench/arm64/targets/floats/aiv.toml
+  s_1917232f90adf5::t_5e74e2e7c1f77a 11
+  s_1917232f90adf5::t_669655493dfed8 1-10,12-18
+docs/research/roadmap.md
+  s_1917232f90adf5::t_c008a5a182c64f 7,119
+bench/arm64/targets/floats/src/app.aivl
+  s_1917232f90adf5::t_669655493dfed8 1
+bench/arm64/targets/floats.escript
+  s_1917232f90adf5::t_1176b3f7f3da26 17-19
+  s_1917232f90adf5::t_669655493dfed8 1-16,20-48
+bench/escapes/numbers/float.json
+  s_1917232f90adf5::t_b702fd3fc47cb8 1-38
+bench/escapes/numbers/src/rule.aivl
+  s_1917232f90adf5::t_b702fd3fc47cb8 1-18
+tools/cli/src/arm64/emit.rs
+  s_1917232f90adf5::t_8779f46e3707c9 300,399
+  s_1917232f90adf5::t_b73310f218927e 595,597
+  s_1917232f90adf5::t_7cbec6f33573ef 33,35-37,50,279-284,301,340-343,397-398,400-404,553-558,594,596,670,902-935,970,996-999,1009-1013,1015,1020
+  s_1917232f90adf5::t_b546c4fc37b7a5 966-969
+  s_1917232f90adf5::t_ada765b5d5a5fe 936
+bench/escapes/numbers/src/app.aivl
+  s_1917232f90adf5::t_b702fd3fc47cb8 1
+bench/escapes/README.md
+  s_1917232f90adf5::t_b702fd3fc47cb8 25,93-95
+  s_1917232f90adf5::t_ae193d56d00fea 115
+bench/arm64/targets/floats/src/rule.aivl
+  s_1917232f90adf5::t_3526905f65c4fc 64-65
+  s_1917232f90adf5::t_5e74e2e7c1f77a 17,63,84-87
+  s_1917232f90adf5::t_5ce264015d3c95 1,3-5,7,9-11,14-16,18,21-24,54-55
+  s_1917232f90adf5::t_dd7128fdb88d23 56
+  s_1917232f90adf5::t_669655493dfed8 2,6,8,12-13,19-20,25-52,57-62,66-83
+  s_1917232f90adf5::t_1176b3f7f3da26 53
+tools/cli/src/teach.rs
+  s_1917232f90adf5::t_c008a5a182c64f 809
+bench/escapes/numbers/aiv.toml
+  s_1917232f90adf5::t_b702fd3fc47cb8 1-14
+docs/research/escapes.md
+  s_1917232f90adf5::t_c008a5a182c64f 288,295-297,305-309
+  s_1917232f90adf5::t_bcd07fad99bd22 310
+bench/escapes/targets/aiv.toml
+  s_1917232f90adf5::t_fda7e7483dbbb4 6
+bench/arm64/targets/shapes/src/project.aivl
+  s_1917232f90adf5::t_fda7e7483dbbb4 21
+  s_1917232f90adf5::t_dd7128fdb88d23 4,8,16-17,22-25
+  s_1917232f90adf5::t_91f94b32fdceb2 19-20
+docs/research/Aiv.sha256
+  s_1917232f90adf5::t_6928645b58049a 1
+bench/escapes/targets/src/project.aivl
+  s_1917232f90adf5::t_91f94b32fdceb2 27-28
+  s_1917232f90adf5::t_dd7128fdb88d23 8,18-19,31-33
+  s_1917232f90adf5::t_fda7e7483dbbb4 29
+tools/cli/tests/arm64.rs
+  s_1917232f90adf5::t_f3e8ea079fa6f7 95-114
+  s_1917232f90adf5::t_10ad51d5366fa6 115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be4b7b1bbbb78bf2b96874014067103bc0435743",
+  "prompts": {},
+  "sessions": {
+    "s_1917232f90adf5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8bf1707a-6c52-4c6b-bbf5-2fc8db46df3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
