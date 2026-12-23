@@ -20,6 +20,8 @@ use tempfile::{TempDir, tempdir};
 
 #[path = "delivery/fault.rs"]
 mod fault;
+#[path = "delivery_postgres/promises.rs"]
+mod promises;
 #[path = "delivery_postgres/routes.rs"]
 mod routes;
 #[path = "delivery_postgres/sequence.rs"]
@@ -154,6 +156,18 @@ impl Trial {
         serde_json::from_slice(&out.stdout).unwrap()
     }
 
+    /// Install under the present key, with the former one at hand.
+    #[track_caller]
+    fn renews(&self, root: &Path, former: &str, extra: &[&str]) -> Value {
+        let mut install = self.command("dispatch", root);
+        install
+            .args(["--install", &self.sender])
+            .args(extra)
+            .env("AIV_ADMIN_DATABASE_URL", &self.owner_url)
+            .env("AIV_DISPATCH_PREVIOUS_KEY", former);
+        self.report(install.spawn().unwrap())
+    }
+
     /// The installation refuses to forget. Return what it says.
     #[track_caller]
     fn forgets(&self, root: &Path, extra: &[&str]) -> String {
@@ -168,12 +182,12 @@ impl Trial {
     }
 
     /// A PATH whose compiler changes one line of the generated dispatcher first.
-    fn changed_host(&self, path: &str, line: &str, with: &str) -> String {
+    fn changed_host(&self, name: &str, path: &str, line: &str, with: &str) -> String {
         let erlc = std::env::split_paths(path)
             .map(|folder| folder.join("erlc"))
             .find(|file| file.is_file())
             .unwrap();
-        let bin = self.dir.path().join("changed");
+        let bin = self.dir.path().join(name);
         fs::create_dir(&bin).unwrap();
         fs::write(
             bin.join("erlc"),
@@ -189,15 +203,19 @@ impl Trial {
 
     /// A dispatcher that stops before `line` until the test opens the gate.
     fn paused_host(&self, line: &str) -> (String, Pause) {
+        self.paused_host_in("changed", line)
+    }
+
+    fn paused_host_in(&self, name: &str, line: &str) -> (String, Pause) {
         let (reached, gate) = (
-            self.dir.path().join("reached"),
-            self.dir.path().join("gate"),
+            self.dir.path().join(format!("{name}-reached")),
+            self.dir.path().join(format!("{name}-gate")),
         );
         let wait = format!(
             "(fun Stop() -> case filelib:is_file({gate:?}) of true -> ok; false -> timer:sleep(10), Stop() end end)()"
         );
         let with = format!("begin ok = file:write_file({reached:?},<<>>), {wait} end, {line}");
-        let path = self.changed_host(&std::env::var("PATH").unwrap(), line, &with);
+        let path = self.changed_host(name, &std::env::var("PATH").unwrap(), line, &with);
         (path, Pause { reached, gate })
     }
 
@@ -395,6 +413,21 @@ impl Trial {
     /// Let the gated replies of the provider go.
     fn open(&mut self) {
         self.input.write_all(b"open\n").unwrap();
+    }
+
+    /// Let every lease end now.
+    fn expire(&self) {
+        self.queue()
+            .batch_execute("UPDATE jobs SET expires=clock_timestamp()-interval '1 second' WHERE state IN ('active','sending')")
+            .unwrap();
+    }
+
+    #[track_caller]
+    fn close(&self, root: &Path, ticket: &Value) {
+        let mut close = self.command("dispatch", root);
+        close.args(["--cancel", ticket.as_str().unwrap()]);
+        let closed = self.report(close.spawn().unwrap());
+        assert_eq!(closed["cancelled"], true);
     }
 
     fn queue(&self) -> Client {
@@ -910,12 +943,13 @@ fn a_new_queue_does_not_repeat_the_past() {
         .unwrap();
     // p1 is settled. p2 waits, and only the ledger still says that p3 is unknown.
     let refused = trial.forgets(&app, &[]);
-    assert!(refused.contains("forget 2 open deliveries"), "{refused}");
+    assert!(refused.contains("forget 2 deliveries"), "{refused}");
     assert!(refused.contains("\"p2\" is waiting\n"), "{refused}");
     assert!(refused.contains("\"p3\" is unknown\n"), "{refused}");
-    // The operator answers for both. What waits is sent, and the unknown one is not.
+    // The operator answers for both. What waits is sent, and the unknown one is
+    // not. Two commits begin closed, because each has a newer one after it.
     let installed = trial.install(&["--include-history"]);
-    assert_eq!(installed["skipped"], 0);
+    assert_eq!(installed["skipped"], 2);
     let report = trial.dispatch(&app);
     assert_eq!(report["sent"], 1, "{report}");
     let seen = trial.seen();
@@ -936,12 +970,12 @@ fn a_queue_is_not_replaced_while_a_delivery_is_open() {
     trial.dispatch(&blind);
     trial.commit(&[("p3", "good-3")]);
     let refused = trial.forgets(&next, &[]);
-    assert!(refused.contains("forget 2 open deliveries"), "{refused}");
+    assert!(refused.contains("forget 2 deliveries"), "{refused}");
     assert!(refused.contains("\"p2\" is unknown, ticket "), "{refused}");
     assert!(refused.contains("\"p3\" is waiting\n"), "{refused}");
     // An operator who answers for the past does not answer for an open delivery.
     let refused = trial.forgets(&next, &["--include-history"]);
-    assert!(refused.contains("forget 1 open delivery."), "{refused}");
+    assert!(refused.contains("forget 1 delivery."), "{refused}");
     // The former queue is untouched and closes both, one by its lookup.
     let report = trial.dispatch(&app);
     assert_eq!(
@@ -980,20 +1014,14 @@ fn a_closed_delivery_stays_closed_in_every_later_queue() {
             1,
         )
     });
-    let close = |trial: &Trial, ticket: &Value| {
-        let mut close = trial.command("dispatch", &faulty);
-        close.args(["--cancel", ticket.as_str().unwrap()]);
-        let closed = trial.report(close.spawn().unwrap());
-        assert_eq!(closed["cancelled"], true);
-    };
     trial.commit(&[("p1", "lost-1")]);
     let report = trial.dispatch(&faulty);
     assert_eq!(review(&report), [("p1", "escalated")]);
-    close(&trial, &report["review"][0]["ticket"]);
+    trial.close(&faulty, &report["review"][0]["ticket"]);
     trial.commit(&[("p2", "good-2")]);
     let mut stage = trial.command("dispatch", &faulty);
     let staged = trial.report(stage.arg("--stage-only").spawn().unwrap());
-    close(&trial, &staged["tickets"][0]);
+    trial.close(&faulty, &staged["tickets"][0]);
     // The same key and other calls.
     let next = trial.another_queue();
     let history = ["--include-history"];
@@ -1006,7 +1034,7 @@ fn a_closed_delivery_stays_closed_in_every_later_queue() {
     let former = std::mem::replace(&mut trial.dispatch_key, random());
     for extra in [&[][..], &history] {
         let refused = trial.forgets(&next, extra);
-        assert!(refused.contains("forget 2 open deliveries"), "{refused}");
+        assert!(refused.contains("forget 2 deliveries"), "{refused}");
         assert!(refused.contains("AIV_DISPATCH_PREVIOUS_KEY"), "{refused}");
     }
     let given = |trial: &Trial, key: &str| {
@@ -1029,6 +1057,48 @@ fn a_closed_delivery_stays_closed_in_every_later_queue() {
     let seen = trial.seen();
     assert_eq!(seen["attempts lost-1"], 1);
     assert_eq!(seen["attempts good-2"], Value::Null);
+}
+
+/// The next project has no call for the tag of a closed delivery, so nothing in
+/// it stands for that delivery. The one after has the tag again. On 946d301 it
+/// sent a second time, and under a new key the provider charged twice.
+#[test]
+fn a_closed_delivery_stays_closed_when_its_tag_comes_back() {
+    for renew in [false, true] {
+        let mut trial = Trial::new();
+        let app = trial.dir.path().join("app");
+        let stubborn = trial.variant("stubborn", |text| {
+            without_lookup(text).replacen(
+                "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
+                "outbound.Unknown(_, _) -> domain.Payment(..p, reason: \"again\")",
+                1,
+            )
+        });
+        let without = trial.variant("without", |text| {
+            text.replacen("on = \"stage=Pending\"", "on = \"stage=Failed\"", 1)
+        });
+        trial.commit(&[("p1", "lost-1")]);
+        let report = trial.dispatch(&stubborn);
+        trial.close(&stubborn, &report["review"][0]["ticket"]);
+        let former = trial.dispatch_key.clone();
+        if renew {
+            trial.dispatch_key = random();
+            // The closed record does not wait here, and it must not be lost.
+            let refused = trial.forgets(&without, &[]);
+            assert!(refused.contains(" is closed, ticket "), "{refused}");
+        }
+        trial.renews(&without, &former, &[]);
+        assert_eq!(counts(&trial.dispatch(&without)), BTreeMap::new());
+        trial.installs(&app, &["--include-history"]);
+        assert_eq!(
+            counts(&trial.dispatch(&app)),
+            BTreeMap::from([("cancelled", 1)])
+        );
+        assert_eq!(trial.seen()["attempts lost-1"], 1);
+        // A person decides again, and that is another decision.
+        trial.commit(&[("p2", "good-2")]);
+        assert_eq!(trial.dispatch(&app)["sent"], 1);
+    }
 }
 
 /// A program may write something each time that it hears of an unknown outcome.
@@ -1107,13 +1177,18 @@ fn an_escalated_delivery_blocks_a_new_queue_until_a_person_closes_it() {
     let refused = trial.forgets(&blind, &["--include-history"]);
     let line = format!("A record that this key cannot name is escalated, ticket {ticket}\n");
     assert!(refused.contains(&line), "{refused}");
+    let former = key.clone();
     let other = std::mem::replace(&mut trial.dispatch_key, key);
     let mut close = trial.command("dispatch", &blind);
     let closed = trial.report(close.args(["--cancel", &ticket]).spawn().unwrap());
     assert_eq!(closed["cancelled"], true);
     trial.dispatch_key = other;
-    // The ledger still says unknown, but these tickets are not from this key.
-    assert_eq!(trial.installs(&blind, &[])["skipped"], 1);
+    // A person has closed it. The next queue has to be able to tell.
+    let refused = trial.forgets(&blind, &["--include-history"]);
+    let line = format!("A record that this key cannot name is closed, ticket {ticket}\n");
+    assert!(refused.contains(&line), "{refused}");
+    let installed = trial.renews(&blind, &former, &[]);
+    assert_eq!(installed["skipped"], 1);
     assert_eq!(trial.seen()["attempts lost-1"], 1);
 }
 
@@ -1197,7 +1272,7 @@ fn a_lost_conclusion_leaves_the_delivery_unknown() {
     );
     let flood = "{Port,{data,_}} -> large;";
     assert!(include_str!("../../../packages/server/apply.hrl").contains(flood));
-    let path = trial.changed_host(&path, flood, "{Port,{data,_}} -> stop;");
+    let path = trial.changed_host("changed", &path, flood, "{Port,{data,_}} -> stop;");
     let pass = |trial: &Trial| {
         trial.report(
             trial
@@ -1349,7 +1424,7 @@ fn a_failure_inside_one_delivery_leaves_the_others_alone() {
     let large = trial.variant("large", one_large_conclusion);
     let limit = "byte_size(Bytes) =< ?MAX_FRAME - 40";
     assert!(include_str!("../../../packages/server/delivery.hrl").contains(limit));
-    let path = trial.changed_host(&std::env::var("PATH").unwrap(), limit, "true");
+    let path = trial.changed_host("changed", &std::env::var("PATH").unwrap(), limit, "true");
     let pass = |trial: &Trial| {
         let mut command = trial.command("dispatch", &large);
         command.env("PATH", &path);

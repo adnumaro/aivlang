@@ -285,25 +285,19 @@ fn forgotten(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
     let mut lines = vec![shown![
         "The new queue would forget ",
         open,
-        " open",
         deliveries,
         ". Nothing was installed or removed."
     ]];
-    let foreign = found["foreign"] == true;
     let mut advice = std::collections::BTreeSet::new();
     let listed = found["deliveries"].as_array().into_iter().flatten();
     for delivery in listed {
         let ticket = delivery["ticket"].as_str();
         let key = match delivery["key"].as_str() {
             Some(key) => Foreign(key).into(),
-            // Its ticket was made with another dispatch key or record type.
+            // The queue that knows its commit has another dispatch key.
             None => Shown::from("A record that this key cannot name"),
         };
         let (state, close) = match (delivery["state"].as_str(), ticket) {
-            (Some("waiting"), _) if foreign => (
-                "waiting",
-                "waiting: the installed queue has another dispatch key, so nobody can tell here whether it sent or closed this. Give that key as AIV_DISPATCH_PREVIOUS_KEY.",
-            ),
             (Some("waiting"), _) => (
                 "waiting",
                 "waiting: run aivk dispatch with the project that installed the queue. If no queue has sent from this ledger, add --include-history. If one has and is gone, ask the provider and take the decision back.",
@@ -311,6 +305,10 @@ fn forgotten(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
             (Some("removed"), _) => (
                 "removed",
                 "removed: the record asks for a call that this project does not have. Send or settle it with the project that installed the queue.",
+            ),
+            (Some("closed"), _) => (
+                "closed",
+                "closed: an operator closed it, and the new queue must not send it. The installed queue has another dispatch key. Give that key as AIV_DISPATCH_PREVIOUS_KEY.",
             ),
             (Some("escalated"), _) => (
                 "escalated",

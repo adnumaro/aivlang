@@ -131,6 +131,7 @@ provide([<<"/v1/charges">>], Key, #{<<"content-type">> := <<"application/x-www-f
     #{<<"amount">> := Amount, <<"currency">> := Currency, <<"metadata[order]">> := Order,
       <<"metadata[delivery]">> := Key} = maps:from_list(uri_string:dissect_query(Body)),
     count(<<"attempts ", Order/binary>>),
+    ets:insert(seen, {<<"ticket ", Order/binary>>, Key}),
     [Case | _] = binary:split(Order, <<"-">>),
     case Case of
         <<"declined">> -> problem(S, "402 Payment Required", <<"card_error">>, <<"card_declined">>);
@@ -159,6 +160,7 @@ provide([<<"/v1/charges">>, Query], _, _, _, S, _) ->
     [{<<"delivery">>, Key}] = uri_string:dissect_query(Query),
     count(<<"lookups">>),
     Found = [Charge || {_, Charge} <- ets:lookup(charges, Key)],
+    [count(<<"found ", Order/binary>>) || #{metadata := #{order := Order}} <- Found],
     json(S, encode(#{object => list, data => Found, has_more => false}));
 %% A lookup that does not find a charge says nothing about the charge.
 provide([<<"/v1/charges/hidden">> | _], _, _, _, S, _) ->

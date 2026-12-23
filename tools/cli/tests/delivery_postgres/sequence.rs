@@ -497,6 +497,105 @@ fn a_ticket_is_concluded_once() {
     assert_eq!(served.get("p1"), settled);
 }
 
+/// A person closes a page while its sender still has the answer. The page goes
+/// on the record that asked for it, and no other page is asked for: not by that
+/// pass, not by the next one and not by a queue under another key.
+#[test]
+fn closing_a_page_ends_its_sequence() {
+    let mut served = feed(|text| text);
+    let blind = served.trial.copy("feed", "blind", without_lookup);
+    read(&served, "p1", "long-3");
+    let (path, pause) = served.trial.paused_host("Kind = element(1,Outcome),");
+    let mut slow = served.trial.command("dispatch", &served.app);
+    let slow = slow.env("PATH", path).spawn().unwrap();
+    pause.wait();
+    served.trial.expire();
+    let report = served.trial.dispatch(&blind);
+    assert_eq!(review(&report), [("p1", "unknown")]);
+    served
+        .trial
+        .close(&served.app, &report["review"][0]["ticket"]);
+    pause.open();
+    served.trial.report(slow);
+    assert_eq!(
+        served.get("p1")["value"]["titles"],
+        json!(titles("long-3", 1))
+    );
+    served.pass();
+    let former = std::mem::replace(&mut served.trial.dispatch_key, random());
+    let app = served.app.clone();
+    served.trial.renews(&app, &former, &["--include-history"]);
+    served.pass();
+    assert_eq!(served.trial.seen()["pages long-3"], 1);
+}
+
+/// The second page waits in the queue when a person closes the first one.
+#[test]
+fn closing_a_page_closes_the_one_that_waits() {
+    let mut served = feed(|text| text);
+    let blind = served.trial.copy("feed", "blind", without_lookup);
+    read(&served, "p1", "long-3");
+    let line = "delivery_finish(Pool,S,Ticket,Owner,Final,Answer),";
+    let (path, pause) = served.trial.paused_host(line);
+    let mut slow = served.trial.command("dispatch", &served.app);
+    let mut slow = slow.env("PATH", path).process_group(0).spawn().unwrap();
+    pause.wait();
+    Command::new("kill")
+        .args(["-9", &format!("-{}", slow.id())])
+        .status()
+        .unwrap();
+    slow.wait().unwrap();
+    // The first answer is in the ledger and the queue does not know it yet.
+    let mut stage = served.trial.command("dispatch", &blind);
+    let staged = served
+        .trial
+        .report(stage.arg("--stage-only").spawn().unwrap());
+    assert_eq!(
+        counts(&staged),
+        BTreeMap::from([("pending", 1), ("sending", 1)])
+    );
+    served
+        .trial
+        .queue()
+        .batch_execute("UPDATE jobs SET state='unknown',expires=NULL WHERE state='sending'")
+        .unwrap();
+    let first: String = served
+        .trial
+        .queue()
+        .query_one(
+            "SELECT encode(ticket,'hex') FROM jobs WHERE state='unknown'",
+            &[],
+        )
+        .unwrap()
+        .get(0);
+    served.trial.close(&served.app, &json!(first));
+    assert_eq!(counts(&served.pass()), BTreeMap::from([("cancelled", 2)]));
+    assert_eq!(served.trial.seen()["pages long-3"], 1);
+}
+
+/// A pass sleeps between two pages while its queue is replaced. It wakes up in
+/// front of another one. On 946d301 it staged its page there, and one decision
+/// asked for that page twice.
+#[test]
+fn a_pass_that_sleeps_through_an_installation_stages_nothing() {
+    let mut served = feed(|text| text);
+    read(&served, "p1", "long-3");
+    let line = "More = delivery_stage(State,Selection,Pool,S,Next),";
+    let (path, pause) = served.trial.paused_host(line);
+    let mut slow = served.trial.command("dispatch", &served.app);
+    let slow = slow.env("PATH", path).spawn().unwrap();
+    pause.wait();
+    let former = std::mem::replace(&mut served.trial.dispatch_key, random());
+    let app = served.app.clone();
+    served.trial.renews(&app, &former, &["--include-history"]);
+    pause.open();
+    let out = served.trial.quiet(slow.wait_with_output().unwrap());
+    assert!(out.stderr.starts_with(b"Q502 "), "{out:?}");
+    assert_eq!(served.pass()["sent"], 2);
+    assert_eq!(served.trial.seen()["pages long-3"], 3);
+    assert_eq!(served.get("p1")["value"]["stage"], "Complete");
+}
+
 /// Time the pages of a sequence behind a long history. Run with
 /// `AIV_HISTORY=10000 cargo test … -- --ignored --exact sequence::sequence_cost --nocapture`.
 /// Half of the history are decisions that an earlier queue may have sent.

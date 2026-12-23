@@ -339,6 +339,27 @@ The count was right about the chain that its author had in mind and silent about
 
 *What Aiv could have refused.* The state of a delivery is a closed set of nine words, and the installer is written in Erlang, where a list of three says nothing about the other six. In Aiv the same question is a `case` over the type, and one without a row for `Cancelled` does not compile. A wildcard would still have hidden it, which is the [first proposal](#a-wildcard-may-only-refuse) again: the row that nobody wrote may only refuse.
 
+**The fifth review, O20.** The fix of O19 kept a closed delivery closed by pairing its old ticket with its new one. A project without the tag has no new ticket, so the pair was dropped. When the tag came back, the delivery was sent again, and with a new dispatch key the provider charged twice. The chapter said "No flag opens it again", and its test walked one path.
+
+*What Aiv could have refused.* A ticket names a request and a closure is about a decision. In Erlang both are 32 bytes, so nothing objected when one stood in for the other. With two opaque types a closure could only be stored and looked up under a decision, and the code that paired tickets would not compile. That helps an author who has seen that there are two things. This one had not. What would have shown it is a list of promises, each with "in every order" behind it.
+
+**The fifth review, O21.** An operator closed a delivery whose sender was slow. Then the sender woke with the provider's answer. It updated the row "if it is still sending or unknown", found none and went on. The provider had charged and nothing said so.
+
+*What Aiv could have refused.* The statement returned that it had changed no row, and the code ignored it. In Aiv an update that may miss would return a `Result`, and T004 refuses a function that drops one.
+
+**The fifth review, O22, by reading.** A pass that sleeps through an installation wakes up in front of another queue with the same name and stages its own tickets there. Those tickets come from another key, so either a page is asked for twice or every later pass stops, because the queue holds a job that is not in the ledger. The proof of the queue was checked once, at the start.
+
+**Five reviews, one mistake.** O16, O18, O19, O20 and O21 are orders of events. Each fix closed the order in the report, and the next reviewer took another one. The author's tests are stories too, and an author does not write the story that did not come to mind. So the queue now has [seven promises](outbound.md#what-the-queue-promises), and a [test](../../tools/cli/tests/delivery_postgres/promises.rs) makes up the stories. Its expectations come from the promises and use only what is visible from outside.
+
+**Its first version found nothing, and that was the lesson.** It chose each step by chance. 24 stories passed on `946d301`, which breaks three promises. The test counts how often a story gets to the places that matter, and the count explained it: one story of 24 closed a delivery whose record still asked. The steps now depend on what is open, waiting or asleep. The same 24 seeds then broke a promise in five stories on that commit. A green test that makes up its own input says nothing until it has failed on a known defect.
+
+**Then its oracle was wrong, twice in the same place.** It let an answer to a lookup return after a closure and did not demand it, so a planted defect that drops the answer passed 48 stories. In a run of 80 it also called four correct reports a broken promise, because it noted that an answer was due after it had read the report. Both were found by reading the story of a failure and by planting the defect again, never by a green run.
+
+**What it found in the queue, O23 and O24.** Both are open. They are written down before they are repaired.
+
+- **O23.** A payment waits. The next project has no call for its tag, and the operator changes the dispatch key and does not give the former one. The installation is accepted, nobody sends the payment and nobody is told. With the former key it is refused, as promise 6 says. The code reads the former selector only after it has recognised the key, although the selector is stored in plain text beside it. This is older than the test: `946d301` does the same in the same story, and five reviews did not meet it.
+- **O24.** The review shows an answer, and a person closes the delivery. Then the first host wakes up with the same answer, and the delivery returns to the review a second time. Nothing is sent. The person is asked again about something that they have settled. The fix of O21 brought this in. It checks whether an answer was seen in one of the two tables that it updates.
+
 **Found on the way, U1.** While a page got its first queue, its author called the form's button `send`. The host accepts one name, `save`. `aivk check` printed `OK` and each load of the page answered 503 without a reason. It is O11 in another place: the check of the source and the host that renders the page each decide what a valid page is. It is open. The page is a value that the program computes, so `check` would have to render it once with sample data, or the type of the action would have to allow nothing else.
 
 ## Where the defects lived

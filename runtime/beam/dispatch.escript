@@ -30,7 +30,7 @@ dispatch_main([Space, Selector, Destination | Args]) ->
         <<Key:32/binary>> = binary:decode_hex(list_to_binary(os:getenv("AIV_DISPATCH_KEY"))),
         true = Key =/= binary:decode_hex(list_to_binary(os:getenv(Env))),
         Names = [list_to_binary(Name) || Name <- [Selector,Destination]],
-        {Selection,Proof} = selection(Ns,Key,Names),
+        {Choice,Proof} = selection(Ns,Key,Names),
         true = os:unsetenv(Env),
         true = os:unsetenv("AIV_DISPATCH_KEY"),
         Former = [Old || Hex <- [os:getenv("AIV_DISPATCH_PREVIOUS_KEY")], Hex =/= false,
@@ -41,7 +41,7 @@ dispatch_main([Space, Selector, Destination | Args]) ->
             ["install", Role, History] ->
                 Admin = pg_connect("AIV_ADMIN_DATABASE_URL"),
                 true = os:unsetenv("AIV_ADMIN_DATABASE_URL"),
-                install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof,History,Names,Selection,[Key|Former]);
+                install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof,History,Names,Choice,[Key|Former]);
             _ ->
                 Source = pg_options("AIV_DATABASE_URL"),
                 Sink = pg_options("AIV_DISPATCH_DATABASE_URL"),
@@ -51,7 +51,8 @@ dispatch_main([Space, Selector, Destination | Args]) ->
                 true = os:unsetenv("AIV_DATABASE_URL"),
                 true = os:unsetenv("AIV_DISPATCH_DATABASE_URL"),
                 Sender = proplists:get_value(username,Sink),
-                check_queue(Writer,Schema,Service,Sender,Proof),
+                Epoch = check_queue(Writer,Schema,Service,Sender,Proof,Destination),
+                Selection = setelement(4,Choice,Epoch),
                 execute(Args,Reader,Ns,Seal,Selection,Writer,Schema)
         end,
         %% The inbox has no outcome. Its report keeps the original counters.
@@ -75,11 +76,53 @@ selection(Ns,Key,[Selector,Calls]) ->
                     case Call of <<"inbox">> -> []; _ -> [<<"aiv/call/1">>,0,Call,0] end]}
               || {Tag,Call} <- lists:zip(binary:split(Tags,<<",">>,[global]),binary:split(Calls,<<",">>,[global]))],
     Proof = crypto:mac(hmac,sha256,Key,[[Scope || {_,Scope} <- Routes],<<"binding">>]),
-    {{Field,maps:from_list(Routes),Key},Proof}.
+    {{Field,maps:from_list(Routes),Key,none},Proof}.
 
 %% The host names each conclusion after its ticket and what it is about.
 delivery_id(Ticket,Kind) ->
     binary:encode_hex(crypto:hash(sha256,[<<"aiv/delivery/1">>,0,atom_to_binary(Kind),0,Ticket]),lowercase).
+
+%% A ticket names a request: this commit, by this call, for this tag. An
+%% operator closes a decision, and that has to outlive the calls and the tags of
+%% a project. So a commit also has a name that depends on nothing but the key.
+commit(Ns,Key,Bytes) -> crypto:mac(hmac,sha256,Key,[<<"aiv/commit/1">>,0,Ns,0,Bytes]).
+
+%% Says which key a queue has, whatever its project was.
+mark(Ns,Key) -> crypto:mac(hmac,sha256,Key,[<<"aiv/queue/1">>,0,Ns]).
+
+%% Which decision a commit belongs to. A person's commit starts one. What the
+%% queue writes about a request continues it, whatever is written in between,
+%% and so does the next request of a sequence. After the note that an outcome
+%% is unknown, people may edit the record as long as they leave the tag alone,
+%% and it is still the same decision. The root is the ticket of its first
+%% request, or the one that a closed delivery had when it was closed. The walk
+%% brings the revisions of a record in order.
+lineage(Ns,Key,{Field,_,_,_} = Selection,Closed,
+        #{<<"id">> := Id,<<"key">> := Record,<<"value">> := Value} = Command,Bytes) ->
+    {Known,Noted} = case get(aiv_lineage) of {Record,Before,Note} -> {Before,Note}; _ -> {#{},none} end,
+    Commit = commit(Ns,Key,Bytes),
+    Tag = maps:get(Field,Value),
+    {Old,From,Next} = case {Closed,Known,Noted} of
+        {#{Commit := {Ticket,First}},_,_} -> {[Ticket],First,none};
+        {_,#{Id := {First,unknown}},_} -> {[],First,{First,Tag}};
+        {_,#{Id := {First,_}},_} -> {[],First,none};
+        {_,_,{First,Tag}} -> {[],First,Noted};
+        _ -> {[],none,none}
+    end,
+    Mine = [Ticket || {ok,Ticket} <- [selected(Selection,Command,Bytes)]],
+    Root = case From of none -> hd(Mine ++ [none]); _ -> From end,
+    put(aiv_lineage,{Record,maps:merge(Known,
+        #{delivery_id(Ticket,Kind) => {Root,Kind} || Ticket <- Old ++ Mine,
+          Kind <- [answered,refused,lookup,full,unsent,unknown]}),Next}),
+    {Commit,Root,Mine}.
+
+%% The queue that this pass checked is still the one that is installed. The
+%% transaction keeps it so until it ends. A pass that sleeps through an
+%% installation would write its tickets into the next queue.
+fence(_,_,none) -> ok;
+fence(Queue,S,Epoch) ->
+    #{rows := [[Epoch]]} = pg_query(Queue,<<"SELECT epoch FROM ",S/binary,".binding WHERE singleton">>,[]),
+    ok.
 
 %% shortcut: one walk over the ledger has ten minutes, read in parts when a history needs more.
 walk(Pool,Fun) ->
@@ -122,7 +165,7 @@ lock(Queue,S) ->
         _ -> timer:sleep(200), lock(Queue,S)
     end.
 
-install(Admin,Ns,Seal,S,Service,Sender,Proof,History,[Selector,Calls],Selection,Keys) ->
+install(Admin,Ns,Seal,S,Service,Sender,Proof,History,[Selector,Calls],Selection,[Key|_] = Keys) ->
     walk(Admin, fun(Conn) ->
         Ledger = pg_schema(Ns),
         pg_query(Conn,<<"LOCK TABLE ",Ledger/binary,".contract IN ACCESS SHARE MODE">>,[]),
@@ -135,8 +178,8 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,History,[Selector,Calls],Selection,
         Role = <<$",Sender/binary,$">>,
         %% One namespace has one immutable selector. A queue for other calls
         %% takes the place of the one that is there, once nothing in it is open.
-        Past = case Calls of
-            <<"inbox">> -> [];
+        {Past,Closed} = case Calls of
+            <<"inbox">> -> {[],[]};
             _ -> replace(Conn,Ns,Ledger,Seal,S,{Sender,Proof},History,Selection,Keys)
         end,
         lists:foreach(fun(SQL) -> pg_query(Conn,SQL,[]) end, [
@@ -144,13 +187,14 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,History,[Selector,Calls],Selection,
             <<"REVOKE ALL ON SCHEMA ",S/binary," FROM PUBLIC">>,
             <<"CREATE TABLE ",S/binary,".binding("
               "singleton boolean PRIMARY KEY CHECK(singleton),sender name NOT NULL,proof bytea NOT NULL,"
-              "selector text NOT NULL,calls text NOT NULL)">>,
+              "selector text NOT NULL,mark bytea NOT NULL,epoch bytea NOT NULL)">>,
             <<"CREATE TABLE ",S/binary,".jobs("
               "ticket bytea PRIMARY KEY CHECK(octet_length(ticket)=32),"
               "state text NOT NULL DEFAULT 'pending' CHECK(state IN "
               "('pending','active','sending','sent','refused','unknown','escalated','cancelled','dead')),"
               "attempt smallint NOT NULL DEFAULT 0 CHECK(attempt BETWEEN 0 AND 3),"
               "owner bytea, expires timestamptz, answer bytea CHECK(octet_length(answer)<=65536),"
+              "commit bytea, root bytea,"
               "CHECK((state IN ('active','sending'))=(expires IS NOT NULL)),"
               "CHECK(owner IS NULL OR octet_length(owner)=16))">>,
             <<"CREATE INDEX ON ",S/binary,".jobs(state,ticket) WHERE state IN ('pending','active')">>,
@@ -160,60 +204,62 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,History,[Selector,Calls],Selection,
               "PRIMARY KEY(ticket,attempt),UNIQUE(ticket,owner))">>,
             <<"CREATE TABLE ",S/binary,".inbox("
               "ticket bytea PRIMARY KEY,owner bytea NOT NULL,received timestamptz NOT NULL DEFAULT clock_timestamp(),"
-              "FOREIGN KEY(ticket,owner) REFERENCES ",S/binary,".ownership(ticket,owner))">>,
+              "FOREIGN KEY(ticket,owner) REFERENCES ",S/binary,".ownership(ticket,owner))">> |
+            %% What an operator closed. Every later queue takes these rows over.
+            %% The owner is the sender whose answer may still arrive.
+            [<<"CREATE TABLE ",S/binary,".closed("
+               "ticket bytea PRIMARY KEY,root bytea NOT NULL,commit bytea NOT NULL,owner bytea,"
+               "state text NOT NULL DEFAULT 'closed' CHECK(state IN ('closed','escalated')),"
+               "answer bytea CHECK(octet_length(answer)<=65536))">> || Calls =/= <<"inbox">>]
+        ]),
+        lists:foreach(fun(SQL) -> pg_query(Conn,SQL,[]) end, [
             <<"REVOKE ALL ON ALL TABLES IN SCHEMA ",S/binary," FROM PUBLIC">>,
             <<"GRANT USAGE ON SCHEMA ",S/binary," TO ",Role/binary>>,
             <<"GRANT SELECT ON ALL TABLES IN SCHEMA ",S/binary," TO ",Role/binary>>,
-            <<"GRANT INSERT(ticket), UPDATE(state,attempt,owner,expires,answer) ON ",S/binary,".jobs TO ",Role/binary>>,
+            <<"GRANT INSERT(ticket,commit,root,state), UPDATE(state,attempt,owner,expires,answer) ON ",
+              S/binary,".jobs TO ",Role/binary>>,
             <<"GRANT INSERT(ticket,attempt,owner) ON ",S/binary,".ownership TO ",Role/binary>>,
-            <<"GRANT INSERT(ticket,owner) ON ",S/binary,".inbox TO ",Role/binary>>
+            <<"GRANT INSERT(ticket,owner) ON ",S/binary,".inbox TO ",Role/binary>> |
+            [<<"GRANT INSERT(ticket,root,commit,owner), UPDATE(state,owner,answer) ON ",
+               S/binary,".closed TO ",Role/binary>> || Calls =/= <<"inbox">>]
         ]),
-        pg_query(Conn,<<"INSERT INTO ",S/binary,".binding VALUES(true,$1,$2,$3,$4)">>,[Sender,Proof,Selector,Calls]),
+        pg_query(Conn,<<"INSERT INTO ",S/binary,".binding VALUES(true,$1,$2,$3,$4,$5)">>,
+                 [Sender,Proof,Selector,mark(Ns,Key),crypto:strong_rand_bytes(16)]),
         pg_audit(Conn,Ns),
         _ = [pg_query(Conn,<<"INSERT INTO ",S/binary,".jobs(ticket,state) "
                              "SELECT t,'cancelled' FROM unnest($1::bytea[]) t">>,[Part]) || Part <- parts(Past)],
+        _ = [pg_query(Conn,<<"INSERT INTO ",S/binary,".closed(ticket,root,commit,owner) VALUES($1,$2,$3,$4)">>,Row)
+             || Row <- Closed],
         case Calls of <<"inbox">> -> #{installed=>true}; _ -> #{installed=>true,skipped=>length(Past)} end
     end).
 
 %% A new queue gives old commits new tickets, and a provider would take them
-%% for new requests. Return the tickets that begin closed. Without a flag that
-%% is every commit up to now. A transaction that commits later is not in this
-%% snapshot and stays eligible. With --include-history it is every commit that
-%% the former queue sent or that an operator closed there. Closed stays closed.
-%% A delivery without an end would be forgotten. Refuse to replace it, or to
-%% begin without it, and name it.
+%% for new requests. Return the tickets that begin closed: a commit that is not
+%% the last of its record asks for nothing any more, and what an operator closed
+%% stays closed. A transaction that commits later is not in this snapshot and
+%% stays eligible. Also return the closed deliveries themselves, under the new
+%% key. A delivery without an end would be forgotten. Refuse to replace it, or
+%% to begin without it, and name it.
 replace(Conn,Ns,Ledger,Seal,S,Binding,History,Selection,Keys) ->
-    {Known,Former,Jobs} = former(Conn,Ns,S,Binding,Keys),
-    {Last,Begun,Past,Links} = survey(Conn,Ledger,Seal,Selection,Former,Jobs),
-    Named = maps:from_list(Begun),
-    Doubt = [begin
-        Base = #{state=>State,ticket=>binary:encode_hex(Ticket,lowercase)},
-        case Named of #{Ticket := Key} -> Base#{key=>Key}; _ -> Base end
-    end || {Ticket,State} <- maps:to_list(Jobs)],
-    Closed = maps:from_keys(case Known of
-        linked -> [Ticket || Part <- parts(lists:append([Asked || {_,Asked,_} <- Last])),
-                   #{rows := Rows} <- [pg_query(Conn,<<"SELECT ticket FROM ",S/binary,".jobs "
-                       "WHERE state='cancelled' AND ticket=ANY($1)">>,[Part])], [Ticket] <- Rows];
-        _ -> []
-    end,closed),
-    %% With --include-history the operator answers for what no queue remembers,
-    %% and the new queue sends what waits. It has no call for a removed tag. A
-    %% queue under a key that nobody gave remembers, and cannot be asked.
-    Open = Doubt ++ [#{key=>Key,state=>State} || {Key,Asked,State} <- Last,
-                     History =:= "new" orelse State =:= removed orelse Known =:= foreign,
-                     not lists:any(fun(T) -> is_map_key(T,Jobs) orelse is_map_key(T,Closed) end,Asked)],
-    Open =:= [] orelse throw({refused,#{open=>length(Open),foreign=>Known =:= foreign,
-                                        deliveries=>lists:sublist(Open,32)}}),
-    Begin = case {History,Known} of
-        {"new",_} -> Past;
-        {"all",linked} -> [Ticket || Part <- parts(Links),
-            #{rows := Rows} <- [pg_query(Conn,<<"SELECT l.new FROM unnest($1::bytea[],$2::bytea[]) l(old,new) "
-                "JOIN ",S/binary,".jobs j ON j.ticket=l.old WHERE j.state NOT IN ('pending','active','dead')">>,
-                [[Old || {Old,_} <- Part],[New || {_,New} <- Part]])], [Ticket] <- Rows];
-        {"all",_} -> []
+    {Former,Doubt,Closed} = former(Conn,Ns,S,Binding,Keys),
+    Refuse = fun(Open) ->
+        throw({refused,#{open=>length(Open),deliveries=>lists:sublist(Open,32)}})
     end,
-    Known =:= none orelse pg_query(Conn,<<"DROP SCHEMA ",S/binary," CASCADE">>,[]),
-    Begin.
+    Show = fun(Ticket,State) -> #{state=>State,ticket=>binary:encode_hex(Ticket,lowercase)} end,
+    %% Nobody can say which records these are without the key that named them.
+    Former =:= foreign andalso Doubt ++ Closed =/= [] andalso
+        Refuse([Show(Ticket,State) || [Ticket,State,_] <- Doubt] ++ [Show(Ticket,closed) || [Ticket|_] <- Closed]),
+    {Last,Named,Past,Kept} = survey(Conn,Ns,Ledger,Seal,Selection,Former,Doubt,Closed),
+    %% With --include-history the operator answers for what no queue remembers,
+    %% and the new queue sends what waits. It has no call for a removed tag.
+    Open = [case Named of #{Commit := Key} -> (Show(Ticket,State))#{key=>Key}; _ -> Show(Ticket,State) end
+            || [Ticket,State,Commit] <- Doubt] ++
+           [#{key=>Key,state=>State} || {Key,State} <- Last, History =:= "new" orelse State =:= removed],
+    Open =:= [] orelse Refuse(Open),
+    %% The ledger is the one that the closed deliveries came from.
+    true = map_size(Kept) =:= length(Closed),
+    Former =:= none orelse pg_query(Conn,<<"DROP SCHEMA ",S/binary," CASCADE">>,[]),
+    {Past,[[Ticket,Root,maps:get(Commit,Kept),Owner] || [Ticket,Root,Commit,Owner] <- Closed]}.
 
 %% One statement takes a bounded number of values.
 parts([]) -> [];
@@ -224,106 +270,126 @@ parts(List) ->
 %% The queue that is there, under a lock that no sender can pass. It can only
 %% mark a request before the lock, and then the mark is here to read. In these
 %% states bytes may have left the host, and nobody has closed the delivery.
-%% Its tickets can be computed again only with its own key and record type. The
-%% proof says which of the given keys that is.
+%% Everybody takes the tables in this order. Its commits can be named again only
+%% with its own key.
 former(Conn,Ns,S,Binding,Keys) ->
     case pg_query(Conn,<<"SELECT to_regclass($1::text) IS NULL">>,[<<S/binary,".jobs">>]) of
-        #{rows := [[true]]} -> {none,[],#{}};
+        #{rows := [[true]]} -> {none,[],[]};
         _ ->
-            pg_query(Conn,<<"LOCK TABLE ",S/binary,".jobs IN ACCESS EXCLUSIVE MODE">>,[]),
-            #{rows := [[Sender,Proof,Selector,Calls]]} = pg_query(Conn,
-                <<"SELECT sender::text,proof,selector,calls FROM ",S/binary,".binding WHERE singleton">>,[]),
+            pg_query(Conn,<<"LOCK TABLE ",S/binary,".binding,",S/binary,".jobs,",S/binary,".closed "
+                            "IN ACCESS EXCLUSIVE MODE">>,[]),
+            #{rows := [[Sender,Proof,Selector,Mark]]} = pg_query(Conn,
+                <<"SELECT sender::text,proof,selector,mark FROM ",S/binary,".binding WHERE singleton">>,[]),
             %% The same queue again would only lose its receipts.
-            true = {Sender,Proof} =/= Binding andalso Calls =/= <<"inbox">>,
-            #{rows := Rows} = pg_query(Conn,
-                <<"SELECT ticket,state FROM ",S/binary,".jobs WHERE state IN ('sending','unknown','escalated')">>,[]),
-            Found = [Selection || Key <- Keys, {Selection,Same} <- [selection(Ns,Key,[Selector,Calls])], Same =:= Proof],
-            {case Found of [] -> foreign; _ -> linked end,lists:sublist(Found,1),
-             maps:from_list([{Ticket,State} || [Ticket,State] <- Rows])}
+            true = {Sender,Proof} =/= Binding,
+            #{rows := Doubt} = pg_query(Conn, <<
+                "SELECT ticket,state,commit FROM ",S/binary,".jobs WHERE state IN ('sending','unknown','escalated') "
+                "UNION SELECT ticket,state,commit FROM ",S/binary,".closed WHERE state='escalated'"
+            >>,[]),
+            #{rows := Closed} = pg_query(Conn,<<"SELECT ticket,root,commit,owner FROM ",S/binary,".closed">>,[]),
+            [Field,Tags] = binary:split(Selector,<<"=">>),
+            {case [Key || Key <- Keys, mark(Ns,Key) =:= Mark] of
+                [] -> foreign;
+                [Key|_] -> {Field,binary:split(Tags,<<",">>,[global]),Key}
+             end,Doubt,Closed}
     end.
 
-%% Read every record to its last revision and return those that are not
-%% settled, with the tickets of the last request. A record that still asks for
-%% a call waits. If the revision is the queue's own note that nobody knows the
-%% outcome, it is unknown. The ledger says so even after somebody dropped the
-%% queue. Also name the record of each open job, list the tickets that the new
-%% queue gives to the past, and pair them with those of the former queue.
-survey(Conn,Ledger,Seal,Selection,Former,Jobs) ->
-    Keep = fun({_,_,State} = Last,Open) when State =/= settled -> [Last|Open]; (_,Open) -> Open end,
-    put(aiv_survey,{none,[],[],[],[]}),
+%% Read every record to its last commit and return those that are not settled. A
+%% record that still asks for a call waits, unless an operator closed it. If the
+%% last commit is the queue's own note that nobody knows the outcome, it is
+%% unknown. The ledger says so even after somebody dropped the queue. Also name
+%% the record of each open job, list the tickets that begin closed in the new
+%% queue, and give each closed commit its name under the new key.
+survey(Conn,Ns,Ledger,Seal,{_,_,New,_} = Selection,Former,Doubt,Closed) ->
+    {Field,Tags,Key} = case Former of {_,_,_} -> Former; _ -> {none,[],New} end,
+    Known = #{Commit => {Ticket,Root} || [Ticket,Root,Commit,_] <- Closed},
+    Roots = #{Root => closed || [_,Root|_] <- Closed},
+    Commits = #{Commit => open || [_,_,Commit] <- Doubt},
+    Tickets = #{Ticket => open || [Ticket|_] <- Doubt},
+    End = fun
+        ({Record,_,Mine,State},Open,Past) ->
+            {case State of settled -> Open; closed -> Open; _ -> [{Record,State}|Open] end,
+             case State of closed -> Mine ++ Past; _ -> Past end};
+        (none,Open,Past) -> {Open,Past}
+    end,
+    put(aiv_survey,{none,[],#{},[],#{}}),
     pg_cursor(Conn,Ledger),
-    _ = pg_walk(Conn,Seal,fun(_,#{<<"id">> := Id,<<"key">> := Key} = Command,Bytes) ->
-        {Last,Open,Begun,Past,Links} = get(aiv_survey),
-        {Before,Rest} = case Last of
-            {Key,Asked,_} -> {Asked,Open};
-            _ -> {[],Keep(Last,Open)}
+    _ = pg_walk(Conn,Seal,fun(_,#{<<"id">> := Id,<<"key">> := Record,<<"value">> := Value} = Command,Bytes) ->
+        {Last,Open,Named,Past,Kept} = get(aiv_survey),
+        {Commit,Root,Mine} = lineage(Ns,Key,Selection,Known,Command,Bytes),
+        {Before,{Rest,Over}} = case Last of
+            {Record,Asked,Earlier,_} -> {Asked,{Open,Earlier ++ Past}};
+            _ -> {[],End(Last,Open,Past)}
         end,
-        [Mine,Theirs] = [[Ticket || Each <- Queue, {ok,Ticket} <- [selected(Each,Command,Bytes)]]
-                         || Queue <- [[Selection],Former]],
-        Asks = lists:usort(Mine ++ Theirs),
-        Now = case {Asks,Mine} of
-            {[],_} ->
-                Lost = lists:member(Id,[delivery_id(Ticket,unknown) || Ticket <- Before]),
-                {Key,Before,case Lost of true -> unknown; false -> settled end};
-            {_,[]} -> {Key,Asks,removed};
-            _ -> {Key,Asks,waiting}
+        Asks = Mine =/= [] orelse lists:member(maps:get(Field,Value,none),Tags),
+        State = if
+            is_map_key(Root,Roots) -> closed;
+            is_map_key(Commit,Commits) -> settled;
+            Asks, Mine =:= [] -> removed;
+            Asks -> waiting;
+            true ->
+                Lost = [delivery_id(Ticket,unknown) || Ticket <- Before, not is_map_key(Ticket,Tickets)],
+                case lists:member(Id,Lost) of true -> unknown; false -> settled end
         end,
-        Found = [{Ticket,Key} || Ticket <- Asks, is_map_key(Ticket,Jobs)],
-        put(aiv_survey,{Now,Rest,Found ++ Begun,Mine ++ Past,
-                        [{Old,New} || Old <- Theirs, New <- Mine] ++ Links}),
+        put(aiv_survey,{{Record,case Mine of [] -> Before; _ -> Mine end,Mine,State},Rest,
+                        case Commits of #{Commit := _} -> Named#{Commit => Record}; _ -> Named end,Over,
+                        case Known of #{Commit := _} -> Kept#{Commit => commit(Ns,New,Bytes)}; _ -> Kept end}),
         ok
     end),
-    {Last,Open,Begun,Past,Links} = erase(aiv_survey),
-    {Keep(Last,Open),Begun,Past,Links}.
+    {Last,Open,Named,Past,Kept} = erase(aiv_survey),
+    {Rest,Over} = End(Last,Open,Past),
+    {Rest,Named,Over,Kept}.
 
-selected({Field,Routes,Key},#{<<"value">>:=Value},Bytes) ->
+selected({Field,Routes,Key,_},#{<<"value">>:=Value},Bytes) ->
     case maps:find(maps:get(Field,Value),Routes) of
         {ok,Scope} -> {ok,crypto:mac(hmac,sha256,Key,[Scope,<<"event">>,0,Bytes])};
         error -> false
     end.
 
-check_queue(Pool,S,Service,Sender,Proof) ->
+check_queue(Pool,S,Service,Sender,Proof,Destination) ->
+    Tables = case Destination of "inbox" -> 4; _ -> 5 end,
     tx(Pool,fun(Conn) ->
         restricted(Conn,S,Service,Sender),
         #{rows := [[Sender,Sender,Sender,Proof,true]]} = pg_query(Conn, <<
             "SELECT current_user::text,session_user::text,sender::text,proof,"
             "current_setting('synchronous_commit')='on' AND "
             "NOT has_schema_privilege($1::name,$2::text,'USAGE') AND "
-            "(SELECT count(*)=4 AND bool_and(c.relpersistence='p' AND c.relowner=n.nspowner "
+            "(SELECT count(*)=$3 AND bool_and(c.relpersistence='p' AND c.relowner=n.nspowner "
             " AND NOT c.relrowsecurity AND NOT c.relhasrules "
             " AND NOT EXISTS (SELECT FROM pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal) "
             " AND NOT has_table_privilege(c.oid,'DELETE,TRUNCATE,TRIGGER,REFERENCES,MAINTAIN') "
-            " AND (c.relname='jobs' OR NOT has_any_column_privilege(c.oid,'UPDATE')) "
+            " AND (c.relname IN ('jobs','closed') OR NOT has_any_column_privilege(c.oid,'UPDATE')) "
             " AND (c.relname<>'binding' OR NOT has_any_column_privilege(c.oid,'INSERT'))) "
             " FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
             " WHERE n.nspname=$2 AND c.relkind='r') "
             "FROM ",S/binary,".binding WHERE singleton"
-        >>,[Service,S]),
-        ok
+        >>,[Service,S,Tables]),
+        case Destination of
+            "inbox" -> none;
+            _ ->
+                #{rows := [[Epoch]]} = pg_query(Conn,<<"SELECT epoch FROM ",S/binary,".binding WHERE singleton">>,[]),
+                Epoch
+        end
     end).
 
 -ifdef(AIV_DELIVERY).
 -define(DELIVER(Reader,Ns,Seal,Selection,Writer,S,Workers,Limit,Open),
         delivery({postgres,Reader,{pg_schema(Ns),Seal}},Selection,Writer,S,Workers,Limit,Open)).
 -define(STEPS(Source,Command,Ticket,Tag), delivery_steps(Source,Command,Ticket,Tag)).
--define(OPEN(Queue,S,Report), Report#{open=>delivery_open(Queue,S)}).
+-define(OPEN(Queue,S,Late,Report), Report#{open=>Late ++ delivery_open(Queue,S)}).
 -else.
 -define(STEPS(Source,Command,Ticket,Tag), <<>>).
 -define(DELIVER(Reader,Ns,Seal,Selection,Writer,S,Workers,Limit,Open),
         begin _ = {Selection,Open}, supervise(Writer,S,Workers,Limit,#{claims=>0,worker_failures=>0}) end).
--define(OPEN(Queue,S,Report), Report).
+-define(OPEN(Queue,S,Late,Report), begin _ = Late, Report end).
 -endif.
 
 execute(["status"],Reader,Ns,Seal,Selection,Writer,S) ->
     reconcile(Reader,Ns,Seal,Selection,Writer,S,status);
-execute(["cancel",Hex],Reader,Ns,Seal,_,Writer,S) ->
+execute(["cancel",Hex],Reader,Ns,Seal,{_,_,_,Epoch},Writer,S) ->
     tx(Reader,fun(Conn) -> pg_start(Conn,Ns,{pg_schema(Ns),Seal}) end),
     <<Ticket:32/binary>> = binary:decode_hex(list_to_binary(Hex)),
-    #{num_rows:=N} = pg_query(Writer, <<
-        "UPDATE ",S/binary,".jobs SET state='cancelled',expires=NULL "
-        "WHERE ticket=$1 AND state IN ('pending','active','unknown','escalated')"
-    >>,[Ticket]),
-    #{cancelled=>N =:= 1};
+    #{cancelled=>close(Epoch,Writer,S,Ticket)};
 execute([Action,Capacity,Concurrency],Reader,Ns,Seal,Selection,Writer,S) ->
     Limit = list_to_integer(Capacity),
     Workers = list_to_integer(Concurrency),
@@ -334,47 +400,106 @@ execute([Action,Capacity,Concurrency],Reader,Ns,Seal,Selection,Writer,S) ->
     end,
     #{staged := Staged} = Scan,
     Report = maps:merge(maps:remove(open,Scan),maps:remove(followed,Done)),
-    maps:merge(Report#{staged:=Staged+maps:get(followed,Done,0)},status(Writer,S)).
+    maps:merge(Report#{staged:=Staged+maps:get(followed,Done,0)},late(Selection,Writer,S,status(Writer,S))).
+
+%% A person closes a delivery, and with it the decision that it belongs to. No
+%% request of that decision leaves after this. The scan lock keeps a pass from
+%% staging one meanwhile. Keep who sent it, because the answer may still come.
+%% Who has seen an answer needs no other.
+close(none,Pool,S,Ticket) ->
+    #{num_rows:=N} = pg_query(Pool, <<
+        "UPDATE ",S/binary,".jobs SET state='cancelled',expires=NULL "
+        "WHERE ticket=$1 AND state IN ('pending','active')"
+    >>,[Ticket]),
+    N =:= 1;
+close(Epoch,Pool,S,Ticket) ->
+    walk(Pool,fun(Queue) ->
+        lock(Queue,S),
+        fence(Queue,S,Epoch),
+        #{num_rows := Here} = pg_query(Queue, <<
+            "WITH one AS (UPDATE ",S/binary,".jobs SET state='cancelled',expires=NULL "
+            "WHERE ticket=$1 AND state IN ('pending','active','unknown','escalated') "
+            "RETURNING ticket,root,commit,CASE WHEN answer IS NULL THEN owner END) "
+            "INSERT INTO ",S/binary,".closed(ticket,root,commit,owner) SELECT * FROM one "
+            "ON CONFLICT (ticket) DO UPDATE SET state='closed',owner=NULL"
+        >>,[Ticket]),
+        #{num_rows := There} = pg_query(Queue, <<
+            "UPDATE ",S/binary,".closed SET state='closed',owner=NULL WHERE ticket=$1 AND state='escalated'"
+        >>,[Ticket]),
+        pg_query(Queue, <<
+            "UPDATE ",S/binary,".jobs SET state='cancelled',expires=NULL "
+            "WHERE state IN ('pending','active') AND root IN (SELECT root FROM ",S/binary,".closed)"
+        >>,[]),
+        Here + There > 0
+    end).
+
+%% An answer can arrive for a delivery that an operator closed in a former
+%% queue. This one has no job for it, and it counts all the same.
+late({_,_,_,none},_,_,Report) -> Report;
+late(_,Pool,S,#{escalated := N} = Report) ->
+    #{rows := [[Late]]} = pg_query(Pool, <<
+        "SELECT count(*) FROM ",S/binary,".closed c WHERE state='escalated' AND NOT EXISTS "
+        "(SELECT FROM ",S/binary,".jobs j WHERE j.ticket=c.ticket AND j.state='escalated')"
+    >>,[]),
+    Report#{escalated:=N+Late}.
 
 %% The committed frame itself is the durable pending fact. A crash between
 %% commit and this scan cannot lose work. A discarded scan publishes no jobs.
 %% Scan a complete snapshot before exposing any new ticket. Only keyed opaque
 %% identifiers ever enter the temporary table, with a fixed 16-frame cursor.
-reconcile(Reader,Ns,Seal,Selection,Writer,S,Limit) ->
+reconcile(Reader,Ns,Seal,{Field,_,Key,Epoch} = Selection,Writer,S,Limit) ->
+    %% What former queues closed does not change while this one is installed, and
+    %% a job of this one names its own root. Read it before the transaction. A
+    %% lock on that table through a long walk would stop an installation.
+    Rows = case Epoch of
+        none -> [];
+        _ -> maps:get(rows,pg_query(Writer,<<"SELECT ticket,root,commit,state FROM ",S/binary,".closed">>,[]))
+    end,
+    Closed = #{Commit => {Ticket,Root} || [Ticket,Root,Commit,_] <- Rows},
+    Late = #{Commit => Ticket || [Ticket,_,Commit,<<"escalated">>] <- Rows},
     walk(Writer,fun(Queue) ->
         lock(Queue,S),
         pg_query(Queue,<<"CREATE TEMP TABLE aiv_selection("
-                         "ticket bytea PRIMARY KEY,source bytea,revision bigint,steps bytea) ON COMMIT DROP">>,[]),
-        {Field,_,_} = Selection,
+                         "ticket bytea PRIMARY KEY,source bytea,revision bigint,steps bytea,"
+                         "commit bytea,root bytea) ON COMMIT DROP">>,[]),
         %% One round trip for many rows. A long history has thousands.
         Flush = fun() ->
-            {_,Rows} = put(aiv_selection,{0,[]}),
-            Columns = [[element(I,Row) || Row <- Rows] || I <- [1,2,3,4]],
+            {_,Found} = put(aiv_selection,{0,[]}),
+            Columns = [[element(I,Row) || Row <- Found] || I <- lists:seq(1,6)],
             pg_query(Queue,<<"INSERT INTO pg_temp.aiv_selection SELECT * FROM "
-                             "unnest($1::bytea[],$2::bytea[],$3::bigint[],$4::bytea[])">>,Columns)
+                             "unnest($1::bytea[],$2::bytea[],$3::bigint[],$4::bytea[],$5::bytea[],$6::bytea[])">>,Columns)
         end,
         put(aiv_selection,{0,[]}),
+        put(aiv_late,[]),
         Read = walk(Reader,fun(Conn) ->
             Schema = pg_schema(Ns),
             pg_start(Conn,Ns,{Schema,Seal}),
             pg_cursor(Conn,Schema),
             Count = pg_walk(Conn,Seal,fun(_,Command,Bytes) ->
-                case selected(Selection,Command,Bytes) of
-                    {ok,Ticket} ->
-                        [_,Source,Revision] = seal_metadata(Seal,Command),
+                {Commit,Root,Mine} = case Epoch of
+                    none -> {<<>>,<<>>,[Ticket || {ok,Ticket} <- [selected(Selection,Command,Bytes)]]};
+                    _ -> lineage(Ns,Key,Selection,Closed,Command,Bytes)
+                end,
+                Place = fun() -> [_|At] = seal_metadata(Seal,Command), At end,
+                is_map_key(Commit,Late) andalso
+                    put(aiv_late,[[maps:get(Commit,Late)|Place()] ++ [term_to_binary(#{})] | get(aiv_late)]),
+                case Mine of
+                    [Ticket] ->
+                        [Source,Revision] = Place(),
                         #{<<"value">> := #{Field := Tag}} = Command,
                         _ = Tag,
-                        {N,Rows} = get(aiv_selection),
-                        put(aiv_selection,{N+1,[{Ticket,Source,Revision,?STEPS(Source,Command,Ticket,Tag)}|Rows]}),
+                        {N,Found} = get(aiv_selection),
+                        put(aiv_selection,{N+1,[{Ticket,Source,Revision,?STEPS(Source,Command,Ticket,Tag),Commit,Root}|Found]}),
                         N < 4095 orelse Flush(),
                         ok;
-                    false -> ok
+                    [] -> ok
                 end
             end),
             pg_count(Conn,Schema,Count)
         end),
         Flush(),
-        reconcile_queue(Queue,S,Read,Limit)
+        fence(Queue,S,Epoch),
+        reconcile_queue(Queue,S,Read,Limit,Epoch,erase(aiv_late))
     end).
 
 %% Both an idle replay and an explicit inspection must reject equal totals
@@ -388,7 +513,7 @@ receipt_pairs(S) ->
 %% Status uses the same authenticated selection but never stages a job, sweeps
 %% an expired lease or retrieves a ticket. One statement observes queue state
 %% while a concurrent worker may still be completing a delivery.
-reconcile_queue(Queue,S,Read,status) ->
+reconcile_queue(Queue,S,Read,status,Epoch,_) ->
     #{rows := [[true,true,true,Matched,Existing,Pending,Active,Expired,Sent,Cancelled,Dead,Retries,
                 Sending,Refused,Unknown,Escalated]]} =
         pg_query(Queue, <<
@@ -410,12 +535,13 @@ reconcile_queue(Queue,S,Read,status) ->
             "count(*) FILTER(WHERE state='unknown'),count(*) FILTER(WHERE state='escalated') "
             "FROM ",S/binary,".jobs"
         >>,[]),
-    #{scanned=>Read,matched=>Matched,backlog=>Matched-Existing,pending=>Pending,
-      active=>Active,expired=>Expired,sent=>Sent,cancelled=>Cancelled,dead=>Dead,retries=>Retries,
-      sending=>Sending,refused=>Refused,unknown=>Unknown,escalated=>Escalated};
+    late({none,none,none,Epoch},Queue,S,
+         #{scanned=>Read,matched=>Matched,backlog=>Matched-Existing,pending=>Pending,
+           active=>Active,expired=>Expired,sent=>Sent,cancelled=>Cancelled,dead=>Dead,retries=>Retries,
+           sending=>Sending,refused=>Refused,unknown=>Unknown,escalated=>Escalated});
 %% Counterpart to replay deduplication. Never dispatch orphaned jobs
 %% after restoring an older or inconsistent source database.
-reconcile_queue(Queue,S,Read,Limit) ->
+reconcile_queue(Queue,S,Read,Limit,Epoch,Late) ->
         #{rows := [[true,true,Matched,Available,Existing]]} = pg_query(Queue, <<
             "SELECT NOT EXISTS(SELECT ticket FROM ",S/binary,".jobs EXCEPT SELECT ticket FROM pg_temp.aiv_selection),",
             (receipt_pairs(S))/binary,","
@@ -423,12 +549,19 @@ reconcile_queue(Queue,S,Read,Limit) ->
             "greatest($1::bigint-count(*) FILTER(WHERE state IN ('pending','active')),0),count(*) "
             "FROM ",S/binary,".jobs"
         >>,[Limit]),
+        %% A request that belongs to a closed decision begins closed.
+        {Into,From} = case Epoch of
+            none -> {<<"ticket">>,<<"ticket">>};
+            _ -> {<<"ticket,commit,root,state">>,
+                  <<"ticket,commit,root,CASE WHEN root IN (SELECT root FROM ",S/binary,".closed) "
+                    "THEN 'cancelled' ELSE 'pending' END">>}
+        end,
         #{num_rows := Added} = pg_query(Queue, <<
-            "INSERT INTO ",S/binary,".jobs(ticket) SELECT ticket FROM pg_temp.aiv_selection a "
+            "INSERT INTO ",S/binary,".jobs(",Into/binary,") SELECT ",From/binary," FROM pg_temp.aiv_selection a "
             "WHERE NOT EXISTS (SELECT FROM ",S/binary,".jobs b WHERE b.ticket=a.ticket) "
             "ORDER BY ticket LIMIT $1"
         >>,[Available]),
-        ?OPEN(Queue,S,#{scanned=>Read,matched=>Matched,staged=>Added,backlog=>Matched-Existing-Added}).
+        ?OPEN(Queue,S,Late,#{scanned=>Read,matched=>Matched,staged=>Added,backlog=>Matched-Existing-Added}).
 
 status(Pool,S) ->
     #{rows := [[Pending,Active,Sent,Cancelled,Dead,Sending,Refused,Unknown,Escalated,Sent,true]]} = pg_query(Pool, <<

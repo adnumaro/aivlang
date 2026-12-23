@@ -449,6 +449,68 @@ fn an_answer_settles_only_the_decision_that_asked_for_it() {
     assert_eq!(seen["attempts declined-2"], 1);
 }
 
+/// The host has the answer and sleeps. Meanwhile the person takes the decision
+/// back, another pass calls the outcome unknown and an operator closes it. The
+/// answer names money that moved, so it returns to the review, also in a queue
+/// that took the place of the first. On 946d301 it was lost.
+#[test]
+fn an_answer_after_the_closure_returns_to_the_review() {
+    for (replaced, renew) in [(false, false), (true, false), (true, true)] {
+        let mut served = Served::with(without_lookup);
+        let idle = served.trial.copy("checkout", "idle", |text| {
+            without_lookup(text).replacen("on = \"stage=Pending\"", "on = \"stage=Failed\"", 1)
+        });
+        served.decide("p1", "good-1");
+        let (path, pause) = served.trial.paused_host("Kind = element(1,Outcome),");
+        let mut slow = served.trial.command("dispatch", &served.app);
+        let slow = slow.env("PATH", path).spawn().unwrap();
+        pause.wait();
+        served.trial.expire();
+        assert_eq!(served.put("p1", 2, payment("Draft", "good-1")).0, 200);
+        let report = served.pass();
+        assert_eq!(review(&report), [("p1", "unknown")]);
+        let ticket = report["review"][0]["ticket"].clone();
+        served.trial.close(&served.app, &ticket);
+        assert_eq!(served.pass()["review"], json!([]));
+        let mut next = served.app.clone();
+        if replaced {
+            let former = served.trial.dispatch_key.clone();
+            if renew {
+                served.trial.dispatch_key = random();
+            }
+            served.trial.renews(&idle, &former, &[]);
+            next = idle;
+        }
+        pause.open();
+        let out = slow.wait_with_output().unwrap();
+        assert!(served.trial.quiet(out).status.success());
+        let answer = if renew {
+            Value::Null
+        } else {
+            json!({"stage":"Confirmed","reference":"ch_good-1"})
+        };
+        let back = json!([{"key":"p1","state":"escalated","ticket":ticket,"answer":answer}]);
+        let report = served.trial.dispatch(&next);
+        assert_eq!(report["review"], back);
+        assert_eq!(report["escalated"], 1, "{report}");
+        assert_eq!(served.get("p1")["value"]["stage"], "Draft");
+        // It blocks another queue until a person has seen it.
+        let refused = served.trial.forgets(
+            &served.trial.copy("checkout", "both", |text| {
+                text.replacen("on = \"stage=Pending\"", "on = \"stage=Confirmed\"", 1)
+            }),
+            &["--include-history"],
+        );
+        assert!(
+            refused.contains("\"p1\" is escalated, ticket "),
+            "{refused}"
+        );
+        served.trial.close(&next, &ticket);
+        assert_eq!(served.trial.dispatch(&next)["review"], json!([]));
+        assert_eq!(served.trial.seen()["attempts good-1"], 1);
+    }
+}
+
 /// The same with a lookup that the provider refuses, because it does not see
 /// the charge yet. A refused call did nothing. A refused lookup proves nothing,
 /// so the delivery stays open for the next one.
