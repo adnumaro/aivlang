@@ -340,8 +340,6 @@ pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic
             claims.join(", ")
         ));
     }
-    if sheet.rows().iter().any(|(_, _, value)| value.is_none()) {
-        sheet::left(name, sheet, false);
-    }
+    sheet::left(name, sheet, &judged.faults, false);
     Ok(())
 }

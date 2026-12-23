@@ -19,6 +19,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Found later, in the comparison with recorded replies | 19, and S19 is open |
 | Found after that, in what the Kit prints | 3, and P3 is open |
 | Found in the contract files | 29, C1 to C29, all fixed |
+| Found by the audited trial of 23 December, in what the Kit tells an author | 7, A1 to A7, all fixed |
 | Found later, in the unreleased Edition 5 | 3, all fixed |
 | Found in the same syntax before it landed | 6, all fixed |
 | Found by the owner after a publication | 1, [the name of a private project](#a-private-name-in-the-public-book), fixed |
@@ -733,6 +734,28 @@ The new questions found two more on their first runs. A constructor whose own na
 | C25, C28 | A decision returns the whole next record or a refusal, and the host writes once and answers from what it wrote. Half a fill has no spelling |
 | C27 | A write names the revision that it read, and [the host refuses an old one](collaboration.md) |
 | C24, C26, C29 | Nothing. That a reader has a limit, that another file has a say and that a listing is also an input are facts that somebody has to state |
+
+### What fresh authors ran into
+
+On 23 December 2026 an audited trial gave one task to nine fresh agents. Three of them used 0.3.0-dev.12, each with another agent as its approver. All nine programs were accepted, and no approver signed a bad version. What follows is no way past a check. It is where the Kit misled an author or an approver, or told them too late.
+
+| Id | Command | What the Kit said | Pattern | State |
+|---|---|---|---|---|
+| A1 | `aivk form`, `check` | `17 of 17 filled` for a call without inputs, and then an error that did not name the answer `inputs=none`. One author gave the call an input that it does not need | Yes without looking | Fixed |
+| A2 | `aivk form NAME PROJECT` | That the folder is no field. `aivk contract seal` takes it at the same place. Each approver lost three calls | Another shape | Fixed |
+| A3 | `aivk form shop place.path` | Nothing about the characters that the field refuses. Six of the twelve failed attempts were these | None of the five | Fixed |
+| A4 | `aivk teach` | A list of lessons without the page of the rules. All three authors then broke the rule for nested calls | None of the five | Fixed |
+| A5 | `aivk check` | The reason of one row with the correction of another | Wrong model | Fixed |
+| A6 | `aivk check` | `Unsealed` beside a contract that is approved, which one author read as a failure | None of the five | Fixed |
+| A7 | The book | An equation of an example as if the language had it, and an edition that no longer exists | None of the five | Fixed |
+
+**A1.** The Kit fills in the name of the input type by itself, because it follows from the name of the call. The form then counted its own answer as the author's. It now counts the field as open until the types declare that name or the author says `none`.
+
+**A5.** An edit replaces the whole body of an equation, also if only one row changes. The Kit moved the place of the fault to the start of the edit, found no change there and took the first change of the file. It now keeps the place of text that stays. If the rewrite is in another row than the fault, as in a header, the Kit follows the rewrite.
+
+**A3, A4 and A6 are right answers at the wrong time or in the wrong words.** Every test had asked whether a refusal is right. None had asked what an author knows before the refusal. A refusal costs an agent a whole round, and the sentence that prevents it was already in the Kit: `aivk form` now prints for each field the rule that its refusal quotes.
+
+**What could Aiv have refused?** None of these. They are texts of the Kit and the book, and only somebody who does not know them can show that they mislead.
 
 ## The Edition 5 candidate
 

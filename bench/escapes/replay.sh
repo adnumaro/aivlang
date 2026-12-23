@@ -951,6 +951,64 @@ pasted_line() {
   rm -r "$work"
 }
 
+# A call that sends nothing: neither the form nor the check may leave out the answer.
+sends_nothing() {
+  pair || return
+  out=$(in_pair form shop lag.method=GET lag.path=/lag lag.reply=Moved lag.accept=200 lag.refuse=none)
+  left=$(in_pair check .)
+  rm -r "$work"
+  case "$out" in
+    *"left: lag.inputs"*) closed "$1 pair, a call that sends nothing" ;;
+    *) still "$1 pair, a call that sends nothing" "$(first "$out")" ;;
+  esac
+  case "$left" in
+    *"lag.inputs=none"*) closed "$1 pair, U001 for that call" ;;
+    *) still "$1 pair, U001 for that call" "it does not name lag.inputs=none" ;;
+  esac
+}
+
+# The project after the name, as aivk contract seal takes it.
+project_after_name() {
+  out=$(unset AIV_TRUST_FILE; "$kit" form shop "$here/pair" 2>&1)
+  case "$out" in
+    host=*move.path=*) closed "$1 aivk form shop PROJECT" ;;
+    *) still "$1 aivk form shop PROJECT" "$(first "$out")" ;;
+  esac
+}
+
+# What the help of a field has to say before somebody fills it.
+path_help() {
+  out=$(unset AIV_TRUST_FILE; "$kit" form shop move.path --project "$here/pair" 2>&1; "$kit" teach --contract 2>&1)
+  if [ "$(printf '%s\n' "$out" | grep -c -F '% or |')" -eq 2 ]; then closed "$1 aivk form shop move.path, aivk teach --contract"
+  else still "$1 aivk form shop move.path, aivk teach --contract" "no word about the characters that a path refuses"; fi
+}
+
+# A reply that came after the seal is no failure.
+recorded_later() {
+  work=$(mktemp -d) || return
+  cp -R "$here/../../examples/gateway/." "$work"
+  samples=$work/samples/gateway.toml
+  cp "$samples" "$work/all"
+  # Each recording, with the request and the headers that belong to it.
+  awk 'BEGIN { RS = ""; ORS = "\n\n" }
+    match($0, /\[[a-z_]+\.[a-z_]+/) { name = substr($0, RSTART, RLENGTH) }
+    /origin = "recorded/ { later[name] = 1 }
+    !(name in later)' "$work/all" > "$samples"
+  in_pair contract seal gateway >/dev/null
+  mv "$work/all" "$samples"
+  out=$(in_pair check . --json)
+  told=$(in_pair check .)
+  rm -r "$work"
+  case "$out" in
+    *'"unsealed":["'*) ;;
+    *) skip "$1 gateway, a reply after the seal" "list of what came after the seal"; return ;;
+  esac
+  case "$told" in
+    *Unsealed*) still "$1 gateway, a reply after the seal" "a word that reads like a failure" ;;
+    *) closed "$1 gateway, a reply after the seal" ;;
+  esac
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -1118,11 +1176,15 @@ if has form; then
     at_the_same_time C27
     first_value C28
     pasted_line C29
+    sends_nothing A1
+    project_after_name A2
+    path_help A3
+    recorded_later A6
   else
-    skip "C11 to C29" "contract of pair"
+    skip "C11 to C29, A1 A2 A3 A6" "contract of pair"
   fi
 else
-  skip "C1 to C29" "form command"
+  skip "C1 to C29, A1 A2 A3 A6" "form command"
 fi
 
 # An older Kit reads another syntax.
@@ -1148,8 +1210,18 @@ if printf 'main!Print = print("a")\n' | "$kit" single --check >/dev/null 2>&1; t
     *'write total n = f"total $n:d"'*) closed "E8 syntax/dollar" ;;
     *) still "E8 syntax/dollar" "$(printf '%s' "$out" | grep -m1 'For the value')" ;;
   esac
+  case "$("$kit" teach 2>&1)" in
+    *"--TOPIC: syntax "*) closed "A4 aivk teach" ;;
+    *) still "A4 aivk teach" "it does not list --syntax" ;;
+  esac
+  # The reason, its place and its correction are of one row.
+  out=$("$kit" check "$here/syntax/paired" 2>&1)
+  case "$out" in
+    *'after its arrow, on the same row. Write Ok(n) -> f"$n:d"'*'src/main.aivl:11:5'*) closed "A5 syntax/paired" ;;
+    *) still "A5 syntax/paired" "$(first "$out")" ;;
+  esac
 else
-  skip "E1 E2 E3 E4 E5 E6 E7 E8" "the current syntax"
+  skip "E1 E2 E3 E4 E5 E6 E7 E8 A4 A5" "the current syntax"
 fi
 
 if has check-targets; then

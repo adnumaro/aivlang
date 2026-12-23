@@ -17,15 +17,43 @@ use super::{
 };
 use crate::{Diagnostic, MANIFEST, equations::names::Index, outbound};
 use aiv_transition::{Call, input_type, show::Message, type_name};
-use std::{collections::BTreeMap, collections::BTreeSet, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Path, PathBuf},
+};
 
 fn wrong(why: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("U000", why)
 }
 
+/// The Kit names the inputs of a call by itself. As long as the types have no such
+/// record, that value is nobody's answer: the call can also send nothing.
+fn unanswered(name: &str, sheet: &Sheet, faults: &[Fault]) -> BTreeMap<String, String> {
+    let open = faults.iter().map(|fault| &fault.problem);
+    let open = open.filter(|problem| problem.code == "U001");
+    let one = |own: &str| {
+        let call = own
+            .strip_suffix(".inputs")
+            .filter(|call| form::plain(call))?;
+        let path = sheet.get(&format!("{call}.path")).unwrap_or("");
+        let none = match types::pieces(path).is_empty() {
+            true => ", or give none if the call sends nothing",
+            false => "",
+        };
+        let what = format!(" · Declare it in {}{none}.", place(name, TYPES));
+        Some((own.to_owned(), what))
+    };
+    open.filter_map(|p| one(p.field.as_str())).collect()
+}
+
 /// One line for each name, in the spelling that fills it, and the recording that
 /// shows a place.
-fn list(sheet: &Sheet, only: impl Fn(&str) -> bool, showing: &BTreeMap<String, String>) {
+fn list(
+    sheet: &Sheet,
+    only: impl Fn(&str) -> bool,
+    showing: &BTreeMap<String, String>,
+    waits: &BTreeMap<String, String>,
+) {
     for (name, field, value) in sheet.rows() {
         if !only(&name) {
             continue;
@@ -35,7 +63,8 @@ fn list(sheet: &Sheet, only: impl Fn(&str) -> bool, showing: &BTreeMap<String, S
             Some(value) => {
                 let place = sheet.places().contains_key(&name);
                 let from = showing.get(&name).filter(|_| place);
-                format!("{name}={value}{}", shown_by(from))
+                let waits = waits.get(&name).map_or("", String::as_str);
+                format!("{name}={value}{}{waits}", shown_by(from))
             }
         });
     }
@@ -51,13 +80,35 @@ pub fn shown_by(sample: Option<&String>) -> String {
 pub fn shown(path: &Path) -> Result<(), Diagnostic> {
     let bytes = regular(path, "form").ok().flatten().unwrap_or_default();
     match file::read(&bytes) {
-        Some((_, sheet)) => list(&sheet, |_| true, &BTreeMap::new()),
+        Some((_, sheet)) => list(&sheet, |_| true, &BTreeMap::new(), &BTreeMap::new()),
         None => {
             let digest = crate::runtime::shape_id(&format!("{bytes:?}"));
             say(format!("No form that this Kit writes · {}", &digest[..16]));
         }
     }
     Ok(())
+}
+
+/// The project and what is left of the words. `aivk contract` takes a project by its
+/// place, so this command does too. No name of a field is a folder, and a folder that
+/// is no project is a mistake.
+pub fn beside(
+    project: Option<&Path>,
+    words: &[String],
+) -> Result<(PathBuf, Vec<String>), Diagnostic> {
+    let folder = |word: &&String| {
+        let name = word.contains('=') || form::about(word).is_some();
+        !name && (word.contains('/') || Path::new(word).is_dir())
+    };
+    let (folders, mut rest): (Vec<_>, Vec<_>) = words.iter().partition(folder);
+    let root = match (project, &folders[..]) {
+        (None, [one]) => super::manifest(Path::new(one)).map(|_| Path::new(one))?,
+        (project, _) => {
+            rest = words.iter().collect();
+            project.unwrap_or(Path::new("."))
+        }
+    };
+    Ok((root.into(), rest.into_iter().cloned().collect()))
 }
 
 pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<(), Diagnostic> {
@@ -135,7 +186,8 @@ fn fields(name: &str, call: Option<&str>, parts: &Parts) {
         let owner = name.split_once('.').map_or("", |(owner, _)| owner);
         call.is_none_or(|call| call == owner)
     };
-    list(&sheet, own, &showing.unwrap_or_default());
+    let waits = unanswered(name, &sheet, &judged.faults);
+    list(&sheet, own, &showing.unwrap_or_default(), &waits);
     let rows = sheet.rows();
     let mut open = rows.iter().filter(|(name, _, v)| v.is_none() && own(name));
     if let Some((first, ..)) = open.next() {
@@ -186,6 +238,10 @@ fn details(name: &str, sheet: &Sheet, decls: &[Decl]) -> Result<(), Problem> {
     };
     say(format!("{name} · {}", field.takes()));
     say(format!("Details: {}", field.details));
+    let rule = field.whole_rule();
+    if !rule.is_empty() {
+        say(format!("Rule: {rule}"));
+    }
     say(format!("Example: {name}={example}"));
     if let Some(now) = now {
         say(format!("Now: {name}={now}"));
@@ -278,7 +334,7 @@ fn give(held: &Held, name: &str, mut parts: Parts, given: &[String]) -> Result<(
     if before.as_ref() != Some(&sheet) {
         held.put(&at, file::write(name, &sheet))?;
     }
-    left(name, &sheet, true);
+    left(name, &sheet, &judged.faults, true);
     dropped(&gone);
     for own in usual {
         say(format!(
@@ -320,8 +376,6 @@ pub fn contradicted(faults: &[Fault]) {
     ));
 }
 
-/// How many fields of the form have a value, as its listing has them, and which
-/// have none.
 /// The places that went with their names. Whoever misspelt a type has them back.
 pub fn dropped(gone: &[String]) {
     for own in gone {
@@ -329,14 +383,21 @@ pub fn dropped(gone: &[String]) {
     }
 }
 
-pub fn left(name: &str, sheet: &Sheet, tell: bool) {
+/// How many fields of the form have a value that somebody gave, as its listing has
+/// them, and which have none. Without `tell` it names those that are left, if any.
+pub fn left(name: &str, sheet: &Sheet, faults: &[Fault], tell: bool) {
+    let waits = unanswered(name, sheet, faults);
     let rows = sheet.rows();
     let fields = rows
         .iter()
         .filter(|(name, ..)| !sheet.places().contains_key(name));
-    let (open, filled): (Vec<_>, Vec<_>) = fields.partition(|(_, _, value)| value.is_none());
+    let (open, filled): (Vec<_>, Vec<_>) =
+        fields.partition(|(name, _, value)| value.is_none() || waits.contains_key(name));
     let all = open.len() + filled.len();
     let left: Vec<_> = open.iter().map(|(name, ..)| name.as_str()).collect();
+    if left.is_empty() && !tell {
+        return;
+    }
     say(match left.is_empty() {
         true => format!("{name} · {all} of {all} filled."),
         false => format!(
@@ -345,8 +406,11 @@ pub fn left(name: &str, sheet: &Sheet, tell: bool) {
             left.join(", ")
         ),
     });
-    for (name, field, _) in open.iter().filter(|_| tell) {
-        say(format!("{name}=? {}", field.takes()));
+    for (name, field, value) in open.iter().filter(|_| tell) {
+        say(match value {
+            Some(value) => format!("{name}={value}{}", waits[name]),
+            None => format!("{name}=? {}", field.takes()),
+        });
     }
 }
 

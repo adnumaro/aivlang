@@ -2,6 +2,24 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+In a trial on 23 December 2026 three fresh agents wrote a program with 0.3.0-dev.12, and three others reviewed and signed its contract. All three programs were accepted. The trial also showed where the Kit cost them time, and the entries here correct that.
+
+- `aivk form` no longer counts a [contract](docs/research/contracts.md#fill-in-the-form) as complete while nobody has said what a call sends. It asks for the type of the inputs, or for `CALL.inputs=none` if the call sends nothing. The error U001 of `aivk check` names that answer too.
+
+- `aivk form NAME PROJECT` takes the folder of the project after the name, as `aivk contract seal NAME PROJECT` does. `--project` still works.
+
+- The help of a field, as in `aivk form shop place.path`, now also prints the rule by which a value is refused. For a path it names the characters `:`, `%` and `|`. The lesson `aivk teach --contract` says it before the author fills the field.
+
+- `aivk teach` lists `--syntax`, the page with the rules of the language. The page now begins with the rule that authors break first: a call whose first argument is a call is written as a chain, as in `x,y |> first second(2) print`.
+
+- If one message corrects several rows, its first line gives the correction for the row that it complains about. It could show the correction of another row there, for example under `Write the result after its arrow`.
+
+- `aivk check` no longer prints a line that starts with `Unsealed` for a reply that was recorded after the last signature. Nothing is wrong then and nobody has to act. `aivk check --json` still lists such replies under `unsealed`.
+
+- The [language reference](docs/research/reference.md) says that `distinct_count` is an equation of an example and no function of the language.
+
 ## 0.3.0-dev.12
 
 - **A program needs a signed contract before it can call a real service.** Until now a table `[outbound.NAME]` in the manifest `aiv.toml` was enough, and nobody had to agree to it. Such a table now works only with a test server on the same machine, and the program sends it the made-up credential `aiv-test-credential`. For any other address `aivk run`, `aivk build`, `aivk bundle` and `aivk dispatch` stop with the error code U011. If your project calls a real service, describe the service in `contracts/`, as the next entry explains, and have it signed.

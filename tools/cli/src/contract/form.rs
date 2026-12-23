@@ -5,7 +5,7 @@
 use super::{Problem, Res, file::Sheet, problem, split, types};
 use aiv_transition::{
     body_place, dns_name, fixed_headers, header_text, input_type, kept_headers, path_fault,
-    request_header, service_name, show::Message, text_name, type_name,
+    request_header, rule, service_name, show::Message, text_name, type_name,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -41,6 +41,14 @@ impl Field {
     #[cfg(test)]
     pub fn rule(&self) -> &'static str {
         self.rule
+    }
+
+    /// What a refusal of this field says, for whoever asks before filling it.
+    pub fn whole_rule(&self) -> String {
+        match self.name {
+            "path" => format!("{} {}", self.rule, rule::PATH),
+            _ => self.rule.into(),
+        }
     }
 
     const fn with(mut self, needs: &'static str) -> Self {

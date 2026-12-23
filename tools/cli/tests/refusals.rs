@@ -240,6 +240,39 @@ fn message(dir: &TempDir, code: &str) -> String {
     d["message"].as_str().unwrap().to_owned()
 }
 
+/// The first line gives a reason and a correction, and both are of the row that the
+/// place names, also if other rows above it have a correction of their own.
+#[test]
+fn a_reason_and_its_correction_are_of_one_row() {
+    let escapes = Path::new("../../bench/escapes/syntax/paired");
+    let out = kit(escapes, &["check"], "");
+    let told = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(
+        told.lines().take(7).collect::<Vec<_>>(),
+        [
+            "P007 · Write the result after its arrow, on the same row. Write Ok(n) -> f\"$n:d\" instead of rows 10-11",
+            "  Also replace",
+            "    2:   let a = 3 |> less twice",
+            "    3:   a |> Ok told print",
+            "    5: twice n = n + n",
+            "  src/main.aivl:11:5",
+            "  |     f\"$n:d\"",
+        ]
+    );
+    // A correction in the header of the equation is still the one of its reason.
+    let dir = project(
+        "",
+        &[(
+            "main",
+            "main = first(1) + second(2)\nfirst n Int = n + 1\nsecond n Int =\n  let m = n + 1\n  m * 2\n",
+        )],
+    );
+    let told = message(&dir, "P010");
+    let first = told.lines().next().unwrap();
+    assert!(first.ends_with(" Write first n = n + 1"), "{told}");
+    assert!(told.ends_with("\n  3: second n ="), "{told}");
+}
+
 /// P010 costs one round, however many annotations and files.
 #[test]
 fn needless_annotations_come_in_one_refusal() {
