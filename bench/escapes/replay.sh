@@ -448,7 +448,7 @@ case "$(sampled good.toml good.toml)" in
     sample_refused S3 "request" nobody.toml nobody.toml
     sample_refused S3 "compares nothing" nothing.toml nothing.toml
     sample_refused S3 "request" null.toml null.toml 's/"sku:String"/"sku:String@item"/'
-    for reader in repair suggest evidence "inspect --json"; do verdict_refuses "$reader"; done
+    for reader in repair evidence "inspect --json"; do verdict_refuses "$reader"; done
     sample_refused S5 "unit" optional.toml optional.toml 's/^\(Order = .*\)"units:Int"/\1"units:Int?@unit"/'
     refusal_withholds S11 request_key.toml '^ *samples/shop.toml'
     refusal_withholds S11 request_key.toml secret-value

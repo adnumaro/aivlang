@@ -81,11 +81,12 @@ reject() {
 
 rules=src/layout.aivl
 # The canvas is four covers without a token. These two keep it.
-uncovered='s/case covers(item)/case item.rule.token == ""/'
+# Without the call that names a type, the header has to name it.
+uncovered='s/^seen parts above =/seen parts above List(Item) =/;s/case covers(item)/case item.rule.token == ""/'
 panels='/^covers /,/^$/s/  _ -> item.rule.fill >= 0/  _ -> item.rule.token == ""/'
 painted='s/^  draws(children,label,rule,rect,rules,open) ->/  draws(children,label,rule,rect,rules,[rect]) ->/'
 room='s/^  size < 5 || .* -> ""/  size < 5 -> ""/'
-nothing='s/^  draws(children,label,rule,rect,rules,open) ->/  rect.w >= 0 ->/'
+nothing='s/^\(control .*\) rect rules open =/\1 rect Rect rules open =/;s/^  draws(children,label,rule,rect,rules,open) ->/  rect.w >= 0 ->/'
 case "${1:-}" in
     "")
         stage original

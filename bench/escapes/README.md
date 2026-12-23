@@ -65,7 +65,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | S1 | `samples/length.toml`, `samples/headers.toml`, `samples/framing.toml` over `outcome/base` | `aivk check` | `fa408c2` | `OK` and `1 outbound sample` | N104, `the host decodes Unknown` |
 | S2 | `samples/good.toml` approved, then `samples/empty.toml`, `samples/commented.toml`, `samples/nocall.toml`, no file, or a file named `samples` | `aivk check` | `fa408c2` | `OK`. `63342c1` refused, and its message gave the digest that clears it | N104 naming the file or the directory, without that digest |
 | S3 | `samples/dotted.toml` with `sku` at `item.sku`, `samples/nobody.toml`, `samples/nothing.toml`, `samples/null.toml` with `sku` at `item` | `aivk check` | `fa408c2` | `OK` and `1 outbound sample` | N104, `request`. For `nothing.toml`, `compares nothing` |
-| S4 | `samples/state.toml` over `outcome/base` | `aivk repair`, `aivk suggest`, `aivk evidence`, `aivk inspect --json` | `fa408c2` | `"ok":true` for a tree that `aivk check` refuses | N104 |
+| S4 | `samples/state.toml` over `outcome/base` | `aivk repair`, `aivk suggest` (no longer a command, so not replayed), `aivk evidence`, `aivk inspect --json` | `fa408c2` | `"ok":true` for a tree that `aivk check` refuses | N104 |
 | S5 | `samples/optional.toml` with `units:Int?@unit` | `aivk check` | `fa408c2` | `OK` and `1 outbound sample` | N104, `No recorded reply has a value at "unit"` |
 | S6 | `samples/forged.toml` | `aivk inspect --samples` | `e861402` | Three replies for a file that has one | N104 without the name |
 | S7 | `samples/good.toml`, and `samples/renamed.toml` with `state:Status` in the manifest | `aivk inspect --samples` | `e861402` | The same listing for both | Two listings |
