@@ -215,13 +215,20 @@ CPU time of one call through the shipped binding on one Mac. None of these texts
 | The same | 4 KB of `a` | 2.8 to 3.1 s | 1 ms |
 | The same | 64 KB of `a` | 51 s | 1 ms |
 
-The first pattern is an ordinary one. The reviewer who found this measured by the clock on a busy machine. The first pattern took 3.7 to 10.3 s on 64 KB, and the second one 56 and 82 s. A worker that reads the pattern from a row spent more than 3 s of CPU on one row of 4 KB. The call gives way to other processes while it runs, but it keeps its own process and its share of a core.
+**An anchor alone is not enough for a long text.** The steps do not count the letters that a repetition scans. These two patterns have one position, and the scans repeat inside it:
+
+| Pattern | 200 bytes of `1` | 4 KB | 64 KB |
+| --- | ---: | ---: | ---: |
+| `^(?:\d+x\|\d)*$` | 0 ms | 10 ms | 2.0 to 2.4 s, and `False` although it fits |
+| `^(?:\d+a\|\d+b\|…\|\d+z\|\d)*$` | 1 ms | 0.26 to 0.32 s, and `False` although it fits | 8.1 to 8.9 s, and `False` although it fits |
+
+The reviewer who found this measured by the clock on a busy machine. `\d+[-,]\d+` took 3.7 to 10.3 s on 64 KB, and the fourteen groups 56 and 82 s. A worker that reads the pattern from a row spent more than 3 s of CPU on one row of 4 KB. The call gives way to other processes while it runs, but it keeps its own process and its share of a core.
 
 ARM64 goes through the text once, with at most 4,096 bytes and 2,048 states. No pattern makes it start again.
 
 Until the call has a limit of its own:
 
-- **Bound the text first.** Write `text.bytes(x) <= 200 && text.matches(x, …)` with the length that the field needs.
+- **Bound the text first.** This is the one that always helps. Write `text.bytes(x) <= 200 && text.matches(x, …)` with the length that the field needs.
 - **Anchor the pattern**, each alternative of it, with `\A` or `^`. A rule about a whole field needs that anyway.
 - **Never take a pattern from a caller**, a row or a reply. Write it as a literal of the project.
 
