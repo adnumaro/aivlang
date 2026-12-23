@@ -919,12 +919,14 @@ pub(super) fn readings(
         }
         cuts
     };
+    // A module that stays in front keeps the question open, so a label answers it. Where the
+    // label says nothing, P009 takes it away again.
+    let stays = *module == Module::Stays;
     let kept = || values.iter().zip(&args);
     let mut by_field: Vec<(usize, String)> = kept()
         .filter_map(|(value, arg)| {
             let (name, text) = match value {
-                // A module that stays in front keeps the question open, so a label answers it.
-                Value::Bare(name) if *module == Module::Stays && !whole => {
+                Value::Bare(name) if stays && !whole => {
                     (name, format!("{name}: {name}"))
                 }
                 Value::Bare(name) | Value::Labelled(name) => (name, text(arg).to_owned()),
@@ -940,7 +942,9 @@ pub(super) fn readings(
     let by_place = kept()
         .enumerate()
         .filter_map(|(k, (value, arg))| match value {
-            Value::Bare(name) if place(k) == Some(name) => Some(text(arg).to_owned()),
+            Value::Bare(name) if place(k) == Some(name) && !(stays && !whole) => {
+                Some(text(arg).to_owned())
+            }
             Value::Bare(name) => Some(format!("{}: {name}", place(k)?)),
             Value::Labelled(_) => Some(text(arg).to_owned()),
             _ => None,
@@ -1027,9 +1031,22 @@ fn by_name(
         let why = "End a pattern with .. to skip fields.";
         refuse(end as u32, why.into(), Some((end..end, ", ..".into())));
     }
+    let at_home = |field: &str, k: usize| fields.get(k).is_some_and(|(own, _)| own == field);
+    // Without the underscores a name stands in another place. A module that stays in front
+    // would then ask which field it means, so say it here.
+    for (k, arg) in args.iter().enumerate().filter(|_| labelled && skips) {
+        let place = args[..k].iter().filter(|arg| !skipped(arg)).count();
+        if let [(at, Name { name }, end)] = &tokens[arg.clone()]
+            && known(name)
+            && !at_home(name, place)
+        {
+            let why = "After a module, a name that leaves its place names its field.";
+            let change = (*at as usize..*end as usize, format!("{name}: {name}"));
+            refuse(*at, why.into(), Some(change));
+        }
+    }
     let mut seen = BTreeSet::new();
     let mut rest = skips;
-    let at_home = |field: &str, k: usize| fields.get(k).is_some_and(|(own, _)| own == field);
     for (k, range) in args.into_iter().enumerate() {
         if skipped(&range) {
             continue;

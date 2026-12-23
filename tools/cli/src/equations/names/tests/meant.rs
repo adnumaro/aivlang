@@ -11,9 +11,16 @@ const DOMAIN: &str = "Two(a String, b String)\nThree(a String, b String, c Strin
 const FIELDS: [&str; 4] = ["a", "b", "c", "d"];
 const NAMES: [&str; 5] = ["", "", "Two", "Three", "Four"];
 
-fn config(domain: bool) -> Text {
-    let imports = if domain { ", 'domain'" } else { "" };
-    let own = if domain { "[modules.domain]\n" } else { "" };
+/// `domain` is the source of a module that `main` imports, or empty. One that holds `Twin`
+/// is a second module too, so each of its names needs its module.
+fn config(domain: &str) -> Text {
+    let names: &[&str] = match () {
+        _ if domain.is_empty() => &[],
+        _ if domain.contains("Twin") => &["domain", "other"],
+        _ => &["domain"],
+    };
+    let imports: Text = names.iter().map(|name| format!(", '{name}'")).collect();
+    let own: Text = names.iter().map(|name| format!("[modules.{name}]\n")).collect();
     format!(
         "entry = 'main'\n[modules.main]\nexports = ['main']\nimports = ['aiv/console'{imports}]\ngrants = ['Print']\n{own}"
     )
@@ -23,6 +30,9 @@ fn sources(domain: &str, main: &str) -> Sources {
     let mut sources = Sources::from([("main".to_owned(), main.to_owned())]);
     if !domain.is_empty() {
         sources.insert("domain".into(), domain.into());
+    }
+    if domain.contains("Twin") {
+        sources.insert("other".into(), domain.into());
     }
     sources
 }
@@ -94,7 +104,7 @@ fn run(domain: &str, mut main: Text, equations: &[Text]) -> Vec<Text> {
         main += &equation.replace("Probe", &format!("Probe{i}"));
         main.push('\n');
     }
-    let config = config(!domain.is_empty());
+    let config = config(domain);
     let sources = sources(domain, &main);
     let app = check(&config, &sources).unwrap_or_else(|e| {
         let row = row_of(&sources[&e.module], e.offset);
@@ -134,6 +144,8 @@ fn orders(items: &[usize]) -> Vec<Vec<usize>> {
 enum Written {
     /// `domain.Two(b, a)`, as every edition before this syntax.
     Qualified,
+    /// The same where a second module declares the type, so the module stays.
+    Needed,
     /// `Two(b, a)` for a type that this module declares as other languages do.
     Declared,
     /// `Two(b, a)`, from an author who gives values by place out of habit.
@@ -164,12 +176,17 @@ fn cases() -> Vec<Case> {
             .map(|i| format!("{}: \"{}\"", FIELDS[*i], letter(*i)));
         let labels = labels.collect::<Vec<_>>().join(", ");
         for order in orders(&fields) {
-            for written in [Written::Qualified, Written::Declared, Written::Bare] {
-                let front = if written == Written::Qualified {
-                    "domain."
-                } else {
-                    ""
+            for written in [
+                Written::Qualified,
+                Written::Needed,
+                Written::Declared,
+                Written::Bare,
+            ] {
+                let front = match written {
+                    Written::Qualified | Written::Needed => "domain.",
+                    Written::Declared | Written::Bare => "",
                 };
+                let whose = if written == Written::Needed { front } else { "" };
                 let given: Vec<_> = order.iter().map(|i| FIELDS[*i]).collect();
                 let lets: Text = fields
                     .iter()
@@ -199,7 +216,7 @@ fn cases() -> Vec<Case> {
                     let row = format!("  {front}{name}({}) -> {result}", shown.join(","));
                     all.push(Case {
                         written,
-                        text: format!("probe = case {name}({labels})\n{row}\n"),
+                        text: format!("probe = case {whose}{name}({labels})\n{row}\n"),
                         row,
                         places: text(|(place, _)| *place),
                         names: text(|(_, field)| *field),
@@ -248,8 +265,8 @@ fn declared(size: usize, old: bool) -> Text {
 fn a_repair_never_moves_a_value_to_another_field() {
     let cases = cases();
     let (mut kept, mut asked) = (0, 0);
-    let mut equations = Vec::new();
-    let mut expected = Vec::new();
+    let twins = format!("{DOMAIN}Twin = One | Other\n");
+    let mut programs = BTreeMap::from([(DOMAIN, vec![]), (twins.as_str(), vec![])]);
     let found = std::thread::scope(|scope| {
         let parts: Vec<_> = cases
             .chunks(cases.len() / 8 + 1)
@@ -258,24 +275,28 @@ fn a_repair_never_moves_a_value_to_another_field() {
         let parts = parts.into_iter().map(|part| part.join().unwrap());
         parts.flatten().collect::<Vec<_>>()
     });
-    for (questions, rows) in found {
+    for (case, (questions, rows)) in cases.iter().zip(found) {
         kept += usize::from(!questions);
         asked += usize::from(questions);
-        for (equation, answer) in rows {
-            equations.push(equation);
-            expected.push(answer);
-        }
+        let domain = match case.written {
+            Written::Needed => &twins,
+            _ => DOMAIN,
+        };
+        programs.get_mut(domain).unwrap().extend(rows);
     }
     let own: Text = (2..=4).map(|size| declared(size, false)).collect();
     // The equations about own types name the same types as the shared ones.
     assert_eq!(own, DOMAIN);
-    assert_eq!(answers(DOMAIN, "", &equations), expected);
+    for (domain, rows) in programs {
+        let (equations, expected): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
+        assert_eq!(answers(domain, "", &equations), expected);
+    }
     println!(
         "{} cases: {kept} kept their answer, {asked} are a question",
         cases.len()
     );
     assert!(
-        cases.len() > 1400 && asked > 900 && kept > 200,
+        cases.len() > 2000 && asked > 1400 && kept > 300,
         "{kept} {asked}"
     );
 }
@@ -286,11 +307,13 @@ fn settled(case: &Case) -> (bool, Vec<(Text, Text)>) {
         .iter()
         .rposition(|name| !name.is_empty() && case.row.contains(name));
     let own = case.written == Written::Declared;
-    let config = config(!own);
-    let (domain, head) = match own {
-        true => ("", declared(size.unwrap(), true)),
-        false => (DOMAIN, Text::new()),
+    let twins = format!("{DOMAIN}Twin = One | Other\n");
+    let (domain, head) = match case.written {
+        Written::Declared => ("", declared(size.unwrap(), true)),
+        Written::Needed => (twins.as_str(), Text::new()),
+        _ => (DOMAIN, Text::new()),
     };
+    let config = config(domain);
     let main = format!("{head}main!Print = print(probe)\n{}", case.text);
     let start = sources(domain, &main);
     let mut end = start.clone();
@@ -641,7 +664,7 @@ fn placed(source: &str, error: &Diagnostic, says: &str, row: &str) -> Text {
 /// Take an old program to its end as an author does who writes what the Kit prints. For a
 /// question, follow the reading of the editions before and only try the other ones.
 fn upgraded(old: &Old) -> Result<(Text, bool), Text> {
-    let config = config(true);
+    let config = config(OLD_DOMAIN);
     let main = format!(
         "main!Print = {}\n{}",
         if old.prints { "probe()" } else { "~p(probe())" },
@@ -822,7 +845,7 @@ fn a_printed_row_is_accepted_at_its_place() {
     let mut rows = 0;
     let mut try_one = |text: &str, wanted: usize| {
         let text = format!("{HEAD}{text}");
-        let found = followed(&config(false), &sources("", &text), &Default::default());
+        let found = followed(&config(""), &sources("", &text), &Default::default());
         assert_eq!(found.len(), wanted, "{text}");
         rows += found.len();
         found
@@ -910,7 +933,7 @@ fn a_printed_row_is_accepted_at_its_place() {
         ),
     ] {
         let sources = sources("", &format!("{HEAD}{text}"));
-        let app = check(&config(false), &sources).unwrap_or_else(|e| panic!("{text}{}", e.message));
+        let app = check(&config(""), &sources).unwrap_or_else(|e| panic!("{text}{}", e.message));
         let dir = tempfile::tempdir().unwrap();
         let program = runtime::compile(&app, dir.path()).unwrap();
         let out = Command::new("escript").arg(program).output().unwrap();

@@ -614,6 +614,40 @@ fn a_call_to_itself_that_ends_is_accepted() {
     }
 }
 
+/// The types meet at a call, and the template that decides them stands in another row.
+#[test]
+fn a_value_of_the_wrong_kind_names_the_slot_that_refuses_it() {
+    for (main, says) in [
+        (
+            "main!Print = \"a\" |> show print\nshow s = f\"$s:d\"\n",
+            "show writes it as $s:d in row 2, and :d takes an Int.",
+        ),
+        (
+            "main!Print = print(show(1, \"a\") <> \"b\")\nshow n s = f\"$s:d of $n:d\"\n",
+            "show writes it as $s:d in row 2, and :d takes an Int.",
+        ),
+        (
+            "main!Print =\n  let a = show(1)\n  print(a)\nshow s = f\"$s\"\n",
+            "show writes it as $s in row 4, and an Int needs $s:d.",
+        ),
+        (
+            "main!Print = 1 |> show print\nshow s = f\"$s\"\n",
+            "show writes it as $s in row 2, and an Int needs $s:d.",
+        ),
+    ] {
+        let (code, line, message) = refused(USER, main);
+        assert_eq!(code, "T001", "{message}");
+        assert!(line < 3 && message.ends_with(says), "{message}");
+    }
+    // Inside a tuple, the compiler takes `u.id` for a value of a module u.
+    let (code, line, message) = refused(
+        USER,
+        "main!Print = print(\"a\")\nf u User n = case n\n  1 if #(u.id, 1) == #(\"a\", 1) -> 1\n  _ -> 0\n",
+    );
+    assert_eq!((code.as_str(), line), ("T001", 3), "{message}");
+    assert!(message.starts_with("A guard reads a field of u alone."), "{message}");
+}
+
 /// Each binding below an arrow has a row, and the last row is the value.
 #[test]
 fn a_row_can_bind_before_its_value() {
