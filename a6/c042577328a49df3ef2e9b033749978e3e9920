@@ -1,0 +1,213 @@
+bench/ui/activation/src/points.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 2-4
+tools/cli/src/project.rs
+  s_cbe35fd0f38c46::t_16608cdfe9ab17 271-274,280,904
+  s_cbe35fd0f38c46::t_1ffcc32ac5f35e 1166
+examples/prisma/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-3
+examples/review/src/review.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1
+runtime/native/compare.aivl
+  s_cbe35fd0f38c46::t_4a5cae286d5852 1,15
+  s_cbe35fd0f38c46::t_b779140343e670 22
+examples/qwen/src/transformer.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,5,68,104,230
+examples/narrative/src/project.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,5,9,11,15,19,23,27,31,33-34,37,41-42,45,49-50,53
+examples/tasks/src/task.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3-7,9,11-13
+bench/ui/activation/src/app.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 3,5-8,18,52,57,59,61,65-66,70,72,79-80,86-90,102
+tools/cli/src/main.rs
+  s_cbe35fd0f38c46::t_bd520a1e86d04f 135,141,1114
+  s_cbe35fd0f38c46::t_16608cdfe9ab17 571,578,582,676-677,743,745,747,749,756
+runtime/native/codec.aivl
+  s_cbe35fd0f38c46::t_b779140343e670 40,49,62,108,118,170,279,357,449-451
+  s_cbe35fd0f38c46::t_4a5cae286d5852 1,7-8,10,15-17,19,23,31,35,39,43,47,60,68,77,110,112,117,125,162,200,215,224,276,300,305,461
+examples/booking/src/reserve.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-3,5,7-11
+examples/savia/src/logic.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 2-9,12,14,18,24,32,37,47,49,51,55,63,80,87,95,97,102,106,113,116-117,120-121,124-125,128,133-136,139-141,143,145,147-149,152,156-157,159,161,166-169,172-173,175,177,182-183,186
+examples/errors/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1
+examples/rejected/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3
+examples/selector/src/selector.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 5,7,14,22,25,27,29
+examples/publishing/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-3,5-7
+examples/savia/src/ui.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3,5,7-8
+examples/privacy/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1
+tools/cli/src/arm64/mod.rs
+  s_cbe35fd0f38c46::t_b779140343e670 80
+examples/editor/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-3
+tools/cli/src/single.rs
+  s_cbe35fd0f38c46::t_bd520a1e86d04f 4,28,89-90
+  s_cbe35fd0f38c46::t_16608cdfe9ab17 13,23-24,37,78,80,86,92
+examples/shipments/src/shipment.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-3,5,7,9,11-13
+packages/ui/src/layout.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3,7,17,21-25,28,33,35,39-40,47-49,60,64,66,71-75,77,81-82,85,90-93,96-98,100,108,111,113,115,128,131-132,136,139,141,143,150,153,165-167,169-171,173,176,179-180,183,187,191,193,197,200,210,214,216,221-222
+examples/savia/src/screen.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,4-5,7-8,11,13-14,16-17,19-24,37,40-41,47,51,55,58-61,69-74,76,78,80,82,90,92,96,109,119,129,133-135,137,139,142,145-149,152-154,166-167,170,174-181,183,185,191-193,196-197,200-202,205-209,212-213
+examples/arm64/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 3-4
+examples/prisma/src/app.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 3,5-10,14,16,18,20
+examples/transfer/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-2,6
+  s_cbe35fd0f38c46::t_86eb825a5dfae1 3-5
+examples/publishing/src/narrative/publish.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-2,4-6
+examples/outbound/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 4
+runtime/native/grapheme.aivl
+  s_cbe35fd0f38c46::t_b779140343e670 2
+  s_cbe35fd0f38c46::t_4a5cae286d5852 1,18-19
+examples/qwen/src/weights.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,15
+examples/prisma/src/print.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 19-22,24,30,40,48,50,54,60
+examples/documents/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-9
+runtime/native/pattern.aivl
+  s_cbe35fd0f38c46::t_b779140343e670 29,139,171-172,257,312-313
+  s_cbe35fd0f38c46::t_4a5cae286d5852 1,13
+examples/chapters/src/narrative/publish.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3-4,6-9
+examples/editor/src/screen.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-5,10-13,15
+packages/ui/src/ui.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3,5,7-8
+examples/payments/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-2
+examples/publishing/src/narrative/chapter.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3,5,7
+examples/transfer/aiv.toml
+  s_cbe35fd0f38c46::t_873c716745d444 7
+examples/intent/src/narrative/publish.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1
+examples/protocol/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1
+tools/cli/src/starter.rs
+  s_cbe35fd0f38c46::t_16608cdfe9ab17 6,24-29,84-85,99
+  s_cbe35fd0f38c46::t_92776fce75e5a4 3
+examples/records/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-6
+runtime/native/mem.aivl
+  s_cbe35fd0f38c46::t_4a5cae286d5852 47,68
+  s_cbe35fd0f38c46::t_b779140343e670 1,3,6-7,10-11,15
+examples/documents/src/project.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,5,7,11,13,17
+examples/qwen/src/nfc.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,35,54,63,168,180-182,194
+tools/cli/src/equations/canonical.rs
+  s_cbe35fd0f38c46::t_1ffcc32ac5f35e 331-338
+examples/prisma/src/screen.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,7,12,21,32,42,44,48,59,61,65
+compiler/transition/src/manifest.rs
+  s_cbe35fd0f38c46::t_bd520a1e86d04f 224-228,242
+examples/notebook/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-3
+examples/payments/src/adapter.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3-7,9,11-16,18-19,22-24,26
+examples/catalog/src/entry.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-5
+packages/ui/src/compose.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3,5,7,9,11,17,19
+bench/ui/activation/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1
+examples/payments/src/payment.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,4-7,9,11,13-15
+examples/booking/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-3
+examples/editor/src/page.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,6-11
+examples/reservation/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-4,6-8
+  s_cbe35fd0f38c46::t_c1125a2709315b 5
+examples/equations/aiv.toml
+  s_cbe35fd0f38c46::t_873c716745d444 13
+tools/cli/src/web/ui/live.rs
+  s_cbe35fd0f38c46::t_1ffcc32ac5f35e 28
+tools/cli/src/equations/names.rs
+  s_cbe35fd0f38c46::t_1ffcc32ac5f35e 204
+  s_cbe35fd0f38c46::t_b779140343e670 7
+examples/protocol/view/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,9-11
+examples/catalog/src/screen.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3-7,9
+examples/hello/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3
+examples/external/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 2-5
+examples/outbound/src/orders.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 6-9
+examples/shipments/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-10
+examples/approval/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 2-6,10,16-17
+examples/review/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-2
+examples/chapters/src/narrative/chapter.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3,5,7
+packages/ui/src/live.aivl
+  s_cbe35fd0f38c46::t_b779140343e670 1,7,14,22,24
+examples/tasks/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-6
+examples/approval/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-3
+examples/worker/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-4
+examples/catalog/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-3
+examples/chapters/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-3,5-7
+examples/stream/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3-5,7-10,12-14,16,18,20-25
+examples/records/src/project.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3,5-7,9-11,13-15
+packages/ui/src/design.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-7
+examples/savia/src/app.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 3,5,7,9,11,13,15,17,23,25,27-28
+examples/intent/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-9,11-13
+examples/equations/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1
+examples/narrative/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-13
+examples/protocol/src/reserve.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,3
+examples/prisma/src/theme.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,7,13-14,20,22,24,26,28-30,32-35,41,43,45-52,55-61,64-68,77,79-86,88,95,98,100-101,107,109-112
+examples/qwen/src/infer.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 38,71,74-75,78,145,147
+examples/qwen/src/bpe.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1,81,83,142,149,225
+examples/selector/src/state.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-2
+examples/savia/src/domain.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-4
+examples/errors/src/main.aivl
+  s_cbe35fd0f38c46::t_873c716745d444 1-4,7-8,11,13-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a6c042577328a49df3ef2e9b033749978e3e9920",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
