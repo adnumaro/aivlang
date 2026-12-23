@@ -2,10 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.7',
-  edition: 4,
+  version: '0.3.0-dev.8',
   status: 'Development build',
-  notesDigest: '1f8935671a9598ade384a42fd1e8aba4a57191538bf59183e41b9894fdfe066e'
+  notesDigest: '9cf975c905195edea916ddfd5d7cf3968c1cb66d50262d385a944fd125a50068'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -96,7 +95,7 @@ function home(version, date, pilot) {
   if (version !== homeRelease.version) throw Error('Review the home page summary for ' + version)
   return `<section class="hero wrap" aria-labelledby="headline">
   <div>
-    <p class="label">Edition ${homeRelease.edition} <span>·</span> ${version}</p>
+    <p class="label">${version}</p>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
@@ -121,12 +120,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>A book that describes this version</h3>
-        <p>The product chapters state only what this version does, and each was compared with the code. Mentions of parts that are gone left with the past that the chapters told. The evidence, the review record and this archive keep their versions.</p>
+        <h3>One syntax</h3>
+        <p>Aiv has one syntax and no editions. A record is <code>Order(id String, total Int)</code> and alternatives are <code>Stage = Paid | Held(String)</code>. <code>print</code>, <code>trace</code> and <code>Error</code> are ordinary calls, and a <code>?</code> marks an expression that is still missing. A manifest with an <code>edition</code> key is refused.</p>
       </div>
       <div>
-        <h3>Where a delivery still votes</h3>
-        <p>During a delivery <code>request</code> and <code>settle</code> run in a process without the credentials. The vote on the conclusion runs in the dispatcher’s own process, beside them, and the book said otherwise. Service timings taken through an earlier database client left the product chapters, and the status page lists them as unmeasured.</p>
+        <h3>What nobody has tried</h3>
+        <p>No fresh author has written in this syntax, so nothing says that it costs less. The Kit does not migrate a project of an earlier version: <code>aivk check</code> prints the finished rows. One review found six cases before the syntax landed. Five are fixed and nobody has reviewed the corrected tree.</p>
       </div>
     </div>
   </div>
