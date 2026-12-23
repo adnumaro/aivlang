@@ -426,9 +426,17 @@ impl<'a> Types<'a> {
             }
             spec.inputs = neutral();
             if readable {
-                let example = [("NAME".into(), "String".into())];
+                let field = |name: &str| (name.to_owned(), "String".to_owned());
+                let mut example: Vec<_> = pieces.iter().map(|name| field(name)).collect();
+                let none = match example.is_empty() {
+                    true => format!(" If the call sends nothing, give {}=none.", inputs.name),
+                    false => String::new(),
+                };
+                if example.is_empty() {
+                    example.push(field("NAME"));
+                }
                 let why = format!(
-                    "{} declares no {record} yet, with a field for each value that the call sends, as {}",
+                    "{} declares no {record} yet. Declare it with a field for each value that the call sends, as {}.{none}",
                     self.data,
                     types::declaration(&record, &example)
                 );

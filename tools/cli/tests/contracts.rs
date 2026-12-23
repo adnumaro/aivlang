@@ -1631,16 +1631,17 @@ fn a_new_claim_waits_for_an_approval() {
     edit(root, SAMPLES, "[charge.declined]", REVIEW);
     let issue = issue(root, "U006");
     assert_eq!(issue["details"]["field"], "charge.review", "{issue}");
-    // The same reply from a live exchange passes, and the Kit says that the
-    // seal does not protect it yet.
+    // The same reply from a live exchange passes. Only the JSON says that it came
+    // after the seal, because nothing is wrong and nobody has to act.
     record(root, "charge.review", "localhost:8443");
+    let out = kit(&["check", "--json"], root);
+    let info: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let later = &info["contracts"]["gateway"]["unsealed"];
+    assert_eq!(later, &serde_json::json!(["charge.review"]), "{info}");
     let out = kit(&["check"], root);
     let said = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{said}");
-    assert!(
-        said.contains("Unsealed · gateway · recorded since the seal: charge.review"),
-        "{said}"
-    );
+    assert!(!said.to_lowercase().contains("seal"), "{said}");
     assert!(
         said.contains("Claimed · gateway · 15 without a recording: "),
         "{said}"
@@ -1730,6 +1731,105 @@ fn the_manifest_declares_no_distinct_inputs() {
 
 /// An author sees the fields of a form and gives values. The file is none that
 /// a text tool can edit, and it tells the details of a field when asked.
+/// The Kit names the inputs by itself, so a form can look complete while nobody has
+/// said whether the call sends anything.
+#[test]
+fn a_call_that_sends_nothing_is_told_so_by_the_form_and_by_the_check() {
+    let dir = project();
+    let root = dir.path();
+    let form = |args: &[&str]| environment(root, &[&["form"], args].concat(), None);
+    let given = [
+        "gateway",
+        "ping.method=GET",
+        "ping.path=/v1/ping",
+        "ping.reply=Charge",
+        "ping.accept=200",
+        "ping.refuse=none",
+    ];
+    let row = "ping.inputs=PingInput · Declare it in contracts/outbound/gateway.aivl, or give none if the call sends nothing.\n";
+    let (ok, told) = form(&given);
+    let left = format!("gateway · 30 of 31 filled · left: ping.inputs\n{row}");
+    assert!(ok && told == left, "{told}");
+    assert!(form(&["gateway.ping"]).1.contains(row));
+    let why = said(root, "U001");
+    let none = "as PingInput(NAME String). If the call sends nothing, give ping.inputs=none.";
+    assert!(why.contains(none), "{why}");
+    // A line of the listing is an argument too, and it is not the answer yet.
+    let (ok, told) = form(&["gateway", row.trim_end()]);
+    assert!(ok && told == left, "{told}");
+    let (ok, told) = form(&["gateway", "ping.inputs=none"]);
+    assert!(ok && told == "gateway · 31 of 31 filled.\n", "{told}");
+    assert!(environment(root, &["check"], None).0);
+    // An input in the path is one that the call sends.
+    let (ok, told) = form(&["gateway", "ping.path=/v1/{id}", "ping.inputs=PingInput"]);
+    let row = "\nping.inputs=PingInput · Declare it in contracts/outbound/gateway.aivl.\n";
+    assert!(ok && told.ends_with(row), "{told}");
+    let why = said(root, "U001");
+    assert!(why.contains("as PingInput(id String)."), "{why}");
+    assert!(!why.contains("=none"), "{why}");
+}
+
+/// `aivk contract seal` takes the project after the name, and an approver works from
+/// outside the project.
+#[test]
+fn the_project_stands_after_the_name_as_in_the_other_commands() {
+    let dir = project();
+    let outside = tempdir().unwrap();
+    let root = dir.path().to_str().unwrap();
+    let form = |args: &[&str]| environment(outside.path(), &[&["form"], args].concat(), None);
+    let listed = form(&["gateway", "--project", root]);
+    assert!(
+        listed.0 && listed.1.starts_with("host=localhost\n"),
+        "{listed:?}"
+    );
+    assert_eq!(form(&["gateway", root]), listed);
+    let asked = form(&["gateway", "charge.path", "--project", root]);
+    assert!(
+        asked.0 && asked.1.starts_with("charge.path · "),
+        "{asked:?}"
+    );
+    assert_eq!(form(&["gateway", "charge.path", root]), asked);
+    assert_eq!(form(&["gateway", root, "charge.path"]), asked);
+    let used = form(&["gateway.charge", "--use", root]);
+    assert_eq!(form(&["gateway.charge", "--use", "--project", root]), used);
+    assert!(form(&["gateway", root, "port=9000"]).0);
+    assert!(form(&["gateway", root]).1.contains("\nport=9000\n"));
+    // The name of a field is never a folder, and a folder is a project or a mistake.
+    fs::create_dir(dir.path().join("host")).unwrap();
+    let (ok, told) = environment(dir.path(), &["form", "gateway", "host"], None);
+    assert!(
+        ok && told.starts_with("host · lowercase.dns.name\n"),
+        "{told}"
+    );
+    for wrong in [outside.path().to_str().unwrap(), "no/such/folder"] {
+        let (ok, told) = form(&["gateway", wrong]);
+        assert!(!ok && told.starts_with("A000 · "), "{told}");
+    }
+}
+
+/// What a refusal says about a field, whoever asks can read before.
+#[test]
+fn the_help_of_a_path_says_what_it_refuses() {
+    let dir = project();
+    let form = |given: &str| environment(dir.path(), &["form", "gateway", given], None);
+    let rule = "A path holds letters, digits and / - . _ ~, and its query ? & = too. A text with any other character, such as : % or |, goes in as an input.";
+    let (ok, told) = form("charge.path");
+    assert!(ok && told.contains(rule), "{told}");
+    for (path, at) in [("/a:b", 3), ("/a%3Ab", 3), ("/a?b=c|d", 7)] {
+        let (ok, told) = form(&format!("charge.path={path}"));
+        assert!(
+            !ok && told.contains(&format!("Character {at} is ")),
+            "{told}"
+        );
+        assert!(told.contains(rule), "{told}");
+    }
+    let lesson = environment(dir.path(), &["teach", "--contract"], None).1;
+    assert!(
+        lesson.contains("A path holds no : % or |. "),
+        "{lesson}"
+    );
+}
+
 #[test]
 fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
     let dir = project();

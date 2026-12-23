@@ -2,6 +2,8 @@
 
 **0.3.0-dev.12 · 23 December 2026**
 
+**Unreleased work** · Corrections after a trial in which three fresh agents each wrote a program with a signed [contract](contracts.md). `aivk form` now says when nobody has decided what a call sends, takes the folder of the project after the name, and explains the rule of a field before a value breaks it. `aivk teach` lists the page with the rules of the language. A message that corrects several rows no longer puts the correction of another row beside its reason. The [changelog](../../CHANGELOG.md#unreleased) lists each change.
+
 **New in this build** · Before a program can call a real outside service, somebody other than its author has to agree. The author describes the service in a [contract](contracts.md): the address, the name of the credential, what each call sends and what the program reads of a reply. An approver, a person or another agent, reads a review of the contract and the program and signs both with a key that the author does not have. Without that signature the Kit builds and runs the program only for a test server on the same machine. This is an experiment, and no real provider has been tried. Start with `aivk teach --contract` as an author and with `aivk teach --approval` as an approver.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.

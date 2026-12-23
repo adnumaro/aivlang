@@ -242,7 +242,7 @@ A project has `aiv.toml` and `src/*.aivl` modules. The manifest selects the entr
 allowed chapter policy = distinct_count(chapter.approvers) >= policy.minimum
 ```
 
-The [approval manifest](../../examples/approval/aiv.toml) supplies `["chapter:domain.Chapter", "policy:domain.Policy"]` under `[inputs]` for `"main.allowed"`. The [operation](../../examples/approval/src/main.aivl) returns `Bool`. Names, order and [nominal identities](../../tools/cli/tests/input_contracts.rs) must agree. Outside that contract use an annotation such as `chapter Chapter` when inference needs help.
+The [approval manifest](../../examples/approval/aiv.toml) supplies `["chapter:domain.Chapter", "policy:domain.Policy"]` under `[inputs]` for `"main.allowed"`. `distinct_count` is an equation of that example, which counts the different approvers. The language has no function of that name. The [operation](../../examples/approval/src/main.aivl) returns `Bool`. Names, order and [nominal identities](../../tools/cli/tests/input_contracts.rs) must agree. Outside that contract use an annotation such as `chapter Chapter` when inference needs help.
 
 | Need | Accepted form |
 |---|---|
@@ -309,7 +309,7 @@ bin/aivk discover reserve.main examples/booking --from next.items --to Bool
 bin/aivk discover main.username examples/errors --name domain.Error
 ```
 
-The three searches return `distinct_count(List(a))->Int`, `valid(List(Item))->Bool` and `domain.Error(field String,reason String)->SignupError`. Choose `--args` for the entire argument list in order, or `--from` for any position. Add `--to` for the result. Quote type selectors containing parentheses. Use `--all` alone for the full inventory.
+The three searches return `distinct_count(List(a))->Int`, `valid(List(Item))->Bool` and `domain.Error(field String,reason String)->SignupError`. These are equations and a constructor of the three examples. Your project does not have them, and a search there finds its own. Choose `--args` for the entire argument list in order, or `--from` for any position. Add `--to` for the result. Quote type selectors containing parentheses. Use `--all` alone for the full inventory.
 
 [Discovery](../../tools/cli/tests/discovery_types.rs) needs a checked project. Limit output by field, type or name. There is no `--limit` flag. `none` means no permitted match in this scope. Do not invent a helper or widen the policy. A matching signature cannot establish business meaning.
 

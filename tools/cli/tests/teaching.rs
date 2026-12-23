@@ -62,6 +62,12 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert_eq!(teaching(dir.path(), &["teach", "--json"], None), intro);
     // The first program an author reads stays short.
     assert!(intro.lines().count() < 14, "{intro}");
+    // An author who has not read the rules meets them as refusals.
+    assert!(intro.contains("aivk teach --syntax has the rules of the language"));
+    assert!(intro.contains("--TOPIC: syntax "));
+    let rules = success(dir.path(), &["teach", "--syntax"]);
+    let chain = "One call is f(x). If the first argument of a call is a call too, write a chain: ";
+    assert!(rules.starts_with(chain), "{rules}");
     for required in [
         "function",
         "related",

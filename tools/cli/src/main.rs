@@ -379,7 +379,7 @@ enum Action {
         /// A destination, as gateway. To list a part of it, one of its calls, as gateway.charge, or a type, as gateway.Charge. Never a path.
         #[arg(required_unless_present = "file")]
         name: Option<String>,
-        /// Values to fill in by their whole names, as host=localhost charge.path=/v1/charges Charge.order=metadata.order. A name alone tells about it.
+        /// Values to fill in by their whole names, as host=localhost charge.path=/v1/charges Charge.order=metadata.order. A name alone tells about it. The folder of a project can stand here too, as in aivk contract.
         #[arg(value_name = "FIELD=VALUE")]
         values: Vec<String>,
         /// Take this call out of its destination.
@@ -391,9 +391,9 @@ enum Action {
         /// Show one version of a form that lies anywhere, for git diff.
         #[arg(long, value_name = "PATH", conflicts_with_all = ["name", "values", "remove", "usage"])]
         file: Option<PathBuf>,
-        /// The project that holds the form.
-        #[arg(long, default_value = ".")]
-        project: PathBuf,
+        /// The project that holds the form, if it is not this folder.
+        #[arg(long)]
+        project: Option<PathBuf>,
     },
     /// Approve a destination, record one live exchange, take what the recordings show, or make a key.
     Contract {
@@ -798,12 +798,13 @@ fn execute(
             file,
             project,
         } => {
+            let (project, values) = contract::beside(project.as_deref(), values)?;
             return match (file, name) {
                 (Some(file), _) => contract::shown(file),
-                (None, Some(name)) if *usage => contract::usage(project, name),
+                (None, Some(name)) if *usage => contract::usage(&project, name),
                 (None, name) => {
                     let name = name.as_deref().unwrap_or_default();
-                    contract::sheet(project, name, values, *remove)
+                    contract::sheet(&project, name, &values, *remove)
                 }
             };
         }

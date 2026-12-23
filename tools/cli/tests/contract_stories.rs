@@ -648,7 +648,9 @@ fn filled(root: &Path, before: &Option<Vec<u8>>, given: &[&str], told: &str) -> 
     }
     let own = listed.iter().copied();
     let own = own.filter(|line| line.starts_with(|c: char| c.is_ascii_lowercase()));
-    let (open, full): (Vec<&str>, Vec<&str>) = own.partition(|line| line.contains("=? "));
+    // The name of the inputs is the Kit's as long as the types do not have it.
+    let unsaid = |line: &str| line.contains("=? ") || line.contains(" · Declare it in ");
+    let (open, full): (Vec<&str>, Vec<&str>) = own.partition(|line| unsaid(line));
     let count = format!(
         "shop · {} of {} filled",
         full.len(),

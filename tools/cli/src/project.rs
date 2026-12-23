@@ -647,15 +647,27 @@ fn placed(
     })
 }
 
+/// How many bytes two texts share at their start, and then at their end.
+fn shared(from: &str, to: &str) -> (usize, usize) {
+    let same = |(a, b): &(u8, u8)| a == b;
+    let head = from.bytes().zip(to.bytes()).take_while(same).count();
+    let ends = from.bytes().rev().zip(to.bytes().rev());
+    let most = from.len().min(to.len()) - head;
+    (head, ends.take_while(same).count().min(most))
+}
+
 /// Where a place is after an edit of the same module.
 fn moved(at: usize, edit: &Edit) -> usize {
-    if edit.start >= at {
-        return at;
-    }
-    // Text before the place moves it. Text around it starts where the edit does.
-    match edit.start + edit.from.len() <= at {
-        true => at + edit.to.len() - edit.from.len(),
-        false => edit.start,
+    let (head, tail) = shared(&edit.from, &edit.to);
+    let end = edit.start + edit.from.len();
+    // An edit can hold a whole equation and change one row of it. Text that stays
+    // keeps its place, and text that goes is where the change starts.
+    if at <= edit.start + head {
+        at
+    } else if at + tail >= end {
+        at + edit.to.len() - edit.from.len()
+    } else {
+        edit.start + head
     }
 }
 
@@ -687,6 +699,15 @@ fn settle(
     let mut at = first.offset as usize;
     let mut promised = Vec::new();
     let mut edits = mechanical(&first).map(<[Edit]>::to_vec);
+    // The rewrite can be in another row than its fault, such as the header of the equation
+    // or a row that it adds.
+    let own = edits.iter().flatten().filter(|edit| edit.module == module);
+    let start = |edit: &Edit| {
+        let new = &edit.to.as_bytes()[shared(&edit.from, &edit.to).0..];
+        edit.start + edit.to.len() - new.trim_ascii_start().len()
+    };
+    let mut written_at = own.map(start).min();
+    let mut rewrite = None;
     if !certain
         && !open
             .get_mut(&module)
@@ -705,6 +726,7 @@ fn settle(
             }
             if edit.module == module {
                 at = moved(at, &edit);
+                rewrite = rewrite.map(|row| moved(row, &edit));
             }
             for fault in faults
                 .iter_mut()
@@ -713,6 +735,8 @@ fn settle(
                 fault.at = moved(fault.at, &edit);
             }
         }
+        // It is a place in the finished text, so its own edits do not move it.
+        rewrite = rewrite.or(written_at.take());
         let error = match check_rules(config, &mut open.clone(), target) {
             Ok(app) => {
                 if closed.is_empty() {
@@ -786,17 +810,19 @@ fn settle(
         .filter(|fault| fault.code.starts_with("P0"))
         .map(|fault| (fault.module.clone(), row_of(fault)))
         .collect();
-    // The rewrite can be in another row, such as the header of the equation.
     let mut start = 1isize;
-    let mut ranges = changes(before, source).into_iter().map(|(rows, text)| {
+    let ranges = changes(before, source).into_iter().map(|(rows, text)| {
         let first = start + rows.start as isize;
         start += text.len() as isize - rows.len() as isize;
         first as usize..first as usize + text.len()
     });
-    let ranges: Vec<_> = ranges.by_ref().filter(|rows| !rows.is_empty()).collect();
-    let row = match ranges.first().filter(|_| certain) {
-        Some(first) if !ranges.iter().any(|rows| rows.contains(&row)) => first.start,
-        _ => row,
+    let ranges: Vec<_> = ranges.collect();
+    let changed = |row: usize| ranges.iter().any(|rows| rows.contains(&row));
+    let rewrite = rewrite.map(|at| crate::position(source, at).0);
+    // The correction of another fault never stands beside this reason.
+    let row = match rewrite.filter(|own| changed(*own) && !changed(row)) {
+        Some(own) => own,
+        None => row,
     };
     let line = source.lines().nth(row - 1).unwrap_or_default().trim();
     // Each row as it is, or nothing if one of them cannot be shown so.
@@ -856,7 +882,7 @@ fn settle(
         let contract = json!({"here":"aivk repair writes the rows."});
         return first.because(Evidence::Edits { contract, options });
     };
-    if certain {
+    if certain && changed(row) {
         first.message = first.message.more(finished);
     }
     if more {

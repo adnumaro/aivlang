@@ -49,7 +49,7 @@ $ aivk form gateway charge.method=POST charge.path=/v1/charges charge.reply=Char
 gateway · 17 of 17 filled.
 ```
 
-The 17 fields are ten of the destination and seven of this call. `reply` names the type of a successful answer. `accept` lists the status codes that mean success. `refuse` lists those with which the service says that it did nothing, and `error` names the type of such an answer. Any other status is an unknown outcome.
+The 17 fields are ten of the destination and seven of this call. The answer counts `charge.inputs` as open until the types [declare](#declare-the-types) a `ChargeInput`, because the Kit chose that name and the author has not said what the call sends. A call that sends nothing takes `inputs=none`. `reply` names the type of a successful answer. `accept` lists the status codes that mean success. `refuse` lists those with which the service says that it did nothing, and `error` names the type of such an answer. Any other status is an unknown outcome.
 
 | Command | What it does |
 |---|---|
@@ -80,6 +80,10 @@ There is one exception. If a stored recording disagrees with a type, and this co
 **The Kit checks that it wrote the form itself.** It reads the values, writes the form again and compares the bytes. Any difference is refused with the error code U000. This catches accidents. It does not stop an author who runs the same steps in a script, and only the signature of an approver does. A new version of the Kit can change the text around the values. U000 then prints the command that fills the form again with the values of the seal.
 
 **Differences in Git.** GitHub shows a form as a binary file. Read the seal there, which has each value as text. In a clone, run `git config diff.aiv.textconv "aivk form --file"` once, and `git diff` shows the values.
+
+**The project.** Without more words `aivk form` works in the current folder. The folder of another project can follow the name, as in `aivk form gateway PROJECT`, or stand after `--project`.
+
+**A path holds letters, digits and `/ - . _ ~`, and its query `? & =` too.** Any other character is refused, also `%`, so nobody can spell one path in two ways. A text with `:` or `|`, such as `Report:Daily`, goes in as an input: the path has `{title}`, the program sends the text, and the host encodes it. This has a [cost for the approver](#limits).
 
 A name of a destination or a call has at most 48 lowercase letters, digits and `_`, and is no word of the language. Each file of a contract is a regular file of at most 1 MiB, not a symbolic link.
 
@@ -191,7 +195,7 @@ If a recording contradicts the contract, the commands that check, build or send 
 
 A table in `aiv.toml` follows the same rule. As nobody can sign it, the first row does not apply to it.
 
-`aivk check` works without an approval and ends with a line that starts with `Advisory` when the author's part is done. The refusal U011 comes from `aivk run`, `aivk build`, `aivk bundle` and `aivk dispatch`. A refused `aivk build` also removes the program that an earlier build left. That program remains if `aiv.toml` cannot be read or names another main module, or if the folder `contracts/` is gone.
+A reply that was recorded after the last signature needs no new one. Only `aivk check --json` lists it, under `unsealed`. `aivk check` works without an approval and ends with a line that starts with `Advisory` when the author's part is done. The refusal U011 comes from `aivk run`, `aivk build`, `aivk bundle` and `aivk dispatch`. A refused `aivk build` also removes the program that an earlier build left. That program remains if `aiv.toml` cannot be read or names another main module, or if the folder `contracts/` is gone.
 
 The form names the environment variable with the credential and never holds the credential itself. Without an approval the Kit does not read that variable. Otherwise an author could name any secret of the machine and have it sent to a test server.
 
@@ -261,24 +265,25 @@ The Kit cannot know more than that. **Run the author under another account or on
 
 | Text | Tokens |
 |---|---|
-| Lesson for an author, `teach --contract` | 474 |
+| Lesson for an author, `teach --contract` | 510 |
 | Lesson for changing keys and several shapes, `teach --alternatives` | 256 |
 | Lesson for an approver, `teach --approval` | 266 |
 | The first review, with eight replies written by hand | 1,245 |
 | `aivk form gateway`, with two calls and seven values under another key | 219 |
 | `aivk form gateway.charge`, seven fields | 43 |
 | `aivk form gateway.charge --use` | 185 |
-| The explanation of one field | 36 to 111 |
+| The explanation of one field | 36 to 144 |
 | The answer to a command that leaves nothing open | 9 |
 
-**Whether this format is worth its cost is not shown.** Two agents that had not seen it before each described the gateway from one page of documentation. One used this format and needed two rounds of `aivk check`. The other wrote an earlier format as plain text and needed four. The first one read a fifth more output of the Kit. [One author each proves little](evidence.md#two-fresh-authors-of-a-contract), and nobody has tried the present texts that way.
+**Whether this format is worth its cost is not shown.** Two agents that had not seen it before each described the gateway from one page of documentation. One used this format and needed two rounds of `aivk check`. The other wrote an earlier format as plain text and needed four. The first one read a fifth more output of the Kit. [One author each proves little](evidence.md#two-fresh-authors-of-a-contract). In a later trial [three fresh authors](escapes.md#what-fresh-authors-ran-into) finished a program with a signed contract. The texts here were corrected after it, and nobody has tried them in the present form.
 
 ## Limits
 
 - The signature [does not cover](#the-review-and-the-signature) the Kit, Erlang/OTP, the credential, the database or the service.
-- An approver who signs without reading protects nobody. No approver without prior knowledge has tried the review yet.
+- An approver who signs without reading protects nobody. Three agents have tried the review in a trial. Each signed a harmless change and refused three bad ones. One left out a long line of a review, signed and did not say so.
 - An older approval stays valid. Restoring an older version of the project together with its seal passes.
 - A contract cannot limit a value, such as the highest amount of a payment. The approver has to look for that in the program.
+- A fixed text with `:`, `%` or `|` cannot stand in a path, so it becomes an input. The contract then allows any text there, and only the program shows which one it sends.
 - If the program passes inputs through a function of its own, the review of a new order of inputs shows only the call inside that function.
 - If a program has several contracts, a review shows the values of one. It names the others that changed.
 - The field `secret_env` names the environment variable with the credential. The Kit refuses some names, such as `PATH` or `LD_PRELOAD`. It cannot know that `DATABASE_URL` is no credential for this service. The approver reads the name.

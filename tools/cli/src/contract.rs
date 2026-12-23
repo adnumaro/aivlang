@@ -28,7 +28,7 @@ use judge::{Fault, How, UNSEEN, field, judge, lower, under};
 use review::Said;
 use seal::{Row, Seal};
 use serde_json::json;
-pub use sheet::{sheet, shown, usage};
+pub use sheet::{beside, sheet, shown, usage};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -841,7 +841,8 @@ struct Standing {
     claims: Vec<String>,
     /// The place of the recordings, if the contract names another one.
     elsewhere: Option<String>,
-    /// Recordings that are newer than the seal.
+    /// Recordings that are newer than the seal. Nothing is wrong with them and
+    /// nobody has to act, so only the JSON of a check has them.
     unsealed: Vec<String>,
     /// Recorded items that the program will not see.
     lost: Vec<String>,
@@ -895,12 +896,6 @@ impl Verdict {
             }
             for lost in &standing.lost {
                 notes.push(Message::from(format!("Lost · {name} · {lost}")));
-            }
-            if !standing.unsealed.is_empty() {
-                notes.push(Message::from(format!(
-                    "Unsealed · {name} · recorded since the seal: {}",
-                    standing.unsealed.join(", ")
-                )));
             }
             let Some(why) = &standing.why else {
                 let trust = self.trust.as_deref().unwrap_or(Path::new(""));

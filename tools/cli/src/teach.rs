@@ -62,7 +62,7 @@ macro_rules! topics {
         }
         /// The first program, and then the topics.
         pub fn intro() -> String {
-            let topics = concat!($("--", stringify!($name), " ",)+
+            let topics = concat!("--syntax ", $("--", stringify!($name), " ",)+
                 $("--", stringify!($group), "[=", stringify!($($choice),+), "] ",)+
                 "MODULE.FUNCTION --error CODE\n").replace(", ",",");
             // Every author pays for these lines at every start. A program shows what no
@@ -91,9 +91,10 @@ ratio a b =
   b == 0 -> Error("zero")
   _ -> Ok(a / b)
 aivk skeleton MODULE drafts missing equations
+aivk teach --syntax has the rules of the language on one page
 "#;
 
-pub(crate) const SYNTAX: &str = "Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
+pub(crate) const SYNTAX: &str = "One call is f(x). If the first argument of a call is a call too, write a chain: x,y |> first second(2) print, never print(second(first(x,y),2)). A constructor with one field is a stage like any other, as in id |> find Ok. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
 
 topics! {
     layout => "Start snake_case equations in column 1. Keep a lone expression or case header on the = line. Indent let bindings and their result, Boolean rows and case arms two spaces. No comments, explicit imports or block braces.",
@@ -212,7 +213,7 @@ POST /projects/{key}/changes
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "A console program. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
     contract => r#"An external HTTPS service, in a project without [outbound]. You name things and choose what to read.
-1. aivk form shop lists the fields of the destination and of each call, and aivk form shop.place those of one. Give all you know in one command, each with its whole name: aivk form shop place.method=POST place.path=/v1/orders place.reply=Order place.accept=200 place.refuse=402. aivk form shop place.refuse tells about one field. An operator gives you the host, the limits and the credential's name.
+1. aivk form shop lists the fields of the destination and of each call, and aivk form shop.place those of one. Give all you know in one command, each with its whole name: aivk form shop place.method=POST place.path=/v1/orders place.reply=Order place.accept=200 place.refuse=402. aivk form shop place.refuse tells about one field. An operator gives you the host, the limits and the credential's name. A path holds no : % or |. A text with one of them goes in as an input, as {title}. A call that sends nothing has place.inputs=none.
 2. contracts/outbound/shop.aivl declares what you send. Two inputs of a call never share String, Int or Bool:
 Key(String)
 PlaceInput(key Key, sku String)
