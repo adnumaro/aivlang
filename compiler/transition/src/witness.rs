@@ -218,12 +218,50 @@ impl Schema {
 mod tests {
     use super::*;
 
-    const BASE: &str = include_str!("../tests/fixtures/ledger/base.aivl");
-    const CHANGED: &str = include_str!("../tests/fixtures/ledger/changed.aivl");
+    const BASE: &str = r#"stop 10 if id <= 0 || expected < 0 || op < 1 || op > 5 || qty < 1 || qty > 1000
+stop 1 if id == last_id && op == last_op && qty == last_qty && expected == version - 1
+stop 11 if id == last_id
+stop 12 if id < last_id
+stop 13 if expected != version
+move qty by op invalid 10 short 14
+1: available -> reserved
+2: reserved -> available
+3: reserved -> shipped
+4: shipped -> returned
+5: returned -> available
+set version = version + 1
+set last_id = id
+set last_op = op
+set last_qty = qty
+"#;
+    const CHANGED: &str = r#"stop 10 if id <= 0 || expected < 0 || op < 1 || op > 6 || qty < 1 || qty > 1000
+stop 1 if id == last_id && op == last_op && qty == last_qty && expected == version - 1
+stop 11 if id == last_id
+stop 12 if id < last_id
+stop 13 if expected != version
+stop 15 if op == 6 && qty % 3 != 0
+move qty by op invalid 10 short 14
+1: available -> reserved
+2: reserved -> available
+3: reserved -> shipped
+4: shipped -> returned
+5: returned -> available
+6: available -> shipped
+set version = version + 1
+set last_id = id
+set last_op = op
+set last_qty = qty
+"#;
+
+    const CONTRACT: &str = r#"[transitions."ledger.step"]
+balances = ["available", "reserved", "shipped", "returned"]
+metadata = ["version", "last_id", "last_op", "last_qty"]
+inputs = ["id", "expected", "op", "qty"]
+"#;
 
     fn ledger() -> Schema {
         let contract: BTreeMap<String, BTreeMap<String, Schema>> =
-            toml::from_str(include_str!("../tests/fixtures/ledger/contract.toml")).unwrap();
+            toml::from_str(CONTRACT).unwrap();
         contract["transitions"]["ledger.step"].clone()
     }
 
