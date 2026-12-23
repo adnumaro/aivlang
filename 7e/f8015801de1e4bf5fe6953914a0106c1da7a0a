@@ -1,0 +1,64 @@
+docs/research/contracts.md
+  s_99de0b69f91ee2::t_d5d3e0560cd7dd 279
+bench/outside-services/TASK.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-44
+pages/current.json
+  s_99de0b69f91ee2::t_d5d3e0560cd7dd 2-21
+bench/outside-services/prompts/aiv-not.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-7
+bench/outside-services/prompts/approval.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-6
+bench/README.md
+  s_99de0b69f91ee2::t_d5d3e0560cd7dd 20-21
+bench/outside-services/prompts/RULES-aiv12.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-33
+bench/outside-services/tables.md
+  s_99de0b69f91ee2::t_7b52a822e48624 1-54
+bench/outside-services/PROTOCOL.md
+  s_99de0b69f91ee2::t_7b52a822e48624 1-24
+bench/outside-services/prompts/aiv.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-4
+bench/outside-services/README.md
+  s_99de0b69f91ee2::t_5a78d85adb3c34 1-38
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_0919b2cc8a7607 151
+  s_99de0b69f91ee2::t_d5d3e0560cd7dd 90,161
+bench/outside-services/prompts/RULES-aiv3.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-28
+bench/outside-services/prompts/common-tail.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-4
+bench/outside-services/prompts/RULES-ts.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-27
+bench/outside-services/prompts/services.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1
+docs/research/evidence.md
+  s_99de0b69f91ee2::t_c0479a87310e8e 132
+  s_99de0b69f91ee2::t_d5d3e0560cd7dd 16,109
+  s_99de0b69f91ee2::t_a18768932ec042 3,20-108,110-131
+bench/outside-services/expected.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-11
+bench/outside-services/prompts/APPROVER.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-27
+bench/outside-services/prompts/common-head.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-4
+bench/outside-services/VERSIONS.md
+  s_99de0b69f91ee2::t_7b52a822e48624 1-23
+bench/outside-services/prompts/LAUNCH.txt
+  s_99de0b69f91ee2::t_7b52a822e48624 1-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ef8015801de1e4bf5fe6953914a0106c1da7a0a",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
