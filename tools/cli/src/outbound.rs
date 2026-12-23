@@ -146,6 +146,7 @@ fn passed(spec: &Call, inputs: &[Field]) -> String {
 }
 
 /// Erlang term for one input that the queue checks. It unwraps a distinct one.
+#[cfg(feature = "server")]
 pub(crate) fn taken(spec: &Call, field: &Field, shapes: &Shapes) -> String {
     let kind = shape(&field.kind, shapes);
     match spec.distinct.get(&field.name) {

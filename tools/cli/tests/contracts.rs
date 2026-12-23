@@ -4,6 +4,8 @@
 //! statement about the provider, or it is a claim and the seal lists it. A seal
 //! holds what an operator approved. No socket is opened. `outbound_tls` and
 //! `delivery_postgres` run the live outcomes from the same kinds of file.
+// Only the server Kit has the queue, so another one leaves some of these unused.
+#![cfg_attr(not(feature = "server"), allow(dead_code))]
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -243,6 +245,7 @@ fn a_new_form_does_not_build_until_it_is_filled() {
     assert!(missing.contains("It declares, as Aiv types,"), "{missing}");
 }
 
+#[cfg(feature = "server")]
 #[test]
 fn filled_contracts_report_what_the_manifest_reported() {
     let dir = project();
@@ -1571,6 +1574,7 @@ fn a_sample_says_where_it_came_from() {
 
 /// Every claim is in the seal: a new statement, a new status and a new reply
 /// that somebody wrote. To drop one, or to record more, needs nobody.
+#[cfg(feature = "server")]
 #[test]
 fn a_new_claim_waits_for_an_approval() {
     let reason = "amount Int, reason Result(String, Nil)";
@@ -2441,6 +2445,7 @@ main([]) ->
     );
 }
 
+#[cfg(feature = "server")]
 #[test]
 fn a_change_of_authority_waits_for_an_approval() {
     // Each value that lets something out, wherever the project states it.
@@ -2575,6 +2580,7 @@ fn a_change_of_authority_waits_for_an_approval() {
     );
 }
 
+#[cfg(feature = "server")]
 #[test]
 fn only_the_kit_writes_a_seal() {
     let dir = project();
@@ -2713,7 +2719,6 @@ fn environment(root: &Path, args: &[&str], trust: Option<&str>) -> (bool, String
 
 /// The queue refuses before it reads a credential or reaches a database. Without
 /// one, N103 says that every judge was satisfied.
-#[cfg_attr(not(feature = "server"), allow(dead_code))]
 const SEND: [&str; 4] = ["dispatch", ".", "--postgres", "payments"];
 
 #[cfg(feature = "server")]
@@ -3865,6 +3870,7 @@ fn the_example_rests_on_its_recordings() {
 }
 
 /// A refusal says what is wrong. It never hands out the approval that clears it.
+#[cfg(feature = "server")]
 #[test]
 fn no_refusal_names_its_own_way_past() {
     let mut refusals = Vec::new();
