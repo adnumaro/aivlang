@@ -795,6 +795,8 @@ fn the_only_equation_leaves_no_second_fault() {
 #[test]
 fn a_habit_from_another_language_gets_the_right_advice() {
     one_round("T001", "main = \"a\" + \"b\"", "main = \"a\" <> \"b\"");
+    one_round("P007", "main = not (1 == 2)", "main = !(1 == 2)");
+    accepted("main = not(True)\nnot b = !b");
     for (source, says) in [
         (
             "main = f(1)\nf n =\n  42 -> 1\n  _ -> n",

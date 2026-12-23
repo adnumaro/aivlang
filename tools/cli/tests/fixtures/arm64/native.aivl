@@ -1,7 +1,7 @@
 main!Machine,Print =
-  let ok = floats() && vectors() && weighted() && memory() && loops(200000,0) == 200000 && regex() && difference() && native()
-  ok -> ~p"native-ok"
-  _ -> ~p"native-failed"
+  let ok = floats() && vectors() && weighted() && memory() && loops(200000,0) == 200000 && regex && difference && native()
+  ok -> print("native-ok")
+  _ -> print("native-failed")
 
 native!Machine =
   let pid = machine.sys(172,0,0,0,0,0,0)

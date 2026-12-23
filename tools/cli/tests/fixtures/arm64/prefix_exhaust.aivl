@@ -1,7 +1,7 @@
 main!Machine,Print =
   let _ = machine.alloc(134217728-32)
-  ~p(remainder("é123456789"))
+  "é123456789" |> remainder print
 
-remainder s:String = case s
+remainder s = case s
   "é" <> x -> x
   _ -> "miss"

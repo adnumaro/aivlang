@@ -158,7 +158,7 @@ fn no_row_can_absorb_an_unknown_outcome() {
         "late key units!Http<shop> =\n  let r = shop.place(key,\"s\",units)\n  units > 5 -> describe(r)\n  _ -> describe(r)".into(),
         "renamed key!Http<shop> =\n  let a = shop.find(key)\n  let b = a\n  describe(b)".into(),
         "first key units!Http<shop> =\n  units > 5 -> \"too many\"\n  _ -> key,\"s\",units |> shop.place describe".into(),
-        format!("named a {kind} = case a\n  Unknown(..) -> \"unknown\"\n  other -> describe(other)"),
+        format!("named a = case a\n  Unknown(..) -> \"unknown\"\n  other -> describe(other)"),
     ] {
         let dir = project(MANIFEST, &format!("{ORDERS}\n{extra}\n"), MAIN);
         let out = kit(dir.path(), &["check"]);

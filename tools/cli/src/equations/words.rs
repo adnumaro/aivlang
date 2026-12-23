@@ -278,6 +278,18 @@ pub(super) fn lower(
                 && !matches!(after, Some((_, Dot | Colon, _)))
         });
         let Some((path, qualifier)) = library else {
+            // `not (x == 1)` reads as a call of an equation that nobody wrote.
+            let own = |line: &&[Spanned]| matches!(&line[0].1, Name { name } if name == "not");
+            if name == "not"
+                && at >= body
+                && !matches!(before, Some(Dot | At | Let | Pipe))
+                && let Some((open, LeftParen, _)) = after
+                && !lines.iter().any(|line| own(&line))
+            {
+                let change = vec![(*at as usize..*open as usize, "!".into())];
+                let why = "! denies a condition.";
+                return Err(respelled("P007", module, source, *at as usize, why, change));
+            }
             if at >= body
                 && let Some((open, LeftParen, _)) = after
                 && open != end
