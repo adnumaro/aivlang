@@ -1,6 +1,10 @@
 //! A name in a pattern is new. It never compares with a value that has this name, so a
 //! pattern that repeats a name in scope is refused. A guard can name the value.
-use super::{Diagnostic, Spanned, Token, declarations, scan, words::respelled};
+use super::{
+    Diagnostic, Spanned, Token, declarations, scan,
+    words::{reading, respelled},
+};
+use crate::repair::Evidence;
 use aiv_core::{
     ast::{
         BoundVariableName, TypedArg, TypedAssignment, TypedClause, TypedFunction, TypedModule,
@@ -9,7 +13,6 @@ use aiv_core::{
     },
     type_::{Type, collapse_links},
 };
-use aiv_transition::show::Message;
 use src_span::SrcSpan;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -71,6 +74,74 @@ impl<'a> Scope<'a> {
     }
 }
 
+/// For each token of a body, whether it is a name that a parameter, a pattern or a binding
+/// above it gives a value. The label of a field is no name.
+fn local(header: &[Spanned], body: &[Spanned]) -> Vec<bool> {
+    use Token::*;
+    /// The names between two braces. A pattern binds for its own row.
+    #[derive(Default)]
+    struct Block<'a> {
+        lets: Vec<&'a str>,
+        row: Vec<&'a str>,
+        /// The binding whose value is still open.
+        open: Option<&'a str>,
+        brackets: usize,
+    }
+    let mut blocks = vec![Block::default()];
+    // `p shop.Order` names a module and no parameter.
+    let ends = header.iter().skip(1).map(|t| t.1 == Dot).chain([false]);
+    let named = header.iter().zip(ends).filter(|(_, module)| !module);
+    blocks[0].lets.extend(named.filter_map(|(t, _)| match &t.1 {
+        Name { name } => Some(name.as_str()),
+        _ => None,
+    }));
+    let mut pattern = false;
+    let mut found = Vec::with_capacity(body.len());
+    for (i, (_, token, _)) in body.iter().enumerate() {
+        let depth = blocks.len();
+        let block = blocks.last_mut().expect("the equation itself");
+        let starts = i == 0 || matches!(body[i - 1].1, NewLine | LeftBrace);
+        if starts && block.brackets == 0 {
+            // A row without an arrow is a binding or a value.
+            let mut row = body[i..].iter().take_while(|t| t.1 != NewLine);
+            pattern = depth > 1 && *token != Let && row.any(|t| t.1 == RArrow);
+            if pattern {
+                block.row.clear();
+            }
+        }
+        let mut known = false;
+        match token {
+            LeftBrace => blocks.push(Block::default()),
+            RightBrace if depth > 1 => {
+                blocks.pop();
+            }
+            LeftParen | LeftSquare => block.brackets += 1,
+            RightParen | RightSquare => block.brackets = block.brackets.saturating_sub(1),
+            If | RArrow => pattern = false,
+            // The value of a binding cannot name what it binds.
+            NewLine if block.brackets == 0 => block.lets.extend(block.open.take()),
+            Name { name } if i > 0 && body[i - 1].1 == Let => {
+                block.open = Some(name);
+            }
+            Name { name } if pattern => {
+                let label = matches!(body.get(i + 1), Some((_, Colon, _)));
+                if !label && !matches!(i.checked_sub(1).map(|i| &body[i].1), Some(Dot)) {
+                    block.row.push(name);
+                }
+            }
+            Name { name } => {
+                let name = name.as_str();
+                known = blocks
+                    .iter()
+                    .any(|block| block.lets.contains(&name) || block.row.contains(&name));
+            }
+            _ => {}
+        }
+        found.push(known);
+    }
+    found
+}
+
 /// The core compares a guard with local names only. Bind each value that a guard names
 /// before the equation starts. It has no effects and never waits for this equation.
 pub(super) fn guards(
@@ -83,33 +154,7 @@ pub(super) fn guards(
     if !body.iter().any(|t| t.1 == If) {
         return None;
     }
-    let mut bound: BTreeSet<&str> = header
-        .iter()
-        .filter_map(|t| match &t.1 {
-            Name { name } => Some(name.as_str()),
-            _ => None,
-        })
-        .collect();
-    // Names of a pattern stand between the start of a row and its guard or arrow.
-    let mut depth = 0usize;
-    let mut pattern = false;
-    for (i, (_, token, _)) in body.iter().enumerate() {
-        match token {
-            LeftBrace | LeftParen | LeftSquare => depth += 1,
-            RightBrace | RightParen | RightSquare => depth = depth.saturating_sub(1),
-            If | RArrow => pattern = false,
-            _ => {}
-        }
-        let starts = i == 0 || matches!(body[i - 1].1, NewLine | LeftBrace);
-        // A row without an arrow is a binding or a value.
-        let row = || body[i..].iter().take_while(|t| t.1 != NewLine);
-        pattern |= starts && depth > 0 && *token != Let && row().any(|t| t.1 == RArrow);
-        if let Name { name } = token
-            && (pattern || i > 0 && body[i - 1].1 == Let)
-        {
-            bound.insert(name);
-        }
-    }
+    let bound = local(header, body);
     let at = body[0].0;
     let mut hidden: BTreeMap<Vec<Text>, Token> = BTreeMap::new();
     let mut prefix = Vec::new();
@@ -132,14 +177,14 @@ pub(super) fn guards(
                 next,
                 ..,
             ] if scope.imports.contains(module.as_str())
-                && !bound.contains(module.as_str())
+                && !bound[i]
                 && !matches!(next.1, LeftParen | Dot) =>
             {
                 Some((vec![module.to_string(), name.to_string()], *end))
             }
             [(_, Name { name }, _), next, ..]
                 if scope.values.contains(name.as_str())
-                    && !bound.contains(name.as_str())
+                    && !bound[i]
                     && !scope.needs(name, equation)
                     && !matches!(next.1, LeftParen | Dot | Colon) =>
             {
@@ -368,6 +413,11 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
             .collect();
         let named = |name: &str| declared.contains(name) || scope.iter().any(|own| own == name);
         let free = |name: &str| !named(name) && !taken.contains(name);
+        // The label itself is one use of the word.
+        let alone = |label: &str| {
+            let same = |t: &&Spanned| matches!(&t.1, Name { name } if name == label);
+            tokens[row.start..below.end].iter().filter(same).count() == 1
+        };
         // `id: admin` compares the field, so its own name serves.
         let label = match i.checked_sub(2).map(|start| &tokens[start..i]) {
             Some([(_, Name { name: label }, _), (_, Colon, _)]) => Some((label.as_str(), i - 2)),
@@ -381,7 +431,9 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
             .into_iter()
             .find(|name| free(name))?;
         let (from, written, fresh) = match label {
-            Some((label, start)) if !named(label) => (start, label.to_owned(), label),
+            Some((label, start)) if !named(label) && alone(label) => {
+                (start, label.to_owned(), label)
+            }
             Some((label, start)) => (start, format!("{label}: {fresh}"), fresh),
             None if short => (i, format!("{value}: {fresh}"), fresh),
             None => (i, fresh.to_owned(), fresh),
@@ -448,33 +500,41 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
     let why = format!(
         "{value} {owner}. A pattern does not compare with it: here {value} is a new name that takes anything."
     );
-    let shown = readings.and_then(|rows| {
-        Some((
-            Message::row(&rows.compare)?,
-            Message::row(&rows.bind)?,
-            rows,
-        ))
-    });
-    let message: Message = match shown {
-        Some((compare, bind, rows)) => {
-            let compare = match pure {
-                true => Message::from("  To compare, write ").more(compare),
-                false => format!(
-                    "  To compare, bind the result of {value}() with let above the case and name that in a guard."
-                )
-                .into(),
-            };
-            let mut bind = Message::from("  To take anything, write ").more(bind);
-            if !rows.below.is_empty() {
-                let fresh = &rows.fresh;
-                bind = bind.and(format!("  and {fresh} for {value} in the rows below it."));
-            }
-            Message::from(why).and(compare).and(bind)
-        }
-        None => {
-            format!("{why} Compare in a guard, as in id if id == {value}, or choose another name.")
-                .into()
-        }
+    let Some(rows) = readings else {
+        let message =
+            format!("{why} Compare in a guard, as in id if id == {value}, or choose another name.");
+        return Err(Diagnostic::at("P012", module, *at, message));
     };
-    Err(Diagnostic::at("P012", module, *at, message))
+    let Readings {
+        compare,
+        bind,
+        row,
+        fresh,
+        below,
+    } = rows;
+    let (changes, otherwise) = match pure {
+        true => (
+            vec![vec![(row.clone(), compare)]],
+            format!(
+                "name both in a condition, as in {fresh} == {value}. Here a guard does not take it."
+            ),
+        ),
+        false => (
+            vec![],
+            format!(
+                "bind the result of {value}() with let above the case and name that in a guard."
+            ),
+        ),
+    };
+    let compare = reading(module, source, "To compare", changes, otherwise);
+    let note =
+        (!below.is_empty()).then(|| format!("and {fresh} for {value} in the rows below it."));
+    let changes = std::iter::once((row, bind))
+        .chain(below.into_iter().map(|at| (at, fresh.clone())))
+        .collect();
+    let otherwise = "choose a name that nothing else has.";
+    let mut bind = reading(module, source, "To take anything", vec![changes], otherwise);
+    bind.note = note;
+    let asks = Diagnostic::at("P012", module, *at, why);
+    Err(asks.because(Evidence::Readings(vec![compare, bind])))
 }

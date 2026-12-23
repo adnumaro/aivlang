@@ -5,10 +5,7 @@
 //! belongs to the operator, so a missing approval is named and never written.
 //! Comparisons, connectives, negations and literals stay with the author.
 use crate::{
-    Diagnostic, EXT, MANIFEST, compose,
-    operation::Sources,
-    project, runtime, samples,
-    teach,
+    Diagnostic, EXT, MANIFEST, compose, operation::Sources, project, runtime, samples, teach,
 };
 use aiv_core::{
     parse::{Token, lexer::make_equation_tokenizer},
@@ -81,6 +78,23 @@ pub enum Evidence {
         contract: Value,
         options: Vec<(String, Vec<Edit>)>,
     },
+    /// A row that can mean several programs. Only its author knows which one, so no repair
+    /// writes any of them.
+    Readings(Vec<Reading>),
+}
+
+/// One program that a refused row can mean. The project check places it and prints its row
+/// only if the Kit accepts it there.
+#[derive(Clone, Debug)]
+pub struct Reading {
+    /// What its author wants, as in `For the value of n`.
+    pub says: String,
+    /// The ways to write it. The first edit of each one is in the refused row.
+    pub edits: Vec<Vec<Edit>>,
+    /// What else the author has to change, as `aivk check` says it.
+    pub note: Option<String>,
+    /// What to do if no row says it.
+    pub otherwise: String,
 }
 
 #[derive(Debug)]
@@ -653,6 +667,12 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
         Some(Evidence::Edits { contract, options }) => {
             (contract.clone(), respell(project, before, own, options))
         }
+        Some(Evidence::Readings(_)) => (
+            rule(d),
+            Action::Decide(
+                "This row has several readings, and only its author knows which one is meant. Write the row of that one.".into(),
+            ),
+        ),
         // The syntax pass reports a missing import before there are types.
         None if d.code == "A002" => {
             // An import the project rejects as a whole hides this failure without resolving it.

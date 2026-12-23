@@ -7,7 +7,7 @@ use crate::{
     inputs, once,
     outbound::{self, Destinations},
     project,
-    repair::{Edit, Evidence},
+    repair::{Edit, Evidence, Reading},
     resources, runtime,
 };
 use aiv_core::{
@@ -563,13 +563,36 @@ fn places(tokens: &[Spanned], lines: &[&[Spanned]]) -> Vec<Place> {
 }
 
 /// One refused spelling. `edit` rewrites it without a decision. `owners` lists the
-/// modules between which only the author can choose.
+/// modules between which only the author can choose, and `readings` the values.
+#[derive(Default)]
 struct Issue {
     code: &'static str,
     at: u32,
     message: String,
-    edit: Option<(Range<usize>, String)>,
+    edit: Option<Cut>,
     owners: Vec<String>,
+    readings: Option<Readings>,
+}
+
+type Cut = (Range<usize>, String);
+
+/// The rewrites that let each bare name mean the field of that name, and the ones that let
+/// it mean the field at its place.
+pub(super) struct Readings {
+    fields: Vec<Cut>,
+    places: Vec<Cut>,
+}
+
+/// What stands in front of a constructor.
+#[derive(Clone, PartialEq)]
+pub(super) enum Module {
+    None,
+    /// It is needed, because two modules declare the name.
+    Stays,
+    /// It has to go, and it shows that the author wrote another syntax.
+    Goes(Range<usize>),
+    /// Nothing, but the declaration shows that the author wrote another syntax.
+    Declared,
 }
 
 pub(super) struct Lowered {
@@ -618,8 +641,7 @@ pub(super) fn lower(
             code: "P008",
             at,
             message: own.explain(name, path, module),
-            edit: None,
-            owners: vec![],
+            ..Issue::default()
         });
         None
     };
@@ -647,7 +669,7 @@ pub(super) fn lower(
                         "{path} is the only authorised module that declares {name}, so {name} needs no module."
                     ),
                     edit: Some((start as usize..*at as usize, String::new())),
-                    owners: vec![],
+                    ..Issue::default()
                 });
                 Some(path)
             }
@@ -683,8 +705,7 @@ pub(super) fn lower(
                         message: format!(
                             "{name} is declared here and in {path}, so {name} alone has two meanings. Rename this one, or omit it and use the one of {path}."
                         ),
-                        edit: None,
-                        owners: vec![],
+                        ..Issue::default()
                     });
                 }
                 None
@@ -719,8 +740,8 @@ pub(super) fn lower(
                     code: "P008",
                     at: *at,
                     message: format!("{} declare {name}. {repair}", paths.join(" and ")),
-                    edit: None,
                     owners: paths.into_iter().map(str::to_owned).collect(),
+                    ..Issue::default()
                 });
                 continue;
             }
@@ -758,13 +779,36 @@ pub(super) fn lower(
                         at: *start,
                         message: format!("The only field of {name} needs no name."),
                         edit: Some((*start as usize..*value as usize, String::new())),
-                        owners: vec![],
+                        ..Issue::default()
                     });
                 }
             }
             Some([_, _, ..]) if places[i] == Place::Value => {
                 let fields = fields.expect("two fields");
-                by_name(tokens, i, name, fields, &mut before, &mut issues);
+                // The module that this name does without, or the one that it needs.
+                let start = qualifier.map(|(start, _)| start);
+                let needless = start.filter(|start| {
+                    issues
+                        .iter()
+                        .any(|issue| issue.edit.is_some() && issue.at == *start)
+                });
+                let module = match (needless, start) {
+                    (Some(start), _) => Module::Goes(start as usize..*at as usize),
+                    (None, Some(_)) => Module::Stays,
+                    (None, None) => Module::None,
+                };
+                if let Some(readings) = readings(source, tokens, i, fields, &module) {
+                    issues.push(Issue {
+                        code: "P009",
+                        at: *at,
+                        message: two_readings(name, fields),
+                        readings: Some(readings),
+                        ..Issue::default()
+                    });
+                    continue;
+                }
+                let labelled = module == Module::Stays;
+                by_name(tokens, i, name, fields, labelled, &mut before, &mut issues);
             }
             _ => {}
         }
@@ -784,12 +828,137 @@ pub(super) fn lower(
     })
 }
 
-/// A swap of two values must not compile, so position never carries meaning.
+pub(super) fn two_readings(name: &str, fields: &Fields) -> String {
+    format!("These values of {} have two readings.", form(name, fields))
+}
+
+/// `Move(to, from)` can mean the fields of these names or the fields at these places. The
+/// second reading fits if every value has a place of its own, and its author can have meant
+/// it if something says so: a module in front, a `_` in a place, or a value for every field.
+pub(super) fn readings(
+    source: &str,
+    tokens: &[Spanned],
+    i: usize,
+    fields: &Fields,
+    module: &Module,
+) -> Option<Readings> {
+    use Token::{Colon, DiscardName, DotDot, Name};
+    enum Value<'a> {
+        Bare(&'a str),
+        Skip,
+        Labelled(&'a str),
+        Open,
+    }
+    let args = arguments(tokens, i + 1)?;
+    let has = |label: &str| fields.iter().any(|(field, _)| field == label);
+    let values: Option<Vec<_>> = args
+        .iter()
+        .map(|arg| match &tokens[arg.clone()] {
+            [(_, Name { name }, _)] if has(name) => Some(Value::Bare(name)),
+            [(_, DiscardName { .. }, _)] => Some(Value::Skip),
+            [(_, DotDot, _)] => Some(Value::Open),
+            [(_, Name { name }, _), (_, Colon, _), _, ..] if has(name) => {
+                Some(Value::Labelled(name))
+            }
+            _ => None,
+        })
+        .collect();
+    let values = values?;
+    // The field that each value without a label would take by its place.
+    let place = |k: usize| fields.get(k).map(|(field, _)| field.as_str());
+    let mut taken = BTreeSet::new();
+    let (mut moved, mut skipped, mut open) = (false, false, false);
+    for (k, value) in values.iter().enumerate() {
+        let field = match value {
+            Value::Bare(name) => {
+                moved |= place(k) != Some(name);
+                place(k)?
+            }
+            Value::Skip => {
+                skipped = true;
+                place(k)?
+            }
+            Value::Labelled(name) => name,
+            Value::Open => {
+                open = true;
+                continue;
+            }
+        };
+        if !taken.insert(field) {
+            return None;
+        }
+    }
+    let named: Vec<_> = values
+        .iter()
+        .filter_map(|value| match value {
+            Value::Bare(name) | Value::Labelled(name) => Some(*name),
+            _ => None,
+        })
+        .collect();
+    // Without a value for each field, or `..`, neither reading is a program.
+    let full = open || values.len() == fields.len();
+    let whole = !open && !skipped;
+    let twice = named.iter().collect::<BTreeSet<_>>().len() < named.len();
+    if !moved || twice || !full || *module == Module::None && !skipped && !whole {
+        return None;
+    }
+    let text =
+        |arg: &Range<usize>| &source[tokens[arg.start].0 as usize..tokens[arg.end - 1].2 as usize];
+    let inside = tokens[args[0].start].0 as usize..tokens[args[args.len() - 1].end - 1].2 as usize;
+    let between = match args.get(1) {
+        Some(next) => &source[tokens[args[0].end - 1].2 as usize..tokens[next.start].0 as usize],
+        None => ", ",
+    };
+    let finish = |mut parts: Vec<String>| {
+        if !whole {
+            parts.push("..".into());
+        }
+        let mut cuts = vec![(inside.clone(), parts.join(between))];
+        if let Module::Goes(module) = module {
+            cuts.push((module.clone(), String::new()));
+        }
+        cuts
+    };
+    let kept = || values.iter().zip(&args);
+    let mut by_field: Vec<(usize, String)> = kept()
+        .filter_map(|(value, arg)| {
+            let (name, text) = match value {
+                // A module that stays in front keeps the question open, so a label answers it.
+                Value::Bare(name) if *module == Module::Stays && !whole => {
+                    (name, format!("{name}: {name}"))
+                }
+                Value::Bare(name) | Value::Labelled(name) => (name, text(arg).to_owned()),
+                _ => return None,
+            };
+            let at = fields.iter().position(|(field, _)| field == name)?;
+            Some((at, text))
+        })
+        .collect();
+    if whole {
+        by_field.sort_by_key(|(at, _)| *at);
+    }
+    let by_place = kept()
+        .enumerate()
+        .filter_map(|(k, (value, arg))| match value {
+            Value::Bare(name) if place(k) == Some(name) => Some(text(arg).to_owned()),
+            Value::Bare(name) => Some(format!("{}: {name}", place(k)?)),
+            Value::Labelled(_) => Some(text(arg).to_owned()),
+            _ => None,
+        });
+    Some(Readings {
+        fields: finish(by_field.into_iter().map(|(_, text)| text).collect()),
+        places: finish(by_place.collect()),
+    })
+}
+
+/// A swap of two values must not compile, so position never carries meaning. After a
+/// module that stays, a label can repeat its name to say that the field is meant.
 fn by_name(
     tokens: &[Spanned],
     i: usize,
     name: &str,
     fields: &Fields,
+    labelled: bool,
     before: &mut BTreeMap<usize, [Spanned; 2]>,
     issues: &mut Vec<Issue>,
 ) {
@@ -805,7 +974,7 @@ fn by_name(
                 format!("Write each field of {} by name. {why}", form(name, fields))
             },
             edit,
-            owners: vec![],
+            ..Issue::default()
         });
     };
     let Some(args) = arguments(tokens, i + 1) else {
@@ -860,7 +1029,11 @@ fn by_name(
     }
     let mut seen = BTreeSet::new();
     let mut rest = skips;
-    for range in args.into_iter().filter(|arg| !skipped(arg)) {
+    let at_home = |field: &str, k: usize| fields.get(k).is_some_and(|(own, _)| own == field);
+    for (k, range) in args.into_iter().enumerate() {
+        if skipped(&range) {
+            continue;
+        }
         let arg = &tokens[range.clone()];
         let Some(&(at, ..)) = arg.first() else {
             continue;
@@ -877,6 +1050,7 @@ fn by_name(
             [(_, Name { name: field }, _), (_, Colon, after), value @ ..] if known(field) => {
                 match ungroup(value) {
                     [(_, Name { name: value_name }, _)] if value_name != field => {}
+                    [(_, Name { .. }, _)] if labelled && open && !at_home(field, k) => {}
                     [] | [(_, Name { .. }, _)] => {
                         let end = value.last().map_or(*after, |t| t.2);
                         refuse(
@@ -923,9 +1097,50 @@ fn by_name(
     }
 }
 
+/// Both rows for constructors whose bare names have two readings.
+pub(super) fn ask<'a>(
+    module: &str,
+    source: &str,
+    at: u32,
+    message: String,
+    asked: impl Iterator<Item = &'a Readings> + Clone,
+    note: Option<(Cut, String)>,
+) -> Diagnostic {
+    let reading = |says: &str, cuts: fn(&Readings) -> &Vec<Cut>| {
+        let mut cuts: Vec<Cut> = asked.clone().flat_map(cuts).cloned().collect();
+        cuts.extend(note.iter().map(|(cut, _)| cut.clone()));
+        let edits = cuts.into_iter().map(|(range, to)| Edit {
+            module: module.into(),
+            start: range.start,
+            from: source[range].into(),
+            to,
+        });
+        Reading {
+            says: says.into(),
+            edits: vec![edits.collect()],
+            note: note.as_ref().map(|(_, note)| note.clone()),
+            otherwise: "give each value its field, as in field: value.".into(),
+        }
+    };
+    let readings = vec![
+        reading("For the fields of these names", |readings| &readings.fields),
+        reading("For the fields at these places", |readings| {
+            &readings.places
+        }),
+    ];
+    Diagnostic::at("P009", module, at, message).because(Evidence::Readings(readings))
+}
+
 /// Report the first refusal. Its repair covers every one of the same kind in this
 /// module, because one new declaration can affect all of them at once.
 fn refuse(module: &str, source: &str, issues: &[Issue]) -> Diagnostic {
+    // A rewrite beside a question would take away what shows that there is one.
+    if let Some(issue) = issues.iter().find(|issue| issue.readings.is_some()) {
+        let row = |at: u32| source[..at as usize].matches('\n').count();
+        let here = issues.iter().filter(|other| row(other.at) == row(issue.at));
+        let asked = here.filter_map(|issue| issue.readings.as_ref());
+        return ask(module, source, issue.at, issue.message.clone(), asked, None);
+    }
     let first = &issues[0];
     let report = Diagnostic::at(first.code, module, first.at, first.message.clone());
     let edit = |range: Range<usize>, to: String| Edit {

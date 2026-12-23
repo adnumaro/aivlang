@@ -114,7 +114,7 @@ state s = case s
 }
 
 #[test]
-fn a_swap_of_two_values_changes_nothing_or_does_not_compile() {
+fn a_swap_of_two_values_does_not_compile() {
     let program = |value: &str| {
         format!(
             "main!Print = 1,2 |> make show print\nmake x y = {value}\nshow p = case p\n  Point(x: 1, y: 2) -> \"kept\"\n  _ -> \"swapped\"\n"
@@ -122,11 +122,19 @@ fn a_swap_of_two_values_changes_nothing_or_does_not_compile() {
     };
     for value in [
         "Point(x, y)",
-        "Point(y, x)",
+        "Point(y: y + 0, x: x + 0)",
         "Point(x: x + 0, y)",
         "Point(y, x: x + 0)",
     ] {
         prints(&project(&program(value)), "kept\n");
+    }
+    // Two bare names in another order can be a slip or a habit. Both rows check.
+    let d = refused(&project(&program("Point(y, x)")), "P009", "two readings");
+    let message = d["message"].as_str().unwrap();
+    for (says, printed) in [("names", "kept\n"), ("places", "swapped\n")] {
+        let row = message.lines().find(|line| line.contains(says)).unwrap();
+        let (_, row) = row.split_once(", write make x y = ").unwrap();
+        prints(&project(&program(row)), printed);
     }
     for value in [
         "Point(1, 2)",

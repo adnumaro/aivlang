@@ -68,7 +68,7 @@ Write the type of a parameter only where its equation needs it. Reading a field 
 
 Write a type or constructor without its module when one authorised module declares it, as in `label o Order`. When two declare it, write the module at each use. Names of the language and private names of the module itself are always bare. Functions keep their module. Type modules need no import lines.
 
-Build and match a value with two or more fields by field name, in any order, as in `Order(id, amount: total)`. A variable with the field's name stands alone. End a pattern with `..` to skip fields. One field stays positional, as in `Ok(x)`. Arguments with effects follow the declared order. `aivk teach --error P008` and `P009` explain the refusals, and `aivk repair` rewrites every use of a name in a module at once.
+Build and match a value with two or more fields by field name, as in `Order(id, amount: total)`. Labels stand in any order. A variable with the field's name stands alone. `Order(total, id)` can mean the fields of these names or the fields at these places, so P009 prints both rows, `Order(id, total)` and `Order(id: total, total: id)`, and `aivk repair` writes neither. It asks the same where a module or a `_` shows that its author counted places, as in `domain.Order(total, _)`. End a pattern with `..` to skip fields. `Order(total, ..)` is the field `total`. One field stays positional, as in `Ok(x)`. Arguments with effects follow the declared order. `aivk teach --error P008` and `P009` explain the refusals, and `aivk repair` rewrites every use of a name in a module at once.
 
 ### Comparing in a pattern
 
@@ -205,7 +205,7 @@ sum xs = case xs
 
 ### A recursion that cannot end
 
-T006 refuses a call to itself that keeps every value that led to it. An equation without effects would take the same row again, for ever.
+T006 refuses a call to itself that keeps every value that led to it, however the call is written: directly, in a pipe or through a `let`. An equation without effects would take the same row again, for ever.
 
 ```text
 sum xs = case xs
@@ -223,7 +223,7 @@ One round of `check` names every equation at fault, each with its row. The Kit p
 
 A refusal prints the finished line if only one is possible, with every rule applied to it. The other rows to replace follow, in every module of the project. `aivk repair` writes the same rows, one module at a time. This covers common forms of other languages such as `if`, `fn f(x: Int) -> Int { … }`, `let y: Int`, `Order { id: "a" }`, `Stage::Paid`, `println`, `or`, a `match` with `=>` and commas, and pipes on several rows, a field that lacks its type, and an Int or a field inside a string. It also covers the forms of earlier previews, such as `~p`, `pub type`, `x:Int` and `domain.Order`. The Kit parses the rows before it prints them.
 
-A finished line promises the meaning of its author. Where two readings fit, the message prints both and chooses none, as for `Round Paid`, which can be a value inside `Round` or two alternatives. If a header states the type of its result and the finished rows give another, the refusal says so. A test spoils every annotation of the starters and examples, writes only the printed rows and expects each source back.
+A finished line promises the meaning of its author. Where two readings fit, the message prints both and chooses none, as for `Round Paid`, which can be a value inside `Round` or two alternatives. The Kit places each row into the program and checks it before it prints it. If a row is not enough, the message says why. If a header states the type of its result and the finished rows give another, the refusal says so. A test spoils every annotation of the starters and examples, writes only the printed rows and expects each source back.
 
 The [refusal checks](../../tools/cli/tests/refusals.rs), the [accepted and refused spellings](../../tools/cli/tests/syntax.rs), the [type declarations](../../tools/cli/tests/types.rs) and the [meaning of names](../../tools/cli/tests/meaning.rs) run every form on this page.
 

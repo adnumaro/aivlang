@@ -5,7 +5,10 @@ use crate::equations::{
 use crate::{
     Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, gleam, once, resources, runtime,
 };
-use crate::{holes::Hole, repair::{Edit, Evidence}};
+use crate::{
+    holes::Hole,
+    repair::{Edit, Evidence, Reading},
+};
 use aiv_core::{
     ast::{TypedModule, UntypedModule},
     build::Target,
@@ -443,6 +446,166 @@ struct Fault {
     at: usize,
     code: String,
     message: Message,
+    /// Its row has several readings, so nothing else writes that row either.
+    open: bool,
+}
+
+fn readings(error: &Diagnostic) -> Option<&[Reading]> {
+    match error.cause.as_ref()?.evidence.as_ref()? {
+        Evidence::Readings(readings) => Some(readings),
+        _ => None,
+    }
+}
+
+/// Finish the message of a row with several readings. A row that the Kit prints is a row
+/// that it accepts, so place each one into the program first.
+fn shown(
+    config: &str,
+    sources: &BTreeMap<String, String>,
+    target: Target,
+    mut error: Diagnostic,
+) -> Diagnostic {
+    let Some(readings) = readings(&error) else {
+        return error;
+    };
+    let place = |edits: &Vec<Edit>| placed(config, sources, target, &error.module, edits);
+    let worst = |placed: &Placed| (placed.here.is_some(), placed.faults.len());
+    let best = |reading: &Reading| {
+        let mut all: Vec<_> = reading.edits.iter().filter_map(place).collect();
+        // The first one is the plainest, so it wins if another is as good.
+        let least = all.iter().map(worst).min()?;
+        let at = all.iter().position(|placed| worst(placed) == least)?;
+        Some(all.swap_remove(at))
+    };
+    let placed: Vec<_> = readings.iter().map(best).collect();
+    let lines = readings
+        .iter()
+        .zip(&placed)
+        .enumerate()
+        .map(|(i, (reading, own))| {
+            let says = |what: &str| Message::from(format!("  {}, {what}", reading.says));
+            let line = own.as_ref().and_then(|own| {
+                let row = Message::row(&own.row)?;
+                // A fault that every reading leaves has another cause.
+                let others = || placed.iter().enumerate().filter(|(k, _)| *k != i);
+                let common = |fault: &(String, Message)| {
+                    let has = |other: &Option<Placed>| {
+                        let other = other.as_ref();
+                        other.is_some_and(|other| other.faults.iter().any(|(_, m)| *m == fault.1))
+                    };
+                    others().next().is_some() && others().all(|(_, other)| has(other))
+                };
+                let apart = || own.faults.iter().find(|fault| !common(fault));
+                let why = match (&own.here, apart()) {
+                    (Some(why), _) => why.clone(),
+                    (None, Some((place, why))) => {
+                        Message::from(format!("{place} then fails: ")).more(why.clone())
+                    }
+                    (None, None) => return Some(says("write ").more(row)),
+                };
+                Some(says("").more(row).more(" is not enough. ").more(why))
+            });
+            let line = line.unwrap_or_else(|| says(&reading.otherwise));
+            match &reading.note {
+                Some(note) => line.and(format!("  {note}")),
+                None => line,
+            }
+        });
+    error.message = lines.fold(error.message.clone(), Message::and);
+    error
+}
+
+/// One reading in its place, after every rewrite that needs no decision.
+struct Placed {
+    row: String,
+    /// Why the Kit refuses this row.
+    here: Option<Message>,
+    /// The place and the reason of every fault in another row.
+    faults: Vec<(String, Message)>,
+}
+
+fn placed(
+    config: &str,
+    sources: &BTreeMap<String, String>,
+    target: Target,
+    module: &str,
+    edits: &Vec<Edit>,
+) -> Option<Placed> {
+    let mut next = sources.clone();
+    let mut closed = crate::equations::Closed::default();
+    let mut at = edits.first()?.start;
+    let mut edits = edits.clone();
+    edits.sort_by_key(|edit| std::cmp::Reverse(edit.start));
+    let row = |text: &str, at: usize| crate::position(text, at).0;
+    let written = |text: &str, at: usize| {
+        let line = text.lines().nth(row(text, at) - 1);
+        line.unwrap_or_default().trim().to_owned()
+    };
+    let mut here = None;
+    let mut faults = Vec::new();
+    for _ in 0..32 {
+        for edit in edits.drain(..) {
+            let source = next.get_mut(&edit.module)?;
+            // One row stays one row. Several are no answer to a question about one.
+            let ends = row(source, edit.start + edit.from.len());
+            let around = (row(source, edit.start)..=ends).contains(&row(source, at));
+            let breaks = |text: &str| text.matches('\n').count();
+            if edit.module == module && around && breaks(&edit.from) != breaks(&edit.to) {
+                return None;
+            }
+            edit.apply(source);
+            if edit.module == module {
+                at = moved(at, &edit);
+            }
+        }
+        let error = match check_rules(config, &mut next.clone(), target) {
+            Ok(_) => break,
+            Err(mut error) => match error.hidden.take() {
+                Some(hidden) => *hidden,
+                None if error.code == "P011" => break,
+                None => error,
+            },
+        };
+        if let Some(more) = mechanical(&error) {
+            edits = more.to_vec();
+            continue;
+        }
+        let Some(source) = next.get_mut(&error.module) else {
+            break;
+        };
+        let place = error.offset as usize;
+        let own = error.module == module;
+        if closed.causes(&error.module, source, &error) {
+            break;
+        }
+        // The core says what is wrong under a title.
+        let mut lines = error.message.lines().filter(|line| !line.is_empty());
+        let first = lines.next().unwrap_or_default();
+        let why = Message::from(match first.ends_with('.') {
+            true => first.to_owned(),
+            false => format!("{first}: {}", lines.next().unwrap_or_default()),
+        });
+        if own && row(source, place) == row(source, at) {
+            here = Some(why);
+            break;
+        }
+        let file = match own {
+            true => "Row".to_owned(),
+            false => format!("src/{}.{EXT}", error.module),
+        };
+        faults.push((format!("{file} {}", row(source, place)), why));
+        // Another equation is at fault. Put a hole in its place and look again.
+        let mut text = source.clone();
+        if !closed.close(&mut text, place) || own && written(&text, at) != written(source, at) {
+            break;
+        }
+        *source = text;
+    }
+    Some(Placed {
+        row: written(&next[module], at),
+        here,
+        faults,
+    })
 }
 
 /// Where a place is after an edit of the same module.
@@ -472,6 +635,7 @@ fn settle(
         let mut operations = manifest.transitions.into_keys();
         operations.any(|op| op.split_once('.').is_some_and(|(name, _)| name == module))
     };
+    first = shown(config, &written, target, first);
     let (Some(before), false) = (written.get(&module), manifest(config).is_ok_and(clauses)) else {
         return first;
     };
@@ -527,6 +691,8 @@ fn settle(
         if edits.is_some() {
             continue;
         }
+        let error = shown(config, &open, target, error);
+        let asks = readings(&error).is_some();
         let place = error.offset as usize;
         // What a hole leaves open can break a rule about the whole program.
         let own = error.code.starts_with("P0")
@@ -548,6 +714,7 @@ fn settle(
                 at: place,
                 code: error.code,
                 message: error.message,
+                open: asks,
             });
         }
         if !goes_on || faults.len() == 12 {
@@ -566,7 +733,7 @@ fn settle(
         let fault = faults.remove(i);
         first.cause = None;
         // The row needs both repairs. The second one can hold the rows to choose from.
-        first.message = match fault.message.contains("\n  For ") {
+        first.message = match fault.open {
             true => first.message.and(fault.message),
             false => {
                 let next = format!("Then {} in this row", fault.code);
@@ -663,7 +830,20 @@ fn settle(
     if !certain {
         return first;
     }
-    let rows = rows(&module, before, source);
+    let asked: Vec<_> = faults.iter().filter(|fault| fault.open).collect();
+    let mut rows = rows(&module, before, source);
+    if !asked.is_empty() {
+        // An edit of a row that has several readings would take their evidence away.
+        let asks = |edit: &Edit| {
+            let row = crate::position(before, edit.start).0;
+            let own = |fault: &&&Fault| fault.module == module && row_of(fault) == row;
+            asked.iter().any(|fault| own(&fault))
+        };
+        if before.lines().count() != source.lines().count() {
+            return first;
+        }
+        rows.retain(|edit| !asks(edit));
+    }
     first.because(Evidence::Edits {
         contract: json!({"line":line}),
         options: vec![(String::new(), rows)],
@@ -1277,8 +1457,7 @@ fn infer_modules(
             crate::equations::canonical::typed(name, &sources[name], ast)?;
         }
     }
-    let (effects, reachable) =
-        effects::analyze(&modules, &policies, &contracts, &stores)?;
+    let (effects, reachable) = effects::analyze(&modules, &policies, &contracts, &stores)?;
     if !is_gleam {
         effects::uses(&modules, sources, &effects)?;
         *holes = crate::holes::find(&modules);

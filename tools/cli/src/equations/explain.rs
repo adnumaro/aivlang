@@ -199,6 +199,82 @@ fn owner(
     }
 }
 
+/// The equation of this module that a refused argument goes to, if one of its templates
+/// decides the type: `show writes it as $s:d in row 3, which takes an Int.`
+fn slotted(source: &str, tokens: &[Spanned], at: usize, wanted: &str, given: &str) -> Option<Text> {
+    use Token::*;
+    // Only an Int and a String can go into a slot, and `:d` tells them apart.
+    let decimal = match () {
+        _ if wanted.contains("Int") && given.contains("String") => true,
+        _ if wanted.contains("String") && given.contains("Int") => false,
+        _ => return None,
+    };
+    let lines = declarations(source, tokens);
+    let equation = |token: &Spanned| {
+        let line = lines.iter().find(|line| line[0].1 == token.1)?;
+        match &line[0].1 {
+            Name { name } => Some((name.as_str(), *line)),
+            _ => None,
+        }
+    };
+    let place = tokens.iter().position(|t| t.0 as usize == at)?;
+    let ((name, line), given) = match equation(&tokens[place]) {
+        Some(stage) => (stage, None),
+        // The call around this argument, and the place of the argument in it.
+        None => {
+            let (mut depth, mut k) = (0usize, 0usize);
+            let open = tokens[..place].iter().rposition(|t| {
+                match t.1 {
+                    RightParen | RightSquare | RightBrace => depth += 1,
+                    LeftParen | LeftSquare | LeftBrace if depth > 0 => depth -= 1,
+                    LeftParen => return true,
+                    Comma if depth == 0 => k += 1,
+                    _ => {}
+                }
+                false
+            })?;
+            (equation(tokens.get(open.checked_sub(1)?)?)?, Some(k))
+        }
+    };
+    let equal = line.iter().position(|t| matches!(t.1, Equal | Bang))?;
+    let header = &line[1..equal];
+    let names = header.iter().enumerate().filter_map(|(i, t)| match &t.1 {
+        // The module of a type is no parameter.
+        Name { name } if !matches!(header.get(i + 1), Some((_, Dot, _))) => Some(name.as_str()),
+        _ => None,
+    });
+    let names = names
+        .enumerate()
+        .filter(|(i, _)| given.is_none_or(|k| k == *i));
+    for (_, parameter) in names {
+        for pair in line[equal..].windows(2) {
+            let [(_, Name { name: f }, end), (start, String { .. }, stop)] = pair else {
+                continue;
+            };
+            if f != "f" || end != start {
+                continue;
+            }
+            let text = &source[*start as usize..*stop as usize];
+            for (i, _) in text.match_indices(&format!("${parameter}")) {
+                let rest = &text[i + 1 + parameter.len()..];
+                let whole = !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_');
+                if whole && rest.starts_with(":d") == decimal {
+                    let row = source[..*start as usize].matches('\n').count() + 1;
+                    return Some(match decimal {
+                        true => format!(
+                            "{name} writes it as ${parameter}:d in row {row}, and :d takes an Int."
+                        ),
+                        false => format!(
+                            "{name} writes it as ${parameter} in row {row}, and an Int needs ${parameter}:d."
+                        ),
+                    });
+                }
+            }
+        }
+    }
+    None
+}
+
 /// `"a" + "b"`, as other languages join text.
 fn joined(module: &str, source: &str, plus: &Spanned) -> Diagnostic {
     let range = plus.0 as usize..plus.2 as usize;
@@ -428,6 +504,14 @@ pub(crate) fn explain(
             && (given == "String" || text(i - 1) || text(i + 1))
         {
             return joined(&error.module, source, &tokens[i]);
+        }
+        if let Some(why) = slotted(source, &tokens, at, &wanted, &given) {
+            let first = match wanted.starts_with("fn(") {
+                true => "This stage gets another type than it takes.".to_owned(),
+                false => format!("Expected {wanted} and found {given}."),
+            };
+            error.message = format!("{first} {why}").into();
+            return error;
         }
         if wanted == "String" && given == "Int" {
             error.message =

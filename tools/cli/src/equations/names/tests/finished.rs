@@ -18,7 +18,7 @@ fn write(source: &mut Text, rows: std::ops::RangeInclusive<usize>, text: &str) {
 
 /// Do what the message says, as an author does who reads nothing else. False if it
 /// prints no line.
-fn obey(sources: &mut Sources, error: &Diagnostic) -> bool {
+pub(super) fn obey(sources: &mut Sources, error: &Diagnostic) -> bool {
     // The next fault follows the lines and says nothing about them.
     let lines = error.message.split("\nThen ").next().unwrap();
     let (first, rest) = lines.split_once("\nAlso replace\n").unwrap_or((lines, ""));

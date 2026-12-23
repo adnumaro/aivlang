@@ -4,6 +4,7 @@ use super::*;
 use std::{fs, path::Path};
 
 mod finished;
+mod meant;
 
 type Sources = BTreeMap<String, String>;
 
@@ -66,7 +67,7 @@ fn every_example_survives_what_a_refusal_prints() {
         .collect();
     roots.sort();
     let (mut read, mut obeyed) = ([0; 3], [0; 3]);
-    let (mut checked, mut pairs) = (0, 0);
+    let (mut checked, mut pairs, mut templates) = (0, 0, 0);
     let mut skipped = Vec::new();
     for root in roots {
         let Ok(config) = fs::read_to_string(root.join("aiv.toml")) else {
@@ -87,6 +88,7 @@ fn every_example_survives_what_a_refusal_prints() {
         if app.transitions.is_empty() {
             finished::obeyed(&config, &beside, &sources, &app, &mut obeyed);
             pairs += finished::both_named(&config, &beside, &sources);
+            templates += meant::templates(&config, &beside, &sources);
         }
         checked += 1;
     }
@@ -104,5 +106,7 @@ fn every_example_survives_what_a_refusal_prints() {
     assert!(obeyed.iter().all(|n| *n > 30), "{obeyed:?}");
     println!("pairs of damaged equations, both named and no other: {pairs}");
     assert!(pairs > 60, "{pairs}");
+    println!("templates without their f: {templates}");
+    assert!(templates > 5, "{templates}");
     assert!(checked > 25, "{checked}");
 }

@@ -3,7 +3,7 @@
 //! names the module behind each word, so a local name still shadows it, and refuses
 //! every sigil with the line that replaces it.
 use super::{Diagnostic, Policy, Spanned, Token, declarations, names::arguments};
-use crate::repair::{Edit, Evidence};
+use crate::repair::{Edit, Evidence, Reading};
 use aiv_transition::show::Message;
 use serde_json::json;
 use std::{
@@ -45,6 +45,32 @@ pub(crate) fn respelled(
         contract,
         options: vec![(String::new(), edits.collect())],
     })
+}
+
+/// One reading of a refused row: what its author wants, the ways to write it, and what
+/// to do if the Kit refuses that row too.
+pub(super) fn reading(
+    module: &str,
+    source: &str,
+    says: impl Into<String>,
+    ways: Vec<Vec<Change>>,
+    otherwise: impl Into<String>,
+) -> Reading {
+    let edit = |(range, to): Change| Edit {
+        module: module.into(),
+        start: range.start,
+        from: source[range].into(),
+        to,
+    };
+    let ways = ways.into_iter();
+    Reading {
+        says: says.into(),
+        edits: ways
+            .map(|way| way.into_iter().map(edit).collect())
+            .collect(),
+        note: None,
+        otherwise: otherwise.into(),
+    }
 }
 
 /// The end of the expression that starts at `from`, on the same row.
@@ -327,16 +353,26 @@ pub(super) fn lower(
             if let Some(end) = group.filter(|end| *end < stop) {
                 let inner = slice(source, &tokens[i + 2..end - 1]);
                 let rest = slice(source, &tokens[end..stop]);
-                let written = |text: std::string::String| Message::row(&text);
-                let one = written(format!("{name}({inner}) {rest}"));
-                let all = written(format!("{name}({inner} {rest})"));
-                let mut message = Message::from("This has two readings.");
-                if let Some((one, all)) = one.zip(all) {
-                    let alone = format!("  For {inner} alone, write ");
-                    let whole = Message::from("  For all of it, write ").more(all);
-                    message = message.and(Message::from(alone).more(one)).and(whole);
-                }
-                return Err(Diagnostic::at("P007", module, *at, message));
+                let range = *at as usize..tokens[stop - 1].2 as usize;
+                let row = |says: std::string::String, text| {
+                    let otherwise = format!("write {name} with that value alone in a row.");
+                    reading(
+                        module,
+                        source,
+                        says,
+                        vec![vec![(range.clone(), text)]],
+                        otherwise,
+                    )
+                };
+                let readings = vec![
+                    row(
+                        format!("For {inner} alone"),
+                        format!("{name}({inner}) {rest}"),
+                    ),
+                    row("For all of it".into(), format!("{name}({inner} {rest})")),
+                ];
+                let asks = Diagnostic::at("P007", module, *at, "This has two readings.");
+                return Err(asks.because(Evidence::Readings(readings)));
             }
             let range = *at as usize..tokens[stop - 1].2 as usize;
             let value = slice(source, &tokens[i + 1..stop]);
@@ -396,7 +432,9 @@ fn written_slot(
         }
         let text = &source[*at as usize + 1..*end as usize - 1];
         let mut parts = text.split('$');
-        let mut value = parts.next().unwrap_or_default().to_owned();
+        // An Int needs `:d` and a String has none. The types tell which way fits.
+        // shortcut: 8 ways. A String with more than three names shows them as written.
+        let mut ways = vec![parts.next().unwrap_or_default().to_owned()];
         let mut slot = None;
         for part in parts {
             let word = part.len()
@@ -408,22 +446,45 @@ fn written_slot(
             let word = &part[..word];
             let named = bound.contains(word) || values.contains(word);
             slot = slot.or(named.then_some(word));
-            value += if named { "$" } else { "$$" };
-            value += part;
+            let other = match part[word.len()..].strip_prefix(":d") {
+                Some(rest) => format!("${word}{rest}"),
+                None => format!("${word}:d{}", &part[word.len()..]),
+            };
+            let written = if named {
+                format!("${part}")
+            } else {
+                format!("$${part}")
+            };
+            let two = named && ways.len() < 8;
+            let more = ways
+                .iter()
+                .filter(|_| two)
+                .map(|way| format!("{way}{other}"));
+            let more: Vec<_> = more.collect();
+            ways.iter_mut().for_each(|way| *way += &written);
+            ways.extend(more);
         }
         let Some(slot) = slot else { continue };
-        let (first, last) = (row[0].0 as usize, row[row.len() - 1].2 as usize);
-        let with = |text: std::string::String| {
-            let (head, tail) = (&source[first..*at as usize], &source[*end as usize..last]);
-            Message::row(&format!("{head}f\"{text}\"{tail}"))
+        let row = |says: std::string::String, ways: Vec<std::string::String>, otherwise: &str| {
+            let change = |text| vec![(*at as usize..*end as usize, format!("f\"{text}\""))];
+            let ways = ways.into_iter().map(change).collect();
+            reading(module, source, says, ways, otherwise)
         };
-        let mut message = Message::from(format!("This String prints ${slot} as it stands."));
-        if let Some((value, plain)) = with(value).zip(with(text.replace('$', "$$"))) {
-            let first = Message::from(format!("  For the value of {slot}, write ")).more(value);
-            let second = Message::from("  For the characters, write ").more(plain);
-            message = message.and(first).and(second);
-        }
-        return Err(Diagnostic::at("P007", module, *at, message));
+        let readings = vec![
+            row(
+                format!("For the value of {slot}"),
+                ways,
+                "make a String of it first. A template takes a String or an Int.",
+            ),
+            row(
+                "For the characters".into(),
+                vec![text.replace('$', "$$")],
+                "write $$ for each $ in a template.",
+            ),
+        ];
+        let why = format!("This String prints ${slot} as it stands.");
+        let asks = Diagnostic::at("P007", module, *at, why);
+        return Err(asks.because(Evidence::Readings(readings)));
     }
     Ok(())
 }

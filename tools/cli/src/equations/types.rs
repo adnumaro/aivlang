@@ -3,7 +3,12 @@
 //! means "has this type", here and in the header of an equation. This pass reads
 //! every older spelling too. It refuses each one with the line that replaces it, and
 //! turns the accepted form into the tokens of the core.
-use super::{Diagnostic, Spanned, Token, declarations, words::respelled};
+use super::{
+    Diagnostic, Spanned, Token, declarations,
+    names::{self, Module},
+    words::{Change, reading, respelled},
+};
+use crate::repair::Evidence;
 use aiv_transition::show::Message;
 use std::collections::BTreeSet;
 
@@ -431,16 +436,25 @@ impl<'a> Reader<'a> {
             word(constructors[first - 1].name),
             word(constructors[first].name),
         );
-        let message = Message::from(format!("{outer} {inner} has two readings."))
-            .and(format!(
-                "  For {inner} inside {outer}, write {}",
-                render(held)
-            ))
-            .and(format!(
-                "  For two alternatives, write {}",
-                render(constructors)
-            ));
-        Err(self.error("P003", self.tokens[spans[first].start].0, message))
+        let last = self.tokens[self.tokens.len() - 1].2 as usize;
+        let row = |says: String, text| {
+            let change = (self.tokens[0].0 as usize..last, text);
+            let otherwise = "put | between two alternatives.";
+            reading(
+                self.module,
+                self.source,
+                says,
+                vec![vec![change]],
+                otherwise,
+            )
+        };
+        let readings = vec![
+            row(format!("For {inner} inside {outer}"), render(held)),
+            row("For two alternatives".into(), render(constructors)),
+        ];
+        let message = format!("{outer} {inner} has two readings.");
+        let asks = self.error("P003", self.tokens[spans[first].start].0, message);
+        Err(asks.because(Evidence::Readings(readings)))
     }
 
     fn render(&self, declared: &Declared) -> String {
@@ -498,7 +512,7 @@ impl<'a> Reader<'a> {
             }
             if c.fields.len() > 1 && c.fields.iter().any(|field| field.label.is_none()) {
                 let message = format!(
-                    "{name} has {} fields. Name each one in its declaration, as in {name}(low Int, high Int).",
+                    "{name} has {} fields. Name each one in its declaration, as in {name}(low Int, high Int). Then give each value its field, as in {name}(low: 1, high: 2).",
                     c.fields.len()
                 );
                 return Err(self.error("P009", at, message));
@@ -660,6 +674,8 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
     };
     let mut out = Vec::with_capacity(tokens.len());
     let mut changes = Vec::new();
+    // The constructors whose declaration has another spelling, and how it changes.
+    let mut old = Vec::new();
     let mut first = None;
     let mut copied = 0;
     let mut i = 0;
@@ -682,7 +698,14 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
             reader.check(&mut declared, data)?;
             if let Some(slip) = reader.slip {
                 first.get_or_insert(slip);
-                changes.push((start as usize..end as usize, reader.render(&declared)));
+                let change = (start as usize..end as usize, reader.render(&declared));
+                old.extend(declared.constructors.iter().map(|c| {
+                    let fields = c.fields.iter().filter_map(|field| {
+                        Some((word(field.label?).to_owned(), reader.text(field.ty)))
+                    });
+                    (word(c.name).to_owned(), fields.collect(), change.clone())
+                }));
+                changes.push(change);
             }
             out.extend_from_slice(&tokens[copied..i]);
             emit(&declared, data, (start, end), &mut out);
@@ -750,11 +773,52 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
             }
         }
     }
+    if let Some(question) = placed(module, source, tokens, &old) {
+        return Err(question);
+    }
     if let Some((at, why)) = first {
         return Err(respelled("P007", module, source, at as usize, why, changes));
     }
     out.extend_from_slice(&tokens[copied..]);
     Ok(Lowered { tokens: out, data })
+}
+
+/// An author who declares a type in another spelling can give its values by place too. After
+/// the declaration is rewritten, nothing would show it, so ask before.
+fn placed(
+    module: &str,
+    source: &str,
+    tokens: &[Spanned],
+    old: &[(
+        std::string::String,
+        Vec<(std::string::String, std::string::String)>,
+        Change,
+    )],
+) -> Option<Diagnostic> {
+    for (name, fields, change) in old.iter().filter(|(_, fields, _)| fields.len() > 1) {
+        for (i, token) in tokens.iter().enumerate() {
+            let free = !matches!(i.checked_sub(1).map(|i| &tokens[i].1), Some(Token::Dot));
+            if word(token) != name || !free || change.0.contains(&(token.0 as usize)) {
+                continue;
+            }
+            let Some(readings) = names::readings(source, tokens, i, fields, &Module::Declared)
+            else {
+                continue;
+            };
+            let row = source[..change.0.start].matches('\n').count() + 1;
+            let note = format!("and {} in row {row}.", change.1);
+            let asked = std::iter::once(&readings);
+            return Some(names::ask(
+                module,
+                source,
+                token.0,
+                names::two_readings(name, fields),
+                asked,
+                Some((change.clone(), note)),
+            ));
+        }
+    }
+    None
 }
 
 /// The type declarations of a module, and every other token.

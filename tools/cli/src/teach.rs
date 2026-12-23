@@ -1071,9 +1071,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "P407" => {
             "Check deployment permissions and the approved login. Existing plaintext needs an explicit offline import."
         }
-        "P001" => {
-            "Check delimiters and commas. Use #(a,b) for tuples and f(x) for calls."
-        }
+        "P001" => "Check delimiters and commas. Use #(a,b) for tuples and f(x) for calls.",
         "P006" => {
             "Indent pattern -> result rows two spaces under case and align them. Keep each pattern on one line. Move complex arms to helpers."
         }
@@ -1102,7 +1100,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Write the type of a parameter only where its equation needs it. Reading a field does, as in across p Point = p.x. Arithmetic does not, as in twice n = n * 2. A new body can change that. fill and compose adjust the header by themselves."
         }
         "P009" => {
-            "Write two or more fields by name, in any order, as in Order(id, amount: total). A variable with the field's name stands alone. A pattern skips fields with a final .. and one field stays positional, as in Ok(x). Declare the names too, as in Range(low Int, high Int)."
+            "Write two or more fields by name, as in Order(id, amount: total). A variable with the field's name stands alone. Order(total, id) could mean the names or the places, so give bare names in the declared order, or a label to each value. A pattern skips fields with a final .. and one field stays positional, as in Ok(x). Declare the names too, as in Range(low Int, high Int)."
         }
         "P005" => {
             r#"Aiv has no sigils. Print with print("Hello"), print(f"Hello $name!") print(f"total $n:d") for an Int or a last stage, as in s |> loud print. Trace with trace(value). Fail with Error("missing") for a code or Error(Missing) for a typed payload."#

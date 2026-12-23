@@ -289,12 +289,27 @@ fn constructors_side_by_side_show_both_readings() {
             "Stage = Paid | Held(String)",
         ),
     ] {
+        // Each reading needs another program around it. The Kit says why a row is not enough.
         let (code, line, message) = refused(&format!("{USER}{written}\n"), main);
         assert_eq!((code.as_str(), line), ("P003", 2), "{message}");
         assert!(message.contains("has two readings"), "{message}");
-        assert!(message.contains(&format!("write {inside}\n")), "{message}");
+        assert!(
+            message.contains(&format!("{inside} is not enough.")),
+            "{message}"
+        );
         assert!(message.ends_with(&format!("write {apart}")), "{message}");
     }
+    // With a type Paid, the other reading is the one that checks.
+    let known = format!("{USER}data Shape = Round Paid | Flat\nPaid(at Int)\n");
+    let (.., message) = refused(&known, main);
+    assert!(
+        message.contains("write Shape = Round(Paid) | Flat\n"),
+        "{message}"
+    );
+    assert!(
+        message.contains("Shape = Round | Paid | Flat is not enough."),
+        "{message}"
+    );
     // Only one reading is left for a type of the language.
     let (_, _, message) = refused(&format!("{USER}data Shape = Round Int | Flat\n"), main);
     assert!(
