@@ -6,6 +6,12 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - The memory limit of `matches` now counts only the groups that capture. A literal `(` or a `(?:...)` no longer lowers it, so a pattern with many of them fits longer texts. Aiv compiles the pattern a second time to count them, with documented calls of OTP. That adds 2 to 3 µs to each match, so a short one takes 3 to 5 µs. Only a pattern that begins with an item such as `(*UTF)` keeps the old count. A pattern with a lower count can also run longer, because the old count stopped it early by accident. `(?:\w{2})*\z|[`, 900 `(` and `]x` on 20 KB went from `False` in under 1 ms to `True` after 2.5 s of CPU. The time of a match is [still not bounded](docs/research/arm64.md#time-of-one-match).
 
+## 0.3.0-dev.6
+
+- Give the comparison with recorded replies [limits of memory and time](docs/research/outbound.md#limits-of-the-comparison). One reply of 100,000 nested lists, 200 KB, made `aivk check` take all the memory and disk of a machine. This is in dev.3, dev.4 and dev.5, and `max_bytes` does not help there. The comparison has 256 MB of heap for one reply now, 256 MB for what it keeps of all replies, and two minutes on the clock for all of them. Past a limit the answer is `N104`, and no partial result is used. It names the reply that is too large, or only `samples` if all of them are too much together. A very large honest reply can meet these limits, and `aivk inspect --samples` meets them sooner than `aivk check`. The book has the numbers. The script ends when the Kit ends, also after `kill -9`. The answers for replies within the limits are the same as before.
+- Refuse a pipe or a device in `samples/`. The Kit waited for it without end. Anything else there that is no regular file, such as a dangling link or a socket, gets the same sentence, `Expected a regular file.` It was called no UTF-8 text before.
+- Rename the entry module of the archived prototype to `precursor.gleam`. Its package and the links to the module follow.
+
 ## 0.3.0-dev.5
 
 - Give patterns on ARM64 [one list of supported forms](docs/research/arm64.md#supported-patterns). A pattern outside it was an ordinary miss, or for `[:digit:]` a false hit. Now a direct literal is refused at build time with `N005` and a computed one stops the program with `R118`. This includes malformed patterns, which answer `False` on OTP. `\A` is supported. `just targets-check` compares 135 forms and 102,889 generated patterns on both targets.
