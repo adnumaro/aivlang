@@ -409,6 +409,19 @@ EOF
   esac
 }
 
+# The file has no content and a size.
+large_file() {
+  judged </dev/null
+  rm "$work/samples/shop.toml"
+  dd if=/dev/null of="$work/samples/shop.toml" bs=1048576 seek=200 count=0 2>/dev/null
+  out=$("$kit" check "$work" 2>&1)
+  rm -r "$work"
+  case "$out" in
+    *"more than 64 MiB"*) closed "$1 a sparse file of 200 MB" ;;
+    *) still "$1 a sparse file of 200 MB" "aivk check reads it whole" ;;
+  esac
+}
+
 # Nobody writes to this pipe.
 pipe_waits() {
   judged </dev/null
@@ -571,6 +584,7 @@ case "$(sampled good.toml good.toml)" in
     script_alone S15
     pipe_waits S16
     together_too_much S17
+    large_file S19
     if "$kit" inspect --help 2>&1 | grep -q -e --samples; then
       name_refused
       listings_differ
@@ -580,7 +594,7 @@ case "$(sampled good.toml good.toml)" in
       skip "S6 S7 S10 S13" "inspect --samples"
     fi
     ;;
-  *) skip "S1 to S17" "comparison with recorded replies" ;;
+  *) skip "S1 to S19" "comparison with recorded replies" ;;
 esac
 
 gap=$(printf '%60s' '')

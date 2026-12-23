@@ -2,7 +2,7 @@
 
 **0.3.0-dev.9 · 23 December 2026**
 
-**Unreleased work** · One `matches` call has [a budget of work](arm64.md#time-of-one-match) and [16 MB of memory](arm64.md#where-otp-gives-up), and past either one the answer is `False`. The slowest pattern known takes 0.72 s. A recursion always answers `False`, and a pattern with a back reference does for a text of more than 2,048 bytes.
+**Unreleased work** · One `matches` call has [a budget of work](arm64.md#time-of-one-match) and [16 MB of memory](arm64.md#where-otp-gives-up), and past either one the answer is `False`. The slowest pattern known takes 0.72 s. A recursion always answers `False`, and a pattern with a back reference does for a text of more than 2,048 bytes. The Kit refuses a file of [recorded replies](outbound.md#limits-of-the-comparison) above 64 MiB before it reads it. A killed Kit leaves no copy of the replies behind, except in the cases that the chapter names.
 
 **New in this build** · The Kit refuses a [private name](terms.md) before it leaves the machine. The operator sets `AIV_PRIVATE_TERMS` to a list outside every checkout. `aivk bundle`, `aivk deploy`, `aivk evidence` and `just docs` refuse without a declaration. See [every way out](terms.md#every-way-out).
 
@@ -29,7 +29,7 @@ Aiv is an experimental language for software written by an agent from product re
 - [Group approved reads by role](access.md#group-approved-reads-by-role). Mark a field of an [entity projection](storage.md#entity-projections) with `PII` to keep it out of SQL.
 - [Package the service](bundle.md) in one OTP archive with the [PostgreSQL client](../../packages/postgres/README.md) and [deploy it across hosts](transport.md) with verified TLS. Place the projects of a document service on [several primaries](shards.md) and [move them online](rebalance.md).
 
-**Call an external service** · A program can [call an approved destination](outbound.md) and must give `Unknown` its own row. Keep recorded replies in `samples/DESTINATION.toml` and `aivk check` [compares them with the declaration](outbound.md#compare-the-declaration-with-recorded-replies). A provider that changes after the recording stays invisible.
+**Call an external service** · A program can [call an approved destination](outbound.md) and must give `Unknown` its own row. Keep recorded replies in `samples/DESTINATION.toml` and `aivk check` [compares them with the declaration](outbound.md#compare-the-declaration-with-recorded-replies). A provider that changes after the recording stays invisible. The comparison has [limits of memory and time](outbound.md#limits-of-the-comparison), but reading the files has only one, 64 MiB for each. Several large files, or one that is hard to parse, can still take gigabytes of memory.
 
 **Publish and deliver** · An optional [online issuer](issuer.md) controls current approvals. [Publication](publication.md) survives races and lost replies, and [follower inboxes](followers.md) recover notices. Run `just publication-check` on PostgreSQL 19.
 
