@@ -1,0 +1,37 @@
+docs/research/current.md
+  s_99de0b69f91ee2::t_c6b04f79661fb2 5,32
+docs/research/outbound.md
+  s_99de0b69f91ee2::t_c6b04f79661fb2 330,336,338,352,354-355,357
+bench/escapes/replay.sh
+  s_99de0b69f91ee2::t_c6b04f79661fb2 412-424,587,597
+CHANGELOG.md
+  s_99de0b69f91ee2::t_c6b04f79661fb2 11-13
+bench/escapes/README.md
+  s_99de0b69f91ee2::t_c6b04f79661fb2 25,83,146
+docs/research/escapes.md
+  s_99de0b69f91ee2::t_c6b04f79661fb2 176,256
+docs/research/status.md
+  s_99de0b69f91ee2::t_c6b04f79661fb2 25
+tools/cli/src/samples.rs
+  s_99de0b69f91ee2::t_c6b04f79661fb2 114-120,129-133,565,657,666-669,679-681
+tools/cli/tests/outbound_samples.rs
+  s_99de0b69f91ee2::t_c6b04f79661fb2 1644,1737-1754,1765-1787,1789-1793,1795,1828-1835,1844-1888,1890-1919
+runtime/beam/samples.escript
+  s_99de0b69f91ee2::t_c6b04f79661fb2 30,34,42-58,67,81,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1a3b6675ef8fdd64cf736793692d1cf69088af58",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
