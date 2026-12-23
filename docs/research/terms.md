@@ -47,7 +47,9 @@ The [search](../../tools/cli/src/terms.rs) reads each path, part by part, and th
 | `just build`, the other Kits and the [Linux images](linux.md) | No | Nothing. The images carry examples |
 | The recordings of the [language tour](tour.md) | No | Nothing when they are recorded. `just docs` reads them later as sources |
 | A file of a release, the text of a release or of a pull request | No | Nothing. Name the file in `aivk check-private -- FILE` before you send it |
-| `git push` | No | Nothing |
+| `just push-check UPSTREAM` | **Yes, and refuses `none`** | [What a push sends](#before-a-push) |
+| `git push` with the hook of `just push-hook` | **Yes, and refuses `none`** | The same, for each branch and tag of the push |
+| `git push` without the hook, or with `--no-verify` | No | Nothing |
 
 In a command of the Kit the search runs before the others, because a later diagnostic can print a name or a line of source. The Kit packs a program as compressed BEAM files, where a search finds nothing. So it searches the generated Erlang beside them before it moves the program to its place. No flag skips the search.
 
@@ -79,7 +81,27 @@ The book leaves out some tracked files. This line searches the tracked files of 
 git ls-files -z | AIV_PRIVATE_TERMS=/path/outside/list.txt xargs -0 bin/aivk check-private --
 ```
 
-It does not read what a push sends. A commit can hold another text than the file on disk, and its message, its author and the names of branches are not files.
+It does not read what a push sends. The next section does.
+
+## Before a push
+
+A push sends commits and names, and not the working tree. The [push check](../../tools/pre-push.sh) unpacks what it sends into a temporary folder and runs `aivk check-private` on it.
+
+```sh
+AIV_PRIVATE_TERMS=/path/outside/list.txt just push-check origin/main
+```
+
+`UPSTREAM` is a commit that the remote already has. The check reads:
+
+- every file of `HEAD` as committed;
+- for each commit of `UPSTREAM..HEAD`, its message, author, committer and other headers, and each file that it adds or changes, whole and with its path. Binary files and the targets of links are included;
+- the name of the branch, and the name and message of each tag on those commits.
+
+A file that a commit deletes is not in that commit, so the commit that removes a private name can be pushed. The commit that added the name is refused as long as the remote does not have it.
+
+`just push-hook` copies the same script to the `pre-push` hook of the repository, for all its worktrees. Git then runs it before each push and names the branches and tags itself. For a new branch it reads every commit that no known branch of that remote holds. **The operator decides whether to install it.** Run the recipe again after the script changes, because the hook is a copy. A checkout without `bin/aivk` uses the Kit of the main checkout. `git push --no-verify` skips every hook.
+
+In a refusal, `commits/ID/files/` holds the files of a commit, `commits/ID/commit` its message and author, `files/ID/` the files of the pushed commit, `refs` the names and `tags` the messages of tags.
 
 ## What is not found
 
@@ -92,7 +114,7 @@ A [test](../../tools/cli/tests/terms.rs) holds an example of each kind of text a
 - **Look-alike letters.** One Cyrillic letter is enough.
 - **Accents and the case of other letters.** `É` in the text is not `é` in the list, and an accent stored as its own character is another text.
 - **An image, a PDF or a compressed file.** Look at them yourself. `aivk check-private` accepts a built `main.escript` that prints the name. `aivk build` refuses that program, because it searches the sources and the generated Erlang.
-- **Git history and tags.** The compressed objects in `.git` are not unpacked. A name that was removed from the files stays in the commits that had it.
+- **Git history that the remote already has.** The [push check](#before-a-push) reads new commits only. `aivk check-private .` does not unpack the compressed objects in `.git`. A name that was removed from the files stays in the commits and tags that had it.
 - **The name of the project's own directory,** a namespace after `--postgres` and a directory after `--out`.
 
 A generated file also holds text of the Kit. A term that is an ordinary word can be found there, for instance in `build/aiv_rt.erl`, and then no project builds. Only the operator can correct that list.
@@ -102,6 +124,7 @@ A generated file also holds text of the Kit. A term that is an ordinary word can
 The search stops a mistake. It does not stop somebody who controls the machine that publishes.
 
 - **Another declaration.** `none`, or another list. The Kit cannot know who set the variable. The site refuses `none`.
+- **No hook.** `git push --no-verify`, a clone without the hook, or another program that uploads.
 - **Another Kit.** Git ignores `bin/`, so a program put at `bin/aivk` appears in no diff. Run `just build` before you publish.
 - **Code in Node.** `NODE_OPTIONS=--require FILE` runs a file inside both generators and can replace the search.
 

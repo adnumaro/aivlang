@@ -7,6 +7,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Refuse to publish a private name. The operator sets `AIV_PRIVATE_TERMS` to a [list of private terms](docs/research/terms.md) outside every checkout. `aivk check`, `aivk build` and `aivk generate` search the names and the bytes of the project and what they write. A refusal is P428. It names the file, the line and the line of the list, and never prints the term. No flag skips it.
 - **Behaviour change:** `aivk bundle`, `aivk deploy` and `aivk evidence` refuse with P429 until the variable is set. An operator who has nothing private sets it to `none`. That is a declaration and not a search.
 - Add `aivk check-private PATH...` for any file or directory. `just docs` and `node pages/build.mjs` call it on their sources and on what they are about to write. The book records whether it was searched, and the site refuses a book that was not.
+- Add `just push-check UPSTREAM`. It searches [what a push sends](docs/research/terms.md#before-a-push): the committed files, and the message, author and files of each new commit, with the names of the branch and its tags. `just push-hook` installs the same check as a `pre-push` hook.
 
 ## 0.3.0-dev.5
 

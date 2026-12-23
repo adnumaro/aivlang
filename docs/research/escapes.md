@@ -19,7 +19,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Found later, in the comparison with recorded replies | 13, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
 | Found by the owner after a publication | 1, [the name of a private project](#a-private-name-in-the-public-book), fixed |
-| Found in the review of that fix | 10. Nine are fixed, and one is corrected and still open |
+| Found in the review of that fix | 10, all fixed |
 | Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 
 ## What happened
@@ -361,7 +361,7 @@ An independent review of `0d7ba142` gave the search 33 inputs that it had to ref
 | V2 | `AIV_PRIVATE_TERMS=none` built the book and the site with the summary of a searched one. P429 and three chapters told the reader to set it, two of them with `export` | Fixed. The book says `NOT SEARCHED`, and the site refuses `none` |
 | V3 | Another guard of the book read the sources before the search and printed the path of a file | Fixed. The search is first |
 | V4 | A list inside the main checkout, or inside another worktree, when the search ran in a linked worktree or a nested repository | Fixed |
-| V5 | The command for a push read the files on disk and not the commits. With a tracked file named `--help` it printed a help text and exited 0 | The command is corrected and says what it reads. It still does not read a push |
+| V5 | The command for a push read the files on disk and not the commits. With a tracked file named `--help` it printed a help text and exited 0 | Fixed. `just push-check` reads the commits and names that a push sends |
 | V6 | `aivk generate` searched what it wrote and not what it read | Fixed |
 | V7 | A list with bare carriage returns, which is one long term. A list that is a pipe, which never ends | Fixed |
 | V8 | A relative path of the list, which passed the first search and then stopped the second | Fixed |
@@ -379,7 +379,7 @@ What Aiv could do about the class:
 - **Three answers, and never two.** Searched, not searched, refused. The type above gives `none` its own value, and a caller has to handle it.
 - **The table as the source.** [Every way out](terms.md#every-way-out) is written by hand. A test that compares it with the subcommands of the Kit would fail when a new command has no row. This is not built.
 
-**What is still open.** The agent that sets the variable can set `none`. The Kit cannot tell an agent from an operator. Nothing runs the search before a `git push`. [The limits](terms.md#what-is-not-found) list what the search cannot see.
+**What is still open.** The agent that sets the variable can set `none`. The Kit cannot tell an agent from an operator. The hook for a push works only where an operator installed it. [The limits](terms.md#what-is-not-found) list what the search cannot see.
 
 ## Comparing two targets
 

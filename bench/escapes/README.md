@@ -115,7 +115,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | V2 | none here, `terms.rs` | `just docs`, `node pages/build.mjs` | `0d7ba142` | With `AIV_PRIVATE_TERMS=none` the summary of a searched book, and a site | `NOT SEARCHED`, and no site |
 | V3 | none here, `terms.rs` | `just docs` | `0d7ba142` | `Possible credential in` and the path that holds the private name | P428 without the name |
 | V4 | a repository with a linked worktree, made by the script | `aivk check-private` | `0d7ba142` | `OK` in one checkout for a list that lies in the other | P429 |
-| V5 | none here | The command for a push in `terms.md` | `0d7ba142` | `OK` for a commit that holds the name while the file on disk does not | A refusal |
+| V5 | none here, `push.rs` | The command for a push in `terms.md` | `0d7ba142` | `OK` for a commit that holds the name while the file on disk does not | `just push-check` refuses |
 | V6 | `terms/generate` | `aivk generate` | `0d7ba142` | `"ok":true` for a project whose manifest holds the name | P428 naming `aiv.toml` |
 | V7 | a list made by the script | `aivk check-private` | `0d7ba142` | `OK` for a list whose lines end with a bare carriage return | P429 |
 | V8 | none here, `terms.rs` | `just docs` with a relative path of the list | `0d7ba142` | P429 after the first search had passed | The book |
