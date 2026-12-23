@@ -385,6 +385,26 @@ EOF
   rm -r "$work"
 }
 
+# No reply is too large. What the check keeps of all of them is.
+together_too_much() {
+  judged <<EOF
+$(awk 'BEGIN { for (j = 0; j < 15; j++) {
+    printf "[place.r%d]\nexpect = \"Refused\"\nstatus = 409\nbody = \047{\"code\":\"no\"", j
+    for (i = 0; i < 60000; i++) printf ",\"k%d_%d\":1", j, i
+    print "}\047\n"
+  } }')
+EOF
+  sed 's/^Problem = .*/Problem = ["code:String", "hint:Int?"]/' "$work/aiv.toml" > "$work/next" && mv "$work/next" "$work/aiv.toml"
+  sed 's/shop.Problem(code)/shop.Problem(code, _)/' "$work/src/orders.aivl" > "$work/next" && mv "$work/next" "$work/src/orders.aivl"
+  out=$(PATH="$work/bin:$PATH" "$kit" check "$work" 2>&1)
+  rm -r "$work"
+  case "$out" in
+    *"Record a smaller reply"*) still "$1 15 replies with many keys" "the advice is for one reply" ;;
+    N104*) closed "$1 15 replies with many keys" ;;
+    *) still "$1 15 replies with many keys" "$(first "$out")" ;;
+  esac
+}
+
 # Nobody writes to this pipe.
 pipe_waits() {
   judged </dev/null
@@ -545,6 +565,7 @@ case "$(sampled good.toml good.toml)" in
     deep_reply S14
     script_alone S15
     pipe_waits S16
+    together_too_much S17
     if "$kit" inspect --help 2>&1 | grep -q -e --samples; then
       name_refused
       listings_differ
@@ -554,7 +575,7 @@ case "$(sampled good.toml good.toml)" in
       skip "S6 S7 S10 S13" "inspect --samples"
     fi
     ;;
-  *) skip "S1 to S16" "comparison with recorded replies" ;;
+  *) skip "S1 to S17" "comparison with recorded replies" ;;
 esac
 
 gap=$(printf '%60s' '')

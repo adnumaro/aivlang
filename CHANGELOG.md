@@ -4,8 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- Give the comparison with recorded replies [limits of memory and time](docs/research/outbound.md#limits-of-the-comparison). One reply of 100,000 nested lists, 200 KB, made `aivk check` take all the memory and disk of a machine. This is in dev.3, dev.4 and dev.5, and `max_bytes` does not help there. A reply has 256 MB now and all replies of a project two minutes. Past a limit the answer is `N104` with the name of the reply, and no partial result. The script ends when the Kit ends, also after `kill -9`. The answers for replies within the limits are the same as before.
-- Refuse a pipe or a device in `samples/`. The Kit waited for it without end.
+- Give the comparison with recorded replies [limits of memory and time](docs/research/outbound.md#limits-of-the-comparison). One reply of 100,000 nested lists, 200 KB, made `aivk check` take all the memory and disk of a machine. This is in dev.3, dev.4 and dev.5, and `max_bytes` does not help there. The comparison has 256 MB of heap for one reply now, 256 MB for what it keeps of all replies, and two minutes on the clock for all of them. Past a limit the answer is `N104`, and no partial result is used. It names the reply that is too large, or only `samples` if all of them are too much together. A very large honest reply can meet these limits, and `aivk inspect --samples` meets them sooner than `aivk check`. The book has the numbers. The script ends when the Kit ends, also after `kill -9`. The answers for replies within the limits are the same as before.
+- Refuse a pipe or a device in `samples/`. The Kit waited for it without end. Anything else there that is no regular file, such as a dangling link or a socket, gets the same sentence, `Expected a regular file.` It was called no UTF-8 text before.
 
 ## 0.3.0-dev.5
 

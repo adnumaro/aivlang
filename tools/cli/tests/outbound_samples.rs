@@ -1572,6 +1572,31 @@ fn a_reply_of_any_shape_is_compared_with_bounded_memory() {
     });
 }
 
+/// No reply of this file is too large. Together they have 900,000 keys that no field
+/// reads, beside a field that no reply has, and the check names such keys. So the
+/// refusal is about the file and does not blame one reply.
+#[test]
+fn what_is_kept_of_all_replies_has_a_limit_too() {
+    let reply = |j: usize| {
+        let keys: Vec<_> = (0..60_000).map(|i| format!("\"k{j}_{i}\":1")).collect();
+        (
+            "rows",
+            "Answered",
+            format!("{{\"b\":1,{}}}", keys.join(",")),
+        )
+    };
+    let rows = "Rows = [\"a:Int?\", \"b:Int\"]";
+    let replies: Vec<_> = (0..15).map(reply).collect();
+    let said = refusal(&["check"], large(rows, &replies[..1]).path(), None);
+    assert!(
+        said.contains("No recorded reply has a value at \"a\"."),
+        "{said}"
+    );
+    let said = refusal(&["check"], large(rows, &replies).path(), None);
+    let why = "N104 · samples · Reading this takes more than 256 MB of memory. Record fewer or smaller replies.\n";
+    assert!(said.starts_with(why), "{said}");
+}
+
 /// Whoever reads the replies gets every value of the longest one. One whose places
 /// alone are too long to hold is refused by its name, and nothing of it is shown.
 #[test]

@@ -16,7 +16,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Branches merged after round three | 5 of 5 |
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
-| Found later, in the comparison with recorded replies | 16, all fixed |
+| Found later, in the comparison with recorded replies | 19, and S19 is open |
 | Found after that, in what the Kit prints | 3, and P3 is open |
 | Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 
@@ -167,6 +167,9 @@ After the fix the script prints `25 closed, 4 open`: T1 three times and K7.
 | S14 | `aivk check` and every command that compares samples | A reply of 100,000 nested lists took more memory than the machine had | Unlisted event | Fixed |
 | S15 | The same commands | The script that compares went on after the Kit had been killed | Unlisted event | Fixed |
 | S16 | The same commands | A named pipe in `samples/` made the Kit wait for ever | Unlisted event | Fixed |
+| S17 | `aivk check` | 15 replies, none too large, were refused with the advice to record a smaller reply. An author who follows it never gets done | Another shape | Fixed |
+| S18 | The book | It said that every reply of 1 MiB is compared and every flat one listed. Ordinary rows with many optional fields are not | Yes without looking | Corrected |
+| S19 | `aivk check` and every command that compares samples | The Kit reads a file of `samples/` whole, of any size, before a limit counts | Unlisted event | Open |
 
 **S1.** The chapter had a section named "One decoder". Its author had split the host's reply function and called the second half, so the first half never saw a sample. One sentence said that framing stayed outside. The sample format still accepted the headers that the check ignored. The fix removes the split. The check now writes the sample as the bytes of a response and enters where a live call enters. A test compares 20 replies on both paths.
 
@@ -234,7 +237,7 @@ S16 came from the question that S14 left: what else can stop a command? Two ques
 
 | Program | Started by | Memory | Time | Killed |
 |---|---|---|---|---|
-| `samples.escript` | Every command that reads a project with samples | 256 MB for each reply | 2 minutes | Ends at once |
+| `samples.escript` | Every command that reads a project with samples | 256 MB of heap for a reply, and 256 MB for what is kept of all | 2 minutes | Ends at once |
 | `cases.escript` | `aivk check-rule` | 8 MB | 400,000,000 steps for each run of the cases, and 60 seconds and more in all | 1.4 seconds |
 | `witness.escript` | `aivk witness`, `aivk decide` | 8 MB | 2 seconds, and 8 with its start | 1.6 seconds |
 | `apply.escript` | The dispatcher, for each operation of a delivery | 32 MB, **without texts** | 1 second, and 5 with its start | Not measured |
@@ -245,6 +248,10 @@ S16 came from the question that S14 left: what else can stop a command? Two ques
 | The program of the author | `aivk run`, `aivk dispatch` | None | None | Not measured |
 
 `cases`, `witness` and `apply` were run with a rule that never ends, one that grows a list and one that grows a text. `cases` and `witness` ended all three with their own refusal, and no run passed 110 MB. **`apply` is open:** its limit does not count texts, and a rule that doubles one took more than 3 GB before its second was over. The rule has to be in the deployed program for that.
+
+**S17 to S19 came from the review of the fix for S14 to S16.** A fresh reviewer compared 476 pairs of commands with dev.5 and found no other difference, no hang and no script that stayed. What they found was in the words. S17 and S18 share a cause: **a limit was stated for one process, and it binds another one too.** The author had asked which reply is too large. Nobody had asked what the process that waits keeps of all of them, so one sentence stood for two causes and gave the advice for the wrong one. The book then repeated what the tests had shown and left out that the tests chose the shapes. S19 is the same question one step earlier: the Kit reads the file before the bounded process starts.
+
+A sentence about a limit now says what has it, what else counts against it, and what a reader does then. The numbers in [the chapter](outbound.md#limits-of-the-comparison) were measured for it.
 
 ## Three more, in what the Kit prints
 

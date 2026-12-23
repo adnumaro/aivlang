@@ -569,7 +569,9 @@ fn compare(
                 Some("listing") => {
                     "With this reply the list of values takes more than 128 MB. Record fewer or smaller ones."
                 }
-                _ => "Reading this takes more than 256 MB of memory. Record a smaller reply.",
+                _ => {
+                    "Reading this takes more than 256 MB of memory. Record fewer or smaller replies."
+                }
             },
         ));
     }

@@ -41,8 +41,10 @@ fault(_) -> unknown.
 
 stopped(I, Why) -> ok = file:write_file("results.json", json:encode(#{stopped => I, why => Why}), [exclusive]).
 
-%% A file can hold any reply, also one that no program would accept. 256 MB are
-%% enough to compare the largest that a declaration allows, 1 MiB, in any form.
+%% The heap of one process. A file can hold any reply, also one that no program
+%% would accept. This is enough to compare most of 1 MiB, the largest that a
+%% declaration allows. The book has those that need more. The process that waits
+%% for the others has the same limit, for what it keeps of all replies.
 -define(MOST, 268435456).
 
 bounded(Work) ->
