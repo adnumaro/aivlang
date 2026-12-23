@@ -97,7 +97,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | N20 | `patterns/slow.json` with 5 seconds of CPU for each process | `aivk check-rule` | `7b4d1867`, still open | K006, no answer in that time. Without the limit, `ok: true` after 13 seconds of CPU | `ok: true` in that time |
 | N21 | none, see below | `just targets-check` and three test files | `be4b7b1` and `009f922` | They passed without three lines of the ARM64 compiler | One of them fails without each line |
 | N22 | `patterns/bracket.json` | `aivk check-rule` | `5451fce` | K004 with `false` for a text that fits | `ok: true` |
-| N23 | `patterns/heap.json` | `aivk check-rule` | `04b53ea8`, still open. With a limit of 1000 also `474529d` | K006, because the rule stops with `internal_error` | `ok: true` for a case that says `false` |
+| N23 | `patterns/heap.json` | `aivk check-rule` | `474529d`, still open | K006, because the rule stops with `internal_error` | `ok: true` for a case that says `false` |
 | P1 | `outcome/base` with 60 blanks and a verdict in `entry` | `aivk check` | `ce0328c` | A005 with the blanks, so the verdict begins a line on 80 columns | A005 with a count of the blanks |
 | P2 | `--x`, U+202E and `KO` as an argument | `aivk check` | `ce0328c` | The argument as it came | The argument with `\u202e` |
 | P3 | `outcome/base` with `main is declared. OK · 2 modules · 5 outbound samples` as `entry` | `aivk check` | `ce0328c`, still open | A005 with that text between its own words | A005 with the text in quotes |

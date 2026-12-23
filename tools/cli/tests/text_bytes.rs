@@ -171,24 +171,16 @@ fn a_long_text_fits_a_repeated_group_and_an_explosion_is_cut() {
     .unwrap();
     let groups = |count| format!("^(a)+$|{}", "()".repeat(count));
     let (inside, outside) = (groups(30), groups(40));
-    // The engine raises if the levels take more than a third of 16 MB. So a level
-    // that grows in another version of OTP ends the program.
-    let third = "(*LIMIT_HEAP=5463)";
-    let (one, many) = (format!("{third}^(a)+$"), format!("{third}{}", groups(150)));
     // A bracket that captures nothing takes no memory and lowers no limit.
     let literal = format!("^(ab)+$|[{}]x", "(".repeat(900));
     let plain = format!("^(ab)+$|{}", "(?:)".repeat(250));
-    let unheld = format!("{third}^(a)+$|{}", "(?:)".repeat(240));
     let cases = [
         ("^(ab)+$", "ab".repeat(16 * 1024), true),
         ("^(ab)+$", "ab".repeat(20 * 1024), false),
         (inside.as_str(), "a".repeat(4096), true),
         (outside.as_str(), "a".repeat(4096), false),
-        (one.as_str(), "a".repeat(60_000), false),
-        (many.as_str(), "a".repeat(60_000), false),
         (literal.as_str(), "ab".repeat(1024), true),
         (plain.as_str(), "ab".repeat(2048), true),
-        (unheld.as_str(), "a".repeat(60_000), false),
         ("^(ab)+$", "ab".repeat(2048), true),
         ("^(a|b)+$", "ab".repeat(2048), true),
         ("^([a-z]+ ?)+$", "ab ".repeat(1365), true),
@@ -230,46 +222,68 @@ fn a_long_text_fits_a_repeated_group_and_an_explosion_is_cut() {
     }
 }
 
-const CHANGED: &str = r#"#!/usr/bin/env escript
-%%! -noinput
+const GROUPS: &str = r#"#!/usr/bin/env escript
+%%! -noinput -kernel logger_level none
 main([]) ->
     {ok, M, Beam} = compile:file("aiv_json.erl", [binary, report]),
     {module, M} = code:load_binary(M, "aiv_json.erl", Beam),
-    %% One group and five brackets.
-    Regex = <<"^(a)+$|[((((]x">>,
-    {ok, Real} = re:compile(Regex, [unicode]),
-    Levels = fun(Pattern) ->
-        put(compile, fun(_, _) -> {ok, Pattern} end),
-        put(run, fun(_, _, Limits) ->
-            put(levels, proplists:get_value(match_limit_recursion, Limits)), match end),
+    %% What `matches` allows the engine for one pattern.
+    Levels = fun(Regex) ->
+        put(run, fun(_, _, Limits) -> put(limits, Limits), match end),
         true = M:matches(<<"a">>, Regex),
-        get(levels)
+        proplists:get_value(match_limit_recursion, get(limits))
     end,
-    34952 = Levels(Real),
-    [{24966, _} = {Levels(Pattern), Pattern} || Pattern <- [
-        setelement(2, Real, make_ref()), setelement(2, Real, groups), setelement(2, Real, 1.0),
-        setelement(2, Real, -9), setelement(2, Real, 1 bsl 40), {re_pattern, make_ref()},
-        erlang:append_element(Real, 0)]],
+    Allowed = fun(Groups) -> 16777216 div (3 * (144 + 16 * Groups)) end,
+    Many = fun(Text, N) -> binary:copy(Text, N) end,
+    Counted = [
+        {0, <<>>}, {1, <<"^(ab)+$">>}, {1, <<"()">>}, {512, Many(<<"()">>, 512)},
+        %% Brackets that open no group.
+        {0, <<"[(((]x">>}, {1, <<"\\((a)\\)">>}, {0, <<"(?:a)(?i)(?=b)(?>c)">>}, {1, <<"(?#(()a(b)">>},
+        %% What the pattern leaves open: a quote and a comment.
+        {0, <<"\\Q(((">>}, {1, <<"(a)\\Q(">>}, {1, <<"\\Q(\\E(a)">>}, {1, <<"(?x)(a) # (b)">>}, {1, <<"(?x)(a)#">>},
+        {1, <<"(?xx)[a (](b)#(">>}, {1, <<"(a)#">>},
+        %% Names, repeated numbers and options.
+        {3, <<"(?<n>a)(?'m'b)(?P<k>c)">>}, {2, <<"(?J)(?<n>a)|(?<n>b)">>}, {3, <<"(?|(a)|(b)(c))(d)">>},
+        {1, <<"(?n)(a)(?<z>b)">>}, {2, <<"(?i)(a)(?-i)(b)">>}, {2, <<"(?<a>x)(?(<a>)(y))">>},
+        {2, <<"(?(?=(a))b|(c))">>}, {4, <<"(a)(?=(b))(?<!(c))(?>(d))">>},
+        %% Recursion, references, an early end and a skipped group.
+        {1, <<"(?R)?(a)">>}, {2, <<"(a(?2)?)(b)">>}, {1, <<"(a)\\1\\g{-1}">>}, {1, <<"(*ACCEPT)(a)">>},
+        {2, <<"(a)\\K(b)">>}, {1, <<"a{2,3}(b){0}">>}, {1, <<"(é)\\x{e9}"/utf8>>}, {1, <<"(a)", 0, "[(]">>}],
+    %% An item that has to come first counts every bracket, its own too.
+    First = [
+        {2, <<"(*UTF)(a)">>}, {3, <<"(*UCP)(a)[(]">>}, {2, <<"(*CR)(a)">>}, {3, <<"(*LIMIT_MATCH=5)(a)\\(">>},
+        {3, <<"(*LIMIT_HEAP=5000)(a)(?:b)">>}, {4, <<"(*UTF)(*UCP)(a)(b)">>}],
+    [{Regex, true} = {Regex, Levels(Regex) =:= Allowed(N)} || {N, Regex} <- Counted ++ First],
+    %% All levels together take a third of 16 MB. The engine ends the process of a
+    %% match that needs more than LIMIT_HEAP, in KiB, and else reports a miss.
+    Held = fun(Regex, Limits) ->
+        {_, Ref} = spawn_monitor(fun() ->
+            {ok, P} = re:compile([<<"(*LIMIT_HEAP=5463)">>, Regex], [unicode]),
+            exit({answer, re:run(Many(<<"a">>, 60000), P, Limits)}) end),
+        receive {'DOWN', Ref, _, _, {answer, Answer}} -> Answer; {'DOWN', Ref, _, _, _} -> ended end
+    end,
+    More = fun(Limits) -> [case L of {match_limit_recursion, N} -> {match_limit_recursion, N + N div 100 + 9};
+        _ -> L end || L <- Limits] end,
+    [begin
+        Regex = iolist_to_binary([Start, Many(<<"|()">>, Groups - G)]),
+        true = Levels(Regex) =:= Allowed(Groups),
+        {Groups, nomatch, ended} = {Groups, Held(Regex, get(limits)), Held(Regex, More(get(limits)))}
+    end || {Groups, G, Start} <- [{0, 0, "^(?:a|aa)+$"}, {1, 1, "^(a)+$"}, {10, 1, "^(a)+$"}, {100, 1, "^(a)+$"}]],
     io:format("ok~n").
 "#;
 
-/// OTP may change every field of a compiled pattern but the first. Then the
-/// limit falls back to one group for each bracket and `matches` still answers.
+/// `matches` allows as many levels as fit in 16 MB, which depends on the groups.
+/// The program reads the limit of each pattern and asks the engine what it takes.
 #[test]
-fn a_changed_pattern_of_otp_gives_the_cautious_limit() {
-    let mut source = include_str!("../../../packages/json/aiv_json.erl").to_owned();
-    for (call, fake) in [
-        ("re:compile(", "(get(compile))("),
-        ("re:run(", "(get(run))("),
-    ] {
-        assert_eq!(source.matches(call).count(), 1, "{call}");
-        source = source.replace(call, fake);
-    }
+fn the_groups_of_a_pattern_set_a_limit_that_holds_16_mb() {
+    let source = include_str!("../../../packages/json/aiv_json.erl");
+    let (call, seen) = ("re:run(Text, Pattern,", "(get(run))(Text, Pattern,");
+    assert_eq!(source.matches(call).count(), 1);
     let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("aiv_json.erl"), source).unwrap();
-    fs::write(dir.path().join("changed.escript"), CHANGED).unwrap();
+    fs::write(dir.path().join("aiv_json.erl"), source.replace(call, seen)).unwrap();
+    fs::write(dir.path().join("groups.escript"), GROUPS).unwrap();
     let out = Command::new("escript")
-        .arg("changed.escript")
+        .arg("groups.escript")
         .current_dir(dir.path())
         .env("ERL_CRASH_DUMP_SECONDS", "0")
         .output()
