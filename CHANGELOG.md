@@ -10,6 +10,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Each search runs in a process of its own, which costs about 5 µs. A short match takes 8 to 9 µs in all. The search ends with its caller. `just match-check` measures time, load and cost through the Kit.
 - Refuse a file in `samples/` of more than 64 MiB by its size, before the Kit reads it. The files together have no limit, and the TOML parser can take about 79 times the size of a file, so [S19](docs/research/escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) stays open.
 - Remove the temporary copy of the recorded replies when the Kit is killed, also while the script writes its result. Only the user who runs the Kit can open the folder. The book says [when it can stay](docs/research/outbound.md#limits-of-the-comparison).
+- The research archive of the site lists only trials with an author, comparisons with a measured difference and probes of what the compiler and the Kit catch and miss. It holds 134 records and the authoring pilot. A version without one has no section there.
 - Known defects: a sample file that grows between the check of its size and the read is read whole. If the Kit cannot read why the script stopped, it reports an incomplete result, `B002`, and not the limit.
 
 ## 0.3.0-dev.9

@@ -1,25 +1,5 @@
 [
   {
-    "version": "0.3.0-dev.10",
-    "id": "a-budget-for-one-match",
-    "title": "Does one match end in bounded time on both targets?",
-    "topic": "Verification",
-    "method": "A review of the comparison between OTP and ARM64 found patterns whose search took 2 to 51 s on 64 KB. One `matches` call on OTP then got a budget of 1,000,000 reductions and a process of its own. Generated texts for 4,000 patterns, 96,877 in all, were answered on both targets.",
-    "result": "The searches that took 2 to 51 s end in about 0.1 s or less, and the slowest pattern known takes 0.72 s. Past the budget the answer is `False` and does not depend on the load of the machine. Of the 96,877 texts, 409 are refused.",
-    "limit": "When a search uses up its budget, OTP answers `False` and ARM64 `True`. OTP does not count all work, so a pattern with a back reference answers `False` for a text of more than 2,048 bytes, and nothing tells its author. No Linux ARM64 host was used, only a container.",
-    "source": "arm64-where-otp-gives-up"
-  },
-  {
-    "version": "0.3.0-dev.9",
-    "id": "private-terms-before-a-publish",
-    "title": "Does a private name stop before it leaves the machine?",
-    "topic": "Verification",
-    "method": "The name of a private project had been published in the book. One search for listed terms was then built into the Kit, into both generators and into a check of what a push sends. One independent review tried to pass it, and its author answered each finding with a test that fails without the corrected line.",
-    "result": "The review found ten ways past the first version. With the declaration `none` both generators reported a searched book, and a list was accepted inside a linked worktree of the same repository. All ten are fixed, and 24 lines that were removed one at a time are each noticed by a test.",
-    "limit": "The search finds only the terms that somebody listed, and no encoded text, image or Git history. The commands that print, most database commands, `aivc` and the Linux images are not searched. An agent that can write the list or set the variable can pass. Nobody has reviewed the corrections.",
-    "source": "escapes-a-private-name-in-the-public-book"
-  },
-  {
     "version": "0.3.0-dev.8",
     "id": "one-syntax-against-the-old-meaning",
     "title": "Does a program mean the same in the one syntax?",
@@ -28,46 +8,6 @@
     "result": "19 examples compile to the same BEAM instructions. Nine were written again and eight of them answer the same. The worker now refuses a page given as text. The review found six cases after the authors' tests had passed. In one, two repairs that the Kit offered turned \"alice pays bob\" into \"bob pays alice\". Five are fixed and the worker's answer is kept on purpose.",
     "limit": "No fresh author has written in this syntax, so its cost is not measured. Nobody has reviewed the corrected tree. The Kit does not migrate a project of an earlier version.",
     "source": "escapes-the-syntax-before-it-landed"
-  },
-  {
-    "version": "0.3.0-dev.7",
-    "id": "book-against-the-code",
-    "title": "Does the book say what this version does?",
-    "topic": "Verification",
-    "method": "Six editors compared the product chapters with the code of 0.3.0-dev.6, each in one group of chapters. Three checkers who had not edited then read every added, rewritten and removed sentence against the code, ran the Kits on copies of the examples and reproduced both limits of a case file for the rule check.",
-    "result": "The chapter on outbound calls said that the dispatcher never loads the program. It loads the entry module to vote on the conclusion of a delivery, beside the credential. The checkers found one sentence of the correction itself that was false, failed attempts that the editors had removed, a roadmap item listed as open that tests already cover, and 17 records of this archive whose section no longer held their numbers.",
-    "limit": "No database ran in the check: a count that a live test asserts was read in its assertion. That a project whose vote loads the module of a delivery operation fails after it has sent follows from the code, and no test runs it. Timings taken through an earlier PostgreSQL client left the product chapters and nobody has taken them again. The 17 records link to the changelog entry of their version, which names the work and not every number.",
-    "source": "status-still-unproven"
-  },
-  {
-    "version": "0.3.0-dev.6",
-    "id": "bounded-comparison-with-recorded-replies",
-    "title": "Can one recorded reply still exhaust a machine during a check?",
-    "topic": "Verification",
-    "method": "A reviewer who had not written the change ran 476 pairs of commands on this version and on 0.3.0-dev.5, over every sample file of the repository, both examples and 92 generated projects. It then gave the check the three saved inputs of the incident and 28 shapes of reply at the size limit, and ended the Kit 27 times while the comparison ran.",
-    "result": "For the check and for the listing of samples, standard output, standard error and exit status were equal in every pair. The three saved inputs passed with 186 MB at most, where 0.3.0-dev.5 passed 1,690 MB within five seconds. After each kill the script was gone within 1.83 seconds.",
-    "limit": "The Kit itself still reads a sample file of any size before the comparison starts, and a sparse file of 10 GB took it to 3 GB. A very large honest reply can be refused: rows with 60 optional fields are listed up to 96 KB and not at 128 KB. The two minutes are time on the clock, so a very busy machine can refuse an honest project.",
-    "source": "outbound-limits-of-the-comparison"
-  },
-  {
-    "version": "0.3.0-dev.5",
-    "id": "one-answer-on-two-targets",
-    "title": "Does a pattern answer the same on OTP and on Linux ARM64?",
-    "topic": "Runtime",
-    "method": "A script wrote every pattern of up to three of 46 tokens, 102,889 in all, and asked both targets about 51 texts. A second run took 4,000 longer patterns with repeated groups on 63 texts of up to 4,000 bytes.",
-    "result": "An earlier form of the first script found 3,552 patterns with a wrong answer in 0.3.0-dev.3. This version has none, and it refuses every pattern outside one written list. Of the 4,000 longer patterns, 63 still differ.",
-    "limit": "The 63 reach the step limit of OTP, which then answers False for a text that fits, while ARM64 finds the match. None of the 95 patterns recorded in the repository is among them. A script covers only the forms that its generator writes, and a review found one more difference on 452 bytes.",
-    "source": "arm64-how-the-list-is-checked"
-  },
-  {
-    "version": "0.3.0-dev.4",
-    "id": "painted-pixel",
-    "title": "Does a press reach the control that the pixel shows?",
-    "topic": "Interfaces",
-    "method": "A reviewer who had not written the library generated 72 views with controls that touch, overlap or land on a fraction of a pixel. It pressed them in Chromium at up to 69 window sizes and scales, and gave each control a colour of its own, so that a pixel names its control.",
-    "result": "Of 855,000 presses, 152,000 of them with a real mouse or finger, none activated a control other than the painted one. In 0.3.0-dev.3 the last pixel of a button could activate its neighbour, and a finger on a large button could activate a thin one beside it.",
-    "limit": "A thin control, up to 4 units wide alone and 7 between two others, can take keys and no pointer when the browser zoom is under 100 %, and the layout does not list it yet. Only Chromium was tried.",
-    "source": "escapes-eight-in-the-aiv-ui-library"
   },
   {
     "version": "0.3.0-dev.3",
@@ -101,16 +41,6 @@
   },
   {
     "version": "0.3.0-dev.2",
-    "id": "syntax-replay",
-    "title": "A replay of 629 language inputs",
-    "topic": "Verification",
-    "method": "Check each of 76 base programs and 553 isolated replacements. Compare standard output through the final newline, inspect service routes and compare eight SQL fragments with deployment plans.",
-    "result": "215 inputs ran on BEAM, 58 passed static service checks and four generated infrastructure plans. The other 352 returned their expected first diagnostic.",
-    "limit": "Service examples did not contact PostgreSQL or open a listener. Nine field guides sit outside this count.",
-    "source": "source-docs-research-tour-md"
-  },
-  {
-    "version": "0.3.0-dev.2",
     "id": "syntax-cross-edition",
     "title": "Rejections across editions",
     "topic": "Language",
@@ -121,16 +51,6 @@
   },
   {
     "version": "0.3.0-dev.2",
-    "id": "syntax-calls",
-    "title": "Available calls under a module policy",
-    "topic": "Language",
-    "method": "Inspect the example module with the Kit and compare explicit types and callable signatures under its imports and permissions.",
-    "result": "The snapshot exposed 15 imported types and 51 available calls. Indirect calls can still fail an effect check.",
-    "limit": "These numbers depend on the module and policy. A nominal signature alone cannot establish behavior.",
-    "source": "tour-api"
-  },
-  {
-    "version": "0.3.0-dev.2",
     "id": "syntax-privacy",
     "title": "Opaque replies in an edition 4 copy",
     "topic": "Verification",
@@ -138,56 +58,6 @@
     "result": "The denial compiled. Two alternatives failed with T001 and one with P410. The accepted denial changed the decision.",
     "limit": "The check establishes type and policy constraints, leaving the intended decision to the application.",
     "source": "tour-privacy"
-  },
-  {
-    "version": "0.3.0-dev.2",
-    "id": "syntax-adapters",
-    "title": "Offline calls to Gleam and Elixir",
-    "topic": "Runtime",
-    "method": "Run the example with the prepared Decimal and Gleam packages in a disposable copy.",
-    "result": "The replay printed “STRASSE 0.3 cba” with the selected adapters.",
-    "limit": "The copy skipped network advisory checks. The published project retains strict checks.",
-    "source": "tour-adapters"
-  },
-  {
-    "version": "0.3.0-dev.2",
-    "id": "syntax-transition",
-    "title": "A standalone integer transition",
-    "topic": "Runtime",
-    "method": "Compile the stock transition with the edition 2 toolchain. Check four input rows, an overflow and a change to edition 4.",
-    "result": "The four rows returned statuses 0, 10, 11 and 12. Overflow raised N004 and edition 4 raised R010. Earlier entry layouts failed with A000 and R010.",
-    "limit": "This replay uses a separate compiler and stays outside the edition 4 sample.",
-    "source": "tour-native"
-  },
-  {
-    "version": "0.3.0-dev.2",
-    "id": "editor-recovery",
-    "title": "Two editors recover an offline draft",
-    "topic": "Interfaces",
-    "method": "Disconnect one of two Chromium profiles, edit both copies and reconnect. Reload during conflict review, submit twice, confirm a resolution and test autosave after another outage.",
-    "result": "The first adapter timed out on the second review. Keeping the original revision restored both expected HTTP 409 responses. The tabs agreed on one title and autosave stayed off after disconnection.",
-    "limit": "This public integration replay uses the existing starter, two local profiles and a disposable database.",
-    "source": "evidence-live-editor-in-0-3-0-dev-2"
-  },
-  {
-    "version": "0.3.0-dev.2",
-    "id": "editor-timing",
-    "title": "How quickly does the second editor see a change?",
-    "topic": "Interfaces",
-    "method": "Time three local repetitions of the two-browser scenario. Measure the first visible save, cursor movement, reconnect and automatic save separately.",
-    "result": "Saves appeared in 468–518 ms, cursors in 473–530 ms and reconnect reviews in 103–104 ms. Autosave took 1,101–1,311 ms including the 850 ms pause.",
-    "limit": "Other local work overlapped. These timings cannot establish throughput or rank languages.",
-    "source": "evidence-live-editor-in-0-3-0-dev-2"
-  },
-  {
-    "version": "0.3.0-dev.2",
-    "id": "editor-session",
-    "title": "Live updates during access changes",
-    "topic": "Verification",
-    "method": "Check the served module hash, session boundaries, cursor offsets, read-only views, logout and revoked access. Request a stream and a page during directory replacement.",
-    "result": "Both requests returned 503 without revealing a projection. Desktop and narrow displays showed the same selected text. Restoring the current title cleared the encrypted draft.",
-    "limit": "The check covers local HTTPS interactions. Incomplete runs stopped during development were excluded.",
-    "source": "evidence-live-editor-in-0-3-0-dev-2"
   },
   {
     "version": "0.3.0-dev.2",
@@ -240,106 +110,6 @@
     "source": "advice-keep-a-quorum-change-in-scope"
   },
   {
-    "version": "0.3.0-dev.1",
-    "id": "issuer-load",
-    "title": "Publication during revocation and reconnection",
-    "topic": "Storage",
-    "method": "Queue requests on either side of revocation, interrupt the issuer, then reconnect and retry the same IDs across two hosts and 84 drafts.",
-    "result": "Of 148 attempts, 84 succeeded and 64 were denied as expected. The audit found 168 frames. Local p95 rose from 141.9 ms to 167.9 ms in a separate run.",
-    "limit": "The initial wrapper selected a missing target. The measured runs used deliberate barriers and small local samples.",
-    "source": "changelog-0-3-0-dev-1"
-  },
-  {
-    "version": "0.3.0-dev.1",
-    "id": "quorum-cycle",
-    "title": "Recovering a receipt as the quorum changes",
-    "topic": "Storage",
-    "method": "Change the quorum from two to three and back across five grant epochs. Drop a successful reply, replace the editor, restore access and audit after each epoch.",
-    "result": "Only the original editor with the renewed credential recovered the lost receipt. The final history had three drafts and three publications across five matching audits.",
-    "limit": "The observed order was controlled on a single PostgreSQL primary.",
-    "source": "publication-live-quorum-changes"
-  },
-  {
-    "version": "0.3.0-dev.1",
-    "id": "follower-reconnect",
-    "title": "Two senders and three distinct audiences",
-    "topic": "Storage",
-    "method": "Interrupt a receiver, change subscriptions and let two senders compete after recovery. Compare all 12 reader and chapter pairs and four altered observations.",
-    "result": "Two notices survived. One sender added four rows, the other added none. Retry preserved all six rows. The oracle rejected every altered observation after a P007 syntax correction.",
-    "limit": "The receiver recovered on the same primary. The exercise excludes primary failover.",
-    "source": "followers-reconnect-two-senders-for-three-chapters"
-  },
-  {
-    "version": "0.3.0-dev.1",
-    "id": "editor-merge",
-    "title": "Overlapping edits and permission loss",
-    "topic": "Interfaces",
-    "method": "Change separate fields and then the same field. Vary the saved value during review, demote one writer and check API responses against the audit.",
-    "result": "A separate title edit merged after 16 revisions. A stage change after 17 required review. Both submissions after demotion failed and the audit confirmed 25 history rows.",
-    "limit": "This case used the shared profile. The owner-only fixture retained strict conflict handling.",
-    "source": "evidence-earlier-verification"
-  },
-  {
-    "version": "0.3.0-dev.1",
-    "id": "editor-no-script",
-    "title": "Shared editing without browser scripts",
-    "topic": "Interfaces",
-    "method": "Use two Chromium profiles with scripting disabled. Save disjoint changes and reconcile an overlapping title. Check a transformation on confirmation separately.",
-    "result": "Both profiles agreed at revision 5. Carrying the original input into review applied a title prefix just once. Earlier builds hit P003 and B002.",
-    "limit": "The browser checks used local clients and server-rendered forms.",
-    "source": "evidence-earlier-verification"
-  },
-  {
-    "version": "0.3.0-dev.1",
-    "id": "editor-archive",
-    "title": "A service and its relocated archive",
-    "topic": "Interfaces",
-    "method": "Exercise the compiled editor and a moved OTP archive in separate namespaces. Change ownership, attempt permitted and denied writes and sign out.",
-    "result": "Each namespace ended with two audited rows. A browser without scripts saved markup punctuation in the title, reloaded and signed out.",
-    "limit": "Both namespaces shared a disposable PostgreSQL primary.",
-    "source": "evidence-earlier-verification"
-  },
-  {
-    "version": "0.3.0-dev.1",
-    "id": "editor-starter",
-    "title": "A starter built by the isolated console Kit",
-    "topic": "Runtime",
-    "method": "Create an editor with an empty tool path. Compare the manifest and three source files with the example, then verify the resulting archive on OTP 29.",
-    "result": "All four files matched. Preparation listed no optional additions. The generated editor served its sign-in page and stylesheet over verified loopback TLS.",
-    "limit": "The application still needs the server runtime. The check did not measure capacity.",
-    "source": "evidence-earlier-verification"
-  },
-  {
-    "version": "0.3.0-dev.1",
-    "id": "embedded-service",
-    "title": "Six service archives and a room listener",
-    "topic": "Runtime",
-    "method": "Inspect six isolated service builds with an unusable driver directory. Exercise the room listener over database TLS with a commit, rollback, unrelated payload and backend termination.",
-    "result": "The listener received the committed notification, ignored an unrelated 7,999-byte payload, stayed silent on rollback and resumed after termination.",
-    "limit": "One disposable database supplied the events. Sustained throughput was outside the check.",
-    "source": "evidence-earlier-verification"
-  },
-  {
-    "version": "0.3.0-dev.1",
-    "id": "embedded-reconnect",
-    "title": "The first read after a database address change",
-    "topic": "Storage",
-    "method": "Replace the database address behind three Linux instances and inspect their next reads, TLS connections and ledger.",
-    "result": "The first attempt waited for idle clients. With connections opened on checkout, all three first reads succeeded without retry. Three TLS clients, the original receipt and both ledger revisions were confirmed.",
-    "limit": "The address changed while services stayed up. This exercise cannot predict failover time.",
-    "source": "evidence-database-address-changes"
-  },
-  {
-    "version": "0.3.0-dev.1",
-    "id": "witness-repeat",
-    "title": "Holding the Kit fixed for witness checks",
-    "topic": "Verification",
-    "method": "Repeat witness cases with one executable. Verify its digest before and after the repeat.",
-    "result": "Three cases returned W005 while a parallel build replaced the executable. All 15 passed when the executable stayed fixed.",
-    "limit": "The repeat establishes consistency for that build only.",
-    "source": "evidence-earlier-verification"
-  },
-  {
     "version": "0.2.0",
     "id": "release-vote",
     "title": "A blind change to the review vote",
@@ -351,16 +121,6 @@
   },
   {
     "version": "0.2.0",
-    "id": "release-verification",
-    "title": "The signed review observation",
-    "topic": "Verification",
-    "method": "Pin the candidate, evaluator, policy and target before revealing the reserved cases. Check served bytes, responses, committed effects and the final audit.",
-    "result": "The signed observation covered six previously hidden cases and 28 steps. The clean workspace recorded 4,447 passes, zero failures and 40 exclusions. Ten selected publication tests passed separately.",
-    "limit": "Run counts can overlap. The signed observation covers the reviewed service only. The roles shared a machine.",
-    "source": "evidence-earlier-verification"
-  },
-  {
-    "version": "0.2.0",
     "id": "release-omission",
     "title": "Can the public rehearsal detect an omitted rule?",
     "topic": "Verification",
@@ -368,86 +128,6 @@
     "result": "After separating two contract identities, 21 public steps passed. All four missing appends were caught. The omitted rule escaped the first 11 steps and failed at the start of case three.",
     "limit": "The public rehearsal cannot establish acceptance on an unseen change.",
     "source": "independent-public-rehearsal-on-the-development-build"
-  },
-  {
-    "version": "0.2.0",
-    "id": "release-report",
-    "title": "Tampering with an observation report",
-    "topic": "Verification",
-    "method": "Change a report, recalculate its hashes and check it with the operator. Test file, authority and delivery substitutions separately.",
-    "result": "After correcting a list versus binary mismatch, the operator rejected 25 changed reports and all six substitution controls.",
-    "limit": "These were synthetic controls with a disposable signing key.",
-    "source": "independent-public-rehearsal-on-the-development-build"
-  },
-  {
-    "version": "0.2.0",
-    "id": "release-issuer",
-    "title": "Which approvals are still current?",
-    "topic": "Storage",
-    "method": "Order writers and revocation both ways on two hosts. Stop the issuer during a blocked insert, then exercise a silent listener and a false responder.",
-    "result": "Both checks passed. The audit retained seven frames for five drafts and two publications after replay. A silent issuer led to denial in 310.5 ms. An early false-responder fixture failed on a nonblocking socket.",
-    "limit": "This local order depends on a trusted issuer and a common PostgreSQL primary.",
-    "source": "changelog-0-2-0"
-  },
-  {
-    "version": "0.2.0",
-    "id": "release-activation",
-    "title": "Reads queued behind grant activation",
-    "topic": "Storage",
-    "method": "Measure two bursts of 32 reads. In the second, hold activation of identical grant bytes until a read queues behind it.",
-    "result": "The local median moved from 47.1 to 47.2 ms. The 95th percentile moved from 54.3 to 84.5 ms.",
-    "limit": "Both bursts ran on one machine with a controlled queue.",
-    "source": "changelog-0-2-0"
-  },
-  {
-    "version": "0.2.0",
-    "id": "release-race",
-    "title": "One publication across competing HTTP processes",
-    "topic": "Storage",
-    "method": "Race two listeners, lose a reply, restart the service and retry with different identities. Compare rows before and after two queue drains.",
-    "result": "Each namespace retained drafts 1–7 and one publication at revision 8. The winner recovered its receipt. One inbox item survived both drains. Reusing the same login initially failed with P407.",
-    "limit": "The service restarted on one primary with controlled lock orders.",
-    "source": "publication-observed-results"
-  },
-  {
-    "version": "0.2.0",
-    "id": "release-inbox",
-    "title": "A receiver outage and a lost acknowledgement",
-    "topic": "Storage",
-    "method": "Interrupt the receiver before insertion and during acknowledgement. Compare recipient lookups and delivery results against edition 4 expectations for withdrawal, rejoining and a corrupted receipt.",
-    "result": "The release records recovery of eligible in-app notices. The first fixtures exposed a hex formatting mismatch, lowercase booleans and the edition 4 binding limit.",
-    "limit": "These public cases cover in-app delivery on a shared primary. Email, push and attention remain untested.",
-    "source": "followers-reproduce-the-evidence"
-  },
-  {
-    "version": "0.2.0",
-    "id": "release-rehearsal",
-    "title": "A new workspace version with a fixed dependency graph",
-    "topic": "Verification",
-    "method": "Try two version changes in disposable copies. Compare the lockfile, inspect Cargo metadata offline and check book header consistency.",
-    "result": "The first update moved itertools from 0.16.0 to 0.14.0. Updating the 12 workspace entries together preserved other lockfile bytes. Both copies rejected stale status headers before correction.",
-    "limit": "The rehearsal checked version consistency without producing a tag.",
-    "source": "release-what-the-workspace-rehearsal-covered"
-  },
-  {
-    "version": "0.2.0",
-    "id": "kit-profiles",
-    "title": "What travels with each Kit?",
-    "topic": "Runtime",
-    "method": "Compare dependency graphs and stripped executable sizes on macOS ARM64. Run the exported Linux ARM64 console Kit in an offline OTP 29 container.",
-    "result": "The console binary measured 10,090,352 bytes and the server binary 14,822,736. The isolated console Kit ran the hello example without networking.",
-    "limit": "The sizes exclude the host VM and build cache. This workspace snapshot predates the embedded client in 0.3.",
-    "source": "evidence-selecting-optional-components"
-  },
-  {
-    "version": "0.2.0",
-    "id": "kit-install",
-    "title": "Concurrent installation of an adapter",
-    "topic": "Runtime",
-    "method": "Prepare a standalone Kit twice for the same missing adapter. Inspect module selection, checksums, notices and two installed directory sizes.",
-    "result": "Both calls succeeded and only one reported an installation. Decimal occupied 204,685 bytes and Gleam 53,070. The first attempts exposed a temporary directory alias and a missing Mix home.",
-    "limit": "File lengths from one installation do not measure transfer cost.",
-    "source": "evidence-selecting-optional-components"
   },
   {
     "version": "0.2.0",
@@ -468,26 +148,6 @@
     "result": "The grouped task cost 321 input tokens, 42 for P427 and 12 for repair, or 375 in total. The flat map cost 416 with o200k_base. An earlier diagnostic omitted the location.",
     "limit": "Changing a single valid role can still compile. Directory approval remains separate.",
     "source": "evidence-cost-of-conflicting-approvals"
-  },
-  {
-    "version": "0.2.0",
-    "id": "read-authority",
-    "title": "Does regrouping preserve permission boundaries?",
-    "topic": "Verification",
-    "method": "Compare six inspection outputs against dev.28, enumerate 2,401 policies over four fields and modify five authorizations in a packaged service.",
-    "result": "All six outputs matched byte for byte. The executable refused each stale directory and accepted the matching replacement.",
-    "limit": "The parser comparison checks normalization. Field existence and type constraints require further checks.",
-    "source": "evidence-authority-checks-on-dev-28"
-  },
-  {
-    "version": "0.2.0",
-    "id": "read-fingerprint",
-    "title": "Regrouping record permissions changes the rule",
-    "topic": "Verification",
-    "method": "Regroup three editor fields on the dev.34 record service and compare roles, storage, rule and directory identities.",
-    "result": "Read permissions and storage stayed the same. Both the rule and directory identities changed because the rule includes the exact manifest.",
-    "limit": "This record profile still requires activation even when effective roles match.",
-    "source": "evidence-record-services-on-dev-34"
   },
   {
     "version": "0.2.0",

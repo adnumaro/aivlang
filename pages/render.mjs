@@ -4,7 +4,7 @@ import { siteHeader, siteStyles } from './shell.mjs'
 export const homeRelease = {
   version: '0.3.0-dev.10',
   status: 'Development build',
-  notesDigest: '969a8f3677936748f9c49c18260427479e78f9eaad4ebe2c64c8945d7f7bddae'
+  notesDigest: '4f381646d9d02f8c42cf60204bab6379bb5cbe95c052bab70110e0f732ecf98d'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -148,8 +148,9 @@ function pagination(label) {
 }
 
 function research({ versions, topics, entries, pilot }) {
-  const order = Object.keys(versions)
-  const dates = [...new Set(Object.values(versions))]
+  // A version has a section only when it has a record.
+  const order = Object.keys(versions).filter(version => entries.some(item => item.version === version))
+  const dates = [...new Set(order.map(version => versions[version]))]
   return `<section class="archive" id="research" aria-labelledby="archive-title">
 <div class="wrap">
   <div class="intro">
@@ -179,11 +180,11 @@ function research({ versions, topics, entries, pilot }) {
   <h2>How to read the results</h2>
   <div>
     <h3>Dates and scope</h3>
-    <p>Dates identify version snapshots. A study may have run on another day. Each record describes a public experiment, control or verification result. A single run can support several records. Counts across releases can overlap.</p>
+    <p>Dates identify version snapshots. A study may have run on another day. Each record describes a trial with an author, a comparison with a measured difference, or a probe of what the compiler and the Kit catch and miss. A version that ran none has no section. A single run can support several records. Counts across releases can overlap.</p>
     <h3>What was measured</h3>
     <p>Open a record for its method, limits and original evidence. A replay checks a saved answer, including any failed attempts. It adds no new author submission. Source tokens, repair effort and full session costs measure different things. A general cost advantage remains unproven.</p>
     <h3>Reproducing a result</h3>
-    <p>Follow the version notes and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from the ${order[0]} development snapshot. Tagged release assets may differ.</p>
+    <p>Follow the version notes and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from the ${Object.keys(versions)[0]} development snapshot. Tagged release assets may differ.</p>
     <div class="actions">
       <a href="Aiv.html#principles">Design principles ${out}</a>
       <a href="Aiv.html#evidence">Evidence ${out}</a>
