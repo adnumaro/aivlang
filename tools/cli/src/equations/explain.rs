@@ -256,6 +256,7 @@ pub(crate) fn explain(
         return error;
     }
     if error.message.starts_with("Unknown module")
+        && !error.message.starts_with("Unknown module ")
         && let Some((_, Token::Name { name }, _)) = tokens.iter().find(|t| t.0 as usize == at)
     {
         let known: Vec<_> = policy

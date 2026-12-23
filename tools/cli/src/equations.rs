@@ -64,7 +64,7 @@ fn imports<'a>(
                 module,
                 *start,
                 format!(
-                    "Ambiguous qualifier {name} matches {path} and {other}. Use explicit imports in a regular module."
+                    "Ambiguous qualifier {name} matches {path} and {other}. Leave one of them out of imports in aiv.toml, or rename a module."
                 ),
             ));
         }
@@ -239,11 +239,13 @@ fn equation_body(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Resu
         let split = binding_end(rest);
         let (line, after) = rest.split_at(split);
         if !binding_line(line) || !arrows(module, &line[3..])?.is_empty() {
-            return Err(error(
-                module,
-                line[0].0,
-                "Write one 'let name = expression' per line.",
-            ));
+            let message = match line.get(1) {
+                Some((_, Token::DiscardName { name }, _)) if name != "_" => {
+                    "A value that nothing reads has no name. Write let _ = before it."
+                }
+                _ => "Write one 'let name = expression' per line.",
+            };
+            return Err(error(module, line[0].0, message));
         }
         out.extend_from_slice(&line[..3]);
         grouped(out, &line[3..]);
@@ -689,6 +691,10 @@ impl Closed {
             return true;
         }
         let message = &error.message;
+        // The equation that is closed was the only one.
+        if message.starts_with("Declare a type or write an equation") {
+            return true;
+        }
         if !message.starts_with("Unknown type for record access")
             && !message.starts_with("Reading ")
         {

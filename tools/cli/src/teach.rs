@@ -634,6 +634,10 @@ pub(crate) fn checked_card(
                 // Use the spelling in scope once. Retain the checked type and
                 // argument order, including unqualified or renamed imports.
                 let signature = info.signature.strip_prefix("fn").unwrap_or(&info.signature);
+                let signature = match app.canonical {
+                    true => signature.strip_prefix("()").unwrap_or(signature),
+                    false => signature,
+                };
                 writeln!(text, "{spelling}{signature}").unwrap();
                 continue;
             }

@@ -29,6 +29,9 @@ const BUILT_IN: [&str; 9] = [
     "UtfCodepoint",
 ];
 
+// Words that introduce a function elsewhere.
+const WORDS: [&str; 6] = ["pure", "command", "def", "fun", "func", "function"];
+
 struct Field<'a> {
     label: Option<&'a Spanned>,
     ty: &'a [&'a Spanned],
@@ -361,6 +364,15 @@ impl<'a> Reader<'a> {
         })
     }
 
+    /// Whether a row of this module declares the type.
+    fn declared(&self, name: &str) -> bool {
+        self.source.lines().any(|row| {
+            let row = row.trim_start_matches("pub ").trim_start_matches("type ");
+            let rest = row.strip_prefix(name);
+            rest.is_some_and(|rest| !rest.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+        })
+    }
+
     /// Read constructors side by side as a value with its type, if nothing else fits.
     /// If both readings fit, only the author can choose.
     fn side_by_side(
@@ -466,7 +478,9 @@ impl<'a> Reader<'a> {
             if matches!(name, "True" | "False") {
                 return Err(self.error("P003", at, "Boolean constructors are reserved."));
             }
-            if BUILT_IN.contains(&name) && word(declared.name) != name {
+            let lone = declared.constructors.len() == 1 && c.fields.is_empty();
+            let known = BUILT_IN.contains(&name) || lone && self.declared(name);
+            if known && word(declared.name) != name {
                 let mut wrapped = name.to_owned();
                 if !c.fields.is_empty() {
                     let types: Vec<_> = c.fields.iter().map(|f| self.text(f.ty)).collect();
@@ -675,9 +689,15 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
             copied = i + line.len();
             continue;
         }
-        let from = written
-            .iter()
-            .position(|t| !matches!(t.1, Pub | Fn | Let | Const));
+        let from = written.iter().enumerate().position(|(i, t)| match &t.1 {
+            Pub | Fn | Let | Const => false,
+            // `pub pure main() { 0 }` and `def main():` put a word before the name.
+            Name { name } if WORDS.contains(&name.as_str()) => !matches!(
+                written[i + 1..],
+                [(_, Name { .. }, _), (_, LeftParen, _), ..]
+            ),
+            _ => true,
+        });
         let stop = written.iter().position(|t| matches!(t.1, Equal | Bang));
         // `fn f(x: Int) -> Int { ... }` lacks the = of its body.
         let brace = written.iter().position(|t| t.1 == LeftBrace);

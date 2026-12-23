@@ -346,7 +346,7 @@ pub(crate) fn check_client(
     {
         return Err(Diagnostic::project(
             "J001",
-            "Export main() and keep every client function pure.",
+            "Write main without parameters and keep every client function pure.",
         ));
     }
     Ok(app)
@@ -1236,14 +1236,13 @@ fn infer_modules(
         error
     };
     // The loader reserves aiv/ for the compiler, including generated stores.
-    let (inferred, needless) = backend::infer(
+    let (inferred, mut needless) = backend::infer(
         &order,
         parsed,
         sources,
         target,
         (!is_gleam).then_some(&bare),
     )
-    .map_err(explain_vote)
     .map_err(
         |error| match (policies.get(&error.module), sources.get(&error.module)) {
             (Some(policy), Some(source)) if !is_gleam => {
@@ -1251,7 +1250,10 @@ fn infer_modules(
             }
             _ => error,
         },
-    )?;
+    )
+    .map_err(explain_vote)?;
+    // The author did not write the annotations of a generated body.
+    needless.retain(|n| !policies.get(&n.cut.module).is_some_and(|p| p.generated));
     let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred
         .into_iter()
         .partition(|(name, _)| name.starts_with("aiv/"));
@@ -1329,7 +1331,7 @@ fn infer_modules(
                 "A009",
                 &entry,
                 0,
-                "Export main(), pure main(json.Value) -> json.Value, pure main(json.Value, json.Value) -> tx.Decision or pure main(String, T, Result(T, Nil)) -> tx.Decision.",
+                "main fits no host. Its header is main, main request Value, main request Value previous Value or main key next Item prior, where Item is a type of the project. The last two return a Decision.",
             );
             return Err(if policies[&entry].exports.contains("main") {
                 error

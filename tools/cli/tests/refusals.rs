@@ -763,3 +763,30 @@ fn a_refusal_names_the_fault_behind_the_rows_that_it_prints() {
 Then T001 at 3: Expected String and found Int. A template writes an Int, as in f\"$n:d\"."
     );
 }
+
+/// What an author brings from another language, and what the refusal must not repeat.
+#[test]
+fn a_word_before_a_name_goes_and_a_second_name_for_a_type_is_explained() {
+    for word in ["pure ", "pub pure ", "function ", "pub fn "] {
+        one_round(
+            "P007",
+            &format!("main = add(1,2)\n{word}add(x, y) {{ x + y }}"),
+            "add x y = x + y",
+        );
+    }
+    accepted("main = pure(1)\npure x = x + 1");
+    let d = refused("main = 1\ntype Receipt = Order");
+    let message = d["message"].as_str().unwrap();
+    assert!(message.ends_with("wrap it as Receipt(Order)."), "{d}");
+    let d = refused("main =\n  let _other = 1\n  2");
+    assert!(d["message"].as_str().unwrap().contains("let _ ="), "{d}");
+}
+
+/// Nothing else is wrong when the only equation of a module is.
+#[test]
+fn the_only_equation_leaves_no_second_fault() {
+    let dir = tempdir().unwrap();
+    let out = kit(dir.path(), &["single", "--check"], "main x = x\n");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.starts_with("A009") && !said.contains("Then"), "{said}");
+}
