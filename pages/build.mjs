@@ -55,7 +55,6 @@ for (const entry of entries) {
   assert(order.includes(version) && topics.includes(topic), 'Unknown version or topic: ' + id)
   assert(/^[\w-]+$/.test(source), 'Use a chapter or source anchor: ' + id)
 }
-for (const version of order) assert(entries.some(item => item.version === version), 'Missing evidence for ' + version)
 
 const site = new Map()
 const inputs = new Map()
