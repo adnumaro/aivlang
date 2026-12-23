@@ -16,7 +16,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Branches merged after round three | 5 of 5 |
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
-| Found later, in the comparison with recorded replies | 19, and S19 is open |
+| Found later, in the comparison with recorded replies | 19, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
 | Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 
@@ -169,7 +169,7 @@ After the fix the script prints `25 closed, 4 open`: T1 three times and K7.
 | S16 | The same commands | A named pipe in `samples/` made the Kit wait for ever | Unlisted event | Fixed |
 | S17 | `aivk check` | 15 replies, none too large, were refused with the advice to record a smaller reply. An author who follows it never gets done | Another shape | Fixed |
 | S18 | The book | It said that every reply of 1 MiB is compared and every flat one listed. Ordinary rows with many optional fields are not | Yes without looking | Corrected |
-| S19 | `aivk check` and every command that compares samples | The Kit reads a file of `samples/` whole, of any size, before a limit counts | Unlisted event | Open |
+| S19 | `aivk check` and every command that compares samples | The Kit reads a file of `samples/` whole, of any size, before a limit counts | Unlisted event | Fixed |
 
 **S1.** The chapter had a section named "One decoder". Its author had split the host's reply function and called the second half, so the first half never saw a sample. One sentence said that framing stayed outside. The sample format still accepted the headers that the check ignored. The fix removes the split. The check now writes the sample as the bytes of a response and enters where a live call enters. A test compares 20 replies on both paths.
 

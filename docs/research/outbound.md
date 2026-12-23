@@ -327,14 +327,15 @@ A sample file can hold any reply, also one that the host would refuse, so `max_b
 
 | What | Limit | The refusal names |
 |---|---|---|
+| A file of `samples/` | 64 MiB | The file |
 | The process that reads one reply | 256 MB of heap | The reply |
 | The process that waits for it, with what it keeps of all replies | 256 MB of heap | `samples` |
 | All values that `aivk inspect --samples` lists | 128 MB of text | The reply that passes it |
 | All replies of a project | 2 minutes on the clock | `samples` |
 
-These are limits of a heap and not of the machine's memory. The script and the Kit together reached 584 MB on 100 replies of 1 MiB, and 622 MB in the run of a reviewer.
+These are limits of a heap and not of the machine's memory. The script and the Kit together reached 480 MB on 60 replies of 1 MiB, nearly a full file, and 524 MB for a long listing. Before a file had a limit, 100 such replies took them to 584 MB, and to 622 MB in the run of a reviewer.
 
-**If the refusal names a reply, record a smaller one, such as a shorter page of a list. If it names `samples`, record fewer or smaller ones.** Then no single reply has to be too large. The check keeps each key that no field reads, next to a field that no reply has. So 15 replies of 809 KB with objects keyed by id are too much together, beside one optional field that none of them has. One text of 140 MB is refused under the name `samples` too.
+**If the refusal names a reply, record a smaller one, such as a shorter page of a list. If it names `samples`, record fewer or smaller ones.** Then no single reply has to be too large. The check keeps each key that no field reads, next to a field that no reply has. So 15 replies of 809 KB with objects keyed by id are too much together, beside one optional field that none of them has.
 
 **`aivk check` compares most replies of 1 MiB, the largest that a destination allows, and not all.** The [tests](../../tools/cli/tests/outbound_samples.rs) have 500,000 lists in each other, 140,000 objects in each other, 350,000 declared records with one optional field and 524,000 numbers. A list of 349,521 empty objects, each declared with 30 optional fields, is refused.
 
@@ -348,10 +349,10 @@ These are limits of a heap and not of the machine's memory. The script and the K
 
 Nesting has the same effect, because each value stands there with its whole path. If each level holds a value beside the next level, the listing fits up to about 8,000 levels, which is 32 KB of lists. An operator approves what they have read, so a reply that cannot be listed cannot be approved. Record a smaller page.
 
-**The two minutes are time on the clock.** So a busy machine can refuse an honest project. 100 replies of 1 MiB took 6 to 15 seconds on a quiet machine with ten cores and 83 to 135 seconds beside 100 busy processes. 140 replies were refused there, at a load of 254, and took 33 seconds without them. Run the command again when the machine is less busy. The examples took 12 seconds at a load of 50.
+**The two minutes are time on the clock.** So a busy machine can refuse an honest project. 100 replies of 1 MiB took 6 to 15 seconds on a quiet machine with ten cores and 83 to 135 seconds beside 100 busy processes. 140 replies were refused there, at a load of 254, and took 33 seconds without them. They stood in one file then, before a file had a limit. Now it takes three destinations with full files. Run the command again when the machine is less busy. The examples took 12 seconds at a load of 50.
 
-- **The Kit's own reading has no limit yet.** It reads each file of `samples/` whole before the script starts. A file of 10 GB took it to 3 GB of memory within three seconds. Earlier versions do the same. It is open as [S19](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies).
-- **The script ends with the Kit**, also after `kill -9`. It holds a pipe that closes when the Kit is gone.
+- **A file is refused by its size, before the Kit reads it.** 64 MiB hold ten replies of 1 MiB if every byte of them is escaped, which takes six for one, and 64 replies of plain text.
+- **The script ends with the Kit**, also after `kill -9`. It holds a pipe that closes when the Kit is gone. It then removes the folder with the copy of the replies, because they can hold other people's data. The folder stays if the Kit is killed before the script runs, which takes a fraction of a second, or if both are killed.
 - `samples/` holds regular files, or links to them. A pipe, a device or a dangling link is refused.
 
 ### One verdict for every command

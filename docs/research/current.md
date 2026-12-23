@@ -2,7 +2,7 @@
 
 **0.3.0-dev.5 · Edition 4 · 23 December 2026**
 
-**Unreleased work** · The comparison with recorded replies has [limits of memory and time](outbound.md#limits-of-the-comparison). One recorded reply of 200 KB could take all the memory of a machine, in `aivk check` of dev.3, dev.4 and dev.5. Past a limit the answer is `N104`, and the script ends when the Kit ends. The Kit still reads a file of any size before that.
+**Unreleased work** · The comparison with recorded replies has [limits of memory and time](outbound.md#limits-of-the-comparison). One recorded reply of 200 KB could take all the memory of a machine, in `aivk check` of dev.3, dev.4 and dev.5. Past a limit the answer is `N104`, and the script ends when the Kit ends.
 
 **New in this build** · On ARM64 a pattern outside [one list of supported forms](arm64.md#supported-patterns) no longer answers. A literal is refused at build time and a computed one stops the program. A rule computes with [the same Float](arm64.md#the-float-of-a-rule) on OTP and on ARM64. On OTP `matches` accepts long texts that it used to refuse, within [16 MB for one match](arm64.md#where-otp-gives-up), and `!=` is the opposite of `==` for every number.
 
