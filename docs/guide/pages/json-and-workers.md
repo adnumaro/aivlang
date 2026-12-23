@@ -79,7 +79,7 @@ main order = #{town: order@town(""), "seat-count": 2, trip: #{open: True}}
 {"seat-count":2,"town":"Lima","trip":{"open":true}}
 ```
 
-The fields of the answer come in alphabetical order.
+The fields of an object have no order in JSON. As you see here, the answer can list them in a different order from the one you wrote.
 
 ## Lists
 
