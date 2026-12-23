@@ -978,21 +978,18 @@ fn contract_files_deliver_what_their_seal_approves() {
     let more = "currency: String, order: String, tags: List(Tag), source: Result(Source, Nil))";
     let own = "\npub type Tag { Tag(name: String, text: String) }\npub type Source { Card(digits: String) Bank(house: String) }\n";
     fs::write(&types, text.replace(order, more) + own).unwrap();
-    for (ty, places) in [
-        ("Charge", &["tags=metadata"][..]),
-        ("Tag", &["name={key}", "text={value}"]),
-        (
-            "Source",
-            &["by=type", "Card.digits=last4", "Bank.house=bank.name"],
-        ),
-    ] {
-        let mut command = Command::new(KIT);
-        command
-            .args(["form", &format!("gateway.{ty}")])
-            .args(places);
-        let out = command.arg("--project").arg(&root).output().unwrap();
-        assert!(out.status.success(), "{out:?}");
-    }
+    let places = [
+        "Charge.tags=metadata",
+        "Tag.name={key}",
+        "Tag.text={value}",
+        "Source.by=type",
+        "Source.Card.digits=last4",
+        "Source.Bank.house=bank.name",
+    ];
+    let mut command = Command::new(KIT);
+    command.args(["form", "gateway"]).args(places);
+    let out = command.arg("--project").arg(&root).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
     let adapter = root.join("src/adapter.aivl");
     let code = fs::read_to_string(&adapter).unwrap();
     let confirmed = "stage: domain.Confirmed, reference: charge.id)";

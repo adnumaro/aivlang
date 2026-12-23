@@ -16,9 +16,9 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Branches merged after round three | 5 of 5 |
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
-| Found later, in the comparison with recorded replies | 13, all fixed |
+| Found later, in the comparison with recorded replies | 15, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
-| Found in the contract files | 21, C1 to C21. C2 waits, and C11 to C21 are open |
+| Found in the contract files | 22, C1 to C22. C2 waits, and C11 and one half of C14 are open |
 
 ## What happened
 
@@ -164,6 +164,8 @@ After the fix the script prints `25 closed, 4 open`: T1 three times and K7.
 | S11 | `aivk check`, `aivk inspect --samples` | A key of the request body with a line break wrote lines of its own into the refusal, a forged verdict and approval line among them. The refusal also printed the value | Boundary | Fixed |
 | S12 | `aivk check` | The cause repeated the recorded `content-length`, here `ana@example.test · Answered` | Boundary | Fixed |
 | S13 | `aivk inspect --samples` | `ord` and `ord` with an invisible letter had the same listing, and so had `1.0` and `1.00000000000000000001`. 150 blanks moved the rest of a value to what looked like a new line | Yes without looking | Fixed |
+| S14 | `aivk check` and every command that compares samples | A reply of 100,000 nested lists took more memory than the machine had | Unlisted event | Fixed |
+| S15 | The same commands | The script that compares went on after the Kit had been killed | Unlisted event | Fixed |
 
 **S1.** The chapter had a section named "One decoder". Its author had split the host's reply function and called the second half, so the first half never saw a sample. One sentence said that framing stayed outside. The sample format still accepted the headers that the check ignored. The fix removes the split. The check now writes the sample as the bytes of a response and enters where a live call enters. A test compares 20 replies on both paths.
 
@@ -218,6 +220,16 @@ Three fixes in a row had closed the reported place. Each author had asked where 
 - **A program that reports to the Kit sends data and not sentences.** The runner now marks what it read. If it forgets, its words come out in quotes, which is ugly and safe.
 - **What may appear is a list, and what may not is everything else.** S13 got through a list of forbidden characters. Unicode has invisible characters that count as letters, so a rule by category lets them in too.
 - **The test walks the places and not the findings.** It puts the same hostile text wherever text can stand. While it was written it failed on this fix as well: a long value that went on in the next line began that line with the forged row. Each piece now has its own quotes.
+
+**S14 and S15 were found by the machine and by no reviewer.** On 23 December 2026 the disk of the development machine filled up. Five processes had taken 21 to 43 GB each. All five were the script that compares samples, all five had lost the Kit that started them, and each had the same reply: 100,000 lists, one inside the other, in 200 KB. That reply came from the test of contract files that asks whether any file can stop a command.
+
+- **The line that grew** gave each value its path, and copied the path at each level. For a list that is 100,000 deep these are 5,000,000,000 numbers. The line came with the listing for whoever approves replies, `a00c04da`, one day before. So dev.3 and dev.4 have it too. A first trial of dev.4 passed, because its reply had only the open brackets. That is no JSON, and the parser stopped before the line.
+- **`max_bytes` was no limit.** The list of values was made for `inspect --samples`, by every command and also for a reply that the host refuses as too large.
+- **No test had a bound.** The author had timed the command by hand with an alarm that ends the Kit after eight seconds. It ended the Kit and nothing else, and the author did not look at what was left. Three other scripts of the Kit already ran their work in a process with a limit on its heap. This one did not, and nobody had asked.
+- **Now** the paths are shared, the list is made only for whoever reads the replies, each reply has 256 MB and all of them two minutes. A pipe that the Kit holds ends the script with the Kit. The recorder has the same limits. Past a limit the answer is `N104` with the name of the reply.
+- **A built service was never at risk.** A live reply goes through the host's decoder, which grows with the length of the reply: the worst 1 MiB needs a heap of less than 128 MB and 114 ms.
+
+What would have found this is one question for each program that the Kit starts: what ends it if its input is hostile, and what ends it if the Kit is gone?
 
 ## Three more, in what the Kit prints
 
@@ -345,21 +357,22 @@ The repair hid something itself. The seal now lists what each constructor stands
 
 ### Two copies of one rule
 
-A fourth reviewer got the commit with those fixes, `509778ed`, on the same day. No forged signature and no changed program got through. Six defects of medium weight and six small ones did, and all of them are open. C17 holds two of the small ones. The book had called three things done that were not: that the Kit refuses any file it would not write, that a fill refuses what `check` refuses, and that the approver sees each value.
+A fourth reviewer got the commit with those fixes, `509778ed`, on the same day. No forged signature and no changed program got through. Six defects of medium weight and six small ones did. C17 holds two of the small ones. Ten are closed, and C11 and the seal of C14 are open. The book had called three things done that were not: that the Kit refuses any file it would not write, that a fill refuses what `check` refuses, and that the approver sees each value.
 
 | Id | Command | What was accepted | Pattern | State |
 |---|---|---|---|---|
 | C11 | `aivk contract seal --key` | Two inputs of a call in another order, which reverses what is sent. The review showed two digests | Yes without looking | Open |
-| C12 | `aivk form`, `check` | A form without its last field. `check` then panicked | Yes without looking | Open |
-| C13 | `aivk form`, `check` | Two files for the same values, and a place that `check` refuses in a form that `aivk form` lists | Another shape | Open |
-| C14 | `aivk check` | A sentence in a seal between the Kit's own words, and a name of 116 KB in a refusal | Boundary | Open |
-| C15 | `aivk form` | Values and names that `check` refuses in the finished form | Another shape | Open |
-| C16 | `aivk check` | Two declarations of one type, of which one was ignored | Yes without looking | Open |
-| C17 | `aivk form --use` | An example that does not compile if a field is called `told`, and no row for a state in a nested record | Unlisted event | Open |
-| C18 | `aivk form` | `LD_PRELOAD` and `DYLD_INSERT_LIBRARIES` as the name of a credential | Unlisted event | Open |
-| C19 | `aivk form` | A form with a hard link, written through to a file outside the project | Another shape | Open |
-| C20 | `aivk form` | A pipe in the place of the form, so the command never ended | Unlisted event | Open |
-| C21 | `aivk check` | A test double at a host that is not `localhost`, which can never be reached | Yes without looking | Open |
+| C12 | `aivk form`, `check` | A form without its last field. `check` then panicked | Yes without looking | Fixed |
+| C13 | `aivk form`, `check` | Two files for the same values, and a place that `check` refuses in a form that `aivk form` lists | Another shape | Fixed |
+| C14 | `aivk check` | A sentence in a seal between the Kit's own words, and a name of 116 KB in a refusal | Boundary | The name fixed, the seal open |
+| C15 | `aivk form` | Values and names that `check` refuses in the finished form | Another shape | Fixed |
+| C16 | `aivk check` | Two declarations of one type, of which one was ignored | Yes without looking | Fixed |
+| C17 | `aivk form --use` | An example that does not compile if a field is called `told`, and no row for a state in a nested record | Unlisted event | Fixed |
+| C18 | `aivk form` | `LD_PRELOAD` and `DYLD_INSERT_LIBRARIES` as the name of a credential | Unlisted event | Fixed |
+| C19 | `aivk form` | A form with a hard link, written through to a file outside the project | Another shape | Fixed |
+| C20 | `aivk form` | A pipe in the place of the form, so the command never ended | Unlisted event | Fixed |
+| C21 | `aivk check` | A test double at a host that is not `localhost`, which can never be reached | Yes without looking | Fixed |
+| C22 | `aivk check` | Six types of 32 fields, one inside the other. The command did not end | Unlisted event | Fixed |
 
 **The six share one cause: the same rule stood in two places, and the two drifted apart.**
 
@@ -368,7 +381,20 @@ A fourth reviewer got the commit with those fixes, `509778ed`, on the same day. 
 - **C16.** The compiler refuses a second declaration in `src/`. The contract had a reader of its own, which only shares the parser.
 - **C11 and C14.** The review had one way to show a value and another way to show a client, and the order of fields lived only in the second. A value of a form was judged before it was shown, and the same value in a seal was not.
 
-**The fix of the last review closed its cases and not the pattern.** The lead had asked for one validator and one writer. The code got a second call in each place, and the tests asked the new code about itself. So the next change starts from the structure, and its tests know only the command line.
+**The fix of the last review closed its cases and not the pattern.** The lead had asked for one validator and one writer. The code got a second call in each place, and the tests asked the new code about itself. So this time the structure came first, on paper, with one function for each finding. The tests know only the command line.
+
+**14 of the 73 cases of this record have this cause**: S1, S4, P2, C4, C7, C9, C11 to C16, C20 and C21. That is one reader's count. In S4 eight places compiled `infra/` for themselves, in P2 the arguments had a conversion of their own, and in C20 the command that shows a form opened it in another way than `check`. No tool finds this. The question to ask of a new check is where else its answer is already known.
+
+| Asks | Now exists once |
+|---|---|
+| Is this a value for this name? | `form::judge`, for an argument, a form and the whole of `aivk form` |
+| Are these the bytes of a form? | `file::write`, from the definition and the values. It does not see the list of the file |
+| Is this a type? | The compiler, as for a module of `src/`. A closed list says what the host cannot decode |
+| What is wrong with this contract? | `judge`, for a fill, `check`, `build`, `seal` and `contract fill` |
+| Which rule does a destination break? | `Destination::faults`, for a contract and for `aiv.toml` |
+| What does this file hold? | One reader, which takes a regular file of a bounded size, and one writer, which replaces it |
+
+**A random test found what no reviewer had.** It tells stories of fills, changed types, forged forms, broken files and recordings, and after each step asks what [the chapter](contracts.md#a-form-that-the-kit-reads-for-you) claims. While it was written it found C22, [S14 and S15](#thirteen-more-in-the-comparison-with-recorded-replies), a pipe in `samples/` that stopped `check`, a fill that refused a good `port` because the recordings then stopped to count, and a refusal of the types that a missing form hid. A unit test found one more in the new code itself: an input of type `List(Ticket)` passed as a `Ticket`. It also sends 120 generated replies of accepted types through a built program and compares each value that arrives.
 
 **What could Aiv have refused?** The compiler already had the answer to C16, and the Kit did not ask it. The others are Rust that states one fact twice, and no checker of Aiv reads that.
 

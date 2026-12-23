@@ -50,18 +50,14 @@ fn project() -> TempDir {
     dir
 }
 
-/// Fill fields as an author does: host=.., or charge.path=.. for one of a call.
+/// Fill fields as an author does, in one command.
 #[track_caller]
 fn set(root: &Path, values: &[&str]) {
-    for value in values {
-        let field = value.split('=').next().unwrap();
-        let (name, value) = match field.split_once('.') {
-            Some((call, _)) => (format!("gateway.{call}"), &value[call.len() + 1..]),
-            None => ("gateway".into(), *value),
-        };
-        let out = kit(&["form", &name, value, "--project"], root);
-        assert!(out.status.success(), "{value} {out:?}");
-    }
+    let out = kit(
+        &[&["form", "gateway"], values, &["--project"]].concat(),
+        root,
+    );
+    assert!(out.status.success(), "{values:?} {out:?}");
 }
 
 /// Every field of the form with its value.
@@ -71,11 +67,11 @@ fn listed(root: &Path) -> String {
     String::from_utf8(out.stdout).unwrap()
 }
 
-/// Change a text, or fill the field that `to` names.
+/// Change a text, or fill the fields that `to` names, with | between them.
 #[track_caller]
 fn edit(root: &Path, file: &str, from: &str, to: &str) {
     if file == FORM {
-        return set(root, &[to]);
+        return set(root, &to.split('|').collect::<Vec<_>>());
     }
     let text = fs::read_to_string(root.join(file)).unwrap();
     let changed = text.replacen(from, to, 1);
@@ -186,7 +182,7 @@ fn a_new_form_does_not_build_until_it_is_filled() {
     let message = placed(&root, "U001", FORM, 0, "host");
     assert!(message.contains("It takes lowercase.dns.name"), "{message}");
     let open = places(&issue(&root, "U001"));
-    assert_eq!(open.iter().filter(|at| at.starts_with(FORM)).count(), 8);
+    assert_eq!(open.iter().filter(|at| at.starts_with(FORM)).count(), 9);
     // The types are the author's, so the Kit writes none and says that they miss.
     assert_eq!(open.iter().filter(|at| at.starts_with(TYPES)).count(), 1);
     assert!(!root.join(TYPES).exists());
@@ -234,18 +230,16 @@ fn a_new_form_does_not_build_until_it_is_filled() {
     let draft = draft.join("\n") + "\n";
     fs::write(root.join(TYPES), &draft).unwrap();
     let sealed = seal(&root);
-    let open = format!("Not complete, so nothing builds yet · {FORM} · charge.reply");
+    let open = format!("Not complete, so nothing builds yet · {FORM} · error");
     assert!(sealed.contains(&open), "{sealed}");
-    placed(&root, "U001", FORM, 0, "charge.reply");
+    let all = places(&issue(&root, "U001"));
+    assert!(all.contains(&format!("{FORM} · charge.reply")), "{all:?}");
     // A filled form still waits for the types of what comes back.
     set(&root, &["charge.reply=Charge", "charge.accept=200"]);
-    let missing = placed(&root, "U003", FORM, 0, "error");
-    assert!(
-        missing.contains("declares no record of this name"),
-        "{missing}"
-    );
+    let missing = placed(&root, "U001", FORM, 0, "error");
+    assert!(missing.contains("declares no ApiError yet"), "{missing}");
     fs::remove_file(root.join(TYPES)).unwrap();
-    let missing = placed(&root, "U000", TYPES, 0, "");
+    let missing = said(&root, "U001");
     assert!(missing.contains("It declares, as Aiv types,"), "{missing}");
 }
 
@@ -317,11 +311,8 @@ fn one_answer_points_at_every_mistake() {
         "secret_env=gateway-key",
         "fixed=Gateway-Version \"2026-11-01\"",
     ];
-    let said = [
-        wrong(&given),
-        wrong(&["gateway.charge", "path=/v1/charges:pay", "refuse=400, 4xx"]),
-    ]
-    .concat();
+    let more = ["charge.path=/v1/charges:pay", "charge.refuse=400, 4xx"];
+    let said = wrong(&[&given[..], &more].concat());
     for part in [
         "host · Character 6 is ':'. Write the name alone",
         "secret_env · Character 1 is no uppercase letter",
@@ -336,13 +327,18 @@ fn one_answer_points_at_every_mistake() {
     assert_eq!(fs::read(root.join(FORM)).unwrap(), FORMS);
     edit(root, TYPES, "order: Order", "order: String");
     edit(root, TYPES, "id: String", "id: string");
-    assert_eq!(
-        places(&issue(root, "U004")),
-        [
-            format!("{TYPES} · line 5 · Charge.id"),
-            format!("{TYPES} · line 9 · ChargeInput.order"),
-        ]
+    edit(
+        root,
+        TYPES,
+        "amount: Int, currency",
+        "amount: Float, currency",
     );
+    // The compiler's own words come with the limits of the host.
+    let issue = issue(root, "T001");
+    let all = issue["details"]["all"].as_array().unwrap();
+    let all: Vec<_> = all.iter().map(|one| (&one["code"], &one["line"])).collect();
+    let line = json!(5);
+    assert_eq!(all, [(&json!("T001"), &line), (&json!("U004"), &line)]);
     // What a check would refuse where it stands, a fill refuses too, and what
     // one field needs from another is named where it is missing.
     let dir = project();
@@ -355,36 +351,55 @@ fn one_answer_points_at_every_mistake() {
     };
     let missing = wrong(&["gateway", "error=none"]);
     assert!(
-        missing.starts_with("gateway · accepted: none\n")
-            && missing.contains("gateway.charge lists refuse, so name the record"),
+        missing.starts_with("gateway · accepted: none · not taken: error\n")
+            && missing.contains("A call lists refuse, so name the record"),
         "{missing}"
     );
     let undeclared = wrong(&[
-        "gateway.search",
-        "path=/v1/charges/{id}?delivery={delivery}",
+        "gateway",
+        "search.path=/v1/charges/{id}?delivery={delivery}",
     ]);
     assert!(
         undeclared.contains("search.path · {id} is no input of this call."),
         "{undeclared}"
     );
-    for (name, value) in [
-        ("gateway", "fixed=x-a \"b\\r\\nc: d\""),
-        ("gateway", "fixed=x-a \"\""),
-        ("gateway.charge", "path=/{}"),
-        ("gateway.search", "path=/v1/{delivery}?d={delivery}"),
-        ("gateway.charge", "accept=200, 200"),
-        ("gateway.charge", "inputs=Other"),
-        ("gateway.charge", "reply=Status"),
-        ("gateway.charge", "reply=Float"),
-        ("gateway.ChargeInput", "key=header host"),
-        ("gateway.ChargeInput", "key=header gateway-version"),
-        ("gateway.ChargeInput", "key={key}"),
-        ("gateway.ChargeInput", "delivery=metadata"),
-        ("gateway.Charge", "order=header x-order"),
+    for value in [
+        "fixed=x-a \"b\\r\\nc: d\"",
+        "fixed=x-a \"\"",
+        "charge.path=/{}",
+        "charge.path=/v1/{amount}",
+        "charge.path=/v1/{key}",
+        "search.path=/v1/{delivery}?d={delivery}",
+        "charge.accept=200, 200",
+        "charge.inputs=Other",
+        "charge.inputs=none",
+        "charge.method=GET",
+        "charge.reply=Status",
+        "charge.reply=Float",
+        "Status.Succeeded=failed",
+        "ChargeInput.key=header host",
+        "ChargeInput.key=header gateway-version",
+        "ChargeInput.key={key}",
+        "ChargeInput.amount=header x-amount",
+        "ChargeInput.delivery=metadata",
+        "Charge.order=header x-order",
+        "Charge.gone=a.b",
+        "type.path=/",
+        "charge_.b.c=/",
+        "host=pay.example.test",
+        "test_loopback=false",
     ] {
-        let said = wrong(&[name, value]);
-        assert!(said.contains("accepted: none"), "{value} {said}");
+        let said = wrong(&["gateway", value]);
+        let name = value.split('=').next().unwrap();
+        let start = format!("gateway · accepted: none · not taken: {name}\n");
+        assert!(said.starts_with(&start), "{value} {said}");
     }
+    // A part of a form is no place to write, so a name has one spelling.
+    let said = wrong(&["gateway.charge", "path=/v1"]);
+    assert!(
+        said.contains("Write aivk form gateway charge.path=.."),
+        "{said}"
+    );
     // The good ones of a command stay, and the answer names each.
     let mixed = [
         "form",
@@ -399,10 +414,10 @@ fn one_answer_points_at_every_mistake() {
     let said = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
     assert!(!out.status.success(), "{said}");
     assert!(
-        said.starts_with("gateway · accepted: keep, timeout_ms\n"),
+        said.starts_with("gateway · accepted: keep, timeout_ms · not taken: port, body\n"),
         "{said}"
     );
-    for part in ["· port · ", "    body · "] {
+    for part in ["· port · ", "  body · "] {
         assert!(said.contains(part), "{said}");
     }
     // A file of types holds no value, and Aiv's own parser says so.
@@ -423,8 +438,8 @@ fn a_refusal_says_what_a_fresh_author_asked() {
     let dir = project();
     let twice = [
         "form",
-        "gateway.SearchInput",
-        "delivery=header x-delivery",
+        "gateway",
+        "SearchInput.delivery=header x-delivery",
         "--project",
     ];
     let twice = String::from_utf8(kit(&twice, dir.path()).stderr).unwrap();
@@ -447,6 +462,22 @@ fn a_refusal_says_what_a_fresh_author_asked() {
             "· 15 without a recording of this place, because the recordings are of localhost:8443: "
         ),
         "{moved}"
+    );
+    // A type that no recording of the new port shows. Back at the old one it is
+    // wrong, and that is no fault of the port.
+    edit(
+        root,
+        TYPES,
+        "amount: Int, currency: String, order: String",
+        "amount: Bool, currency: String, order: String",
+    );
+    let out = kit(&["form", "gateway", "port=8443", "--project"], root);
+    let back = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
+    let start = "gateway · accepted: port\n";
+    assert!(!out.status.success() && back.starts_with(start), "{back}");
+    assert!(
+        back.contains("\ngateway · still wrong: Charge.amount\nU005 · "),
+        "{back}"
     );
     // A double is reached before anybody signs, and the advice does not deny it.
     let dir = project();
@@ -712,10 +743,12 @@ fn a_recording_fills_the_places_that_it_shows() {
         assert!(out.status.success(), "{out:?}");
         String::from_utf8(out.stdout).unwrap()
     };
-    // Nobody has declared the reply. The Kit prints what it could be.
+    // Nobody has declared the reply. The Kit prints what it could be, and drops the
+    // places of types that nobody has or waits for.
     let (inputs, _) = CATALOGUE.split_once("\n\n").unwrap();
     fs::write(root.join(TYPES), inputs).unwrap();
     let said = fill(root);
+    assert!(said.starts_with("Datum.Note · dropped, the types have no such name.\n"));
     let found = "Found is not declared. Keep what the program reads of find.two, in contracts/outbound/gateway.aivl:\npub type Found { Found(batch: String, parts: List(Parts)) }\nThe keys of parts look like data.";
     assert!(said.contains(found), "{said}");
     assert!(form(&["gateway.Found"]).starts_with(found));
@@ -725,7 +758,7 @@ fn a_recording_fills_the_places_that_it_shows() {
     fs::write(other.path().join(TYPES), inputs).unwrap();
     let said = fill(other.path());
     assert!(
-        said.contains("{ Found(parts: List(Parts)) }\nNo type fits: a b Int, batch a number with a fraction, none an empty object\n"),
+        said.contains("{ Found(parts: List(Parts)) }\nNo type fits: \"a b\" Int, batch a number with a fraction, none an empty object\n"),
         "{said}"
     );
     // A draft may lack a type, and a wrong one is still no crash of the Kit.
@@ -779,56 +812,78 @@ fn a_recording_fills_the_places_that_it_shows() {
         "find.accept=200",
         "find.refuse=none",
     ];
-    set(root, &given);
+    // Without the place of its key a list is not what the recording has. That is no
+    // fault of these values, so they stand, and the answer says what is left.
+    let out = kit(
+        &[&["form", "gateway"], &given[..], &["--project"]].concat(),
+        root,
+    );
+    let left = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
+    assert!(
+        !out.status.success() && left.contains("16 of 16 filled.\n"),
+        "{left}"
+    );
+    let still = "\ngateway · still wrong: Found.parts\nU005 · ";
+    assert!(
+        left.contains(still) && !left.contains("not taken"),
+        "{left}"
+    );
     set(root, &["Part.id={key}"]);
-    // A file alone knows the mark of a recording. The project has its name.
-    let digests = listed(root);
-    let digest = digests
-        .lines()
-        .find_map(|line| line.strip_prefix("Datum.by=type · from recording "));
-    assert!(digest.is_some_and(|mark| mark.len() == 8 && !digests.contains("find.two")));
+    // A form has what somebody gives and nothing else. The Kit says what more a
+    // recording shows, and takes it when somebody asks.
+    assert!(!listed(root).contains("Datum"));
+    let out = kit(&["form", "gateway", "port=8443", "--project"], root);
+    let offered = String::from_utf8(out.stdout).unwrap();
+    let offer = "\nA recording shows more. aivk contract fill gateway takes Datum.by=type.\n";
+    assert!(offered.contains(offer), "{offered}");
+    let said = fill(root);
+    let start = format!("Filled {FORM} from 1 recording:\nDatum.Quantity.amount=value.amount");
+    assert!(said.starts_with(&start), "{said}");
     let places = || {
         let out = kit(&["form", "gateway", "--project"], root);
         String::from_utf8(out.stdout).unwrap()
     };
+    // Whoever gave a place, the Kit says which recording shows it. The file alone
+    // knows of no recording.
     let shown = places();
     for line in [
-        "\nDatum.Quantity.amount=value.amount · from find.two\n",
-        "\nDatum.UnKnown=un-known · from find.two\n",
-        "\nDatum.by=type · from find.two\n",
-        "\nPart.id={key}\n",
+        "\nDatum.Quantity.amount=value.amount · shown by find.two\n",
+        "\nDatum.UnKnown=un-known · shown by find.two\n",
+        "\nDatum.by=type · shown by find.two\n",
+        "\nPart.id={key} · shown by find.two\n",
     ] {
         assert!(shown.contains(line), "{shown}");
+        let (alone, _) = line.split_once(" · ").unwrap();
+        assert!(listed(root).contains(&format!("{alone}\n")));
     }
     let (ok, said) = environment(root, &["check"], None);
     assert!(ok && !said.contains("Claimed"), "{said}");
-    // What the author gives is not the Kit's to change, and a value that its own
-    // name finds needs no place.
-    set(root, &["Datum.UnKnown=other"]);
-    assert!(listed(root).contains("\nDatum.UnKnown=other\n"));
-    set(root, &["Datum.UnKnown=un_known"]);
-    assert!(places().contains("\nDatum.UnKnown=un-known · from find.two\n"));
+    // One set of values has one file, whoever gave them and in whatever order.
+    let taken = fs::read(root.join(FORM)).unwrap();
+    let rows = listed(root);
+    let mut rows: Vec<_> = rows.lines().collect();
+    rows.reverse();
+    fs::remove_file(root.join(FORM)).unwrap();
+    set(root, &rows);
+    assert_eq!(fs::read(root.join(FORM)).unwrap(), taken);
     // Another reply under the same name is another recording.
     let replies = fs::read_to_string(root.join(SAMPLES)).unwrap();
-    fs::write(
-        root.join(SAMPLES),
-        replies.replace("[find.two]", "[find.three]"),
-    )
-    .unwrap();
-    assert!(
-        places().contains("\nDatum.by=type · from find.three\n"),
-        "{}",
-        places()
-    );
+    let three = replies.replace("[find.two]", "[find.three]");
+    fs::write(root.join(SAMPLES), three).unwrap();
+    assert!(places().contains("\nDatum.by=type · shown by find.three\n"));
     fs::write(root.join(SAMPLES), "").unwrap();
-    assert!(places().contains(&format!(
-        "\nDatum.by=type · from recording {}, which is gone\n",
-        digest.unwrap()
-    )));
+    assert!(places().contains("\nDatum.by=type\n"), "{}", places());
     fs::write(root.join(SAMPLES), replies).unwrap();
-    // A type that is gone leaves nothing behind.
+    // A name that the types do not have is wrong until it goes.
     edit(root, TYPES, "UnKnown }", "}");
-    set(root, &["Datum.Note=note"]);
+    let gone = crate::said(root, "U002");
+    assert!(
+        gone.contains("Datum.UnKnown · There is no such name."),
+        "{gone}"
+    );
+    let out = kit(&["contract", "fill", "gateway"], root);
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(said.contains("Datum.UnKnown · dropped"), "{said}");
     assert!(!listed(root).contains("UnKnown"), "{}", listed(root));
 }
 
@@ -838,7 +893,29 @@ fn a_recording_fills_the_places_that_it_shows() {
 fn a_reply_that_does_not_fit_names_the_field() {
     let types =
         |from: &'static str, to: &'static str| move |root: &Path| edit(root, TYPES, from, to);
-    let given = |value: &'static str| move |root: &Path| set(root, &[value]);
+    // A fill takes no value that a recording contradicts, so this one is written
+    // as somebody with a script does it.
+    let given = |value: &'static str| {
+        move |root: &Path| {
+            let (name, value) = value.split_once('=').unwrap();
+            let out = kit(
+                &["form", "gateway", &format!("{name}={value}"), "--project"],
+                root,
+            );
+            let said = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
+            let start = format!("gateway · accepted: none · not taken: {name}\n");
+            assert!(!out.status.success() && said.starts_with(&start), "{said}");
+            forge(root, |whole| {
+                let places = whole["places"].as_array_mut().unwrap();
+                let one = places.iter().position(|one| one["name"] == name).unwrap();
+                // The usual place stands in no form.
+                match name.ends_with(&format!(".{value}")) {
+                    true => drop(places.remove(one)),
+                    false => places[one]["value"] = json!(value),
+                }
+            });
+        }
+    };
     type Change = Box<dyn Fn(&Path)>;
     let cases: [(Change, (&str, usize), &str, &str); 6] = [
         (
@@ -851,7 +928,7 @@ fn a_reply_that_does_not_fit_names_the_field() {
             Box::new(types("label: Result(String, Nil)", "label: String")),
             (TYPES, 4),
             "Part.label",
-            "find.two has no value at label. Say where it is, as aivk form gateway.Part label=key.key. If it can be absent, its type is Result(T, Nil).",
+            "find.two has no value at label. Say where it is, as aivk form gateway Part.label=key.key. If it can be absent, its type is Result(T, Nil).",
         ),
         (
             Box::new(types("amount: Int", "amount: Bool")),
@@ -884,16 +961,14 @@ fn a_reply_that_does_not_fit_names_the_field() {
     for (change, (file, line), field, why) in cases {
         let dir = catalogue(PARTS, true);
         let root = dir.path();
-        // The Kit would take the place again, so nothing asks it to.
-        let form = fs::read(root.join(FORM)).unwrap();
         change(root);
-        let _ = form;
+        let said = placed(root, "U005", file, line, field);
+        assert!(said.contains(why), "{said}");
         if why.ends_with("takes it.") {
+            fill(root);
             assert!(environment(root, &["check"], None).0);
             continue;
         }
-        let said = placed(root, "U005", file, line, field);
-        assert!(said.contains(why), "{said}");
         // Filling does not turn a contradiction into a claim.
         let before = (
             fs::read(root.join(FORM)).unwrap(),
@@ -1248,10 +1323,10 @@ fn entries_and_choices_have_one_spelling() {
         ),
         (
             " Unknown }",
-            " Unknown Fact }",
+            " Unknown FindInput }",
             &[],
             (TYPES, 6),
-            "Datum.Fact",
+            "T001",
         ),
         ("id: String", "id: Int", &[], (FORM, 0), "Part.id"),
         ("", "", &["Fact.name={value}"], (FORM, 0), "Fact.name"),
@@ -1268,29 +1343,31 @@ fn entries_and_choices_have_one_spelling() {
         // A fill refuses what a check refuses, and leaves the form as it was.
         if let [value] = given {
             let form = fs::read(dir.path().join(FORM)).unwrap();
-            let (name, value) = value.split_once('.').unwrap();
-            let name = format!("gateway.{name}");
-            let out = kit(&["form", &name, value, "--project"], dir.path());
+            let out = kit(&["form", "gateway", value, "--project"], dir.path());
             let said = String::from_utf8(out.stderr).unwrap();
             assert!(
-                said.starts_with(&format!("U004 · {FORM} · {field} · ")),
+                said.starts_with(&format!("U003 · {FORM} · {field} · ")),
                 "{said}"
             );
             assert_eq!(fs::read(dir.path().join(FORM)).unwrap(), form);
             continue;
         }
         edit(dir.path(), TYPES, from, to);
-        placed(dir.path(), "U004", file, line, field);
+        match field {
+            // The compiler refuses two of one name, as in any module.
+            "T001" => placed(dir.path(), "T001", file, line, ""),
+            field => placed(dir.path(), "U003", file, line, field),
+        };
     }
     // The path of the call takes the input, so nobody gives it another place.
     let dir = catalogue(PARTS, true);
     let out = kit(
-        &["form", "gateway.FindInput", "ids={key}", "--project"],
+        &["form", "gateway", "FindInput.ids={key}", "--project"],
         dir.path(),
     );
     let said = String::from_utf8(out.stderr).unwrap();
     assert!(
-        said.contains("FindInput.ids · The path of its call takes this input"),
+        said.contains("FindInput.ids · The path of the call takes this value"),
         "{said}"
     );
     // A text can say what the language or an outcome says.
@@ -1467,7 +1544,7 @@ fn nothing_rests_on_a_reply_that_somebody_wrote() {
     let out = kit(&["form", "gateway.Charge", "--project"], dir.path());
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "id=id\nstatus=status\namount=amount\ncurrency=currency\norder=metadata.order\nNot read by Charge · metadata.delivery String, object String\n"
+        "Charge.id=id\nCharge.status=status\nCharge.amount=amount\nCharge.currency=currency\nCharge.order=metadata.order · shown by charge.succeeded\nNot read by Charge · metadata.delivery String, object String\n"
     );
 }
 
@@ -1505,9 +1582,9 @@ fn a_new_claim_waits_for_an_approval() {
     // recording can show.
     let swapped = [
         "form",
-        "gateway.Status",
-        "Succeeded=failed",
-        "Failed=succeeded",
+        "gateway",
+        "Status.Succeeded=failed",
+        "Status.Failed=succeeded",
         "--project",
     ];
     let dir = project();
@@ -1527,7 +1604,7 @@ fn a_new_claim_waits_for_an_approval() {
     let fee = "order: String, fee: Result(Int, Nil)) }\npub type Page";
     edit(root, TYPES, last, fee);
     let said = fill(root);
-    let found = "\nCharge.fee=balance.fee · from charge.succeeded\n";
+    let found = "\nCharge.fee=balance.fee · shown by charge.succeeded\n";
     assert!(said.contains(found), "{said}");
     let moved = placed(root, "U006", FORM, 0, "Charge.fee");
     assert!(
@@ -1625,7 +1702,8 @@ fn no_two_inputs_of_a_call_can_change_places() {
     edit(dir.path(), TYPES, "key: Ticket", "key: String");
     edit(dir.path(), TYPES, "order: Order", "order: String");
     let issue = issue(dir.path(), "U008");
-    assert_eq!(issue["details"]["count"], 2, "{issue}");
+    let all = issue["details"]["all"].as_array().unwrap();
+    assert_eq!(all.iter().filter(|one| one["open"] == false).count(), 2);
     assert_eq!(issue["details"]["field"], "ChargeInput.currency");
 }
 
@@ -1661,14 +1739,17 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
     // A form that does not exist lists what it takes, and nothing is written.
     let (ok, blank) = form(&["gateway"]);
     assert!(ok && blank.starts_with("host=? lowercase.dns.name\nport=? 1..65535\n"));
+    let next = "\nFill in one command: aivk form gateway host=.. Ask about a field: aivk form gateway host. An operator approves all but keep, error.\n";
+    assert!(blank.ends_with(next), "{blank}");
     assert!(blank.contains("\nkeep=none\n") && !root.join(FORM).exists());
     // The details of a field come when somebody asks.
-    let (ok, told) = form(&["gateway.charge", "inputs"]);
+    let (ok, told) = form(&["gateway", "charge.inputs"]);
     assert!(
         ok && told.contains("goes to two places is two fields of one type"),
         "{told}"
     );
-    assert!(told.contains("\nExample: inputs=ChargeInput\n"), "{told}");
+    let example = "\nExample: charge.inputs=ChargeInput\n";
+    assert!(told.contains(example), "{told}");
     // Every wrong value at once. The right ones stay, so nobody repeats them.
     let given = [
         "gateway",
@@ -1684,96 +1765,78 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
         "keep=none",
         "error=ApiError",
         "title=x",
+        "charge.method=POST",
+        // What a recording shows is the Kit's to say.
+        "charge.accept=200 claimed",
+        "ChargeInput.key=header Content-Type",
+        "ChargeInput.order=metadata.order",
+        "ChargeInput.gone=x",
     ];
     let (ok, said) = form(&given);
-    assert!(
-        !ok && said.contains("8 of 10 filled · left: host, secret_env"),
-        "{said}"
-    );
+    let left = "10 of 16 filled · left: host, secret_env, charge.path, charge.reply, charge.accept, charge.refuse\n";
+    assert!(!ok && said.contains(left), "{said}");
     for part in [
+        " · not taken: host, secret_env, keep, title, charge.accept, ChargeInput.key, ChargeInput.gone\n",
         "host · Character 6 is ':'",
         "secret_env · Character 1 is no uppercase",
         "keep · Given twice.",
         "title · There is no such field. The fields are host, port,",
+        "charge.accept · This value is not accepted. accept takes 200..299",
+        "ChargeInput.key · This value is not accepted. place takes key.key | header name",
+        "ChargeInput.gone · There is no such name. ChargeInput has key, amount, currency, order, delivery.",
+        "\ncharge.path=? /segment/{input}",
     ] {
         assert!(said.contains(part), "{part} · {said}");
     }
     assert!(!said.contains("synthetic credential"), "{said}");
-    // What a recording shows is the Kit's to say.
-    let (ok, said) = form(&["gateway.charge", "accept=200 claimed"]);
-    assert!(!ok && said.contains("accept takes 200..299"), "{said}");
-    for given in [
-        &["gateway", "host=localhost", "secret_env=GATEWAY_KEY"][..],
-        &[
-            "gateway.charge",
-            "method=POST",
-            "path=/v1/charges",
-            "reply=Charge",
-            "accept=200",
-            "refuse=400,402",
-        ],
-        &[
-            "gateway.search",
-            "method=GET",
-            "path=/v1/charges?delivery={delivery}",
-            "reply=Page",
-            "accept=200",
-            "refuse=none",
-        ],
-    ] {
-        let (ok, said) = form(given);
-        assert!(
-            ok && said.ends_with(" filled.\n") && !said.contains("left"),
-            "{said}"
-        );
-    }
-    let (ok, listed) = form(&["gateway.charge"]);
-    assert!(
-        ok && listed.ends_with("accept=200\nrefuse=400, 402\n"),
-        "{listed}"
-    );
-    let (_, told) = form(&["gateway.charge", "refuse"]);
-    assert!(told.contains("\nNow: refuse=400, 402"), "{told}");
-    // A type is listed and filled the same way, one name for each field.
-    let places = [
+    // One command takes the rest, whatever part of the form it is for.
+    let (ok, said) = form(&[
+        "gateway",
+        "host=localhost",
+        "secret_env=GATEWAY_KEY",
+        "charge.path=/v1/charges",
+        "charge.reply=Charge",
+        "charge.accept=200",
+        "charge.refuse=400,402",
+        "search.method=GET",
+        "search.path=/v1/charges?delivery={delivery}",
+        "search.reply=Page",
+        "search.accept=200",
+        "search.refuse=none",
         "Charge.order=metadata.order",
         "Page.charges=data",
         "ApiError.kind=error.type",
         "ApiError.code=error.code",
         "ChargeInput.key=header idempotency-key",
-        "ChargeInput.order=metadata.order",
         "ChargeInput.delivery=metadata.delivery",
-    ];
-    let (ok, said) = form(&[
-        "gateway.ChargeInput",
-        "key=header Content-Type",
-        "order=a.b",
-        "gone=x",
     ]);
+    assert!(ok && said == "gateway · 22 of 22 filled.\n", "{said}");
+    assert_eq!(fs::read(root.join(FORM)).unwrap(), FORMS);
+    let (ok, listed) = form(&["gateway.charge"]);
     assert!(
-        !ok && said.starts_with("gateway.ChargeInput · accepted: order\n"),
-        "{said}"
+        ok && listed.starts_with("charge.method=POST\n")
+            && listed.ends_with("charge.accept=200\ncharge.refuse=400, 402\n"),
+        "{listed}"
     );
-    for part in [
-        "ChargeInput.key · This value is not accepted. place takes key.key | header name",
-        "ChargeInput.gone · There is no such name. ChargeInput has key, amount, currency, order, delivery.",
-    ] {
-        assert!(said.contains(part), "{said}");
-    }
-    set(root, &places);
+    let (_, told) = form(&["gateway", "charge.refuse"]);
+    assert!(told.contains("\nNow: charge.refuse=400, 402"), "{told}");
+    // A type is listed the same way, also what its names say.
     let (ok, told) = form(&["gateway.ChargeInput"]);
     assert!(ok, "{told}");
     assert_eq!(
         told,
-        "key=header idempotency-key\namount=amount\ncurrency=currency\norder=metadata.order\ndelivery=metadata.delivery\n"
+        "ChargeInput.key=header idempotency-key\nChargeInput.amount=amount\nChargeInput.currency=currency\nChargeInput.order=metadata.order\nChargeInput.delivery=metadata.delivery\n"
     );
     let (ok, told) = form(&["gateway.SearchInput"]);
     assert!(
-        ok && told == "delivery · in the path of its call\n",
+        ok && told == "SearchInput.delivery · in the path of its call\n",
         "{told}"
     );
-    let (ok, told) = form(&["gateway.Status", "Failed"]);
-    assert!(ok && told.contains("\nNow: Failed=failed\n"), "{told}");
+    let (ok, told) = form(&["gateway", "Status.Failed"]);
+    assert!(
+        ok && told.contains("\nNow: Status.Failed=failed\n"),
+        "{told}"
+    );
     // The project is as it was.
     assert_eq!(check().1, before);
 
@@ -1844,9 +1907,9 @@ fn the_example_of_a_call_checks_as_it_stands() {
         }
         // An answer is no success. A fresh author pasted an example that printed
         // the id of a failed charge.
-        if text.contains("find_later") {
+        if text.contains("find_told_later") {
             for row in [
-                "\n  outbound.Answered(reply, _) -> find_state(reply) <> \", \" <> find_later(reply)\n",
+                "\n  outbound.Answered(reply, _) -> find_told_state(reply) <> \", \" <> find_told_later(reply)\n",
                 "\n  Ok(gateway.Other(_)) -> \"other \" <> reply.name\n",
                 "\n  Error(Nil) -> \"no later \" <> reply.name\n",
             ] {
@@ -1867,6 +1930,48 @@ fn the_example_of_a_call_checks_as_it_stands() {
         let (ok, said) = environment(root, &["check"], None);
         assert!(ok, "{said}\n{main}");
     }
+    // A state in a field called told, one inside another record, and inputs that are
+    // called like the modules that the example names.
+    let dir = catalogue(PARTS, false);
+    let root = dir.path();
+    let types = "pub type A { A(String) }
+pub type FindInput { FindInput(gateway: A, outbound: Int) }
+pub type State { Done Failed }
+pub type Stage { Packed Shipped }
+pub type Step { Step(stage: Stage) }
+pub type Moved { Moved(id: String, told: State, step: Step) }
+";
+    fs::write(root.join(TYPES), types).unwrap();
+    fs::remove_dir_all(root.join("samples")).unwrap();
+    fs::remove_file(root.join(FORM)).unwrap();
+    let given = [
+        "host=localhost",
+        "port=8443",
+        "timeout_ms=5000",
+        "max_bytes=16384",
+        "secret_env=none",
+        "test_loopback=true",
+        "body=json",
+        "fixed=none",
+        "error=none",
+        "find.method=POST",
+        "find.path=/v1/parts",
+        "find.reply=Moved",
+        "find.accept=200",
+        "find.refuse=none",
+    ];
+    set(root, &given);
+    let out = kit(&["form", "gateway.find", "--use", "--project"], root);
+    let text = String::from_utf8(out.stdout).unwrap();
+    let (_, program) = text.split_once('\n').unwrap();
+    let asked = "-> find_told_told(reply) <> \", \" <> find_told_step_stage(reply)\n";
+    assert!(program.contains(asked), "{program}");
+    let main = format!(
+        "main!Http<gateway>,Print =\n  let result = find(\"a\",1)\n  ~p(result)\n\n{program}"
+    );
+    fs::write(root.join("src/main.aivl"), &main).unwrap();
+    let (ok, said) = environment(root, &["check"], None);
+    assert!(ok, "{said}\n{main}");
     // A name that is no call, and a call that is not filled yet.
     let dir = project();
     for name in ["gateway", "gateway.Charge", "gateway.other"] {
@@ -1904,7 +2009,7 @@ fn a_name_is_no_path() {
     let (ok, said) = here(&["form", "gateway"]);
     assert!(ok && said.starts_with("host=localhost\n"), "{said}");
     let (ok, said) = here(&["form", "gateway.charge"]);
-    assert!(ok && said.contains("\npath=/v1/charges\n"), "{said}");
+    assert!(ok && said.contains("\ncharge.path=/v1/charges\n"), "{said}");
     for path in [FORM, "./gateway", "../gateway", "/etc/passwd", ""] {
         let (ok, said) = here(&["form", path]);
         assert!(!ok && said.contains("Name a destination"), "{path} {said}");
@@ -1938,6 +2043,13 @@ fn a_name_is_no_path() {
         }
         assert_eq!(fs::read(elsewhere.join("gateway.aivf")).ok(), before);
     }
+    // Another name of the same file keeps what it had.
+    let dir = project();
+    let other = outside.path().join("other");
+    fs::hard_link(dir.path().join(FORM), &other).unwrap();
+    set(dir.path(), &["port=1"]);
+    assert_eq!(fs::read(&other).unwrap(), FORMS);
+    assert_ne!(fs::read(dir.path().join(FORM)).unwrap(), FORMS);
     // One that points at nothing would make a file where it says.
     let dir = project();
     fs::remove_file(dir.path().join(FORM)).unwrap();
@@ -2043,86 +2155,25 @@ fn a_forged_form_gains_nothing() {
         );
         // Fill another form with what this one says, and nothing else.
         let again = project();
+        fs::copy(root.join(TYPES), again.path().join(TYPES)).unwrap();
         fs::remove_file(again.path().join(FORM)).unwrap();
-        let mut given: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-        for line in listed(root).lines() {
-            let (name, value) = line.split_once('=').unwrap();
-            let (owner, field) = name.split_once('.').unwrap_or(("", name));
-            let owner = if owner.is_empty() {
-                "gateway".into()
-            } else {
-                format!("gateway.{owner}")
-            };
-            given
-                .entry(owner)
-                .or_default()
-                .push(format!("{field}={value}"));
-        }
-        // Calls before types: a path says which input has its place there.
-        let mut owners: Vec<_> = given.iter().collect();
-        owners.sort_by_key(|(owner, _)| {
-            owner
-                .split_once('.')
-                .map(|(_, own)| own.starts_with(char::is_uppercase))
-        });
-        let mut fills = true;
-        for (owner, values) in owners {
-            let values: Vec<_> = values.iter().map(String::as_str).collect();
-            let out = kit(
-                &[&["form", owner][..], &values, &["--project"]].concat(),
-                again.path(),
+        let rows = listed(root);
+        let given: Vec<_> = rows.lines().filter(|line| !line.contains("=? ")).collect();
+        let args = [&["form", "gateway"], &given[..], &["--project"]].concat();
+        let out = kit(&args, again.path());
+        // What a fill refuses is wrong to a check too, and the other way round. Only
+        // a sample is no part of the form.
+        let ok = ok || said.starts_with("N104");
+        assert_eq!(ok, out.status.success(), "round {round} {said} {out:?}");
+        if ok {
+            assert_eq!(
+                fs::read(again.path().join(FORM)).unwrap(),
+                fs::read(root.join(FORM)).unwrap(),
+                "round {round} {said}"
             );
-            fills &= out.status.success();
         }
-        // What a fill refuses is wrong to a check too.
-        if !fills {
-            assert!(!ok, "round {round} {said}");
-            continue;
-        }
-        assert_eq!(
-            fs::read(again.path().join(FORM)).unwrap(),
-            fs::read(root.join(FORM)).unwrap(),
-            "round {round} {said}"
-        );
     }
     assert!(accepted > 12 && refused > 40, "{accepted} {refused}");
-
-    // A mark that names a recording which does not show the place.
-    let dir = project();
-    let root = dir.path();
-    record(root, "charge.succeeded", "localhost:8443");
-    let samples = fs::read_to_string(root.join(SAMPLES)).unwrap();
-    let mark = samples
-        .lines()
-        .find(|line| line.starts_with("origin = \"recorded"))
-        .unwrap();
-    let mark = mark
-        .trim_end_matches('"')
-        .rsplit(' ')
-        .next()
-        .unwrap()
-        .to_owned();
-    let from = |place: &str| {
-        forge(root, |whole| {
-            let places = whole["places"].as_array_mut().unwrap();
-            let one = places.iter_mut().find(|one| one["name"] == place).unwrap();
-            one["from"] = json!(mark);
-        });
-    };
-    from("Charge.order");
-    assert!(environment(root, &["check"], None).0);
-    from("ApiError.code");
-    let false_ = placed(root, "U009", FORM, 0, "ApiError.code");
-    assert!(
-        false_.contains("Only the Kit says that a recording shows a place"),
-        "{false_}"
-    );
-    let told = fill(root);
-    assert!(
-        told.contains("ApiError.code · dropped, its recording does not show it.\n"),
-        "{told}"
-    );
-    assert!(environment(root, &["check"], None).0);
 }
 
 /// Whoever signs reads each value that changed. A digest alone says that
@@ -2144,12 +2195,18 @@ fn a_review_shows_each_changed_value() {
     let form = fs::read(root.join(FORM)).unwrap();
     let types = fs::read_to_string(root.join(TYPES)).unwrap();
     for (given, shown) in [
-        ("host=pay.example.test", "+ host pay.example.test"),
+        (
+            "host=pay.example.test|test_loopback=false",
+            "+ host pay.example.test",
+        ),
+        (
+            "host=pay.example.test|test_loopback=false",
+            "+ test_loopback false",
+        ),
         ("port=8444", "+ port 8444"),
         ("timeout_ms=4000", "+ timeout_ms 4000"),
         ("max_bytes=1", "+ max_bytes 1"),
         ("secret_env=OTHER_KEY", "+ secret_env OTHER_KEY"),
-        ("test_loopback=false", "+ test_loopback false"),
         ("body=json", "+ body json"),
         ("fixed=none", "+ fixed none"),
         ("keep=none", "+ reads keep none"),
@@ -2172,7 +2229,7 @@ fn a_review_shows_each_changed_value() {
             "+ ChargeInput.key Ticket(String) header x-key",
         ),
     ] {
-        set(root, &[given]);
+        edit(root, FORM, "", given);
         let said = review();
         assert!(said.contains(&format!("\n  {shown}\n")), "{given} {said}");
         fs::write(root.join(FORM), &form).unwrap();
@@ -2326,10 +2383,15 @@ main([]) ->
 fn a_change_of_authority_waits_for_an_approval() {
     // Each value that lets something out, wherever the project states it.
     for (file, from, to, line, field) in [
-        (FORM, "", "host=pay.example.test", None, "host"),
+        (
+            FORM,
+            "",
+            "host=pay.example.test|test_loopback=false",
+            None,
+            "host",
+        ),
         (FORM, "", "max_bytes=32768", None, "max_bytes"),
         (FORM, "", "secret_env=OTHER_KEY", None, "secret_env"),
-        (FORM, "", "test_loopback=false", None, "test_loopback"),
         (
             FORM,
             "",
@@ -2458,8 +2520,9 @@ fn only_the_kit_writes_a_seal() {
     let dir = project();
     let root = dir.path();
     // The contract and the seal changed together by hand.
-    set(root, &["host=pay.example.test"]);
+    set(root, &["host=pay.example.test", "test_loopback=false"]);
     edit(root, SEAL, "host localhost", "host pay.example.test");
+    edit(root, SEAL, "test_loopback true", "test_loopback false");
     assert!(said(root, "U006").contains("Only the Kit writes this file"));
     let changes = seal(root);
     assert!(
@@ -2656,7 +2719,7 @@ fn only_a_signature_from_outside_the_project_counts() {
 
     // The author changes the place, and seals it. The approval is gone.
     let approved = fs::read_to_string(root.join(SEAL)).unwrap();
-    set(root, &["host=pay.example.test"]);
+    set(root, &["host=pay.example.test", "test_loopback=false"]);
     held(
         operator.run(root, &SEND),
         "Sealed as localhost, now pay.example.test.",
@@ -3197,7 +3260,6 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
         "/calls/0/name",
         "/places/0/name",
         "/places/0/value",
-        "/places/0/from",
         "/types/0/details",
         "/name",
     ];
@@ -3509,8 +3571,7 @@ fn nothing_that_can_send_is_made_without_an_approval() {
     for args in commands {
         held(secret(root, args, Some(&trust)), "U011");
     }
-    set(root, &["host=pay.example.test"]);
-    set(root, &["test_loopback=false"]);
+    set(root, &["host=pay.example.test", "test_loopback=false"]);
     seal(root);
     for args in commands {
         held(secret(root, args, None), "trusts no key");
@@ -3636,16 +3697,17 @@ fn a_destination_has_one_declaration_and_the_folder_holds_only_contracts() {
         );
     }
     // Each file of a destination needs the others, and each call too.
-    for gone in [FORM, TYPES] {
+    for (gone, code) in [(FORM, "U001"), (TYPES, "U001")] {
         let dir = project();
         fs::remove_file(dir.path().join(gone)).unwrap();
-        issue(dir.path(), "U000");
+        issue(dir.path(), code);
     }
     let dir = project();
     let without = |name: &str| kit(&["form", name, "--remove", "--project"], dir.path());
     assert!(without("gateway.charge").status.success());
     assert!(!listed(dir.path()).contains("charge.method"));
-    issue(dir.path(), "U004");
+    // The types still have its inputs, which wait for a call.
+    placed(dir.path(), "U001", TYPES, 9, "ChargeInput");
     // A field and the destination itself are not the author's to remove.
     for name in ["gateway", "gateway.charge", "gateway.other"] {
         assert!(!without(name).status.success(), "{name}");
@@ -3689,7 +3751,12 @@ fn the_example_rests_on_its_recordings() {
 fn no_refusal_names_its_own_way_past() {
     let mut refusals = Vec::new();
     for (code, file, from, to) in [
-        ("U006", FORM, "", "host=pay.example.test"),
+        (
+            "U006",
+            FORM,
+            "",
+            "host=pay.example.test|test_loopback=false",
+        ),
         ("U006", SEAL, "  host localhost", "  host pay.example.test"),
         ("U007", SAMPLES, "\"id\":\"ch_3f3\"", "\"id\":\"ch_3f4\""),
         ("U009", SAMPLES, "origin = \"written\"", "origin = \"docs\""),

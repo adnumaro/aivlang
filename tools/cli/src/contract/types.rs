@@ -1,16 +1,22 @@
-//! The provider's data as Aiv types, in `NAME.aivl`. Aiv's own parser reads the
-//! file, so a type has one spelling. What a type cannot say stands in the form:
-//! where the provider has a field, its text for an alternative, and which text
-//! says the alternative. Everything that the form leaves out has a default that
-//! follows from the names. Recorded replies judge both, in `evidence`.
-use super::{CALL, Problem, Res, file::Sheet, form, problem};
-use crate::runtime::shape_id;
-use aiv_core::ast::{
-    CustomType, Definition, RecordConstructorArg, TypeAst, TypeAstConstructorName,
+//! The provider's data as Aiv types, in `NAME.aivl`. The compiler reads the file
+//! as it reads such a module of src/, and its diagnostics stand as they are. Here
+//! are only the limits of what the host can decode. What a type cannot say stands
+//! in the form: where the provider has a field, its text for an alternative, and
+//! which text says the alternative. Everything that the form leaves out has a
+//! default that follows from the names. Recorded replies judge both, in
+//! `evidence`.
+use super::{Fault, Problem, Res, TYPES, UNSEEN, file::Sheet, place, problem};
+use crate::{Diagnostic, runtime::shape_id};
+use aiv_core::{
+    ast::{
+        CustomType, Definition, RecordConstructorArg, TypeAst, TypeAstConstructorName,
+        UntypedModule,
+    },
+    build::Target,
+    strings::to_snake_case,
 };
-use aiv_core::strings::to_snake_case;
-use aiv_transition::{input_type, show::Message, type_name};
-use std::collections::BTreeSet;
+use aiv_transition::{input_type, limit, type_name};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The version of the rules below, as a seal names it.
 pub fn mark() -> String {
@@ -43,6 +49,8 @@ pub struct Item {
     pub place: Place,
     /// The form says the place or the text. Otherwise it follows from the name.
     pub given: bool,
+    /// The path of a call takes this input.
+    pub in_path: bool,
 }
 
 #[derive(Clone, Default, Debug)]
@@ -52,24 +60,25 @@ pub struct Decl {
     pub set: bool,
     /// The plain type under one that only keeps two inputs apart.
     pub wraps: Option<String>,
-    /// A choice: the place of the text that chooses, and the constructor that
-    /// carries a text without one of its own. Its alternatives follow it.
+    /// One of several objects. A text in it says which. Its alternatives follow it.
+    pub choice: bool,
+    /// The place of that text, and the constructor that carries a text without one
+    /// of its own. Nothing as long as nobody has said the place.
     pub by: Option<(String, Option<String>)>,
+    pub other: Option<String>,
+    /// Its other constructors, for a guess at the place.
+    pub cases: Vec<String>,
     /// An alternative of the choice with this name. It is called `Choice.text`.
     pub of: Option<String>,
     /// What the program calls an alternative.
     pub constructor: String,
     /// The form says the text of this alternative.
     pub given: bool,
-    /// Nobody has said yet which text chooses. The constructors, for a guess.
-    pub open: Vec<String>,
-    /// One of its fields is wrong, so nobody can judge the whole.
-    pub broken: bool,
     pub items: Vec<Item>,
 }
 
 impl Item {
-    fn row(&self) -> String {
+    pub fn row(&self) -> String {
         match self.kind.as_str() {
             "" => self.name.clone(),
             kind => self.row_as(kind),
@@ -146,6 +155,16 @@ impl Item {
 }
 
 impl Decl {
+    /// Neither a closed set, a choice nor a type around one value.
+    pub fn record(&self) -> bool {
+        !self.set && !self.choice && self.wraps.is_none()
+    }
+
+    /// Nobody has said yet which text chooses.
+    pub fn open(&self) -> bool {
+        self.choice && self.by.is_none()
+    }
+
     pub fn rows(&self) -> Vec<String> {
         self.items.iter().map(Item::row).collect()
     }
@@ -273,9 +292,8 @@ fn complete(ty: &TypeAst) -> Option<(String, String)> {
     }
 }
 
-const HOLDS: &str = "This file holds types only. A record names each field and its type. A closed set has constructors without fields. A type with one unnamed String, Int or Bool keeps an input from being mistaken for another.";
-
-const FIELD: &str = "The type of a field is String, Int, Bool, a type of this file, List(T), or Result(T, Nil) for a value that may be missing.";
+/// P007 of the compiler, for a file that has nothing but types.
+const HOLDS: &str = "This file holds pub type declarations and nothing else: no function, constant or alias, no private or opaque type, no attribute and no comment.";
 
 /// A place in the body: a.b, as the manifest accepts it.
 pub fn body(place: &str) -> bool {
@@ -298,7 +316,7 @@ pub fn text(text: &str) -> bool {
 }
 
 /// A place as an author gives it.
-pub fn place(text: &str) -> Option<Place> {
+pub fn placed(text: &str) -> Option<Place> {
     match text {
         "{key}" => Some(Place::Key),
         "{value}" => Some(Place::Value),
@@ -311,142 +329,152 @@ pub fn place(text: &str) -> Option<Place> {
     }
 }
 
-/// What a name of the form can be about: a field, the text of a constructor, or
-/// the place that chooses.
-pub enum About {
-    /// Its definition in the form.
-    Field(&'static form::Field),
-    /// The path of a call names it, so no place can be given.
-    Path,
-}
-
 /// One name of a type that the form can say something about.
 pub struct Named {
+    /// The whole name, as Charge.order.
     pub name: String,
-    pub about: About,
+    /// The path of a call has it, so no place can be given.
+    pub in_path: bool,
     /// What it has now. Nothing if nobody has said it and no name does.
     pub now: Option<String>,
-    /// What its name says.
-    pub usual: Option<String>,
 }
 
 /// The names of a type, in the order of its declaration.
 pub fn names(of: &str, decls: &[Decl]) -> Vec<Named> {
-    let [place, text, by] = form::TYPES else {
-        unreachable!("three of them")
-    };
-    let field = |name: String, item: &Item| Named {
+    let named = |name: String, now: Option<String>| Named {
         name,
-        about: match item.place {
-            Place::Path => About::Path,
-            _ => About::Field(place),
-        },
-        now: Some(item.at()),
-        usual: Some(item.name.clone()),
+        in_path: false,
+        now,
     };
-    let constructor = |name: &str, now: &str| Named {
-        name: name.into(),
-        about: About::Field(text),
-        now: Some(now.into()),
-        usual: Some(text_of(name)),
+    let field = |owner: &str, item: &Item| Named {
+        in_path: item.place == Place::Path,
+        ..named(format!("{owner}.{}", item.name), Some(item.at()))
     };
     let mut found = Vec::new();
     let own = |decl: &&Decl| decl.name == of && decl.wraps.is_none();
     for decl in decls.iter().filter(own) {
-        if decl.by.is_some() || !decl.open.is_empty() {
-            found.push(Named {
-                name: "by".into(),
-                about: About::Field(by),
-                now: decl.by.as_ref().map(|(by, _)| by.clone()),
-                usual: None,
-            });
+        if decl.choice {
+            let by = decl.by.as_ref().map(|(by, _)| by.clone());
+            found.push(named(format!("{of}.by"), by));
         }
         found.extend(decl.items.iter().map(|item| match decl.set {
-            true => constructor(&item.constructor, &item.name),
-            false => field(item.name.clone(), item),
+            true => named(
+                format!("{of}.{}", item.constructor),
+                Some(item.name.clone()),
+            ),
+            false => field(of, item),
         }));
         for case in decls.iter().filter(|d| d.of.as_deref() == Some(of)) {
-            found.push(constructor(&case.constructor, case.text()));
-            let inner = case.items.iter();
-            found.extend(inner.map(|i| field(format!("{}.{}", case.constructor, i.name), i)));
+            found.push(named(case.title(), Some(case.text().into())));
+            found.extend(case.items.iter().map(|item| field(&case.title(), item)));
         }
     }
     found
 }
 
-/// Whether a name of the form is about something that the types declare.
-pub fn knows(whole: &str, decls: &[Decl]) -> bool {
-    let (ty, own) = whole.split_once('.').unwrap_or((whole, ""));
-    names(ty, decls).iter().any(|known| known.name == own)
-}
-
 /// The inputs that the path of a call takes, by the name of its record.
 fn in_path(sheet: &Sheet, record: &str) -> Vec<String> {
-    let at = form::fields(CALL).iter().position(|f| f.name == "path");
-    let call = sheet
-        .calls
-        .iter()
-        .find(|(call, _)| input_type(call) == record);
-    let path = call.and_then(|(_, values)| values[at.expect("a field")].as_deref());
-    let names = path.unwrap_or("").split('{').skip(1);
+    let call = sheet.calls().iter().find(|call| input_type(call) == record);
+    let path = call.and_then(|call| sheet.get(&format!("{call}.path")));
+    pieces(path.unwrap_or(""))
+}
+
+/// The names in braces of a path.
+pub fn pieces(path: &str) -> Vec<String> {
+    let names = path.split('{').skip(1);
     let names = names.filter_map(|rest| rest.split_once('}'));
     names.map(|(name, _)| name.to_owned()).collect()
 }
 
-/// Something wrong, in the form if the form says it, or in the file of types.
-pub struct Wrong {
-    pub form: bool,
-    pub problem: Problem,
-}
-
 struct Reader<'a> {
+    file: String,
     source: &'a str,
     sheet: &'a Sheet,
-    draft: bool,
+    /// The names that the file declares.
+    declared: BTreeSet<String>,
+    /// A name that no declaration has, by the place where a field needs it.
+    missing: BTreeMap<u32, String>,
+    /// Where the compiler has refused something.
+    refused: Vec<u32>,
     decls: Vec<Decl>,
-    wrong: Vec<Wrong>,
+    found: Vec<Fault>,
 }
 
-/// The types of a destination with what its form says about them, and
-/// everything that is wrong with either. In a draft nobody has to know yet which
-/// text chooses an alternative.
-pub fn read(name: &str, source: &str, sheet: &Sheet, draft: bool) -> (Vec<Decl>, Vec<Wrong>) {
+/// The types of a destination with what its form says about them, and everything
+/// that is wrong with them. A type that nobody has declared yet is no mistake.
+pub fn read(name: &str, source: &str, sheet: &Sheet) -> (Vec<Decl>, Vec<Fault>) {
     let mut reader = Reader {
+        file: place(name, TYPES),
         source,
         sheet,
-        draft,
+        declared: BTreeSet::new(),
+        missing: BTreeMap::new(),
+        refused: Vec::new(),
         decls: Vec::new(),
-        wrong: Vec::new(),
+        found: Vec::new(),
     };
-    let module = match crate::backend::parse(name, source) {
+    let module = match module(name, source) {
         Ok(module) => module,
-        // The parser says what it expected, in the words of any Aiv file.
         Err(why) => {
-            let problem = problem("P001", reader.line(why.offset), "", why.message);
-            reader.wrong.push(Wrong {
-                form: false,
-                problem,
-            });
-            return (reader.decls, reader.wrong);
+            reader.compiler(&why);
+            return (reader.decls, reader.found);
         }
     };
-    for item in &module.definitions {
-        match &item.definition {
-            Definition::CustomType(ty) if !ty.opaque && ty.parameters.is_empty() => {
-                if let Err(why) = reader.declare(ty) {
-                    reader.wrong.push(Wrong {
-                        form: false,
-                        problem: why,
-                    });
-                }
-            }
-            other => {
-                let line = reader.line(other.location().start);
-                reader.refuse(line, "", HOLDS);
-            }
+    // The compiler judges the declarations like those of any module.
+    let is_type = |item: &Definition<_, _, _>| matches!(item, Definition::CustomType(_));
+    let mut alone = module.clone();
+    alone.definitions.retain(|item| is_type(&item.definition));
+    let types = |module: &UntypedModule| -> Vec<CustomType<()>> {
+        let own = module.definitions.iter();
+        let own = own.filter_map(|item| match &item.definition {
+            Definition::CustomType(ty) => Some(ty.clone()),
+            _ => None,
+        });
+        own.collect()
+    };
+    let own = types(&module);
+    reader.declared = own.iter().map(|ty| ty.name.to_string()).collect();
+    for ty in own.iter().flat_map(|ty| &ty.constructors) {
+        for argument in &ty.arguments {
+            reader.names(&argument.ast);
         }
     }
-    (reader.decls, reader.wrong)
+    let sources = BTreeMap::from([(name.to_owned(), source.to_owned())]);
+    let alone = BTreeMap::from([(name.to_owned(), alone)]);
+    if let Err(why) = crate::backend::infer(&[name.into()], alone, &sources, Target::Erlang) {
+        let others = why.cause.as_ref().map_or(&[][..], |cause| &cause.others);
+        for why in std::iter::once(&why).chain(others) {
+            reader.compiler(why);
+        }
+    }
+    for ty in &own {
+        if let Err(why) = reader.declare(ty) {
+            reader.wrong(why);
+        }
+    }
+    for item in &module.definitions {
+        if let Definition::Import(import) = &item.definition {
+            let line = reader.line(import.location.start);
+            reader.refuse(line, "", limit::IMPORT);
+        }
+    }
+    (reader.decls, reader.found)
+}
+
+/// The compiler's reader is recursive, and no type is as deep as its stack.
+fn module(name: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
+    let mut depth = 0_usize;
+    for (at, byte) in source.bytes().enumerate() {
+        match byte {
+            b'(' | b'{' | b'[' => depth += 1,
+            b')' | b'}' | b']' => depth = depth.saturating_sub(1),
+            _ => continue,
+        }
+        if depth > 64 {
+            return Err(Diagnostic::at("P001", name, at as u32, "Nested too deep."));
+        }
+    }
+    crate::equations::data(name, source)
 }
 
 impl Reader<'_> {
@@ -455,27 +483,62 @@ impl Reader<'_> {
         1 + before.iter().filter(|byte| **byte == b'\n').count()
     }
 
-    fn refuse(&mut self, line: usize, field: &str, why: impl Into<Message>) {
-        self.wrong.push(Wrong {
-            form: false,
-            problem: problem("U004", line, field, why),
-        });
+    fn wrong(&mut self, problem: Problem) {
+        self.found.push(Fault::wrong(&self.file, problem));
     }
 
-    fn given(&self, name: &str) -> Option<&str> {
-        self.sheet.places.get(name).map(|given| given.at.as_str())
+    fn refuse(&mut self, line: usize, field: &str, why: &'static str) {
+        self.wrong(problem("U004", line, field, why));
+    }
+
+    /// What the compiler says, with its code. A name that no declaration has yet
+    /// is still open: a recording says what belongs there.
+    fn compiler(&mut self, why: &Diagnostic) {
+        let line = self.line(why.offset);
+        if why.code == "T001"
+            && let Some(name) = self.missing.get(&why.offset)
+        {
+            let why = format!("{name} is not declared yet.");
+            let open = Fault::open(&self.file, problem("T001", line, name, why));
+            return self.found.push(open);
+        }
+        self.refused.push(why.offset);
+        let words: Vec<_> = why.message.lines().map(str::trim).collect();
+        let why = match why.code.as_str() {
+            "P007" => problem("P007", line, "", HOLDS),
+            code => problem(code, line, "", words.join(" ")),
+        };
+        self.wrong(why);
+    }
+
+    /// Remember each name of a type that this file does not declare.
+    fn names(&mut self, ty: &TypeAst) {
+        let TypeAst::Constructor(ty) = ty else {
+            return;
+        };
+        if let TypeAstConstructorName::Unqualified { name, .. } = &ty.name
+            && type_name(name)
+            && !self.declared.contains(name.as_str())
+        {
+            self.missing.insert(ty.location.start, name.to_string());
+        }
+        for inner in &ty.arguments {
+            self.names(inner);
+        }
     }
 
     fn declare(&mut self, ty: &CustomType<()>) -> Res<()> {
         let name = ty.name.as_str();
         let line = self.line(ty.name_location.start);
-        let holds = |field: &str| problem("U004", line, field, HOLDS);
-        if !type_name(name) {
-            let why = "The language or outbound has a type of this name. Choose another.";
-            return Err(problem("U004", line, name, why));
+        // The Kit keeps one name for a reply that nobody has named yet.
+        if !type_name(name) || name == UNSEEN {
+            return Err(problem("U004", line, name, limit::TYPE));
         }
-        if ty.constructors.is_empty() {
-            return Err(holds(name));
+        if !ty.parameters.is_empty() {
+            return Err(problem("U004", line, name, limit::PARAMETERS));
+        }
+        if ty.constructors.iter().any(|c| c.name.len() > 64) {
+            return Err(problem("U004", line, name, limit::CONSTRUCTOR));
         }
         let decl = Decl {
             line,
@@ -491,35 +554,21 @@ impl Reader<'_> {
                 && only.label.is_none()
             {
                 let under = kind(&only.ast).filter(|(kind, base)| kind == base && plain(base));
-                let wraps = Some(under.ok_or_else(|| holds(name))?.0);
+                let under = under.ok_or_else(|| problem("U004", line, name, limit::UNNAMED))?;
+                let wraps = Some(under.0);
                 self.decls.push(Decl { wraps, ..decl });
                 return Ok(());
             }
-            let before = self.wrong.len();
             let items = self.fields(name, &one.arguments);
-            let broken = self.wrong.len() > before;
-            self.decls.push(Decl {
-                items,
-                broken,
-                ..decl
-            });
+            self.decls.push(Decl { items, ..decl });
             return Ok(());
         }
         let bare = ty.constructors.iter().all(|c| c.arguments.is_empty());
-        let by = format!("{name}.by");
-        if self.given(&by).is_some_and(|by| !body(by)) {
-            let why = "The text that chooses is in the body, as type.";
-            let problem = problem("U003", 0, &by, why);
-            self.wrong.push(Wrong {
-                form: true,
-                problem,
-            });
-            return Ok(());
-        }
-        if bare && self.given(&by).is_none() {
+        let by = self.sheet.get(&format!("{name}.by")).map(str::to_owned);
+        if bare && by.is_none() {
             let items = ty.constructors.iter().map(|constructor| {
                 let own = format!("{name}.{}", constructor.name);
-                let given = self.given(&own);
+                let given = self.sheet.get(&own);
                 Item {
                     line: self.line(constructor.name_location.start),
                     name: given.map_or_else(|| text_of(&constructor.name), str::to_owned),
@@ -528,6 +577,7 @@ impl Reader<'_> {
                     base: String::new(),
                     place: Place::Body(None),
                     given: given.is_some(),
+                    in_path: false,
                 }
             });
             let items = items.collect();
@@ -546,40 +596,30 @@ impl Reader<'_> {
         let (others, cases): (Vec<_>, Vec<_>) =
             ty.constructors.iter().partition(|c| carries(&c.arguments));
         if others.len() > 1 {
-            let why = "Only one constructor carries a text that has none of its own, as Other(String). Name the field of any other.";
-            return Err(problem("U004", line, name, why));
+            return Err(problem("U004", line, name, limit::UNNAMED));
         }
         let other = others.first().map(|c| c.name.to_string());
-        let open = match self.given(&by) {
-            Some(_) => Vec::new(),
-            None => cases.iter().map(|c| c.name.to_string()).collect(),
-        };
-        if !open.is_empty() && !self.draft {
-            self.wrong.push(Wrong {
-                form: true,
-                problem: problem("U001", 0, &by, OPEN),
-            });
-        }
-        let by = self.given(&by).map(|by| (by.to_owned(), other));
-        let chosen = by.is_some();
-        self.decls.push(Decl { by, open, ..decl });
+        self.decls.push(Decl {
+            choice: true,
+            cases: cases.iter().map(|case| case.name.to_string()).collect(),
+            by: by.map(|by| (by, other.clone())),
+            other,
+            ..decl
+        });
         for case in cases {
             let own = format!("{name}.{}", case.name);
-            let given = self.given(&own).map(str::to_owned);
+            let given = self.sheet.get(&own).map(str::to_owned);
             let text = given.clone().unwrap_or_else(|| text_of(&case.name));
             let items = self.fields(&own, &case.arguments);
-            // Without the text that chooses, nobody can say what an object is.
-            if chosen {
-                self.decls.push(Decl {
-                    line: self.line(case.name_location.start),
-                    name: format!("{name}.{text}"),
-                    of: Some(name.into()),
-                    constructor: case.name.to_string(),
-                    given: given.is_some(),
-                    items,
-                    ..Decl::default()
-                });
-            }
+            self.decls.push(Decl {
+                line: self.line(case.name_location.start),
+                name: format!("{name}.{text}"),
+                of: Some(name.into()),
+                constructor: case.name.to_string(),
+                given: given.is_some(),
+                items,
+                ..Decl::default()
+            });
         }
         Ok(())
     }
@@ -591,46 +631,43 @@ impl Reader<'_> {
         for argument in arguments {
             let line = self.line(argument.location.start);
             let Some((_, name)) = &argument.label else {
-                self.refuse(
-                    line,
-                    own,
-                    "Name each field, so that the Kit finds its value.",
-                );
+                self.refuse(line, own, limit::UNNAMED);
                 continue;
             };
             let field = format!("{own}.{name}");
+            if name.len() > 64 || name == "by" {
+                self.refuse(line, own, limit::FIELD);
+                continue;
+            }
             let Some((kind, base)) = kind(&argument.ast) else {
-                self.refuse(line, &field, FIELD);
+                // One sentence is enough where the compiler has said it already.
+                let ast = argument.ast.location();
+                if !self
+                    .refused
+                    .iter()
+                    .any(|at| (ast.start..ast.end).contains(at))
+                {
+                    self.refuse(line, &field, limit::KIND);
+                }
                 continue;
             };
-            let given = self.given(&field).map(str::to_owned);
+            let given = self.sheet.get(&field);
             let in_path = taken.iter().any(|taken| *taken == **name);
-            let place = match (&given, in_path) {
-                (Some(_), true) => {
-                    let why = "The path of the call takes this value, and a value goes to one place. For the other, declare a second input of the same type.";
-                    let problem = problem("U004", 0, &field, why);
-                    self.wrong.push(Wrong {
-                        form: true,
-                        problem,
-                    });
-                    continue;
-                }
-                (None, true) => Place::Path,
-                (Some(text), _) => self::place(text).expect("judged when it was given or read"),
-                (None, _) => Place::Body(None),
-            };
             items.push(Item {
                 line,
                 name: name.to_string(),
                 constructor: String::new(),
                 kind,
                 base,
-                place,
+                place: match given {
+                    Some(text) => placed(text).expect("judged when it came in"),
+                    None if in_path => Place::Path,
+                    None => Place::Body(None),
+                },
                 given: given.is_some(),
+                in_path,
             });
         }
         items
     }
 }
-
-const OPEN: &str = "Still open. It takes key.key, the place of the text that says which constructor an object is. aivk contract fill finds it if a recording shows it.";

@@ -1,49 +1,50 @@
 //! Take from the recordings of a destination what they show. The author names
 //! things and decides what to read. Where the provider has a value under another
-//! name, the Kit writes the place into the form with the recording that shows it,
-//! if there is one such place and no more. A place that somebody gave stays.
+//! name, the Kit writes the place into the form if there is one such place and no
+//! more. A place that somebody gave stays. Only `aivk contract fill` and a new
+//! recording do this. `aivk form` writes what somebody gives and nothing else.
 use super::{
-    Basis, FORM, Lowered, Parts, TYPES, UNSEEN, evidence,
+    Basis, FORM, Fault, Parts, TYPES, UNSEEN, evidence,
     evidence::Survey,
-    file, lower, named, place, report, say, say_lines, short,
+    file, judge,
+    judge::Judged,
+    key, named, place, put, quote, report, say, say_lines, sheet,
     types::{self, Decl},
-    write,
 };
 use crate::Diagnostic;
 use aiv_core::{parse::lexer::string_to_keyword, strings::to_snake_case};
-use aiv_transition::{pascal, show::Name};
-use file::Given;
+use aiv_transition::pascal;
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
 };
 
-/// What the recordings show about names that nobody has said anything about.
-fn shown(lowered: &Lowered, seen: &Survey) -> BTreeMap<String, Given> {
+/// What the recordings show about names that nobody has said anything about: the
+/// name in the form and its value.
+pub fn offers(judged: &Judged) -> BTreeMap<String, String> {
     let mut found = BTreeMap::new();
-    let mut take = |name: String, at: &str, from: &str| {
-        let (at, from) = (at.to_owned(), Some(from.to_owned()));
-        found.insert(name, Given { at, from });
+    let Some(lowered) = &judged.lowered else {
+        return found;
+    };
+    let seen = &Survey::of(&lowered.destination, &judged.samples);
+    let mut take = |name: String, at: &str| {
+        found.insert(name, at.to_owned());
     };
     let decls = lowered.decls.iter();
     for decl in decls.filter(|decl| lowered.judged.contains(&decl.name)) {
-        let first = seen.first.get(&decl.name).map_or("", String::as_str);
-        if !decl.open.is_empty() {
+        if decl.open() {
             // One text in every object, and each is called like a constructor.
-            let named = |text: &String| decl.open.iter().any(|c| types::alike(text, c));
+            let named = |text: &String| decl.cases.iter().any(|c| types::alike(text, c));
             let texts = seen.texts.get(&decl.name).into_iter().flatten();
             let mut by = texts.filter(|(key, texts)| types::body(key) && texts.iter().all(named));
             if let (Some((key, _)), None) = (by.next(), by.next()) {
-                take(format!("{}.by", decl.name), key, first);
+                take(format!("{}.by", decl.name), key);
             }
             continue;
         }
         let missing = |name: &str| !seen.names.contains(&(decl.name.clone(), name.to_owned()));
-        for item in decl
-            .items
-            .iter()
-            .filter(|item| !item.given && missing(&item.name))
-        {
+        let items = decl.items.iter();
+        for item in items.filter(|item| !item.given && missing(&item.name)) {
             if decl.set {
                 let known = |text: &str| decl.items.iter().any(|item| item.name == text);
                 let own = seen
@@ -53,12 +54,12 @@ fn shown(lowered: &Lowered, seen: &Survey) -> BTreeMap<String, Given> {
                 let mut alike =
                     own.filter(|(_, t)| types::alike(t, &item.constructor) && types::text(t));
                 if let (Some((_, text)), None) = (alike.next(), alike.next()) {
-                    take(format!("{}.{}", decl.name, item.constructor), text, first);
+                    take(format!("{}.{}", decl.name, item.constructor), text);
                 }
             } else if item.place == types::Place::Body(None)
-                && let [(path, from)] = &evidence::ends(seen, &decl.name, &item.name)[..]
+                && let [(path, _)] = &evidence::ends(seen, &decl.name, &item.name)[..]
             {
-                take(format!("{}.{}", decl.title(), item.name), path, from);
+                take(format!("{}.{}", decl.title(), item.name), path);
             }
         }
         // An alternative that did not arrive under the text of its name.
@@ -69,95 +70,74 @@ fn shown(lowered: &Lowered, seen: &Survey) -> BTreeMap<String, Given> {
             let mut alike = texts.filter(|((_, text), _)| {
                 types::alike(text, &decl.constructor) && types::text(text)
             });
-            if let (Some(((_, text), from)), None) = (alike.next(), alike.next()) {
-                take(decl.title(), text, from);
+            if let (Some(((_, text), _)), None) = (alike.next(), alike.next()) {
+                take(decl.title(), text);
             }
         }
     }
     found
 }
 
+/// The places whose field or type nobody declares any more.
+fn lost(name: &str, parts: &Parts) -> Vec<String> {
+    let (Some(sheet), Some(source)) = (&parts.sheet, &parts.types) else {
+        return Vec::new();
+    };
+    let (decls, found) = types::read(name, source, sheet);
+    if found.iter().any(Fault::is_wrong) {
+        return Vec::new();
+    }
+    // Somebody can give the places of a type before its declaration.
+    let bases = decls.iter().flat_map(|decl| &decl.items);
+    let mut wanted: BTreeSet<_> = bases.map(|item| item.base.as_str()).collect();
+    let replies = sheet.calls().iter();
+    wanted.extend(replies.filter_map(|call| sheet.get(&format!("{call}.reply"))));
+    wanted.extend(sheet.get("error"));
+    let gone = |own: &&String| {
+        let ty = own.split('.').next().unwrap_or("");
+        match decls.iter().any(|decl| decl.name == ty) {
+            true => types::names(ty, &decls).iter().all(|n| n.name != **own),
+            false => !wanted.contains(ty),
+        }
+    };
+    sheet.places().keys().filter(gone).cloned().collect()
+}
+
 /// What the Kit wrote into a form by itself.
 #[derive(Default)]
-pub struct Taken {
-    pub places: BTreeMap<String, Given>,
+struct Taken {
+    places: BTreeMap<String, String>,
     dropped: bool,
 }
 
 /// Write into the form what the recordings show, and return it. One place can
 /// uncover the next, so it goes on until nothing is new.
-pub fn take(root: &Path, name: &str, parts: &mut Parts) -> Result<Taken, Diagnostic> {
+fn take(root: &Path, name: &str, parts: &mut Parts) -> Result<Taken, Diagnostic> {
     let mut taken = Taken::default();
-    let Some(mut sheet) = parts.sheet.clone() else {
+    let Some(before) = parts.sheet.clone() else {
         return Ok(taken);
     };
-    let before = sheet.clone();
-    let mut drop = |sheet: &mut file::Sheet, own: String, why: &str| {
-        sheet.places.remove(&own);
+    let mut sheet = before.clone();
+    for own in lost(name, parts) {
+        sheet.forget(&own);
         taken.dropped = true;
-        say(format!("{own} · dropped, {why}."));
-    };
-    // What nobody declares any more, where the types can be read.
-    let source = parts.types.as_deref().unwrap_or("");
-    let (decls, wrong) = types::read(name, source, &sheet, true);
-    let lost = sheet.places.keys().filter(|own| !types::knows(own, &decls));
-    let lost: Vec<_> = lost.filter(|_| wrong.is_empty()).cloned().collect();
-    for own in lost {
-        drop(&mut sheet, own, "the types have no such name");
+        say(format!("{own} · dropped, the types have no such name."));
     }
     parts.sheet = Some(sheet.clone());
-    if let Ok(lowered) = lower(name, parts, true) {
-        let samples = evidence::samples(name, parts.samples.as_deref(), &lowered.destination)?;
-        for own in evidence::forged(&lowered, &samples, &sheet.places) {
-            drop(&mut sheet, own, "its recording does not show it");
-        }
-        parts.sheet = Some(sheet.clone());
-    }
     // A type is at most six deep.
     for _ in 0..6 {
-        let Ok(lowered) = lower(name, parts, true) else {
-            break;
-        };
-        let samples = evidence::samples(name, parts.samples.as_deref(), &lowered.destination)?;
-        let mut new = shown(&lowered, &Survey::of(&lowered.destination, &samples));
-        for given in new.values_mut() {
-            let from = samples
-                .iter()
-                .find(|s| Some(&s.name) == given.from.as_ref());
-            given.from = from.map(|sample| sample.mark.clone());
-        }
+        let mut new = offers(&judge(name, parts));
+        new.retain(|own, at| sheet.set(own, at).is_ok());
         if new.is_empty() {
             break;
         }
-        sheet.places.extend(new.clone());
         parts.sheet = Some(sheet.clone());
         taken.places.extend(new);
     }
     if sheet != before {
-        write(root, &place(name, FORM), file::encode(name, &sheet))?;
+        put(root, &place(name, FORM), file::write(name, &sheet))?;
     }
     Ok(taken)
-}
-
-/// One line for each place, in the spelling that gives it. `marks` has the names
-/// of the recordings. Without it nobody knows them, as for a file of git.
-pub fn tell(places: &BTreeMap<String, Given>, marks: Option<&BTreeMap<String, String>>) {
-    for (name, given) in places {
-        say(format!("{name}={}{}", given.at, origin(given, marks)));
-    }
-}
-
-/// Where the Kit took a place from. An author who gave it says nothing.
-pub fn origin(given: &Given, marks: Option<&BTreeMap<String, String>>) -> String {
-    let Some(mark) = &given.from else {
-        return String::new();
-    };
-    let short = &mark[..8];
-    match marks.map(|marks| marks.get(mark)) {
-        Some(Some(name)) => format!(" · from {name}"),
-        Some(None) => format!(" · from recording {short}, which is gone"),
-        None => format!(" · from recording {short}"),
-    }
 }
 
 /// The names that the project declares for itself, one at the start of a line.
@@ -177,7 +157,7 @@ fn fields(places: &[(String, String)], own: &BTreeSet<String>) -> Vec<(String, S
     let mut used = own.clone();
     let field = |(path, kind): &(String, String)| {
         let valid = |name: &str| {
-            aiv_transition::valid_name(name) && string_to_keyword(name).is_none() && name.len() < 64
+            aiv_transition::service_name(name) && string_to_keyword(name).is_none() && name != "by"
         };
         let last = path.rsplit('.').next().unwrap_or("");
         let whole = to_snake_case(&path.replace('.', "_")).to_string();
@@ -225,7 +205,6 @@ pub fn suggest(root: &Path, name: &str, of: &str, seen: &Survey, declared: &mut 
     }
     let fields = fields(&good, &names(root));
     let first = seen.first.get(of).map_or("", String::as_str);
-    let of = Name(of);
     if fields.is_empty() {
         say(format!(
             "{of} is not declared, and no field can read what {first} has."
@@ -235,31 +214,35 @@ pub fn suggest(root: &Path, name: &str, of: &str, seen: &Survey, declared: &mut 
             "{of} is not declared. Keep what the program reads of {first}, in {}:",
             place(name, TYPES)
         ));
-        say(types::declaration(&of.to_string(), &fields));
+        say(types::declaration(of, &fields));
     }
     let odd = odd.iter().take(8);
     let odd: Vec<_> = odd
-        .map(|(path, kind)| format!("{} {kind}", Name(path)))
+        .map(|(path, kind)| format!("{} {kind}", key(path)))
         .collect();
     if !odd.is_empty() {
         say(format!("No type fits: {}", odd.join(", ")));
     }
     for (path, inner) in keyed {
         say(format!(
-            "The keys of {path} look like data. If they are, one field of {inner} gets the place {{key}}, as aivk form {name}.{inner} id={{key}}."
+            "The keys of {path} look like data. If they are, one field of {inner} gets the place {{key}}, as aivk form {name} {inner}.id={{key}}."
         ));
     }
-    let texts = seen.texts.get(of.0).into_iter().flatten();
+    let texts = seen.texts.get(of).into_iter().flatten();
     let telling = |key: &&String| {
         ["type", "kind"]
             .iter()
             .any(|w| key.to_lowercase().ends_with(w))
     };
     for (key, texts) in texts.filter(|(key, texts)| telling(key) && texts.len() > 1) {
-        let texts: Vec<_> = texts.iter().take(8).map(|text| short(text)).collect();
+        let texts: Vec<_> = texts
+            .iter()
+            .take(8)
+            .map(|text| quote(text).to_string())
+            .collect();
         say(format!(
             "{} can be {}. If each comes with fields of its own, declare a constructor for each.",
-            Name(key),
+            self::key(key),
             texts.join(", ")
         ));
     }
@@ -271,7 +254,7 @@ pub fn unread(seen: &Survey, decl: &Decl, of: Option<&str>) -> Option<String> {
     let new = seen.unread(&decl.name).into_iter();
     let new = new.filter(|(_, from)| of.is_none_or(|of| of == *from));
     let new: Vec<_> = new
-        .map(|(path, _)| format!("{} {}", Name(path), kinds[path]))
+        .map(|(path, _)| format!("{} {}", key(path), kinds[path]))
         .collect();
     (!new.is_empty()).then(|| new.join(", "))
 }
@@ -290,7 +273,10 @@ pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic
     };
     if !taken.places.is_empty() {
         say(format!("Filled {} from {from}:", place(name, FORM)));
-        tell(&taken.places, Some(&evidence::marks(&basis.samples)));
+        let showing = evidence::showing(&basis.lowered, &basis.samples);
+        for (own, at) in &taken.places {
+            say(format!("{own}={at}{}", sheet::shown_by(showing.get(own))));
+        }
     } else if new.is_none() && !taken.dropped {
         say(format!("Unchanged · {name} has what {from} can show."));
     }
@@ -306,7 +292,7 @@ pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic
     for of in seen.decls.iter().filter(|of| !known(of)) {
         if of == UNSEEN {
             say(format!(
-                "A reply has no name yet. Give one, as aivk form {name}.CALL reply=Charge, and run aivk contract fill {name}."
+                "A reply has no name yet. Give one, as aivk form {name} CALL.reply=Charge, and run aivk contract fill {name}."
             ));
         } else {
             suggest(root, name, of, &seen, &mut declared);
@@ -317,8 +303,10 @@ pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic
             say(format!("New and not read by {} · {list}", decl.title()));
         }
     }
-    if !basis.issues.is_empty() {
-        let report = report(&basis.issues);
+    let faults = basis.faults.into_iter();
+    let wrong: Vec<_> = faults.filter(Fault::is_wrong).collect();
+    if !wrong.is_empty() {
+        let report = report(&wrong);
         if new.is_none() {
             return Err(report);
         }

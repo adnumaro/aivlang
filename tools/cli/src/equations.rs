@@ -539,6 +539,18 @@ fn lower<'a>(
     })
 }
 
+/// A file that holds types and nothing else, read like such a module of src/.
+pub fn data(module: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
+    match parse(module, source, &Policy::default(), None, true)? {
+        None => canonical::data_module(module, source),
+        Some(_) => Err(canonical::error(
+            module,
+            0,
+            "Write types here and no equation.",
+        )),
+    }
+}
+
 pub fn parse(
     module: &str,
     source: &str,

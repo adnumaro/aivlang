@@ -17,10 +17,12 @@ use expression::{Boolean, Integer};
 use lexer::{Spanned, Token};
 pub use manifest::{
     Access, Encryption, Intent, Manifest, Policy, Postgres, Records, Seal, Ui, UiCompatibility,
-    Web, manifest, valid_name,
+    Web, manifest, service_name, valid_name,
 };
 pub use outbound::{
-    Approval, Call, Case, Choice, Destination, Field, Kind, Piece, Samples, Shape, Template, Text, dns_name, header_name, header_text, input_type, pascal, path_fault, request_header, type_name,
+    Approval, At, Call, Case, Choice, Destination, Fault, Field, Kind, Piece, Samples, Shape,
+    Template, Text, dns_name, fixed_headers, header_name, header_text, input_type, kept_headers,
+    limit, pascal, path_fault, request_header, rule, type_name,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};

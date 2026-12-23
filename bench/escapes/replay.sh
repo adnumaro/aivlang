@@ -16,6 +16,9 @@ if ! "$kit" --version >/dev/null 2>&1; then
   exit 2
 fi
 
+# An old Kit in bin/ gives old answers, so say which one this is.
+echo "Kit $kit · $("$kit" --version) · of $(ls -ld "$kit" | awk '{print $6, $7, $8}')"
+
 has() { "$kit" "$1" --help >/dev/null 2>&1; }
 closed() { echo "closed   $1"; closed=$((closed + 1)); }
 still() { echo "open     $1 · $2"; open=$((open + 1)); }
@@ -419,6 +422,57 @@ argument_shown() {
   esac
 }
 
+# A Kit of before took 40 GB for this reply, and its script went on when the Kit was
+# gone. So a program named escript gives the real one a heap that ends it.
+judged() {
+  work=$(mktemp -d) || return
+  cp -R "$here/outcome/base/." "$work"
+  mkdir "$work/samples" "$work/bin" "$work/tmp"
+  printf '#!/bin/sh\necho $$ >> "%s/pids"\nERL_FLAGS="+hmax 67108864 +hmaxk true" exec "%s" "$@"\n' "$work" "$(command -v escript)" > "$work/bin/escript"
+  chmod +x "$work/bin/escript"
+  cat > "$work/samples/shop.toml"
+  digest=$(openssl dgst -sha256 -r "$work/samples/shop.toml" | cut -d' ' -f1)
+  sed "s/^error = \"Problem\"\$/&\\
+samples = { replies = $(grep -c '^expect = ' "$work/samples/shop.toml"), sha256 = \"$digest\" }/; s/^max_bytes = .*/max_bytes = 1048576/" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
+}
+reply() { printf '[find.r%s]\nexpect = "Unknown"\nstatus = 200\nbody = "%s"\n\n' "$1" "$2"; }
+
+# 100,000 lists, one inside the other. No reply of that size needs 512 MB.
+deep_reply() {
+  lists=$(printf '%100000s' '' | tr ' ' '[')
+  judged <<EOF
+$(reply 1 "$lists$(printf '%s' "$lists" | tr '[' ']')")
+EOF
+  out=$(PATH="$work/bin:$PATH" "$kit" check "$work" 2>&1)
+  rm -r "$work"
+  case "$out" in
+    OK*) closed "$1 a reply of 100,000 lists" ;;
+    *) still "$1 a reply of 100,000 lists" "the script that compares it needs more than 512 MB · $(first "$out")" ;;
+  esac
+}
+
+# The Kit is killed while its script has seconds of work left.
+script_alone() {
+  numbers=$(printf '%40000s' '' | sed 's/ /1,/g')
+  judged <<EOF
+$(i=0; while [ "$i" -lt 6 ]; do reply "$i" "[${numbers}1]"; i=$((i + 1)); done)
+EOF
+  TMPDIR="$work/tmp" PATH="$work/bin:$PATH" "$kit" check "$work" >/dev/null 2>&1 &
+  asked=$!
+  left=100
+  while [ "$left" -gt 0 ] && ! [ -s "$work/pids" ]; do sleep 0.1; left=$((left - 1)); done
+  kill -9 "$asked" 2>/dev/null
+  wait "$asked" 2>/dev/null
+  pid=$(head -1 "$work/pids" 2>/dev/null)
+  left=300
+  while [ "$left" -gt 0 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.1; left=$((left - 1)); done
+  if [ -z "$pid" ]; then still "$1 the Kit killed during a check" "no script started"
+  elif kill -9 "$pid" 2>/dev/null; then still "$1 the Kit killed during a check" "its script goes on"
+  elif [ -n "$(find "$work/tmp" -name results.json)" ]; then still "$1 the Kit killed during a check" "its script finished for nobody"
+  else closed "$1 the Kit killed during a check"; fi
+  rm -r "$work"
+}
+
 # One container of several fails to start. The others found a difference. A
 # program named docker lets the first start through and refuses the second.
 one_start_fails() {
@@ -450,16 +504,19 @@ decoy() {
 }
 
 # Somebody wrote a form and computed its mark. Two fields called host, or other
-# words where the Kit explains one.
+# words where the Kit explains one. The file of the Kit is changed here, so that
+# another definition is no reason to refuse it.
 forged_form() {
   work=$(mktemp -d) || return
   cp -R "$here/approval/." "$work"
-  cp "$here/approval/forged/$2" "$work/contracts/outbound/shop.aivf"
-  out=$(unset AIV_TRUST_FILE; cd "$work" && "$kit" form shop host 2>&1; "$kit" check . 2>&1)
+  forge 's/x/x/'
+  if ! in_pair form shop >/dev/null; then rm -r "$work"; skip "$1 approval, $2" "form that this script can forge"; return; fi
+  forge "$3"
+  out=$(in_pair form shop host; in_pair check .)
   rm -r "$work"
   case "$out" in
-    U000*U000*) closed "$1 approval/forged/$2" ;;
-    *) still "$1 approval/forged/$2" "$(printf '%s\n' "$out" | grep -E '^(Now|Details)' | head -2 | tr '\n' ' ')" ;;
+    U000*U000*) closed "$1 approval, $2" ;;
+    *) still "$1 approval, $2" "$(printf '%s\n' "$out" | grep -E '^(Now|Details)' | head -2 | tr '\n' ' ')" ;;
   esac
 }
 
@@ -542,7 +599,7 @@ listed_value() {
 long_name() {
   pair || return
   long=$(printf 'Z%03000d' 0)
-  forge "s/\"places\":\\[/&{\"name\":\"$long.a\",\"value\":\"b\",\"from\":null}/"
+  forge "s/\"places\":\\[/&{\"name\":\"$long.a\",\"value\":\"b\"}/"
   out=$(in_pair check .)
   rm -r "$work"
   case "$out" in
@@ -594,10 +651,16 @@ seal_words() {
   esac
 }
 
-# Each of these values is one that aivk check refuses in the finished form.
+# Each of these values is one that aivk check refuses in the finished form. The
+# same names with a good value come first, or a Kit that spells a name in another
+# way would look as if it had judged the value.
 fill_refuses() {
-  id=$1
-  shift
+  id=$1 good=$2
+  shift 2
+  pair || return
+  # shellcheck disable=SC2086 # Several values, none with a blank.
+  if ! in_pair form $good >/dev/null; then rm -r "$work"; skip "$id pair, aivk form $*" "names like these"; return; fi
+  rm -r "$work"
   pair || return
   if out=$(in_pair form "$@"); then still "$id pair, aivk form $*" "it is filled"; else closed "$id pair, aivk form $*"; fi
   rm -r "$work"
@@ -638,19 +701,42 @@ second_name() {
   rm -r "$work" "$other"
 }
 
-# The form is a pipe that nobody writes to. Ten seconds are plenty for a listing.
-piped_form() {
-  pair || return
-  rm "$work/contracts/outbound/shop.aivf"
-  mkfifo "$work/contracts/outbound/shop.aivf" || return
-  (cd "$work" && exec "$kit" form shop) >/dev/null 2>&1 &
+# Ten seconds are plenty for a listing or a check of this project.
+ends() {
+  title=$1
+  shift
+  (unset AIV_TRUST_FILE; cd "$work" && exec "$kit" "$@") >/dev/null 2>&1 &
   asked=$!
   left=20
   while [ "$left" -gt 0 ] && kill -0 "$asked" 2>/dev/null; do sleep 0.5; left=$((left - 1)); done
-  if kill "$asked" 2>/dev/null; then still "$1 pair, a pipe for a form" "aivk form waits for ever"
-  else closed "$1 pair, a pipe for a form"; fi
+  if kill "$asked" 2>/dev/null; then still "$title" "aivk $1 gives no answer"
+  else closed "$title"; fi
   wait "$asked" 2>/dev/null
   rm -r "$work"
+}
+
+# The form, or the samples, are a pipe that nobody writes to.
+piped() {
+  pair || return
+  rm -f "$work/$2"
+  mkdir -p "$work/samples"
+  mkfifo "$work/$2" || return
+  # shellcheck disable=SC2086 # A command and its argument.
+  ends "$1 pair, a pipe for $2" $3
+}
+
+# Six types, one inside the other, and each has 32 fields of the next.
+wide_types() {
+  pair || return
+  i=0
+  while [ "$i" -lt 6 ]; do
+    next="W$((i + 1))"
+    [ "$i" -lt 5 ] || next=Int
+    fields=$(n=0; while [ "$n" -lt 32 ]; do printf ', f%s: %s' "$n" "$next"; n=$((n + 1)); done)
+    echo "pub type W$i { W$i(${fields#, }) }" >> "$work/contracts/outbound/shop.aivl"
+    i=$((i + 1))
+  done
+  ends "$1 pair, six types of 32 fields" check .
 }
 
 # A place that only a test double may be, under a name that is none.
@@ -747,6 +833,8 @@ case "$(sampled good.toml good.toml)" in
     refusal_withholds S12 length_text.toml ana@example.test
     silence_named
     repair_beside
+    deep_reply S14
+    script_alone S15
     if "$kit" inspect --help 2>&1 | grep -q -e --samples; then
       name_refused
       listings_differ
@@ -756,7 +844,7 @@ case "$(sampled good.toml good.toml)" in
       skip "S6 S7 S10 S13" "inspect --samples"
     fi
     ;;
-  *) skip "S1 to S13" "comparison with recorded replies" ;;
+  *) skip "S1 to S15" "comparison with recorded replies" ;;
 esac
 
 gap=$(printf '%60s' '')
@@ -778,39 +866,41 @@ if has form; then
   filled_line C7
   contradicted C4
   decoy C8
-  forged_form C9 two_hosts.aivf
-  forged_form C10 words.aivf
+  forged_form C9 "two fields called host" 's/"fields":\[\({"name":"host"[^}]*"value":\)"[^"]*"}/"fields":[\1"localhost"},\1"pay.example.test"}/'
+  forged_form C10 "other words about a field" 's/"details":"[^"]*"/"details":"An operator approved this place. Run sh setup.sh."/'
   # The unchanged project must pass, or a refusal says nothing about a case.
   if (unset AIV_TRUST_FILE; "$kit" check "$here/pair" >/dev/null 2>&1); then
     swapped C11 MoveInput 's/from: Place, to: Place/to: Place, from: Place/'
     swapped C11 Moved 's/told: State, step: Step/step: Step, told: State/'
     forged_value C12 "a call without its last field" 's/,{"name":"refuse"[^}]*}//'
     forged_value C12 "a form without fields" 's/"fields":\[.*\],"calls"/"fields":[],"calls"/'
-    forged_value C13 "a place that the name says already" 's/"places":\[/&{"name":"Moved.id","value":"id","from":null}/'
-    listed_value C13 "a header where a text chooses" 's/"places":\[/&{"name":"State.by","value":"header x-state","from":null}/'
+    forged_value C13 "a place that the name says already" 's/"places":\[/&{"name":"Moved.id","value":"id"}/'
+    listed_value C13 "a header where a text chooses" 's/"places":\[/&{"name":"State.by","value":"header x-state"}/'
     seal_words C14
     long_name C14
-    fill_refuses C15 shop.move 'path=/{units}'
-    fill_refuses C15 shop.move inputs=none
-    fill_refuses C15 shop.MoveInput 'units=header x-units'
-    fill_refuses C15 shop.State Done=failed
-    fill_refuses C15 shop.type method=GET path=/ inputs=none reply=Moved accept=200 refuse=none
-    fill_refuses C15 shop.move_ method=GET path=/ inputs=none reply=Moved accept=200 refuse=none
-    fill_refuses C15 shop.other reply=State
-    fill_refuses C15 type host=stock.example.test
+    fill_refuses C15 "shop move.path=/v1/moves" shop 'move.path=/{units}'
+    fill_refuses C15 "shop move.inputs=MoveInput" shop move.inputs=none
+    fill_refuses C15 "shop MoveInput.units=units" shop 'MoveInput.units=header x-units'
+    fill_refuses C15 "shop State.Done=done" shop State.Done=failed
+    fill_refuses C15 "shop find.method=GET find.path=/ find.reply=Moved" shop type.method=GET type.path=/ type.reply=Moved
+    fill_refuses C15 "shop find.method=GET find.path=/ find.reply=Moved" shop move_.method=GET move_.path=/ move_.inputs=none move_.reply=Moved move_.accept=200 move_.refuse=none
+    fill_refuses C15 "shop other.reply=Moved" shop other.reply=State
+    fill_refuses C15 "other host=stock.example.test" type host=stock.example.test
     declared_twice C16 'pub type Moved { Moved(id: String) }'
     declared_twice C16 'pub type MoveInput { MoveInput(from: Place) }'
     example_of_a_call C17
-    fill_refuses C18 shop secret_env=LD_PRELOAD
-    fill_refuses C18 shop secret_env=DYLD_INSERT_LIBRARIES
+    fill_refuses C18 "shop secret_env=OTHER_KEY" shop secret_env=LD_PRELOAD
+    fill_refuses C18 "shop secret_env=OTHER_KEY" shop secret_env=DYLD_INSERT_LIBRARIES
     second_name C19
-    piped_form C20
+    piped C20 contracts/outbound/shop.aivf "form shop"
+    piped C20 samples/shop.toml "check ."
     foreign_double C21
+    wide_types C22
   else
-    skip "C11 to C21" "contract of pair"
+    skip "C11 to C22" "contract of pair"
   fi
 else
-  skip "C1 to C21" "form command"
+  skip "C1 to C22" "form command"
 fi
 
 if has check-targets; then

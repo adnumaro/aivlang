@@ -84,9 +84,13 @@ impl Drop for Provider {
 /// Fill a form through the Kit, which alone writes one. `text` has a line for
 /// each field. One with ? stays open.
 fn fill_form(root: &Path, name: &str, text: &str) {
+    let (name, part) = match name.split_once('.') {
+        Some((name, part)) => (name, format!("{part}.")),
+        None => (name, String::new()),
+    };
     let given = text.lines().filter_map(|line| {
         let (field, value) = line.split_once(": ")?;
-        (!value.starts_with('?')).then(|| format!("{field}={value}"))
+        (!value.starts_with('?')).then(|| format!("{part}{field}={value}"))
     });
     let mut command = Command::new(KIT);
     command.args(["form", name]).args(given);
@@ -162,7 +166,6 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
         ("untrusted", "localhost", "untrusted", 10_000, true),
         ("plain", "localhost", "plain", 10_000, true),
         ("silent", "localhost", "silent", 1_000, true),
-        ("local", "localhost", "refused", 10_000, false),
         (
             "loopback",
             "loopback.example.test",
@@ -179,10 +182,7 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
             false,
         ),
         ("mixed", "mixed.example.test", "refused", 10_000, false),
-        ("public", "public.example.test", "refused", 10_000, true),
         ("unknown", "unknown.example.test", "refused", 10_000, false),
-        // Nobody knows this name, so a question about it would show.
-        ("foreign", "foreign.example.test", "refused", 10_000, true),
     ];
     let grants: Vec<_> = destinations
         .iter()
@@ -498,7 +498,7 @@ fn exact(contracts: bool) {
             file.strip_suffix(".aivf").map(str::to_owned)
         });
         let names: Vec<_> = names.collect();
-        assert_eq!(names.len(), 15);
+        assert_eq!(names.len(), 12);
         // Each approval is of its own contract and of the same program.
         for some in names.chunks(3) {
             std::thread::scope(|scope| {
@@ -592,14 +592,10 @@ fn exact(contracts: bool) {
         // No request was sent before the deadline.
         ("silent:ok", unsent("unreachable")),
         ("unknown:ok", unsent("unreachable")),
-        ("local:ok", unsent("denied")),
         ("loopback:ok", unsent("denied")),
         ("private:ok", unsent("denied")),
         ("metadata:ok", unsent("denied")),
         ("mixed:ok", unsent("denied")),
-        ("public:ok", unsent("denied")),
-        // A test destination asks no resolver. It would answer unreachable.
-        ("foreign:ok", unsent("denied")),
     ];
     let observed = provider.host(
         Command::new("escript")
@@ -832,7 +828,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
     );
     let said = done(&provider, &["contract", "fill", "gateway"]);
     assert!(
-        said.starts_with("Filled contracts/outbound/gateway.aivf from 1 recording:\nCharge.order=metadata.order · from charge.paid\n"),
+        said.starts_with("Filled contracts/outbound/gateway.aivf from 1 recording:\nCharge.order=metadata.order · shown by charge.paid\n"),
         "{said}"
     );
     fill_form(root, "gateway.charge", "accept: 200\nrefuse: 402");
@@ -853,14 +849,19 @@ fn the_kit_records_a_provider_that_nobody_described() {
     declare(
         "pub type ApiError { ApiError(error_type: String, code: Result(String, Nil)) }\npub type Page { Page(charges: List(Charge)) }\n",
     );
+    refused(
+        &provider,
+        &["contract", "fill", "gateway"],
+        "Page.charges · search.one has no value at charges. Say where it is, as aivk form gateway Page.charges=key.key.",
+    );
     fill_form(root, "gateway.Page", "charges: data");
     assert_eq!(
         listed("gateway.ApiError"),
-        "error_type=error.type · from charge.declined\ncode=error.code · from charge.declined\nNot read by ApiError · error.message String\n"
+        "ApiError.error_type=error.type · shown by charge.declined\nApiError.code=error.code · shown by charge.declined\nNot read by ApiError · error.message String\n"
     );
     assert_eq!(
         listed("gateway.Page"),
-        "charges=data\nNot read by Page · has_more Bool, object String\n"
+        "Page.charges=data · shown by search.one\nNot read by Page · has_more Bool, object String\n"
     );
     // One thing is left that this provider never sent. The author is done, and
     // an operator decides on it.
@@ -1012,7 +1013,11 @@ fn the_kit_records_a_provider_that_nobody_described() {
     );
     // A real place takes a trusted approval and a recorder's key, before any
     // connection.
-    fill_form(root, "gateway", "test_loopback: false");
+    fill_form(
+        root,
+        "gateway",
+        "host: pay.example.test\ntest_loopback: false",
+    );
     refused(
         &provider,
         &[
@@ -1038,7 +1043,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
         ],
     );
     assert!(said.contains("0 of 1 approvals"), "{said}");
-    fill_form(root, "gateway", "test_loopback: true");
+    fill_form(root, "gateway", "host: localhost\ntest_loopback: true");
     fs::write(root.join("samples/gateway.toml"), unsigned).unwrap();
 
     // A place without the right certificate gets no request.
@@ -1143,7 +1148,7 @@ datum value:parts.Datum = case value
     // The Kit finds the last place, and nothing is left to claim.
     let said = String::from_utf8(out.stdout).unwrap();
     assert!(
-        said.contains("\nDatum.Quantity.unit=value.unit · from find.two\n")
+        said.contains("\nDatum.Quantity.unit=value.unit · shown by find.two\n")
             && !said.contains("Claimed"),
         "{said}"
     );

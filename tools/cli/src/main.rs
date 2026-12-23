@@ -366,10 +366,10 @@ enum Action {
     },
     /// List the fields of a form in contracts/, each with its value or with what it takes, or fill them.
     Form {
-        /// A destination, as gateway, one of its calls, as gateway.charge, or a type, as gateway.Charge. Never a path.
+        /// A destination, as gateway. To list a part of it, one of its calls, as gateway.charge, or a type, as gateway.Charge. Never a path.
         #[arg(required_unless_present = "file")]
         name: Option<String>,
-        /// Values to fill in, as host=localhost port=8443.
+        /// Values to fill in by their whole names, as host=localhost charge.path=/v1/charges Charge.order=metadata.order. A name alone tells about it.
         #[arg(value_name = "FIELD=VALUE")]
         values: Vec<String>,
         /// Take this call out of its destination.

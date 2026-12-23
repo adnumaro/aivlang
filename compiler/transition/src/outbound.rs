@@ -191,6 +191,103 @@ pub struct Template {
     pub body: Vec<usize>,
 }
 
+/// Where a destination breaks a rule. Rows count from zero.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum At {
+    /// A key of the destination, as host.
+    Key(&'static str),
+    /// All calls together.
+    Calls,
+    /// A call and its key, as path.
+    Call(String, &'static str),
+    /// A call and a name in its path.
+    Piece(String, String),
+    /// A call and the row of an input.
+    Input(String, usize),
+    /// A type and its row.
+    Type(String, Option<usize>),
+    /// A choice, one of its cases and a row of that.
+    Case(String, usize, Option<usize>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fault {
+    pub at: At,
+    /// An earlier row that has a part in it.
+    pub with: Option<usize>,
+    pub why: &'static str,
+}
+
+impl Fault {
+    fn new(at: At, why: &'static str) -> Self {
+        let with = None;
+        Self { at, with, why }
+    }
+}
+
+/// What the compiler accepts as a type and the host cannot decode or send. A
+/// contract refuses it with one of these sentences, and the book lists them all.
+pub mod limit {
+    pub const TYPE: &str = "A type has at most 64 letters and digits, and no name of the language or of outbound, such as List or Outcome.";
+    pub const CONSTRUCTOR: &str = "A constructor has at most 64 letters and digits.";
+    pub const FIELD: &str = "A field has at most 64 characters, and none is called by.";
+    pub const PARAMETERS: &str = "A type has no parameters.";
+    pub const IMPORT: &str = "The file imports nothing.";
+    pub const KIND: &str = "The type of a field is String, Int, Bool, a type of this file, List(T), or Result(T, Nil) for a value that may be missing.";
+    pub const UNNAMED: &str = "Each field has a name. Two go without: the one value of a type that keeps inputs apart, as Order(String), and one Other(String), which carries any other text.";
+    pub const COUNT: &str =
+        "A type has 1 to 64 fields, or 1 to 64 constructors beside Other(String).";
+    pub const DEPTH: &str = "Types nest at most six deep, and none contains itself.";
+    pub const SIZE: &str = "A type has at most 4096 fields and texts, where those of a type inside it count each time it stands there.";
+    pub const TAKEN: &str =
+        "Only the inputs of a call have their name, as ChargeInput for a call charge.";
+    pub const INPUT: &str = "The inputs of a call are a record. Each is a String, Int, Bool, a closed set or a type that wraps one of the first three.";
+    pub const INPUTS: &str = "A call has at most 32 inputs.";
+    pub const REPLY: &str =
+        "What comes back holds no type that keeps inputs apart and no inputs of a call.";
+    pub const ALL: [&str; 14] = [
+        TYPE,
+        CONSTRUCTOR,
+        FIELD,
+        PARAMETERS,
+        IMPORT,
+        KIND,
+        UNNAMED,
+        COUNT,
+        DEPTH,
+        SIZE,
+        TAKEN,
+        INPUT,
+        INPUTS,
+        REPLY,
+    ];
+}
+
+/// The rules about values and places, in the words of a contract.
+pub mod rule {
+    pub const VALUE: &str = "This value is not accepted.";
+    pub const DOUBLE: &str = "localhost is the one host of a test double. With host=localhost set test_loopback=true, and with any other host set it to false.";
+    pub const CALLS: &str = "A destination has at most 32 calls.";
+    pub const ALIKE: &str = "Another call has inputs of the same name. Choose another name.";
+    pub const UNKNOWN: &str = "It is no input of this call.";
+    pub const CARRIES: &str = "A header and the path carry a String.";
+    pub const HEADER: &str = "Use a lowercase header name that is not in fixed and that no other input uses. The host owns framing, cookies and authorization.";
+    pub const KEYED: &str = "{key} and {value} read an object that the provider sends. An input has a place of its own.";
+    pub const TWICE: &str = "The path of the call takes this value, and a value goes to one place. For the other, declare a second input of the same type.";
+    pub const COVERED: &str = "Another input already fills this place in the body.";
+    pub const BODILESS: &str = "This call sends no body. An input goes into the path or a header.";
+    pub const RECORD: &str = "Name a record of the destination's types.";
+    pub const STATUS: &str = "List each status once across accept and refuse.";
+    pub const ERROR: &str =
+        "A call lists refuse, so name the record that a refusal carries, as error=Problem.";
+    pub const TEXTS: &str = "Another constructor of this type has this text.";
+    pub const ENTRY: &str = "A record with {key} has one such field, a String, and stands in a List. {value} stands beside a {key}.";
+}
+
+/// How many fields and texts a type has, with every type inside it written out,
+/// as the plan of the host does.
+const SIZE: usize = 4096;
+
 fn https() -> u16 {
     443
 }
@@ -305,30 +402,31 @@ fn text_name(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
 }
 
-/// The rows of a record, or the index of the first that is not accepted.
-fn fields(rows: &[String]) -> Result<Vec<Field>, usize> {
+/// The rows of a record. One that is not accepted is a fault and no field.
+fn fields(rows: &[String], at: impl Fn(usize) -> At, found: &mut Vec<Fault>) -> Vec<Field> {
     let mut seen = BTreeSet::new();
-    rows.iter()
-        .enumerate()
-        .map(|(i, row)| {
-            let mut field = || {
-                let (name, rest) = row.split_once(':')?;
-                let (kind, path) = rest.split_once('@').unwrap_or((rest, name));
-                let path = match path {
-                    KEY => vec![KEY.into()],
-                    VALUE => Vec::new(),
-                    path => place(path)?,
-                };
-                (service_name(name) && seen.insert(name)).then_some(())?;
-                Some(Field {
-                    name: name.into(),
-                    kind: Kind::parse(kind)?,
-                    path,
-                })
+    let mut fields = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        let field = || {
+            let (name, rest) = row.split_once(':')?;
+            let (kind, path) = rest.split_once('@').unwrap_or((rest, name));
+            let path = match path {
+                KEY => vec![KEY.into()],
+                VALUE => Vec::new(),
+                path => place(path)?,
             };
-            field().ok_or(i)
-        })
-        .collect()
+            Some(Field {
+                name: Some(name).filter(|name| service_name(name))?.into(),
+                kind: Kind::parse(kind)?,
+                path,
+            })
+        };
+        match field().filter(|field| seen.insert(field.name.clone())) {
+            Some(field) => fields.push(field),
+            None => found.push(Fault::new(at(i), rule::VALUE)),
+        }
+    }
+    fields
 }
 
 /// `charge_card` and `charge-card` both become `ChargeCard`.
@@ -345,6 +443,23 @@ pub fn pascal(text: &str) -> String {
 /// The request record that a queued call builds from a committed value.
 pub fn input_type(call: &str) -> String {
     pascal(call) + "Input"
+}
+
+/// The headers with a constant text, and those of a reply that the program reads.
+pub fn fixed_headers(all: &BTreeMap<String, String>) -> bool {
+    all.len() <= 16
+        && all
+            .iter()
+            .all(|(name, text)| request_header(name) && header_text(text))
+}
+
+pub fn kept_headers(all: &[String]) -> bool {
+    let once: BTreeSet<_> = all.iter().collect();
+    once.len() == all.len()
+        && all.len() <= 8
+        && all
+            .iter()
+            .all(|name| header_name(name) && name != "set-cookie")
 }
 
 pub fn dns_name(host: &str) -> bool {
@@ -461,7 +576,9 @@ pub fn request_header(name: &str) -> bool {
 impl Destination {
     /// Named types with resolved references. None for any invalid declaration.
     pub fn shapes(&self) -> Option<BTreeMap<String, Shape>> {
-        self.shaped().ok()
+        let mut found = Vec::new();
+        let shapes = self.shaped(&mut found);
+        found.is_empty().then_some(shapes)
     }
 
     /// What the program calls a text of a type.
@@ -473,318 +590,436 @@ impl Destination {
         .unwrap_or_default()
     }
 
-    /// The same, or the key of the first declaration that is not accepted:
-    /// `types.Charge`, or `types.Charge.2` for its third row.
-    fn shaped(&self) -> Result<BTreeMap<String, Shape>, String> {
+    /// The types and everything that is not accepted in them.
+    fn shaped(&self, found: &mut Vec<Fault>) -> BTreeMap<String, Shape> {
         let mut shapes = BTreeMap::new();
         // All constructors share the namespace of one generated module.
         let mut constructors: BTreeSet<_> = self.calls.keys().map(|c| input_type(c)).collect();
         let distinct = self.calls.values().flat_map(|c| c.distinct.values());
         for name in distinct.collect::<BTreeSet<_>>() {
-            if !type_name(name) || !constructors.insert(name.clone()) {
-                return Err(format!("types.{name}"));
+            let at = At::Type(name.clone(), None);
+            if !type_name(name) {
+                found.push(Fault::new(at, limit::TYPE));
+            } else if !constructors.insert(name.clone()) {
+                found.push(Fault::new(at, limit::TAKEN));
             }
         }
+        // A record is its own constructor, and so is what carries any other text.
+        let records = self.types.iter();
+        let records = records.filter(|(_, rows)| rows.iter().any(|row| row.contains(':')));
+        let others = self.choices.iter();
+        let others = others.filter_map(|(name, choice)| Some((name, choice.other.as_ref()?)));
+        for (of, name) in records.map(|(name, _)| (name, name)).chain(others) {
+            let nominal = name.starts_with(|c: char| c.is_ascii_uppercase())
+                && name.bytes().all(|b| b.is_ascii_alphanumeric());
+            let at = At::Type(of.clone(), None);
+            if !nominal || name.len() > 64 {
+                found.push(Fault::new(at, limit::CONSTRUCTOR));
+            } else if !constructors.insert(name.clone()) {
+                found.push(Fault::new(at, limit::TAKEN));
+            }
+        }
+        // One text of a type, with the constructor that the program sees.
+        let mut named = |of: &str, before: &[&Text], text: &str| {
+            let name = self.constructor(of, text);
+            let (mut with, mut why) = (None, None);
+            if !text_name(text) || name.is_empty() {
+                why = Some(rule::VALUE);
+            } else if let Some(i) = before.iter().position(|known| known.text == text) {
+                (with, why) = (Some(i), Some(rule::TEXTS));
+            } else if !constructors.insert(name.clone()) {
+                why = Some(limit::TAKEN);
+            }
+            let text = text.to_owned();
+            (Text { text, name }, with, why)
+        };
         for (name, rows) in &self.types {
-            let whole = || format!("types.{name}");
-            let row = |i: usize| format!("types.{name}.{i}");
-            if !type_name(name) || !(1..=64).contains(&rows.len()) {
-                return Err(whole());
+            let row = |i| At::Type(name.clone(), Some(i));
+            let whole = |why| Fault::new(At::Type(name.clone(), None), why);
+            if !type_name(name) {
+                found.push(whole(limit::TYPE));
+            }
+            if !(1..=64).contains(&rows.len()) {
+                found.push(whole(limit::COUNT));
             }
             let shape = if rows.iter().any(|row| row.contains(':')) {
-                if !constructors.insert(name.clone()) {
-                    return Err(whole());
-                }
-                Shape::Record(fields(rows).map_err(row)?)
+                Shape::Record(fields(rows, row, found))
             } else {
-                let mut texts = Vec::new();
+                let mut texts: Vec<Text> = Vec::new();
                 for (i, text) in rows.iter().enumerate() {
-                    let constructor = self.constructor(name, text);
-                    let named = text_name(text) && !constructor.is_empty();
-                    if !named || !constructors.insert(constructor.clone()) {
-                        return Err(row(i));
-                    }
-                    let (text, name) = (text.clone(), constructor);
-                    texts.push(Text { text, name });
+                    let (text, with, why) = named(name, &texts.iter().collect::<Vec<_>>(), text);
+                    found.extend(why.map(|why| Fault {
+                        with,
+                        ..Fault::new(row(i), why)
+                    }));
+                    texts.push(text);
                 }
                 Shape::Set(texts)
             };
             shapes.insert(name.clone(), shape);
         }
         for (name, choice) in &self.choices {
-            let whole = || format!("choices.{name}");
-            let other = choice.other.as_ref();
-            let valid = other.is_none_or(|other| type_name(other));
-            let other = other.cloned();
-            let free = valid && other.iter().all(|o| constructors.insert(o.clone()));
-            let by = place(&choice.by).filter(|_| {
-                free && type_name(name)
-                    && !shapes.contains_key(name)
-                    && (1..=64).contains(&choice.cases.len())
-            });
-            let by = by.ok_or_else(whole)?;
-            let mut cases = Vec::new();
-            for (i, case) in choice.cases.iter().enumerate() {
-                let at = format!("choices.{name}.{i}");
-                let constructor = self.constructor(name, &case.text);
-                let named = text_name(&case.text) && !constructor.is_empty();
-                if !named || !constructors.insert(constructor.clone()) {
-                    return Err(at);
+            let whole = |why| Fault::new(At::Type(name.clone(), None), why);
+            let by = place(&choice.by);
+            for (good, why) in [
+                (type_name(name), limit::TYPE),
+                (!shapes.contains_key(name), limit::TAKEN),
+                ((1..=64).contains(&choice.cases.len()), limit::COUNT),
+                (by.is_some(), rule::VALUE),
+            ] {
+                if !good {
+                    found.push(whole(why));
                 }
-                let rows = fields(&case.rows).map_err(|row| format!("{at}.{row}"))?;
-                // A case is an object with keys of its own.
-                if let Some(row) = rows.iter().position(|f| f.is_key() || f.path.is_empty()) {
-                    return Err(format!("{at}.{row}"));
-                }
-                let (text, name) = (case.text.clone(), constructor);
-                cases.push((Text { text, name }, rows));
             }
+            let mut cases: Vec<(Text, Vec<Field>)> = Vec::new();
+            for (i, case) in choice.cases.iter().enumerate() {
+                let at = |row| At::Case(name.clone(), i, row);
+                let before: Vec<_> = cases.iter().map(|(text, _)| text).collect();
+                let (text, with, why) = named(name, &before, &case.text);
+                found.extend(why.map(|why| Fault {
+                    with,
+                    ..Fault::new(at(None), why)
+                }));
+                let rows = fields(&case.rows, |row| at(Some(row)), found);
+                if rows.len() > 64 {
+                    found.push(Fault::new(at(None), limit::COUNT));
+                }
+                // A case is an object with keys of its own.
+                let entries = rows.iter().enumerate();
+                let entries = entries.filter(|(_, f)| f.is_key() || f.path.is_empty());
+                found.extend(entries.map(|(row, _)| Fault::new(at(Some(row)), rule::ENTRY)));
+                cases.push((text, rows));
+            }
+            let by = by.unwrap_or_default();
+            let other = choice.other.clone();
             shapes.insert(name.clone(), Shape::Choice { by, cases, other });
         }
-        self.entries(&shapes)?;
-        // References resolve and cannot form a cycle.
-        fn depth(name: &str, shapes: &BTreeMap<String, Shape>, left: usize) -> Option<()> {
-            let left = left.checked_sub(1)?;
-            for field in shapes.get(name)?.fields() {
-                if let Some(next) = field.kind.reference() {
-                    depth(next, shapes, left)?;
-                }
-            }
-            Some(())
-        }
-        for name in shapes.keys() {
-            depth(name, &shapes, 6).ok_or_else(|| self.named(name))?;
-        }
-        Ok(shapes)
+        self.entries(&shapes, found);
+        self.nested(&shapes, found);
+        shapes
     }
 
-    fn named(&self, name: &str) -> String {
-        let kind = match self.choices.contains_key(name) {
-            true => "choices",
-            false => "types",
+    fn spot(&self, name: &str, row: usize) -> At {
+        let Some(choice) = self.choices.get(name) else {
+            return At::Type(name.into(), Some(row));
         };
-        format!("{kind}.{name}")
+        let mut left = row;
+        for (i, case) in choice.cases.iter().enumerate() {
+            if left < case.rows.len() {
+                return At::Case(name.into(), i, Some(left));
+            }
+            left -= case.rows.len();
+        }
+        At::Type(name.into(), None)
     }
 
     /// A record with a key is an entry of an object. It has one key, a String,
     /// and stands in a list. Only an entry reads a whole value.
-    fn entries(&self, shapes: &BTreeMap<String, Shape>) -> Result<(), String> {
+    fn entries(&self, shapes: &BTreeMap<String, Shape>, found: &mut Vec<Fault>) {
         for (name, shape) in shapes {
             let entry = shape.is_entry();
             let mut keys = 0;
             for (i, field) in shape.fields().into_iter().enumerate() {
                 keys += usize::from(field.is_key());
-                let inner = field.kind.reference().and_then(|name| shapes.get(name));
+                let inner = field.kind.reference().map(|name| shapes.get(name));
+                if matches!(inner, Some(None)) {
+                    found.push(Fault::new(self.spot(name, i), limit::REPLY));
+                }
+                let inner = inner.flatten();
                 let alone = inner.is_some_and(Shape::is_entry) && !field.kind.listed();
-                let wrong = field.is_key() && (keys > 1 || field.kind != Kind::String)
-                    || field.path.is_empty() && !entry
-                    || alone;
-                if wrong {
-                    // The row of a record. A case is named as a whole.
-                    return Err(match shape {
-                        Shape::Record(_) => format!("types.{name}.{i}"),
-                        _ => self.named(name),
-                    });
+                let whole = matches!(shape, Shape::Record(_)) && field.path.is_empty() && !entry;
+                if field.is_key() && (keys > 1 || field.kind != Kind::String) || whole || alone {
+                    found.push(Fault::new(self.spot(name, i), rule::ENTRY));
                 }
             }
         }
-        Ok(())
+    }
+
+    /// A type nests at most six deep and never in itself. Written out in full it
+    /// has a size that a build can hold. After each round one more level is known,
+    /// so a wide type costs no more than a narrow one.
+    fn nested(&self, shapes: &BTreeMap<String, Shape>, found: &mut Vec<Fault>) {
+        let mut known: BTreeMap<&str, usize> = BTreeMap::new();
+        for _ in 0..6 {
+            let size = |shape: &Shape| {
+                let texts = match shape {
+                    Shape::Set(texts) => texts.len(),
+                    Shape::Choice { cases, .. } => cases.len(),
+                    Shape::Record(_) => 0,
+                };
+                shape.fields().iter().try_fold(texts, |sum, field| {
+                    let inner = field.kind.reference();
+                    let inner = inner.filter(|name| shapes.contains_key(*name));
+                    let inner = inner.map_or(Some(0), |name| known.get(name).copied())?;
+                    Some(sum.saturating_add(inner).saturating_add(1))
+                })
+            };
+            let new = shapes.iter();
+            let new = new.filter(|(name, _)| !known.contains_key(name.as_str()));
+            let new: Vec<_> = new
+                .filter_map(|(name, shape)| Some((name.as_str(), size(shape)?)))
+                .collect();
+            known.extend(new);
+        }
+        for name in shapes.keys() {
+            let why = match known.get(name.as_str()) {
+                None => limit::DEPTH,
+                Some(size) if *size > SIZE => limit::SIZE,
+                Some(_) => continue,
+            };
+            found.push(Fault::new(At::Type(name.clone(), None), why));
+        }
     }
 }
 
 impl Call {
-    fn pieces(&self, find: impl Fn(&str) -> Option<usize>) -> Option<Vec<Piece>> {
-        if path_fault(&self.path).is_some() {
-            return None;
-        }
-        let mut pieces = Vec::new();
-        let mut rest = self.path.as_str();
-        while let Some((text, tail)) = rest.split_once('{') {
-            let (name, after) = tail.split_once('}')?;
-            pieces.extend([Piece::Text(text.into()), Piece::Input(find(name)?)]);
-            rest = after;
-        }
-        pieces.push(Piece::Text(rest.into()));
-        Some(pieces)
+    pub fn template(&self, shapes: &BTreeMap<String, Shape>) -> Option<Template> {
+        let mut found = Vec::new();
+        let template = self.placed("", &BTreeMap::new(), shapes, &mut found);
+        found.is_empty().then_some(template)
     }
 
-    pub fn template(&self, shapes: &BTreeMap<String, Shape>) -> Option<Template> {
-        let inputs = fields(&self.inputs).ok()?;
-        let sendable = |field: &Field| {
-            !field.is_key()
-                && !field.path.is_empty()
-                && match &field.kind {
-                    Kind::String | Kind::Int | Kind::Bool => true,
-                    Kind::Named(name) => matches!(shapes.get(name), Some(Shape::Set(_))),
-                    Kind::List(_) | Kind::Optional(_) => false,
+    /// The template of the request, and everything that is not accepted in it.
+    fn placed(
+        &self,
+        call: &str,
+        fixed: &BTreeMap<String, String>,
+        shapes: &BTreeMap<String, Shape>,
+        found: &mut Vec<Fault>,
+    ) -> Template {
+        let key = |key| At::Call(call.into(), key);
+        let row = |i| At::Input(call.into(), i);
+        let bodiless = matches!(self.method.as_str(), "GET" | "DELETE");
+        if !bodiless && !matches!(self.method.as_str(), "POST" | "PUT" | "PATCH") {
+            found.push(Fault::new(key("method"), rule::VALUE));
+        }
+        let inputs = fields(&self.inputs, row, found);
+        if inputs.len() > 32 {
+            found.push(Fault::new(key("inputs"), limit::INPUTS));
+        }
+        let mut odd = BTreeSet::new();
+        for (i, field) in inputs.iter().enumerate() {
+            let sends = match &field.kind {
+                Kind::String | Kind::Int | Kind::Bool => true,
+                Kind::Named(name) => matches!(shapes.get(name), Some(Shape::Set(_))),
+                Kind::List(_) | Kind::Optional(_) => false,
+            };
+            if !sends || field.is_key() || field.path.is_empty() {
+                let why = if sends { rule::KEYED } else { limit::INPUT };
+                found.push(Fault::new(row(i), why));
+                odd.insert(i);
+            }
+        }
+        let find = |name: &str| inputs.iter().position(|field| field.name == name);
+        let text = |i: usize| inputs[i].kind == Kind::String;
+        let mut path = Vec::new();
+        let mut placed = BTreeSet::new();
+        if path_fault(&self.path).is_some() {
+            found.push(Fault::new(key("path"), rule::VALUE));
+        } else {
+            let mut rest = self.path.as_str();
+            while let Some((before, tail)) = rest.split_once('{') {
+                let (name, after) = tail.split_once('}').expect("a path without a fault");
+                path.push(Piece::Text(before.into()));
+                match find(name) {
+                    Some(i) => {
+                        if !text(i) {
+                            let at = At::Piece(call.into(), name.into());
+                            found.push(Fault::new(at, rule::CARRIES));
+                        }
+                        placed.insert(i);
+                        path.push(Piece::Input(i));
+                    }
+                    None => {
+                        let at = At::Piece(call.into(), name.into());
+                        found.push(Fault::new(at, rule::UNKNOWN));
+                    }
                 }
-        };
-        let text = |name: &str| {
-            inputs
-                .iter()
-                .position(|field| field.name == name && field.kind == Kind::String)
-        };
-        let path = self.pieces(text)?;
-        let headers = self
-            .headers
-            .iter()
-            .map(|(name, input)| request_header(name).then_some((name.clone(), text(input)?)))
-            .collect::<Option<Vec<_>>>()?;
-        let mut placed: Vec<_> = path
-            .iter()
-            .filter_map(|p| match p {
-                Piece::Input(i) => Some(*i),
-                Piece::Text(_) => None,
-            })
-            .chain(headers.iter().map(|(_, i)| *i))
-            .collect();
-        placed.sort_unstable();
-        let distinct = placed.windows(2).all(|pair| pair[0] != pair[1]);
+                rest = after;
+            }
+            path.push(Piece::Text(rest.into()));
+        }
+        let mut headers = Vec::new();
+        for (name, input) in &self.headers {
+            let Some(i) = find(input) else {
+                found.push(Fault::new(key("headers"), rule::UNKNOWN));
+                continue;
+            };
+            if !request_header(name) || fixed.contains_key(name) {
+                found.push(Fault::new(row(i), rule::HEADER));
+            } else if !text(i) && !odd.contains(&i) {
+                found.push(Fault::new(row(i), rule::CARRIES));
+            }
+            if !placed.insert(i) {
+                found.push(Fault::new(row(i), rule::TWICE));
+            }
+            headers.push((name.clone(), i));
+        }
         let body: Vec<_> = (0..inputs.len()).filter(|i| !placed.contains(i)).collect();
-        // Two values cannot share a place, and one cannot contain another.
-        let separate = body.iter().enumerate().all(|(n, &a)| {
-            body[n + 1..].iter().all(|&b| {
-                let (a, b) = (&inputs[a].path, &inputs[b].path);
-                !a.starts_with(b) && !b.starts_with(a)
-            })
-        });
-        let method = match self.method.as_str() {
-            "GET" | "DELETE" => body.is_empty(),
-            "POST" | "PUT" | "PATCH" => true,
-            _ => false,
+        for (n, &b) in body.iter().enumerate().filter(|(_, b)| !odd.contains(b)) {
+            if bodiless {
+                found.push(Fault::new(row(b), rule::BODILESS));
+                continue;
+            }
+            // Two values cannot share a place, and one cannot contain another.
+            let covers = |a: &&usize| {
+                let (one, two) = (&inputs[**a].path, &inputs[b].path);
+                !odd.contains(*a) && (one.starts_with(two) || two.starts_with(one))
+            };
+            if let Some(a) = body[..n].iter().find(covers) {
+                let with = Some(*a);
+                let fault = Fault::new(row(b), rule::COVERED);
+                found.push(Fault { with, ..fault });
+            }
+        }
+        let plain = |name: &String| {
+            let own = find(name).map(|i| &inputs[i].kind);
+            matches!(own, Some(Kind::String | Kind::Int | Kind::Bool))
         };
-        (distinct
-            && separate
-            && method
-            && inputs.len() <= 32
-            && inputs.iter().all(sendable)
-            && self.distinct.keys().all(|name| {
-                inputs.iter().any(|input| {
-                    input.name == *name
-                        && matches!(input.kind, Kind::String | Kind::Int | Kind::Bool)
-                })
-            })
-            && matches!(shapes.get(&self.reply), Some(s @ Shape::Record(_)) if !s.is_entry()))
-        .then_some(Template {
+        if !self.distinct.keys().all(plain) {
+            found.push(Fault::new(key("inputs"), rule::VALUE));
+        }
+        if !record(shapes.get(&self.reply)) {
+            found.push(Fault::new(key("reply"), rule::RECORD));
+        }
+        Template {
             inputs,
             path,
             headers,
             body,
-        })
+        }
     }
 
-    fn statuses(&self) -> bool {
+    fn statuses(&self) -> Option<&'static str> {
+        let within = |list: &[u16], low, high| list.iter().all(|s| (low..=high).contains(s));
         let distinct: BTreeSet<_> = self.accept.iter().chain(&self.refuse).collect();
-        !self.accept.is_empty()
-            && distinct.len() == self.accept.len() + self.refuse.len()
-            && self.accept.iter().all(|s| (200..=299).contains(s))
-            && self.refuse.iter().all(|s| (400..=599).contains(s))
+        if self.accept.is_empty()
+            || !within(&self.accept, 200, 299)
+            || !within(&self.refuse, 400, 599)
+        {
+            return Some(rule::VALUE);
+        }
+        (distinct.len() != self.accept.len() + self.refuse.len()).then_some(rule::STATUS)
     }
+}
+
+/// A record that a body has as a whole.
+fn record(shape: Option<&Shape>) -> bool {
+    matches!(shape, Some(shape @ Shape::Record(_)) if !shape.is_entry())
 }
 
 impl Destination {
-    /// The first rule that this destination breaks: the key at fault and the
-    /// advice of the manifest. A contract file maps the key to its own line.
-    pub fn fault(&self) -> Option<(String, String)> {
+    /// Every rule that this destination breaks. The one place that has them, for
+    /// aiv.toml and for contracts.
+    pub fn faults(&self) -> Vec<Fault> {
         let d = self;
-        let at = |key: &str, message: &str| Some((key.to_owned(), message.to_owned()));
-        if !dns_name(&d.host) {
-            return at(
-                "host",
-                "Set host to one lowercase DNS name. Omit the scheme, port, path, credentials, wildcards and numeric addresses.",
-            );
-        }
-        for (key, valid) in [
+        let mut found = Vec::new();
+        for (key, good) in [
+            ("host", dns_name(&d.host)),
             ("port", d.port != 0),
             ("timeout_ms", (1..=60_000).contains(&d.timeout_ms)),
             ("max_bytes", (1..=1_048_576).contains(&d.max_bytes)),
+            ("body", matches!(d.body.as_str(), "json" | "form")),
+            ("fixed", fixed_headers(&d.fixed)),
+            ("keep", kept_headers(&d.keep)),
         ] {
-            if !valid {
-                return at(
-                    key,
-                    "Set timeout_ms from 1 to 60000 and max_bytes from 1 to 1048576. Omit port for 443.",
-                );
+            if !good {
+                found.push(Fault::new(At::Key(key), rule::VALUE));
             }
         }
-        let kept: BTreeSet<_> = d.keep.iter().collect();
-        for (key, valid) in [
-            ("body", matches!(d.body.as_str(), "json" | "form")),
-            (
-                "fixed",
-                d.fixed
-                    .iter()
-                    .all(|(k, v)| request_header(k) && header_text(v)),
-            ),
-            (
-                "keep",
-                kept.len() == d.keep.len()
-                    && kept.len() <= 8
-                    && d.keep.iter().all(|k| header_name(k) && k != "set-cookie"),
-            ),
-        ] {
-            if !valid {
-                return at(
-                    key,
-                    "Use body = \"json\" or \"form\". In fixed and keep use lowercase header names. The host owns framing, cookies and authorization.",
-                );
-            }
+        // Another name could lead anywhere, and the host looks it up before it
+        // sees the address.
+        if d.test_loopback != (d.host == "localhost") {
+            found.push(Fault::new(At::Key("test_loopback"), rule::DOUBLE));
+        }
+        if !(1..=32).contains(&d.calls.len()) {
+            found.push(Fault::new(At::Calls, rule::CALLS));
         }
         let mut names = BTreeSet::new();
-        if !(1..=32).contains(&d.calls.len())
-            || !d
-                .calls
-                .keys()
-                .all(|call| service_name(call) && names.insert(input_type(call)))
-        {
-            return at(
-                "calls",
-                "Declare 1 to 32 calls with distinct lowercase names in [outbound.name.calls.name].",
-            );
-        }
-        let shapes = match d.shaped() {
-            Ok(shapes) => shapes,
-            Err(key) => {
-                return at(
-                    &key,
-                    "Invalid [outbound.name.types]. Declare a record as Charge = ['id:String', 'code:String?@error.code'] or a closed set as Status = ['paid', 'failed']. Use String, Int, Bool, List(T) and other declared types. Keep constructors distinct and references acyclic.",
-                );
+        for call in d.calls.keys() {
+            let at = || At::Call(call.clone(), "method");
+            if !service_name(call) {
+                found.push(Fault::new(at(), rule::VALUE));
+            } else if !names.insert(input_type(call)) {
+                found.push(Fault::new(at(), rule::ALIKE));
             }
-        };
+        }
+        let shapes = d.shaped(&mut found);
         if d.error
             .as_ref()
-            .is_some_and(|e| !matches!(shapes.get(e), Some(s @ Shape::Record(_)) if !s.is_entry()))
+            .is_some_and(|error| !record(shapes.get(error)))
         {
-            return at(
-                "error",
-                "Set error to a record declared in [outbound.name.types].",
-            );
+            found.push(Fault::new(At::Key("error"), rule::RECORD));
         }
         for (call, spec) in &d.calls {
-            if spec.template(&shapes).is_none()
-                || spec
-                    .headers
-                    .keys()
-                    .any(|header| d.fixed.contains_key(header))
-            {
-                return at(
-                    &format!("calls.{call}"),
-                    &format!(
-                        "Invalid template for {call}. Use GET, POST, PUT, PATCH or DELETE and an absolute path. Declare inputs as ['name:String'] with String, Int, Bool or a closed set, and reply as a declared record. Place each input once, as a String in {{name}} or a header, or in the body of a POST, PUT or PATCH."
-                    ),
-                );
-            }
-            if !spec.statuses() || !spec.refuse.is_empty() && d.error.is_none() {
-                return at(
-                    &format!("calls.{call}.accept"),
-                    &format!(
-                        "Invalid statuses for {call}. List accept from 200 to 299 (default 200) and refuse from 400 to 599, each once. Declare error for the body of a refusal."
-                    ),
-                );
-            }
+            spec.placed(call, &d.fixed, &shapes, &mut found);
+            let refuse = At::Call(call.clone(), "refuse");
+            found.extend(spec.statuses().map(|why| Fault::new(refuse, why)));
         }
-        None
+        let refuses = d.calls.values().any(|call| !call.refuse.is_empty());
+        if refuses && d.error.is_none() {
+            found.push(Fault::new(At::Key("error"), rule::ERROR));
+        }
+        found
+    }
+
+    /// The first of them: the key at fault and the advice of the manifest.
+    pub fn fault(&self) -> Option<(String, String)> {
+        const TYPES: &str = "Invalid [outbound.name.types]. Declare a record as Charge = ['id:String', 'code:String?@error.code'] or a closed set as Status = ['paid', 'failed']. Use String, Int, Bool, List(T) and other declared types. Keep constructors distinct and references acyclic.";
+        let Fault { at, why, .. } = self.faults().into_iter().next()?;
+        let row = |row: Option<usize>| row.map_or(String::new(), |row| format!(".{row}"));
+        let statuses = |call: &str| {
+            format!(
+                "Invalid statuses for {call}. List accept from 200 to 299 (default 200) and refuse from 400 to 599, each once. Declare error for the body of a refusal."
+            )
+        };
+        let (key, advice) = match &at {
+            At::Key("error") if why == rule::ERROR => {
+                let mut calls = self.calls.iter();
+                let call = calls.find(|(_, call)| !call.refuse.is_empty());
+                let call = call.map_or("", |(name, _)| name);
+                (format!("calls.{call}.accept"), statuses(call))
+            }
+            At::Key(key) => {
+                let advice = match *key {
+                    "host" => {
+                        "Set host to one lowercase DNS name. Omit the scheme, port, path, credentials, wildcards and numeric addresses."
+                    }
+                    "test_loopback" => {
+                        "Set test_loopback = true with host = \"localhost\", for a test double on this machine, and with no other host."
+                    }
+                    "error" => "Set error to a record declared in [outbound.name.types].",
+                    "body" | "fixed" | "keep" => {
+                        "Use body = \"json\" or \"form\". In fixed and keep use lowercase header names, at most 16 and 8. The host owns framing, cookies and authorization."
+                    }
+                    _ => {
+                        "Set timeout_ms from 1 to 60000 and max_bytes from 1 to 1048576. Omit port for 443."
+                    }
+                };
+                ((*key).into(), advice.into())
+            }
+            At::Calls => ("calls".into(), CALLS.into()),
+            At::Call(_, "method") if why != rule::VALUE => ("calls".into(), CALLS.into()),
+            At::Call(call, _) if !service_name(call) => ("calls".into(), CALLS.into()),
+            At::Type(name, None) if self.choices.contains_key(name) => {
+                (format!("choices.{name}"), TYPES.into())
+            }
+            At::Type(name, at) => (format!("types.{name}{}", row(*at)), TYPES.into()),
+            At::Case(name, i, at) => (format!("choices.{name}.{i}{}", row(*at)), TYPES.into()),
+            At::Call(call, "refuse") => (format!("calls.{call}.accept"), statuses(call)),
+            At::Call(call, _) | At::Input(call, _) | At::Piece(call, _) => (
+                format!("calls.{call}"),
+                format!(
+                    "Invalid template for {call}. Use GET, POST, PUT, PATCH or DELETE and an absolute path. Declare inputs as ['name:String'] with String, Int, Bool or a closed set, and reply as a declared record. Place each input once, as a String in {{name}} or a header, or in the body of a POST, PUT or PATCH."
+                ),
+            ),
+        };
+        Some((key, advice))
     }
 }
+
+const CALLS: &str =
+    "Declare 1 to 32 calls with distinct lowercase names in [outbound.name.calls.name].";
 
 pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(), Diagnostic> {
     for (name, d) in destinations {

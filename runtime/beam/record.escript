@@ -18,13 +18,19 @@ main([]) ->
     Secret = case Env of none -> none; _ -> M:out_secret(Env) end,
     Roots = try M:out_roots(os:getenv("AIV_OUTBOUND_CA_FILE")) catch _:_ -> [] end,
     Parent = self(),
-    {Pid, Monitor} = spawn_monitor(fun() ->
+    %% The Kit holds the other end of this pipe and never writes. It closes when
+    %% the Kit ends, and then nobody is there to keep the reply.
+    Kit = open_port({fd, 0, 0}, [in, eof]),
+    Heap = #{size => 268435456 div erlang:system_info(wordsize), kill => true,
+             error_logger => false, include_shared_binaries => true},
+    {Pid, Monitor} = spawn_opt(fun() ->
         process_flag(sensitive, true),
         exit({done, exchange(M, Plan, values(Plan, Inputs), Secret, Roots, fun() -> Parent ! sent end)})
-    end),
+    end, [monitor, {max_heap_size, Heap}]),
     Result = receive
         {'DOWN', Monitor, process, Pid, {done, Found}} -> Found;
-        {'DOWN', Monitor, process, Pid, _} -> late(unreachable)
+        {'DOWN', Monitor, process, Pid, _} -> late(unreachable);
+        {Kit, eof} -> halt(70)
     after Timeout -> exit(Pid, kill), late(timeout)
     end,
     ok = file:write_file("results.json", json:encode(Result), [exclusive]).

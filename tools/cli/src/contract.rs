@@ -8,29 +8,32 @@ mod evidence;
 mod file;
 mod fill;
 mod form;
+mod judge;
 mod record;
 mod seal;
 mod sheet;
 mod trust;
 mod types;
 
-use crate::{Diagnostic, MANIFEST, infra::identifier};
+use crate::{Diagnostic, MANIFEST};
 use aiv_transition::{
-    Approval, Call, Case, Choice, Destination, Samples, input_type, request_header,
+    Approval, Destination, Samples, input_type,
     show::{self, Foreign, Message, Name, Shown},
     shown,
 };
 use evidence::Stated;
+use judge::{Fault, How, UNSEEN, field, judge, lower, under};
 use seal::{Row, Seal};
 use serde_json::json;
 pub use sheet::{sheet, shown, usage};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
+    io::Read as _,
     path::{Path, PathBuf},
 };
 use trust::{Key, Role, Trust};
-use types::{Decl, Item, Place};
+use types::Decl;
 
 const DIR: &str = "contracts";
 const OUTBOUND: &str = "outbound";
@@ -50,7 +53,8 @@ const ASKS_SINCE: i64 = 5;
 pub const DOUBLE: &str = "aiv-test-credential";
 
 struct Problem {
-    code: &'static str,
+    /// Of the Kit, or of the compiler for a file of types.
+    code: String,
     /// Zero when the problem has no line of its own.
     line: usize,
     field: Shown,
@@ -59,13 +63,15 @@ struct Problem {
 
 type Res<T> = Result<T, Problem>;
 
-fn problem(code: &'static str, line: usize, field: &str, why: impl Into<Message>) -> Problem {
+fn problem(code: &str, line: usize, field: &str, why: impl Into<Message>) -> Problem {
     Problem {
-        code,
+        code: code.into(),
         line,
+        // A name has no blank and an end. Anything else is a text of somebody.
         field: match field {
             "" => Shown::default(),
-            field => Name(field).into(),
+            field if field.len() <= 200 && !field.contains(' ') => Name(field).into(),
+            field => quote(field),
         },
         why: why.into(),
     }
@@ -73,36 +79,52 @@ fn problem(code: &'static str, line: usize, field: &str, why: impl Into<Message>
 
 /// What to do about every problem of a kind, said once under all of them.
 fn repair(problem: &Problem) -> &'static str {
-    match problem.code {
-        "U001" => "Fill it with aivk form.",
+    match problem.code.as_str() {
+        "U001" if problem.why.starts_with("Still open. It takes ") => "Fill it with aivk form.",
         "U006" => "Undo what you did not mean. An operator decides on the rest.",
         "U008" => "Inputs go by position, so a swap of two alike would compile.",
         _ => "",
     }
 }
 
-/// Say where: in the text for a reader, and as data for the first problem. The
-/// author pays for each word, so a file, a sentence and a repair appear once.
-fn report(problems: &[(String, Problem)]) -> Diagnostic {
+/// Say where: in the text for a reader, and as data. The author pays for each
+/// word, so a file, a sentence and a repair appear once. Everything wrong is
+/// there. A list of what is still open can end early.
+fn report(faults: &[Fault]) -> Diagnostic {
     const LINES: usize = 12;
     let (mut file, mut why) = ("", "");
     let mut lines = Vec::new();
-    for (at, p) in problems.iter().take(LINES) {
+    let first = &faults[0].problem;
+    let told: Vec<_> = {
+        let mut left = LINES;
+        let all = faults.iter().filter(|fault| {
+            left = left.saturating_sub(1);
+            fault.is_wrong() || left > 0 || faults.len() <= LINES
+        });
+        all.collect()
+    };
+    for Fault {
+        file: at,
+        problem: p,
+        ..
+    } in &told
+    {
         let same = at == file;
+        let code = (p.code != first.code).then(|| p.code.as_str().to_owned());
+        let code = code.map(|code| Name(&code).into());
         let place = (!same).then(|| Name(at).into());
         let line = (p.line > 0).then(|| shown!["line ", p.line]);
         let field = (!p.field.is_empty()).then(|| p.field.clone());
         let reason = (why != &*p.why).then(|| Shown::from(&p.why));
-        let parts = [place, line, field, reason].into_iter().flatten();
+        let parts = [code, place, line, field, reason].into_iter().flatten();
         let indent = if same { "  " } else { "" };
         lines.push(shown![indent, Shown::list(parts, " · ")]);
         (file, why) = (at, &p.why);
     }
-    if problems.len() > LINES {
-        lines.push(shown!["and ", problems.len() - LINES, " more"]);
+    if told.len() < faults.len() {
+        lines.push(shown!["and ", faults.len() - told.len(), " more"]);
     }
-    let (file, first) = &problems[0];
-    match (repair(first), problems.len()) {
+    match (repair(first), faults.len()) {
         ("", _) => {}
         (repair, 1) => {
             let line = lines.pop().unwrap_or_default();
@@ -110,15 +132,25 @@ fn report(problems: &[(String, Problem)]) -> Diagnostic {
         }
         (repair, _) => lines.push(repair.into()),
     }
-    let mut found = Diagnostic::project(first.code, Message::lines(&lines));
-    let line = Some(first.line).filter(|line| *line > 0);
-    let field = first.field.as_str();
-    let mut details = serde_json::json!({"file":file,"line":line,"field":field});
-    if problems.len() > 1 {
-        details["count"] = problems.len().into();
+    let mut found = Diagnostic::project(&first.code, Message::lines(&lines));
+    let row = |Fault { file, problem, how }: &Fault| {
+        let line = Some(problem.line).filter(|line| *line > 0);
+        json!({"file":file,"line":line,"field":problem.field.as_str(),"code":problem.code,"open":*how != How::Wrong})
+    };
+    let mut details = row(&faults[0]);
+    if faults.len() > 1 {
+        details["count"] = faults.len().into();
+        details["all"] = faults.iter().map(row).collect();
     }
     found.details = Some(Box::new(details));
     found
+}
+
+/// The same for problems that no part of a contract is still open for.
+fn refusal(found: Vec<(String, Problem)>) -> Diagnostic {
+    let found = found.into_iter();
+    let faults: Vec<_> = found.map(|(file, p)| Fault::wrong(&file, p)).collect();
+    report(&faults)
 }
 
 /// One line of the Kit about a contract. What it holds of a file or a reply was
@@ -132,9 +164,23 @@ fn say_lines(text: &str) {
     text.lines().for_each(|line| say(line.to_owned()));
 }
 
-/// The start of a longer text that the Kit did not write.
-fn short(text: &str) -> String {
-    Foreign(&text.chars().take(64).collect::<String>()).to_string()
+/// A text that the Kit did not write and that no rule judged. It has one mark,
+/// the quotes, and one limit.
+fn quote(text: &str) -> Shown {
+    let start: String = text.chars().take(64).collect();
+    let more = text.chars().count() - start.chars().count();
+    match more {
+        0 => Foreign(text).into(),
+        _ => shown![Foreign(&start), " and ", more, " more"],
+    }
+}
+
+/// A key of a reply. One that a form can name is judged. Any other is a text.
+fn key(path: &str) -> String {
+    match types::body(path) {
+        true => path.into(),
+        false => quote(path).to_string(),
+    }
 }
 
 /// Where the Kit keeps a file of a destination.
@@ -162,9 +208,6 @@ fn split(text: &str, separator: char) -> Option<Vec<&str>> {
     (!quoted && depth == 0 && pieces.iter().all(|p| !p.is_empty())).then_some(pieces)
 }
 
-/// Everything wrong with a destination, each by its file.
-type Found = Vec<(String, Problem)>;
-
 /// The place of a file that the Kit reads or writes itself. A link on the way
 /// could lead out of the project.
 fn own(root: &Path, file: &str) -> Result<PathBuf, Diagnostic> {
@@ -181,10 +224,55 @@ fn own(root: &Path, file: &str) -> Result<PathBuf, Diagnostic> {
     Ok(path)
 }
 
-fn write(root: &Path, file: &str, bytes: impl AsRef<[u8]>) -> Result<(), Diagnostic> {
+/// The one way to read a file of a contract: a regular file under its own name,
+/// and no larger than such a file can be. A pipe would never end.
+fn open(root: &Path, file: &str) -> Result<Option<Vec<u8>>, Diagnostic> {
+    regular(&own(root, file)?, file)
+}
+
+fn regular(path: &Path, file: &str) -> Result<Option<Vec<u8>>, Diagnostic> {
+    // A recording is at most 1 MiB, and a file has many.
+    let most: u64 = if file.starts_with("samples/") { 64 } else { 1 } << 20;
+    let refuse = |why: &str| Err(Diagnostic::project("U000", format!("{file} · {why}")));
+    match fs::symlink_metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return refuse(&e.to_string()),
+        Ok(found) if !found.is_file() => return refuse("Expected a regular file."),
+        Ok(_) => {}
+    }
+    let mut bytes = Vec::new();
+    let read = fs::File::open(path).and_then(|file| file.take(most + 1).read_to_end(&mut bytes));
+    match read {
+        Err(e) => refuse(&e.to_string()),
+        Ok(_) if bytes.len() as u64 > most => refuse("This file is too large for a contract."),
+        Ok(_) => Ok(Some(bytes)),
+    }
+}
+
+fn text(root: &Path, file: &str) -> Result<Option<String>, Diagnostic> {
+    let bytes = open(root, file)?.map(String::from_utf8).transpose();
+    bytes.map_err(|_| Diagnostic::project("U000", format!("{file} · This is no UTF-8 text.")))
+}
+
+/// aiv.toml, for a command that does not check the whole project.
+fn manifest(root: &Path) -> Result<String, Diagnostic> {
+    let why = || Diagnostic::project("A000", "Expected a regular aiv.toml file.");
+    text(root, MANIFEST)?.ok_or_else(why)
+}
+
+/// The one way to write such a file: a new one takes its name. Whatever else has
+/// the old one, under another name, keeps what it had.
+fn put(root: &Path, file: &str, bytes: impl AsRef<[u8]>) -> Result<(), Diagnostic> {
     let path = own(root, file)?;
-    fs::create_dir_all(path.parent().expect("a folder of the project"))?;
-    Ok(fs::write(path, bytes)?)
+    let folder = path.parent().expect("a folder of the project");
+    fs::create_dir_all(folder)?;
+    let mut new = tempfile::Builder::new();
+    #[cfg(unix)]
+    new.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
+    let mut new = new.tempfile_in(folder)?;
+    std::io::Write::write_all(&mut new, bytes.as_ref())?;
+    new.persist(path).map_err(|e| e.error)?;
+    Ok(())
 }
 
 /// The files of one destination: its form with its calls, its types, its seal,
@@ -222,57 +310,55 @@ fn scan(root: &Path, folder: &str) -> Result<Vec<String>, Diagnostic> {
             continue;
         }
         if !ty.is_file() || folder == DIR {
-            return Err(misplaced(&format!("{folder}/{}", Name(&file))));
+            return Err(misplaced(folder, &file));
         }
         found.push(file);
     }
     Ok(found)
 }
 
-fn misplaced(at: &str) -> Diagnostic {
+fn misplaced(folder: &str, file: &str) -> Diagnostic {
+    let word = |c: u8| c.is_ascii_alphanumeric() || b"._-".contains(&c);
+    let at = match file.len() <= 72 && file.bytes().all(word) {
+        true => format!("{folder}/{file}"),
+        false => format!("{folder}/ · {}", quote(file)),
+    };
     Diagnostic::project(
         "U000",
         format!(
-            "{at} · {DIR}/{OUTBOUND}/ holds NAME.{FORM}, NAME.{TYPES} and NAME.{SEAL}. Nothing else is a contract. aivk form NAME writes the first."
+            "{at} · {DIR}/{OUTBOUND}/ holds NAME.{FORM}, NAME.{TYPES} and NAME.{SEAL}, where NAME has at most 48 lowercase letters, digits and _ and is no word of the language. Nothing else is a contract. aivk form NAME writes the first."
         ),
     )
 }
 
+/// The files of one destination, as they are now.
+fn files(root: &Path, name: &str) -> Result<Parts, Diagnostic> {
+    let at = place(name, FORM);
+    let sheet = match open(root, &at)?.map(|bytes| file::read(&bytes)) {
+        None => None,
+        Some(Some((inside, sheet))) if inside == name => Some(sheet),
+        Some(_) => return Err(sheet::damaged(&at)),
+    };
+    Ok(Parts {
+        sheet,
+        types: text(root, &place(name, TYPES))?,
+        seal: text(root, &place(name, SEAL))?,
+        samples: text(root, &format!("samples/{name}.toml"))?,
+    })
+}
+
 fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
-    let mut contracts = BTreeMap::<String, Parts>::new();
     scan(root, DIR)?;
     let folder = format!("{DIR}/{OUTBOUND}");
+    let mut names = BTreeSet::new();
     for file in scan(root, &folder)? {
-        let known = |(name, _): &(&str, &str)| identifier(name);
-        let Some((name, extension)) = file.split_once('.').filter(known) else {
-            return Err(misplaced(&format!("{folder}/{}", Name(&file))));
-        };
-        let at = format!("{folder}/{file}");
-        let parts = contracts.entry(name.into()).or_default();
-        if extension == FORM {
-            match file::decode(&fs::read(root.join(&at))?) {
-                Some((inside, sheet)) if inside == name => parts.sheet = Some(sheet),
-                _ => return Err(sheet::damaged(&at)),
-            }
-            continue;
-        }
-        let part = match extension {
-            TYPES => &mut parts.types,
-            SEAL => &mut parts.seal,
-            _ => return Err(misplaced(&format!("{folder}/{}", Name(&file)))),
-        };
-        let text = fs::read_to_string(root.join(&at));
-        *part = Some(text.map_err(|e| Diagnostic::project("U000", format!("{at} · {e}")))?);
-    }
-    for (name, parts) in &mut contracts {
-        let samples = own(root, &format!("samples/{name}.toml"))?;
-        parts.samples = match fs::read_to_string(samples) {
-            Ok(text) => Some(text),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-            Err(e) => return Err(e.into()),
+        match file.split_once('.') {
+            Some((name, FORM | TYPES | SEAL)) if form::plain(name) => names.insert(name.to_owned()),
+            _ => return Err(misplaced(&folder, &file)),
         };
     }
-    Ok(contracts)
+    let one = |name: String| Ok((name.clone(), files(root, &name)?));
+    names.into_iter().map(one).collect()
 }
 
 /// A destination as an outbound table declares it, and every statement of its
@@ -290,413 +376,68 @@ struct Lowered {
     open: Vec<Row>,
 }
 
-/// Stands for a reply that nobody has seen yet, so that a draft can send.
-const UNSEEN: &str = "Unrecorded";
-
-/// Lower the files of one destination. A draft is approved and recorded before
-/// anybody knows the reply: every sealed value is there, and what comes back
-/// may still have holes. No command builds or runs a draft.
-fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> {
-    resolve(name, parts, draft).map_err(|found| report(&found))
-}
-
-/// The same with each problem by itself, for a fill that takes back what a check
-/// would refuse.
-fn resolve(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Found> {
-    let file = place(name, FORM);
-    let data = place(name, TYPES);
-    let located = |file: &str, problem: Problem| vec![(file.to_owned(), problem)];
-    let Some(sheet) = &parts.sheet else {
-        let why = format!(
-            "This file is missing. Other files refer to this destination. Fill it with aivk form {name}."
-        );
-        return Err(located(&file, problem("U000", 0, "", why)));
-    };
-    let in_form = |p| located(&file, p);
-    // The form says where a value is, if it gives the place. The types say the
-    // rest.
-    let about = |decl: &Decl, item: Option<&Item>, why: &'static str| {
-        let given = item.map_or(decl.given, |item| item.given);
-        let line = item.map_or(decl.line, |item| item.line);
-        located(
-            if given { &file } else { &data },
-            problem(
-                "U004",
-                if given { 0 } else { line },
-                &field(decl, item),
-                why,
-            ),
-        )
-    };
-    // A check costs the author a round, so one says everything that is wrong
-    // with any file of the destination.
-    let mut wrong: Vec<(String, Problem)> = Vec::new();
-    let slots = form::read(OUTBOUND, "", &sheet.fields, draft).unwrap_or_else(|found| {
-        wrong.extend(found.into_iter().map(|p| (file.clone(), p)));
-        Vec::new()
-    });
-    let mut read = None;
-    if !slots.is_empty() {
-        read = Some(destination(&slots).map_err(in_form)?);
-    }
-    let mut calls = BTreeMap::new();
-    let mut forms = BTreeMap::new();
-    for (call, values) in &sheet.calls {
-        let at = file.clone();
-        let found = match form::read(CALL, call, values, draft) {
-            Ok(slots) => match self::call(call, &slots) {
-                Ok(spec) => {
-                    calls.insert(call.clone(), spec);
-                    forms.insert(call.clone(), (at, slots));
-                    continue;
-                }
-                Err(p) => vec![p],
-            },
-            Err(found) => found,
-        };
-        wrong.extend(found.into_iter().map(|p| (at.clone(), p)));
-    }
-    if parts.types.is_none() && !draft {
-        let why = "This file is missing. It declares, as Aiv types, what the calls send and what the program reads of a reply.";
-        wrong.push((data.clone(), problem("U000", 0, "", why)));
-    }
-    let source = parts.types.as_deref().unwrap_or("");
-    let (decls, found) = types::read(name, source, sheet, draft);
-    let whole = found.is_empty() && (draft || parts.types.is_some());
-    wrong.extend(
-        found
-            .into_iter()
-            .map(|w| (if w.form { &file } else { &data }.clone(), w.problem)),
-    );
-    // Nothing in the form is without a meaning.
-    let lost = sheet.places.keys().filter(|own| !types::knows(own, &decls));
-    for own in lost.filter(|_| whole && !draft) {
-        let why = format!("{data} has no such name. aivk contract fill {name} drops it.");
-        wrong.push((file.clone(), problem("U002", 0, own, why)));
-    }
-    let find = |name: &str| decls.iter().find(|decl| decl.name == name);
-    // A line that nobody could read makes no other line wrong.
-    let clear = |decl: &Decl| {
-        let known = |item: &Item| types::plain(&item.base) || find(&item.base).is_some();
-        !decl.broken && (whole || decl.items.iter().all(known))
-    };
-    // What depends on the other field is wrong where it is missing.
-    if let Some((d, error)) = &read
-        && d.error.is_none()
-        && !error.hole()
-        && let Some((call, _)) = calls.iter().find(|(_, call)| !call.refuse.is_empty())
-    {
-        let why = format!(
-            "{name}.{call} lists refuse, so name the record that a refusal carries, as error=Problem."
-        );
-        wrong.push((file.clone(), error.wrong(why)));
-    }
-    let fixed = read
-        .as_ref()
-        .map(|(d, _)| d.fixed.clone())
-        .unwrap_or_default();
-
-    // A record that a call takes becomes its inputs. The rest are the types.
-    let mut inputs = Vec::new();
-    for call in sheet.calls.keys().filter(|call| !forms.contains_key(*call)) {
-        // The form of this call is wrong. Its inputs may be too.
-        let named = find(&input_type(call)).filter(|decl| clear(decl) && !decl.set);
-        if let Some(decl) = named {
-            let found = request(decl, find, &fixed, "")
-                .into_iter()
-                .chain(confusable(decl));
-            wrong.extend(found.map(|w| (if w.form { &file } else { &data }.clone(), w.problem)));
-        }
-    }
-    for (call, (at, slots)) in &forms {
-        let [method, path, record, ..] = &slots[..] else {
-            unreachable!("aligned with the definition")
-        };
-        let Some(record_name) = record.optional().map_err(|p| located(at, p))? else {
-            continue;
-        };
-        let Some(decl) = find(&record_name).filter(|decl| !decl.set && decl.wraps.is_none()) else {
-            let example = [("NAME".into(), "String".into())];
-            let why = format!(
-                "{0} is not declared. Declare it in {data} with a field for each value that the call sends, as {1}",
-                input_type(call),
-                types::declaration(&input_type(call), &example)
-            );
-            if whole {
-                wrong.push((at.clone(), record.wrong(why)));
-            }
-            continue;
-        };
-        if !clear(decl) {
-            continue;
-        }
-        inputs.push(&decl.name);
-        let bodiless = matches!(method.value, "GET" | "DELETE");
-        let placed = template(decl, path, bodiless).into_iter();
-        wrong.extend(placed.map(|p| (at.clone(), p)));
-        let found = request(decl, find, &fixed, method.choice().unwrap_or(""));
-        let found = found.into_iter().chain(confusable(decl));
-        wrong.extend(found.map(|w| (if w.form { &file } else { &data }.clone(), w.problem)));
-        let spec = calls.get_mut(call).expect("lowered above");
-        spec.inputs = decl
-            .items
-            .iter()
-            .map(|item| item.row_as(under(&decls, &item.base)))
-            .collect();
-        spec.distinct = decl
-            .items
-            .iter()
-            .filter(|item| under(&decls, &item.base) != item.base)
-            .map(|item| (item.name.clone(), item.base.clone()))
-            .collect();
-        spec.headers = decl
-            .items
-            .iter()
-            .filter_map(|item| match &item.place {
-                Place::Header(header) => Some((header.clone(), item.name.clone())),
-                _ => None,
-            })
-            .collect();
-    }
-    if !wrong.is_empty() {
-        // The form as it is read, then the types from the top.
-        wrong.sort_by_key(|(at, p)| (*at != file, p.line));
-        return Err(wrong);
-    }
-    let (mut d, error) = read.expect("read without a problem");
-    d.calls = calls;
-    for decl in decls.iter().filter(|decl| decl.wraps.is_some()) {
-        if !d
-            .calls
-            .values()
-            .any(|call| call.distinct.values().any(|own| *own == decl.name))
-        {
-            return Err(about(
-                decl,
-                None,
-                "No input of a call has this type. It keeps one input from being mistaken for another. A reply carries plain data.",
-            ));
-        }
-    }
-    let replies = |decl: &&Decl| decl.wraps.is_none() && !inputs.contains(&&decl.name);
-    let mut names = BTreeMap::new();
-    for decl in decls.iter().filter(replies) {
-        for item in &decl.items {
-            if item.travels_out() {
-                let why = "A header carries an input of a call, and no call takes this record.";
-                return Err(about(decl, Some(item), why));
-            }
-            let why = if decl.set
-                || types::plain(&item.base)
-                || find(&item.base).as_ref().is_some_and(replies)
-            {
-                continue;
-            } else if draft && find(&item.base).is_none() {
-                d.types.insert(item.base.clone(), unseen());
-                continue;
-            } else {
-                "Declare the type of this field in this file, as data that the provider sends."
-            };
-            let line = problem("U004", item.line, &field(decl, Some(item)), why);
-            return Err(located(&data, line));
-        }
-        for item in decl.items.iter().filter(|_| decl.set) {
-            let text = format!("{}.{}", decl.name, item.name);
-            names.insert(text, item.constructor.clone());
-        }
-        let rows = decl.rows();
-        if let Some(choice) = &decl.of {
-            names.insert(decl.name.clone(), decl.constructor.clone());
-            let text = decl.text().to_owned();
-            let choice = d.choices.get_mut(choice).expect("it stands first");
-            choice.cases.push(Case { text, rows });
-            continue;
-        }
-        if let Some((by, other)) = &decl.by {
-            let (by, other) = (by.clone(), other.clone());
-            let cases = Vec::new();
-            d.choices
-                .insert(decl.name.clone(), Choice { by, other, cases });
-            continue;
-        }
-        // Nobody has said yet which text chooses.
-        let empty = !decl.open.is_empty();
-        d.types
-            .insert(decl.name.clone(), if empty { unseen() } else { rows });
-    }
-    d.constructors = Some(names);
-    if draft {
-        let named = d.calls.values().map(|call| call.reply.clone());
-        for name in named.chain(d.error.clone()).collect::<Vec<_>>() {
-            if find(&name).is_none() {
-                d.types.entry(name).or_insert_with(unseen);
-            }
-        }
-    }
-    let record = |name: &str| match find(name) {
-        Some(decl) => replies(&decl) && !decl.set && decl.by.is_none() && decl.open.is_empty(),
-        None => draft,
-    };
-    let undeclared = format!(
-        "{data} declares no record of this name. Record a reply, and the Kit prints a declaration to choose from."
-    );
-    if d.error.as_deref().is_some_and(|name| !record(name)) {
-        return Err(in_form(error.wrong(undeclared)));
-    }
-    for (call, (at, slots)) in &forms {
-        if !record(&d.calls[call].reply) {
-            return Err(located(at, slots[3].wrong(undeclared)));
-        }
-    }
-
-    // What only leaves the program rests on the seal, which lists it. A set that
-    // also comes back is a statement about the provider.
-    let used = |set: &Decl, sent: bool| {
-        let users = decls
-            .iter()
-            .filter(|decl| inputs.contains(&&decl.name) == sent);
-        users
-            .flat_map(|decl| &decl.items)
-            .any(|item| item.base == set.name)
-    };
-    let sent_only =
-        |decl: &Decl| !replies(&decl) || decl.set && used(decl, true) && !used(decl, false);
-    let judged: BTreeSet<_> = decls
-        .iter()
-        .filter(|decl| !sent_only(decl))
-        .map(|decl| decl.name.clone())
-        .collect();
-    // The manifest's advice is written for TOML. Say it in the contract's terms.
-    let Some((key, _)) = d.fault() else {
-        let mut authority = granted("", &file, &slots);
-        for (call, (at, slots)) in &forms {
-            authority.extend(granted(&format!("{call}."), at, slots));
-        }
-        authority.extend(sent(&data, &decls, &d));
-        let mut stated = statements(None, &file, &slots).map_err(in_form)?;
-        for (call, (at, slots)) in &forms {
-            stated.extend(statements(Some(call), at, slots).map_err(|p| located(at, p))?);
-        }
-        let mut open = opened("", &file, &slots);
-        for (call, (at, slots)) in &forms {
-            open.extend(opened(&format!("{call}."), at, slots));
-        }
-        return Ok(Lowered {
-            destination: d,
-            authority,
-            decls,
-            judged,
-            stated,
-            open,
-        });
-    };
-    let keys: Vec<_> = key.split('.').collect();
-    Err(match keys[..] {
-        ["calls"] => {
-            let why = format!(
-                "A destination has 1 to 32 calls with distinct names. Fill each with aivk form {name}.CALL."
-            );
-            in_form(problem("U000", 0, "", why))
-        }
-        ["calls", call] => located(&forms[call].0, forms[call].1[1].refuse()),
-        ["calls", call, _] => located(
-            &forms[call].0,
-            forms[call].1[5].wrong("List each status once across accept and refuse."),
-        ),
-        ["choices", choice, ref rest @ ..] => {
-            // The case and its row, as far as the key names them.
-            let mut at = rest.iter().filter_map(|n| n.parse::<usize>().ok());
-            let mut cases = decls.iter().filter(|d| d.of.as_deref() == Some(choice));
-            let case = at.next().and_then(|n| cases.nth(n));
-            let decl = case.or(find(choice)).expect("declared above");
-            let item = at.next().and_then(|n| decl.items.get(n));
-            about(
-                decl,
-                item,
-                "Not accepted here. A type has 1 to 64 constructors. Each has a text and a name of its own in this file. A field has a lowercase name that is no reserved word. {key} and {value} belong to a record.",
-            )
-        }
-        ["types", decl, ..] => {
-            let decl = find(decl).expect("declared above");
-            let item = keys
-                .get(2)
-                .and_then(|row| decl.items.get(row.parse::<usize>().ok()?));
-            about(
-                decl,
-                item,
-                "Not accepted here. A type has 1 to 64 fields or constructors. Names are distinct and are no reserved word, and so are the texts of a type. Records do not contain themselves or nest more than six deep. A record with {key} has one, a String, and stands in a List.",
-            )
-        }
-        _ => in_form(
-            slots
-                .iter()
-                .find(|slot| slot.field.name == key)
-                .expect("a key of the definition")
-                .refuse(),
-        ),
-    })
-}
-
-/// A field or a constructor as an author names it, in the form and in the types.
-fn field(decl: &Decl, item: Option<&Item>) -> String {
-    let title = decl.title();
-    match item {
-        Some(item) if decl.set => format!("{title}.{}", item.constructor),
-        Some(item) => format!("{title}.{}", item.name),
-        None => title,
+/// A destination that can build, or everything that is open or wrong.
+fn complete(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
+    match lower(name, parts) {
+        (Some(lowered), faults) if faults.is_empty() => Ok(lowered),
+        (_, faults) => Err(report(&faults)),
     }
 }
 
-/// A record that decodes anything. A draft never decodes a reply.
-fn unseen() -> Vec<String> {
-    vec!["unrecorded:String?".into()]
+/// A draft is approved and recorded before anybody knows the reply: everything
+/// that needs an approval is there, and what comes back may still be open. No
+/// command builds or runs a draft.
+fn draft(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
+    let (lowered, mut faults) = lower(name, parts);
+    faults.retain(|fault| fault.how != How::Open);
+    match lowered {
+        Some(lowered) if faults.is_empty() => Ok(lowered),
+        _ => Err(report(&faults)),
+    }
 }
 
 /// What a form states about the provider: the headers that it sends, and what
 /// a status means.
-fn statements(call: Option<&String>, file: &str, slots: &[form::Slot]) -> Res<Vec<Stated>> {
+fn statements(call: Option<&str>, file: &str, slots: &[form::Slot]) -> Vec<Stated> {
     let mut found = Vec::new();
-    for slot in slots.iter().filter(|s| s.field.claims() && !s.hole()) {
-        for text in slot.stated()? {
-            let owner = call.map_or(String::new(), |call| format!("{call}."));
+    for slot in slots.iter().filter(|s| s.field.claims()) {
+        for text in slot.stated().unwrap_or_default() {
             found.push(Stated {
                 row: Row {
-                    name: format!("{owner}{}", slot.field.name),
+                    name: slot.name.clone(),
                     value: text.into(),
                     file: file.into(),
                     line: 0,
                 },
-                call: call.cloned(),
+                call: call.map(str::to_owned),
             });
         }
     }
-    Ok(found)
+    found
 }
 
-/// The values of a form that nobody has to approve. An approver reads them all
-/// the same.
-fn opened(owner: &str, file: &str, slots: &[form::Slot]) -> Vec<Row> {
-    let open = slots.iter().filter(|s| !s.field.sealed && !s.hole());
-    open.map(|slot| Row {
-        name: format!("{owner}{}", slot.field.name),
-        value: slot.value.into(),
-        file: file.into(),
-        line: 0,
+fn listed(file: &str, slots: &[form::Slot], sealed: bool) -> Vec<Row> {
+    let own = slots.iter().filter(|slot| slot.field.sealed == sealed);
+    own.filter_map(|slot| {
+        Some(Row {
+            name: slot.name.clone(),
+            value: slot.value?.into(),
+            file: file.into(),
+            line: 0,
+        })
     })
     .collect()
 }
 
+/// The values of a form that nobody has to approve. An approver reads them all
+/// the same.
+fn opened(file: &str, slots: &[form::Slot]) -> Vec<Row> {
+    listed(file, slots, false)
+}
+
 /// The values of a form that its definition seals.
-fn granted(owner: &str, file: &str, slots: &[form::Slot]) -> Vec<Row> {
-    let sealed = slots.iter().filter(|slot| slot.field.sealed);
-    sealed
-        .map(|slot| Row {
-            name: format!("{owner}{}", slot.field.name),
-            value: slot.value.into(),
-            file: file.into(),
-            line: 0,
-        })
-        .collect()
+fn granted(file: &str, slots: &[form::Slot]) -> Vec<Row> {
+    listed(file, slots, true)
 }
 
 /// What the types let out of the program: each input, where it travels, and
@@ -807,211 +548,6 @@ fn reads(name: &str, lowered: &Lowered) -> Vec<Read> {
     all
 }
 
-fn destination<'a, 's>(slots: &'s [form::Slot<'a>]) -> Res<(Destination, &'s form::Slot<'a>)> {
-    let [
-        host,
-        port,
-        timeout,
-        max,
-        secret,
-        loopback,
-        body,
-        fixed,
-        keep,
-        error,
-    ] = slots
-    else {
-        unreachable!("aligned with the definition")
-    };
-    let env = secret.optional()?;
-    if env
-        .as_ref()
-        .is_some_and(|env| !crate::outbound::secret_name(env))
-    {
-        return Err(secret.refuse());
-    }
-    let destination = Destination {
-        host: host.word()?,
-        port: port.number()?,
-        timeout_ms: timeout.number()?,
-        max_bytes: max.number()?,
-        secret_env: env,
-        test_loopback: loopback.choice()? == "true",
-        body: body.choice()?.into(),
-        fixed: fixed.texts()?,
-        keep: keep.stated()?.into_iter().map(str::to_owned).collect(),
-        samples: None,
-        error: error.optional()?.filter(|_| !error.hole()),
-        types: BTreeMap::new(),
-        constructors: None,
-        choices: BTreeMap::new(),
-        calls: BTreeMap::new(),
-    };
-    Ok((destination, error))
-}
-
-/// The call without its inputs, which come from the types.
-fn call(name: &str, slots: &[form::Slot]) -> Res<Call> {
-    let [method, path, inputs, reply, accept, refuse] = slots else {
-        unreachable!("aligned with the definition")
-    };
-    // The application already builds this record by name.
-    let record = input_type(name);
-    if inputs.optional()?.is_some_and(|given| given != record) {
-        return Err(inputs.wrong(format!(
-            "The application builds the inputs of this call as {record}. Write {record}, or none for a call without inputs."
-        )));
-    }
-    Ok(Call {
-        method: method.choice()?.into(),
-        path: path.word()?,
-        headers: BTreeMap::new(),
-        inputs: Vec::new(),
-        distinct: BTreeMap::new(),
-        // In a draft nobody has named the reply, and any success is one.
-        reply: if reply.hole() {
-            UNSEEN.into()
-        } else {
-            reply.word()?
-        },
-        accept: if accept.hole() {
-            (200..=299).collect()
-        } else {
-            accept.numbers()?
-        },
-        refuse: if refuse.hole() {
-            Vec::new()
-        } else {
-            refuse.numbers()?
-        },
-    })
-}
-
-/// The plain type that travels for one that wraps it. Any other is itself.
-fn under<'a>(decls: &'a [Decl], base: &'a str) -> &'a str {
-    decls
-        .iter()
-        .find(|decl| decl.name == base)
-        .and_then(|decl| decl.wraps.as_deref())
-        .unwrap_or(base)
-}
-
-/// Aiv passes inputs by position, so two of one plain type could change places
-/// and still compile. Two of one declared type are the author's statement that
-/// they hold the same kind of value.
-fn confusable(decl: &Decl) -> Vec<types::Wrong> {
-    let mut found = Vec::new();
-    for (i, item) in decl.items.iter().enumerate() {
-        let twin = decl.items[..i].iter().find(|other| other.base == item.base);
-        if let Some(twin) = twin.filter(|_| types::plain(&item.base)) {
-            let own = aiv_transition::pascal(&item.name);
-            let why = format!(
-                "{} is {} too. Declare {} and give {} that type.",
-                twin.name,
-                item.base,
-                types::wrapper(&own, &item.base),
-                item.name
-            );
-            let problem = problem("U008", item.line, &field(decl, Some(item)), why);
-            found.push(types::Wrong {
-                form: false,
-                problem,
-            });
-        }
-    }
-    found
-}
-
-/// Each input has one place, which its name or the form states.
-fn request<'a>(
-    decl: &Decl,
-    find: impl Fn(&str) -> Option<&'a Decl>,
-    fixed: &BTreeMap<String, String>,
-    method: &str,
-) -> Vec<types::Wrong> {
-    let mut found = Vec::new();
-    for (i, item) in decl.items.iter().enumerate() {
-        let before = &decl.items[..i];
-        let own = find(&item.base);
-        let carried = own
-            .and_then(|decl| decl.wraps.as_deref())
-            .unwrap_or(&item.base);
-        let scalar = types::plain(carried) || own.is_some_and(|decl| decl.set);
-        let (ty, why) = match &item.place {
-            _ if !item.single() || !scalar => (
-                true,
-                "An input is a String, Int, Bool, a closed set or a type that wraps one of the first three.",
-            ),
-            Place::Key | Place::Value => (
-                false,
-                "{key} and {value} read an object that the provider sends. An input has a place of its own.",
-            ),
-            Place::Header(_) | Place::Path if carried != "String" => {
-                (true, "A header and the path carry a String.")
-            }
-            Place::Header(header)
-                if !request_header(header)
-                    || fixed.contains_key(header)
-                    || before.iter().any(|other| other.place == item.place) =>
-            {
-                (
-                    false,
-                    "Use a lowercase header name that is not in fixed and that no other input uses. The host owns framing, cookies and authorization.",
-                )
-            }
-            // Without a place it belongs in the path, which says so.
-            Place::Body(_) if matches!(method, "GET" | "DELETE") => {
-                if !item.given {
-                    continue;
-                }
-                (
-                    false,
-                    "This call sends no body. An input goes into the path or a header.",
-                )
-            }
-            Place::Body(_)
-                if before.iter().any(|other| {
-                    matches!(other.place, Place::Body(_))
-                        && (types::covers(other.key(), item.key())
-                            || types::covers(item.key(), other.key()))
-                }) =>
-            {
-                (false, "Another input already fills this place in the body.")
-            }
-            _ => continue,
-        };
-        // The form says the place, if somebody gave one.
-        let form = item.given && !ty;
-        let line = if form { 0 } else { item.line };
-        let problem = problem("U004", line, &field(decl, Some(item)), why);
-        found.push(types::Wrong { form, problem });
-    }
-    found
-}
-
-/// Each name in the path is an input. Those are not sent anywhere else. A call
-/// without a body has no other place for an input that nobody placed.
-fn template(decl: &Decl, path: &form::Slot, bodiless: bool) -> Vec<Problem> {
-    let lost = |item: &&Item| bodiless && item.place == Place::Body(None);
-    let lost = decl.items.iter().filter(lost).map(|item| {
-        path.wrong(format!(
-            "{} has no place, and this call sends no body. Write {{{}}} here as a whole segment or query value, or give it a header.",
-            field(decl, Some(item)),
-            item.name
-        ))
-    });
-    let names = path.value.split('{').skip(1);
-    let names = names.filter_map(|rest| rest.split_once('}'));
-    let unknown = names.filter(|(name, _)| !decl.items.iter().any(|item| item.name == *name));
-    let unknown = unknown.map(|(name, _)| {
-        path.wrong(format!(
-            "{{{name}}} is no input of this call. Correct it, or give {} a field of that name.",
-            decl.name
-        ))
-    });
-    unknown.chain(lost).collect()
-}
-
 /// A destination of aiv.toml that uses the key which only a contract lowers to.
 /// Edition 4 refused that key before contracts existed, and still does.
 fn named_inputs(manifest: &toml::Table) -> Option<String> {
@@ -1109,9 +645,12 @@ impl Contracts {
                 ),
             ));
         }
+        for (name, parts) in self.parts.iter().filter(|_| judged) {
+            Basis::of(&self.manifest, name, parts)?;
+        }
         let mut destinations = BTreeMap::new();
         for (name, parts) in &self.parts {
-            let mut destination = lower(name, parts, false)?.destination;
+            let mut destination = complete(name, parts)?.destination;
             // aiv.toml states which samples were approved. Here the seal lists
             // each one, so the file that is present speaks for itself.
             destination.samples = parts.samples.as_deref().map(|text| {
@@ -1127,12 +666,6 @@ impl Contracts {
                 .map_err(|e| Diagnostic::project("U000", format!("{DIR}/ · {e}")))?;
             config.push('\n');
             config.push_str(&tables);
-        }
-        for (name, parts) in self.parts.iter().filter(|_| judged) {
-            let basis = Basis::of(&self.manifest, name, parts, false)?;
-            if !basis.issues.is_empty() {
-                return Err(report(&basis.issues));
-            }
         }
         Ok(config)
     }
@@ -1174,7 +707,7 @@ impl Contracts {
         }
         let program = program(&self.manifest, &app.files, &app.outbound);
         for (name, parts) in &self.parts {
-            let basis = Basis::of(&self.manifest, name, parts, false)?;
+            let basis = Basis::read(&self.manifest, name, parts, false)?;
             let mut unsealed = Vec::new();
             let approval = match standing(name, parts, &basis) {
                 Ok(seal) => {
@@ -1415,7 +948,7 @@ fn standing(name: &str, parts: &Parts, basis: &Basis) -> Result<Seal, Diagnostic
         (&recorded, &basis.samples),
     );
     if !differences.is_empty() {
-        return Err(report(&differences));
+        return Err(refusal(differences));
     }
     let (lost, _) = seal.evidence(&basis.samples);
     if lost.is_empty() {
@@ -1426,7 +959,7 @@ fn standing(name: &str, parts: &Parts, basis: &Basis) -> Result<Seal, Diagnostic
         .iter()
         .map(|sample| (recorded.clone(), problem("U007", 0, sample, why)))
         .collect();
-    Err(report(&lost))
+    Err(refusal(lost))
 }
 
 /// What runs, file by file. A contract counts by the client that the Kit makes
@@ -1486,7 +1019,7 @@ fn doubt(
                 (file, problem("U011", 0, how, format!("since the approval of {name}. An operator reviews the program and signs.")))
             })
             .collect();
-        return Ok(Err(report(&moved)));
+        return Ok(Err(refusal(moved)));
     }
     Ok(Ok(by))
 }
@@ -1551,7 +1084,7 @@ pub fn withdraw(root: &Path, why: &Diagnostic) {
     if !why.code.starts_with('U') && !root.join(DIR).is_dir() {
         return;
     }
-    let manifest = fs::read_to_string(root.join(MANIFEST)).unwrap_or_default();
+    let manifest = manifest(root).unwrap_or_default();
     let manifest = manifest.parse::<toml::Table>().unwrap_or_default();
     let entry = manifest.get("entry").and_then(|entry| entry.as_str());
     let Some(entry) = entry.filter(|entry| aiv_transition::valid_name(entry)) else {
@@ -1562,21 +1095,6 @@ pub fn withdraw(root: &Path, why: &Diagnostic) {
     if !folder.is_symlink() && file.is_file() && fs::remove_file(&file).is_ok() {
         show::warn("Removed the artifact of an earlier build.".into());
     }
-}
-
-/// What a check says about the values of a form, as the project stands now.
-fn faults(root: &Path, name: &str, sheet: &file::Sheet) -> Found {
-    let parts = load(root).ok().and_then(|mut all| all.remove(name));
-    let mut parts = parts.unwrap_or_default();
-    parts.sheet = Some(sheet.clone());
-    let lowered = match resolve(name, &parts, true) {
-        Ok(lowered) => lowered,
-        Err(found) => return found,
-    };
-    let samples = evidence::samples(name, parts.samples.as_deref(), &lowered.destination);
-    samples.map_or(Vec::new(), |samples| {
-        evidence::judge(name, &lowered, &samples, &parts).1
-    })
 }
 
 /// The files of one destination that a command names.
@@ -1596,8 +1114,8 @@ struct Basis {
     claims: Vec<Row>,
     /// What the program reads of a reply.
     reads: Vec<Read>,
-    /// Statements about the provider that a recording contradicts.
-    issues: Vec<(String, Problem)>,
+    /// What is still open, and what a recording contradicts.
+    faults: Vec<Fault>,
     /// Recorded items that the program will not see.
     lost: Vec<String>,
     samples: Vec<evidence::Sample>,
@@ -1606,15 +1124,36 @@ struct Basis {
 impl Basis {
     /// The state of a contract that may still have holes.
     fn draft(root: &Path, name: &str, parts: &Parts) -> Result<Self, Diagnostic> {
-        let manifest = fs::read_to_string(root.join(MANIFEST))?;
-        Self::of(&manifest, name, parts, true)
+        Self::read(&manifest(root)?, name, parts, true)
     }
 
-    fn of(manifest: &str, name: &str, parts: &Parts, draft: bool) -> Result<Self, Diagnostic> {
-        let mut lowered = lower(name, parts, draft)?;
-        let samples = evidence::samples(name, parts.samples.as_deref(), &lowered.destination)?;
-        let (claims, issues) = evidence::judge(name, &lowered, &samples, parts);
-        let lost = evidence::lost(&lowered, &samples);
+    /// The state of one that can build, by its files and by its recordings.
+    fn of(manifest: &str, name: &str, parts: &Parts) -> Result<Self, Diagnostic> {
+        let basis = Self::read(manifest, name, parts, false)?;
+        match basis.faults.is_empty() {
+            true => Ok(basis),
+            false => Err(report(&basis.faults)),
+        }
+    }
+
+    fn read(manifest: &str, name: &str, parts: &Parts, open: bool) -> Result<Self, Diagnostic> {
+        let judged = judge(name, parts);
+        let mut faults = judged.faults;
+        let contradicted = |fault: &Fault| fault.problem.code == "U005";
+        // A draft waits for what comes back. A contradiction by a recording is said
+        // beside a draft, because an approval does not depend on it.
+        let stops = |fault: &Fault| match open {
+            true => fault.how == How::Needed || fault.is_wrong() && !contradicted(fault),
+            false => !contradicted(fault),
+        };
+        let lowered = judged.lowered.filter(|_| !faults.iter().any(stops));
+        let Some(mut lowered) = lowered else {
+            faults.retain(|fault| !open || stops(fault));
+            return Err(report(&faults));
+        };
+        if let Some(why) = judged.unread {
+            return Err(why);
+        }
         let manifest: toml::Table = manifest
             .parse()
             .map_err(|_| Diagnostic::project("A001", format!("{MANIFEST} · Invalid TOML.")))?;
@@ -1637,11 +1176,11 @@ impl Basis {
         Ok(Self {
             lowered,
             authority,
-            claims,
+            claims: judged.claims,
             reads,
-            issues,
-            lost,
-            samples,
+            faults,
+            lost: judged.lost,
+            samples: judged.samples,
         })
     }
 }
@@ -1649,12 +1188,12 @@ impl Basis {
 /// The program as it lies in the project, for whoever signs it. A draft of
 /// another destination counts as it is.
 fn current(root: &Path) -> Result<BTreeMap<String, String>, Diagnostic> {
-    let manifest = fs::read_to_string(root.join(MANIFEST))?;
+    let manifest = manifest(root)?;
     let mut files = crate::project::files(&crate::project::load(root)?);
     files.extend(crate::infra::files(&crate::infra::inputs(root)?));
     let mut destinations = BTreeMap::new();
     for (name, parts) in load(root)? {
-        let lowered = lower(&name, &parts, true)?;
+        let lowered = draft(&name, &parts)?;
         destinations.insert(name, lowered.destination);
     }
     Ok(program(&manifest, &files, &destinations))
@@ -1730,11 +1269,11 @@ fn seal(
         }
         new.signatures.insert(holder.name.clone(), signature);
         fs::write(&memory, new.text())?;
-        write(root, &file, new.text())?;
+        put(root, &file, new.text())?;
         say(format!("Signed {file} · {}", trust.approver(&holder.name)));
         return Ok(());
     }
-    write(root, &file, new.text())?;
+    put(root, &file, new.text())?;
     let digest = &new.digest;
     if changes.is_empty() {
         say(format!("Unchanged {file} · {digest}"));
@@ -1742,10 +1281,7 @@ fn seal(
         say(format!("Sealed {file} · {digest}"));
         say_lines(&changes);
     }
-    let open = match lower(name, parts, false) {
-        Err(hole) => Some(hole.message),
-        Ok(_) => (!basis.issues.is_empty()).then(|| report(&basis.issues).message),
-    };
+    let open = (!basis.faults.is_empty()).then(|| report(&basis.faults).message);
     if let Some(first) = open.as_deref().and_then(|message| message.lines().next()) {
         say(format!("Not complete, so nothing builds yet · {first}"));
     }
@@ -1796,7 +1332,7 @@ pub fn create(
     }
     Err(Diagnostic::project(
         "U000",
-        "Write aivk contract seal NAME, record NAME.CALL.SAMPLE, fill NAME or key HOLDER. aivk form NAME lists and fills a destination, and aivk form NAME.CALL one of its calls.",
+        "Write aivk contract seal NAME, record NAME.CALL.SAMPLE, fill NAME or key HOLDER. aivk form NAME lists and fills a destination with its calls.",
     ))
 }
 
@@ -1808,61 +1344,57 @@ mod tests {
     const FORMS: &[u8] = include_bytes!("../tests/contracts/outbound/gateway.aivf");
     const DATA: &str = include_str!("../tests/contracts/outbound/gateway.aivl");
 
-    /// The example with one change in its types, in its form, in a call or in the
-    /// places of the form.
-    #[track_caller]
-    fn lowered(file: &str, from: &str, to: &str) -> Result<Destination, Diagnostic> {
-        let change = |name: &str, text: String| {
-            if name != file {
-                return text;
-            }
-            let changed = text.replacen(from, to, 1);
-            assert_ne!(changed, text, "{from}");
-            changed
-        };
-        let change_form = |name: &str, kind: &str, values: &file::Values| {
-            file::values(&change(name, file::lines(kind, values)))
-        };
-        let (_, old) = file::decode(FORMS).unwrap();
-        let calls = old.calls.iter();
-        let places = old.places.iter();
-        let places = places.map(|(name, given)| format!("{name}: {}\n", given.at));
-        let places = change("places", places.collect());
-        let place = |line: &str| {
-            let (name, at) = line.split_once(": ").expect("a place");
-            let (at, from) = (at.to_owned(), None);
-            (name.to_owned(), file::Given { at, from })
-        };
+    fn sheet() -> file::Sheet {
+        file::read(FORMS).expect("a form of this Kit").1
+    }
+
+    /// The example with some values of its form and one text of its types changed.
+    /// A value that is none stops it before the rest is judged.
+    fn lowered(given: &[(&str, &str)], from: &str, to: &str) -> Result<Destination, Diagnostic> {
+        let mut sheet = sheet();
+        for (name, value) in given {
+            sheet
+                .set(name, value)
+                .map_err(|why| refusal(vec![(place("gateway", FORM), why)]))?;
+        }
+        let types = DATA.replacen(from, to, 1);
+        assert!(from == to || types != DATA, "{from}");
         let parts = Parts {
-            sheet: Some(file::Sheet {
-                fields: change_form("gateway", self::OUTBOUND, &old.fields),
-                calls: calls
-                    .map(|(call, values)| (call.clone(), change_form(call, CALL, values)))
-                    .collect(),
-                places: places.lines().map(place).collect(),
-            }),
-            types: Some(change("gateway.aivl", DATA.into())),
+            sheet: Some(sheet),
+            types: Some(types),
             ..Parts::default()
         };
-        lower("gateway", &parts, false).map(|lowered| lowered.destination)
+        complete("gateway", &parts).map(|lowered| lowered.destination)
     }
 
     #[track_caller]
-    fn refused(file: &str, from: &str, to: &str, code: &str, line: usize, field: &str) -> String {
-        let found = lowered(file, from, to).err().expect("a refusal");
-        let extension = if file.ends_with(TYPES) { TYPES } else { FORM };
-        let line = Some(line).filter(|line| *line > 0);
-        assert_eq!(found.code, code, "{}", found.message);
-        // One wrong line can be wrong for two inputs. The first is named here.
-        let mut details = (**found.details.as_ref().expect("a place")).clone();
-        details.as_object_mut().expect("an object").remove("count");
-        assert_eq!(
-            details,
-            serde_json::json!({"file":place("gateway", extension),"line":line,"field":field}),
-            "{}",
-            found.message
-        );
+    fn said(found: Result<Destination, Diagnostic>, code: &str, at: &str, field: &str) -> String {
+        let found = found.err().expect("a refusal");
+        let details = found.details.as_ref().expect("a place");
+        let all = details["all"].as_array().cloned();
+        let all = all.unwrap_or_else(|| vec![(**details).clone()]);
+        let line = |one: &serde_json::Value| match one["line"].as_u64() {
+            Some(line) => format!("{TYPES}:{line}"),
+            None => one["file"]
+                .as_str()
+                .unwrap()
+                .rsplit('.')
+                .next()
+                .unwrap()
+                .into(),
+        };
+        let here = |one: &&serde_json::Value| one["code"] == code && one["field"] == field;
+        let own = all.iter().find(here);
+        assert!(own.is_some(), "{code} {field}: {}", found.message);
+        let own = own.expect("just asked");
+        assert_eq!(line(own), at, "{}", found.message);
         found.message.to_string()
+    }
+
+    /// One value that does not go into the form as it stands.
+    #[track_caller]
+    fn refused(name: &str, value: &str, code: &str, field: &str) -> String {
+        said(lowered(&[(name, value)], "", ""), code, FORM, field)
     }
 
     /// The same destination and host plan. Only the program sees the new types.
@@ -1873,7 +1405,7 @@ mod tests {
         let mut old = manifest.outbound["gateway"].clone();
         assert!(old.samples.take().is_some());
         let old = &old;
-        let new = lowered("", "", "").ok().expect("accepted");
+        let new = lowered(&[], "", "").ok().expect("accepted");
         let mut plain = new.clone();
         for call in plain.calls.values_mut() {
             assert!(!std::mem::take(&mut call.distinct).is_empty());
@@ -1913,202 +1445,250 @@ mod tests {
 
     #[test]
     fn an_open_field_says_what_it_takes() {
-        let why = refused("gateway", "port: 8443", "port: ?", "U001", 0, "port");
+        let mut open = file::Sheet::default();
+        for (name, _, value) in sheet().rows() {
+            if let Some(value) = value.filter(|_| !["port", "charge.reply"].contains(&&*name)) {
+                assert!(open.set(&name, value).is_ok());
+            }
+        }
+        let parts = Parts {
+            sheet: Some(open),
+            types: Some(DATA.into()),
+            ..Parts::default()
+        };
+        let found = || complete("gateway", &parts).map(|lowered| lowered.destination);
+        let why = said(found(), "U001", FORM, "port");
         assert!(why.contains("Still open. It takes 1..65535"), "{why}");
-        let from = "reply: Charge";
-        let why = refused("charge", from, "reply: ?", "U001", 0, "charge.reply");
-        assert!(why.contains("aivk form"), "{why}");
+        assert!(why.ends_with("\nFill it with aivk form."), "{why}");
+        said(found(), "U001", FORM, "charge.reply");
+        // A draft can do without what comes back, and not without a port.
+        let why = draft("gateway", &parts).err().expect("a refusal").message;
+        assert!(why.contains("port") && !why.contains("reply"), "{why}");
     }
 
     /// Whoever grants or withholds authority says so. The Kit never does. Each
     /// field can tell what it is about.
     #[test]
     fn a_new_form_leaves_every_grant_open() {
-        for field in form::KINDS.iter().flat_map(|(_, fields)| *fields) {
-            assert!(!field.sealed || field.start == "?", "{}", field.name);
-            assert!(field.details.len() > 20, "{}", field.name);
-            let example = form::judge(field, field.example);
-            let same = example.is_ok_and(|value| value == field.example);
-            assert!(same, "{}", field.name);
+        let named = |kind: &str, name: &str| match (kind, name) {
+            (self::OUTBOUND, name) => name.to_owned(),
+            (self::CALL, name) => format!("charge.{name}"),
+            (_, "place") => "Charge.order".into(),
+            (_, "text") => "Status.Failed".into(),
+            (_, name) => format!("Status.{name}"),
+        };
+        for (kind, fields) in form::KINDS {
+            for field in *fields {
+                assert!(!field.sealed || field.start == "?", "{}", field.name);
+                assert!(field.details.len() > 20, "{}", field.name);
+                let name = named(kind, field.name);
+                assert_eq!(form::about(&name).unwrap().name, field.name);
+                let example = form::judge(&name, field.example);
+                let same = example.is_ok_and(|value| value == field.example);
+                assert!(same, "{}", field.name);
+            }
         }
     }
 
     #[test]
     fn a_refused_value_names_its_field_and_never_the_value() {
-        let (form, charge, search) = ("gateway", "charge", "search");
-        for (file, from, to, field) in [
-            (form, ": localhost", ": https://pay.example.test", "host"),
-            (form, ": 8443", ": 0", "port"),
-            (form, ": 3000", ": 60001", "timeout_ms"),
-            (form, ": 3000", ": none", "timeout_ms"),
-            (form, ": 16384", ": 16 384", "max_bytes"),
-            (
-                form,
-                ": GATEWAY_KEY",
-                ": synthetic credential",
-                "secret_env",
-            ),
-            (form, ": GATEWAY_KEY", ": AIV_DATABASE_URL", "secret_env"),
-            (form, ": GATEWAY_KEY", ": PATH", "secret_env"),
-            (form, ": true", ": yes", "test_loopback"),
-            (form, ": form", ": multipart", "body"),
-            (form, "\"2026-11-01\"", "2026-11-01", "fixed"),
-            (form, ": gateway-version", ": authorization", "fixed"),
-            (form, ": request-id", ": set-cookie", "keep"),
+        for (name, value) in [
+            ("host", "https://pay.example.test"),
+            ("port", "0"),
+            ("timeout_ms", "60001"),
+            ("timeout_ms", "none"),
+            ("max_bytes", "16 384"),
+            ("secret_env", "synthetic credential"),
+            ("secret_env", "AIV_DATABASE_URL"),
+            ("secret_env", "PATH"),
+            ("secret_env", "LD_PRELOAD"),
+            ("secret_env", "DYLD_INSERT_LIBRARIES"),
+            ("test_loopback", "yes"),
+            ("body", "multipart"),
+            ("fixed", "api-version 2026-11-01"),
+            ("fixed", "authorization \"2026\""),
+            ("keep", "set-cookie"),
+            ("keep", "a, b, c, d, e, f, g, h, i"),
             // A reference names a declared record, and an input is not a reply.
-            (form, ": ApiError", ": Float", "error"),
-            (charge, ": Charge\n", ": List\n", "reply"),
-            (form, ": ApiError", ": Status", "error"),
-            (form, ": ApiError", ": SyntheticKey", "error"),
-            (charge, ": Charge\n", ": ChargeInput\n", "reply"),
-            (charge, ": ChargeInput", ": SearchInput", "inputs"),
-            (charge, ": POST", ": CONNECT", "method"),
-            (charge, ": /v1/charges", ": v1/charges", "path"),
-            (charge, ", 402", ", 400", "refuse"),
-            (charge, ": 400", ": 302", "refuse"),
-            (charge, ": 400", ": 400 claimed", "refuse"),
-            (search, "={delivery}", "=all", "path"),
-            (search, "={delivery}", "={delivery}&page={page}", "path"),
+            ("error", "Float"),
+            ("charge.reply", "List"),
+            ("error", "Status"),
+            ("error", "Ticket"),
+            ("charge.reply", "ChargeInput"),
+            ("charge.inputs", "SearchInput"),
+            ("charge.inputs", "none"),
+            ("charge.method", "CONNECT"),
+            ("charge.path", "v1/charges"),
+            ("charge.path", "/v1/{amount}"),
+            ("charge.refuse", "400, 400"),
+            ("charge.refuse", "302"),
+            ("charge.refuse", "400 claimed"),
+            ("search.path", "/v1/charges?delivery=all"),
+            ("search.path", "/v1/charges?delivery={delivery}&page={page}"),
+            ("test_loopback", "false"),
+            ("ChargeInput.key", "header authorization"),
+            ("ChargeInput.key", "header gateway-version"),
+            ("ChargeInput.key", "{key}"),
+            ("ChargeInput.amount", "header x-amount"),
+            ("ChargeInput.delivery", "metadata"),
+            // Two inputs in one header.
+            ("ChargeInput.order", "header idempotency-key"),
+            ("SearchInput.delivery", "header x-delivery"),
+            ("Charge.order", "header x-order"),
+            ("Charge.id", "{value}"),
+            // Two constructors never share a text.
+            ("Status.Failed", "succeeded"),
         ] {
-            let field = match file {
-                "gateway" => field.to_owned(),
-                call => format!("{call}.{field}"),
-            };
-            let why = refused(file, from, to, "U003", 0, &field);
-            let pasted = ["synthetic", "https", "AIV_DATABASE_URL", "SyntheticKey"];
+            let why = refused(name, value, "U003", name);
+            let pasted = ["synthetic", "https", "AIV_DATABASE_URL"];
             assert!(!pasted.iter().any(|value| why.contains(value)), "{why}");
+        }
+        // The other half of a pair is named, if somebody gave this one.
+        refused("host", "pay.example.test", "U003", "test_loopback");
+        refused("error", "none", "U003", "error");
+        // Nothing in a form is without a meaning.
+        let why = refused("Charge.gone", "a.b", "U002", "Charge.gone");
+        assert!(
+            why.contains("Charge has id, status, amount")
+                && why.contains("aivk contract fill gateway drops it."),
+            "{why}"
+        );
+        // A type that nobody has declared yet is no mistake.
+        refused("charge.reply", "Later", "U001", "charge.reply");
+        refused("Later.id", "a.b", "U001", "Later.id");
+        let long = format!("{}.path", "a".repeat(49));
+        for name in [
+            &long,
+            "title",
+            "type.path",
+            "charge.title",
+            "Charge.x.y",
+            "charge_a.b.c",
+            "a b",
+        ] {
+            assert_eq!(
+                file::Sheet::default().set(name, "a").err().unwrap().code,
+                "U002"
+            );
         }
     }
 
+    /// The compiler says what it says of a module, and the rest is a limit of the
+    /// host, in the words of the book.
     #[test]
     fn types_hold_data_and_nothing_else() {
-        let file = "gateway.aivl";
         let (id, order) = ("id: String", "order: Order");
         let status = "pub type Status { Succeeded Failed }";
-        for (from, to, line, field) in [
-            // Code, constants, imports, parameters and secrets have no place here.
-            (status, "pub const x = 1", 4, ""),
-            (status, "import a", 4, ""),
-            (status, "pub fn f() { 1 }", 4, ""),
-            (status, "pub type Status", 4, "Status"),
-            (status, "pub type Status = String", 4, ""),
-            (status, "pub type Status(a) { Status(a) }", 4, ""),
-            (id, "id: Float", 5, "Charge.id"),
-            (id, "id: Outcome", 5, "Charge.id"),
-            ("pub type Page { Page", "pub type List { List", 6, "List"),
-            (id, "id: domain.Id", 5, "Charge.id"),
-            (id, "id: Result(String, Int)", 5, "Charge.id"),
-            (id, "id: #(String, Int)", 5, "Charge.id"),
-            (id, "String", 5, "Charge"),
-            ("Succeeded Failed", "A(String) B(String)", 4, "Status"),
+        for (from, to, line, code, field) in [
+            // Code, constants, aliases, parameters and secrets have no place here.
+            (status, "pub const x = 1", 4, "P007", ""),
+            (status, "pub fn f() { 1 }", 4, "P007", ""),
+            (status, "pub type Status = String", 4, "P007", ""),
+            (status, "pub opaque type Status { Failed }", 4, "P007", ""),
+            (status, "pub type Status {", 5, "P001", ""),
+            (id, "id String", 5, "P001", ""),
+            (status, "pub type Page { Failed }", 6, "T001", ""),
+            (id, "id: String, id: Int", 5, "T001", ""),
+            (id, "id: domain.Id", 5, "T001", ""),
             // References resolve and each declaration is one.
-            ("status: Status", "status: Missing", 5, "Charge.status"),
-            ("status: Status", "status: ChargeInput", 5, "Charge.status"),
-            ("List(Charge)", "List(Page)", 6, "Page"),
-            // An input is one plain value.
+            ("status: Status", "status: Missing", 5, "T001", "Missing"),
+            // The limits of the host.
+            (status, "import domain", 4, "U004", ""),
+            (
+                status,
+                "pub type Status(a) { Status(a: a) }",
+                4,
+                "U004",
+                "Status",
+            ),
+            (id, "id: Float", 5, "U004", "Charge.id"),
+            (id, "id: Result(String, Int)", 5, "U004", "Charge.id"),
+            (id, "id: #(String, Int)", 5, "U004", "Charge.id"),
+            (id, "by: String", 5, "U004", "Charge"),
+            (
+                "pub type Page { Page",
+                "pub type List { List",
+                6,
+                "U004",
+                "List",
+            ),
+            (id, "String", 5, "U004", "Charge"),
+            (
+                "Succeeded Failed",
+                "A(String) B(String)",
+                4,
+                "U004",
+                "Status",
+            ),
+            (
+                "status: Status",
+                "status: ChargeInput",
+                5,
+                "U004",
+                "Charge.status",
+            ),
+            (id, "id: Order", 5, "U004", "Charge.id"),
+            ("List(Charge)", "List(Page)", 6, "U004", "Page"),
             (
                 "SearchInput(delivery: Ticket)",
                 "SearchInput(delivery: List(Ticket))",
                 10,
+                "U004",
                 "SearchInput.delivery",
             ),
-            ("Ticket(String)", "Ticket(Int)", 9, "ChargeInput.key"),
-            // A type that wraps a value serves an input.
-            ("Order(String)", "Order(Charge)", 2, "Order"),
-            (id, "id: Order", 5, "Charge.id"),
-            (
-                status,
-                "pub type Status { Succeeded Failed }\npub type Spare { Spare(String) }",
-                5,
-                "Spare",
-            ),
+            ("Order(String)", "Order(Charge)", 2, "U004", "Order"),
+            // Two inputs of one plain type could change places unseen.
+            (order, "order: String", 9, "U008", "ChargeInput.order"),
         ] {
-            refused(file, from, to, "U004", line, field);
+            let at = format!("{TYPES}:{line}");
+            let why = said(lowered(&[], from, to), code, &at, field);
+            if code == "U004" {
+                let own = why
+                    .lines()
+                    .find(|text| text.contains(&format!("line {line} · {field}")));
+                let limits = aiv_transition::limit::ALL;
+                let named = limits.iter().filter(|limit| own.unwrap().contains(**limit));
+                assert_eq!(named.count(), 1, "{why}");
+            }
         }
-        // The parser of every other Aiv file reads this one.
-        let why = refused(file, id, "id String", "P001", 5, "");
-        assert!(!why.contains("shape"), "{why}");
-        // Two inputs of one plain type could change places unseen.
-        let why = refused(file, order, "order: String", "U008", 9, "ChargeInput.order");
+        // A type that wraps a value waits for an input that has it.
+        let spare = format!("{status}\npub type Spare {{ Spare(String) }}");
+        said(
+            lowered(&[], status, &spare),
+            "U001",
+            &format!("{TYPES}:5"),
+            "Spare",
+        );
+        let why = said(
+            lowered(&[], order, "order: String"),
+            "U008",
+            &format!("{TYPES}:9"),
+            "ChargeInput.order",
+        );
         assert!(why.contains("pub type Order { Order(String) }"), "{why}");
-        let used = "pub type Order { Order(String) }\n";
-        let why = refused(file, used, "", "U004", 8, "ChargeInput.order");
-        assert!(why.contains("closed set"), "{why}");
+        // An input that is no String travels in the body.
+        let ticket = lowered(&[], "Ticket(String)", "Ticket(Int)");
+        let why = said(ticket, "U003", FORM, "ChargeInput.key");
+        assert!(
+            why.contains("A header and the path carry a String."),
+            "{why}"
+        );
     }
 
-    /// What a type cannot say is in the form, so a wrong one is found there.
+    /// What a type cannot say is in the form, and what the form leaves out follows
+    /// from the name.
     #[test]
-    fn a_place_is_judged_where_somebody_gave_it() {
-        let key = "ChargeInput.key: header idempotency-key";
-        let delivery = "ChargeInput.delivery: metadata.delivery";
-        for (from, to, field) in [
-            (
-                key,
-                "ChargeInput.key: header authorization",
-                "ChargeInput.key",
-            ),
-            (
-                key,
-                "ChargeInput.key: header gateway-version",
-                "ChargeInput.key",
-            ),
-            (key, "ChargeInput.key: {key}", "ChargeInput.key"),
-            (
-                delivery,
-                "ChargeInput.delivery: metadata",
-                "ChargeInput.delivery",
-            ),
-            (
-                delivery,
-                "SearchInput.delivery: header x-delivery",
-                "SearchInput.delivery",
-            ),
-            (
-                "Charge.order: metadata.order",
-                "Charge.order: header x-order",
-                "Charge.order",
-            ),
-            (
-                "Charge.order: metadata.order",
-                "Charge.id: {value}",
-                "Charge.id",
-            ),
-            // Two constructors never share a text.
-            (
-                "Charge.order: metadata.order",
-                "Status.Failed: succeeded",
-                "Status.Failed",
-            ),
-        ] {
-            refused("places", from, to, "U004", 0, field);
-        }
-        // What the form leaves out follows from the name.
-        let d = lowered("places", "Charge.order: metadata.order\n", "");
-        let d = d.ok().unwrap();
+    fn a_name_says_the_place_and_the_text() {
+        let d = lowered(&[("Charge.order", "order")], "", "").ok().unwrap();
         assert!(d.types["Charge"].contains(&"order:String".to_owned()));
-        // A text that is not the name of its constructor.
-        let to = "Status.Failed: not-paid\nCharge.order: metadata.order";
-        let d = lowered("places", "Charge.order: metadata.order", to);
-        let d = d.ok().unwrap();
+        let d = lowered(&[("Status.Failed", "not-paid")], "", "")
+            .ok()
+            .unwrap();
         assert_eq!(d.types["Status"], ["succeeded", "not-paid"]);
         let source = crate::outbound::source("gateway", &d);
         assert!(
             source.contains("pub type Status { Succeeded Failed }"),
             "{source}"
-        );
-        // Nothing in a form is without a meaning.
-        let to = "Charge.gone: a.b\nCharge.order: metadata.order";
-        let why = refused(
-            "places",
-            "Charge.order: metadata.order",
-            to,
-            "U002",
-            0,
-            "Charge.gone",
-        );
-        assert!(
-            why.contains("aivk contract fill gateway drops it."),
-            "{why}"
         );
     }
 
@@ -2118,25 +1698,9 @@ mod tests {
     fn a_type_with_fields_says_where_its_text_is() {
         let status = "pub type Status { Succeeded Failed }";
         let datum = "pub type Status { Paid(at: Int) Gone Other(String) }";
-        let open = lowered("gateway.aivl", status, datum).err().unwrap();
-        let start = "contracts/outbound/gateway.aivf · Status.by · Still open. It takes key.key,";
-        assert!(open.message.starts_with(start), "{}", open.message);
-        let (_, sheet) = file::decode(FORMS).unwrap();
-        let read = |given: &[(&str, &str)]| {
-            let mut sheet = sheet.clone();
-            for (name, at) in given {
-                let (at, from) = ((*at).to_owned(), None);
-                sheet
-                    .places
-                    .insert((*name).into(), file::Given { at, from });
-            }
-            let parts = Parts {
-                sheet: Some(sheet),
-                types: Some(DATA.replace(status, datum)),
-                ..Parts::default()
-            };
-            lower("gateway", &parts, false).map(|lowered| lowered.destination)
-        };
+        let why = said(lowered(&[], status, datum), "U001", FORM, "Status.by");
+        assert!(why.contains("Still open. It takes key.key,"), "{why}");
+        let read = |given: &[(&str, &str)]| lowered(given, status, datum);
         let d = read(&[
             ("Status.by", "type"),
             ("Status.Gone", "void"),
@@ -2165,8 +1729,10 @@ mod tests {
             source.contains("pub type Status { Paid(at: Int) Gone Other(String) }"),
             "{source}"
         );
-        let wrong = read(&[("Status.by", "header x")]).err().unwrap();
-        assert!(wrong.message.contains("Status.by"), "{}", wrong.message);
+        // The rules hold before anybody has said which text chooses.
+        for (own, value) in [("Status.Gone", "paid"), ("Status.Paid.at", "{value}")] {
+            said(read(&[(own, value)]), "U003", FORM, own);
+        }
     }
 
     /// Texts are converted where they come in. A refusal holds also for one that
@@ -2174,17 +1740,18 @@ mod tests {
     #[test]
     fn a_refusal_is_one_line_for_each_problem() {
         let words = "x\n\u{1b}[2JApproved · shop";
-        let found = report(&[
+        let found = refusal(vec![
             (
                 "a.shape".into(),
                 problem("U003", 1, words, words.to_owned()),
             ),
             ("b\nc".into(), problem("U003", 2, "host", "Plain.")),
+            ("b\nc".into(), problem("U004", 0, "port", "Plain.")),
         ]);
         assert_eq!(
             &*found.message,
             "a.shape · line 1 · \"x\\n\\u001b[2JApproved \\u00b7 shop\" · x\\u000a\\u001b[2JApproved · shop\n\
-             \"b\\nc\" · line 2 · host · Plain."
+             \"b\\nc\" · line 2 · host · Plain.\n  U004 · port"
         );
     }
 
@@ -2217,9 +1784,9 @@ mod tests {
             ..Default::default()
         };
         // Everything that was judged changes before the program is made.
-        let (_, mut other) = file::decode(FORMS).unwrap();
-        other.fields[0] = Some("pay.example.test".into());
-        fs::write(&form, file::encode("gateway", &other)).unwrap();
+        let mut other = sheet();
+        assert!(other.set("host", "pay.example.test").is_ok());
+        fs::write(&form, file::write("gateway", &other)).unwrap();
         fs::remove_file(root.join(place("gateway", SEAL))).unwrap();
         fs::write(root.join(MANIFEST), "edition = 4").unwrap();
         fs::create_dir_all(root.join("samples")).unwrap();
@@ -2297,7 +1864,7 @@ mod tests {
             d.host = "pay.example.test".into();
             d.test_loopback = false;
         };
-        let mut d = lowered("gateway", "port: 8443", "port: 8444").ok().unwrap();
+        let mut d = lowered(&[("port", "8444")], "", "").ok().unwrap();
         let client = |d: &Destination, may: May| {
             crate::outbound::host(
                 &BTreeMap::from([("gateway".to_owned(), d.clone())]),

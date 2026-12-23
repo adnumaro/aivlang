@@ -350,7 +350,8 @@ enum Queries {
     Selected(BTreeMap<String, Vec<String>>),
 }
 
-pub(crate) fn service_name(name: &str) -> bool {
+/// A name of a destination, a call or a field. No word of the language is one.
+pub fn service_name(name: &str) -> bool {
     name.len() <= 64 && valid_name(name) && !name.contains('/') && !super::lexer::reserved(name)
 }
 

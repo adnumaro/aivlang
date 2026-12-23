@@ -4,7 +4,7 @@
 
 Projects without `contracts/` keep their meaning. No existing example was migrated. The [gateway example](../../examples/gateway/contracts/outbound/gateway.seal) declares the same destination as the [payments example](../../examples/payments/aiv.toml). Every key, provider and reply is synthetic. No real provider was contacted, and who holds the keys of a real project is not decided.
 
-**Twelve defects are known and open.** A review on 23 December 2026 found that the Kit accepts forms that it would not write, takes values that it later refuses and does not show an approver every change. No review found a way to send without a trusted signature where a key is trusted. Read [the open defects](#open-defects) before you use this or sign with it.
+**Two defects are known and open.** A review on 23 December 2026 found twelve. Ten are closed by one rule: what can judge a value, a file or a type exists once, and every command asks it. The other two are about [what an approver reads](#open-defects). No review found a way to send without a trusted signature where a key is trusted. Read them before you sign with this.
 
 ## Files
 
@@ -23,39 +23,46 @@ A form was a text at first. An author could delete a name or invent a line, and 
 
 ```text
 $ aivk form gateway.charge
-method=? GET | POST | PUT | PATCH | DELETE
-path=? /segment/{input}?name={input}
-inputs=ChargeInput
-reply=? Record
-accept=? 200..299, ..
-refuse=? 400..599, .. | none (needs error in the outbound form)
-$ aivk form gateway.charge method=POST path=/v1/charges reply=Charge accept=200 refuse=400,402
-gateway.charge · 6 of 6 filled.
+charge.method=? GET | POST | PUT | PATCH | DELETE
+charge.path=? /segment/{input}?name={input}
+charge.inputs=ChargeInput
+charge.reply=? Record
+charge.accept=? 200..299, ..
+charge.refuse=? 400..599, .. | none (needs error in the outbound form)
+$ aivk form gateway charge.method=POST charge.path=/v1/charges charge.reply=Charge charge.accept=200 charge.refuse=400,402
+gateway · 16 of 16 filled.
 ```
 
-- `aivk form gateway` lists the destination, and `aivk form gateway.charge` one of its calls. A call that does not exist yet is made when somebody fills it, and `--remove` takes one out.
-- `aivk form gateway.charge refuse` tells the details of one field.
-- An answer keeps the right values and names them, reports the wrong ones together and says what is left. A fill already refuses some of what `check` refuses: a path without its input, a header that `fixed` has, a place that a recording contradicts. **It does not refuse all of it**, so a form can be filled without a word and fail in the next `check`. [C15](#open-defects) lists seven such values.
-- `aivk form gateway.charge --use` prints the grant and the call with a row for each outcome. A test pastes it into a program and checks it.
+- `aivk form gateway` lists the destination with every call and place. `aivk form gateway.charge` lists one call, and `aivk form gateway.Charge` one type with what its names say.
+- **A value has one name**: `host`, `charge.path`, `Charge.order`. The listing, a fill and each refusal spell it alike, so one command can give values of every part. A call that does not exist yet is made when somebody fills it, and `--remove` takes one out.
+- `aivk form gateway charge.refuse` tells the details of one field.
+- `aivk form gateway.charge --use` prints the grant and the call with a row for each outcome. It asks for each state of the reply, also one inside another record. A state in a list, or in a record that may be missing, is not in it.
 - A text tool cannot edit the file. After a changed byte it is no form.
 
-**The Kit compares the file with what it would write.** It reads the values, writes the form again and compares the bytes. A difference is U000. The mark at the end of the file has no key, so anybody can compute it, and it proves nothing. The words about a field are those of the Kit, because the comparison refuses any other.
+**A fill and a check ask one function.** It says of each problem whether something is wrong or is not given yet. A fill that exits 0 leaves nothing wrong. It takes back a value that is wrong where it stands, and one that alone makes something else wrong. It writes every other value, so nobody is locked out of a form because of a change in the types. When it exits 1, it says what it took, what it did not take and what is still wrong, with the code and the place that `check` gives. Samples and `src/` have their own refusals, and a fill does not answer for them.
 
-**The comparison is not complete.** It takes the number of fields from the file and does not ask whether a value is one that `aivk form` would keep. So three kinds of file pass that the Kit never writes: one with fields missing at the end of a list, which stops `check` with a panic, one with a place that the name says already, and one with a header where only a text can choose. See [C12 and C13](#open-defects).
+```text
+$ aivk form gateway charge.path=/v1/{amount} port=8444
+gateway · accepted: port · not taken: charge.path
+gateway · 22 of 22 filled.
+U003 · contracts/outbound/gateway.aivf · charge.path · {amount} is no String but Int. A header and the path carry a String.
+```
 
-A place that the Kit took has the mark of its recording. U009 refuses a mark whose recording does not show that place.
+**The Kit does not believe the file.** It takes the values out, gives each one to the function that takes a value from the command line, writes the form again from its own definition and compares the bytes. The writer never sees the list of the file. A difference is U000. The mark at the end of the file has no key, so anybody can compute it, and it proves nothing.
+
+**One set of values has one file.** The file holds what somebody chose and what the Kit says about each field, and nothing that can be computed. A place that a name says already is not in it. Whoever lists a form, removes it and fills it again with that listing gets the same bytes. A test asks that after every step of random stories, for each form that `check` accepts.
 
 **The cost of this rule:** when a new Kit changes a text of the definition, it refuses each form that an older one wrote, and somebody removes it and fills it again. The seal has every value as text. The approval still holds if only an explanation or an example changed. An operator signs again if the Kit changed the name of a field, what it accepts, its order or whether it needs an approval.
 
 **The format prevents mistakes. Only the signature of an approver prevents lies**, because an author with a script can write any file, also a valid one with a false value.
 
-`gateway` is a name and never a path. The Kit reads and writes `contracts/outbound/gateway.aivf` of the project, and refuses a symbolic link on the way. It does not refuse a hard link, and `aivk form` waits for ever if a pipe lies there.
+`gateway` is a name and never a path. It has at most 48 lowercase letters, digits and `_`, and is no word of the language. A call has a name of the same kind. The Kit reads and writes `contracts/outbound/gateway.aivf` of the project. Each file of a contract is a regular one of at most 1 MiB, with no symbolic link on the way. A new version takes the name of the old one, so another hard link keeps the old content.
 
 **To see what changed in a form between two commits, use `git diff` in a clone where `git config diff.aiv.textconv "aivk form --file"` ran once, and on GitHub, which shows a form as binary, read the text of the `.seal`.** The seal has every value of the form and every field that the program reads. A version that this Kit would not write shows as one line with its digest.
 
 ### Types are Aiv
 
-The types of a contract were a notation of their own, a `.shape`. A second spelling for a type is a second thing to learn, so they are Aiv declarations now and Aiv's own parser reads them. The file holds nothing else. Only the parser reads them and not the type checker, so two declarations of one name [are accepted](#open-defects), and an attribute has no effect and no refusal.
+The types of a contract were a notation of their own, a `.shape`. A second spelling for a type is a second thing to learn, so they are Aiv declarations now. **The compiler reads the file as it reads a module of `src/` that holds types, and its refusal stands with its own code**: `P001` for the syntax, `P007` for anything that is no `pub type`, `T001` for two declarations of one name. A name that nobody has declared yet is `T001` too, and counts as open: `aivk contract fill` says what a recording has for it.
 
 ```text
 pub type Order { Order(String) }
@@ -65,24 +72,43 @@ pub type Charge { Charge(id: String, status: Status, amount: Int, order: String)
 
 Two inputs of one call never share `String`, `Int` or `Bool`, because Aiv passes them by position. `Order(String)` keeps an order from taking the place of a key. The provider sees no difference.
 
+**The host cannot decode or send every type that the compiler accepts.** Everything that it cannot is here, and U004 names one of these lines:
+
+- A type has at most 64 letters and digits, and no name of the language or of outbound, such as List or Outcome.
+- A constructor has at most 64 letters and digits.
+- A field has at most 64 characters, and none is called `by`.
+- A type has no parameters.
+- The file imports nothing.
+- The type of a field is String, Int, Bool, a type of this file, `List(T)`, or `Result(T, Nil)` for a value that may be missing.
+- Each field has a name. Two go without: the one value of a type that keeps inputs apart, as `Order(String)`, and one `Other(String)`, which carries any other text.
+- A type has 1 to 64 fields, or 1 to 64 constructors beside `Other(String)`.
+- Types nest at most six deep, and none contains itself.
+- A type has at most 4096 fields and texts, where those of a type inside it count each time it stands there.
+- Only the inputs of a call have their name, as `ChargeInput` for a call `charge`.
+- The inputs of a call are a record. Each is a String, Int, Bool, a closed set or a type that wraps one of the first three.
+- A call has at most 32 inputs.
+- What comes back holds no type that keeps inputs apart and no inputs of a call.
+
 A type cannot say where a value is. The Kit looks under the name of the field, and for `Failed` it expects the text `failed`. What is elsewhere stands in the form:
 
 | Given to `aivk form` | Meaning |
 |---|---|
-| `gateway.Charge order=metadata.order` | The value under those keys |
-| `gateway.ChargeInput key="header idempotency-key"` | The input travels in that header |
-| `gateway.Part id={key} text={value}` | The key of an entry, and the whole value beside it |
-| `gateway.Datum by=type Note=string Note.text=value` | The text at `type` says the constructor, and `Note` is the text `string` |
+| `gateway Charge.order=metadata.order` | The value under those keys |
+| `gateway ChargeInput.key="header idempotency-key"` | The input travels in that header |
+| `gateway Part.id={key} Part.text={value}` | The key of an entry, and the whole value beside it |
+| `gateway Datum.by=type Datum.Note=string Datum.Note.text=value` | The text at `type` says the constructor, and `Note` is the text `string` |
 
 An input that the path of its call names is in the path and nowhere else.
 
-**The Kit fills a place that a recording shows.** After a recording it prints a declaration of what arrived, and the author keeps what the program reads. What no type can hold, such as a number with a fraction, is named beside it. If the reply has no `order` and one key called `order` further in, the Kit writes that place into the form with the mark of the recording. A listing shows its name, and `git diff` the start of the mark:
+**The Kit fills a place that a recording shows.** After a recording it prints a declaration of what arrived, and the author keeps what the program reads. What no type can hold, such as a number with a fraction, is named beside it. If the reply has no `order` and one key called `order` further in, `aivk contract fill` writes that place into the form:
 
 ```text
 $ aivk contract fill gateway
 Filled contracts/outbound/gateway.aivf from 1 recording:
-Charge.order=metadata.order · from charge.paid
+Charge.order=metadata.order · shown by charge.paid
 ```
+
+`aivk form` writes what somebody gives and nothing else. It says if a recording shows more. Each listing names the recording that shows a place, whoever gave it. That is computed each time and stands in no file, so nobody can state it.
 
 With two such keys, or with none, the author says it. A place that the author gave is never changed. **A recording shows that a value is there, and not that it is the right one.** So the seal lists everything that the program reads, as `Charge.order String at metadata.order` and `Status.Failed is failed`. An approver reads it there, because the form is no text.
 
@@ -96,8 +122,8 @@ pub type Part { Part(id: String, facts: List(Fact)) }
 pub type Fact { Fact(name: String, datum: Datum) }
 pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
 
-aivk form parts.Part id={key}
-aivk form parts.Datum by=type Quantity.amount=value.amount Note=string Note.text=value
+aivk form parts Part.id={key}
+aivk form parts Datum.by=type Datum.Quantity.amount=value.amount Datum.Note=string Datum.Note.text=value
 ```
 
 - **Object keys that are data.** `"parts": {"-1": {…}, "44469": {…}}` is a `List(Part)`. The field with the place `{key}` reads the key. `{value}` reads the whole value beside it, if that is no object. JSON gives entries no order, so the host sorts them by key. It reads `[]` as an object without entries, because some providers write that.
@@ -211,7 +237,7 @@ It does not cover the Kit, OTP, the credential, the database or the provider. It
 
 A recording is signed for one project and one contract. Where a key is trusted, every recording needs the signature of a trusted recorder.
 
-**The review shows a changed value of the form as a value, and a changed order as a digest.** A digest also stands for each file, which the approver opens. The operator approves the name in `secret_env` too. The Kit refuses names of the runtime and of Aiv, as `PATH`, `ERL_FLAGS` or `AIV_…`. It takes `LD_PRELOAD` and `DYLD_INSERT_LIBRARIES`, and it cannot know that `DATABASE_URL` is no credential for this place.
+**The review shows a changed value of the form as a value, and a changed order as a digest.** A digest also stands for each file, which the approver opens. The operator approves the name in `secret_env` too. The Kit refuses names of the runtime, of the system's loader and of Aiv, as `PATH`, `ERL_FLAGS`, `LD_PRELOAD` or `AIV_…`. No list of names is complete, and the Kit cannot know that `DATABASE_URL` is no credential for this place.
 
 ### What outside means
 
@@ -232,24 +258,24 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 
 | Text | Tokens |
 |---|---|
-| Lesson for an author, `teach --contract` | 481 |
-| Lesson for data keys, choices and lost items, `teach --alternatives` | 269 |
+| Lesson for an author, `teach --contract` | 499 |
+| Lesson for data keys, choices and lost items, `teach --alternatives` | 271 |
 | Lesson for an operator, `teach --approval` | 268 |
-| `aivk form gateway`, ten fields and seven places | 127 |
-| `aivk form gateway.charge`, six fields | 32 |
-| `aivk form gateway.Charge`, five fields and what nothing reads | 40 |
-| `aivk form gateway.charge --use`, the grant, the call and its states | 190 |
-| The details of one field | 77 to 108 |
-| The answer to a fill that leaves nothing open | 11 |
-| The answer to a fill that leaves four fields open | 62 |
-| One wrong value in a fill | 55 |
-| Three wrong values in a fill | 124 |
-| Four open fields, U001 | 90 |
+| `aivk form gateway`, 22 fields and seven places | 209 |
+| `aivk form gateway.charge`, six fields | 38 |
+| `aivk form gateway.Charge`, five fields and what nothing reads | 46 |
+| `aivk form gateway.charge --use`, the grant, the call and its states | 194 |
+| The details of one field | 56 to 111 |
+| The answer to a fill that leaves nothing open | 9 |
+| The answer to a fill that leaves three fields open | 55 |
+| One wrong value in a fill | 60 |
+| Three wrong values in a fill | 144 |
+| Four open fields, U001 | 92 |
 | A field that a recording contradicts, U005 | 28 to 58 |
 | No approval, U006 or U011 | 23 to 26 |
 | Five values that differ from the seal, U006 | 119 |
 
-The types of the gateway take 123 tokens in this edition, and an author writes 46 more for the places that the Kit cannot find. The `.shape` that they replace took 123 for both. The gain is one spelling for a type and fewer rules to learn, and no shorter contract.
+The types of the gateway take 123 tokens in this edition, and an author writes 49 more for the places that the Kit cannot find. The `.shape` that they replace took 123 for both. The gain is one spelling for a type and fewer rules to learn, and no shorter contract.
 
 ### Two fresh authors
 
@@ -271,21 +297,12 @@ The second author also found that the printed example read the id of any answer,
 
 ## Open defects
 
-A review of commit `509778ed` found these twelve on 23 December 2026. C17 holds two. Each one replays with `sh bench/escapes/replay.sh`, and [the review record](escapes.md#two-copies-of-one-rule) says how they came about. None of them lets a program send without a trusted signature where a key is trusted. C11 can make an approver sign something that the review did not say.
+A review of commit `509778ed` found twelve defects on 23 December 2026, as the cases C11 to C21. Each one replays with `sh bench/escapes/replay.sh`, and [the review record](escapes.md#two-copies-of-one-rule) says how they came about. These two are open. Neither lets a program send without a trusted signature where a key is trusted. C11 can make an approver sign something that the review did not say.
 
 | Case | What the Kit does today | What to do until it is fixed |
 |---|---|---|
 | C11 | The review shows two digests and no name when two fields of a type change places. For `MoveInput(from, to)` that reverses the values that are sent | Compare the `.aivl` with the signed version before signing |
-| C12 | A form with fields missing at the end of a list passes `aivk form`, and `check` stops with a panic. Nothing is built | Remove the form and fill it again |
-| C13 | A form with a place that the name says already passes, so two files have the same meaning. `aivk form` lists a header where only a text can choose, and `check` refuses it | None needed. The values that count are the ones that `aivk form` lists |
-| C14 | A sentence that somebody wrote into a seal, with the digest computed again, appears in `check` between the Kit's own words and without quotes. A refusal prints a name of any length | Read a line about a seal that differs as text of the author |
-| C15 | `aivk form` takes values that `check` refuses in the finished form: an `Int` in the path or in a header, `inputs=none` for a call that has inputs, one text for two constructors, the calls `type` and `move_`, a reply that is a closed set while other fields are open. It also takes a destination called `type` or `case` | Run `aivk check` after each fill |
-| C16 | Two declarations of one type pass. The last one counts for a reply. A second record of inputs is ignored | Declare each type once |
-| C17 | `aivk form --use` defines one function twice if the reply has a state in a field called `told`. A state inside another record gets no row | Rename the function. Write the rows for the inner state |
-| C18 | `secret_env` takes `LD_PRELOAD` and `DYLD_INSERT_LIBRARIES`, which tell the system what code to load | The approver reads the name |
-| C19 | `aivk form` writes through a hard link, so its other name outside the project gets the new content | None. It needs somebody who can already make the link |
-| C20 | `aivk form` waits for ever if a pipe lies in the place of the form | Remove the pipe |
-| C21 | `check` accepts `test_loopback=true` with a host that is not `localhost`. The host then sends nothing | Use `localhost` for a test double |
+| C14 | A sentence that somebody wrote into a seal, with the digest computed again, appears in `check` between the Kit's own words and without quotes | Read a line about a seal that differs as text of the author |
 
 ## Limits
 
@@ -293,6 +310,8 @@ A review of commit `509778ed` found these twelve on 23 December 2026. C17 holds 
 - A mark on a recording has no key. An author can compute one, which passes the author's own check and no environment that trusts a key.
 - An approval has no order. Restoring an older tree with its seal passes.
 - A contract cannot state a limit on a value. The approver has to find `amount` in the program.
+- The program that the Kit prints with `--use` has no row for a state in a list or in a record that may be missing.
+- `secret_env` can name a variable of another tool that the Kit does not know. The approver reads the name.
 - A key with a space, a dot or a letter outside ASCII is no place that the form can name. No constructor can stand for a text that does not start with a letter.
 - The example is not signed, because a signature in this repository would need a public private key.
 
@@ -312,10 +331,10 @@ These are the [questions for admitting a feature](principles.md#questions-for-ad
 ## Reproduce the checks
 
 ```sh
-cargo test --locked --offline -p aivlang --test contracts
+cargo test --locked --offline -p aivlang --test contracts --test contract_stories
 just outbound-check
 just delivery-check
 sh bench/escapes/replay.sh
 ```
 
-The first runs without a network. The second opens loopback sockets. The third needs PostgreSQL.
+The first runs without a network. `contract_stories` tells random stories: fills, changed types, forged forms, broken files and recordings. After every step it asks what this page claims about a form, a fill, a text of a file and a command that ends. It also sends one generated reply of each generated type through a built program and compares what arrives. `AIV_STORIES=8` tells eight times as many. The second opens loopback sockets. The third needs PostgreSQL.

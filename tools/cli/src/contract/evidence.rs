@@ -7,13 +7,11 @@
 //! Only the Kit makes a recording. A sample that somebody wrote is a claim
 //! itself: `samples` still decodes it, and here it proves nothing.
 use super::{
-    FORM, Lowered, Parts, Problem, Row, TYPES,
-    file::Given,
-    place, problem, report, short,
+    FORM, Lowered, Problem, Row, TYPES, place, problem, quote, refusal,
     types::{self, Decl},
 };
 use crate::{Diagnostic, infra::identifier, runtime::shape_id};
-use aiv_transition::{Destination, Field, Kind, Shape, show::Name};
+use aiv_transition::{Destination, Field, Kind, Shape, dns_name};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -89,7 +87,7 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
                     "N104",
                     format!(
                         "{file} · {} · Name a sample with two lowercase identifiers, as [charge.paid].",
-                        short(odd)
+                        quote(odd)
                     ),
                 ));
             }
@@ -106,7 +104,11 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
                     if seen == mark(at, time, &call, &value)
                         && matches!(by.len(), 0 | 2)
                         && by.first().is_none_or(|by| identifier(by))
-                        && [at, time].into_iter().all(|text| Name(text).plain()) =>
+                        && at_place(at)
+                        && time.len() <= 32
+                        && time
+                            .bytes()
+                            .all(|b| b.is_ascii_digit() || b"-:.TZ".contains(&b)) =>
                 {
                     given = seen.into();
                     signed = by
@@ -136,8 +138,18 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
     if issues.is_empty() {
         Ok(found)
     } else {
-        Err(report(&issues))
+        Err(refusal(issues))
     }
+}
+
+/// host:port, as `here` writes it. A reader sees it, so it holds nothing else.
+fn at_place(at: &str) -> bool {
+    let port = |port: &str| {
+        port.parse::<u16>()
+            .is_ok_and(|n| n > 0 && n.to_string() == port)
+    };
+    at.rsplit_once(':')
+        .is_some_and(|(host, own)| dns_name(host) && port(own))
 }
 
 /// A declaration and one name in it: a field, a text or a key that nothing reads.
@@ -255,7 +267,7 @@ impl<'a> Seen<'a> {
         let text = self.unlisted.keys().next();
         misfit
             .or(text
-                .map(|(choice, text)| format!("{choice} has no constructor for {}", short(text))))
+                .map(|(choice, text)| format!("{choice} has no constructor for {}", quote(text))))
     }
 
     /// Take over what one item showed.
@@ -432,7 +444,7 @@ impl<'a> Seen<'a> {
                     Some(text) if !texts.iter().any(|t| t.text == text) => {
                         return Some(format!(
                             "{}, and no constructor of {name} has this text",
-                            short(text)
+                            quote(text)
                         ));
                     }
                     text => text.is_some(),
@@ -717,7 +729,7 @@ pub fn lost(lowered: &Lowered, samples: &[Sample]) -> Vec<String> {
 }
 
 /// Every field that a recording contradicts. What else has no basis follows from
-/// these, so they come first and alone.
+/// these, so they stand alone.
 pub fn misfits(name: &str, lowered: &Lowered, samples: &[Sample]) -> Vec<(String, Problem)> {
     let seen = Survey::of(&lowered.destination, samples);
     let decls = &lowered.decls;
@@ -753,7 +765,7 @@ pub fn misfits(name: &str, lowered: &Lowered, samples: &[Sample]) -> Vec<(String
     let unlisted = seen.unlisted.iter().map(|((choice, text), at)| {
         let why = format!(
             "{at} has a text that no constructor of it has: {}. Declare one, or one that carries any other text, as Other(String).",
-            short(text)
+            quote(text)
         );
         issue(&(choice.clone(), String::new()), why)
     });
@@ -796,25 +808,16 @@ fn sought(name: &str, decls: &[Decl], seen: &Survey, (owner, field): &Spot) -> S
     let found = ends(seen, owner, field);
     let title = decls.iter().find(|decl| decl.name == *owner);
     let title = title.map_or(owner.clone(), Decl::title);
-    let (ty, inner) = title.split_once('.').unwrap_or((&title, ""));
-    let own = [inner, field].join(".");
-    let own = own.trim_start_matches('.');
     match found[..] {
         [(path, _)] => format!(" It has {path}. aivk contract fill {name} takes it."),
         _ => format!(
-            " Say where it is, as aivk form {name}.{ty} {own}=key.key. If it can be absent, its type is Result(T, Nil)."
+            " Say where it is, as aivk form {name} {title}.{field}=key.key. If it can be absent, its type is Result(T, Nil)."
         ),
     }
 }
 
-/// The claims of a destination: what no recording shows. Or what a recording
-/// contradicts, alone.
-pub fn judge(
-    name: &str,
-    lowered: &Lowered,
-    samples: &[Sample],
-    parts: &Parts,
-) -> (Vec<Row>, Vec<(String, Problem)>) {
+/// The claims of a destination: what no recording shows.
+pub fn claims(name: &str, lowered: &Lowered, samples: &[Sample]) -> Vec<Row> {
     let Lowered {
         destination,
         decls,
@@ -822,10 +825,6 @@ pub fn judge(
         stated,
         ..
     } = lowered;
-    let contradicted = misfits(name, lowered, samples);
-    if !contradicted.is_empty() {
-        return (Vec::new(), contradicted);
-    }
     let seen = Survey::of(destination, samples);
     let file = place(name, TYPES);
     let mut claims = Vec::new();
@@ -848,64 +847,36 @@ pub fn judge(
             }
         }
     }
-    let places = parts.sheet.as_ref().map(|sheet| &sheet.places);
-    let forged = places.map_or(Vec::new(), |places| forged(lowered, samples, places));
-    let issues = forged.into_iter().map(|own| {
-        let why = format!(
-            "Only the Kit says that a recording shows a place, and this one does not. aivk contract fill {name} puts it right."
-        );
-        (super::place(name, FORM), problem("U009", 0, &own, why))
-    });
-    let issues = issues.collect();
-    claims.extend(
-        stated
-            .iter()
-            .filter(|s| !seen.shows(s))
-            .map(|s| s.row.clone()),
-    );
-    (claims, issues)
+    let stated = stated.iter().filter(|s| !seen.shows(s));
+    claims.extend(stated.map(|s| s.row.clone()));
+    claims
 }
 
-/// The places with the mark of a recording that does not show them. The Kit takes
-/// one only from a recording that does. A recording that is gone, or of another
-/// host, says nothing either way.
-pub fn forged(
-    lowered: &Lowered,
-    samples: &[Sample],
-    places: &BTreeMap<String, Given>,
-) -> Vec<String> {
-    let mut found = Vec::new();
+/// The first recording that shows each name of the form where the contract has it,
+/// whoever gave it its place. That is computed each time and stands in no file.
+pub fn showing(lowered: &Lowered, samples: &[Sample]) -> BTreeMap<String, String> {
+    let mut found = BTreeMap::new();
     for sample in samples.iter().filter(|sample| sample.proves) {
-        let own = places
-            .iter()
-            .filter(|(_, given)| given.from.as_ref() == Some(&sample.mark));
-        let own: Vec<_> = own.map(|(name, _)| name).collect();
-        if own.is_empty() {
-            continue;
-        }
         let seen = Survey::of(&lowered.destination, std::slice::from_ref(sample));
-        let shows = |name: &str| {
-            lowered.decls.iter().any(|decl| {
-                let whole = decl.of.is_some() && super::field(decl, None) == name
-                    || decl.by.is_some() && format!("{}.by", decl.name) == name;
-                let item = |item: &types::Item| {
-                    super::field(decl, Some(item)) == name
-                        && seen.names.contains(&(decl.name.clone(), item.name.clone()))
-                };
-                whole && seen.decls.contains(&decl.name) || decl.items.iter().any(item)
-            })
-        };
-        found.extend(own.into_iter().filter(|name| !shows(name)).cloned());
+        for decl in &lowered.decls {
+            let mut show = |name: String| {
+                found.entry(name).or_insert_with(|| sample.name.clone());
+            };
+            if seen.decls.contains(&decl.name) {
+                if decl.of.is_some() {
+                    show(decl.title());
+                } else if decl.by.is_some() {
+                    show(format!("{}.by", decl.name));
+                }
+            }
+            for item in &decl.items {
+                if seen.names.contains(&(decl.name.clone(), item.name.clone())) {
+                    show(super::field(decl, Some(item)));
+                }
+            }
+        }
     }
     found
-}
-
-/// The name of each recording by its mark.
-pub fn marks(samples: &[Sample]) -> BTreeMap<String, String> {
-    let recorded = samples.iter().filter(|sample| sample.recorded);
-    recorded
-        .map(|sample| (sample.mark.clone(), sample.name.clone()))
-        .collect()
 }
 
 /// The place of the recordings, if the contract names another one.
@@ -919,7 +890,7 @@ pub fn elsewhere(samples: &[Sample]) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::contract::{May, Parts, lower};
+    use crate::contract::{May, Parts, complete, file};
     use std::fs;
 
     const REPLY: &str = r#"{"batch":"b","parts":{"-1":{"label":"Nut"},"9":{"label":"Bolt","size":4,"facts":[
@@ -1009,27 +980,29 @@ pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
         let other = DATA.replace(" Unknown }", " Unknown Other(String) }");
         assert!(alone != DATA && other != DATA);
         for types in [DATA.to_owned(), alone, other] {
-            let form = "host: localhost\nport: 1\ntimeout_ms: 1\nmax_bytes: 1\nsecret_env: none\ntest_loopback: true\nbody: json\nfixed: none\nkeep: none\nerror: none\n";
-            let call =
-                "method: GET\npath: /\ninputs: none\nreply: Found\naccept: 200\nrefuse: none\n";
+            let form = [
+                ("host", "localhost"),
+                ("port", "1"),
+                ("timeout_ms", "1"),
+                ("max_bytes", "1"),
+                ("secret_env", "none"),
+                ("test_loopback", "true"),
+                ("body", "json"),
+                ("fixed", "none"),
+                ("error", "none"),
+                ("find.method", "GET"),
+                ("find.path", "/"),
+                ("find.inputs", "none"),
+                ("find.reply", "Found"),
+                ("find.accept", "200"),
+                ("find.refuse", "none"),
+            ];
             let parts = Parts {
-                sheet: Some(super::super::file::Sheet {
-                    fields: super::super::file::values(form),
-                    calls: BTreeMap::from([("find".to_owned(), super::super::file::values(call))]),
-                    places: PLACES
-                        .iter()
-                        .map(|(name, at)| {
-                            let (at, from) = ((*at).to_owned(), None);
-                            ((*name).to_owned(), super::super::file::Given { at, from })
-                        })
-                        .collect(),
-                }),
+                sheet: Some(file::given(&[&form[..], &PLACES].concat())),
                 types: Some(types.clone()),
                 ..Parts::default()
             };
-            let lowered = lower("parts", &parts, false)
-                .map_err(|e| e.message)
-                .unwrap();
+            let lowered = complete("parts", &parts).map_err(|e| e.message).unwrap();
             let d = &lowered.destination;
             let dir = tempfile::tempdir().unwrap();
             let host =
@@ -1043,11 +1016,9 @@ pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
             )
             .unwrap();
             fs::write(dir.path().join("judge.escript"), JUDGE).unwrap();
-            let out = std::process::Command::new("escript")
-                .arg("judge.escript")
-                .current_dir(dir.path())
-                .output()
-                .unwrap();
+            let mut judge = std::process::Command::new("escript");
+            judge.arg("judge.escript").current_dir(dir.path());
+            let out = crate::runtime::held(&mut judge).unwrap();
             assert!(out.status.success(), "{out:?}");
             let host: Vec<i64> = serde_json::from_slice(&out.stdout).unwrap();
             assert_eq!(host.len(), replies.len());
@@ -1081,11 +1052,16 @@ pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
 
     /// -1 for a refused reply, or how many items the program receives as lost.
     const JUDGE: &str = r#"#!/usr/bin/env escript
-%%! -noinput
+%%! -noinput +hmax 33554432 +hmaxk true
 main([]) ->
+    Test = self(),
+    spawn(fun() -> P = open_port({fd, 0, 0}, [in, eof]), Test ! held, receive {P, eof} -> halt(70) end end),
+    receive held -> ok end,
     {ok, M, Beam} = compile:file("aiv_outbound.erl", [binary, export_all]),
     {module, M} = code:load_binary(M, "", Beam),
     #{reply := Type} = M:plan("parts.find"),
+    %% No build gives the host a double under another name. It asks no resolver.
+    denied = try M:out_address("foreign.example.test", true) catch throw:Why -> Why end,
     {ok, File} = file:read_file("replies.json"),
     io:put_chars(json:encode([judge(M, Type, Reply) || Reply <- json:decode(File)])).
 

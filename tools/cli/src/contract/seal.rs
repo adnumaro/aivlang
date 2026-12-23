@@ -7,7 +7,7 @@
 //! The digest covers the whole record and has no key. Alone it stops a change
 //! that nobody sealed and not a person or agent who may write both the contract
 //! and the seal. The signatures under it close that where `trust` checks them.
-use super::{Basis, Problem, Read, evidence::Sample, problem, short};
+use super::{Basis, Problem, Read, evidence::Sample, problem, quote};
 use crate::{Diagnostic, MANIFEST, runtime::shape_id};
 use aiv_transition::show::Name;
 use std::{collections::BTreeMap, fmt::Write};
@@ -66,7 +66,7 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
         if !aiv_transition::valid_name(module) {
             return Err(Diagnostic::project(
                 "A004",
-                format!("{MANIFEST} · Invalid module name · {}", short(module)),
+                format!("{MANIFEST} · Invalid module name · {}", quote(module)),
             ));
         }
         let grants = policy.get("grants").and_then(|g| g.as_array());

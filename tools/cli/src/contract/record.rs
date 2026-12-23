@@ -2,12 +2,11 @@
 //! provider, through the host's own client, written down as it came. This is
 //! the only place that writes a recorded origin.
 use super::{
-    Basis, DOUBLE, Key, May, Role, SEAL, Trust, approved, doubt, evidence, fill, named, own, place,
-    report, say, trust,
+    Basis, DOUBLE, Key, May, Role, SEAL, Trust, approved, doubt, evidence, fill, named, place, put,
+    quote, refusal, say, text, trust,
 };
-use crate::{Diagnostic, infra::identifier, outbound};
-use aiv_transition::show::{Message, Name};
-use aiv_transition::{Kind, Shape};
+use crate::{Diagnostic, infra::identifier, outbound, runtime};
+use aiv_transition::{Kind, Shape, header_name, show::Message};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use std::{collections::BTreeMap, fs, path::Path};
@@ -72,7 +71,7 @@ pub fn record(
             if differences.is_empty() {
                 doubt(trust.as_ref(), name, &seal, &basis.samples, None)?
             } else {
-                Err(report(&differences))
+                Err(refusal(differences))
             }
         }
         Err(why) => Err(why),
@@ -159,12 +158,12 @@ pub fn record(
     if may == May::Rehearse {
         command.envs(secrets.iter().map(|name| (name, DOUBLE)));
     }
-    let out = command
+    command
         .env_remove("ERL_LIBS")
         .env_remove("ERL_FLAGS")
         .arg("record.escript")
-        .current_dir(temp.path())
-        .output()
+        .current_dir(temp.path());
+    let out = runtime::held(&mut command)
         .map_err(|e| Diagnostic::project("B001", format!("Could not run escript. {e}")))?;
     let result: Value = fs::read(temp.path().join("results.json"))
         .ok()
@@ -231,16 +230,12 @@ pub fn record(
         entry.origin += &format!(" {} {signature}", key.name);
     }
     let file = format!("samples/{name}.toml");
-    let mut text = match fs::read_to_string(own(root, &file)?) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(e.into()),
-    };
+    let mut text = text(root, &file)?.unwrap_or_default();
     if !text.is_empty() {
         text.push_str(if text.ends_with('\n') { "\n" } else { "\n\n" });
     }
     text += &written(&entry)?;
-    super::write(root, &file, text)?;
+    put(root, &file, text)?;
 
     say(format!(
         "Recorded {file} · {title} · status {status} · {} bytes · expect {}",
@@ -251,7 +246,10 @@ pub fn record(
     let others: Vec<_> = names
         .filter_map(Value::as_str)
         .filter(|name| !d.keep.iter().any(|kept| kept == name))
-        .map(|name| Name(name).to_string())
+        .map(|name| match header_name(name) {
+            true => name.to_owned(),
+            false => quote(name).to_string(),
+        })
         .collect();
     if !others.is_empty() {
         say(format!(

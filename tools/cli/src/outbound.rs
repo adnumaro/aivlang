@@ -108,6 +108,8 @@ pub(crate) fn secret_name(env: &str) -> bool {
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
         && !env.starts_with("AIV_")
         && !env.starts_with("ERL_")
+        && !env.starts_with("LD_")
+        && !env.starts_with("DYLD_")
         && !aivlang::BEAM_ENV.contains(&env)
 }
 

@@ -1,11 +1,13 @@
-//! A form is judged by its definition, which the Kit owns: the fields, their
-//! order and what each accepts. The author changes values and nothing else. A
-//! value is a hole, `none`, a word, a number, a text for a constant header or
-//! a reference to a shape. A form never declares a name.
-use super::{Problem, Res, problem, split, types};
+//! The definition of a form, which the Kit owns: the fields, their order and what
+//! each accepts. The author gives values and nothing else. `judge` is the one
+//! place that says whether a value is one, by the whole name that it is for. It
+//! serves whoever gives a value and whoever reads one from a file.
+use super::{Problem, Res, file::Sheet, problem, split, types};
 use crate::runtime::shape_id;
-use aiv_transition::show::Message;
-use aiv_transition::{dns_name, header_name, header_text, path_fault, request_header, type_name};
+use aiv_transition::{
+    dns_name, fixed_headers, header_text, input_type, kept_headers, path_fault, request_header,
+    service_name, show::Message, type_name,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// One field of a definition. A hole shows `accepts`, so a new file says what to
@@ -126,7 +128,7 @@ pub const OUTBOUND: &[Field] = &[
     sealed(
         "secret_env",
         "TOKEN_ENV_NAME | none",
-        "Name the environment variable that holds a bearer credential, in uppercase and outside AIV_ and ERL_. Never write the credential.",
+        "Name the environment variable that holds a bearer credential, in uppercase and outside AIV_, ERL_, LD_ and DYLD_. Never write the credential.",
     )
     .told(
         "The name of a variable, never the credential. The host reads the variable and sends it as a bearer token. The program cannot read it. A test double that nobody approved gets the credential aiv-test-credential.",
@@ -153,7 +155,7 @@ pub const OUTBOUND: &[Field] = &[
     sealed(
         "fixed",
         "request-header \"text\", .. | none",
-        "Use lowercase header names. The host owns framing, cookies and authorization.",
+        "Use lowercase header names, at most 16. The host owns framing, cookies and authorization.",
     )
     .told(
         "Headers that every request carries with the same text, such as the version of an interface.",
@@ -270,21 +272,58 @@ pub const TYPES: &[Field] = &[
     ),
 ];
 
-/// What a name such as Charge.order or Status.Failed takes.
-pub fn about(name: &str) -> &'static Field {
+/// A name of a destination or of a call.
+pub fn plain(name: &str) -> bool {
+    name.len() <= 48 && service_name(name)
+}
+
+/// The name of a field of a type, or of one of its constructors: Charge.order,
+/// Status.Failed, Datum.Quantity.amount, or Datum.by for the text that chooses.
+fn titled(name: &str) -> bool {
+    let parts: Vec<_> = name.split('.').collect();
+    let constructor = |name: &str| types::nominal(name) && name.len() <= 64;
+    let field = |name: &str| service_name(name) && name != "by";
+    match parts[..] {
+        [ty, own] => type_name(ty) && (constructor(own) || field(own) || own == "by"),
+        [ty, case, own] => type_name(ty) && constructor(case) && field(own),
+        _ => false,
+    }
+}
+
+/// The definition of a field by its whole name: host, charge.path, Charge.order.
+/// The name alone says it, whatever a form or a file of types has.
+pub fn about(name: &str) -> Option<&'static Field> {
+    let find = |kind: &str, own: &str| fields(kind).iter().find(|field| field.name == own);
+    let Some((owner, own)) = name.split_once('.') else {
+        return find(super::OUTBOUND, name);
+    };
+    if plain(owner) {
+        return find(super::CALL, own);
+    }
     let last = name.rsplit('.').next().unwrap_or("");
-    &TYPES[usize::from(types::nominal(last))]
+    let kind = match last {
+        "by" => 2,
+        last => usize::from(types::nominal(last)),
+    };
+    titled(name).then(|| &TYPES[kind])
+}
+
+/// What a name says if nobody gives a value for it: the field has it as its own
+/// name, and a constructor in lowercase. Nothing says which text chooses.
+pub fn usual(name: &str) -> Option<String> {
+    let last = name.rsplit('.').next().unwrap_or("");
+    match last {
+        "by" => None,
+        last if types::nominal(last) => Some(types::text_of(last)),
+        last => Some(last.into()),
+    }
 }
 
 /// The digest of a definition. The seal lists it, so a changed definition
 /// asks for a new approval of the values that were written for the old one.
 pub fn mark(kind: &str) -> String {
-    let (_, fields) = KINDS
-        .iter()
-        .find(|(name, _)| *name == kind)
-        .expect("a kind");
     let mut text = format!("aiv/form/v2 {kind}\n");
-    for f in *fields {
+    for f in fields(kind) {
         text += &format!("{} {} {}\n", f.sealed, f.name, f.accepts);
     }
     shape_id(&text)
@@ -301,17 +340,20 @@ pub fn open_names(fields: &[Field]) -> String {
     open.map(|field| field.name).collect::<Vec<_>>().join(", ")
 }
 
-/// One value that somebody gives for a field, in the spelling of the Kit. What a
-/// recording shows is the Kit's to say.
-pub fn judge(field: &'static Field, value: &str) -> Res<String> {
-    let slot = Slot {
-        owner: "",
-        field,
-        value,
+/// One value for a name of the form, in the spelling of the Kit. It is judged by
+/// itself. `judge` in its own file says what does not go together.
+pub fn judge(name: &str, value: &str) -> Res<String> {
+    let Some(field) = about(name) else {
+        return Err(unknown(name));
     };
-    let plain = !value.is_empty() && value.trim() == value;
+    let slot = Slot {
+        name: name.into(),
+        field,
+        value: Some(value),
+    };
+    let plain = !value.is_empty() && value.trim() == value && value != "?";
     let ascii = value.bytes().all(|b| b.is_ascii_graphic() || b == b' ');
-    if !plain || !ascii || slot.hole() {
+    if !plain || !ascii {
         return Err(slot.refuse());
     }
     slot.check()?;
@@ -321,69 +363,65 @@ pub fn judge(field: &'static Field, value: &str) -> Res<String> {
     })
 }
 
-/// A field of a definition and the value that somebody gave it.
-pub struct Slot<'a> {
-    /// The call that it belongs to, or nothing for the destination.
-    owner: &'a str,
-    pub field: &'static Field,
-    pub value: &'a str,
+fn unknown(name: &str) -> Problem {
+    let names = |kind| {
+        let names: Vec<_> = fields(kind).iter().map(|f| f.name).collect();
+        names.join(", ")
+    };
+    let (owner, own) = name.split_once('.').unwrap_or(("", name));
+    let why = if types::nominal(owner) {
+        "There is no such name. A type has at most 64 letters and digits, and a field or a constructor of it follows, as Charge.order or Status.Failed.".into()
+    } else if owner.is_empty() {
+        format!(
+            "There is no such field. The fields are {}. One of a call has its name in front, as charge.path.",
+            names(super::OUTBOUND)
+        )
+    } else if plain(owner) && !own.contains('.') {
+        format!(
+            "There is no such field. The fields of a call are {}.",
+            names(super::CALL)
+        )
+    } else {
+        "This is no name for a call. It has at most 48 lowercase letters, digits and _, and is no word of the language.".into()
+    };
+    problem("U002", 0, name, why)
 }
 
-/// The values of a form, one for each field of its definition, or everything
-/// that is wrong with them. In a draft what comes back may still be unknown, and
-/// its fields may be open.
-pub fn read<'a>(
-    kind: &str,
-    owner: &'a str,
-    values: &'a [Option<String>],
-    draft: bool,
-) -> Result<Vec<Slot<'a>>, Vec<Problem>> {
-    let (mut slots, mut wrong) = (Vec::new(), Vec::new());
-    for (field, value) in fields(kind).iter().zip(values) {
-        let value = value.as_deref().unwrap_or("?");
-        let slot = Slot {
-            owner,
-            field,
-            value,
+/// A field of a definition and the value that somebody gave it.
+pub struct Slot<'a> {
+    /// As a reader names it: host, or charge.path.
+    pub name: String,
+    pub field: &'static Field,
+    /// Nobody has given it yet.
+    pub value: Option<&'a str>,
+}
+
+/// The fields of a destination or of one of its calls, in the order of the
+/// definition, each with its value.
+pub fn slots<'a>(kind: &str, owner: &str, sheet: &'a Sheet) -> Vec<Slot<'a>> {
+    let slot = |field: &'static Field| {
+        let name = match owner {
+            "" => field.name.into(),
+            call => format!("{call}.{}", field.name),
         };
-        let checked = match slot.hole() {
-            true if draft && !field.sealed => Ok(()),
-            true => Err(slot.open()),
-            false => slot.check(),
-        };
-        match checked {
-            Ok(()) => slots.push(slot),
-            Err(why) => wrong.push(why),
-        }
-    }
-    if wrong.is_empty() {
-        Ok(slots)
-    } else {
-        Err(wrong)
-    }
+        let value = sheet.get(&name);
+        Slot { name, field, value }
+    };
+    fields(kind).iter().map(slot).collect()
 }
 
 impl<'a> Slot<'a> {
-    /// Only in a draft.
-    pub fn hole(&self) -> bool {
-        self.value == "?"
-    }
-
-    /// The field as a reader names it: host, or charge.path.
-    pub fn name(&self) -> String {
-        match self.owner {
-            "" => self.field.name.into(),
-            call => format!("{call}.{}", self.field.name),
-        }
+    fn text(&self) -> &'a str {
+        self.value.unwrap_or("none")
     }
 
     pub fn wrong(&self, why: impl Into<Message>) -> Problem {
-        problem("U003", 0, &self.name(), why)
+        problem("U003", 0, &self.name, why)
     }
 
-    fn open(&self) -> Problem {
+    pub fn open(&self) -> Problem {
         let why = format!("Still open. It takes {}", self.field.takes());
-        problem("U001", 0, &self.name(), why)
+        problem("U001", 0, &self.name, why)
     }
 
     /// One value by the rule of its field. A refusal points at the item and the
@@ -393,33 +431,31 @@ impl<'a> Slot<'a> {
             |text: &str, good: fn(char) -> bool| text.chars().zip(1..).find(|(c, _)| !good(*c));
         let name = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
         let rule = self.field.rule;
-        if self.value == "none" && !self.field.accepts.ends_with(" | none") {
+        let value = self.text();
+        let good = |good: bool| good.then_some(()).ok_or_else(|| self.refuse());
+        if value == "none" && !self.field.accepts.ends_with(" | none") {
             return Err(self.refuse());
         }
         match self.field.name {
             "host" => {
-                if let Some((c, at)) = odd(self.value, |c| {
+                if let Some((c, at)) = odd(value, |c| {
                     c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '.')
                 }) {
                     return Err(self.wrong(format!("Character {at} is {c:?}. {rule}")));
                 }
-                dns_name(self.value)
-                    .then_some(())
-                    .ok_or_else(|| self.refuse())
+                good(dns_name(value))
             }
-            "secret_env" if self.value != "none" => {
-                if let Some((_, at)) = odd(self.value, |c| {
+            "secret_env" if value != "none" => {
+                if let Some((_, at)) = odd(value, |c| {
                     c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'
                 }) {
                     return Err(self.wrong(format!(
                         "Character {at} is no uppercase letter, digit or _. {rule}"
                     )));
                 }
-                crate::outbound::secret_name(self.value)
-                    .then_some(())
-                    .ok_or_else(|| self.refuse())
+                good(crate::outbound::secret_name(value))
             }
-            "path" => match path_fault(self.value) {
+            "path" => match path_fault(value) {
                 Some((at, why)) => Err(self.wrong(format!("Character {at}{why}"))),
                 None => Ok(()),
             },
@@ -431,44 +467,46 @@ impl<'a> Slot<'a> {
                     .ok_or_else(|| self.wrong("List each status once."))
             }
             "method" | "test_loopback" | "body" => self.choice().map(|_| ()),
-            // In a draft nobody has declared it yet, so only the name can be wrong.
-            "reply" | "error" if self.value != "none" => type_name(self.value)
-                .then_some(())
-                .ok_or_else(|| self.refuse()),
-            "place" | "text" | "by" => {
-                let good = match self.field.name {
-                    "text" => types::text(self.value),
-                    "by" => types::body(self.value),
-                    _ => types::place(self.value).is_some(),
-                };
-                good.then_some(()).ok_or_else(|| self.refuse())
+            // The application already builds this record by name.
+            "inputs" if value != "none" => {
+                let record = input_type(self.name.split('.').next().unwrap_or(""));
+                (value == record).then_some(()).ok_or_else(|| {
+                    self.wrong(format!(
+                        "The application builds the inputs of this call as {record}. Write {record}, or none for a call without inputs."
+                    ))
+                })
             }
+            // Nobody has to have declared it yet, so only the name can be wrong.
+            "reply" | "error" if value != "none" => good(type_name(value)),
+            "text" => good(types::text(value)),
+            "by" => good(types::body(value)),
+            "place" => good(types::placed(value).is_some()),
             "fixed" | "keep" => {
                 let fixed = self.field.name == "fixed";
-                let items = self.items()?;
-                for (item, n) in items.iter().zip(1..) {
+                for (item, n) in self.items()?.iter().zip(1..) {
                     let header = item.split(' ').next().unwrap_or("");
                     if let Some((c, at)) = odd(header, name) {
                         return Err(
                             self.wrong(format!("Item {n}, character {at} is {c:?}. {rule}"))
                         );
                     }
-                    let owned = if fixed {
-                        !request_header(header)
-                    } else {
-                        header == "set-cookie"
+                    let host = match fixed {
+                        true => !request_header(header),
+                        false => !kept_headers(&[header.to_owned()]),
                     };
-                    if !header_name(header) || owned {
+                    if host {
                         return Err(self.wrong(format!("Item {n}. {rule}")));
                     }
                 }
-                if fixed {
-                    self.texts().map(|_| ())
-                } else {
-                    self.stated().map(|_| ())
-                }
+                good(match fixed {
+                    true => fixed_headers(&self.texts()?),
+                    false => {
+                        let kept: Vec<_> = self.stated()?.into_iter().map(str::to_owned).collect();
+                        kept_headers(&kept)
+                    }
+                })
             }
-            _ => self.optional().map(|_| ()),
+            _ => Ok(()),
         }
     }
 
@@ -485,31 +523,26 @@ impl<'a> Slot<'a> {
         ))
     }
 
-    pub fn word(&self) -> Res<String> {
-        (!self.value.is_empty() && !self.value.contains([' ', '"']))
-            .then(|| self.value.to_owned())
-            .ok_or_else(|| self.refuse())
-    }
-
-    pub fn optional(&self) -> Res<Option<String>> {
-        (self.value != "none").then(|| self.word()).transpose()
+    pub fn optional(&self) -> Option<String> {
+        self.value.filter(|text| *text != "none").map(str::to_owned)
     }
 
     /// One of the literal alternatives that the definition prints.
-    pub fn choice(&self) -> Res<&'a str> {
+    fn choice(&self) -> Res<&'a str> {
+        let value = self.text();
         self.field
             .accepts
             .split(" | ")
-            .any(|option| option == self.value)
-            .then_some(self.value)
+            .any(|option| option == value)
+            .then_some(value)
             .ok_or_else(|| self.refuse())
     }
 
-    pub fn items(&self) -> Res<Vec<&'a str>> {
-        if self.value == "none" {
+    fn items(&self) -> Res<Vec<&'a str>> {
+        if self.text() == "none" {
             return Ok(Vec::new());
         }
-        split(self.value, ',')
+        split(self.text(), ',')
             .filter(|items| !items.is_empty())
             .ok_or_else(|| self.refuse())
     }
@@ -546,7 +579,7 @@ impl<'a> Slot<'a> {
     }
 
     pub fn number<T: TryFrom<u32>>(&self) -> Res<T> {
-        if self.value.contains(' ') {
+        if self.text().contains(' ') {
             return Err(self.refuse());
         }
         let mut found = self.numbers()?;
