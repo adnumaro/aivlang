@@ -20,13 +20,53 @@ main([]) ->
     {module, M} = code:load_binary(M, "", Beam),
     {ok, ssl, Socket} = compile:file("ssl.erl", [binary]),
     {module, ssl} = code:load_binary(ssl, "", Socket),
-    {ok, Samples} = file:read_file("request.json"),
-    {Results, Read} = lists:unzip([sample(M, Sample) || Sample <- json:decode(Samples)]),
-    Answer = #{samples => Results, unseen => unseen(M, lists:append(Read))},
-    ok = file:write_file("results.json", json:encode(Answer), [exclusive]).
+    %% A report of a fault would print the reply that led to it.
+    ok = logger:set_primary_config(level, none),
+    {ok, Request} = file:read_file("request.json"),
+    %% The Kit holds the other end of this pipe and never writes. It closes when
+    %% the Kit ends, however that happens, and then nobody waits for an answer.
+    Kit = open_port({fd, 0, 0}, [in, eof]),
+    {Pid, Ref} = bounded(fun() -> answer(M, json:decode(Request)) end),
+    Answer = receive
+        {'DOWN', Ref, process, Pid, {answer, Found}} -> Found;
+        {'DOWN', Ref, process, Pid, {stopped, I}} -> json:encode(#{stopped => I, why => memory});
+        {'DOWN', Ref, process, Pid, killed} -> json:encode(#{stopped => null, why => memory});
+        {'DOWN', Ref, process, Pid, Why} -> io:format(standard_error, "~0tP~n", [Why, 40]), halt(1);
+        {Kit, eof} -> halt(70)
+    after 120000 -> json:encode(#{stopped => null, why => time})
+    end,
+    ok = file:write_file("results.json", Answer, [exclusive]).
 
-sample(M, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := Headers,
-            <<"body">> := Body, <<"request">> := Request}) ->
+%% A file can hold any reply, also one that no program would accept. 256 MB are
+%% enough for the largest that a contract allows, 1 MiB, in every form.
+bounded(Work) ->
+    Heap = #{size => 268435456 div erlang:system_info(wordsize), kill => true,
+             error_logger => false, include_shared_binaries => true},
+    spawn_opt(Work, [monitor, {max_heap_size, Heap}]).
+
+%% One reply for each process, so that a refusal can name it.
+answer(M, #{<<"list">> := List, <<"samples">> := Samples}) ->
+    {Results, Read} = lists:unzip([alone(I, fun() -> encoded(sample(M, List, Sample)) end)
+                                   || {I, Sample} <- lists:enumerate(0, Samples)]),
+    exit({answer, [<<"{\"samples\":[">>, lists:join($,, Results), <<"],\"unseen\":">>,
+                   json:encode(unseen(M, lists:append(Read))), $}]}).
+
+%% As text it leaves the process that made it, and a large one is not copied.
+encoded({Result, Read}) ->
+    Text = json:encode(Result, fun({encoded, Rows}, _) -> Rows;
+                                  (Value, Encode) -> json:encode_value(Value, Encode) end),
+    {iolist_to_binary(Text), Read}.
+
+alone(I, Work) ->
+    {Pid, Ref} = bounded(fun() -> exit({done, Work()}) end),
+    receive
+        {'DOWN', Ref, process, Pid, {done, Result}} -> Result;
+        {'DOWN', Ref, process, Pid, killed} -> exit({stopped, I});
+        {'DOWN', Ref, process, Pid, Why} -> exit(Why)
+    end.
+
+sample(M, List, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := Headers,
+                  <<"body">> := Body, <<"request">> := Request}) ->
     #{max := Max, accept := Accept, refuse := Refuse} = Plan = M:plan(binary_to_list(Call)),
     put(recorded, {http_bin, iolist_to_binary(wire(Status, Headers, Body))}),
     Code = integer_to_list(Status),
@@ -66,7 +106,9 @@ sample(M, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := Headers
         {refused, _, _, _} -> records(M, maps:get(error, Plan), M:out_json(Body));
         _ -> []
     end,
+    %% Only somebody who reads the replies gets every value of them.
     Fields = case Result of
+        _ when not List -> [];
         {answered, _, _} -> shown(M, maps:get(reply, Plan), Body);
         {refused, _, _, _} -> shown(M, maps:get(error, Plan), Body);
         _ -> shown(M, none, Body)
@@ -87,19 +129,26 @@ shown(M, Type, Body) ->
     try M:out_json(Body) of
         Json ->
             Read = maps:from_list(reads(M, Type, Json, [])),
-            Leaves = leaves(written(Body), []),
-            Seen = maps:from_list(Leaves),
-            [value(Path, Value,
-                   case Read of
-                       #{Path := absent} -> absent;
-                       #{Path := read} -> read;
-                       _ when Type =:= none -> read;
-                       _ -> unread
-                   end) || {Path, Value} <- Leaves]
-            ++ [value(Path, none, absent)
-                || Path := absent <- maps:iterator(Read, ordered), not is_map_key(Path, Seen)]
+            Absent = maps:filter(fun(_, How) -> How =:= absent end, Read),
+            {Rows, Missing} = lists:foldl(fun({Back, Value}, {Before, Left}) ->
+                Path = lists:reverse(Back),
+                Mark = case Read of
+                    #{Path := How} -> How;
+                    _ when Type =:= none -> read;
+                    _ -> unread
+                end,
+                {row(Before, value(Path, Value, Mark)), maps:remove(Path, Left)}
+            end, {<<>>, Absent}, lists:reverse(leaves(written(Body), [], []))),
+            All = lists:foldl(fun(Path, Before) -> row(Before, value(Path, none, absent)) end,
+                              Rows, lists:sort(maps:keys(Missing))),
+            {encoded, [$[, All, $]]}
     catch _:_ -> [value(none, Body, read)]
     end.
+
+%% One row after another, as the text that the Kit reads. A list of 500,000 of
+%% them as terms needs more memory than the reply allows for itself.
+row(<<>>, Row) -> iolist_to_binary(json:encode(Row));
+row(Before, Row) -> <<Before/binary, $,, (iolist_to_binary(json:encode(Row)))/binary>>.
 
 %% A text, a number as the file wrote it, or a word of JSON.
 value(Path, Text, Mark) when is_binary(Text) -> #{path => Path, text => Text, mark => Mark};
@@ -115,11 +164,15 @@ written(Body) ->
     {Json, _, _} = json:decode(Body, ok, #{integer => Digits, float => Digits}),
     Json.
 
-leaves(Object, Path) when is_map(Object), map_size(Object) > 0 ->
-    lists:append([leaves(Value, Path ++ [Key]) || Key := Value <- maps:iterator(Object, ordered)]);
-leaves([_ | _] = Values, Path) ->
-    lists:append([leaves(Value, Path ++ [I - 1]) || {I, Value} <- lists:enumerate(Values)]);
-leaves(Value, Path) -> [{Path, Value}].
+%% The last leaf first, and each path from the inside out. So every level shares
+%% the path above it. A copy for each took 40 GB for 100,000 lists in a list.
+leaves(Object, Path, Seen) when is_map(Object), map_size(Object) > 0 ->
+    lists:foldl(fun({Key, Value}, Found) -> leaves(Value, [Key | Path], Found) end,
+                Seen, maps:to_list(maps:iterator(Object, ordered)));
+leaves([_ | _] = Values, Path, Seen) ->
+    lists:foldl(fun({I, Value}, Found) -> leaves(Value, [I | Path], Found) end,
+                Seen, lists:enumerate(0, Values));
+leaves(Value, Path, Seen) -> [{Path, Value} | Seen].
 
 %% The places that the declaration reads, found with the decoder's out_at.
 reads(M, {record, _, Fields}, Object, Path) ->

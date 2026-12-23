@@ -1478,3 +1478,144 @@ fn nothing_is_sent_from_a_tree_whose_samples_fail() {
     let console = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
     assert_eq!(kit(console.path(), &["run"]), "N103");
 }
+
+/// One reply of `find` over the shop, with the largest body that a destination
+/// can allow.
+fn large(replies: &[(&str, String)]) -> TempDir {
+    let manifest = SHOP
+        .lines()
+        .map(|line| match line.starts_with("max_bytes = ") {
+            true => "max_bytes = 1048576\n".to_owned(),
+            false => format!("{line}\n"),
+        })
+        .collect::<String>();
+    let samples = replies.iter().enumerate();
+    let samples = samples.map(|(i, (expect, body))| {
+        format!("[find.r{i}]\nexpect = \"{expect}\"\nstatus = 200\nbody = '{body}'\n\n")
+    });
+    let samples: String = samples.collect();
+    project("outbound", &manifest, &[("shop.toml", &samples)])
+}
+
+/// A reply can nest as deep as it is long. One of 100,000 lists took 40 GB in the
+/// script that compares it, and so did the released Kit. Each reply has 256 MB now,
+/// and no shape of the largest one needs that much to be compared.
+#[test]
+fn a_reply_of_any_shape_is_compared_with_bounded_memory() {
+    let nested = |open: &str, inner: &str, close: &str, n: usize| {
+        format!("{}{inner}{}", open.repeat(n), close.repeat(n))
+    };
+    let cases = [
+        ("[".repeat(200_000), "The body is not one JSON value"),
+        (
+            nested("[", "", "]", 500_000),
+            "declared an object and the sample has a list",
+        ),
+        (
+            nested("[", "1", ",1]", 200_000),
+            "declared an object and the sample has a list",
+        ),
+        (
+            nested("{\"id\":", "1", "}", 140_000),
+            "\"id\" is declared String and the sample has an object",
+        ),
+    ];
+    std::thread::scope(|scope| {
+        for (body, why) in &cases {
+            scope.spawn(move || {
+                let dir = large(&[("Answered", body.clone())]);
+                let out = Command::new(KIT)
+                    .arg("check")
+                    .arg(dir.path())
+                    .output()
+                    .unwrap();
+                let said = String::from_utf8(out.stderr).unwrap();
+                assert!(
+                    said.starts_with("N104 · samples/shop.toml · find.r0 · "),
+                    "{said}"
+                );
+                assert!(said.contains(why), "{why} · {said}");
+            });
+        }
+        // Whoever reads the replies gets every value of the largest one. One whose
+        // places alone are too long to hold is refused by its name.
+        scope.spawn(|| {
+            let ordinary = "Unknown";
+            let numbers = format!("[{}]", vec!["1"; 260_000].join(","));
+            let (ok, listed, said) = review(large(&[(ordinary, numbers)]).path());
+            assert!(ok && listed.contains("\n    [259999] = 1"), "{said}");
+            let (ok, listed, said) =
+                review(large(&[(ordinary, nested("[", "7", "]", 20_000))]).path());
+            assert!(ok && listed.contains("[0] = 7"), "{said}");
+            let steps = nested("[", "1", ",1]", 40_000);
+            let (ok, listed, said) = review(large(&[(ordinary, "7".into()), (ordinary, steps)]).path());
+            assert!(!ok && listed.is_empty(), "{said}");
+            let why = "N104 · samples/shop.toml · find.r1 · Reading this takes more than 256 MB of memory.";
+            assert!(said.starts_with(why), "{said}");
+        });
+    });
+}
+
+/// Somebody ends the Kit, or the system does. The script that it started has minutes
+/// of work left and nobody to give the answer to, so it writes none.
+#[cfg(unix)]
+#[test]
+fn a_script_ends_with_the_kit_that_started_it() {
+    let numbers = format!("[{}]", vec!["1"; 200_000].join(","));
+    let dir = large(&vec![("Unknown", numbers); 60]);
+    let temp = tempdir().unwrap();
+    let mut kit = Command::new(KIT)
+        .arg("check")
+        .arg(dir.path())
+        .env("TMPDIR", temp.path())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let below = |parent: u32| {
+        let out = Command::new("ps")
+            .args(["-axo", "pid=,ppid="])
+            .output()
+            .unwrap();
+        let table = String::from_utf8(out.stdout).unwrap();
+        let parent = parent.to_string();
+        let mut rows = table.lines().map(|line| line.split_whitespace());
+        rows.find_map(|mut row| {
+            let pid = row.next()?.to_owned();
+            (row.next() == Some(&parent)).then_some(pid)
+        })
+    };
+    let wait = |what: &str, done: &mut dyn FnMut() -> bool| {
+        for _ in 0..1_200 {
+            if done() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        panic!("{what}");
+    };
+    let mut script = None;
+    wait("no script started", &mut || {
+        script = below(kit.id());
+        script.is_some()
+    });
+    // SIGKILL. No line of the Kit runs after it.
+    kit.kill().unwrap();
+    kit.wait().unwrap();
+    let script = script.unwrap();
+    wait("the script goes on", &mut || {
+        let out = Command::new("ps").args(["-p", &script]).output().unwrap();
+        !out.status.success()
+    });
+    let work = fs::read_dir(temp.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().path());
+    let work: Vec<_> = work
+        .filter(|path| path.join("samples.escript").exists())
+        .collect();
+    assert_eq!(work.len(), 1, "{work:?}");
+    assert!(
+        !work[0].join("results.json").exists(),
+        "it finished for nobody"
+    );
+}

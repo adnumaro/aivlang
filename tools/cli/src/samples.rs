@@ -114,6 +114,10 @@ pub fn inputs(root: &Path) -> Result<Inputs, Diagnostic> {
         if entry.path().is_dir() {
             return Err(invalid(file(&name), NAMED));
         }
+        // A pipe or a device never ends.
+        if !fs::metadata(entry.path()).is_ok_and(|found| found.is_file()) {
+            return Err(invalid(file(&name), "Expected a regular file."));
+        }
         let text = fs::read_to_string(entry.path())
             .map_err(|_| invalid(file(&name), "The Kit cannot read this file as UTF-8 text."))?;
         files.insert(name, text);
@@ -559,7 +563,20 @@ fn compare(
         };
         return Ok((replies, Vec::new()));
     }
-    let observed = observe(declared, &json!(requests))?;
+    let observed = observe(declared, &json!({"list": !approved, "samples": requests}))?;
+    if let Some(stopped) = observed.get("stopped") {
+        let own = stopped.as_u64().and_then(|i| expected.get(i as usize));
+        let at = own.map_or(DIR.into(), |(at, ..)| at.clone());
+        return Err(invalid(
+            at,
+            match observed["why"].as_str() {
+                Some("time") => {
+                    "The comparison of these replies takes more than two minutes. Record fewer or smaller ones."
+                }
+                _ => "Reading this takes more than 256 MB of memory. Record a smaller reply.",
+            },
+        ));
+    }
     let results = observed["samples"]
         .as_array()
         .filter(|results| results.len() == expected.len())
