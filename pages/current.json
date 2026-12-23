@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.0-dev.7",
+    "id": "book-against-the-code",
+    "title": "Does the book say what this version does?",
+    "topic": "Verification",
+    "method": "Six editors compared the product chapters with the code of 0.3.0-dev.6, each in one group of chapters. Three checkers who had not edited then read every added, rewritten and removed sentence against the code, ran the Kits on copies of the examples and reproduced both limits of a case file for the rule check.",
+    "result": "The chapter on outbound calls said that the dispatcher never loads the program. It loads the entry module to vote on the conclusion of a delivery, beside the credential. The checkers found one sentence of the correction itself that was false, failed attempts that the editors had removed, a roadmap item listed as open that tests already cover, and 17 records of this archive whose section no longer held their numbers.",
+    "limit": "No database ran in the check: a count that a live test asserts was read in its assertion. That a project whose vote loads the module of a delivery operation fails after it has sent follows from the code, and no test runs it. Timings taken through an earlier PostgreSQL client left the product chapters and nobody has taken them again. The 17 records link to the changelog entry of their version, which names the work and not every number.",
+    "source": "status-still-unproven"
+  },
+  {
     "version": "0.3.0-dev.6",
     "id": "bounded-comparison-with-recorded-replies",
     "title": "Can one recorded reply still exhaust a machine during a check?",
@@ -207,7 +217,7 @@
     "method": "Queue requests on either side of revocation, interrupt the issuer, then reconnect and retry the same IDs across two hosts and 84 drafts.",
     "result": "Of 148 attempts, 84 succeeded and 64 were denied as expected. The audit found 168 frames. Local p95 rose from 141.9 ms to 167.9 ms in a separate run.",
     "limit": "The initial wrapper selected a missing target. The measured runs used deliberate barriers and small local samples.",
-    "source": "issuer-measured-run"
+    "source": "changelog-0-3-0-dev-1"
   },
   {
     "version": "0.3.0-dev.1",
@@ -217,7 +227,7 @@
     "method": "Change the quorum from two to three and back across five grant epochs. Drop a successful reply, replace the editor, restore access and audit after each epoch.",
     "result": "Only the original editor with the renewed credential recovered the lost receipt. The final history had three drafts and three publications across five matching audits.",
     "limit": "The observed order was controlled on a single PostgreSQL primary.",
-    "source": "publication-live-quorum-changes-in-0-3-0-dev-1"
+    "source": "publication-live-quorum-changes"
   },
   {
     "version": "0.3.0-dev.1",
@@ -287,7 +297,7 @@
     "method": "Replace the database address behind three Linux instances and inspect their next reads, TLS connections and ledger.",
     "result": "The first attempt waited for idle clients. With connections opened on checkout, all three first reads succeeded without retry. Three TLS clients, the original receipt and both ledger revisions were confirmed.",
     "limit": "The address changed while services stayed up. This exercise cannot predict failover time.",
-    "source": "evidence-earlier-verification"
+    "source": "evidence-database-address-changes"
   },
   {
     "version": "0.3.0-dev.1",
@@ -347,7 +357,7 @@
     "method": "Order writers and revocation both ways on two hosts. Stop the issuer during a blocked insert, then exercise a silent listener and a false responder.",
     "result": "Both checks passed. The audit retained seven frames for five drafts and two publications after replay. A silent issuer led to denial in 310.5 ms. An early false-responder fixture failed on a nonblocking socket.",
     "limit": "This local order depends on a trusted issuer and a common PostgreSQL primary.",
-    "source": "issuer-observations"
+    "source": "changelog-0-2-0"
   },
   {
     "version": "0.2.0",
@@ -357,7 +367,7 @@
     "method": "Measure two bursts of 32 reads. In the second, hold activation of identical grant bytes until a read queues behind it.",
     "result": "The local median moved from 47.1 to 47.2 ms. The 95th percentile moved from 54.3 to 84.5 ms.",
     "limit": "Both bursts ran on one machine with a controlled queue.",
-    "source": "issuer-observations"
+    "source": "changelog-0-2-0"
   },
   {
     "version": "0.2.0",

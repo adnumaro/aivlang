@@ -97,7 +97,7 @@ In the browser trial on a loopback origin, the first check moved progress from 2
 
 ## Costs and failed attempts
 
-Total authoring cost was not measured.
+Source tokens and total authoring cost were not measured for this version.
 
 The first offline run during the linker edit detected a mismatch between the running Kit and its changed sources. Rebuilding with the final inputs passed both identity checks and the offline suite.
 

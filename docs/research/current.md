@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.6 · Edition 4 · 23 December 2026**
+**0.3.0-dev.7 · Edition 4 · 23 December 2026**
 
-**New in this build** · Every chapter states what this version does and was compared with its code. [Outbound calls](outbound.md#keep-the-program-away-from-the-credentials) states where the vote on a delivery runs: in the dispatcher's own process, beside the credential. [Status](status.md#still-unproven) lists the service timings that nobody has measured with this version's PostgreSQL client.
+**New in this build** · The product chapters state what this version does, and each was compared with its code. The records keep their versions. [Outbound calls](outbound.md#keep-the-program-away-from-the-credentials) states where the vote on a delivery runs: in the dispatcher's own process, beside the credential. [Status](status.md#still-unproven) lists the service timings that nobody has measured with this version's PostgreSQL client.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

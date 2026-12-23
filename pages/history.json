@@ -17,7 +17,7 @@
     "method": "Alternate valid self requests and cross-owner requests over a local pipe. Warm up 32 pairs and measure 512 pairs in each of three processes.",
     "result": "All 1,536 self reads succeeded and all 1,536 cross-owner requests were denied. Denials stopped before the database read and were faster in every round.",
     "limit": "Matching error bodies did not hide the timing difference. Only one client and two synthetic identities were used.",
-    "source": "storage-protected-read-measurements"
+    "source": "changelog-0-2-0-dev-14"
   },
   {
     "version": "0.2.0-dev.14",
@@ -27,7 +27,7 @@
     "method": "Repeat the ordinary HTTP and migration tests while other workspace checks are running.",
     "result": "The 1,024-row cipher change took 1,728 ms and every receipt verified. Deep audit took 1,384 ms.",
     "limit": "This was one repeat under load. HTTP and the protected pipe used different operations and authorization.",
-    "source": "storage-protected-read-measurements"
+    "source": "changelog-0-2-0-dev-14"
   },
   {
     "version": "0.2.0-dev.14",
@@ -107,7 +107,7 @@
     "method": "Rewrite one 1 KiB value per revision from AES to ChaCha in three final runs, verify the history and replay every receipt.",
     "result": "The median rewrite took 1.394 seconds and deep verification took 1.186 seconds. Every receipt replayed and the row count stayed fixed. Envelopes added 28 bytes per frame.",
     "limit": "The measurement included CLI startup and compilation. It covered a small offline history and excluded indexes, logs and backups.",
-    "source": "measurements-migration-and-verification"
+    "source": "changelog-0-2-0-dev-13"
   },
   {
     "version": "0.2.0-dev.13",

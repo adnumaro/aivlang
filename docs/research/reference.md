@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 4 · 0.3.0-dev.6.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 4 · 0.3.0-dev.7.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 Start with the [language tour](tour.md) for executable examples, or compare the [spellings and diagnostics](tour.md#inventory) for one operation. Run `just tour-check` to reproduce them with the current Kit.
 
@@ -110,7 +110,7 @@ An equation without an effect row is pure. An effectful caller declares required
 
 Edition 4 console programs can [import two reviewed adapters](external.md). `aiv/external/decimal` exposes `add`. `aiv/external/gleam_string` exposes `uppercase` and `reverse`. Each returns `Result(String, Nil)` and requires `External`. `[external] policy` selects `strict`, `warn` or `skip` for Hex release metadata. The default is `strict`. Aiv compilation stays strict in every mode.
 
-Aiv, Elixir, Erlang and Gleam targeting Erlang can run on one BEAM instance. The [compatibility check](../../bench/beam/README.md) passes integers and tagged results between three compiled modules. The caller deliberately matches the representation of each value. It uses internal module names that a future compiler may change.
+Aiv, Elixir, Erlang and Gleam targeting Erlang can run on one BEAM instance. The [compatibility check](../../bench/beam/README.md), `just beam-check`, passes integers and tagged results between three compiled modules. The caller deliberately matches the representation of each value. It uses internal module names that a future compiler may change.
 
 An application cannot load arbitrary packages into the Aiv type and effect system. The [PostgreSQL adapter](../../packages/server/postgres.hrl) uses the [embedded client](../../packages/postgres/README.md) for all BEAM database services. Application code receives only the checked operations that its contract allows. A dependency must have a checked signature, a declared capability, a pinned implementation and a defined failure mapping before it can become a general Aiv operation. An Elixir macro also needs an expansion step. Installing its bytecode alone does not teach the Aiv compiler that syntax.
 

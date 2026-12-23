@@ -76,7 +76,7 @@ The [presenter](../../packages/http/ssr_html.hrl) supports panel boxes, heading,
 
 ## List records across pages
 
-**0.3.0-dev.3 · Edition 4.** Add `row` to `[web.ui]` to render the records a session may read. The [catalog example](../../examples/catalog/aiv.toml) uses it.
+**Edition 4.** Add `row` to `[web.ui]` to render the records a session may read. The [catalog example](../../examples/catalog/aiv.toml) uses it.
 
 ```toml
 [modules.screen]
@@ -131,7 +131,7 @@ Run `just rows-check` to repeat the live checks on a disposable PostgreSQL 19 pr
 
 ## Adapt a form to its container
 
-**0.3.0-dev.3 · Edition 4.** Write controls in reading order. Within each panel or disclosure group, the [presenter](../../packages/http/ssr_html.hrl) groups adjacent `ui.Field` and `ui.Select` controls after evaluating the view. It skips `ui.Empty`. A text area (`ui.Area`) occupies a row of its own and ends the group. The browser fits controls side by side when space permits and stacks them as the form narrows. The Kit supplies the HTML and CSS. No layout tags, breakpoints or user-agent checks are required.
+**Edition 4.** Write controls in reading order. Within each panel or disclosure group, the [presenter](../../packages/http/ssr_html.hrl) groups adjacent `ui.Field` and `ui.Select` controls after evaluating the view. It skips `ui.Empty`. A text area (`ui.Area`) occupies a row of its own and ends the group. The browser fits controls side by side when space permits and stacks them as the form narrows. The Kit supplies the HTML and CSS. No layout tags, breakpoints or user-agent checks are required.
 
 For example, the order `title, body, stage` above keeps the two short controls apart. To let the title and stage share a row, put them next to each other in the view. Keep the same form names and update function.
 

@@ -49,8 +49,8 @@ role. Its outcome cannot satisfy a retry in the first project.
 
 ## Observed results
 
-The commands below run both publication cases with the existing dispatch
-control, then the grant activation and projection rotation controls. Use the
+The first command below runs the three publication cases with the dispatch
+control. The second runs the grant activation and projection rotation controls. Use the
 setup above.
 
 ```sh
@@ -88,7 +88,7 @@ The restart is a service restart. There is no claim about primary failover,
 an external identity issuer, delivery to followers, or independently held
 release acceptance cases.
 
-## Live quorum changes in 0.3.0-dev.1
+## Live quorum changes
 
 The [round trip](../../tools/cli/tests/access_postgres/publication/revision.rs)
 keeps two HTTP processes running on one disposable primary. They use distinct

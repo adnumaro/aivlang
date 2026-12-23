@@ -95,7 +95,7 @@ For the additional [peer check](../../packages/postgres/src/bin/aiv-issuer/peer.
 
 The tests run a CLI host and an independent packaged host. They observe lock queues through PostgreSQL, kill the issuer while an insert is blocked, exercise a silent listener and a false responder, change socket and directory permissions, restart after retirement and test both revocation orders. They reject duplicate reviews, stale revisions, an original author's vote after transfer, a retired subject or credential, an old serial and conversion in either direction. A deep audit finds seven frames after five drafts, two publications and an authorized receipt replay.
 
-An earlier design let a previously local ledger acquire qualified subjects. Review identified the transfer ambiguity and the final design pins the mode at creation. The first false-responder test inherited a nonblocking descriptor on macOS and failed with `WouldBlock`. The fixture now switches the accepted stream to bounded blocking reads. The Linux peer module also passed in a separate offline container with the cached libc dependency. Independent acceptance with an externally controlled issuer, approved policy and reserved cases remains open.
+**Failed attempts.** A design that let a local ledger acquire qualified subjects left the transfer ambiguous, so the mode is pinned at creation. A false-responder test that inherited a nonblocking descriptor on macOS failed with `WouldBlock`, so the fixture switches the accepted stream to bounded blocking reads. The Linux peer module also passed in a separate offline container with the cached libc dependency. Independent acceptance with an externally controlled issuer, approved policy and reserved cases remains open.
 
 ## Publication under contention
 
@@ -116,7 +116,7 @@ The fixture prepares 84 distinct drafts with two eligible approvals each. Each b
 
 The test reports one JSON line per phase. An acceptance requires the exact revision 2 receipt. A denial requires HTTP 403 with the opaque denial body. A transport failure, malformed reply or other response counts as a failure. Any unexpected result fails the test. It checks row counts between phases, requires revisions 1 and 2 for every key and runs `audit --deep --active`. The order of HTTP replies does not determine the cutoff.
 
-### Measured run
+### Required outcomes
 
 The test requires the following outcomes in each phase. It also reports HTTP durations. Percentiles use nearest ranks, so for four requests the p95 is the maximum.
 

@@ -25,8 +25,7 @@ For foreign calls, use `aivk teach --beam` and inspect the [release policy](exte
 ```sh
 just brief
 just chapters
-just chapter changelog 0.3.0-dev.6
-just chapter changelog 0.2.0-dev.16
+just chapter changelog 0.3.0-dev.7
 just chapter roadmap 0.2
 just chapter language
 ```
@@ -70,7 +69,7 @@ Before editing a Boolean decision, ask the reviewer to fix the baseline and [exp
 
 For a pure Boolean edit, use [`witness`](reference.md#compare-a-boolean-decision) on frozen projects. Check both directions. Keep a separate expected outcome. For a service, [collect evidence](evidence.md#collect-a-record) with a retained base. A missing live check must remain visible. Inspect [the inbox](dispatch.md#inspect-without-delivery) without advancing work before any repair.
 
-Start from [0.2 acceptance](roadmap.md#0-2-authority-and-acceptance). The host retains draft authorship across transfer and binds receipts to the authenticated actor. Activate [the private directory](access.md#activate-a-directory) with `grants --expect 0` on a new guarded ledger. Existing dev.15 guarded ledgers require `deploy --upgrade-access` while stopped. Audit the epoch. Test an issuer disconnect and a change of policy across two hosts. Keep user identifiers stable and non-reassignable.
+Start from [0.2 acceptance](roadmap.md#0-2-authority-and-acceptance). The host retains draft authorship across transfer and binds receipts to the authenticated actor. Activate [the private directory](access.md#activate-a-directory) with `grants --expect 0` on a new guarded ledger. A guarded ledger of 0.2.0-dev.15 requires `deploy --upgrade-access` while stopped. Audit the epoch. Test an issuer disconnect and a change of policy across two hosts. Keep user identifiers stable and non-reassignable.
 
 Calibrate the [observer](../../bench/observer/README.md) with `just observe` and the [shared host](../../bench/vote_host/README.md) with `just vote-host`. Then test an unseen product change under the [evaluation plan](roadmap.md#what-would-change-the-investment). Freeze the package before revealing cases. Preserve failures, clarification requests, tool and repair costs and evidence of unintended effects. A short accepted example cannot justify a new language.
 

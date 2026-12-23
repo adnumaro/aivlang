@@ -62,6 +62,8 @@ A delivery reads its new rows back after commit. `Q502` means completion was not
 
 The channel rejects a history that cannot prove a publication intent. A `Published` value without the sealed `publication` field could have been written as ordinary data. The host refuses publication replay for such a row. Installation and reconciliation reject an ambiguous history, a mismatched field or further edits after publication. Never infer approval from the current directory or add markers to existing data. Use a fresh namespace when the intent cannot be established.
 
+**Upgrading from a version before 0.2.0.** Drain writers and resolve outstanding publication replies first. Older drafts and frames stay readable and can be re-encrypted. Leave room for the sealed `publication` field within the 1 MiB frame.
+
 Back up and restore `aiv_tx_NS` and `aiv_followers_NS` together at the same consistent point, including grants and the corresponding keys. Protect the owner and the backups. Restoring one side alone or rolling both back can lose evidence of withdrawals or deliveries. The follower key has no online rotation path. The receiver can be unavailable independently of publication. A primary outage affects both.
 
 Each scan reads the full ledger, keeps one opaque tuple per publication, and loads one chapter's subscription history at a time. Delivery uses one receiver transaction and holds the subscription barrier through acceptance. The [receiver](../../packages/server/followers.hrl) sets a 60-second transaction timeout. Lock waits, connection failures and individual queries can fail earlier. Startup and post-commit checks add time. A history or audience that cannot fit a transaction needs a different batching strategy. No background process runs automatically.

@@ -168,14 +168,15 @@ Common forms outside the list, with a spelling inside it where there is one:
 | `[]a]`, `a]`, `a}` | `[\]a]`, `a\]`, `a\}` |
 | `a++` and other possessive quantifiers, lookaround, backreferences, `\x41`, `\p{L}`, flags inside a pattern | Nothing on ARM64. Use OTP |
 
-`\A` joined the list because it costs one line and opens 86 of the 95 pattern literals that a search found in this repository outside the ARM64 tests. No recorded rule uses any form of the second table except `\x`, in two service examples, so these are refused and not built.
+`\A` is on the list because it costs one line and opens 86 of the 95 pattern literals that a search found in this repository outside the ARM64 tests. No recorded rule uses any form of the second table except `\x`, in two service examples, so these are refused and not built.
 
 ### How the list is checked
 
 `just targets-check` runs both checks. No path of the parser answers `False` when it gives up.
 
 - **[The matrix](../../bench/arm64/targets/patterns.json)** holds 48 supported and 87 refused forms, each with a text that it matches and one that it does not. [patterns.sh](../../bench/arm64/targets/patterns.sh) asks each one computed, through a helper and as a literal. `check-rule` confirms the stated answers on OTP. `check-targets` must agree on every supported row and find status 118 on every other one. Each refused literal must fail its build with `N005`.
-- **[The sweep](../../bench/arm64/pattern/sweep.escript)** writes every pattern of up to three of 46 tokens and asks both targets about 51 texts, two of them of 4 KB. It adds each group of two tokens that repeats from the start to the end. A refusal passes and a different answer fails. There are 102,889 patterns. In its first form, without the groups and the long texts, it found 3,552 wrong patterns on the matcher of `7b4d1867`. Now it finds none.
+- **[The sweep](../../bench/arm64/pattern/sweep.escript)** writes every pattern of up to three of 46 tokens and asks both targets about 51 texts, two of them of 4 KB. It adds each group of two tokens that repeats from the start to the end. A refusal passes and a different answer fails. There are 102,889 patterns. Without the groups and the long texts it found 3,552 wrong patterns on the matcher of `7b4d1867`. It finds none on the matcher of this version.
+- **Failed attempts.** `[A-\n]` matched `A` because the backslash was read as the upper bound, and `^[é-\d]$` matched `1` because the dash after é was read as a literal. [check.sh](../../bench/arm64/pattern/check.sh) keeps both as cases.
 
 The matrix can only hold forms that somebody thought of. The sweep found [one that nobody had](escapes.md#patterns-that-missed). Once, outside the gate, longer patterns were tried the same way: 617,644 made of classes, quantifiers and random parts, with no wrong answer. The check of literals refused exactly those that stopped the program.
 
@@ -313,7 +314,7 @@ Use OTP for lookaround. A recoverable result for dynamic patterns remains open.
 
 ### Recoverable input check
 
-An Edition 4 [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) checks `text.bytes(s) > 4096` on the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity. Critical processes need per-request reclamation even with the constant-time size check.
+An Edition 4 [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) checks `text.bytes(s) > 4096` on the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity. Critical processes need per-request reclamation even with the constant-time size check. **Failed attempt.** A gate that computed its bounds from scalar and UTF-16 counts could scan the text 2,048 times with `json.split`, and a run at `289cc61` exhausted the arena after 15 complete rejections. [memory.sh](../../bench/arm64/pattern/recovery/memory.sh) builds both gates and compares them. It needs commit `00098a3` in the local repository.
 
 | Decoded text | UTF-8 bytes | Worker response |
 | --- | --- | --- |
@@ -441,7 +442,7 @@ All eight stop on ARM64. None is silent.
 
 The inputs that broke this check in review are kept as [N1 to N12](escapes.md#comparing-two-targets).
 
-The first harness called every case from one body. Edition 4 refused it with `P003` at nine bindings, so each case called the next until each became its own program. The first long input built the list in one function and passed the 4,080 bytes of an ARM64 frame. Split into parts, 32,000 items gave `N004`, because the code that builds them put the rule more than 1 MiB away from its overflow handler. That code now comes first in the program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
+The first harness called every case from one body. Edition 4 refused it with `P003` at nine bindings, so each case called the next until each became its own program. The first long input built the list in one function and passed the 4,080 bytes of an ARM64 frame. Split into parts, 32,000 items gave `N004`, because the code that builds them put the rule more than 1 MiB away from its overflow handler. That code comes first in the program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
 
 ## Local Qwen inference
 
@@ -453,6 +454,6 @@ Use [`just qwen-nfc-check`](../../bench/qwen/nfc/README.md) for the Unicode suit
 
 ## Scope and verification
 
-The subset covers integer, Float and Boolean expressions, strings, records, tuples, direct calls, cases, list patterns, selected guards and selected library operations. Only concrete representable types support structural equality. Decimal JSON, general floating-point library functions, callbacks, OTP services, transitions, external adapters and arbitrary library calls are outside the target. Native integers are signed 64-bit. Arithmetic overflow exits with status 123. A bad arena reset exits with 119, exhaustion with 120, console write failure with 121 and a failed pattern with 122. A `matches` pattern or text outside [its limits](#supported-patterns) exits with 118 (`R118`). Deep non-tail recursion can fill the process stack, which ends the program with 139.
+The subset covers integer, Float and Boolean expressions, strings, records, tuples, direct calls, cases, list patterns, selected guards and selected library operations. Only concrete representable types support structural equality. Decimal JSON, general floating-point library functions, callbacks, OTP services, transitions, external adapters and arbitrary library calls are outside the target. Native integers are signed 64-bit. Arithmetic overflow exits with status 123. A bad arena reset exits with 119, exhaustion with 120, console write failure with 121 and a failed pattern with 122. A computed `matches` pattern outside [the list](#supported-patterns), or a text over 4,096 bytes, exits with 118 (`R118`). A pattern over 1,024 bytes answers `False`. Deep non-tail recursion can fill the process stack, which ends the program with 139.
 
 Run `just arm64-check` to check grants, rejected constructs, static ELF headers, reproducible compilation and execution. [Compiler tests](../../tools/cli/tests/arm64.rs) run without sockets. The [execution tests](../../bench/arm64/check.sh) use the local Linux ARM64 kernel or a read-only ARM64 container with networking disabled. The latter requires Docker and a pinned image. These tests cover the example, JSON and Unicode, overlapping memory copies, 200,000 recursive steps, patterns and signed overflow. They do not prove equivalence for all Aiv programs.

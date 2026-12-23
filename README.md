@@ -6,7 +6,7 @@ Research preview. AI agents write and review this code, and it changes every day
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). It is for software that an AI agent writes from product requirements. Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.3.0-dev.6** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
+**Aiv 0.3.0-dev.7** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 This branch is for development. [Download the stable 0.2.0 release](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) for its verified book and observation.
 
@@ -96,7 +96,7 @@ Tests in this repository exercise each item. A passing check says which behavior
 - **Audit.** A valid audit describes the observed snapshot only. It does not replay business rules or prove a rule correct. Open pools do not monitor later policy changes. Private events can be lost and do not form a durable access log.
 - **Keys.** Keys arrive through the environment. KMS support, automatic lifetime limits, client certificates and independent history checkpoints remain open. No production security certification is implied.
 - **Profiles.** Each service profile covers one shape. The [records profile](docs/research/records.md) has one family and no listing, named queries, related lists, documents, shards or child deletion. The [UI profile](docs/research/ssr.md) edits one existing record at a time. Rich-text editing, account provisioning, rate limiting, availability under sustained load, multiple listener session sharing and public deployment are outside its tests.
-- **Operation.** External channels, general online schema evolution and automatic failover remain open.
+- **Operation.** Inbound events, general online schema evolution and automatic failover remain open.
 - **Language.** Closures and functions passed as values are currently restricted.
 - **The first example.** In the volatile chapters example, one owner serializes requests on a BEAM node and retains their history in memory. An owner failure blocks operations and a VM restart loses all records.
 - **Evidence.** A lower cost per accepted delivery is unproven. See [what is still unproven](docs/research/status.md#still-unproven).
@@ -108,7 +108,7 @@ Tests in this repository exercise each item. A passing check says which behavior
 - **Who checks the contract?** The owner approves a contract, not the code. How can a product owner who is not an engineer read a contract and see every right that it grants?
 - **Who checks the Kit?** The Kit generates the service, the database policy and the browser module. `aivk audit` checks the installed policy and `just guard-check` runs deliberately incorrect programs. Which other outputs can a small independent check verify, so that a Kit defect cannot pass in silence?
 - **One application, several profiles.** How should single records, records under a project, documents and shards combine in one application?
-- **Operation.** How should a service handle external channels, online schema changes, failover and keys held in a KMS?
+- **Operation.** How should a service handle inbound events, online schema changes, failover and keys held in a KMS?
 
 The [roadmap](docs/research/roadmap.md) says what would justify the next step.
 
@@ -375,7 +375,7 @@ For a separate public read projection, use a different test database with its ow
 
 ## Rotate keys or change the cipher
 
-Back up and test recovery first. Stop the service and keep the previous manifest. Update `key_id`, `key_env` and optionally `cipher`. Supply both keys under distinct variable names and the deployment URL. Run `./bin/aivk migrate examples/booking --postgres reservations --from previous.toml`. This rewrites all revisions and receipts for one namespace under an exclusive lock in one transaction. Other namespaces and arbitrary tables stay untouched. For trusted dev.12 PostgreSQL histories use `--import-v1` instead of `--from`, with all old services stopped and their credentials retired.
+Back up and test recovery first. Stop the service and keep the previous manifest. Update `key_id`, `key_env` and optionally `cipher`. Supply both keys under distinct variable names and the deployment URL. Run `./bin/aivk migrate examples/booking --postgres reservations --from previous.toml`. This rewrites all revisions and receipts for one namespace under an exclusive lock in one transaction. Other namespaces and arbitrary tables stay untouched. For trusted 0.2.0-dev.12 PostgreSQL histories use `--import-v1` instead of `--from`, with all old services stopped and their credentials retired.
 
 Switch to the service URL and the new key alone. Run `audit --deep` before restarting. Retain the old key while backups require it. Read [recovery and limitations](docs/research/storage.md#changing-keys-and-algorithms) before using either migration command.
 
@@ -463,7 +463,7 @@ Use `just postgres-grants-bench` to time authorized reads and disable the active
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.3.0-dev.6` for this development build. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.3.0-dev.7` for this development build. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
 
 ## Acknowledgments
 

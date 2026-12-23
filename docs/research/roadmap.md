@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.6 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.7 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -23,7 +23,7 @@ Use the [edition 4 syntax inventory](tour.md#inventory) as a baseline for syntax
 
 Track [Aiv source, manifests and infrastructure](tour.md#inventory) separately. Keep the [parenthesis probes](Aiv-tour.html#tour-syntax-review) and [annotation cases](Aiv-tour.html#tour-explicit-parameters) reproducible in the original edition when testing a candidate grammar.
 
-**0.2.0 distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately. The optional [JavaScript backend](../../backends/javascript/README.md) has a distinct [compiler identity](../../tools/cli/tests/kit_sources.rs).
+**Distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately. The optional [JavaScript backend](../../backends/javascript/README.md) has a distinct [compiler identity](../../tools/cli/tests/kit_sources.rs).
 
 **Shared UI experiment.** [Savia](savia.md) drives three presenters. [Aiv UI 0.1.0](ui.md) extracts the contract and adds shared components and styles. The [moving selector](ui.md#replay-a-moving-control) checks retained identity, stale presses, DOM focus and final frame equivalence. Prisma demonstrates a responsive web layout, native pixels and an optional 3D presentation of the same layers. Next, carry one editable field through keyboard focus, composition, reordering and restoration on both targets. Require native accessibility semantics, diagnostics that locate failed rules, and bounded memory and redraw cost over long sessions. Measure complete edits before claiming lower authoring cost.
 
@@ -51,7 +51,7 @@ Keep the [activation checks](ui.md#check-activation) when adding text input. Tes
 
 ## 0.1 Working compiler
 
-The local baseline now includes packaging with names that overlap OTP and a strict compiler library lint run. These preserve the build while work on later milestones proceeds. Assess any performance improvement with equivalent workloads before claiming it.
+The local baseline includes packaging with names that overlap OTP and a strict compiler library lint run. These preserve the build while work on later milestones proceeds. Assess any performance improvement with equivalent workloads before claiming it.
 
 The [first snapshot](releases.json) records 30 tests for version 0.1.0. The compiler checked module boundaries, types and effects and generated code for BEAM. Keep running a [valid program](../../examples/hello/src/main.aivl) and checking that the [forbidden operation](../../examples/rejected/src/main.aivl) fails before execution.
 
@@ -81,13 +81,13 @@ The original [publication requirements](specification.md) still govern the test.
 
 ## 0.3 Autonomous changes
 
-### Proposed dev.3 sequence
+### Next author trials
 
 Use one application for these trials. Freeze the manifest, projections, trusted identity source, types, independent Aiv tests and author budget before each change. The 0.3 exit test below remains open.
 
-4. **Reconnect two writers.** Verify live updates without reloading. Edit text offline while the other writer replaces a picture online. Require both changes to survive reconnection in both browsers. Then edit the same field on both sides and require explicit conflict resolution. Repeat with optional local CSS and verify the same behavior without it.
+**Two writers and a picture.** `just live-check` covers live updates, an offline draft and explicit resolution of one field. Still open: one writer replaces a picture while the other edits text offline, and both changes survive in both browsers. Repeat with optional local CSS and verify the same behavior without it.
 
-**State on 22 December 2026.** The trial with two writers is not started. `aivk repair`, `aivk check-rule`, `[web.ui] row`, outbound calls and `aivk reading` were checked by replay and by reviewers in separate sessions. None was tried with a fresh author, so the cost per accepted delivery is not measured. `aivk check-rule` still needs a trial where one author writes the rule and another writes the cases. A project without an approved copy gets variants for the actor comparison only. The [review record](escapes.md) keeps the 73 cases found on the way and proposes what could prevent each pattern.
+**State.** `aivk repair`, `aivk check-rule`, `[web.ui] row`, outbound calls and `aivk reading` were checked by replay and by reviewers in separate sessions. None was tried with a fresh author, so the cost per accepted delivery is not measured. `aivk check-rule` still needs a trial where one author writes the rule and another writes the cases. A project without an approved copy gets variants for the actor comparison only. The [review record](escapes.md) keeps the cases found on the way and proposes what could prevent each pattern.
 
 **Later.** Share control definitions with a native client only after the same inputs produce equivalent actions, validation and accessible labels on both targets.
 
@@ -140,13 +140,13 @@ Deny access by default for people, agents and services. Run isolated trials with
 
 #### Resolve an uncertain payment
 
-**Capability.** A service outside our control can fail to answer. The program must keep that outcome apart from a confirmed failure and decide what it means. The payment below is one example of it. [Outbound calls](outbound.md) build the general part: a call returns `Answered`, `Refused`, `Unsent` or `Unknown`, the compiler keeps `Unknown` visible, and a delivery is sent once. During a delivery the program's operations run in [a process without the credentials](outbound.md#keep-the-program-away-from-the-credentials). Next, check the modules of that process against a short list of permitted calls before they load, and attack the check with the [three probes](escapes.md#three-probes-that-need-no-model). Inbound events, duplicates out of order and key expiry are still open.
+**Capability.** A service outside our control can fail to answer. The program must keep that outcome apart from a confirmed failure and decide what it means. The payment below is one example of it. [Outbound calls](outbound.md) build the general part: a call returns `Answered`, `Refused`, `Unsent` or `Unknown`, the compiler keeps `Unknown` visible, and a delivery is sent once. During a delivery `request` and `settle` run in [a process without the credentials](outbound.md#keep-the-program-away-from-the-credentials). The vote on the conclusion still runs in the dispatcher's own process. Next, check the modules of that process against a short list of permitted calls before they load, and attack the check with the [three probes](escapes.md#three-probes-that-need-no-model). Inbound events, duplicates out of order and key expiry are still open.
 
 Drop the reply after a successful charge and reconcile through verified webhooks. Deliver duplicate events out of order. Require the host to deduplicate them and preserve confirmed outcomes. Verify a single charge. Escalate unresolved payments for review if the key expires or the [provider’s retry guarantees](https://docs.stripe.com/error-low-level) are insufficient.
 
 #### Restrict outbound HTTPS
 
-`aivk check` compares the declaration with [recorded provider replies](outbound.md#compare-the-declaration-with-recorded-replies) before anything is deployed. [Every command that reads the project](outbound.md#one-verdict-for-every-command) refuses a tree whose samples fail, and a declared field needs a sample that fills it. The manifest states each approved sample file, and the report names the calls without a sample. Still open: require a sample for every declared call and status, and try N104 with a fresh author.
+`aivk check` compares the declaration with [recorded provider replies](outbound.md#compare-the-declaration-with-recorded-replies) before anything is deployed. [Every command that judges, builds or sends from the project](outbound.md#one-verdict-for-every-command) refuses a tree whose samples fail, and a declared field needs a sample that fills it. The manifest states each approved sample file, and the report names the calls without a sample. Still open: require a sample for every declared call and status, and try N104 with a fresh author.
 
 **Combined trial.** Find a project by text, commit the move and payment intent together, then lose the payment reply. Restart and reconcile through the test double. Check one reservation, one receipt and one charge in the [0.5 recovery](#0-5-concurrency-and-recovery) and [0.6 adapter](#0-6-adapters-and-deployment) trials.
 
@@ -154,9 +154,9 @@ Drop the reply after a successful charge and reconcile through verified webhooks
 
 **SSR layout.** Compare the [two compatibility targets](ssr.md#adapt-a-form-to-its-container) on the same single-record form. Require a usable edit at narrow widths with scripts and container queries disabled. Record browser versions and repeat the [upgrade checks](ssr.md#review-each-kit-upgrade) when the Kit changes its layout rules. Picture updates remain a separate exit test.
 
-The [HTTPS editor](ssr.md#edit-together) reconciles separate fields on save. Two writers can compare the original, local and stored values before resolving an overlap. The [live test](../../tools/cli/tests/access_postgres/ssr.rs) checks revocation and verifies the committed record after restart. The [0.3.0-dev.2 browser trial](../../bench/live/README.md) adds live updates, cursor positions, opt-in autosave, a disconnected writer, draft recovery and two-browser convergence after review. Use the same acceptance path for a separate implementation and collect independent author costs before comparing languages.
+The [HTTPS editor](ssr.md#edit-together) reconciles separate fields on save. Two writers can compare the original, local and stored values before resolving an overlap. The [live test](../../tools/cli/tests/access_postgres/ssr.rs) checks revocation and verifies the committed record after restart. The [browser trial](../../bench/live/README.md) covers live updates, cursor positions, opt-in autosave, a disconnected writer, draft recovery and two-browser convergence after review. Use the same acceptance path for a separate implementation and collect independent author costs before comparing languages.
 
-**0.3.0-dev.1.** The [two-stage trial](../../bench/revision/README.md) checked 810 initial decisions and 2,430 revised decisions against an independent Aiv oracle. An explicit handoff gave a second author context the first submission. The next trial should carry one unseen change from the request through the running service and independent acceptance. The [0.2.0 evidence](release.md) remains pinned to the original build.
+**Two-stage trial.** The [trial](../../bench/revision/README.md) checked 810 initial decisions and 2,430 revised decisions against an independent Aiv oracle. An explicit handoff gave a second author context the first submission. The next trial should carry one unseen change from the request through the running service and independent acceptance. The [0.2.0 evidence](release.md) remains pinned to the original build.
 
 The [permission checks](advice.md#keep-a-quorum-change-in-scope) distinguish five proposals with identical voting behavior. Separately, `just publication-check` changes the [approval threshold](publication.md) from two to three and back, revokes and restores publishing rights and checks [each inbox after reconnect](followers.md#reconnect-two-senders-for-three-chapters). These are service regressions with known fixtures.
 
@@ -193,7 +193,7 @@ For an existing operation, use `discover` to find authorized calls, `teach` for 
 
 ### Ideas beyond the roadmap
 
-The [ideas chapter](ideas.md) collects experiments that move away from objects and functions as the unit of a program. The first one [keeps every reading of a request alive](ideas.md#keep-every-reading-alive) and acts where they agree. It adds no release requirement. Run `just readings-check` to replay its prototype. `aivk reading` now [issues the task, checks each reply and compares them](ideas.md#read-a-request-before-implementing-it) without a model. Its value for an author is not measured.
+The [ideas chapter](ideas.md) collects experiments that move away from objects and functions as the unit of a program. The first one [keeps every reading of a request alive](ideas.md#keep-every-reading-alive) and acts where they agree. It adds no release requirement. Run `just readings-check` to replay its prototype. `aivk reading` [issues the task, checks each reply and compares them](ideas.md#read-a-request-before-implementing-it) without a model. Its value for an author is not measured.
 
 ### The Kit directs the agent
 
@@ -221,7 +221,7 @@ Keep every deterministic check in the Kit. Use an agent only for the remainder. 
 
 **Delegation.** Passing a [handle](protocol.md#move-a-handle) to another function needs proof that every path in the callee consumes exactly the transferred authority.
 
-**Decision.** Keep [single-use votes and view requests](protocol.md) optional. The local checker rejects a second vote, a borrowed handle escaping through a closure and an old request applied to a reopened view. Correct cancellations and matched replies run on BEAM. A named callback now appears on the operation card without satisfying a requirement to call it directly.
+**Decision.** Keep [single-use votes and view requests](protocol.md) optional. The local checker rejects a second vote, a borrowed handle escaping through a closure and an old request applied to a reopened view. Correct cancellations and matched replies run on BEAM. A named callback appears on the operation card without satisfying a requirement to call it directly.
 
 The original [controls](../../tools/cli/tests/protocol.rs) expose a safe pattern that the checker rejects, delegating a final vote. In one debug run the direct vote grew from 60 to 69 source tokens and the median check from 10.16 to 13.83 ms. A supplied current generation still needs a trustworthy owner.
 
@@ -241,11 +241,11 @@ The [dispatcher](dispatch.md) runs in batches and scans the entire source histor
 
 ## 0.6 Adapters and deployment
 
-**Narrow updates.** The [inventory change](../../bench/web/stock.md) requires the owner to supply every protected field on an update. A smaller request should name the operation, include the expected version and carry only the fields it can change. Bind the operation and its exact input to the authenticated receipt. Keep the existing host in charge of all unchanged values. Exercise collisions between an old replacement and a new command, including identical final states, and close alternate update paths before granting a narrower role.
+**Narrow updates.** In the single-record web profile, the [inventory change](../../bench/web/stock.md) requires the owner to supply every protected field on an update. A smaller request should name the operation, include the expected version and carry only the fields it can change. Bind the operation and its exact input to the authenticated receipt. Keep the existing host in charge of all unchanged values. Exercise collisions between an old replacement and a new command, including identical final states, and close alternate update paths before granting a narrower role.
 
 **Web baselines.** Compare the next two changes to the [task service](web.md) against [Phoenix routing](https://hexdocs.pm/phoenix/routing.html) and [Wisp on Mist](https://hexdocs.pm/wisp/wisp/wisp_mist.html) using the same product cases. Count the code and operational setup outside the language too.
 
-1. Let an authorized editor finish a task without reading or resending its private fields. Start with a declared transition, a pure predicate, a host-owned copy and a receipt bound to the exact operation, actor, inputs and revision. Reject changes outside the one authorized field and verify replay through an upgrade. This needs a reviewed change to the stored intent.
+1. In the single-record web profile, let an authorized editor finish a task without reading or resending its private fields. Start with a declared transition, a pure predicate, a host-owned copy and a receipt bound to the exact operation, actor, inputs and revision. Reject changes outside the one authorized field and verify replay through an upgrade. This needs a reviewed change to the stored intent.
 2. The [collection route](collection.md) lists keys within one family. [HTTPS](transport.md) accepts a private deployment file. Add related resource families and test how joins, counts and cursors behave under revocation. Stress restart, concurrent writes and permission changes across instances. Deletion, secret provisioning, certificate renewal, monitoring and deployment failover remain separate work.
 
 **Decision.** Continue pre-1.0 work on the existing BEAM and PostgreSQL boundary. Local authenticated HTTP, [mandatory encryption settings](../../tools/cli/tests/storage_policy.rs), [key and cipher changes](../../tools/cli/tests/access_postgres.rs) and [transport measurements](../../bench/postgres/combined.json) cover parts of this milestone. A [logical restore](../../bench/postgres/restore.sh) recovered a receipt in a second database on the same cluster. The [native experiment](native.md) covers a pure integer transfer. It does not establish an application speedup.

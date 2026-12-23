@@ -45,7 +45,7 @@ In a local run with an empty executable search path, the console, server, native
 
 Kit builds with and without the JavaScript feature issue different tickets for the same synthetic edit. For [Hello](../../examples/hello/src/main.aivl), both plans require zero optional components. The complete escripts differ in the archive metadata. Extracting the archives yields the same three byte-identical BEAM files in each case, `aiv_entry.beam`, `aiv_rt.beam` and `aivapp@@main.beam`.
 
-A detached Prisma installation passes the default Kit's checks for nine modules and 166 functions. The JavaScript Kit builds the client with an empty executable search path.
+A detached Prisma installation passes the default Kit's checks for nine modules and 166 functions. The JavaScript Kit builds the client with an empty executable search path. **Failed attempt.** A first comparison expected the desktop count of 98 items at 412 × 915 and found 97, because the [header](../../examples/prisma/src/screen.aivl) adds a subtitle only in the wide layout.
 
 ## Start with a component
 
@@ -195,7 +195,7 @@ The [oracle in Aiv](../../bench/ui/oracle/checks.aivl) draws a map of owners, ro
 
 ### The painted pixel
 
-The layout counts in whole units and a browser paints in pixels. They differ when the canvas is centered on half a pixel, scaled down in a narrow window, or shown at a scale like 1.5. In a window 501 wide, the pixel between two buttons that touch showed `Delete` and activated `Keep`. This was in `v0.3.0-dev.3` too.
+The layout counts in whole units and a browser paints in pixels. They differ when the canvas is centered on half a pixel, scaled down in a narrow window, or shown at a scale like 1.5. In a window 501 wide, the pixel between two buttons that touch showed `Delete` and activated `Keep`.
 
 **Two judges must name the same control.** A press in the browser counts only if the element under the pointer and the projection agree. If they differ, nothing happens.
 
@@ -203,7 +203,7 @@ The layout counts in whole units and a browser paints in pixels. They differ whe
 - **The pixel can be of two kinds.** Chromium rounds paint to device pixels. Under an emulated scale it rounds to CSS pixels. The host asks for the device pixel and for every CSS pixel that it touches.
 - **On a scaled canvas the host asks for one more pixel around.** A box thinner than a pixel still paints a whole one, so its paint can be a pixel away from the box.
 - **The position comes from `pointerup`.** The `click` of Chromium has whole coordinates, cut for a mouse and rounded for a finger.
-- **A finger stays where it is.** Chromium moves the click of a finger to a small control nearby. A tap on a large button, five pixels from a thin one, activated the thin one. This was in `v0.3.0-dev.3` too. The host now looks under the finger. The cost is that a tap beside a small button no longer reaches it.
+- **A finger stays where it is.** Chromium moves the click of a finger to a small control nearby. A tap on a large button, five pixels from a thin one, activated the thin one. The host looks under the finger. The cost is that a tap beside a small button does not reach it.
 
 **A key has no point.** Chromium sends it as a click with `detail` 0. Its two judges are the focused button and the projection, which must give that control a point after the strip. A script that presses a button arrives the same way.
 
@@ -289,7 +289,7 @@ A browser zoom of 90 % is enough. At a window of 412 the canvas is then neither 
 - An ARM64 program with a view of 60,000 empty panels or more stops with status 139, without a frame and without a line. With 40,000 it stops with 120 as described above. This is open.
 - Only Chromium was asked. The way in which another browser rounds paint, reports a click or moves a finger was not checked.
 
-**Failed attempts.** The first version took the box of a text for its paint. The next one estimated where the letters are, from a table of widths. It cut short labels on ARM64, and letters under other text of the same color still took the press. Its limit of 24 for two equal colors let `#000019` on black pass. All of that is gone. The first build of this rule stopped on ARM64. It passed once comparing two rectangles no longer made a new one. The status of that stop was not read, so memory is the likely cause and not a proven one. The first strip was cut from what was already cut, and on a scaled canvas a thin control lost it. The browser taps first aimed at the middle of each pixel and hit the next one. They now use whole pixels, like the native surface. Chromium drops the focus of a disabled button on the next frame, so the observer sends the second Enter before it reads the focus.
+**Failed attempts.** The first version took the box of a text for its paint. The next one estimated where the letters are, from a table of widths. It cut short labels on ARM64, and letters under other text of the same color still took the press. Its limit of 24 for two equal colors let `#000019` on black pass. All of that is gone. The first build of this rule stopped on ARM64. It passed once comparing two rectangles no longer made a new one. The status of that stop was not read, so memory is the likely cause and not a proven one. The first strip was cut from what was already cut, and on a scaled canvas a thin control lost it. The browser taps first aimed at the middle of each pixel and hit the next one. They now use whole pixels, like the native surface. Chromium drops the focus of a disabled button on the next frame, so the observer sends the second Enter before it reads the focus. On an earlier browser surface a click at (19, 848) left Eco selected, and a focused button shrunk to 0 × 0 still took Enter and changed the value from `Ready` to `Flex`.
 
 ### Next step: a modal layer
 
@@ -325,7 +325,7 @@ During development a multiline chain needed an explicit binding and the native c
 
 ## Replay out-of-order replies
 
-`just ui-replies` runs offline with an existing Kit and OTP. The earlier selector checked a stale **press**. This experiment starts with valid requests and varies the order of their **replies**. There is no service or new UI component.
+`just ui-replies` runs offline with an existing Kit and OTP. The [selector](#replay-a-moving-control) checks a stale **press**. This experiment starts with valid requests and varies the order of their **replies**. There is no service or new UI component.
 
 The [client](../../bench/ui/replies/src/client.aivl) tracks one active editor. Only a pending ticket matching project, local key, visit and request serial can replace its value. Acceptance consumes the ticket. Logical focus belongs to the client and a reply cannot set it. A local edit cancels the wait.
 
@@ -333,7 +333,7 @@ The [independent oracle](../../bench/ui/replies/src/checks.aivl) supplies explic
 
 The [runner](../../bench/ui/replies/check.sh) removes one guard at a time or restores old focus in temporary copies. The original expected failures are `scope-failed`, `visit-failed`, `order-failed`, `late-failed` and `duplicate-failed`. The unmodified model returns `replies-ok`. Use `bash bench/ui/replies/check.sh --js` or `--arm64` with the experimental backends. Only the latter may require a local Docker socket.
 
-The duplicate case consumed the pending ticket before editing. Removing cancellation from `client.edit` still passed that check. The new `pending_edit` case edits first, delivers the matching old ticket and then requests again. The draft must keep focus 12 with no pending request. Only the next reply may replace it. The mutation now returns `pending-edit-failed`.
+The duplicate case consumed the pending ticket before editing. Removing cancellation from `client.edit` still passed that check. The `pending_edit` case edits first, delivers the matching old ticket and then requests again. The draft must keep focus 12 with no pending request. Only the next reply may replace it. The mutation returns `pending-edit-failed`.
 
 ### Closing and reopening the editor
 
@@ -366,6 +366,6 @@ The final two mutations report `route-failed` and `queue-failed`. All ten mutati
 - The portable page has 80,067 bytes and the enhanced page 710,661.
 - Prisma's five Aiv files cost 4,171 o200k_base tokens and the selector cost 406, measured per file with tiktoken 0.14.0. These counts exclude manifests, adapters, tests, repairs and review. No fresh model trial or cost comparison was run.
 - A separate per-file o200k_base count with tiktoken-rs 0.12.1 also found 4,171 tokens for Prisma. The first expansion of the keyboard fixture exceeded eight leading bindings (`P003`). Splitting out the overlays and positions fixed it. The shared points use 93 tokens. The first points module mixed a type declaration and a function and failed with `P001`. The working version uses tuples and the existing hit type. Counts cover final Aiv source only.
-- Early attempts exposed a multiline function parse error, a shadowed label helper and an untyped equality unsupported on ARM64. Compiling a model-returning client directly as a native entry also failed. The machine adapter now supplies the integer exit status. The historical benchmark replay required a readable local Gleam 1.19.2 binary after an empty tool placeholder produced three mismatches.
+- Early attempts exposed a multiline function parse error, a shadowed label helper and an untyped equality unsupported on ARM64. Compiling a model-returning client directly as a native entry also failed. The machine adapter supplies the integer exit status. The historical benchmark replay required a readable local Gleam 1.19.2 binary after an empty tool placeholder produced three mismatches.
 
 This is a small-tree experiment. Duplicate checks and style lookup can take quadratic time. Native drawing uses a finite arena, fixed dimensions, a limited Latin font and a 64-tap session. Editable text, platform accessibility integration, persistence, complex shaping, native 3D and WebAssembly remain open. No syntax change or new compiler privilege was needed. Revisit the library boundary when a second independent product needs a capability that the current contracts cannot express.

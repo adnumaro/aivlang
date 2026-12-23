@@ -60,7 +60,7 @@ In a [two-version trial](../../tools/cli/tests/access_postgres/records_guard.rs)
 
 ### Reproduce the comparison
 
-Run `just guard-check` with cached dependencies and OTP. The [four predicates](../../bench/guards/src/main.aivl) consume JSON in a compiled Aiv worker. The [test harness](../../tools/cli/tests/guard_behavior.rs) derives expected matches from Unicode scalar sequences independently of the Aiv emitter. It checks every result, including denied matches. An incomplete reply or compilation failure also fails the test, even for an intentionally wrong program.
+Run `just guard-check` with cached dependencies and OTP. The [four predicates](../../bench/guards/src/main.aivl) consume JSON in a compiled Aiv worker. The [test harness](../../tools/cli/tests/guard_behavior.rs) derives expected matches from Unicode scalar sequences independently of the Aiv emitter. It checks every result, including denied matches. An incomplete reply or compilation failure also fails the test, even for an intentionally wrong program. To include the original compiler, set `AIV_TEST_LEGACY_KIT` to an absolute path of a trusted 0.2.0-dev.33 `aivk` and run `cargo test --locked --offline --test guard_behavior -- --include-ignored --nocapture`.
 
 | Run | Expected matches | Missed matches | Unexpected matches |
 |---|---:|---:|---:|
@@ -619,6 +619,12 @@ The editor exercised graph editing, diagnostics, undo, playback and publication.
 
 At 16 modules those artifacts used 102, 163 and 146 visible tokens respectively. The growth trial added unrelated modules. The full ticket fingerprint changed. Compilation work increased. This supports a bounded reading surface for that operation, without demonstrating bounded compilation cost or coverage of all relevant context.
 
+## A payment command in the Kit
+
+The first design for [outbound calls](outbound.md) answered the roadmap text literally. It added `aivk pay`, a `[payment]` table, a payment host with its own idempotency key, a fixed webhook format and three diagnostics. Its live trial passed: one charge per payment after lost replies, a killed host, competing processes and an expired key.
+
+It was still the wrong place. The Kit serves the language, the compiler and the agent. Payments are one application. The [placement rule](principles.md#where-each-solution-belongs) sends a rule that depends on a family of applications to a library, adapter or profile. The design also missed the real problem. `Unknown` was only a constructor that the example's author had written, and the checker accepted a program that turned a timeout into a failure. It duplicated the dispatcher's tickets and recovery scan as well. The replacement keeps the tests and moves the guarantee into the client's type.
+
 ## Public evidence and its limits
 
 | Claim | Reproducible evidence | Boundary |
@@ -736,7 +742,7 @@ Dev.31 passed **4,373** workspace tests on disposable PostgreSQL 19 with zero fa
 
 The clean dev.30 workspace passed **4,356** tests with zero failures and 27 optional exclusions. The local checkout stalled on an unavailable example file during an initial run. The complete rerun used the same committed source from a local Git archive.
 
-The [network trial](#database-address-changes) runs separately from the ordinary workspace suite.
+The dev.30 network trial ran separately from the ordinary workspace suite.
 
 ### Dev.29
 

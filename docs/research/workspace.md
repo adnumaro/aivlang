@@ -104,7 +104,7 @@ The [cross-profile check](../../tests/workspace.sh) inspects the console, server
 
 `just javascript-check` [checks client selection](../../tests/javascript-kit.sh) with and without an explicit target. `just arm64-check` [selects the native Kit](../../tests/native-kit.sh), checks its notices and builds the example with an empty tool path. See [measurements and limitations](evidence.md#selecting-optional-components).
 
-In a local release test with both optional backends enabled, a concurrent `kit-for` build replaced `target/release/aivk` with the console binary during the test run. Seven ARM64 tests then reported an unknown `--target`. Repeating the same command without a concurrent build passed all 23 tests. Use separate Cargo target directories for concurrent profile checks or run them in sequence.
+Use separate Cargo target directories for concurrent profile checks or run them in sequence: a concurrent `kit-for` build replaces `target/release/aivk` during a test run, and tests of another Kit then meet the wrong binary.
 
 ```sh
 cargo test --release --locked --offline -p aivlang --no-default-features --features javascript,native --test javascript --test kit_sources --test prepare --test arm64

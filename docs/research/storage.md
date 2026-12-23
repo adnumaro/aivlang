@@ -149,6 +149,8 @@ The [recorded samples](../../bench/postgres/dev20.json) include two isolated exp
 1. `just postgres-prepared-bench` compares the current API with [prepared OTP handles](https://www.erlang.org/doc/apps/crypto/crypto.html#crypto_one_time_aead/4). Prepared calls append the tag to the ciphertext. Converting to the existing order costs work. At 1 KiB the paired median change in seal and open time was −4.3% and −1.4% with AES, and −3.8% and −2.7% with ChaCha. At 512 KiB opening took 1.9% and 1.7% longer respectively. Both readers opened both writers' frames and rejected all 192 negative checks in this run.
 2. `just postgres-lookup-bench` stages a [request-scoped index experiment](../../bench/postgres/reuse.patch) in a temporary directory. For a 63-byte synthetic AES request the medians of eight round means changed from 7.54 to 3.85 microseconds for the local write work and from 5.27 to 4.11 for a read. These include index derivation, with a fresh nonce on each write. They exclude SQL, transport, authorization and durability.
 
+Over HTTP neither experiment showed a general gain, so the released path stays as it is. The [reproduction notes](../../bench/postgres/dev20.md) keep each treatment.
+
 ## Storage contract and key custody
 
 Every durable transaction entry, including the raw compatibility entry, requires a [manifest](../../examples/booking/aiv.toml). The vote, types and request remain unchanged. The key stays outside the source tree. No encryption setting is needed for a program that never persists data.

@@ -2,10 +2,10 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.6',
+  version: '0.3.0-dev.7',
   edition: 4,
   status: 'Development build',
-  notesDigest: 'd702020a1a7f34a350077e4c0374c9cbceca73a93342b4853b6e77a2c4096adc'
+  notesDigest: '1f8935671a9598ade384a42fd1e8aba4a57191538bf59183e41b9894fdfe066e'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -121,12 +121,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>A check that stays within its memory</h3>
-        <p>One recorded reply of 200 KB could take all the memory of a machine in <code>aivk check</code>. The comparison with recorded replies now has 256 MB of heap for a reply and two minutes for all of them. Past a limit the answer is <code>N104</code>, and no partial result is used.</p>
+        <h3>A book that describes this version</h3>
+        <p>The product chapters state only what this version does, and each was compared with the code. Mentions of parts that are gone left with the past that the chapters told. The evidence, the review record and this archive keep their versions.</p>
       </div>
       <div>
-        <h3>What still meets a limit</h3>
-        <p>A very large honest reply can be refused, and <code>aivk inspect --samples</code> meets the limits sooner than <code>aivk check</code>. The Kit still reads each sample file whole before the comparison, so a file of 10 GB is not bounded yet.</p>
+        <h3>Where a delivery still votes</h3>
+        <p>During a delivery <code>request</code> and <code>settle</code> run in a process without the credentials. The vote on the conclusion runs in the dispatcher’s own process, beside them, and the book said otherwise. Service timings taken through an earlier database client left the product chapters, and the status page lists them as unmeasured.</p>
       </div>
     </div>
   </div>
