@@ -43,11 +43,19 @@ fault(_) -> unknown.
 stopped(I, Why) -> ok = file:write_file("stopped.json", json:encode(#{stopped => I, why => Why})).
 
 %% The Kit removes this folder, unless somebody killed it. The replies can hold
-%% other people's data.
+%% other people's data. The process that compares them still writes here, so a file
+%% can appear between the last one deleted and the folder.
 forget() ->
-    [file:delete(Name) || Name <- ["request.json", "results.json", "aiv_outbound.erl", "ssl.erl", "samples.escript"]],
     {ok, Folder} = file:get_cwd(),
-    file:del_dir(Folder).
+    gone(Folder, 100).
+
+gone(_, 0) -> ok;
+gone(Folder, Left) ->
+    case file:del_dir_r(Folder) of
+        ok -> ok;
+        {error, enoent} -> ok;
+        _ -> timer:sleep(10), gone(Folder, Left - 1)
+    end.
 
 %% The heap of one process. A file can hold any reply, also one that no program
 %% would accept. This is enough to compare most of 1 MiB, the largest that a

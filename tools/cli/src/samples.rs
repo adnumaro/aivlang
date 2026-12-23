@@ -127,7 +127,7 @@ pub fn inputs(root: &Path) -> Result<Inputs, Diagnostic> {
 }
 
 /// The replies of one destination. Ten of the largest `max_bytes`, 1 MiB, fit if
-/// every byte of them is escaped, since `\u0001` takes six. Of others 64 fit.
+/// every byte of them is escaped, since `\u0001` takes six. Of plain ones 63 fit.
 const MOST: u64 = 64 << 20;
 const LARGE: &str = "This file has more than 64 MiB. Record fewer or smaller replies.";
 
@@ -663,7 +663,10 @@ fn observe(declared: &Destinations, requests: String) -> Result<Arc<String>, Dia
     {
         return Ok(answer.clone());
     }
-    let temp = tempfile::tempdir()?;
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    let temp = builder.tempdir()?;
     for (name, text) in [
         (&*format!("{}.erl", outbound::HOST), &*host),
         ("samples.escript", RUNNER),

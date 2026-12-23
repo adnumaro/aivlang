@@ -1636,7 +1636,7 @@ fn stand_in(dir: &Path, from: &str, to: &str) -> String {
     assert!(include_str!("../../../runtime/beam/samples.escript").contains(from));
     let (file, path) = (dir.join("escript"), std::env::var("PATH").unwrap());
     let script = format!(
-        "#!/bin/sh\necho $$ > '{0}/pid'\nsed 's/{from}/{to}/' samples.escript > edited\nmv edited samples.escript\nPATH='{path}' exec escript \"$@\"\n",
+        "#!/bin/sh\necho $$ > '{0}/pid'\nls -ld . > '{0}/mode'\nsed 's/{from}/{to}/' samples.escript > edited\nmv edited samples.escript\nPATH='{path}' exec escript \"$@\"\n",
         dir.display()
     );
     fs::write(&file, script).unwrap();
@@ -1729,6 +1729,24 @@ fn a_pipe_is_no_recording() {
     );
 }
 
+/// The copy of the replies can hold other people's data.
+#[cfg(unix)]
+#[test]
+fn nobody_else_can_open_the_copy_of_the_replies() {
+    let temp = tempdir().unwrap();
+    let path = stand_in(temp.path(), "exit(answered)", "exit(answered)");
+    let dir = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
+    let kit = Command::new(KIT)
+        .arg("check")
+        .arg(dir.path())
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    assert!(kit.status.success(), "{kit:?}");
+    let mode = fs::read_to_string(temp.path().join("mode")).unwrap();
+    assert!(mode.starts_with("drwx------"), "{mode}");
+}
+
 /// Somebody ends the Kit, or the system does. The script that it started has minutes
 /// of work left and nobody to give the answer to, so it writes none.
 #[cfg(unix)]
@@ -1739,10 +1757,37 @@ fn a_script_ends_with_the_kit_that_started_it() {
         "Rows = [\"rows:List(Int)\"]",
         &vec![("find", "Unknown", numbers); 60],
     );
+    killed(dir.path(), None);
+}
+
+/// The process that compares writes its result while the folder goes away. This one
+/// never stops writing.
+#[cfg(unix)]
+#[test]
+fn a_result_that_is_written_late_does_not_keep_the_folder() {
     let temp = tempdir().unwrap();
-    let mut kit = Command::new(KIT)
+    let path = stand_in(
+        temp.path(),
+        "exit(answered)",
+        "(fun F() -> part(\"x\"), F() end)()",
+    );
+    let rows = "Rows = [\"rows:List(Int)\"]";
+    let dir = large(rows, &[("find", "Unknown", "[1,2]".into())]);
+    killed(dir.path(), Some(&path));
+}
+
+/// Kill the Kit when its script runs, or when there is some result if a script stands
+/// in. The script ends, and no folder is left.
+#[cfg(unix)]
+fn killed(dir: &Path, path: Option<&str>) {
+    let temp = tempdir().unwrap();
+    let mut kit = Command::new(KIT);
+    if let Some(path) = path {
+        kit.env("PATH", path);
+    }
+    let mut kit = kit
         .arg("check")
-        .arg(dir.path())
+        .arg(dir)
         .env("TMPDIR", temp.path())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -1775,6 +1820,14 @@ fn a_script_ends_with_the_kit_that_started_it() {
         script = below(kit.id());
         script.is_some()
     });
+    let folders = || fs::read_dir(temp.path()).unwrap().flatten();
+    if path.is_some() {
+        wait("no result", &mut || {
+            folders().any(|folder| {
+                fs::metadata(folder.path().join("results.json")).is_ok_and(|file| file.len() > 1000)
+            })
+        });
+    }
     // SIGKILL. No line of the Kit runs after it.
     kit.kill().unwrap();
     kit.wait().unwrap();
@@ -1784,7 +1837,7 @@ fn a_script_ends_with_the_kit_that_started_it() {
         !out.status.success()
     });
     // The folder held the replies, and nobody else would remove it.
-    let left: Vec<_> = fs::read_dir(temp.path()).unwrap().collect();
+    let left: Vec<_> = folders().collect();
     assert!(left.is_empty(), "{left:?}");
 }
 
