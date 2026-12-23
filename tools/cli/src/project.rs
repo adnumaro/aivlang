@@ -1284,7 +1284,7 @@ fn infer_modules(
         *holes = crate::holes::find(&modules);
     }
     if !clients.is_empty() {
-        crate::outcome::check(&modules)?;
+        crate::outcome::check(&modules, &bare)?;
     }
     let main = modules[&entry]
         .definitions

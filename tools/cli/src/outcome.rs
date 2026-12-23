@@ -3,7 +3,7 @@
 //! parameter declared for it, and a function can return it. Any other use
 //! could lose the difference between a failure and a lost reply. The use must
 //! happen on every path, because a branch that ignores it answers for it.
-use crate::{Diagnostic, effects::function_name, outbound::OUTCOME};
+use crate::{Diagnostic, effects::function_name, equations::names, outbound::OUTCOME};
 use aiv_core::{
     ast::{
         BinOp, Pattern, Statement, TypedClause, TypedClauseGuard, TypedExpr, TypedModule,
@@ -293,8 +293,13 @@ impl<'a> Visit<'a> for Flow<'a> {
     }
 }
 
-pub(crate) fn check(modules: &BTreeMap<String, TypedModule>) -> Result<(), Diagnostic> {
+pub(crate) fn check(
+    modules: &BTreeMap<String, TypedModule>,
+    bare: &names::Bare,
+) -> Result<(), Diagnostic> {
     for (name, ast) in modules {
+        // A module that sees another Unknown has to write which one it means.
+        let unknown = names::written(bare, name, OUTCOME, "Unknown");
         // A type that stores an outcome would carry it past this check.
         for data in &ast.definitions.custom_types {
             for field in data.constructors.iter().flat_map(|c| &c.arguments) {
@@ -330,7 +335,7 @@ pub(crate) fn check(modules: &BTreeMap<String, TypedModule>) -> Result<(), Diagn
             flow.sequence(Place::Accepts, &fun.body);
             flow.finish(0, parameters);
             if let Some((at, message)) = flow.found {
-                return Err(Diagnostic::at("T005", name, at, message));
+                return Err(Diagnostic::at("T005", name, at, message.replace("Unknown", &unknown)));
             }
         }
     }

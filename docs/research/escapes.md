@@ -19,7 +19,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Found later, in the comparison with recorded replies | 13, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
 | Found later, in the unreleased Edition 5 | 3, all fixed |
-| Found in the reviews of the Aiv UI library | 4, all fixed |
+| Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 
 ## What happened
 
@@ -238,7 +238,7 @@ All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The
 
 **The guard had not been attacked.** The test that forbids other prints missed `println![`, a renamed `stdout`, `/dev/stdout`, `Box::leak`, `show::exact`, `panic!` and three crates. Two conversions had no test: with either removed, all 17 tests passed. The reviewer found both by breaking the code on purpose. An author can do the same before claiming a guard: remove it, and see which test fails.
 
-## Four in the Aiv UI library
+## Eight in the Aiv UI library
 
 The review of the UI pull request pressed a button that nobody could see. The library is an Aiv source package with a web host in JavaScript. The first two defects were in the shared layout and in that host, from `75cfa72`, where they were first written down, to `7b4d186`. A question of the owner found the third while the fix was in review.
 
@@ -262,9 +262,80 @@ Think of `Delete` under a confirmation panel. `layout.hit` looked for the last c
 Two things would have refused it.
 
 - **A type.** The rectangle of a control and its open part are made of the same `design.Rect`. If only the covering rule could build a value of a type `Open`, and the test for paint asked for that type, the version with the whole rectangle would not have compiled. This is not built.
-- **The promise as a check.** "No control is live unless its own paint shows" can be run on random views without knowing any scene. The [fuzzer](../../bench/ui/activation/fuzz.mjs) finds the whole rectangle at view 45 of its first seed. `just ui-chromium` runs it now.
+- **The promise as a check.** "No control is live unless its own paint shows" can be run on random views without knowing any scene. A fuzzer found the whole rectangle at view 45 of its first seed. The next escape shows what was wrong with it.
 
 The same review found that ARM64 dropped texts that the browser drew. The [layout now decides](ui.md#controls-that-paint-nothing) for both.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U5 | An unfilled button whose letters were hidden still took the click meant for the visible `Delete`, on both surfaces. A second reviewer broke `a5d1d12` in three minutes | Wrong model | Fixed |
+
+**U5 is U4 a second time.** The fix for U4 asked whether the paint shows, and took the box of a text for its paint. `Go` fills 20 pixels of a box of 200. Its letters were under a panel or off the canvas, and the rest of the box was open and empty. The fix closed the two scenes that had been reported and left their class open.
+
+**The oracle was built from the code's own model.** The fuzzer had a painter of its own, written apart from the layout. It also took the box of a text for its paint. So 7,500 views agreed, and the agreement was reported as evidence. Two programs with one false idea agree on every input. A check must ask something that does not share the idea. Here that is the frame: the pixels of each surface. The new check failed on `a5d1d12` in 102 of its first 480 views.
+
+What Aiv could have refused:
+
+- One proposal is to compute the area that takes a press from the same list that is drawn, so that the two cannot disagree. They already came from one list. The list said "this text in this box", and nobody can tell from it which pixels change. A shared list is not enough. **Every item in it must say exactly what it paints.** A fill does. A text did not.
+- A type can say that. If only a fill or a letter box could be used as paint, and a caption gave neither until its letters were measured, the test against its box would not have compiled. This is not built.
+- The pixel check cannot be fooled in this way, but it needs a surface. It belongs beside any rule about what a person sees.
+
+The attack on this fix, before review, found five more holes of the same class. Three were colors: a white button on white, letters in the color of the button below and a child that hid the only visible part of its own button. One was a root without a fill. One was a browser that drew a padded text wider than its box. All are fixed and have a case. A label made only of tag characters was a sixth, first declared as a limit and then closed for the whole range. Labels of 23 unassigned code points [stay open](ui.md#limits-of-the-rule).
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U6a | Letters under other text of the same color. Unfilled `Delete` over filled `Delete all` took every press, on both surfaces | Wrong model | The rule was replaced |
+| U6b | Letters painted over by a later text without a fill, on both surfaces | Wrong model | The rule was replaced |
+| U6c | A page without a fill. The layout assumed white paper and ARM64 cleared to black | Boundary | Fixed. The paper is one constant |
+| U6d | `#000019` on black and `#ffffe6` on white counted as visible | Wrong model | The rule was replaced |
+
+A third reviewer broke `bab757b` in minutes. That version also cut short labels on ARM64, because its table gave the letter `I` less room than the font needs.
+
+**Three fixes, three breaks.** U4, U5 and U6 are one mistake at three depths: first the box of a control, then the box of a text, then the letters. Each fix answered "can a person see it?" a little better, and each passed its own oracle. The question was wrong. Ink of the same color, near colors, the shapes of letters and fonts are perception, and no layout computes perception. The [rule](ui.md#covered-controls) now decides by boxes, fills and order, and an ambiguous point has no owner. It gives up more buttons than a person would, and it names each one.
+
+What Aiv could have refused:
+
+- **A promise that the program cannot compute.** "What a person cannot see, they cannot activate" reads like a rule and has no function behind it. Each check tested a stand-in for it. A rule in the book should name the function that decides it, and the check should be a second way to compute that same function. Here [the oracle](ui.md#an-oracle-that-shares-nothing) does that. The pixels are a third.
+- **A view with two owners.** The layout knows that two controls share a point. If `layout.project` returned its faults with the items, and a host had to handle them the way a caller must handle `Unknown`, a view like that could not be drawn in silence. Today `layout.faults` is a separate function that a test has to call. This is not built.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U7a | With the canvas on half a pixel, or scaled down, the pixel between two buttons showed one and activated the other. Chromium only, and in `v0.3.0-dev.3` too | Boundary | Fixed |
+| U7b | A finger on a large button, five pixels from a thin one, activated the thin one. Chromium only, and in `v0.3.0-dev.3` too | Boundary | Fixed |
+| U7c | A visible button under a text owned nothing, and `layout.faults` was empty | Missing case | Fixed |
+| U7d | The book said that a view with 200 controls runs a whole session on ARM64. With 200 that overlap it stopped after 48 of 65 frames | Untested claim | The limit is now a size |
+| U7e | The ARM64 stop had no message, and `faults` was empty for a refused view | Missing case | Fixed |
+
+A fourth reviewer read `7cfeac49`. The rule held in 740 random scenes on both surfaces. What failed was around it. The author found U7b while testing the fix for U7a.
+
+**U7a is a check at one width.** The pixel check of U6 was a good question asked in one place: 412 wide, scale 1, whole pixels. There the units of the layout and the pixels of the screen are the same thing. The code had two judges, the browser and the layout, and used only the first. The [new check](ui.md#the-painted-pixel) asks at 28 combinations of window and scale.
+
+**U7c is a list of causes.** `faults` was filled where the code retired a control for a known reason. A control that lost its points in another way was not in the list. It now starts from the result and looks for a reason afterwards.
+
+**U7d was a sample told as a limit.** The author tried 200 buttons in a grid and wrote "a view with 200 controls". The cost depends on how many overlap.
+
+What Aiv could have refused:
+
+- **Two units with one type.** A position in the layout and a position on the screen are both an `Int` or a number. With a type for each, the browser could not have used its own point to pick a control of the layout without a conversion, and the conversion is where the half pixel is. The host is JavaScript today, so Aiv sees none of this. This is not built.
+- **A result with a hole.** "Every control either owns a point or has a fault" is a law over two results of the layout. A test of laws on random views finds a break at once. The [independent oracle](../../bench/ui/activation/oracle.mjs) states it now. Aiv has no form for such a law in the module itself. This is not built.
+- **A number without a command.** The sentence about 200 controls had no check behind it. [One script](../../bench/ui/frame/memory.sh) now prints the numbers of the book.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U8a | The book said that a control of one or two units can take no pointer. It happens up to 4 units alone and 7 between two others, in ordinary windows with a browser zoom of 90 % or less. `layout.faults` does not list it | Untested claim | Open. The book has the sizes |
+| U8b | An ARM64 view of 60,000 empty panels stops with status 139, without a frame and without a line | Boundary | Open |
+| U8c | Six lines of the browser host and one of the packer can be removed and every check still passes. One of them matters: without it, a click on the white of a page at scale 1.1 activated a button | Missing case | Open |
+
+A fifth reviewer read `887b0657` and found no press on another control in 855,000 presses and 3,293 taps on ARM64. `faults` was right in 440 views, on 61 million points. What was wrong was what the book and the author said about the edges.
+
+**U8a is U7d again.** The author wrote the limit from one case in mind, a canvas scaled or on half a pixel, and did not measure it. A window of 412 with a zoom of 90 % is neither. The number of units came from reading the code. A limit in the book needs a command that prints it, as the memory limit has since U7d. [The replay](../../bench/escapes/ui.sh) has three of the cases.
+
+**U8c is a check that never stood on the line.** The edge check aims at the start, the middle and the end of a pixel, and never exactly at its border. The line that nobody protects is the one that handles the border. The author broke eight parts of the host by hand and did not break these.
+
+What Aiv could have refused:
+
+- **A limit without a source.** "One or two units" is a number in a sentence. If the book took its limits from the output of a named command, as it takes its digests, a guess could not stand there. This is not built.
+- **A line that no check needs.** The Kit could remove each line of a host in a copy and run its checks, as the author did by hand for some. It costs one run of the checks for each line. This is not built.
 
 The author of the fix removed each guard and looked for the check that fails. One removal was accepted at first, because the fixture had no button without a fill. [The record](ui.md#covered-controls) keeps it.
 
@@ -333,9 +404,46 @@ Edition 5, which became [the one syntax of Aiv](reference.md#functions-and-decis
 
 Two more defects of the same review stopped a command and hid nothing. `fill` and `compose` refused a body that said less about a parameter than the old one. `check-targets` wrote its programs in Edition 4 for a project of Edition 5. One test then took a project through every command of each Kit and compared how each one ended with its Edition 4 twin. Today the [same test](../../tools/cli/tests/every_command.rs) states how each command ends, and a new command fails it until it has a step.
 
+## Patterns that missed
+
+`json.matches` on ARM64 has its own matcher. N13 to N15 are older than [the comparison](#comparing-two-targets) that showed them. N16 to N18 are about numbers.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| N13 | `^a+?b$` on `aab` is `true` on OTP and was `false` on ARM64. So was every other form that the matcher does not read, as a literal or computed | Unlisted event | Fixed after `7b4d1867` |
+| N14 | `^[:digit:]$` on `d` is `false` on OTP, which rejects a class name outside a class. ARM64 read a set of characters and answered `true` | Wrong model | Fixed after `7b4d1867` |
+| N15 | `^(ab)+$` on 499 copies of `ab` was `false` on OTP and `true` on ARM64. A limit that Aiv had added gave up on ordinary long texts | Wrong model | Fixed after `f1d24ec` |
+| N16 | `0.1 +. 0.2 == 0.3` was `true` on ARM64 and is `false` on OTP. ARM64 computed in binary32, divided by zero to infinity, went on after an overflow and took `-0.0` for `0.0` | Wrong model | Fixed after `009f922` |
+| N17 | `n if n / b == 0` with `b` zero took the clause on ARM64. On OTP the guard fails and the next clause applies | Unlisted event | Fixed after `009f922` |
+| N18 | `0.0 != -0.0` was `false` on OTP, where `==` is `false` as well. So were `==` and `!=` on the JSON numbers `1` and `1.0`, in every service | Wrong model | Fixed after `be4b7b1` |
+| N19 | `(a+)+b\|a$` on 30 letters a is `false` on OTP, which gives up at its step limit, and `true` on ARM64 | Unlisted event | Open on ARM64 |
+| N20 | The book and the changelog said that a match ends after 100,000 steps. OTP counts them again at each position of the text. Fourteen `(?:a\|a)` and `[bc]` took 3 seconds of CPU on 4 KB | Wrong model | Open on OTP |
+| N21 | Three lines of the ARM64 compiler can go and every check still passes. Without one of them a division by zero in the body of a clause moves on to the next clause | Yes without looking | Open, the lines are right |
+| N22 | `^(ab)+$\|[`, 900 `(` and `]x` is `false` on 2 KB of `ab`. The memory limit counts every `(` as a group, also a literal one | Wrong model | Open on OTP |
+
+**N13 is a declared limit once more.** The chapter said that unsupported syntax can return an ordinary miss, and a review of the native branch had refused it for that. Three rounds each added a diagnostic for the forms that somebody had named: escapes, then ranges, then group prefixes. The parser kept one word, zero, for "malformed" and for "I do not know this", and the caller read zero as "does not match". So the default was an answer. Now the parser has no way to give one. The [list of forms](arm64.md#supported-patterns) says what it reads, and everything else stops.
+
+**N14 was found by a sweep and by no reader.** The brief, the reviews and the chapter all spoke of misses. This one is a false hit, the worse of the two in a rule that allows. A program wrote every pattern of up to three tokens and asked both targets. It took 24 seconds. The sweep is part of `just targets-check` now, because a list of forms can only be tested with the forms that somebody listed.
+
+**N15 was blamed on the wrong thing twice.** The first version of this entry called the `false` a fault of OTP and proposed to stop instead. The owner answered that Aiv follows the conventions of OTP. The second version then called it a convention of OTP and left ARM64 to adapt. Nobody had measured which limit was reached. `re:run/3` does report a limit as `nomatch`, but the limit of 1,000 levels was Aiv's own, and OTP allows 10,000,000. The question "how do others do this" led to the measurement. Without that limit the convention stays, explosions are still cut, and 21 times fewer texts that fit are refused. The third version was incomplete too. The limit had also bounded the memory of a match, and nobody had measured that until the lead asked. Without it one match reached [641 MB](arm64.md#memory-of-one-match). The limit is now 16 MB, and the number of levels follows from the groups of the pattern. It refuses the same 422 texts of 96,877 as the step limit alone.
+
+**N19 is what is left of it.** A pattern that explodes before it fits is cut on OTP and not on ARM64. [63 of 4,000 generated patterns](arm64.md#what-still-differs) do that and none of the 95 recorded ones. The memory limit adds patterns with many groups, from 6 nested ones on 4 KB. A rule that forbids a pattern needs a bound on its text first, or a text that explodes gets through. The class is not only about repeated groups. `^.*a.*b.*$` has none and differs on 452 bytes.
+
+**N20 is a number that nobody had multiplied.** The time in the chapter came from a pattern that passes the limit at the first position. That one ends in about a millisecond. The expensive search is the one that stays just under the limit and begins again at the next letter. The steps also leave out the letters that a repetition scans, so a pattern with `^` can take 8 seconds on 64 KB. The review, and this entry at first, took an anchor for enough. The review asked for it by looking for the longest time and not for a wrong answer. The code is older than the claim. `7b4d1867` and the released 0.3.0-dev.2 and dev.3 behave the same. [The chapter](arm64.md#time-of-one-match) now gives the times and what to do. A bound on the whole call is not built.
+
+**N21 is N12 once more.** The review removed lines one at a time and ran the checks. Without `self.skip = None` after a guard, `n if n > 0 -> n / b` with `b` zero moves on to the next clause. On OTP this clause answers. Without either count of an anchor in the size of a literal pattern, `^` before fifteen `a{128}` and `a{127}` builds, and the program stops when it runs. No test divided in the body after a guard, and the pattern at the limit of 2,048 states had no anchor.
+
+**N22 lowers the limit and never raises it.** The formula was written from the memory of a group and counted characters. A text of 1,024 bytes can hold 512 groups, and the chapter took that for the largest count. With literal brackets the count reaches 1,022.
+
+**N16 was declared and still silent.** The chapter named precision, division by zero and overflow as differences. Nobody had named negative zero. The fix does not list the cases. It gives a rule the numbers of OTP and compares every bit of 4,551 results.
+
+**N17 is about integers and came out of the work on Float.** The question was what OTP does with an error inside a guard. The chapter had said nothing about guards, and the integer row was one line away.
+
+**N18 was on OTP, in every service, and the comparison with ARM64 found it.** The backend wrote `==` as `=:=` and `!=` as `/=`, as the Gleam compiler does that it comes from. The first asks for the same number, the second for the same value. So two numbers could be neither equal nor different, and a rule that rejects on `!=` let one through that `==` did not accept. Before the fix for N16 both targets said `false`, each for its own reason. None of the 3,506 compiler tests covered `!=` outside a guard, where it was right. Now two do, and the pair of zeros is back in the rows that both targets compare.
+
 ## Where the defects lived
 
-All 17, and the ones found later, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U4](#four-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U8](#eight-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
 
 Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
 

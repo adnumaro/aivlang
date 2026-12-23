@@ -27,6 +27,7 @@ END
     printf '%s\n' "$status" > "$project/arm.status"
     if [[ $# == 4 ]]; then
         case "$4" in
+            form) reason='ARM64 R118 · Unsupported pattern form in matches().' ;;
             escape) reason='ARM64 R118 · Unsupported pattern escape in matches().' ;;
             unicode-range) reason='ARM64 R118 · matches() supports only ASCII ranges.' ;;
             group) reason='ARM64 R118 · Unsupported group prefix in matches().' ;;
@@ -52,24 +53,24 @@ probe digit-width 'json.matches("１","^\\d$")' miss
 probe digit-class 'text.matches("x09","^[x\\d]{3}$")' hit
 probe digit-negated 'json.matches("7","^[^\\d]$")' miss
 probe digit-dash 'json.matches("-","^[\\d-]$")' hit
-probe digit-invalid-start 'json.matches("1","^[\\d-A]$")' miss
-probe digit-invalid-end 'json.matches("A","^[A-\\d]$")' miss
-probe digit-unicode-end 'json.matches("1","^[é-\\d]$")' miss
-probe digit-unicode-start 'dynamic("1","^[\\d-é]$")' miss
+probe digit-invalid-start 'dynamic("1","^[\\d-A]$")' miss form
+probe digit-invalid-end 'dynamic("A","^[A-\\d]$")' miss escape
+probe digit-unicode-end 'dynamic("1","^[é-\\d]$")' miss escape
+probe digit-unicode-start 'dynamic("1","^[\\d-é]$")' miss form
 probe digit-escaped-dash 'json.matches("1","^[é\\-\\d]$")' hit
 probe unicode-final-dash 'json.matches("-","^[é-]$")' hit
 probe negated-leading-dash 'json.matches("1","^[^-é]$")' hit
 probe mixed-range 'json.matches("éB1","^[éA-C\\d]{3}$")' hit
 probe mixed-range-miss 'dynamic("D","^[éA-C\\d]$")' miss
-probe unicode-descending 'dynamic("a","^[é-a]$")' miss
+probe unicode-descending 'dynamic("a","^[é-a]$")' miss form
 probe unicode-range 'dynamic("ê","^[é-ë]$")' hit unicode-range
 probe mixed-endpoints 'dynamic("b","^[a-é]$")' hit unicode-range
 probe digit-json-dynamic 'json.matches("1","^" <> repeat("\\d",1) <> "$")' hit
 probe digit-json-miss 'json.matches("d","^" <> repeat("\\d",1) <> "$")' miss
 probe escaped-range-start 'json.matches("1","^[\\n-A]$")' hit
 probe escaped-range-end 'json.matches("]","^[A-\\]]$")' hit
-probe escaped-range-invalid 'json.matches("A","^[A-\\n]$")' miss
-probe escaped-range-short 'json.matches("A","^[A-\\")' miss
+probe escaped-range-invalid 'dynamic("A","^[A-\\n]$")' miss form
+probe escaped-range-short 'dynamic("A","^[A-\\")' miss escape
 probe digit-dynamic 'dynamic("09","^\\d+$")' hit
 probe digit-dynamic-miss 'dynamic("١","^\\d$")' miss
 probe digit-scalar 'text.matches("1","^\u{5c}d$")' hit
@@ -120,8 +121,8 @@ probe depth-33 'depth(33)' hit '32 nested groups'
 probe repeat-128 'subject(128,"a{128}")' hit
 probe repeat-129 'subject(129,"a{129}")' hit '128 repetitions'
 probe range-129 'subject(129,"a{1,129}")' hit '128 repetitions'
-probe invalid-range 'subject(129,"a{129,1}")' miss
-probe invalid-pattern 'subject(4,"[")' miss
+probe invalid-range 'subject(129,"a{129,1}")' miss form
+probe invalid-pattern 'subject(4,"[")' miss form
 probe states-2048 'states("a{127}")' hit
 probe states-2049 'states("a{128}")' hit '2048 pattern states'
 exit "$failed"

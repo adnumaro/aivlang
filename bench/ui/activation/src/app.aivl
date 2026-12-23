@@ -38,12 +38,10 @@ partial current =
   [action("under","Under",21),action("bare","Bare",22),action("real","Real",23),hollow, ..unseen(clear)]
 
 unseen rest =
-  let shy = worded("shy","Shy",26)
-  let gone = worded("gone","Gone",28)
+  let shy = action("shy","Shy",26)
+  let gone = action("gone","Gone",28)
   let text = [action("flat","Flat",29),action("tall","Tall",30),action("slim","Slim",31),action("wide","WWW",32), ..rest]
   [action("low","Low",25),shy,compose.group("hood",[]),action("far","Far",27),gone, ..text]
-
-worded token label key = compose.button(token,label,"pick",key,label,False,[compose.text("word","Go")])
 
 asked current =
   let status = compose.text("status",current)
@@ -83,13 +81,12 @@ covers =
   join(ghost,own)
 
 secret rest =
-  let shy = Rule(..box("shy",10,170,80,40),axis: Layer,fill: 0-1)
+  let shy = Rule(..box("shy",10,170,80,40),align: Start,fill: 0-1)
   let gone = Rule(..shy,token: "gone",dx: 0-50,dy: 270,width: 150)
-  let word = Rule(..shy,token: "word",dx: 0,dy: 0,width: 30)
-  let tall = Rule(..shy,token: "tall",dx: 100,pad: 20)
+  let tall = Rule(..shy,token: "tall",dx: 100,pad: 20,align: Center)
   let wide = Rule(..shy,token: "wide",dx: 190,width: 38,size: 64)
   let below = [box("low",10,170,80,40),box("hood",10,170,30,40),box("far",20,270,80,40),box("flat",100,170,80,40),box("slim",190,170,80,40)]
-  join(below,[shy,gone,word,tall,wide, ..rest])
+  join(below,[shy,gone,tall,wide, ..rest])
 
 join first rest = case first
   [] -> rest
@@ -108,27 +105,26 @@ keyboard step focus value =
   step == 5 -> focus == "Top" && value == "Top"
   step == 6 -> focus == "Bottom" && value == "Bottom"
   step == 7 -> focus == "Flex" && value == "Flex"
-  step == 8 -> value == "Front"
+  step == 8 -> value == "Flex"
   step >= 9 -> overlaid(step,focus,value)
   _ -> False
 
 overlaid step focus value =
   step == 9 -> focus == "Cover" && value == "Cover"
-  step == 10 -> focus == "Bare" && value == "Bare"
-  step == 11 -> focus == "Real" && value == "Real"
-  step == 12 -> focus == "Low" && value == "Low"
-  step == 13 -> focus == "Far" && value == "Far"
-  step == 14 -> focus == "Flat" && value == "Flat"
-  step == 15 -> focus == "Slim" && value == "Slim"
-  step == 16 -> focus == "Clear" && value == "Clear"
-  step == 17 -> focus == "Half" && value == "Half"
-  step == 18 -> focus == "" && value == "Ask"
-  step == 19 -> focus == "Flex" && value == "Flex"
+  step == 10 -> focus == "Real" && value == "Real"
+  step == 11 -> focus == "Low" && value == "Low"
+  step == 12 -> focus == "Far" && value == "Far"
+  step == 13 -> focus == "Flat" && value == "Flat"
+  step == 14 -> focus == "Slim" && value == "Slim"
+  step == 15 -> focus == "Clear" && value == "Clear"
+  step == 16 -> focus == "Half" && value == "Half"
+  step == 17 -> focus == "" && value == "Ask"
+  step == 18 -> focus == "Flex" && value == "Flex"
   _ -> False
 
 probes =
   let twice = [#(160,290,"Ask"),#(160,290,"Ask"),#(121,271,"Ask")]
-  let stack = [#(270,40,"Bare"),#(270,295,"Real"),#(230,275,"Real"),#(270,110,"Cover"),#(230,90,"Cover"),#(309,129,"Cover"),#(310,110,"Flex"),#(270,89,"Flex")]
+  let stack = [#(270,40,"Flex"),#(270,295,"Real"),#(230,275,"Real"),#(270,110,"Cover"),#(230,90,"Cover"),#(309,129,"Cover"),#(310,110,"Flex"),#(270,89,"Flex")]
   let mask = [#(270,250,"Flex"),#(230,230,"Flex"),#(309,269,"Flex"),#(270,270,"Flex")]
   let half = [#(340,110,"Half"),#(359,129,"Half"),#(360,110,"Flex"),#(399,90,"Flex"),#(319,110,"Flex")]
   let rim = [#(392,30,"Flex"),#(372,10,"Flex"),#(411,49,"Flex"),#(371,30,"Flex")]

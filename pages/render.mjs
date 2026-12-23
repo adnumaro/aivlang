@@ -2,10 +2,10 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.3',
+  version: '0.3.0-dev.5',
   edition: 4,
   status: 'Development build',
-  notesDigest: 'ac86b45ce921a44ad04893aa8e06274bcc15cf4619f97d291ce5944897586620'
+  notesDigest: 'c6cec72bdaa54a73fd85cbeabc7680a0da353ca4ceec9324f04fbef0e9290a98'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -121,12 +121,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>Outbound calls</h3>
-        <p>Call an approved destination and receive one of four outcomes. The compiler rejects every use that could hide Unknown. The host keeps the credential out of the program’s environment.</p>
+        <h3>One answer on both targets</h3>
+        <p>A rule computes the same Float on OTP and on Linux ARM64. On ARM64 a pattern outside one written list no longer answers: a literal is refused at build time and a computed one stops the program.</p>
       </div>
       <div>
-        <h3>Repair and rule checks</h3>
-        <p>List prechecked repairs for a failing project and apply one. Run independent cases against a business rule and require them to notice a removed or inverted actor check.</p>
+        <h3>Long texts that fit</h3>
+        <p>On OTP <code>matches</code> accepts long texts within 16 MB for one match, and <code>!=</code> is the opposite of <code>==</code>. The step limit does not bound the time of a match, so bound the text first.</p>
       </div>
     </div>
   </div>

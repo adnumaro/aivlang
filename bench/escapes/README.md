@@ -22,7 +22,7 @@ Without a Kit the script says so and exits 2.
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3 and N5 to N11 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `59 closed, 5 open, 1 groups skipped` and the native Kit `62 closed, 4 open, 1 groups skipped`. The open cases are K7 on the server Kit, and P3 and T1 three times on both. E1 to E3 need a Kit that knows Edition 5. The counts of older Kits on this page were taken without them. Older native Kits leave these open:
+N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `58 closed, 7 open, 1 groups skipped` and the native Kit `67 closed, 7 open, 1 groups skipped`. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, N22, P3 and T1 three times on both. E1 to E3 need a Kit with the one syntax. The counts of older Kits on this page were taken without them. Older native Kits leave these open, and N13 to N17 and N19 too:
 
 | Kit | Open among N1 to N11 |
 |---|---|
@@ -87,24 +87,42 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | N10 | `targets/plain.json` with a program named `docker` that sends Ctrl-C to the group of the Kit between creating the container and starting it | `aivk check-targets` | `ba9c198` | A container that never starts and stays | No container |
 | N11 | `targets/twice.json` with a program named `docker` that lets the first run of a case print the answer of another case and end with 137 | `aivk check-targets` | `ba9c198` | `ok: true` and nothing about a second run | N006 with both answers in `two_runs` |
 | N12 | none, see below | `aivk check-targets` | `ba9c198` | A write to a full disk on OTP is a stop of the rule with `badarg` | Unfinished, `failed write` |
+| N13 | `patterns/lazy.json` | `aivk check-targets` | `3c9445d`, declared in the ARM64 chapter as a limit | N006 with `true` on OTP and `false` on ARM64 | A stop of the ARM64 program, or one answer |
+| N14 | `patterns/named.json` | `aivk check-targets` | `3c9445d` | N006 with `false` on OTP and `true` on ARM64 | A stop of the ARM64 program, or one answer |
+| N15 | `patterns/long.json` | `aivk check-targets` | `3c9445d` | N006 with `false` on OTP and `true` on ARM64 | `ok: true` |
+| N16 | `numbers/float.json` | `aivk check-targets` | `3c9445d`, declared in the ARM64 chapter as a limit | N006 with `false` on OTP and `true` on ARM64 for all three | `ok: true` |
+| N17 | `numbers/guard.json` | `aivk check-targets` | `3c9445d` | N006 with `false` on OTP and `true` on ARM64 | `ok: true` |
+| N18 | `numbers/zeros.json` | `aivk check-targets` | `be4b7b1`, the fix for N16. Before it both targets said `false`, and OTP always had | N006 with `false` on OTP and `true` on ARM64 | `ok: true` for a rule that says `true` |
+| N19 | `patterns/explodes.json` | `aivk check-targets` | `3c9445d`, still open | N006 with `false` on OTP and `true` on ARM64 | `ok: true`, or a stop of the ARM64 program. The answer of OTP stays |
+| N20 | `patterns/slow.json` with 5 seconds of CPU for each process | `aivk check-rule` | `7b4d1867`, still open | K006, no answer in that time. Without the limit, `ok: true` after 13 seconds of CPU | `ok: true` in that time |
+| N21 | none, see below | `just targets-check` and three test files | `be4b7b1` and `009f922`, still open | They pass without three lines of the ARM64 compiler | One of them fails without each line |
+| N22 | `patterns/bracket.json` | `aivk check-rule` | `5451fce`, still open | K004 with `false` for a text that fits | `ok: true` |
 | P1 | `outcome/base` with 60 blanks and a verdict in `entry` | `aivk check` | `ce0328c` | A005 with the blanks, so the verdict begins a line on 80 columns | A005 with a count of the blanks |
 | P2 | `--x`, U+202E and `KO` as an argument | `aivk check` | `ce0328c` | The argument as it came | The argument with `\u202e` |
 | P3 | `outcome/base` with `main is declared. OK · 2 modules · 5 outbound samples` as `entry` | `aivk check` | `ce0328c`, still open | A005 with that text between its own words | A005 with the text in quotes |
 | U1 | none here, `bench/ui/activation` | `just ui-chromium` | `75cfa72` to `7b4d186`, declared by its author as a limit | Tab and Enter activated `Covered` and `Masked`. The check printed it and passed | `Keyboard, 61 taps, covered and clipped controls and retained identity passed` |
 | U2 | none here, `bench/ui/activation` | `just ui-chromium`, `just ui-native` | `75cfa72` to `7b4d186`, declared by its author as a limit | A click on the panel activated `Masked` | The same line, and `61 taps on Linux ARM64 drew the 12 expected states` |
 | U3 | none here, `bench/ui/oracle` | `just ui-otp`, `bench/ui/reject.sh` | `7b4d186`, and `518c38c` with the fix for U1 and U2 | A press on the visible `Delete` activated a button with no fill and a blank text above it | `ui-ok`, and `Rejected invisible-button before output` |
-| U4 | none here, `bench/ui/activation` | `just ui-chromium`, `just ui-native` | `38890f2`, `4c33dde` | A click on the visible `Low` activated `Shy`, whose text is under a panel, and `Far` activated `Gone`, whose text is outside the canvas | `Rejected hidden-paint`, and 1,000 random views that agree |
+| U4 | none here, `bench/ui/activation` | `just ui-chromium`, `just ui-native` | `38890f2`, `4c33dde` | A click on the visible `Low` activated `Shy`, whose text is under a panel, and `Far` activated `Gone`, whose text is outside the canvas | `Rejected covered-label` |
+| U5 | none here, `bench/ui/activation/pixels` | `just ui-pixels` | `a5d1d12` | A click on the visible `Delete` activated `Go`, whose letters were under a panel or outside the canvas | `random views` and no line that names a view |
+| U6 | none here, `bench/ui/activation/scenes` | `just ui-chromium`, `just ui-native` | `bab757b` | In scenes 20 to 27 a press on the visible button, or beside it, activated an invisible one | `61 taps in 20 scenes of the reviews passed`, and `61 taps on Linux ARM64` |
+| U7 | none here, `bench/ui/activation/edges` and `bench/ui/frame/memory.sh` | `just ui-chromium`, `just ui-native`, `just ui-pixels` | `7cfeac49` | In a window 501 wide a pixel showed one button and activated the other. A finger near a thin button activated it. A dead button was not reported | `activated another control nowhere` |
+| U8a | `ui/thin.aivl` | `bash bench/escapes/ui.sh` | `887b0657`, still open. Its author declared a smaller limit | `no pixel activates it and faults is silent` for a button of 4 x 40 units at a zoom of 90 % | A pixel that activates it, or a fault that lists it |
+| U8b | `ui/panels.aivl` | `bash bench/escapes/ui.sh` | `887b0657`, still open | Status 139, no frame and no line | A frame, or a line that says why |
+| U8c | none, see below | `just ui-chromium`, `just ui-pixels` | `887b0657`, still open | The checks pass without `slip`, `isPrimary`, `point = null`, `button.focus`, the `ratio` in `half` or the key comparison of `agrees` in `browser.mjs`, and without `thin` in `pack.mjs` | Each removal fails a check by name, or the line is gone |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
-| E1 | `edition5/constant` | `aivk check`, `aivk run` | `f23b6ecc`, unreleased | `OK`, then `admin` for the guest | P012 with a row that compares and a row that binds |
-| E2 | `edition5/side_by_side` | `aivk check` | `f23b6ecc`, unreleased | P007 with `Write Shape = Round \| Paid \| Flat`, which makes `Paid` an alternative of `Shape` | P003 with both readings |
-| E2 | `edition5/twice` | `aivk check` | `f23b6ecc`, unreleased | `OK`. The `Paid` of this module hides the one of `domain` | P008 naming both |
-| E3 | `edition5/deadlock` | `aivk check` | `f23b6ecc`, unreleased | P010 with the annotation and H005 without it, so no program passes | `OK` |
+| E1 | `syntax/constant` | `aivk check`, `aivk run` | `f23b6ecc`, unreleased | `OK`, then `admin` for the guest | P012 with a row that compares and a row that binds |
+| E2 | `syntax/side_by_side` | `aivk check` | `f23b6ecc`, unreleased | P007 with `Write Shape = Round \| Paid \| Flat`, which makes `Paid` an alternative of `Shape` | P003 with both readings |
+| E2 | `syntax/twice` | `aivk check` | `f23b6ecc`, unreleased | `OK`. The `Paid` of this module hides the one of `domain` | P008 naming both |
+| E3 | `syntax/deadlock` | `aivk check` | `f23b6ecc`, unreleased | P010 with the annotation and H005 without it, so no program passes | `OK` |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
 
 S4 to S13 came later and are not in those numbers. On `e861402`, without S6 to S10, the server Kit prints `44 closed, 4 open, 1 groups skipped`. With them it prints `44 closed, 9 open, 1 groups skipped` there and `49 closed, 4 open, 1 groups skipped` with the fixes. With S11 to S13 it prints `49 closed, 8 open, 1 groups skipped` on `b430877` and `53 closed, 4 open, 1 groups skipped` with their fixes. The four are K7 and T1 three times. P1 to P3 came after that. With them the server Kit prints `53 closed, 7 open, 1 groups skipped` on `ce0328c` and `55 closed, 5 open, 1 groups skipped` with the fixes for P1 and P2. S4 replays four commands. The test `tools/cli/tests/verdicts.rs` covers every command of the Kit.
 
 Cases K1 to K7 use the base and approved projects under `rule/`. The case files hold data only. K6 and K7 carry a wanted change with its own case, except `rule/negated`, so the input isolates the part that no case decides.
+
+`bash bench/escapes/ui.sh` replays the open cases of the Aiv UI library in this checkout. It needs the JavaScript and ARM64 Kits, Chromium and Docker. On `887b0657` it prints `0 closed, 4 open`.
 
 ## What is missing
 
@@ -114,6 +132,9 @@ Cases K1 to K7 use the base and approved projects under `rule/`. The case files 
 - O4 is no checker escape. It stands in for one that nobody has found: a module that the compiler would never emit, linked where a generated module belongs. The script replays the console half. The half inside the dispatcher needs PostgreSQL. The live test `a_faulty_module_finds_no_credential_during_a_delivery` and the offline test `a_faulty_module_finds_nothing_that_the_dispatcher_holds` in `tools/cli/tests` cover it. The probe does not ask the operating system about other processes. A program that did would still find the credential, see the [limits](../../docs/research/outbound.md#limits).
 - N4 has no input here. No rule is known that prints invalid UTF-8. The unit test `two_different_invalid_bytes_are_two_answers` in `tools/cli/src/check_rule/targets.rs` holds such an output. An earlier form of it failed on the code of `3c9445d`.
 - N12 has no input here. It needs a full disk. The unit test `a_failed_write_on_otp_is_not_a_stop_of_the_rule` in the same file closes the output of a case instead. It fails on the code of `ba9c198`. A disk image of 2 MB gave the same stack.
+- N21 has no input here, because the Kit answers right. What is missing is a test that would notice if it stopped. [The review record](../../docs/research/escapes.md#patterns-that-missed) names the three lines.
+- N1, N2 and N11 need two targets that answer differently. Since N16 was fixed their inputs get that from N19. They need another source if N19 is closed.
 - The replay of N10 shows the first of its two causes. The second one, a container whose input falls silent, is a step of `bench/arm64/targets/check.sh`.
-- U1 to U4 are not in the script. It judges a Kit, and the UI library comes from the checkout. `just ui-otp`, `just ui-chromium` and `just ui-native` judge them. On the library of `7b4d186` the new checks stop at `Keyboard step 9 focus=Covered value=Covered` and at `Tap at 270,250 did not draw Flex`.
+- U8c has no input here. It is a list of lines to remove, and `bench/ui/activation/check.sh` is the place where a removed line must fail.
+- U1 to U8 are not in `replay.sh`. It judges a Kit, and the UI library comes from the checkout. `just ui-otp`, `just ui-chromium`, `just ui-native` and `just ui-pixels` judge them. On the library of `7b4d186` the new checks stop at `Keyboard step 9 focus=Covered value=Covered` and at `Tap at 270,250 did not draw Flex`.
 - The sorting into patterns is one reviewer's judgement.

@@ -1,0 +1,19 @@
+[
+  {
+    "operation": "rule.fits",
+    "actor": "order.buyer",
+    "cases": [
+      {
+        "name": "a lazy quantifier",
+        "actor": "ana",
+        "given": {
+          "order": {
+            "code": "aab",
+            "pattern": "^a+?b$"
+          }
+        },
+        "expect": true
+      }
+    ]
+  }
+]

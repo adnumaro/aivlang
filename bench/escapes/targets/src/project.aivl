@@ -5,7 +5,7 @@ create ctx Time project Project input Title =
   _ -> Error(Nil)
 
 tags effort =
-  effort == 3 && binary32(1) -> ["a", "b"]
+  effort == 3 && arm64(30) -> ["a", "b"]
   effort == 3 -> ["a\",\"b"]
   effort > 100 -> many(effort, [])
   _ -> []
@@ -15,8 +15,8 @@ many n found =
   _ -> many(n - 1, ["hello", ..found])
 
 label effort =
-  effort == 9 && binary32(1) -> "binary32"
-  effort == 9 -> "double"
+  effort == 9 && arm64(30) -> "ARM64"
+  effort == 9 -> "OTP"
   _ -> "same"
 
 alive effort =
@@ -24,11 +24,13 @@ alive effort =
   effort == 8 -> never(1) == 0
   _ -> True
 
-binary32 n = share(n) +. share(n + 1) == 0.3
+arm64 copies =
+  let long = repeated("a", copies)
+  json.matches(long, "(a+)+b|a$")
 
-share tier = case tier
-  1 -> 0.1
-  _ -> 0.2
+repeated unit copies =
+  copies == 0 -> ""
+  _ -> unit <> repeated(unit, copies - 1)
 
 wide n = n * 4294967296
 

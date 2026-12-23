@@ -40,7 +40,7 @@ The agent implementing the editorial policy needs only the pure function for its
 allowed chapter policy = distinct_count(chapter.approvers) >= policy.minimum
 ```
 
-This [executable rule](../../examples/approval/src/main.aivl) is available in edition 3. The [domain](../../examples/approval/src/domain.aivl) declares `approvers: List(ApproverId)` and `minimum: Int`. The [manifest](../../examples/approval/aiv.toml) supplies the nominal types by name and position. The compiler infers a Boolean result and an empty effect row. A record with identical fields under a different type name fails. Run `./bin/aivk describe main.allowed examples/approval --json`. The surrounding publication protocol remains a proposal.
+This [executable rule](../../examples/approval/src/main.aivl) compiles today. The [domain](../../examples/approval/src/domain.aivl) declares `approvers List(ApproverId)` and `minimum Int`. The [manifest](../../examples/approval/aiv.toml) supplies the nominal types by name and position. The compiler infers a Boolean result and an empty effect row. A record with identical fields under a different type name fails. Run `./bin/aivk describe main.allowed examples/approval --json`. The surrounding publication protocol remains a proposal.
 
 This decision could be wrong if it counts approvals from another revision. A general checker cannot infer the rule. In this domain I would make `approvers` represent only valid approvals for the candidate revision and add a test for a change of revision. If the contract already includes the `Reviewed -> Published` transition, the state check is generated once.
 

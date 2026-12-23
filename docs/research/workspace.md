@@ -112,9 +112,9 @@ cargo test --release --locked --offline -p aivlang --no-default-features --featu
 | Command | Files | From | When |
 | --- | --- | --- | --- |
 | `just arm64-strings`, in its [fold check](../../bench/arm64/unicode/fold/check.sh) | `CaseFolding.txt` of Unicode 16 and 17 | `www.unicode.org` | Only with `AIV_FETCH=1` |
-| [`just qwen-nfc-check`](../../bench/qwen/nfc/check.sh) | `UnicodeData.txt`, `DerivedNormalizationProps.txt` and `NormalizationTest.txt` of Unicode 17, `NormalizationTest.txt` of Unicode 9 | `www.unicode.org` | First run |
-| [`just qwen-check`](../../examples/qwen/fetch.sh) | `LICENSE`, `tokenizer.json` and `model.safetensors`, about 1 GB | `huggingface.co` | First run |
-| [`just qwen-parity`](../../bench/qwen/parity/check.sh) | The same, `config.json`, `tokenizer_config.json` and the crates of its own workspace | `huggingface.co`, `crates.io` | First run |
+| [`just qwen-nfc-check`](../../bench/qwen/nfc/check.sh) | `UnicodeData.txt`, `DerivedNormalizationProps.txt` and `NormalizationTest.txt` of Unicode 17, `NormalizationTest.txt` of Unicode 9 | `www.unicode.org` | Only with `AIV_FETCH=1` |
+| [`just qwen-check`](../../examples/qwen/fetch.sh) | `LICENSE`, `tokenizer.json` and `model.safetensors`, about 1 GB | `huggingface.co` | Only with `AIV_FETCH=1` |
+| [`just qwen-parity`](../../bench/qwen/parity/check.sh) | The same, `config.json`, `tokenizer_config.json` and the crates of its own workspace | `huggingface.co`, `crates.io` | Only with `AIV_FETCH=1` |
 | [`just beam-libs`](../../packages/adapters/install.sh), also from `just external-check` | `decimal-3.2.1.tar` and `gleam_stdlib-0.65.0.tar` | `repo.hex.pm` | Every run |
 | `just external-check` | The release records of both packages | `hex.pm` | Every run |
 | `just savia-tools`, `just ui-tools` and `just ui-chromium` | The npm packages of each lock file | The npm registry | What the npm cache lacks |

@@ -6,12 +6,12 @@ This program generates text from the official [Qwen2.5-0.5B-Instruct checkpoint]
 
 Use a Kit built with the `native` Cargo feature. Run `just native-kit` to build one. The standard Linux images omit this example, the model weights and the Candle reference tools.
 
-Run from the Kit checkout. The first download needs about 1 GB of storage and network access to the public model repository. The acquisition script verifies the exact files and refuses existing files with incorrect hashes. The model license accompanies the checkpoint. To use an existing cache, set `QWEN_CACHE` to its absolute path and `AIV_OFFLINE=1`. Docker is only a way to run this Linux executable from another OS.
+Run from the Kit checkout. The first download needs `AIV_FETCH=1`, about 1 GB of storage and network access to the public model repository. The acquisition script verifies the exact files and refuses existing files with incorrect hashes. The model license accompanies the checkpoint. To use an existing cache, set `QWEN_CACHE` to its absolute path and `AIV_OFFLINE=1`. Docker is only a way to run this Linux executable from another OS.
 
 ```sh
 just native-kit
 export QWEN_CACHE="$PWD/target/qwen-cache"
-examples/qwen/fetch.sh "$QWEN_CACHE"
+AIV_FETCH=1 examples/qwen/fetch.sh "$QWEN_CACHE"
 bin/native/aivk build examples/qwen --target aarch64-linux --freestanding
 printf '%s\n' '{"id":1,"prompt":"Escribe un haiku sobre la luna.","limit":48}' |
   docker run --rm --platform linux/arm64 --network none --read-only --cpus=1 \

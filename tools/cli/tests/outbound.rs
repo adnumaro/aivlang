@@ -110,7 +110,7 @@ fn no_row_can_absorb_an_unknown_outcome() {
     let wildcard = swap(ORDERS, UNKNOWN, "  _ -> \"failed\"\n");
     absorbed(&wildcard);
     let message = refused(MANIFEST, &wildcard, MAIN, "T005");
-    assert!(message.contains("Unknown(..)"), "{message}");
+    assert!(message.contains("the row Unknown(..)"), "{message}");
     absorbed(&swap(
         ORDERS,
         UNKNOWN,

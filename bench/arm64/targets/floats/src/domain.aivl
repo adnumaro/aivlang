@@ -1,0 +1,2 @@
+Order(buyer String, first Int, last Int)
+Share(part Float, name String)

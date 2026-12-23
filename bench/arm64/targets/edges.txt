@@ -1,10 +1,8 @@
 rule.affordable · a product beyond 64 bits · OTP false · ARM64 stopped 123
-rule.balanced · one tenth and two tenths · OTP false · ARM64 true
-rule.over · one above the last exact binary32 integer · OTP true · ARM64 false
-rule.coded · digits against a POSIX class · OTP true · ARM64 false
+rule.coded · digits against a POSIX class · OTP true · ARM64 stopped 118
+rule.coded · letters against a POSIX class · OTP false · ARM64 stopped 118
 rule.spelled · a computed word escape · OTP true · ARM64 stopped 118
-rule.counted · a lazy quantifier · OTP true · ARM64 false
-rule.counted · a possessive quantifier · OTP true · ARM64 false
-rule.counted · a repetition without a lower bound · OTP true · ARM64 false
-rule.split · a share divided by zero · OTP false · ARM64 true
+rule.counted · a lazy quantifier · OTP true · ARM64 stopped 118
+rule.counted · a possessive quantifier · OTP true · ARM64 stopped 118
+rule.counted · a repetition without a lower bound · OTP true · ARM64 stopped 118
 rule.nested · four hundred thousand nested calls · OTP true · ARM64 stopped 139
