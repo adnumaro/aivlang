@@ -91,26 +91,26 @@ fn only_a_granted_operation_reaches_a_declared_call() {
     // A closed set gives the program constructors, not text.
     let text = swap(
         ORDERS,
-        "shop.Order(id, _, _)",
-        "shop.Order(id, \"accepted\", _)",
+        "Order(id, ..)",
+        "Order(id, status: \"accepted\", ..)",
     );
     refused(MANIFEST, &text, MAIN, "T001");
 }
 
-const UNKNOWN: &str = "  outbound.Unknown(_, _) -> \"unknown\"\n";
+const UNKNOWN: &str = "  Unknown(..) -> \"unknown\"\n";
 
 /// A lost reply must stay visible until some row decides what it means.
 #[test]
 fn no_row_can_absorb_an_unknown_outcome() {
     let absorbed = |orders: &str| {
         let message = refused(MANIFEST, orders, MAIN, "T005");
-        assert!(message.contains("outbound.Unknown"), "{message}");
+        assert!(message.contains("Unknown"), "{message}");
     };
     // The mistake that charges twice: everything else is a failure.
     let wildcard = swap(ORDERS, UNKNOWN, "  _ -> \"failed\"\n");
     absorbed(&wildcard);
     let message = refused(MANIFEST, &wildcard, MAIN, "T005");
-    assert!(message.contains("outbound.Unknown(_, _)"), "{message}");
+    assert!(message.contains("Unknown(..)"), "{message}");
     absorbed(&swap(
         ORDERS,
         UNKNOWN,
@@ -120,33 +120,33 @@ fn no_row_can_absorb_an_unknown_outcome() {
     absorbed(&swap(
         ORDERS,
         UNKNOWN,
-        "  outbound.Unknown(outbound.Timeout, _) -> \"unknown\"\n  _ -> \"failed\"\n",
+        "  Unknown(cause: Timeout, ..) -> \"unknown\"\n  _ -> \"failed\"\n",
     ));
     // An outcome is matched, passed to a parameter declared for it or returned.
     // Every other use could hide it, wherever it is written.
-    let kind = "outbound.Outcome(shop.Order,shop.Problem)";
+    let kind = "Outcome(Order,Problem)";
     for extra in [
         // Containers, also when only a harmless field is read later.
-        format!("wrapped a:Result({kind},Nil) = case a\n  Ok(_) -> \"failed\"\n  Error(Nil) -> \"none\""),
-        format!("listed a:List({kind}) = case a\n  [] -> \"none\"\n  [_, .._] -> \"failed\""),
-        format!("pair a:{kind} =\n  let b = #(a,\"failed\")\n  b.1"),
-        format!("okay a:{kind} = Ok(a)"),
+        format!("wrapped a Result({kind},Nil) = case a\n  Ok(_) -> \"failed\"\n  Error(Nil) -> \"none\""),
+        format!("listed a List({kind}) = case a\n  [] -> \"none\"\n  [_, .._] -> \"failed\""),
+        format!("pair a {kind} =\n  let b = #(a,\"failed\")\n  b.1"),
+        format!("okay a {kind} = Ok(a)"),
         format!("Box = Full({kind}) | Empty"),
         // Comparisons, in an expression and in a guard.
-        format!("same a:{kind} = a == outbound.Unsent(outbound.Tls)"),
-        format!("guard a:{kind} = case True\n  _ if a == outbound.Unsent(outbound.Denied) -> \"a\"\n  _ -> \"failed\""),
-        format!("unlike a:{kind} = case True\n  _ if a != outbound.Unsent(outbound.Denied) -> \"paid\"\n  _ -> \"failed\""),
+        format!("same a {kind} = a == Unsent(Tls)"),
+        format!("guard a {kind} = case True\n  _ if a == Unsent(Denied) -> \"a\"\n  _ -> \"failed\""),
+        format!("unlike a {kind} = case True\n  _ if a != Unsent(Denied) -> \"paid\"\n  _ -> \"failed\""),
         // A helper that accepts any value.
         "sink a = \"failed\"\n\ngone key!Http<shop> = key |> shop.find sink".into(),
         // Dropped without any use.
-        format!("lost a:{kind} = \"failed\""),
-        format!("blank _:{kind} = \"failed\""),
+        format!("lost a {kind} = \"failed\""),
+        format!("blank _a {kind} = \"failed\""),
         "gone key!Http<shop> =\n  let a = shop.find(key)\n  \"failed\"".into(),
         "gone key!Http<shop> =\n  let _ = shop.find(key)\n  \"failed\"".into(),
         // Used on one path and ignored on another.
         "rush key units!Http<shop> =\n  let r = shop.place(key,\"s\",units)\n  units > 5 -> \"failed\"\n  _ -> describe(r)".into(),
-        format!("half a:{kind} n:Int = case n\n  0 -> describe(a)\n  _ -> \"failed\""),
-        format!("short a:{kind} n:Int = n > 5 && describe(a) == \"unknown\""),
+        format!("half a {kind} n = case n\n  0 -> describe(a)\n  _ -> \"failed\""),
+        format!("short a {kind} n = n > 5 && describe(a) == \"unknown\""),
         // A second call hides the first name.
         "twice key!Http<shop> =\n  let r = shop.find(key)\n  let r = shop.find(key)\n  describe(r)".into(),
     ] {
@@ -157,8 +157,8 @@ fn no_row_can_absorb_an_unknown_outcome() {
         "fetch key!Http<shop> = shop.find(key)".to_owned(),
         "late key units!Http<shop> =\n  let r = shop.place(key,\"s\",units)\n  units > 5 -> describe(r)\n  _ -> describe(r)".into(),
         "renamed key!Http<shop> =\n  let a = shop.find(key)\n  let b = a\n  describe(b)".into(),
-        "first key units!Http<shop> =\n  units > 5 -> \"too many\"\n  _ -> describe(shop.place(key,\"s\",units))".into(),
-        format!("named a:{kind} = case a\n  outbound.Unknown(_, _) -> \"unknown\"\n  other -> describe(other)"),
+        "first key units!Http<shop> =\n  units > 5 -> \"too many\"\n  _ -> key,\"s\",units |> shop.place describe".into(),
+        format!("named a {kind} = case a\n  Unknown(..) -> \"unknown\"\n  other -> describe(other)"),
     ] {
         let dir = project(MANIFEST, &format!("{ORDERS}\n{extra}\n"), MAIN);
         let out = kit(dir.path(), &["check"]);
@@ -166,10 +166,10 @@ fn no_row_can_absorb_an_unknown_outcome() {
     }
     // Without any row the ordinary check names the missing constructor.
     let missing = refused(MANIFEST, &swap(ORDERS, UNKNOWN, ""), MAIN, "T001");
-    assert!(missing.contains("outbound.Unknown"), "{missing}");
+    assert!(missing.contains("Unknown("), "{missing}");
 
     // After an explicit row a wildcard only covers the remaining outcomes.
-    let after = swap(ORDERS, "  outbound.Unsent(_) -> \"not sent\"\n", "");
+    let after = swap(ORDERS, "  Unsent(_) -> \"not sent\"\n", "");
     let after = format!("{}{}", after.trim_end(), "\n  _ -> \"not sent\"\n");
     let dir = project(MANIFEST, &after, MAIN);
     assert!(kit(dir.path(), &["check"]).status.success());
