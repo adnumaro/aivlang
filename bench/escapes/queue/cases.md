@@ -1,6 +1,6 @@
-# Nine cases of the queue
+# Ten cases of the queue
 
-The sixth review of the outbound queue found the first seven on `5657787`. A measurement with a process that starts slowly found the other two on `4dc18bc`. They need PostgreSQL 19 and a local provider, so `replay.sh` does not run them. Each one is a live test that judges from outside, by the provider's log, the reports, the records and the exit codes.
+The sixth review of the outbound queue found the first seven on `5657787`. A measurement with a process that starts slowly found the next two on `4dc18bc`, and a seventh review the last one. They need PostgreSQL 19 and a local provider, so `replay.sh` does not run them. Each one is a live test that judges from outside, by the provider's log, the reports, the records and the exit codes.
 
 Set `AIV_TEST_DATABASE_URL` to a disposable database and run a line as it stands.
 
@@ -15,6 +15,7 @@ Set `AIV_TEST_DATABASE_URL` to a disposable database and run a line as it stands
 | O31 | None. Kill the host between `ok = After()` and its end | The answer counts as shown. It is a limit |
 | O32 | `cargo test -p aivlang --test delivery_postgres -- review::a_busy_machine` | `Failed` and `not_sent` after three busy passes |
 | O33 | `cargo test -p aivlang --test delivery_postgres -- review::a_clear_answer review::a_host_that_was_busy` | `Unknown` until a person acts |
+| O34 | `cargo test -p aivlang --test delivery_postgres -- review::an_answer_without_a_delivery` | An empty review after the second installation |
 
 The whole table of O25, with 0, 31, 32, 33, 64 and 200 dead calls before 1, 10 and 40 charges, takes some minutes: `cargo test -p aivlang --test delivery_postgres -- --ignored review::every_charge`.
 

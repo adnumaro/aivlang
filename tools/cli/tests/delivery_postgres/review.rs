@@ -618,6 +618,70 @@ fn a_second_charge_under_a_new_key_is_printed_and_named() {
     assert_eq!(rows(&served.trial.dispatch(&next)).len(), 0);
 }
 
+/// A host brings the second charge after its queue was replaced. The next queue
+/// never knew that delivery. Both charges stay in the review through every
+/// later installation, until a person closes them.
+#[test]
+fn an_answer_without_a_delivery_goes_through_every_installation() {
+    // Whether a review showed them before, and what became of the dispatch key.
+    for (reviewed, key) in [
+        (false, "same"),
+        (true, "same"),
+        (true, "renewed"),
+        (true, "lost"),
+    ] {
+        let mut served = Served::start("checkout", "/payments", |text| text, None);
+        let renamed = |text: String| {
+            text.replace("calls.charge]", "calls.pay]")
+                .replace("gateway.charge\"", "gateway.pay\"")
+                .replace("gateway.ChargeInput", "gateway.PayInput")
+        };
+        let second = served.trial.copy("checkout", "second", retry);
+        let third = served.trial.copy("checkout", "third", renamed);
+        served.decide("p1", "twin-1");
+        let (path, pause) = served.trial.paused_host(ANSWER);
+        let mut slow = served.trial.command("dispatch", &served.app);
+        let slow = slow.env("PATH", path).spawn().unwrap();
+        pause.wait();
+        served.trial.expire();
+        served.pass();
+        served.trial.installs(&second, &["--include-history"]);
+        pause.open();
+        let out = served.trial.quiet(slow.wait_with_output().unwrap());
+        assert!(out.stderr.starts_with(b"Q502 "), "{out:?}");
+        if reviewed {
+            assert_eq!(rows(&served.trial.dispatch(&second)).len(), 2);
+        }
+        let former = served.trial.dispatch_key.clone();
+        match key {
+            "same" => drop(served.trial.installs(&third, &["--include-history"])),
+            "renewed" => {
+                served.trial.dispatch_key = random();
+                served.trial.renews(&third, &former, &["--include-history"]);
+            }
+            _ => {
+                served.trial.dispatch_key = random();
+                let text = served.trial.forgets(&third, &["--include-history"]);
+                assert!(text.contains("\"p1\" is unread, ticket "), "{text}");
+                served
+                    .trial
+                    .installs(&third, &["--include-history", "--unread-to-review"]);
+            }
+        }
+        let report = served.trial.dispatch(&third);
+        let text = report["review"].to_string();
+        assert_eq!(rows(&report).len(), 2, "{reviewed} {key} {report}");
+        assert_eq!(report["escalated"], 1, "{report}");
+        assert!(rows(&report).iter().all(|r| r["key"] == "p1"), "{report}");
+        let both = text.contains("\"ch_twin-1\"") && text.contains("\"ch_twin-1b\"");
+        assert_eq!(both, key != "lost", "{report}");
+        close_all(&served.trial, &third, &tickets(&report));
+        let after = served.trial.dispatch(&third);
+        assert_eq!((rows(&after).len(), &after["escalated"]), (0, &json!(0)));
+        assert_eq!(served.trial.seen()["attempts twin-1"], 1);
+    }
+}
+
 /// The same charge from two hosts is one answer.
 #[test]
 fn one_charge_told_twice_needs_nobody() {

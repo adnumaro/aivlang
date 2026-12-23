@@ -377,8 +377,7 @@ replace(Conn,Ns,Ledger,Seal,S,Binding,{History,Unread},Selection,Keys) ->
                    [#{key=>Key,state=>State} || {Key,State,_} <- Last, History =:= "new" orelse State =:= removed],
             Open =:= [] orelse Refuse(open,Open),
             %% The ledger is the one that the closed deliveries came from.
-            Carried = #{Ticket => row || {_,[Ticket|_]} <- Rows},
-            {[Keep(Row,<<"closed">>) || Row <- Rows],[Moved(Row) || [Ticket|_] = Row <- Answers, is_map_key(Ticket,Carried)],[]}
+            {[Keep(Row,<<"closed">>) || Row <- Rows],[Moved(Row) || Row <- Answers],[]}
     end,
     Former =:= none orelse pg_query(Conn,<<"DROP SCHEMA ",S/binary," CASCADE">>,[]),
     {Past,Closed,Told,Left}.
@@ -434,10 +433,22 @@ former(Conn,Ns,S,Binding,Keys) ->
                 "WHERE (state=ANY($1) OR (state IN ('sent','refused') AND ticket IN (SELECT ticket FROM ",(waiting(S))/binary," w))) "
                 "AND NOT EXISTS (SELECT FROM ",S/binary,".closed c WHERE c.ticket=j.ticket)"
             >>,[states(lost) ++ [State || Known =:= [], State <- [<<"sent">>,<<"refused">>]]]),
+            %% An answer waits here without a delivery if its host came from an
+            %% earlier queue. It goes along like any other. What ended in this
+            %% queue stays behind, with the replies that the ledger settled.
+            Tickets = #{Ticket => row || [Ticket|_] <- Rows},
+            Answers = [lists:droplast(Row) || [Ticket|_] = Row <- pages(Conn, <<
+                "SELECT ticket||result AS at,ticket,result,answer,shown,closed,definite,source,revision,"
+                "NOT EXISTS (SELECT FROM ",S/binary,".jobs j WHERE j.ticket=a.ticket AND j.state IN ('sent','refused')) "
+                "FROM ",S/binary,".answers a"
+            >>,[]), lists:last(Row) orelse is_map_key(Ticket,Tickets)],
+            %% Without the key such an answer is as unread as a closed delivery.
+            Strays = maps:values(#{Ticket => [Ticket,Ticket,nil,Source,Revision,<<"closed">>]
+                                   || Known =:= [], [Ticket,_,_,_,_,_,Source,Revision] <- Answers, not is_map_key(Ticket,Tickets)}),
             {{case Known of [] -> foreign; [Key|_] -> Key end,Field,binary:split(Tags,<<",">>,[global])},
              [{case Known of [] -> [Source,Revision]; _ -> Commit end,Row}
-              || [_,_,Commit,Source,Revision|_] = Row <- Rows],
-             pages(Conn,<<"SELECT ticket||result AS at,ticket,result,answer,shown,closed,definite,source,revision FROM ",S/binary,".answers">>,[])}
+              || [_,_,Commit,Source,Revision|_] = Row <- Rows ++ Strays],
+             Answers}
     end.
 
 %% Read every record to its last commit and return those that are not settled. A

@@ -498,6 +498,8 @@ The first version of this fix had the old mistake in a new place. It took all an
 
 Nothing was sent twice and nothing was concluded wrongly. Both states were true, and neither was right. A test that fails on a busy machine is a question about the product before it is one about the test.
 
+**The seventh review, O34.** A host can bring its answer to a queue that never knew the delivery. The fix of O27 put such an answer into the review, with the name of its record. The next installation took along the answers of the deliveries that it knew, and this one had none, so both charges were gone with exit 0. Each step was tested, and the two steps in a row were not. *What Aiv could have refused:* a list that is filtered by a lookup drops what is not found. A `case` with a row for "no delivery" would have asked.
+
 **The class and not the case.** Fixed numbers were found here one at a time: 32 places, 60 seconds of a lease, 65,536 rows, five seconds. Each had been written by somebody who knew that it was a limit and did not say what comes after it. Two things now ask when the number is written.
 
 - A [test without a database](../../tools/cli/tests/delivery.rs) collects the numbers in the queue's code. A new one fails it until the [table in the book](outbound.md#what-is-beyond-each-number) has a row for it, with what is beyond and the name of a test that goes there. It cannot tell whether the sentence is true or the test is good. It makes sure that somebody was asked.
