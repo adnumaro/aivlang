@@ -11,7 +11,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Draw a text only where it has room, on both surfaces: a size of at least 5, a width of 0.6 of the size and a height of the size. A child of a control is cut to its rectangle. A filled text in Chromium no longer grows when its padding does not fit.
 - Match the bytes of a text on ARM64 with [literal byte patterns](docs/research/arm64.md#byte-patterns), such as `<<243, 160, _:bytes>>`. OTP and JavaScript already took them.
 - Replay two lists of 61 taps in Chromium and on Linux ARM64 with `just ui-chromium` and `just ui-native`, the second one with 20 scenes from three reviews. `just ui-pixels` compares random views with an oracle that shares no code with the layout and asks the frames of both surfaces. `bash bench/ui/activation/check.sh --focus` records how much of the focus mark shows around a partly covered button. To upgrade a client, remove its copies of `design.aivl` and `layout.aivl` and the `[modules.layout]` table and run the installer again, which never replaces what differs.
-- Give Savia the same [view types](packages/ui/src/ui.aivl) as the library again. Its copy lacked `Area` and `Details` since the server-rendered forms added them, and `just ui-check` stopped at the installer test. The Savia terminal now shows both types. Its output did not change.
+- Give Savia the same [view types](packages/ui/src/ui.aivl) as the library again. Its copy lacked `Area` and `Details` since the server-rendered forms added them, so `just ui-check` fails at the installer test on the tag `v0.3.0-dev.3` itself. It passes again. The Savia terminal now shows both types. Its output did not change.
 
 ## 0.3.0-dev.3
 
