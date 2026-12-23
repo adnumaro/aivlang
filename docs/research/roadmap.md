@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.5 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.6 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -116,7 +116,7 @@ Use one application for these trials. Freeze the manifest, projections, trusted 
 3. **Render a collection on the server in Aiv.** With JavaScript disabled, page through 21 authorized records in groups of 20 and 1. Check for omissions, duplicates and hidden records. Enforce authorization on the server for reads and edits. Reject forged writes with missing or invalid CSRF tokens. Verify a saved edit in PostgreSQL after restart.
 4. **Reconnect two writers.** Verify live updates without reloading. Edit text offline while the other writer replaces a picture online. Require both changes to survive reconnection in both browsers. Then edit the same field on both sides and require explicit conflict resolution. Repeat with optional local CSS and verify the same behavior without it.
 
-**State on 22 December 2026.** Steps 1 to 3 are built and released in 0.3.0-dev.3. Each was checked by replay and by reviewers in separate sessions. None was tried with a fresh author, so the cost per accepted delivery is not measured. Step 1 is `aivk repair`. Step 2 is `aivk check-rule`. It still needs a trial where one author writes the rule and another writes the cases. Against an approved project every difference now needs a case. A project without one still gets variants for the actor comparison only. Step 3 is `[web.ui] row`. Step 4 is not started. Outbound calls and `aivk reading` merged with them. The [review record](escapes.md) keeps the 67 cases found on the way and proposes what could prevent each pattern.
+**State on 22 December 2026.** Steps 1 to 3 are built and released in 0.3.0-dev.3. Each was checked by replay and by reviewers in separate sessions. None was tried with a fresh author, so the cost per accepted delivery is not measured. Step 1 is `aivk repair`. Step 2 is `aivk check-rule`. It still needs a trial where one author writes the rule and another writes the cases. Against an approved project every difference now needs a case. A project without one still gets variants for the actor comparison only. Step 3 is `[web.ui] row`. Step 4 is not started. Outbound calls and `aivk reading` merged with them. The [review record](escapes.md) keeps the 73 cases found on the way and proposes what could prevent each pattern.
 
 **Later.** Share control definitions with a native client only after the same inputs produce equivalent actions, validation and accessible labels on both targets.
 
