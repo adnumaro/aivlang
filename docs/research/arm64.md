@@ -182,83 +182,87 @@ The matrix can only hold forms that somebody thought of. The sweep found [one th
 
 ### Where OTP gives up
 
-The OTP binding gives each match [two limits](../../packages/json/aiv_json.erl): 100,000 steps for each position of the text where it can begin, and 16 MB of memory. Past either one, `matches` answers `False`, as if the text did not fit. That is the convention of `re:run/3`, which reports a limit as `nomatch` unless it is asked for errors, and Aiv keeps it. The numbers are Aiv's own. OTP allows 10,000,000 steps by default and any memory. On one Mac a pattern that passes the limit at the first position ends after 1.5 ms instead of 150 ms. [The whole match has no limit of time](#time-of-one-match).
+The OTP binding gives each match [two limits](../../packages/json/aiv_json.erl): [1,000,000 reductions](#time-of-one-match) of work and 16 MB of memory. Past either one, `matches` answers `False`, as if the text did not fit. That is the convention of `re:run/3`, which reports a limit as `nomatch` unless it is asked for errors, and Aiv keeps it. The numbers are Aiv's own. OTP allows 10,000,000 steps for each position of the text and any memory.
 
-The engine counts memory in levels. A level takes 144 bytes and 16 for each group, and three times that while its block doubles. So the binding allows `16777216 div (3 * (144 + 16 * groups))` levels, where `groups` counts every `(` in the pattern. A pattern of 1,024 bytes holds at most 512 groups:
+The engine counts memory in levels. A level takes 144 bytes and 16 for each group, and three times that while its block doubles. So the binding allows `16777216 div (3 * (144 + 16 * groups))` levels, where `groups` counts the groups that capture. `(?:...)` and a literal `(` take no memory and do not count. Aiv counts them with documented calls. It compiles the pattern a second time as `(?:…){0}()`, which skips it, matches the empty text and counts the captures in the answer. The compiled pattern has the number in a field too, but OTP says that its fields can change, so Aiv does not read it. An item that has to come first, such as `(*UTF)`, does not compile inside the brackets. Then each `(` counts, which is never too low. A pattern of 1,024 bytes holds at most 512 groups:
 
 | Groups | 0 | 1 | 5 | 30 | 150 | 512 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Levels | 38,836 | 34,952 | 24,966 | 8,962 | 2,198 | 670 |
 
-A literal `(` in a class or after a backslash counts too, although it needs no memory. That only lowers the limit. With 1,022 of them it is 338 levels. So `^(ab)+$|[`, 900 `(` and `]x` gets 384 levels and refuses 2 KB of `ab`. This is open as [N22](escapes.md#patterns-that-missed).
-
-One number for every pattern would have to be the one for 512 groups. Until 23 December 2026 Aiv had such a number, 1,000, and refused ordinary long texts with it, such as 499 copies of `ab` for `^(ab)+$`. With 4,000 generated patterns full of repeated groups and 63 texts of up to 4,000 bytes, 96,877 pairs fit:
-
-| Limits | Largest peak measured | `False` for a text that fits | Patterns affected |
-| --- | ---: | ---: | ---: |
-| 1,000 levels and 100,000 steps for each position | 17 MB | 8,955 | 1,085 |
-| 100,000 steps for each position | 641 MB | 422 | 63 |
-| **The same and 16 MB, the current limits** | 16 MB | 422 | 63 |
-
-The 422 pairs are the same in the last two rows, and all of them reach the step limit. The two targets agreed on every other pair. A match on 4 KB that needed more than 1,000 levels took between 0.05 and 1.4 ms in nine measured patterns. With the old limit it was refused after 0.03 ms.
+One number for every pattern would have to be the one for 512 groups, and it would refuse ordinary long texts. With 4,000 generated patterns full of repeated groups and 63 texts of up to 4,000 bytes, 96,877 pairs fit. `matches` answers `False` for 409 of them, with 72 patterns, because the search uses up its reductions. `(a*)a*\z` on 500 letters a and an exclamation mark is one. The two targets agree on every other pair. A match on 4 KB that needs more than 1,000 levels takes between 0.05 and 1.4 ms in nine measured patterns.
 
 #### Time of one match
 
-**The limit does not bound the time of a match.** The engine tries a pattern at the first position of the text, then at the second, and so on. It starts its count again each time. A search that passes 100,000 steps at one position ends the match. A search that stays below them at every position goes on through the whole text. A pattern in which every alternative begins with `^` or `\A` has one position only. It is open as [N20](escapes.md#patterns-that-missed).
+**A search may use 1,000,000 reductions**, the unit in which OTP counts the work of a process. A limit of steps would not do. OTP counts the steps again at each position of the text and leaves out the letters that a repetition scans. [N20](escapes.md#patterns-that-missed) is the record. CPU time of one call through the Kit on one busy Mac:
 
-CPU time of one call through the shipped binding on one Mac. None of these texts fits:
+| Pattern | Text | Time |
+| --- | ---: | ---: |
+| `\d+[-,]\d+` | 64 KB of `1` | 34 to 43 ms |
+| Fourteen `(?:a\|a)`, then `[bc]` | 64 KB of `a` | 81 to 100 ms |
+| `^(?:\d+a\|\d+b\|…\|\d+z\|\d)*$` | 64 KB of `1` | up to 35 ms |
+| `^(?:\d+x\|\d)*$` | 64 KB of `1` | 40 ms |
+| `[\p{L}\p{M}]+?[^\x{0}-\x{ffff}]` | 200,000 bytes of `a` | 0.34 s |
+| `(?i)([^b]{99})*+[^\x{0}-\x{ffff}]` | 64 KB of `a` | 0.72 s |
 
-| Pattern | Text | As written | With `^` in front |
-| --- | ---: | ---: | ---: |
-| `\d+[-,]\d+` | 4 KB of `1` | 11 ms | 0 to 1 ms |
-| `\d+[-,]\d+` | 64 KB of `1` | 2.7 to 2.9 s | 1 ms |
-| Fourteen `(?:a\|a)`, then `[bc]` | 512 bytes of `a` | 0.35 s | 1 ms |
-| The same | 4 KB of `a` | 2.8 to 3.1 s | 1 ms |
-| The same | 64 KB of `a` | 51 s | 1 ms |
+The last row is the slowest pattern known. The slowest of 9,646 calls with random patterns of the whole syntax, on texts from 1 KB to 1 MiB, took 0.34 s. [The check](../../bench/match/check.sh) replays the table with `just match-check time`.
 
-**An anchor alone is not enough for a long text.** The steps do not count the letters that a repetition scans. These two patterns have one position, and the scans repeat inside it:
+**The answer does not depend on the load of the machine.** The search runs in a process of its own and reports its own reductions at the end. That number decides. A second process looks from time to time and ends a search that is past the budget. Each look adds a few reductions to the count, up to 20 in the measurements, so a search that ends just above the budget after a look runs once more and nobody looks. `\d+-|!$` on 5,651 digits and an exclamation mark uses 999,877 reductions and fits. With one digit more it uses 1,000,230 and does not. The two answers are the same 100 of 100 times, alone and beside eight busy processes, on OTP 29.0.6 and 28.4.1. A [test](../../tools/cli/tests/text_bytes.rs) holds this pair, so a version of OTP that counts in another way fails it.
 
-| Pattern | 200 bytes of `1` | 4 KB | 64 KB |
-| --- | ---: | ---: | ---: |
-| `^(?:\d+x\|\d)*$` | 0 ms | 10 ms | 2.0 to 2.4 s, and `False` although it fits |
-| `^(?:\d+a\|\d+b\|…\|\d+z\|\d)*$` | 1 ms | 0.26 to 0.32 s, and `False` although it fits | 8.1 to 8.9 s, and `False` although it fits |
+**The search ends with its caller and prints nothing.** A request that a service ends takes its search along. The caller gets one message and keeps no link, also when it traps exits.
 
-The reviewer who found this measured by the clock on a busy machine. `\d+[-,]\d+` took 3.7 to 10.3 s on 64 KB, and the fourteen groups 56 and 82 s. A worker that reads the pattern from a row spent more than 3 s of CPU on one row of 4 KB. The call gives way to other processes while it runs, but it keeps its own process and its share of a core.
+**OTP does not count all the work.** Three groups of patterns get less than the million:
 
-ARM64 goes through the text once, with at most 4,096 bytes and 2,048 states. No pattern makes it start again.
+| Pattern | Why | What it gets |
+| --- | --- | --- |
+| A wide class that gives nothing back, such as `[\p{L}\p{M}]*+` | OTP charges one time slice for the whole scan. A million reductions take 0.1 s on 64 KB and 1.5 s on 1 MiB | Every pattern gets fewer reductions on a text over 200,000 bytes, 190,734 at 1 MiB. One pass over the text takes 131,078 |
+| A back reference, `\X`, a script run `(*sr:…)`, and `[^b]{100}` or more after `(?i)` | One step can read the whole text. On 64 KB 10,000 to 20,000 reductions take 1 to 2 s | 10,000 reductions, fewer above 1,000 bytes. `False` for a text of more than 2,048 bytes |
+| A recursion such as `(?R)`, `(?1)`, `(?&name)` or `\g<1>`, and a memory limit of the pattern's own, `(*LIMIT_HEAP=…)` | The engine can end the process, past any `catch`, and the report prints the text | `False` for every text |
 
-Until the call has a limit of its own:
+**An author does not learn that a pattern is in the last two rows.** `matches` answers `False`, as OTP does for a malformed pattern. ARM64 refuses these forms at build time, except the count after `(?i)`. For OTP that is [open](roadmap.md#existing-evidence-and-open-experiments).
+
+A list of known gaps can miss one. OTP 29.0.6 and 28.4.1 have the same ones. So write a pattern with care:
 
 - **Bound the text first.** This is the one that always helps. Write `text.bytes(x) <= 200 && text.matches(x, …)` with the length that the field needs.
 - **Anchor the pattern**, each alternative of it, with `\A` or `^`. A rule about a whole field needs that anyway.
 - **Never take a pattern from a caller**, a row or a reply. Write it as a literal of the project.
 
+A short match takes 8 to 9 µs of CPU, and 21 µs with `(?i)`. About 5 µs of that are the process and 2 to 3 the second compilation. A row with ten short matches takes 0.29 ms through the Kit. `just match-check cost` measures it.
+
+Only `matches` takes a pattern from a program. The host has 22 other expressions, all fixed. Each one takes at most 67 ms on 1 MiB of its worst letters, so none has the budget.
+
+The work limits of `check-rule` and `check-targets` count the process of the rule, and a search runs in another one. So their limit of time ends a rule that calls `matches` without end. With a heavy match on 4 KB, `check-rule` answers `K006` after 65 s.
+
+ARM64 goes through the text once, with at most 4,096 bytes and 2,048 states. No pattern makes it start again. Six of seven patterns took 0.3 to 9 ms of CPU on 4 KB. The seventh, `b` and seven `a{0,128}`, was written to fill the states and took 0.27 s.
+
 #### Memory of one match
 
-The size of a level is exact. The heap limit of the engine itself gave 160, 304, 800, 2,560 and 8,160 bytes for 1, 10, 41, 151 and 501 groups. A [test](../../tools/cli/tests/text_bytes.rs) fails if a level grows in another version of OTP.
+**OTP does not document the size of a level.** The 144 and 16 bytes are measured, on OTP 29.0.6 and 28.4.1, and another OTP can differ. On 29.0.6 the heap limit of the engine itself gave 160, 304, 800, 2,560 and 8,160 bytes for 1, 10, 41, 151 and 501 groups. So the levels take at most a third of 16 MB for every pattern: 5,462 KiB held them with one group and with 240 `(?:)` beside it, and 5,463 KiB with 151 groups. On both versions the levels for 0, 1, 10 and 100 groups fit in 5,463 KiB and one percent more do not, and a review measured the same highest peak, 15.53 MiB for one match. The [test](../../tools/cli/tests/text_bytes.rs) of those four fails on a version of OTP where a level is larger.
 
-The table shows the peak resident memory of one match in a fresh VM, above the same VM without it. The last column is the highest of three runs through the shipped binding. Two runs of one case differ by up to 3 MB:
+The table shows the peak resident memory of one match in a fresh VM, above the same VM with a pattern that misses at once. It is the highest of five runs. Two runs of one case differ by up to 3 MB:
 
-| Pattern | Text | 1,000 levels | Steps only | Current limits |
-| --- | ---: | ---: | ---: | ---: |
-| `^(ab)+$` | 4 KB | up to 2 MB, refused | up to 2 MB | 2 MB |
-| `^(ab)+$` | 32 KB | under 1 MB, refused | 9 MB | 16 MB |
-| `^([a-z]+ ?)+$` | 90 KB | 1 MB, refused | 36 MB, refused | 16 MB, refused |
-| `^(((((a)))))+$` | 4 KB | 1 MB, refused | 15 MB | 15 MB |
-| 30 nested groups | 60 KB | 1 MB, refused | 139 MB, refused | 16 MB, refused |
-| `^(a)+$` beside 150 unused groups | 4 KB | 5 MB, refused | 44 MB | 11 MB, refused |
-| The same | 60 KB | 5 MB, refused | **641 MB**, refused | 11 MB, refused |
-| `^(a)+$` beside 500 empty groups | 20 KB | 17 MB, refused | 629 MB | 15 MB, refused |
+| Pattern | Text | Peak | Answer |
+| --- | ---: | ---: | --- |
+| `^(ab)+$` | 4 KB | 3 MB | `True` |
+| `^(ab)+$` | 32 KB | 16 MB | `True` |
+| `^([a-z]+ ?)+$` | 90 KB | 16 MB | `False`, although it fits |
+| `^(((((a)))))+$` | 4 KB | 15 MB | `True` |
+| 30 nested groups | 60 KB | 16 MB | `False`, although it fits |
+| `^(a)+$` beside 150 unused groups | 4 KB | 11 MB | `False`, although it fits |
+| The same | 60 KB | 13 MB | `False`, although it fits |
+| `^(a)+$` beside 500 empty groups | 20 KB | 16 MB | `False`, although it fits |
 
 The limit holds for each match. A service that runs a hundred at once can still need a hundred times 16 MB.
 
-**ARM64 has no levels, so it cannot take the same number.** Its matcher holds at most 2,048 states and never more than one entry for each, whatever the text. The largest of five patterns written to fill it used 0.54 MB. The budget therefore cuts some matches on OTP that ARM64 finishes. In a text of 4 KB that begins at 6 nested groups, or at 33 groups beside `^(a)+$`. None of the 4,000 patterns has more than 7 groups, so the table above does not show it. `^(ab)+$` fits up to 34,948 bytes on OTP, and ARM64 stops at 4,096.
+**ARM64 has no levels, so it cannot take the same number.** Its matcher holds at most 2,048 states and never more than one entry for each, whatever the text. The largest of five patterns written to fill it used 0.54 MB. The limit of memory therefore cuts some matches on OTP that ARM64 finishes. In a text of 4 KB that begins at 6 nested groups, or at 33 groups beside `^(a)+$`. None of the 4,000 patterns has more than 7 groups, so the 409 pairs do not show it. `^(ab)+$` fits up to 34,948 bytes on OTP, and ARM64 stops at 4,096.
 
 #### What still differs
 
-This is open as [N19](escapes.md#patterns-that-missed). **63 of the 4,000 generated patterns differ and none of the 95 recorded ones does.** All 63 repeat a group whose content can itself match in more than one way, because it holds a repetition or an alternative. One text can then be split in a great many ways. OTP tries them one after the other and reaches 100,000 steps before it comes to the one that fits. ARM64 follows all of them at once and finds it. An example is `((a+))*$` on 30 letters a and an exclamation mark. It fits, because the group may occur zero times at the end. OTP answers `False` and ARM64 `True`.
+This is open as [N19](escapes.md#patterns-that-missed). **72 of the 4,000 generated patterns differ and none of the 95 recorded literals does.** The second number says little: the 95 are only eight different patterns, all anchored and none with a group. They repeat a group whose content can itself match in more than one way, because it holds a repetition or an alternative, or two repetitions that share the same letters. One text can then be split in a great many ways. OTP tries them one after the other and uses up the budget before it comes to the one that fits. ARM64 follows all of them at once and finds it. An example is `((a+))*$` on 30 letters a and an exclamation mark. It fits, because the group may occur zero times at the end. OTP answers `False` and ARM64 `True`.
 
-ARM64 cannot count the steps of OTP without a copy of its engine. The count depends on the order in which the engine tries and on what its compiler optimizes away. Refusing the form would catch all 63 and refuse 1,699 others on which both targets agree, such as `^([a-z]+ ?)+$`. It would not be enough either. **A pattern without a group differs on a short text too.** `^.*a.*b.*$` on `ab` and 450 letters a, 452 bytes, is `False` on OTP and `True` on ARM64. With ten letters fewer both say `True`.
+ARM64 cannot count the reductions of OTP without a copy of its engine. The count depends on the order in which the engine tries and on what its compiler optimizes away. Refusing the form would also refuse patterns on which both targets agree, such as `^([a-z]+ ?)+$`.
+
+Two differences are not about explosions. With `(?i)` a count of 100 or more after a negated letter, such as `[^b]{100}`, is `False` on OTP for a text of more than 2,048 bytes. ARM64 answers up to a count of 128. And ARM64 stops above 4,096 bytes, where OTP goes on.
 
 On both targets, check `text.bytes` before `matches` in a rule that forbids a pattern. A `False` from a limit would let the text through.
 

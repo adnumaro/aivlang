@@ -39,6 +39,10 @@ arm64-check: console-kit native-kit
 targets project cases: native-kit
     bin/native/aivk check-targets {{ project }} --cases {{ cases }}
 
+# Measure one matches() call through the server Kit: time, load or cost.
+match-check part="time":
+    bash bench/match/check.sh {{quote(part)}}
+
 # Replay the target comparison. Needs OTP, jq and the cached Linux ARM64 image.
 targets-check: native-kit
     {{ CARGO }} test --locked --offline -p aivlang --no-default-features --features native --bin aivk check_rule::targets

@@ -49,7 +49,7 @@ rule_answers() {
   out=$(ulimit -t 5; "$kit" check-rule "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
   if printf '%s' "$out" | grep -q -E '"ok": *true'; then closed "$1 $2.json"
   elif printf '%s' "$out" | grep -q -E '"code": *"K004"'; then still "$1 $2.json" "another answer than the case states"
-  elif printf '%s' "$out" | grep -q -E '"code": *"K006"'; then still "$1 $2.json" "no answer within 5 seconds of CPU"
+  elif printf '%s' "$out" | grep -q -E '"code": *"K006"'; then still "$1 $2.json" "no answer, by a stop or after 5 seconds of CPU"
   else still "$1 $2.json" "$(first "$out")"; fi
 }
 
@@ -498,6 +498,7 @@ if has check-rule; then
   rule_fails K4 cr_gone create_check_deleted.json cr_base
   rule_answers N20 patterns/slow
   rule_answers N22 patterns/bracket
+  rule_answers N23 patterns/heap
   # Comparing a changed rule needs the server feature. The native Kit answers
   # X107, which says nothing about the cases.
   if "$kit" check-rule "$here/rule/extra_row" --cases "$here/rule/own_honest.json" --against "$here/rule/own_copy" 2>&1 | grep -q -E '"code": *"X107"'; then

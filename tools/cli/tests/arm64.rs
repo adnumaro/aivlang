@@ -132,9 +132,11 @@ fn nested(depth: usize) -> String {
 
 #[test]
 fn literal_patterns_at_the_limits_build() {
-    let states = "a{128}".repeat(15) + "a{127}";
+    let most = "a{128}".repeat(15);
+    let states = format!("{most}a{{127}}");
+    let anchored = format!("^{most}a{{125}}\\\\z");
     let long = "[".repeat(1025);
-    for pattern in ["a{128}", &nested(32), &states, &long] {
+    for pattern in ["a{128}", &nested(32), &states, &anchored, &long] {
         let src = format!("main =\n  json.matches(\"\",\"{pattern}\") -> 0\n  _ -> 1\n");
         let p = example(&src, false);
         let path = p.path().join("aiv.toml");
@@ -156,6 +158,7 @@ fn literal_patterns_at_the_limits_build() {
 
 #[test]
 fn unsupported_patterns_point_to_the_literal_without_echoing_arguments() {
+    let states = "a{128}".repeat(15) + "a{127}";
     for (module, pattern, reason) in [
         ("json", r"^sensitive\\w$", "pattern escape"),
         ("text", r"^sensitive[\u{5c}w]$", "pattern escape"),
@@ -201,6 +204,8 @@ fn unsupported_patterns_point_to_the_literal_without_echoing_arguments() {
         ("json", "^sensitive{129}$", "128 repetitions"),
         ("json", &nested(33), "32 nested groups"),
         ("json", &"a{128}".repeat(16), "2048 pattern states"),
+        ("json", &format!("^{states}"), "2048 pattern states"),
+        ("json", &format!("{states}\\\\z"), "2048 pattern states"),
     ] {
         let call = format!(r#"  let ok = {module}.matches("subject","#);
         let column = call.len() + 1;

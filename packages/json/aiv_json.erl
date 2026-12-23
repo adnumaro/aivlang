@@ -45,15 +45,81 @@ decimal(N, F) when is_number(N) ->
 decimal(_, F) -> F.
 bool(B, _) when is_boolean(B) -> B;
 bool(_, F) -> F.
-%% One search holds at most 16 MB. A level of the engine takes 144 bytes and 16
-%% for each group, and three times that while its block doubles.
+%% One search holds at most 16 MB and uses a limited number of reductions. A level
+%% of the engine takes 144 bytes and 16 for each group, and three times that while
+%% its block doubles. Past a limit the answer is false.
 matches(Text, Regex) when byte_size(Regex) =< 1024 ->
-    Groups = length(binary:matches(Regex, <<"(">>)),
-    Levels = 16777216 div (3 * (144 + 16 * Groups)),
-    try re:run(Text, Regex, [unicode, {capture, none}, {match_limit, 100000},
-                             {match_limit_recursion, Levels}]) =:= match
-    catch error:badarg -> false end;
+    maybe
+        {ok, Pattern} ?= re:compile(Regex, [unicode]),
+        Budget = budget(Regex, byte_size(Text)),
+        true ?= Budget > 0,
+        Levels = 16777216 div (3 * (144 + 16 * groups(Regex))),
+        search(Text, Pattern, [{capture, none}, {match_limit_recursion, Levels}], Budget)
+    else _ -> false end;
 matches(_, _) -> false.
+%% The reductions for one search. OTP charges a long scan of one class as a single
+%% time slice, so a text over 200 KB gets fewer. One pass over 1 MiB takes 131,078.
+%% OTP does not count all the work of a back reference, \X, a script run and
+%% [^b]{100} without case. A step of them can read the whole text, which has to be
+%% short. And the engine can end the process and print the text at a heap limit
+%% that the pattern sets, or in a recursion. Such a pattern gets none.
+budget(Regex, Size) ->
+    Has = fun(Form) -> re:run(Regex, Form, [unicode, {capture, none}]) =:= match end,
+    Special = Has("\\(\\*|\\(\\?[^:=!>|<]|\\\\[1-9gkX]"),
+    Ends = Special andalso
+        (Has("^(\\(\\*[A-Z0-9_=]+\\))*\\(\\*LIMIT_HEAP=") orelse
+         Has("^(?s:[^\\\\]|\\\\.)*?(\\(\\?([-+]?[0-9]+|R)[()]|\\(\\?(&|P>)|\\\\g[<'])")),
+    Uncounted = Special andalso
+        (Has("\\\\[1-9gkX]|\\(\\?P=|\\(\\*(a?sr|(atomic_)?script_run):") orelse
+         Has("\\(\\?[a-zA-Z^-]*i") andalso Has("\\[\\^(\\\\[^\\]]*|[^\\\\])\\]\\s*\\{\\s*[0-9]{3}")),
+    if
+        Ends -> 0;
+        not Uncounted -> min(1000000, 200000000000 div max(Size, 1));
+        Size =< 2048 -> min(10000, 10000000 div max(Size, 1));
+        true -> 0
+    end.
+%% The search reports its own reductions, so the load of the machine decides
+%% nothing. A second process looks at it, ends it past the budget and ends with
+%% the caller. The caller has no link and gets one message.
+search(Text, Pattern, Limits, Budget) ->
+    Caller = self(),
+    Search = fun() ->
+        Fits = try re:run(Text, Pattern, Limits) =:= match catch error:_ -> false end,
+        {_, Used} = process_info(self(), reductions),
+        exit({Fits, Used})
+    end,
+    {_, Watch} = spawn_monitor(fun() ->
+        process_flag(trap_exit, true),
+        monitor(process, Caller),
+        exit(watch(Search, spawn_link(Search), Budget, 0))
+    end),
+    receive {'DOWN', Watch, _, _, Fits} -> Fits =:= true end.
+%% A look adds up to 20 reductions to the search. So the watch allows 100 for each,
+%% and a search that fits thanks to them runs again and nobody looks.
+watch(Search, Pid, Budget, Looks) ->
+    Allowed = Budget + 100 * Looks,
+    receive
+        {'EXIT', Pid, {true, Used}} when Used > Budget, Used =< Allowed ->
+            Again = spawn_link(Search),
+            receive {'EXIT', Again, {true, Exact}} -> Exact =< Budget; _ -> false end;
+        {'EXIT', Pid, {true, Used}} -> Used =< Budget;
+        _ -> false
+    after 5 + 5 * Looks ->
+        case process_info(Pid, reductions) of
+            {_, Used} when Used > Allowed -> false;
+            _ -> watch(Search, Pid, Budget, Looks + 1)
+        end
+    end.
+%% The groups of a pattern that compiles. {0} skips it. \E and the line break end
+%% a \Q or a comment that it leaves open. The last group always matches, so the
+%% list holds the whole match, every group and that one. An item such as (*UTF)
+%% has to come first and does not compile in there. Then each "(" counts.
+groups(Regex) ->
+    maybe
+        {ok, Skipped} ?= re:compile(["(?:", Regex, "\\E\n){0}()"], [unicode]),
+        {match, All} ?= re:run(<<>>, Skipped, [{capture, all, index}]),
+        length(All) - 2
+    else _ -> length(binary:matches(Regex, <<"(">>)) end.
 split(B, <<>>) -> [B];
 split(B, Sep) -> binary:split(B, Sep, [global]).
 trim(B) -> string:trim(B).

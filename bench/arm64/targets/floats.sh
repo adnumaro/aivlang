@@ -22,7 +22,7 @@ jq -n --argjson results "$results" --argjson relations "$relations" '
   def parts($rows): [range(0; 8) | [($rows * . / 8 | floor) + 1, ($rows * (. + 1) / 8 | floor)]];
   def each($n): [range(1; $n + 1) | [., 0]];
   [cases("computed"; parts($results)), cases("ordered"; parts($relations)),
-   cases("divided"; each(5)), cases("held"; each(4)), cases("alike"; each(4)), cases("stops"; [[7, 0]])]' > "$stage/cases.json"
+   cases("divided"; each(5)), cases("held"; each(5)), cases("alike"; each(4)), cases("stops"; [[7, 0]])]' > "$stage/cases.json"
 "$kit" check-rule "$stage/rule" --cases "$stage/cases.json" > "$stage/otp" || { cat "$stage/otp"; exit 1; }
 "$kit" check-targets "$stage/rule" --cases "$stage/cases.json" > "$stage/both" || { cat "$stage/both"; exit 1; }
 test "$(jq .ok "$stage/both")" = true
