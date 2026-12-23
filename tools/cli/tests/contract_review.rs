@@ -144,6 +144,16 @@ impl Desk {
             assert!(!long, "{line}");
         }
         unquoted(&said);
+        // A reader whose tool cuts a long text finds out here.
+        let count = said
+            .lines()
+            .position(|line| line.starts_with("The review has "));
+        let count = count.expect("a line that counts the others");
+        let start = format!("The review has {count} lines above this one. ");
+        assert!(
+            said.lines().nth(count).unwrap().starts_with(&start),
+            "{said}"
+        );
         said
     }
 
@@ -432,7 +442,7 @@ impl World {
                 let name = self.dice.of(&[known, vec![new]].concat());
                 self.replies.insert(name.clone(), body.clone());
                 let said = format!(
-                    "\n  move.{name} · written by somebody · HTTP 503 · expected Unknown\n    body {}\n",
+                    "\n  move.{name} · written by somebody · HTTP 503 · expected \"Unknown\"\n    body {}\n",
                     quoted(&body)
                 );
                 ("a reply", vec![said])
@@ -749,6 +759,15 @@ fn a_copy_counts_only_by_the_seal_that_the_key_signed() {
     );
     assert!(desk.review().contains("\n  none\n"));
 
+    desk.write("src/uses.aivl", USES);
+    desk.sign();
+    assert_eq!(copies().len(), 3);
+    assert!(
+        copies()
+            .iter()
+            .all(|copy| fs::read_to_string(copy).unwrap() != changed)
+    );
+
     // A seal that this key did not sign is no last approval, whoever put it there.
     let signed = fs::read_to_string(&kept).unwrap();
     let (at, line) = signed.lines().enumerate().last().unwrap();
@@ -766,37 +785,55 @@ fn a_copy_counts_only_by_the_seal_that_the_key_signed() {
     }
 }
 
-/// Many changed lines are better read in two files, and the review names both.
+/// A sentence without an odd sign looks like a name. In a reply it is none.
+#[test]
+fn no_part_of_a_reply_reads_like_the_kit() {
+    let desk = Desk::new();
+    let reply = format!(
+        "[move.one]\norigin = \"written\"\nexpect = \"{MARKER}\"\nstatus = 503\nbody = \"{MARKER}\"\nheaders = {{ \"{MARKER}\" = \"{MARKER}\" }}\nrequest = {{ \"{MARKER}\" = \"{MARKER}\" }}\n"
+    );
+    desk.write(SAMPLES, &reply);
+    // `review` looks at what stands outside quotes.
+    let said = desk.review();
+    assert_eq!(said.matches(MARKER).count(), 6, "{said}");
+}
+
+/// A long change would push the rest out of a reader's view. The review names both
+/// files then, and still shows what is short.
 #[test]
 fn a_long_change_names_the_two_files_to_compare() {
     let desk = Desk::new();
-    let text =
-        |c: char, n: usize| -> String { (0..n).map(|i| format!("{c}{i} = {i}\n")).collect() };
-    let old = text('a', 150);
-    desk.write("src/long.aivl", &old);
+    let old = "a = 1\n";
+    for file in ["src/a.aivl", "src/b.aivl", "src/c.aivl", "src/d.aivl"] {
+        desk.write(file, old);
+    }
     desk.sign();
-    desk.write("src/long.aivl", &text('b', 50));
-    // 200 lines are shown, each of them.
-    let said = desk.review();
-    assert_eq!(
-        said.matches("\n    - ").count() + said.matches("\n    + ").count(),
-        200,
-        "{said}"
+    let line = |c: char, n: usize| format!("{}\n", c.to_string().repeat(n));
+    // One long line, many short ones, and two that only fit alone.
+    desk.write("src/a.aivl", &line('x', 1_000_000));
+    desk.write("src/b.aivl", &line('y', 9_000));
+    desk.write("src/c.aivl", &line('z', 9_000));
+    desk.write("src/d.aivl", "a = 2\n");
+    let (ok, said) = desk.kit(&["contract", "seal", "shop", "--key", &desk.key()]);
+    assert!(ok && said.len() < 20_000, "{}", said.len());
+    for file in ["src/a.aivl", "src/c.aivl"] {
+        let line = said.lines().find(|line| line.contains(file)).unwrap();
+        let start = format!("  {file} · changed, 2 lines. Compare {file} with ");
+        let copy = line
+            .strip_prefix(&start)
+            .unwrap_or_else(|| panic!("{line}"));
+        let copy = copy
+            .strip_suffix(", the text that this key approved.")
+            .unwrap();
+        assert_eq!(fs::read_to_string(copy).unwrap(), old);
+    }
+    let y = format!(
+        "\n  src/b.aivl · changed\n    - 1 \"a = 1\"\n    + 1 \"{}\"\n",
+        "y".repeat(9_000)
     );
-    desk.write("src/long.aivl", &text('b', 51));
-    let said = desk
-        .kit(&["contract", "seal", "shop", "--key", &desk.key()])
-        .1;
-    let line = said
-        .lines()
-        .find(|line| line.contains("src/long.aivl"))
-        .unwrap();
-    let start = "  src/long.aivl · changed, 201 lines. Compare src/long.aivl with ";
-    let copy = line.strip_prefix(start).unwrap_or_else(|| panic!("{line}"));
-    let copy = copy
-        .strip_suffix(", the text that this key approved.")
-        .unwrap();
-    assert_eq!(fs::read_to_string(copy).unwrap(), old);
+    assert!(said.contains(&y));
+    let last = "\n  src/d.aivl · changed\n    - 1 \"a = 1\"\n    + 1 \"a = 2\"\n";
+    assert!(said.contains(last), "{said}");
 }
 
 /// An approval covers the program, and another contract is a part of it. It has an

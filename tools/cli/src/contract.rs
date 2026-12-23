@@ -1316,10 +1316,15 @@ fn seal(
                 None => format!("Review · {name} · your first approval, so all of it"),
             });
             let lines = show(&new, Some(&program), last.as_ref(), Some(&kept));
-            if lines.is_empty() {
-                say("  none");
-            }
+            let lines = match lines.is_empty() {
+                true => vec!["  none".into()],
+                false => lines,
+            };
+            let count = lines.len() + 1;
             lines.into_iter().for_each(say);
+            say(format!(
+                "The review has {count} lines above this one. If you see fewer, your view is cut: write it to a file and read all of it."
+            ));
             say(COVERS);
             let mut sources = crate::project::load(root)?;
             if let Err(why) = crate::project::check(root, &mut sources) {

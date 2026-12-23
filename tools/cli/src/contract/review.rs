@@ -363,6 +363,7 @@ fn files(
     same: bool,
 ) -> Vec<Shown> {
     let mut out = Vec::new();
+    let mut left = SHOWN;
     for (file, how) in before.moved(&program.digests) {
         let shown = Name(&file);
         let client = file.strip_prefix(&format!("{DIR}/{OUTBOUND}/"));
@@ -390,7 +391,9 @@ fn files(
                 out.push(shown!["  ", shown, " · new, ", size, " bytes. Open it."]);
             }
             (None, _) => match old {
-                Some((old, copy)) => out.extend(difference(&file, &old, &program.texts[&file], &copy)),
+                Some((old, copy)) => {
+                    out.extend(difference(&file, &old, &program.texts[&file], &copy, &mut left));
+                }
                 None => out.push(shown![
                     "  ",
                     shown,
@@ -404,16 +407,24 @@ fn files(
     out
 }
 
-/// More changed lines than this are better read in the two files.
-const LINES: usize = 200;
+/// So much text of changed files is shown. Whoever reads through a tool sees a long
+/// text cut, and somebody can put one long line in front of another. What does not
+/// fit is named, with both files.
+const SHOWN: usize = 16_000;
 
 /// The lines that differ. A line end and the end of the file count too.
-fn difference(file: &str, old: &str, new: &str, copy: &str) -> Vec<Shown> {
+fn difference(file: &str, old: &str, new: &str, copy: &str, left: &mut usize) -> Vec<Shown> {
     let old: Vec<_> = old.split('\n').collect();
     let new: Vec<_> = new.split('\n').collect();
     let changed = compare(&old, &new);
     let count = changed.len();
-    if count > LINES {
+    let lines = changed.into_iter().map(|(new_line, n)| match new_line {
+        false => shown!["    - ", n + 1, " ", Foreign(old[n])],
+        true => shown!["    + ", n + 1, " ", Foreign(new[n])],
+    });
+    let lines: Vec<_> = lines.collect();
+    let size: usize = lines.iter().map(|line| line.as_str().len() + 1).sum();
+    if size > *left {
         let (file, copy) = (Name(file), Name(copy));
         return vec![shown![
             "  ",
@@ -427,12 +438,8 @@ fn difference(file: &str, old: &str, new: &str, copy: &str) -> Vec<Shown> {
             ", the text that this key approved."
         ]];
     }
-    let mut out = vec![shown!["  ", Name(file), " · changed"]];
-    out.extend(changed.into_iter().map(|(new_line, n)| match new_line {
-        false => shown!["    - ", n + 1, " ", Foreign(old[n])],
-        true => shown!["    + ", n + 1, " ", Foreign(new[n])],
-    }));
-    out
+    *left -= size;
+    [vec![shown!["  ", Name(file), " · changed"]], lines].concat()
 }
 
 /// The lines that only one of two texts has: whether it is the new one, and which.

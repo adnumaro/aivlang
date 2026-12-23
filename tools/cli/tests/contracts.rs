@@ -3133,7 +3133,7 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
         assert!(text.contains(from), "{from}");
         fs::write(root.join(file), text.replace(from, to)).unwrap();
     }
-    let places: [(&str, Plant); 15] = [
+    let places: [(&str, Plant); 17] = [
         ("a form", |r, x| fs::write(r.join(FORM), x).unwrap()),
         ("a file", |r, x| {
             let name = format!("contracts/outbound/a{}.aivf", x.replace('/', "_"));
@@ -3174,6 +3174,14 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
                 "\"written\"",
                 &toml(&format!("recorded {x} t m")),
             );
+        }),
+        ("what a reply is expected to be", |r, x| {
+            let own = format!("expect = {}", toml(x));
+            edit(r, SAMPLES, "expect = \"Answered\"", &own);
+        }),
+        ("the name of a header", |r, x| {
+            let own = format!("expect = \"Answered\"\nheaders = {{ {} = \"a\" }}", toml(x));
+            edit(r, SAMPLES, "expect = \"Answered\"", &own);
         }),
         ("a text of a reply", |r, x| {
             let status = format!("\"status\":{}", toml(x));

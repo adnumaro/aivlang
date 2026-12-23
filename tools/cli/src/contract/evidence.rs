@@ -13,7 +13,7 @@ use super::{
 use crate::{Diagnostic, infra::identifier, runtime::shape_id};
 use aiv_transition::{
     Destination, Field, Kind, Shape, dns_name,
-    show::{Foreign, Message, Name, Shown},
+    show::{Foreign, Message, Shown},
     shown,
 };
 use serde::Deserialize;
@@ -76,9 +76,9 @@ impl Sample {
             "  {} · {from} · HTTP {status} · expected ",
             self.name
         ));
-        let mut lines = vec![shown![&from, Name(expect)]];
+        let mut lines = vec![shown![&from, Foreign(expect)]];
         for (name, value) in headers {
-            lines.push(shown!["    header ", Name(name), " = ", Foreign(value)]);
+            lines.push(shown!["    header ", Foreign(name), " = ", Foreign(value)]);
         }
         if let Some(request) = &self.request {
             lines.push(shown!["    request ", Shown::json(request)]);
