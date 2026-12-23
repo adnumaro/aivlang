@@ -22,7 +22,7 @@ The coordinator expanded two move replies by hand into [a sensible rule](https:/
 
 ## Reproduce
 
-Run `just readings-check` with Rust, OTP, `jq` and `shasum`. The replay checks the stored replies, compiles each rule, compares all 160 answers and runs both programs. It then lets the Kit read the same request. It calls no model, so it is never a new trial.
+At the [tag of dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3) run `just readings-check` with Rust, OTP, `jq` and `shasum`. The replay checks the stored replies, compiles each rule, compares all 160 answers and runs both programs. It then lets the Kit read the same request. It calls no model, so it is never a new trial.
 
 ## Read a request with the Kit
 

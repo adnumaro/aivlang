@@ -16,6 +16,6 @@ The controller prepared probes separately, then deployed the result through the 
 
 ## Replay
 
-Run `just parcels-check` with Docker, jq, curl, openssl and the Aiv toolchain. The [runner](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/replay.sh) starts and removes its own PostgreSQL 19 cluster. This replays the saved code. It does not repeat model authorship. Read `bin/aivk inspect bench/web/parcels --web` for its HTTP contract.
+At the [tag of dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3) run `just parcels-check` with Docker, jq, curl, openssl and the Aiv toolchain. The [runner](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/replay.sh) starts and removes its own PostgreSQL 19 cluster. This replays the saved code. It does not repeat model authorship. There, `bin/aivk inspect bench/web/parcels --web` prints its HTTP contract.
 
 A positive result on this small variation supports testing more web applications. It says little about unfamiliar architecture, total delivery cost, long-term maintenance or alternatives in other languages. In a new trial, compare the current Kit with a generator that derives module wiring from an approved contract. Freeze public fields, write authority, deployment identity and acceptance cases before starting.

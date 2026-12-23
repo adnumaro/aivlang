@@ -230,7 +230,7 @@ For an existing operation, use `discover` to find authorized calls, `teach` for 
 
 ### Ideas beyond the roadmap
 
-The [ideas chapter](ideas.md) collects experiments that move away from objects and functions as the unit of a program. The first one [keeps every reading of a request alive](ideas.md#keep-every-reading-alive) and acts where they agree. It adds no release requirement. Run `just readings-check` to replay its prototype. `aivk reading` now [issues the task, checks each reply and compares them](ideas.md#read-a-request-before-implementing-it) without a model. Its value for an author is not measured.
+The [ideas chapter](ideas.md) collects experiments that move away from objects and functions as the unit of a program. The first one [keeps every reading of a request alive](ideas.md#keep-every-reading-alive) and acts where they agree. It adds no release requirement. Run `just readings-check` at [its tag](../../bench/README.md#replay-an-old-trial) to replay its prototype. `aivk reading` now [issues the task, checks each reply and compares them](ideas.md#read-a-request-before-implementing-it) without a model. Its value for an author is not measured.
 
 ### The Kit directs the agent
 

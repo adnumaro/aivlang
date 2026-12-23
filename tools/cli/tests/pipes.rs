@@ -144,37 +144,18 @@ render ok = case ok
   True -> "positive"
   False -> "wrong"
 "#;
-const OLD_HELPERS: &str = r#"
-sum xs total = case xs
-  [] -> total
-  [x, ..rest] -> sum(rest,total+x)
-
-label n =
-  n < 0 -> "negative"
-  n == 0 -> "zero"
-  _ -> "positive"
-
-normalize n = n * 2
-clamp n = case n { x if x > 5 -> 5 _ -> n }
-classify n = n == 5
-render ok = case ok { True -> "positive" False -> "wrong" }
-"#;
 #[test]
 fn chains_of_two_and_five_calls_run_on_beam() {
-    prints_positive("", [CHAIN, LONG_CHAIN], HELPERS);
-}
-
-fn prints_positive<'a>(edition: &str, lines: impl IntoIterator<Item = &'a str>, helpers: &str) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        edition.to_owned() + "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n",
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n",
     )
     .unwrap();
-    for line in lines {
-        fs::write(root.join("src/main.aivl"), format!("{line}\n{helpers}\n")).unwrap();
+    for line in [CHAIN, LONG_CHAIN] {
+        fs::write(root.join("src/main.aivl"), format!("{line}\n{HELPERS}\n")).unwrap();
         let out = Command::new(KIT)
             .arg("run")
             .arg(root)

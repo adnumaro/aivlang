@@ -24,7 +24,7 @@ fixed within each task.
 | outline | Transition schema and clause names | 0/2 | 2/2 | 510 | 455 | 405 | 1,370 |
 
 Each task and profile pair had a fresh author instructed to use only
-[`task.md`](submissions/). The same author could correct a failed
+[`task.md`](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/onboarding/submissions). The same author could correct a failed
 `first.txt` once. The harness returns the compiler diagnostic or first failing
 vector plus the full card if initially withheld. The archive includes the exact
 `feedback.txt` and complete `repair.txt` for all three retries.

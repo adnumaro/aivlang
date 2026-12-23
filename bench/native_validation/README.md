@@ -14,7 +14,7 @@ The first invocation prints a report. The second rebuilds all fixtures and compa
 
 ## What runs
 
-The [onboarding submissions](../onboarding/submissions) supply the original worker pool and spaceship power rules. For each task, the harness creates one project and sends the same transition to `aivc cpp trialop.apply_event .` and `aivk build .`. The [Python models](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/onboarding/tasks) predict the complete result independently using net flows for workers and pulse-by-pulse accounting for energy. The [BEAM driver](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/onboarding/driver.escript) calls the compiled function. The [C++ runner](runner.cpp) calls the header under Clang at `-O2` with fatal UBSan checks.
+The [onboarding submissions](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/onboarding/submissions) supply the original worker pool and spaceship power rules. For each task, the harness creates one project and sends the same transition to `aivc cpp trialop.apply_event .` and `aivk build .`. The [Python models](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/onboarding/tasks) predict the complete result independently using net flows for workers and pulse-by-pulse accounting for energy. The [BEAM driver](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/onboarding/driver.escript) calls the compiled function. The [C++ runner](runner.cpp) calls the header under Clang at `-O2` with fatal UBSan checks.
 
 | Fixture | Inputs | Exact matching tuples | Expected native overflows | Native calls |
 |---|---:|---:|---:|---:|

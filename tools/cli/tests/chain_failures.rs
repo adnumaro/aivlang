@@ -64,47 +64,32 @@ fn check(root: &Path) -> Value {
 
 #[test]
 fn dropping_a_same_typed_step_needs_a_behavioral_or_contract_check() {
-    drop_each("", r#""0" |> one two three four five six"#, 8);
-}
-
-fn drop_each(edition: &str, expr: &str, expected_tokens: usize) {
-    let nested = !edition.is_empty();
+    let expr = r#""0" |> one two three four five six"#;
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    let manifest = format!(
-        "{edition}entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n"
-    );
+    let manifest = "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n";
     let require_three = format!("{manifest}[intent.'main.main']\nvia='main.three'\n");
     let write = |e: &str, steps: &str| {
-        let rhs = if nested {
-            format!("~p({e})")
-        } else {
-            format!("{e} print")
-        };
-        fs::write(
-            root.join("src/main.aivl"),
-            format!("main!Print = {rhs}{steps}"),
-        )
-        .unwrap();
+        let source = format!("main!Print = {e} print{steps}");
+        fs::write(root.join("src/main.aivl"), source).unwrap();
     };
-    if !nested {
-        write(expr, TYPED);
-        fs::write(root.join("aiv.toml"), &manifest).unwrap();
-        assert_eq!(execute(root), b"0123456\n");
-        let enc = tiktoken_rs::o200k_base_singleton();
-        println!(
-            "Helper tokens, plain {} and nominal {}",
-            enc.encode_ordinary(STEPS).len(),
-            enc.encode_ordinary(TYPED).len()
-        );
-    }
+    write(expr, TYPED);
+    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    assert_eq!(execute(root), b"0123456\n");
+    let enc = tiktoken_rs::o200k_base_singleton();
+    println!(
+        "Helper tokens, plain {} and nominal {}",
+        enc.encode_ordinary(STEPS).len(),
+        enc.encode_ordinary(TYPED).len()
+    );
     write(expr, STEPS);
     fs::write(root.join("aiv.toml"), &require_three).unwrap();
     assert_eq!(execute(root), b"0123456\n");
     let tokens: Vec<_> = make_equation_tokenizer(expr)
         .collect::<Result<_, _>>()
         .unwrap();
+    let expected_tokens = 8;
     assert_eq!(tokens.len(), expected_tokens);
     let mut missed = Vec::new();
     let mut caught = Vec::new();
@@ -113,7 +98,7 @@ fn drop_each(edition: &str, expr: &str, expected_tokens: usize) {
         let mut candidate = expr.to_owned();
         candidate.replace_range(start as usize..end as usize, "");
         write(&candidate, STEPS);
-        fs::write(root.join("aiv.toml"), &manifest).unwrap();
+        fs::write(root.join("aiv.toml"), manifest).unwrap();
         let report = check(root);
         if report["ok"] == false {
             assert!(
@@ -126,12 +111,10 @@ fn drop_each(edition: &str, expr: &str, expected_tokens: usize) {
             continue;
         }
         assert_ne!(execute(root), b"0123456\n", "{candidate}");
-        if !nested {
-            write(&candidate, TYPED);
-            let typed = check(root);
-            assert_eq!(typed["code"], "T001", "{candidate}: {typed}");
-            write(&candidate, STEPS);
-        }
+        write(&candidate, TYPED);
+        let typed = check(root);
+        assert_eq!(typed["code"], "T001", "{candidate}: {typed}");
+        write(&candidate, STEPS);
         missed.push(removed);
         fs::write(root.join("aiv.toml"), &require_three).unwrap();
         let guarded = check(root);

@@ -12,7 +12,7 @@ The trusted host supplies the editor bit, identity-bound receipt classification,
 
 ## Observations
 
-Run `just revision-check` with cached crates and OTP. The [offline replay](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/autonomous_revision.rs) compares JSON observations with the reference for each input, then compares every proposed test with both workers. Test generation takes a Cartesian product over the fixed domains. The first generation has 810 inputs. The revised generation adds older, current and future view generations for 2,430 inputs. Each author also supplied examples outside or overlapping that product. Both first answers matched all expected outcomes. The replay is deterministic verification of archived answers.
+At the [tag of dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3) run `just revision-check` with cached crates and OTP. The [offline replay](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/autonomous_revision.rs) compares JSON observations with the reference for each input, then compares every proposed test with both workers. Test generation takes a Cartesian product over the fixed domains. The first generation has 810 inputs. The revised generation adds older, current and future view generations for 2,430 inputs. Each author also supplied examples outside or overlapping that product. Both first answers matched all expected outcomes. The replay is deterministic verification of archived answers.
 
 | Requirement | Observation |
 |---|---|
