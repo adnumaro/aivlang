@@ -1,0 +1,306 @@
+bench/escapes/rule/d_noown/src/app.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/ui/prisma/runner.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1
+bench/arm64/unicode/trim/generate.escript
+  s_cbe35fd0f38c46::t_0f516d35cb4792 58
+bench/arm64/pattern/check.sh
+  s_cbe35fd0f38c46::t_2bd5e2ebf706be 116
+  s_cbe35fd0f38c46::t_7044d47867230f 117
+bench/escapes/orders/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/arm64/strings/lab.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1,3,5,7,11-12
+bench/savia/oracle/checks.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 13,18,22,41,43,50-51,53,76,84,92,96-99,111,113,115-117,124-126,145-146,149-150,153-155,169
+bench/escapes/targets/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-4
+bench/escapes/rule/base/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3,5-7,9-11,13-15
+bench/savia/oracle/runner.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1
+bench/arm64/targets/refused/src/app.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1
+tools/cli/src/check_rule/targets.rs
+  s_cbe35fd0f38c46::t_b4141b837a75f2 1320
+  s_cbe35fd0f38c46::t_d0c436821d4fed 700
+bench/escapes/orders/src/app.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/ui/prisma/checks.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 11,14,18-19,28,37,40-42,45,48,51,53,61,66-67,69-71,74,82,84-86,99,102
+bench/escapes/repair/missing_import/src/causal.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/escapes/shop/src/lib/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/escapes/rule/d_noown/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-2
+bench/escapes/repair/opposite_field/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-2
+bench/escapes/rule/negated/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/escapes/shop/src/app.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/escapes/result/in_tuple/src/main.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 2
+bench/escapes/rule/base/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/escapes/rule/wanted_strangers/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/arm64/targets/edges/src/app.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1
+bench/ui/activation/text/app.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 3,5,7,21,23,33-35,43,45,48-50
+bench/escapes/rule/r_gone/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3,5-7,9-11,13-15
+bench/arm64/unicode/fold/check.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 2-9,11
+bench/ui/replies/check.sh
+  s_cbe35fd0f38c46::t_2cb1dee3ab0cc9 46-48
+  s_cbe35fd0f38c46::t_d10e462aa7d414 49
+  s_cbe35fd0f38c46::t_c0883cf88cac2a 56
+bench/ui/equivalence/journey.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1-5,7-8,11-12,16,23,27,33-34,37,43-44
+bench/escapes/rule/d_grant/src/rule.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/escapes/rule/d_let/src/app.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/ui/oracle/runner.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1
+bench/escapes/rule/wanted_negated/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3-5,7-9,11-13
+bench/savia/frame/font.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1,33,85,184
+bench/escapes/rule/d_noown/src/rule.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/ui/activation/native/taps.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1,8,11,13
+bench/escapes/rule/d_let/src/rule.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-2
+bench/escapes/rule/cr_gone/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3,5-7,9-11,13-15
+bench/arm64/targets/refused/src/rule.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1
+bench/arm64/strings/main.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 2-5,7,11-12
+bench/ui/replies/src/lifetime.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1,3,5,7,9
+bench/ui/replies/src/mailbox.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1,3,5,7-8
+bench/escapes/rule/cr_base/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/escapes/repair/missing_import/src/casual.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/ui/equivalence/checks.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 11,25-26,31-33
+bench/arm64/pattern/recovery/pressure.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 3,7,12,16,21,24,29
+bench/escapes/rule/d_grant/src/app.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/ui/replies/src/routing.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1-3,12,14,17,27,29,31
+bench/escapes/repair/missing_import/src/main.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 3
+bench/arm64/strings.sh
+  s_cbe35fd0f38c46::t_0f516d35cb4792 39,41
+bench/escapes/rule/extra_alternative/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/arm64/targets/refused/src/domain.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1
+bench/qwen/numeric.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 3-10,60-62,82
+bench/ui/activation/focus/app.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 3,5-6,13,19,21,23
+bench/escapes/outcome/base/src/main.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 4
+bench/escapes/rule/negated/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3-5,7-9,11-13
+bench/escapes/repair/opposite_field/src/main.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 2-4,6-7
+bench/escapes/rule/wanted_two_values/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3-5,7-9,11-13
+bench/arm64/portable/domain.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1-3
+bench/ui/frame/surface.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 42-44,58,62,67,71,82,92-95,105
+bench/arm64/strings/prefix.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 2-8,13-21,25,29,33,38,43,48-52,54
+bench/ui/selector/checks.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 3-6,13,17-22,27-28,30,33-38,52
+bench/ui/equivalence/dom/frame.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1
+bench/escapes/rule/cr_base/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3,5-7,9-11,13-15
+bench/escapes/rule/own_gone/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3-5,7-9,11-13
+bench/escapes/result/one_path/src/main.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 4
+bench/arm64/strings/cases.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1,18,21
+bench/escapes/rule/wanted_strangers/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3-5,7-9,11-13
+bench/escapes/repair/missing_qualifier/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-2
+bench/escapes/rule/own_gone/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/escapes/rule/r_time/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/escapes/orders/src/rule.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3,5
+bench/arm64/kernels.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 38,43
+bench/escapes/rule/wanted_pair/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3-5,7-10,12-14
+bench/escapes/rule/extra_alternative/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3-5,7-9,11-13
+bench/escapes/outcome/tuple/src/main.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 4
+bench/ui/oracle/checks.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 15-17,19-27,29-39,41,44-46,48,53-55,57-58,68,71,76,79-81,86,88-91,93,96,98,101,104,107-109,112,114,117-120,127,129,131,134,137-139,143,145,147,150,154-157,160,162-164,166-167,172-177,185-186,191,194-200
+bench/escapes/repair/private_call/src/rules.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-2
+bench/escapes/rule/r_gone/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/ui/equivalence/slots.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1-2
+bench/arm64/targets/shapes/src/domain.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1-8
+bench/ui/replies/src/checks.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 18-19,23,25,28-29,31,35-36,38,40-43,46-48,51-54,57,60,63,69-70,72,77-79
+bench/ui/equivalence/native/domain.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1
+bench/ui/replies/src/state.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1-7
+bench/arm64/bytes/main.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 26,28,33,38,41,43,47
+bench/escapes/rule/d_let/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-2
+bench/escapes/rule/d_grant/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-2
+bench/arm64/targets/edges/src/domain.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1
+bench/escapes/outcome/one_path/src/orders.aivl
+  s_cbe35fd0f38c46::t_ac7b597efcea27 6-9
+bench/qwen/parity/trace.sh
+  s_cbe35fd0f38c46::t_0f516d35cb4792 12,14,32-33
+bench/escapes/outcome/guard/src/orders.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 6
+bench/arm64/portable/overflow.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 3,5
+bench/arm64/portable/view.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 2-7,9-11,13-16,18,20-21,23
+bench/arm64/unicode/trim/check.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 2-3,23,27,31,35
+bench/escapes/rule/own_copy/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3-5,7-9,11-13
+bench/ui/equivalence/dom/app.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 9,11-12,22,24,26
+  s_cbe35fd0f38c46::t_6ddbd2c70f2de8 1,3,5,15,18-20
+bench/ui/equivalence/patch.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1,5,9,11-13,15-16,21-23,26,28-29,31,36,40,43
+bench/escapes/outcome/base/src/orders.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 6-9
+bench/qwen/nfc/conformance.aivl
+  s_cbe35fd0f38c46::t_d54adb2070b69a 2,4,7-8,23
+bench/escapes/repair/opposite_name/src/main.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 2-4,6-7
+bench/escapes/rule/wanted_negated/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/escapes/repair/missing_qualifier/src/main.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 2-4,6-8
+bench/escapes/rule/wanted_listed/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/escapes/repair/opposite_name/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-2
+bench/savia/frame/frame.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1-2,31,33,36,39-40,56-61,68,70-77,86,88,100,103,107,112,123,125,127-129,132,134,149,151,158,162-163,179,181-182,206,208-212,262,272-273,280-282,291,297
+bench/escapes/result/in_guard/src/main.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 2
+bench/escapes/outcome/one_path/src/main.aivl
+  s_cbe35fd0f38c46::t_ac7b597efcea27 4
+bench/escapes/rule/wanted_pair/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/arm64/pattern/probe.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1-3,5,7,12,16,20,24,28,30
+bench/escapes/shop/src/shop/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/arm64/pattern/recovery/src/gate.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1,6
+bench/escapes/repair/missing_import/src/rules.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/arm64/pattern/recovery/replay.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 27,39,44,46-47
+bench/ui/selector/runner.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1
+bench/savia/native/terminal.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1,18,26,30-32,39-40,43-45,50,66,68,87-88,91-103,143,157-160,165,167,171,176,180
+bench/guards/src/main.aivl
+  s_cbe35fd0f38c46::t_b4141b837a75f2 6,10,14,19
+bench/escapes/rule/wanted_two_values/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/escapes/rule/extra_row/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3-5,7-10,12-14
+bench/ui/replies/src/client.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1,3,5,7,9,11,13,15,17
+bench/escapes/rule/own_copy/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/arm64/check.sh
+  s_cbe35fd0f38c46::t_d851fc4f300fe6 32-33
+bench/ui/equivalence/native/app.aivl
+  s_cbe35fd0f38c46::t_a1dd57d2101533 1-3,5,7-8
+bench/escapes/targets/src/project.aivl
+  s_cbe35fd0f38c46::t_ac7b597efcea27 45-46
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3-5
+  s_cbe35fd0f38c46::t_c220255d7b47e1 7,13,17,22,27,29,33,35,39,41,43,47
+bench/arm64/targets/edges/src/rule.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1,3,5,7,9,11,13,15,17,22,26,30,34,38
+bench/qwen/tokenizer.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 7-8
+bench/escapes/outcome/tuple/src/orders.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 5
+bench/arm64/targets/check.sh
+  s_cbe35fd0f38c46::t_0f516d35cb4792 33-37
+bench/arm64/targets/count.sh
+  s_cbe35fd0f38c46::t_0f516d35cb4792 19-20
+bench/escapes/rule/wanted_listed/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3-5,7-10,12-14
+bench/escapes/rule/extra_row/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/escapes/repair/missing_qualifier/src/rules.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1
+bench/escapes/outcome/guard/src/main.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 4
+bench/escapes/rule/cr_gone/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-6
+bench/escapes/repair/missing_import/src/domain.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1-2
+bench/escapes/rule/r_time/src/project.aivl
+  s_cbe35fd0f38c46::t_5def06f6cb29fd 1,3,5-7,9-11,13-15
+bench/arm64/targets/shapes/src/project.aivl
+  s_cbe35fd0f38c46::t_b7ff1efe28b4dd 1,3-5,7-9,11-13,15,19
+bench/escapes/replay.sh
+  s_cbe35fd0f38c46::t_f7b40fac04ab78 479-485,487
+bench/ui/activation/check.sh
+  s_cbe35fd0f38c46::t_1143bd2c9e7fe1 96
+bench/ui/install.sh
+  s_cbe35fd0f38c46::t_2b5e72e074b2e2 9,79
+packages/ui/INSTALL.md
+  s_cbe35fd0f38c46::t_5c57cafb15c7d0 5
+packages/ui/install.sh
+  s_cbe35fd0f38c46::t_d1da7655b85367 75,88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "722bbfe9a67eb6a9aa63a50be112997872947828",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
