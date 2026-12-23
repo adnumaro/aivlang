@@ -13,6 +13,7 @@ Objects model things. Functions model transformations. These ideas start from so
 | [Born with an opponent](#born-with-an-opponent) | Each operation grows up with its attacker | Proposal |
 | [A language without text](#a-language-without-text) | The compiler offers legal moves and the author picks | First attempt failed |
 | [Five forms for a list](#five-forms-for-a-list) | A list question names its rule instead of its recursion | Measured by hand |
+| [A control that nobody can reach](#a-control-that-nobody-can-reach) | The build presses every button and refuses one that is never live | Proposal |
 
 ## Keep every reading alive
 
@@ -154,6 +155,20 @@ holds node Node id flow = node.id == id && node.flow == flow
 Six equations rewritten by hand go from 225 to 122 tokens in o200k_base. That is the case for it. Against it, an author must learn five more names, and no recorded diagnostic comes from a wrong recursion.
 
 Nothing of this is built. The Kit refuses [a recursion that cannot end](reference.md#a-recursion-that-cannot-end), which needs no new name. The next author trial counts how many list recursions an author writes, how many are wrong and what they cost. That number decides.
+
+## A control that nobody can reach
+
+A view in [Aiv UI](ui.md#covered-controls) can declare a control that a cover always hides. It is a mistake, and nothing reports it. Looking at the first screen alone is the wrong check. It would refuse a page that opens with a dialog, and it would miss most real cases, which appear after a press.
+
+The view and the update are pure functions. So the build can walk. Start from the first model. Press every live control, keep each new model and repeat. A control that some view declares and that is live in no visited view fails the build.
+
+**The limit.** Models can be too many. Prisma combines two themes, three shapes, four palettes, nine layer counts and 99 editions. The walk needs a limit, and past it the answer must be "not proven". It must never be a pass.
+
+**Two correct views that it would refuse.** One control is uncovered only by a reply from a server, which no press produces. Another is uncovered only at a screen size that the walk did not try.
+
+**Why it is not built.** No recorded defect stands behind it, and it is a model checker rather than a fix.
+
+**First experiment.** Run the walk on Prisma and on the [keyboard fixture](../../bench/ui/activation/src/app.aivl). Count the states and the time. That number decides.
 
 ## Is this quantum programming?
 

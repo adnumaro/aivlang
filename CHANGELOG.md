@@ -22,6 +22,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - In edition 5, a refused spelling prints the finished line with every rule applied, and `aivk repair` rewrites the whole module in one step.
 - In edition 5, build a String with `name,count |> f"$0 ($1:d)"` and let other stages follow, as in `name,count |> f"$0 ($1:d)" print`. Number inputs and tuple elements from zero. Each input runs once in order. Only `:d` formats Int.
 - The [cold replay](bench/cold/oracle/README.md) limits the processor time of a program instead of its clock time, so a busy machine changes no result.
+- Retire [covered controls](docs/research/ui.md#covered-controls) in Aiv UI. A button under a filled layer no longer accepts Tab, Enter or a click, and a panel without an action no longer lets a click through. The shared layout computes the part of each control that is open. The browser and the ARM64 surface both read it. `design.Control` has a new last field, `open`, so a client that matches or builds that constructor needs one more argument. To upgrade a client, remove its copies of `design.aivl` and `layout.aivl` and run the installer again, which never replaces a file that differs.
+- Refuse a [control that paints nothing](docs/research/ui.md#controls-that-paint-nothing) in Aiv UI, and a control with a blank label. An invisible button took the click meant for the button that a person saw under it. A control takes a press only while some of its own paint shows, so one whose text is covered, off the canvas or without room is dead.
+- Decide in the shared layout whether a text has room. A text under 5 pixels, or in a box narrower than 0.6 or lower than half of its size, is not drawn on either surface.
+- Replay the same 61 taps in Chromium and on Linux ARM64 with `just ui-chromium` and `just ui-native`. Fifteen builds with a guard removed must fail at the check named for each. `just ui-chromium` also compares 1,000 random views with an independent painter. `bash bench/ui/activation/check.sh --text` compares the ink of 3,234 texts on both surfaces, and `--focus` records how much of the focus mark shows around a partly covered button.
+- Give Savia the same [view types](packages/ui/src/ui.aivl) as the library again. Its copy lacked `Area` and `Details` since the server-rendered forms added them, and `just ui-check` stopped at the installer test. The Savia terminal now shows both types. Its output did not change.
 
 ## 0.3.0-dev.3
 
@@ -107,7 +112,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Run `just ui-equivalence` to [replay selector edits](docs/research/ui.md#replay-a-moving-control). Compare incremental changes with a fresh projection, seed three defects in temporary copies and check browser focus and ARM64 pixels separately.
 - Run `just ui-replies` to [replay delayed and duplicate completions](docs/research/ui.md#replay-out-of-order-replies) against a synthetic editor. Check [reopening an editor](docs/research/ui.md#closing-and-reopening-the-editor), [concurrent owners](docs/research/ui.md#two-owners-with-identical-local-tickets) and late deliveries to a reused local route.
 - Keep [rounded buttons](docs/research/ui.md#check-activation) rectangular for input on both surfaces. Disable DOM controls with no area inside the canvas and give the narrow Prisma wordmark more room. Run `just ui-chromium` for actual clicks and keyboard input. Add a negative control for editing before a pending reply.
-- Check focus after resizing and clipping at every canvas edge in Chromium. Record the [limits of fully covered controls](docs/research/ui.md#fully-covered-controls) for keyboard and pointer input.
+- Check focus after resizing and clipping at every canvas edge in Chromium. Record the [limits of fully covered controls](docs/research/ui.md#covered-controls) for keyboard and pointer input.
 
 ## 0.2.0-dev.34
 

@@ -20,7 +20,7 @@ function reconcile(rows) {
   events = new Map()
   let cursor = root.firstElementChild
   for (const row of rows) {
-    const {id,tag,attrs,text,event} = row
+    const {id,tag,attrs,text,parts,event} = row
     let element = old.get(id)
     if (!element || element.localName !== tag) element = document.createElement(tag)
     if (event) events.set(element,event)
@@ -31,7 +31,9 @@ function reconcile(rows) {
     for (const [key,value] of Object.entries(attrs)) {
       if (element.getAttribute(key) !== value) element.setAttribute(key,value)
     }
-    if (element.textContent !== text) element.textContent = text
+    if (tag !== 'button') {
+      if (element.textContent !== text) element.textContent = text
+    } else if (element.innerHTML !== parts) element.innerHTML = parts
     if (element !== cursor) root.insertBefore(element,cursor)
     cursor = element.nextElementSibling
   }
@@ -58,7 +60,8 @@ function draw() {
     const matches = root.children.length === fresh.content.children.length &&
       Array.from(root.children).every((el,i) => {
         const other = fresh.content.children[i]
-        return el.cloneNode(false).isEqualNode(other.cloneNode(false)) && el.textContent === other.textContent
+        return el.cloneNode(false).isEqualNode(other.cloneNode(false)) && el.textContent === other.textContent &&
+          (el.localName !== 'button' || el.innerHTML === other.innerHTML)
       })
     if (!matches) throw Error('Incremental and full DOM projections differ')
     console.info('Aiv UI matched the full projection',rows.length)
@@ -66,7 +69,7 @@ function draw() {
   updateEffect(rows,old)
 }
 root.addEventListener('click', e => {
-  const press = events.get(e.target)
+  const press = events.get(e.target.closest('button'))
   if (!press) return
   model = app.receive(model,press.name,press.key,press.value)
   draw()

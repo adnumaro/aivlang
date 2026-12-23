@@ -1,0 +1,1 @@
+pub type Model { Model(value: String, step: Int) }

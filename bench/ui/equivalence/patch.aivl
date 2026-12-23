@@ -19,8 +19,8 @@ find rows:List(slots.Slot) item:design.Item position index = case rows
     False -> find(rest,item,position,index+1)
 
 same before:design.Kind after:design.Kind index:Int position:Int = case #(before,after)
-  #(design.Control(_,a,k,_,_),design.Control(_,b,j,_,_)) -> a == b && k == j
-  #(design.Control(_,_,_,_,_),_) | #(_,design.Control(_,_,_,_,_)) -> False
+  #(design.Control(_,a,k,_,_,_),design.Control(_,b,j,_,_,_)) -> a == b && k == j
+  #(design.Control(_,_,_,_,_,_),_) | #(_,design.Control(_,_,_,_,_,_)) -> False
   _ -> index == position
 
 apply old edits:List(slots.Edit) = case edits
@@ -40,5 +40,5 @@ content rows:List(slots.Slot) = case rows
 handle rows:List(slots.Slot) name:String key:Int = case rows
   [] -> 0
   [row, ..rest] -> case row.item.kind
-    design.Control(_,action,id,_,_) if action == name && id == key -> row.handle
+    design.Control(_,action,id,_,_,_) if action == name && id == key -> row.handle
     _ -> handle(rest,name,key)
