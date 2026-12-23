@@ -1,29 +1,29 @@
-start initial:Int = frame.Run(journey.at(initial),0)
+start initial Int = Run(model: journey.at(initial),step: 0)
 
-view run:frame.Run width:Int = journey.view(run.model)
+view run Run width Int = journey.view(run.model)
 
-draw run:frame.Run w:Int h:Int =
+draw run Run w Int h Int =
   run.step < 0 -> []
   _ -> journey.project(run.model,w,h)
 
-focus = state.Press(0,"mode",40,"year")
+focus = Press(revision: 0,name: "mode",key: 40,value: "year")
 
-request step:Int =
-  step == 4 -> state.Press(3,"order",30,"forward")
+request step Int =
+  step == 4 -> Press(revision: 3,name: "order",key: 30,value: "forward")
   _ -> journey.press(step)
 
-receive run:frame.Run name:String key:Int value:String =
+receive run Run name String key Int value String =
   let p = request(run.step)
   let next = journey.advance(run.model,p)
-  name != p.name || key != p.key || value != p.value -> frame.Run(run.model,0-1)
-  next != journey.at(run.step+1) -> frame.Run(run.model,0-1)
-  _ -> frame.Run(next,run.step+1)
+  name != p.name || key != p.key || value != p.value -> Run(model: run.model,step: 0-1)
+  next != journey.at(run.step+1) -> Run(model: run.model,step: 0-1)
+  _ -> Run(model: next,step: run.step+1)
 
-reference step:Int = step |> journey.at journey.view
+reference step Int = step |> journey.at journey.view
 
-items step:Int = journey.draw(step,412,320)
+items step Int = journey.draw(step,412,320)
 
-verdict step:Int same:Bool retained:Bool focused:Bool =
+verdict step Int same Bool retained Bool focused Bool =
   !same -> "dom-rebuild-failed"
   !retained -> "dom-identity-failed"
   !focused -> "dom-focus-failed"

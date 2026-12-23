@@ -10,7 +10,6 @@ probe() {
     local name=$1 expression=$2 expected=$3 reason= project="$dir/$1" status=0
     mkdir -p "$project/src"
     cat > "$project/aiv.toml" <<'END'
-edition = 4
 entry = "main"
 [modules.main]
 imports = ["aiv/console","aiv/json","aiv/text"]
@@ -114,8 +113,8 @@ done
 probe pattern-1023 'pattern(1023)' hit
 probe pattern-1024 'pattern(1024)' hit
 probe pattern-1025 'pattern(1025)' miss
-probe both-limit 'both()' miss
-probe short-circuit 'skip()' miss
+probe both-limit 'both' miss
+probe short-circuit 'skip' miss
 probe depth-32 'depth(32)' hit
 probe depth-33 'depth(33)' hit '32 nested groups'
 probe repeat-128 'subject(128,"a{128}")' hit

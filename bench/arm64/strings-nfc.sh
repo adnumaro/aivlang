@@ -23,7 +23,6 @@ lab="$dir/explicit"
 mkdir -p "$lab/src"
 cp "$fixture"/{cases,lab}.aivl examples/qwen/src/{nfc,nfc_data}.aivl "$lab/src/"
 cat > "$lab/aiv.toml" <<'END'
-edition = 4
 entry = "lab"
 [modules.lab]
 imports = ["aiv/console","aiv/machine","cases","nfc"]

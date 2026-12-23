@@ -1,3 +1,1 @@
-import state
-
-pub type Run { Run(model: state.Model, step: Int) }
+Run(model Model, step Int)

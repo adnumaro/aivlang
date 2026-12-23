@@ -1,7 +1,7 @@
 main!Print =
-  let policy = domain.Policy(2, "two")
-  announce(allowed(3, policy))
-allowed count policy:domain.Policy = rules.quorum(count, policy.minimum)
+  let policy = Policy(maximum: 2, label: "two")
+  3, policy |> allowed announce
+allowed count policy Policy = rules.quorum(count, policy.minimum)
 announce permit!Print = case permit
-  True -> ~p"allowed"
-  False -> ~p"denied"
+  True -> print("allowed")
+  False -> print("denied")

@@ -24,7 +24,6 @@ pair() {
     mkdir -p "$project/src"
     cp "bench/arm64/portable/$1.aivl" "$project/src/main.aivl"
     cat > "$project/aiv.toml" <<'END'
-edition = 4
 entry = "main"
 [modules.main]
 exports = ["main"]

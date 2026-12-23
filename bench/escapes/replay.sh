@@ -476,15 +476,15 @@ check_refuses T1 T004 result/one_path
 check_refuses T1 T004 result/in_tuple
 check_refuses T1 T004 result/in_guard
 
-# An older Kit refuses the edition itself.
-if printf 'main!Print = print("a")\n' | "$kit" single --edition 5 --check >/dev/null 2>&1; then
-  check_refuses E1 P012 edition5/constant
-  check_refuses E2 P003 edition5/side_by_side
-  check_refuses E2 P008 edition5/twice
-  out=$("$kit" check "$here/edition5/deadlock" 2>&1)
-  case "$out" in OK*) closed "E3 edition5/deadlock" ;; *) still "E3 edition5/deadlock" "$(first "$out")" ;; esac
+# An older Kit reads another syntax.
+if printf 'main!Print = print("a")\n' | "$kit" single --check >/dev/null 2>&1; then
+  check_refuses E1 P012 syntax/constant
+  check_refuses E2 P003 syntax/side_by_side
+  check_refuses E2 P008 syntax/twice
+  out=$("$kit" check "$here/syntax/deadlock" 2>&1)
+  case "$out" in OK*) closed "E3 syntax/deadlock" ;; *) still "E3 syntax/deadlock" "$(first "$out")" ;; esac
 else
-  skip "E1 E2 E3" "Edition 5"
+  skip "E1 E2 E3" "the one syntax"
 fi
 
 if has check-targets; then

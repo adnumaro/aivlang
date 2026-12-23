@@ -1,4 +1,3 @@
-edition = 5
 entry = 'main'
 [modules.main]
 exports = ['main']

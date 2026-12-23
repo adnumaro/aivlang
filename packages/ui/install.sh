@@ -72,11 +72,7 @@ sections() {
                 next
             }
             if (root && !package_file) {
-                if (/^edition[ \t]*=[ \t]*4[ \t]*(#.*)?$/) edition++
-                if (/^edition[ \t]*=[ \t]*5[ \t]*(#.*)?$/) {
-                    if (count > 1) fail("Edition 5 accepts --core only. The components are written in Edition 4.")
-                    edition++
-                }
+                if (/^["\047]?edition/) fail("Aiv has one syntax. Remove the edition line.")
                 if (/^entry[ \t]*=/) entry++
                 if (/^["\047]?modules/) fail("Use [modules.NAME] tables.")
             }
@@ -89,7 +85,7 @@ sections() {
         }
         END {
             if (failed) exit 1
-            if (edition != 1 || entry != 1) fail("Expected edition 4 or 5 and an explicit entry.")
+            if (entry != 1) fail("Expected an explicit entry.")
             for (i=1; i<=count; ++i) {
                 name = order[i]
                 if (!(name in expected)) fail("Missing package table for " name ".")

@@ -16,8 +16,8 @@ fixtures=tools/cli/tests/fixtures
 # The two decisions that tools/cli/tests/check_rule.rs assembles from bench/readings.
 decision() {
     mkdir -p "$stage/$1/src"
-    printf "edition = 4\nentry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['main']\nimports = ['domain']\n[modules.domain]\nexports = []\n" > "$stage/$1/aiv.toml"
-    printf 'main!Print = ~p"never started"\n' > "$stage/$1/src/app.aivl"
+    printf "entry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['main']\nimports = ['domain']\n[modules.domain]\nexports = []\n" > "$stage/$1/aiv.toml"
+    printf 'main!Print = print("never started")\n' > "$stage/$1/src/app.aivl"
     cp "$2" "$stage/$1/src/rule.aivl"
     cp bench/readings/grid/src/domain.aivl "$stage/$1/src/"
 }

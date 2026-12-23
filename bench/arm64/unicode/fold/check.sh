@@ -25,7 +25,6 @@ rustc --edition 2021 bench/arm64/unicode/fold/data.rs -o "$dir/pack"
 cmp runtime/native/casefold.aivl "$dir/casefold.aivl"
 cp "$dir/pairs.aivl" bench/arm64/unicode/fold/check.aivl "$dir/src/"
 cat > "$dir/aiv.toml" <<'END'
-edition = 4
 entry = "check"
 [modules.check]
 imports = ["aiv/console","aiv/json","pairs"]

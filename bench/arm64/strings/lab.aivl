@@ -1,13 +1,13 @@
-main!Machine,Print = emit(cases.rows())
+main!Machine,Print = emit(cases.rows)
 
-emit rows:List(String)!Machine,Print = case rows
+emit rows!Machine,Print = case rows
   [] -> 0
-  [text, ..rest] -> line(nfc.normalize(text),rest)
+  [text, ..rest] -> text |> nfc.normalize line(rest)
 
-line address:Int rest:List(String)!Machine,Print =
+line address rest!Machine,Print =
   address == 0 -> 71
   _ -> write(address,rest)
 
-write address:Int rest:List(String)!Machine,Print =
-  let _ = ~p(machine.str(address))
+write address rest!Machine,Print =
+  let _ = address |> machine.str print
   emit(rest)

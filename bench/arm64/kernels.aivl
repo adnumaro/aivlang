@@ -35,12 +35,12 @@ clock!Machine =
   machine.sys(113,1,spec,0,0,0,0) != 0 -> machine.sys(93,72,0,0,0,0,0)
   _ -> machine.load(spec)*1000000000+machine.load(spec+8)
 
-time label:String reps:Int kind:Int lanes:Int w x dst!Machine,Print =
+time label String reps kind lanes w x dst!Machine,Print =
   let _ = run(1,kind,w,x,dst)
   let start = clock()
   let _ = run(reps,kind,w,x,dst)
   let elapsed = clock()-start
-  let _ = ~p(machine.dump(#{kernel:label,iterations:reps,ns:elapsed,bytes:lanes*4}))
+  let _ = #{kernel:label,iterations:reps,ns:elapsed,bytes:lanes*4} |> machine.dump print
   capture(dst,lanes*4)
 
 capture p n!Machine =

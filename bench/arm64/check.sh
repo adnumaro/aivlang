@@ -29,8 +29,8 @@ for test_case in codec native; do
     echo "$actual"
     test "$actual" = "$test_case-ok"
 done
-# A decimal slot of Edition 5 prints as it does on OTP.
-sed 's/edition = 4/edition = 5/' examples/arm64/aiv.toml > "$stage/aiv.toml"
+# A decimal slot prints as it does on OTP.
+cp examples/arm64/aiv.toml "$stage/aiv.toml"
 cp tools/cli/tests/fixtures/arm64/decimal.aivl "$stage/src/main.aivl"
 compile
 test "$(run_elf)" = "$(printf '%s\n' '0 and 42' '[-9223372036854775808]' '[9223372036854775807]' '500000!')"

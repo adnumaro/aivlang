@@ -36,9 +36,9 @@ invalid() {
         cp "$fixture/aiv.toml" "$where/"
         file="$where/src/main.aivl"
         if [[ $expected == P001 ]]; then
-            printf 'main!Print = ~p"%s"\n' "$3" > "$file"
+            printf 'main!Print = print("%s")\n' "$3" > "$file"
         else
-            printf 'main!Print = ~p"%b"\n' "$3" > "$file"
+            printf 'main!Print = print("%b")\n' "$3" > "$file"
         fi
         local build=("$kit" build "$where")
         if [[ $target == arm ]]; then build+=("${flags[@]}"); fi
@@ -64,7 +64,6 @@ prefix="$dir/prefix"
 mkdir -p "$prefix/src"
 cp "$fixture/prefix.aivl" "$prefix/src/main.aivl"
 cat > "$prefix/aiv.toml" <<'END'
-edition = 4
 entry = "main"
 [modules.main]
 imports = ["aiv/console"]

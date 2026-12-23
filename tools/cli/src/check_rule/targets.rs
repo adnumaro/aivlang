@@ -658,7 +658,6 @@ struct Program {
 /// the rule's own modules and what they import.
 fn program(
     app: &project::Checked,
-    table: &Value,
     sources: &Sources,
     (at, suite): (usize, &Suite),
     (i, case): (usize, &Case),
@@ -698,7 +697,7 @@ fn program(
     harness.define(&entry, "main", &body);
 
     let list = |names: &BTreeSet<String>| format!("{:?}", names.iter().collect::<Vec<_>>());
-    let mut manifest = format!("edition = {}\nentry = {entry:?}\n", table["edition"]);
+    let mut manifest = format!("entry = {entry:?}\n");
     let mut needed: Vec<String> = Vec::new();
     let mut modules = Sources::new();
     for (name, module) in harness.modules {
@@ -1312,15 +1311,13 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
     let original = project::config(&args.path)?;
     let beside = project::Beside::read(&args.path)?;
     let app = project::check_config(&original, &mut sources.clone(), &beside)?;
-    let table: Value = toml::from_str(&original)
-        .map_err(|e| invalid(show::Message::framed("".into(), &e.to_string())))?;
     let (suites, digest) = read(&args.cases)?;
     let mut names: Vec<(&Suite, &Case)> = Vec::new();
     let mut programs = Vec::new();
     for (at, suite) in suites.iter().enumerate() {
         for case in &suite.cases {
             let place = (at, suite);
-            programs.push(program(&app, &table, sources, place, (names.len(), case)));
+            programs.push(program(&app, sources, place, (names.len(), case)));
             names.push((suite, case));
         }
     }

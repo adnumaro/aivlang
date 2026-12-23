@@ -6,7 +6,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/aiv-ui.XXXXXXXX")
 trap 'rm -r "$work"' EXIT
 base="$work/initial project"
 mkdir -p "$base/src"
-printf 'edition = 4\nentry = "main"\n\n[modules.main]\nexports = ["main"]' > "$base/aiv.toml"
+printf 'entry = "main"\n\n[modules.main]\nexports = ["main"]' > "$base/aiv.toml"
 printf 'main = 42\n' > "$base/src/main.aivl"
 install_ui() { bash packages/ui/install.sh "$@"; }
 refuse() {
@@ -76,7 +76,7 @@ for fixture in edition source policy nested duplicate edited; do
     project="$work/$fixture"
     if [[ $fixture == edited ]]; then cp -R "$client" "$project"; else cp -R "$base" "$project"; fi
     case "$fixture" in
-        edition) sed 's/edition = 4/edition = 3/' "$base/aiv.toml" > "$project/aiv.toml" ;;
+        edition) { echo 'edition = 4'; cat "$base/aiv.toml"; } > "$project/aiv.toml" ;;
         source|edited) printf '// Local edits\n' >> "$project/src/layout.aivl" ;;
         policy) printf '\n[modules.layout]\ngrants = ["Machine"]\n' >> "$project/aiv.toml" ;;
         nested) printf '\n[modules."ui"]\nexports = []\n' >> "$project/aiv.toml" ;;

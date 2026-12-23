@@ -93,7 +93,7 @@ case "${1:-}" in
         jobs=()
         reject browser no-cover "$rules" "$uncovered" 'Keyboard step 9 focus=Covered value=Covered' & jobs+=($!)
         reject browser open-panel "$rules" "$panels" 'Keyboard step 10 focus=Masked value=Masked' & jobs+=($!)
-        reject browser open-control "$rules" 's/  design.Control(_,_,_,_,_,_) -> True/  design.Control(_,_,_,_,_,_) -> False/' 'Keyboard step 10 focus=Under value=Under' & jobs+=($!)
+        reject browser open-control "$rules" 's/^  Control(..) -> True/  Control(..) -> False/' 'Keyboard step 10 focus=Under value=Under' & jobs+=($!)
         for job in "${jobs[@]}"; do wait "$job"; done
         jobs=()
         reject browser solid-glass "$rules" '/^covers /,/^$/s/item.rule.fill >= 0/item.rule.fill >= 0-1/' 'Keyboard step 14 focus=Slim value=Slim' & jobs+=($!)
