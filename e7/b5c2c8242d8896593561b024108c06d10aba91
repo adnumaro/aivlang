@@ -1,0 +1,23 @@
+bench/escapes/README.md
+  s_9fe5af6fc45430::t_a30e2a7f0a81eb 125
+compiler/transition/src/show.rs
+  s_9fe5af6fc45430::t_b89d17c516ee9c 663-667
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_caca0e59fea5f5 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e7b5c2c8242d8896593561b024108c06d10aba91",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
