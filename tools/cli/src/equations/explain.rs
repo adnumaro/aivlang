@@ -199,6 +199,20 @@ fn owner(
     }
 }
 
+/// `"a" + "b"`, as other languages join text.
+fn joined(module: &str, source: &str, plus: &Spanned) -> Diagnostic {
+    let range = plus.0 as usize..plus.2 as usize;
+    let why = "+ adds numbers. <> joins text.";
+    respelled(
+        "T001",
+        module,
+        source,
+        range.start,
+        why,
+        vec![(range, "<>".into())],
+    )
+}
+
 pub(crate) fn explain(
     mut error: Diagnostic,
     source: &str,
@@ -248,6 +262,11 @@ pub(crate) fn explain(
             "A guard compares local names and values. {name} has parameters or effects, or it calls this equation. Bind its result with let above the case."
         ).into();
         return error;
+    }
+    if error.message.contains("To join two strings together")
+        && let Some(plus) = tokens.iter().find(|t| t.0 as usize == at)
+    {
+        return joined(&error.module, source, plus);
     }
     if error
         .message
@@ -390,7 +409,6 @@ pub(crate) fn explain(
         if let Some(better) = slot(&error.module, source, &tokens, at, &given, has) {
             return better;
         }
-        // `"a" + "b"`, as other languages join text.
         let place = tokens.iter().position(|t| t.0 as usize == at);
         let beside = place.into_iter().flat_map(|i| [i + 1, i.wrapping_sub(1)]);
         let plus = |i: &usize| matches!(tokens.get(*i), Some((_, Token::Plus, _)));
@@ -398,9 +416,7 @@ pub(crate) fn explain(
         if let Some(i) = beside.into_iter().find(plus)
             && (given == "String" || text(i - 1) || text(i + 1))
         {
-            let change = vec![(tokens[i].0 as usize..tokens[i].2 as usize, "<>".to_owned())];
-            let why = "+ adds numbers. <> joins text.";
-            return respelled("T001", &error.module, source, at, why, change);
+            return joined(&error.module, source, &tokens[i]);
         }
         if wanted == "String" && given == "Int" {
             error.message =
