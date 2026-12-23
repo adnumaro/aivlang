@@ -1,0 +1,9 @@
+entry = "main"
+
+[modules.main]
+imports = ["aiv/console", "chapter"]
+exports = ["main"]
+grants = ["Print"]
+
+[modules.chapter]
+exports = ["sample", "key"]

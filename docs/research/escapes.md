@@ -19,6 +19,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Found later, in the comparison with recorded replies | 13, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
 | Found later, in the unreleased Edition 5 | 3, all fixed |
+| Found in the same syntax before it landed | 6, all fixed |
 | Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 
 ## What happened
@@ -403,6 +404,40 @@ Edition 5, which became [the one syntax of Aiv](reference.md#functions-and-decis
 **E3 is a rule that asked one judge.** P010 compared the signatures that the compiler infers. The host reads the same annotation for another reason and was never asked. The rule now fires only if the whole project passes every rule without the annotation. A test takes every starter and example, adds, respells and removes its annotations, writes only what each refusal prints and expects the source back.
 
 Two more defects of the same review stopped a command and hid nothing. `fill` and `compose` refused a body that said less about a parameter than the old one. `check-targets` wrote its programs in Edition 4 for a project of Edition 5. One test then took a project through every command of each Kit and compared how each one ended with its Edition 4 twin. Today the [same test](../../tools/cli/tests/every_command.rs) states how each command ends, and a new command fails it until it has a step.
+
+## The syntax before it landed
+
+The tree of the one syntax was reviewed again at `83a3b5aa`, with 4,578 passing offline tests and dev.5 as the reference for the old meaning. The verdict was "do not publish". 99 old programs had no different answer when both Kits accepted them. What failed was the way from one Kit to the other, and three rules that did not reach every place.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| E4 | `domain.Move(to,from)` gave the first value to the first field. The Kit printed `Move(to,from)` as a finished row, which takes fields by name. After two repairs a program that said "alice pays bob" said "bob pays alice" | Yes without looking | Fixed |
+| E5 | A guard outside the module built an owned value, as in `q if q == Reviewed("pin!")`, and learned a secret by asking | Another shape | Fixed |
+| E6 | `[x, ..rest] -> xs \|> sum add(x)` never ends and T006 did not see it, while `sum(xs)` was refused | Another shape | Fixed |
+| E7 | P012 printed `User(id: value, by) if value == id`, and the Kit refused that row for a reason that was false | Yes without looking | Fixed |
+| E8 | `"total $n"` with an Int got the row `f"total $n"`, which the Kit refuses | Yes without looking | Fixed |
+| E9 | `examples/worker` answered `{"page":"3"}` in another way after it was converted. Nobody had compared the answers | Wrong model | Kept, and in the changelog |
+
+**E4, E7 and E8 have one cause.** A row counted as finished because it parsed, and nobody ran the program before and after. Now a refusal with several readings holds each one as an edit. The Kit places it, applies what needs no decision, and prints the row only if the program accepts it. If not, it says why. `aivk repair` writes none of them.
+
+**E4 is wider than its report.** The rule for the fix named the evidence: a module in front, or a `_` in a place. `Move(to, from)` without either is accepted as well, and an author who counts places writes exactly that. So a value for each field has to stand in the declared order or have a label. That is a new refusal of the syntax and no program of this tree needed a change for it. `Move(to, ..)` stays the field `to`, because nothing else says so in one word.
+
+**E5 and E6 are not three more cases.** Every other expression asked whether a name of another module is private. A guard and a constant found the name in a second place of the compiler that did not ask. There is one answer now, so T008 and T009 need no list of positions. T006 already read the typed program, where a pipe is a list of bindings, but it stopped at the first name. It follows a name back to its value now.
+
+**What Aiv itself could have prevented.** E4 needed a language in which a position never means anything, which is the rule that this syntax had written down and the repair had not kept. E5 would not exist if the compiler had one function that finds a name, and nothing in Aiv can say that about Rust. E6 to E8 are properties that a program can check and a reader cannot: every spelling of one program gets one verdict, and every row that is offered is accepted. Three tests hold them now. They try 1,674 orders of field names, 600 programs of the editions before and 244 readings, and their answers never come from the Kit. While they were written they found a seventh fault that nobody had reported: in `User(id: by, by: id)` the printed row used `by` twice.
+
+**E9 came from a claim that was too wide.** The author had said that every converted project compiles to the same instructions. Compared function by function with the Kit of dev.5, that holds for 19 examples: approval, booking, catalog, documents, editor, entities, equations, errors, external, narrative, outbound, payments, privacy, protocol, records, review, savia, shipments and tasks. Nine were written again, because the converter does not read their edition or because the old form has no counterpart:
+
+| Written again | What shows that it answers the same |
+|---|---|
+| chapters, hello, intent, publishing, stream, transfer | Both Kits print the same text. These programs take no input |
+| reservation | The same vote on 331,776 pairs of request and state, from 24 awkward values in each of four fields |
+| notebook | The same answer to 47 requests with the same values |
+| worker | The same answer to 46 of 47. A page as text was read as a number and is now refused, as everywhere else in Aiv |
+
+arm64, prisma, qwen and selector need another Kit or a library beside them, and `rejected` is refused on purpose. Their own checks run them.
+
+A replacement in a test can also match nothing after a conversion, and then the test passes on an unchanged program. One in `delivery_postgres` did. The reviewer instrumented 1,909 replacements and found no other.
 
 ## Patterns that missed
 

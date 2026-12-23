@@ -504,8 +504,24 @@ if printf 'main!Print = print("a")\n' | "$kit" single --check >/dev/null 2>&1; t
   check_refuses E2 P008 syntax/twice
   out=$("$kit" check "$here/syntax/deadlock" 2>&1)
   case "$out" in OK*) closed "E3 syntax/deadlock" ;; *) still "E3 syntax/deadlock" "$(first "$out")" ;; esac
+  # The Kit asks which one is meant, and repair writes nothing.
+  out=$("$kit" check "$here/syntax/swapped" 2>&1; "$kit" repair "$here/syntax/swapped" 2>&1)
+  case "$out" in
+    *"For the fields at these places, write Move(from: to, ..) -> to"*'"action":"repair"'*) still "E4 syntax/swapped" "repair chooses" ;;
+    *"For the fields at these places, write Move(from: to, ..) -> to"*) closed "E4 syntax/swapped" ;;
+    *) still "E4 syntax/swapped" "$(first "$out")" ;;
+  esac
+  check_refuses E5 T008 syntax/guarded
+  check_refuses E6 T006 syntax/piped
+  out=$("$kit" check "$here/syntax/label" 2>&1)
+  case "$out" in OK*) closed "E7 syntax/label" ;; *) still "E7 syntax/label" "$(first "$out")" ;; esac
+  out=$("$kit" check "$here/syntax/dollar" 2>&1)
+  case "$out" in
+    *'write total n = f"total $n:d"'*) closed "E8 syntax/dollar" ;;
+    *) still "E8 syntax/dollar" "$(printf '%s' "$out" | grep -m1 'For the value')" ;;
+  esac
 else
-  skip "E1 E2 E3" "the one syntax"
+  skip "E1 E2 E3 E4 E5 E6 E7 E8" "the one syntax"
 fi
 
 if has check-targets; then

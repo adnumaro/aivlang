@@ -22,7 +22,7 @@ Without a Kit the script says so and exits 2.
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `58 closed, 7 open, 1 groups skipped` and the native Kit `67 closed, 7 open, 1 groups skipped`. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, N22, P3 and T1 three times on both. E1 to E3 need a Kit with the one syntax. The counts of older Kits on this page were taken without them. Older native Kits leave these open, and N13 to N17 and N19 too:
+N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `63 closed, 7 open, 1 groups skipped` and the native Kit `72 closed, 7 open, 1 groups skipped`. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, N22, P3 and T1 three times on both. E1 to E8 need a Kit with the one syntax. The counts of older Kits on this page were taken without them. Older native Kits leave these open, and N13 to N17 and N19 too:
 
 | Kit | Open among N1 to N11 |
 |---|---|
@@ -115,6 +115,11 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | E2 | `syntax/side_by_side` | `aivk check` | `f23b6ecc`, unreleased | P007 with `Write Shape = Round \| Paid \| Flat`, which makes `Paid` an alternative of `Shape` | P003 with both readings |
 | E2 | `syntax/twice` | `aivk check` | `f23b6ecc`, unreleased | `OK`. The `Paid` of this module hides the one of `domain` | P008 naming both |
 | E3 | `syntax/deadlock` | `aivk check` | `f23b6ecc`, unreleased | P010 with the annotation and H005 without it, so no program passes | `OK` |
+| E4 | `syntax/swapped` | `aivk check`, `aivk repair` | `83a3b5aa`, unreleased | P008 with `Write Move(to, ..) -> to`, which reads the other field | P009 with a row for the names and one for the places, and no repair |
+| E5 | `syntax/guarded` | `aivk check` | `83a3b5aa`, unreleased | `OK` | T008 |
+| E6 | `syntax/piped` | `aivk check` | `83a3b5aa`, unreleased | `OK`, and the program never ends | T006 |
+| E7 | `syntax/label`, with the row that P012 printed | `aivk check` | `83a3b5aa`, unreleased | T001, because a label counted as a name | `OK` |
+| E8 | `syntax/dollar` | `aivk check` | `83a3b5aa`, unreleased | P007 with `f"total $n"` for an Int | P007 with `f"total $n:d"` |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
 

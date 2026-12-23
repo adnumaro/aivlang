@@ -26,7 +26,7 @@ Aiv has [one syntax](reference.md#functions-and-decisions). Editions 1 to 4 and 
 
 [Request reading](ideas.md#read-a-request-before-implementing-it) was tried on six stored replies, which gave three open decisions. They are [at the tag](../../bench/readings/README.md) of dev.3, and the tests use replies written for them. Thirteen spellings of one rule gave the same three in review. The Kit compares rules and never judges them: six equal answers can all be wrong. Replies whose limits cross give more decisions than a person counts. No new author has used the ticket.
 
-The [review record](escapes.md) keeps the 70 cases that review found in this work after its authors' tests passed. A diagnostic can still [repeat a text of `aiv.toml` without quotes](escapes.md#three-more-in-what-the-kit-prints), so a forged verdict can stand inside its line.
+The [review record](escapes.md) keeps the 76 cases that review found in this work after its authors' tests passed. A diagnostic can still [repeat a text of `aiv.toml` without quotes](escapes.md#three-more-in-what-the-kit-prints), so a forged verdict can stand inside its line.
 
 The ARM64, JavaScript and Aiv UI experiments joined this branch on 22 December 2026. The merge adapted two calls to the current checker and removed the retired PostgreSQL driver files from the [Kit source identity](../../tools/cli/build.rs). On the merged tree `just offline` passed 4,491 tests. `just arm64-check` executed the fixtures in a read-only Linux ARM64 container without a network. The Qwen checkpoint, the browser pages and the pixel adapter were not run again.
 

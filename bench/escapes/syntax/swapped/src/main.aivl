@@ -1,0 +1,6 @@
+main!Print = Move(from: "alice", to: "bob") |> payer id print
+
+id s = s
+
+payer m = case m
+  domain.Move(to, _) -> to
