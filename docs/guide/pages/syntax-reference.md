@@ -11,7 +11,7 @@ This page collects the rules about how to write Aiv: lines, names, literals and 
 - `let` lines, decision rows and the rows of a `case` go two spaces in. Steps below an arrow go two more.
 - A declaration of a type can continue on the next line, two spaces in.
 - Empty lines and spaces around operators do not change anything.
-- A text has to end on the line on which it starts. Write `\n` for a line break.
+- A string has to end on the line on which it starts. Write `\n` for a line break.
 - There are no comments and no import lines.
 
 A long expression cannot be cut in two:
@@ -84,7 +84,7 @@ P007 · An equation starts with its name. Write greet name = "Hi " <> name
 <<"A":utf8>> == <<65>>
 ```
 
-Inside a text, `\"` is a quote, `\\` a backslash, `\n` a line break, `\r` a carriage return, `\t` a tab and `\u{...}` a character by its number.
+Inside a string, `\"` is a quote, `\\` a backslash, `\n` a line break, `\r` a carriage return, `\t` a tab and `\u{...}` a character by its number.
 
 ## Files of a project
 

@@ -59,7 +59,7 @@ There is one reply for each event:
 
 The three answers that `run` gives by itself.
 
-`success` is for a change that worked, `conflict` for a number that comes back with other data, and `stale` for a change based on an old version. They can be texts, numbers or a type of yours.
+`success` is for a change that worked, `conflict` for a number that comes back with other data, and `stale` for a change based on an old version. They can be strings, numbers or a type of yours.
 
 ### Gate
 

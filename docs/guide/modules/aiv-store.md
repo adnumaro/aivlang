@@ -1,6 +1,6 @@
 # aiv/store
 
-Keep texts in memory while a program runs.
+Keep strings in memory while a program runs.
 
 This store is for examples and small programs. It starts empty, belongs to a single run and disappears at the end.
 
@@ -32,12 +32,12 @@ A module with these grants can read and write every key. If a program keeps seve
 
 ### get
 
-Looks for the text stored under a key.
+Looks for the string stored under a key.
 
-The result is `Ok` with the text, or `Error(Nil)` if there is none.
+The result is `Ok` with the string, or `Error(Nil)` if there is none.
 
 ### put
 
-Stores a text under a key.
+Stores a string under a key.
 
-A second text under the same key takes the place of the first one.
+A second string under the same key takes the place of the first one.

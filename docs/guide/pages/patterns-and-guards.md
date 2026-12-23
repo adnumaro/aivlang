@@ -10,7 +10,7 @@ This page lists every pattern and everything that a guard can hold. The guide on
 | `name` | anything, and calls it `name` |
 | `_name` | anything, with a name that says what you are leaving out |
 | `42`, `2.5`, `"Lima"`, `True`, `Nil` | exactly that value |
-| `"seat:" <> rest` | a text that starts like this, and calls the end `rest` |
+| `"seat:" <> rest` | a string that starts like this, and calls the end `rest` |
 | `Free` | that alternative |
 | `Held(name)` | that alternative, and takes its only value |
 | `Order(id, total: 30, ..)` | a value with fields, by the names of its fields |
@@ -80,7 +80,7 @@ One is late
 
 ## What the rows have to cover
 
-The rows of a `case` cover every value of the type. A row with a guard does not count, because its condition can be `False`. For numbers and texts, that means a last row with `_` or a name.
+The rows of a `case` cover every value of the type. A row with a guard does not count, because its condition can be `False`. For numbers and strings, that means a last row with `_` or a name.
 
 Aiv says which rows are missing. It does not warn about a row that can never be reached.
 

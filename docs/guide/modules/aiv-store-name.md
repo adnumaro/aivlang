@@ -39,19 +39,19 @@ A key of this store. Build one with `key`.
 
 ### Receipt
 
-Proof that a text was stored. Only `put` returns one.
+Proof that a string was stored. Only `put` returns one.
 
 ## Functions
 
 ### get
 
-Looks for the text stored under a key.
+Looks for the string stored under a key.
 
-The result is `Ok` with the text, or `Error(Nil)` if there is none.
+The result is `Ok` with the string, or `Error(Nil)` if there is none.
 
 ### key
 
-Turns a text into a key of this store.
+Turns a string into a key of this store.
 
 ### key_of
 
@@ -59,12 +59,12 @@ Returns the key of a receipt.
 
 ### put
 
-Stores a text under a key and returns a receipt.
+Stores a string under a key and returns a receipt.
 
-A second text under the same key takes the place of the first one.
+A second string under the same key takes the place of the first one.
 
 ### value
 
-Returns the text that a receipt stands for.
+Returns the string that a receipt stands for.
 
-It is the text of that write. If somebody has written another one since then, the receipt does not change.
+It is the string that was stored at that moment. If somebody has stored another one since then, the receipt does not change.

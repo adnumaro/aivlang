@@ -38,9 +38,9 @@ A program of one file that you run with `bin/aivk single` has this import and th
 
 ### print
 
-Writes a text and a line break, and returns the text.
+Writes a string and a line break, and returns the string.
 
-It takes a `String`. Write any other value with [a template](strings-and-templates.md#templates). Because it returns the text, it can stand in the middle of a chain:
+It takes a `String`. Write any other value with [a template](strings-and-templates.md#templates). Because it returns the string, it can stand in the middle of a chain:
 
 ```aiv
 main!Print = "Lima" |> print label print

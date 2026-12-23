@@ -12,7 +12,7 @@ Examples come in two kinds. A complete program has its output under it. In a blo
 
 | Types | Description |
 |---|---|
-| [`Int`](#int) | Whole numbers of any size |
+| [`Int`](#int) | Integers of any size |
 | [`Float`](#float) | Numbers with a fractional part |
 | [`Bool`](#bool) | `True` or `False` |
 | [`String`](#string) | Text |
@@ -31,13 +31,13 @@ Examples come in two kinds. A complete program has its output under it. In a blo
 | [`<` `<=` `>` `>=`](#order) | Order of two `Int` values |
 | [`<.` `<=.` `>.` `>=.`](#order) | Order of two `Float` values |
 | [`&&` `||` `!`](#logic) | Logic with `Bool` |
-| [`<>`](#joining-text) | Joins two `String` values |
+| [`<>`](#joining-strings) | Joins two `String` values |
 
 ## Types
 
 ### Int
 
-Whole numbers, positive or negative. They have no maximum size.
+Integers, positive or negative. They have no maximum size.
 
 An underscore can separate digits. The prefixes `0x`, `0o` and `0b` write a number in base 16, 8 and 2.
 
@@ -103,13 +103,13 @@ label name seats = f"$name has $seats:d seats"
 Ada has 3 seats
 ```
 
-Two texts are equal when they have the same code points. The same letter can be written with different ones, and then the texts differ. Here the first text is `é` as one code point, and the second is `e` followed by an accent:
+Two strings are equal when they have the same code points. The same letter can be written with different ones, and then the strings differ. Here the first string is `é` as one code point, and the second is `e` followed by an accent:
 
 ```values
 "\u{e9}" != "e\u{301}"
 ```
 
-The module [aiv/text](aiv-text.md) measures and trims texts.
+The module [aiv/text](aiv-text.md) measures and trims strings.
 
 ### Nil
 
@@ -195,7 +195,7 @@ show result = case result
 
 ### BitArray
 
-Raw binary data between `<<` and `>>`, one byte for each number. The suffix `:utf8` turns a text into its bytes:
+Raw binary data between `<<` and `>>`, one byte for each number. The suffix `:utf8` turns a string into its bytes:
 
 ```values
 <<"A":utf8>> == <<65>>
@@ -306,7 +306,7 @@ T001 · Expected Int and found String.
 2.5 >=. 2.5
 ```
 
-No operator puts two texts in order:
+No operator puts two strings in order:
 
 ```aiv
 main!Print =
@@ -328,9 +328,9 @@ False || True
 !(1 == 2)
 ```
 
-### Joining text
+### Joining strings
 
-`<>` joins two texts. In a pattern it [splits one](pattern-matching.md#numbers-and-texts).
+`<>` joins two strings. In a pattern it [splits one](pattern-matching.md#numbers-and-strings).
 
 ```values
 "Aiv" <> "lang" == "Aivlang"

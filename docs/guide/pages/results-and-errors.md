@@ -24,7 +24,7 @@ The type of this result is `Result(Int, String)`: the type of the value first, t
 
 ## Reasons with a type
 
-A text is fine for a person, but a program cannot do much with it. When the caller should react in different ways, declare the reasons as alternatives:
+A string is fine for a person, but a program cannot do much with it. When the caller should react in different ways, declare the reasons as alternatives:
 
 ```aiv
 Problem = Empty | TooLong(Int)

@@ -2,7 +2,7 @@
 
 Read and build JSON values.
 
-A value of the type `Value` can hold anything that JSON can: a text, a number, `true`, `false`, `null`, a list or an object. The guide on [JSON and workers](json-and-workers.md) shows how to use them in a program. Two short forms cover most needs, and both belong to the language:
+A value of the type `Value` can hold anything that JSON can: a string, a number, `true`, `false`, `null`, a list or an object. The guide on [JSON and workers](json-and-workers.md) shows how to use them in a program. Two short forms cover most needs, and both belong to the language:
 
 - `#{name: value}` builds an object.
 - `order@seats(0)` reads a field, with a default.
@@ -70,7 +70,7 @@ json.bool(json.num(1), False) == False
 
 Reads a number as a `Float`, or returns the default.
 
-A whole number becomes a `Float`. A text does not, even if it looks like a number.
+An integer becomes a `Float`. A string does not, even if it looks like a number.
 
 ```values
 json.decimal(json.num(2), 0.5) == 2.0
@@ -110,9 +110,9 @@ json.has(#{row: json.null}, "row")
 
 ### int
 
-Reads a whole number, also from a text, or returns the default.
+Reads an integer, also from a string, or returns the default.
 
-A text counts if it holds a whole number and nothing else, not even a space. Use `integer` to accept only numbers.
+A string counts if it holds an integer and nothing else, not even a space. Use `integer` to accept only numbers.
 
 ```values
 json.int(json.str("12"), 0) == 12
@@ -122,9 +122,9 @@ json.int(json.str(" 12"), 0) == 0
 
 ### integer
 
-Reads a whole number, or returns the default.
+Reads an integer, or returns the default.
 
-A text is not a number here. `order@seats(0)` works like this function.
+A string is not a number here. `order@seats(0)` works like this function.
 
 ```values
 json.integer(json.num(12), 0) == 12
@@ -167,7 +167,7 @@ json.kind(json.str("a")) == "string"
 
 ### matches
 
-Checks whether a text contains something that fits a regular expression.
+Checks whether a string contains something that fits a regular expression.
 
 It is the same function as `matches` in [aiv/text](aiv-text.md#matches).
 
@@ -204,7 +204,7 @@ json.obj([#("a", json.num(1)), #("a", json.num(2))]) == #{a: 2}
 
 ### size
 
-Counts the elements of a list, the fields of an object or the code points of a text.
+Counts the elements of a list, the fields of an object or the code points of a string.
 
 Any other value has size zero.
 
@@ -217,9 +217,9 @@ json.size(json.num(7)) == 0
 
 ### split
 
-Divides a text at each separator.
+Divides a string at each separator.
 
-Two separators in a row give an empty text between them. An empty separator does not divide anything.
+Two separators in a row give an empty string between them. An empty separator does not divide anything.
 
 ```values
 json.split("a,b,,c", ",") == ["a", "b", "", "c"]
@@ -237,7 +237,7 @@ json.text(json.str("a"), "") == "a"
 
 ### text
 
-Reads a text, or returns the default.
+Reads a string, or returns the default.
 
 ```values
 json.text(json.str("a"), "?") == "a"
@@ -246,7 +246,7 @@ json.text(json.num(1), "?") == "?"
 
 ### trim
 
-Removes spaces, tabs and line breaks from both ends of a text.
+Removes spaces, tabs and line breaks from both ends of a string.
 
 It is the same function as `trim` in [aiv/text](aiv-text.md#trim).
 
@@ -256,9 +256,9 @@ json.trim("  a b ") == "a b"
 
 ### utf16
 
-Counts the units that the text takes in UTF-16.
+Counts the units that the string takes in UTF-16.
 
-JavaScript measures its texts this way, so it helps to apply the same limit as a page in the browser.
+JavaScript measures its strings this way, so it helps to apply the same limit as a page in the browser.
 
 ```values
 json.utf16("é") == 1

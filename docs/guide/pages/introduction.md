@@ -100,11 +100,11 @@ greeting name = f"Hello, $name!"
 Hello, Ada!
 ```
 
-`greeting` takes a name and returns a text. The `|>` in the first line hands `"Ada"` to `greeting`, and then hands the result to `print`. We did not write a type anywhere. Aiv works out that `name` is a `String`, because the text needs one.
+`greeting` takes a name and returns a string. The `|>` in the first line hands `"Ada"` to `greeting`, and then hands the result to `print`. We did not write a type anywhere. Aiv works out that `name` is a `String`, because that is what `$name` inserts.
 
 ## A program that Aiv refuses
 
-`greeting` returns a text and leaves the printing to `main`. What happens if it starts to print by itself?
+`greeting` returns a string and leaves the printing to `main`. What happens if it starts to print by itself?
 
 ```aiv
 main!Print = greeting("Ada")
@@ -133,4 +133,4 @@ Hello, Ada!
 
 The same rule covers reading and writing data. It also follows the calls: `main` calls `greeting`, so `main` has to name `Print` too.
 
-We have used texts so far. The next guide goes through the other [basic types](basic-types.md).
+We have used strings so far. The next guide goes through the other [basic types](basic-types.md).

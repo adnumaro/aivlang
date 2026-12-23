@@ -18,7 +18,7 @@ owner seat = case seat
 Ada
 ```
 
-Each row under `case` has a *pattern*, an arrow and a result. Aiv reads the rows from top to bottom and takes the first one that matches. `Held(name)` matches a seat that is held, and `name` becomes the text inside it.
+Each row under `case` has a *pattern*, an arrow and a result. Aiv reads the rows from top to bottom and takes the first one that matches. `Held(name)` matches a seat that is held, and `name` becomes the string inside it.
 
 A `case` has to cover every alternative. Let's remove the row for `Free`:
 
@@ -52,7 +52,7 @@ nobody
 
 Put `_` in the last row. Aiv does not warn about rows that come after it, and they never run. Remember too that a `_` also takes the alternatives you add later, so the compiler can no longer point at this `case`.
 
-## Numbers and texts
+## Numbers and strings
 
 A pattern can be a plain value. A single `|` joins the values that share a result:
 
@@ -67,7 +67,7 @@ section row = case row
 front back
 ```
 
-A text can also match by its beginning, and the pattern keeps the rest:
+A string can also match by its beginning, and the pattern keeps the rest:
 
 ```aiv
 main!Print = "seat:B7" |> read print
@@ -80,7 +80,7 @@ read code = case code
 B7
 ```
 
-This works only from the start of the text. Aiv refuses a pattern that looks for an ending:
+This works only from the start of the string. Aiv refuses a pattern that looks for an ending:
 
 ```aiv
 main!Print = "B7:seat" |> read print

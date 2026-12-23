@@ -152,6 +152,7 @@ All of them come from what the book already marks as open or unproven.
 - Show the example first and name the idea after it. Then show a variation, then a program that fails with its real message.
 - Use snippets of two to eight lines. Put the output under each one.
 - Use "we" to walk through an example and "you" for what the reader does. In module pages use the third person.
+- Call each type by its name in Aiv or by the usual word: string, integer, float, Boolean, list, tuple.
 - Keep one idea per sentence and one to three sentences per paragraph.
 - State a limit where it matters, with the exact error.
 - Explain a term of the project the first time a page uses it, or do not use it. Do not invent names.

@@ -212,7 +212,7 @@ See the guide on [chains](chains.md).
 
 ### Template
 
-A text with an `f` in front. `$name` inserts a `String`, `$name:d` an `Int` and `$$` a dollar.
+A string with an `f` in front. `$name` inserts a `String`, `$name:d` an `Int` and `$$` a dollar.
 
 ```aiv
 main!Print =

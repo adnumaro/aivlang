@@ -68,7 +68,7 @@ wrap line left right = left <> line <> right
 <To Lima>
 ```
 
-Here `wrap` receives `"To Lima"` as its `line`. Inside these parentheses you can write names, numbers, texts, `True` and `False`. Calculate anything longer before the chain, and give it a name.
+Here `wrap` receives `"To Lima"` as its `line`. Inside these parentheses you can write names, numbers, strings, `True` and `False`. Calculate anything longer before the chain, and give it a name.
 
 ## Building a value inside a chain
 
@@ -98,7 +98,7 @@ Lima leaves from gate 4
 
 ## Printing on the way
 
-`print` gives back the text that it prints. That lets us print a result and keep it, in one line:
+`print` gives back the string that it prints. That lets us print a result and keep it, in one line:
 
 ```aiv
 main!Print =

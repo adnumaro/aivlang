@@ -282,6 +282,6 @@ sign town = "To " <> town
 D001 · main.main · Expected a direct call to "main.sign".
 ```
 
-The text is the same as the one that `sign` would build, and Aiv refuses it all the same. It checks the call, not the result.
+The string is the same as the one that `sign` would build, and Aiv refuses it all the same. It checks the call, not the result.
 
 So a person who approves `aiv.toml` knows the limits of the program, however its code changes. In the last guide of this group we use what we know to write a program that answers requests.

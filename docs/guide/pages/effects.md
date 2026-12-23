@@ -4,7 +4,7 @@ In this guide we look at functions that do something besides computing a value, 
 
 ## What an effect is
 
-`greeting` computes a text. If we call it twice with the same name, we get the same text, and nothing else happens. We call such a function *pure*.
+`greeting` computes a string. If we call it twice with the same name, we get the same string, and nothing else happens. We call such a function *pure*.
 
 Printing is different, because it changes something outside the function. In Aiv that is an *effect*, and a function has to name its effects after a `!`:
 
@@ -20,7 +20,7 @@ Board now
 Doors closing
 ```
 
-`announce` prints, so it names `Print`. `main` calls `announce`, so it names `Print` as well. The line with `let _` calls the function and ignores the text that it gives back.
+`announce` prints, so it names `Print`. `main` calls `announce`, so it names `Print` as well. The line with `let _` calls the function and ignores the string that it gives back.
 
 Look at `main` again. Its first line tells us everything that this program can do to the outside world. We do not have to read the rest to be sure that it stores nothing.
 

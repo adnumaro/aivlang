@@ -77,7 +77,7 @@ A value never changes once it has a name. A second `let` with the same name does
 
 ## Types
 
-We have not written any type so far. Aiv works them out from what each function does. `board` joins its parameters to a text, so both of them are texts.
+We have not written any type so far. Aiv works them out from what each function does. `board` joins its parameters to a string, so both of them are strings.
 
 It even refuses a type that adds nothing:
 
@@ -144,4 +144,4 @@ P007 · Keep source free of comments. Use the operation contract for intent.
 
 Aiv is written by agents, and a comment is a second description that nobody checks. What an operation has to do belongs in its contract, which Aiv does check.
 
-Several of these examples pass a value to a function with `|>`, and the guide on [chains](chains.md) explains when to use it. Before that, we look at texts more closely.
+Several of these examples pass a value to a function with `|>`, and the guide on [chains](chains.md) explains when to use it. Before that, we look at strings more closely.

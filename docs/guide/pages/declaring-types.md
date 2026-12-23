@@ -98,7 +98,7 @@ a7 was paid on 3 May
 
 ## A type for a role
 
-Two texts can mean very different things. If each one has its own type, Aiv notices when we mix them up:
+Two strings can mean very different things. If each one has its own type, Aiv notices when we mix them up:
 
 ```aiv
 User(String)
@@ -112,11 +112,11 @@ greet user = case user
 T001 · Expected User and found Room.
 ```
 
-There is no way to give a second name to a type that exists. To tell a user from any other text, wrap it as we did here.
+There is no way to give a second name to a type that exists. To tell a user from any other string, wrap it as we did here.
 
 ## A type that holds any other
 
-A lowercase letter in parentheses stands for a type that we decide later. This box can hold a text or a number:
+A lowercase letter in parentheses stands for a type that we decide later. This box can hold a string or a number:
 
 ```aiv
 Box(a) = Empty | Full(a)
@@ -133,6 +133,6 @@ count box = case box
 Ada and nothing
 ```
 
-Lists work like this. The type `List(a)` is the same for texts, numbers and orders, and the next guide is about them.
+Lists work like this. The type `List(a)` is the same for strings, numbers and orders, and the next guide is about them.
 
 When a program has several files, there is one more thing to decide: who may build a value and look inside it. We come back to it in [Modules and permissions](modules-and-permissions.md#types-that-belong-to-a-module).

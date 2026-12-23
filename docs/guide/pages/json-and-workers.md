@@ -4,7 +4,7 @@ In this guide we write a program that receives data as JSON and answers with JSO
 
 ## A worker
 
-Until now `main` printed a text. If `main` takes one parameter and returns a JSON value, the program becomes a *worker*. It reads one JSON value from each line of its input and writes one line for each answer.
+Until now `main` printed a string. If `main` takes one parameter and returns a JSON value, the program becomes a *worker*. It reads one JSON value from each line of its input and writes one line for each answer.
 
 A worker does not print, so it needs no grants at all:
 
@@ -41,11 +41,11 @@ Run it with `bin/aivk run PROJECT < orders.jsonl`. Let's look at the two new thi
 
 ## Reading a field
 
-`order@seats(0)` reads the field `seats` of the JSON value `order`. The `0` is the value we want if the field is missing or is not a whole number. It also tells Aiv which type the field should have.
+`order@seats(0)` reads the field `seats` of the JSON value `order`. The `0` is the value we want if the field is missing or is not an integer. It also tells Aiv which type the field should have.
 
-Look at the third request. It has the text `"4"` and not the number `4`, so we get `0`. Aiv never converts one into the other.
+Look at the third request. It has the string `"4"` and not the number `4`, so we get `0`. Aiv never converts one into the other.
 
-The value in parentheses can be a number, a text, `True` or `False`. Without parentheses we get the JSON value as it is, and we can go on to a field inside it:
+The value in parentheses can be a number, a string, `True` or `False`. Without parentheses we get the JSON value as it is, and we can go on to a field inside it:
 
 ```aiv
 main order = #{town: order@trip@town("unknown"), extras: order@extras}
@@ -65,7 +65,7 @@ Nothing fails when a field is missing. With a default we get the default, and wi
 
 ## Writing an object
 
-`#{...}` builds an object. A field has a name, a colon and a value, and the value can be a text, a number, a `Bool` or another JSON value. If a name is not an ordinary word, put it in quotes:
+`#{...}` builds an object. A field has a name, a colon and a value, and the value can be a string, a number, a `Bool` or another JSON value. If a name is not an ordinary word, put it in quotes:
 
 ```aiv
 main order = #{town: order@town(""), "seat-count": 2, trip: #{open: True}}
@@ -105,7 +105,7 @@ answer total Int = #{total: total}
 {"total":0}
 ```
 
-The last request has a text where we expected a list. `json.items` gives an empty list for anything that is not one. That is convenient, and it can also hide a mistake. If the difference matters, ask first with `json.kind`:
+The last request has a string where we expected a list. `json.items` gives an empty list for anything that is not one. That is convenient, and it can also hide a mistake. If the difference matters, ask first with `json.kind`:
 
 ```aiv
 main order =

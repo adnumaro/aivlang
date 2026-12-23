@@ -1,10 +1,10 @@
 # Strings and templates
 
-In this guide we build texts from other values, and we see what happens with a dollar sign.
+In this guide we build strings from other values, and we see what happens with a dollar sign.
 
 ## Templates
 
-We can join texts with `<>`, but a template is easier to read. It has an `f` before the quotes. Inside it, `$` and a name insert a value:
+We can join strings with `<>`, but a template is easier to read. It has an `f` before the quotes. Inside it, `$` and a name insert a value:
 
 ```aiv
 main!Print =
@@ -29,7 +29,7 @@ main!Print =
 T001 · gate is an Int. A template writes it with :d. Write print(f"Gate $gate:d")
 ```
 
-These are the only two kinds of value that a template inserts. For anything else, first write a function that turns the value into a text.
+These are the only two kinds of value that a template inserts. For anything else, first write a function that turns the value into a string.
 
 ## Only names
 
@@ -48,7 +48,7 @@ Seat 7
 
 ## Dollars
 
-In an ordinary text the dollar is one more character. In a template, write it twice:
+In an ordinary string the dollar is one more character. In a template, write it twice:
 
 ```aiv
 main!Print =
@@ -74,7 +74,7 @@ P007 · This String prints $seat as it stands.
     For the characters, write print(f"Seat $$seat")
 ```
 
-A template without any value is refused too, because an ordinary text does the same:
+A template without any value is refused too, because an ordinary string does the same:
 
 ```aiv
 main!Print = print(f"Hello")
@@ -97,8 +97,8 @@ main!Print = print("\"Caf\u{e9}\"\n\\o/")
 \o/
 ```
 
-## Measuring and checking a text
+## Measuring and checking a string
 
-Aiv keeps these functions in a module of its own, [aiv/text](aiv-text.md). It counts characters or bytes, removes spaces at both ends and compares a text with a pattern. A program has to ask for a module before it can use it, and [a later guide](tuples-and-dictionaries.md#a-project) shows how.
+Aiv keeps these functions in a module of its own, [aiv/text](aiv-text.md). It counts characters or bytes, removes spaces at both ends and compares a string with a pattern. A program has to ask for a module before it can use it, and [a later guide](tuples-and-dictionaries.md#a-project) shows how.
 
 So far we have called functions one inside the other. When there are several in a row, there is a better way to write them, and it is the topic of the next guide.
