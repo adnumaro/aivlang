@@ -5,7 +5,7 @@
 
 # Aiv core
 
-The implementation in this directory defines Aiv. Change it in place when a language decision changes. The compiler crate and the Kit share the Aiv release version from the [workspace](../Cargo.toml). The standard Gleam CLI builds the alternative profile from unchanged `.gleam` sources. `aivk check-gleam` runs our type and effect checks over that source independently. `parse_module` preserves the original grammar. `parse_aiv_module` enables experimental grouping for Aiv edition 2. New projects use edition 4. The equation frontend introduced in edition 3 opts into sigil tokenization. A missing edition retains edition 1.
+The implementation in this directory defines Aiv. Change it in place when a language decision changes. The compiler crate and the Kit share the Aiv release version from the [workspace](../Cargo.toml). The standard Gleam CLI builds the alternative profile from unchanged `.gleam` sources. `aivk check-gleam` runs our type and effect checks over that source independently. `parse_module` preserves the original grammar and reads those sources. `parse_aiv_module` adds grouping with parentheses and reads the libraries that the Kit writes in that form. The equation front end of the Kit reads Aiv.
 
 | Component | Responsibility |
 |---|---|

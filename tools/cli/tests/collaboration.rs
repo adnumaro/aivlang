@@ -9,7 +9,7 @@ Note(id String, text String)
 Board(title String, cards List(Card), labels List(Label), notes List(Note))
 "#;
 
-const SERVICE: &str = r#"main key String next Board prior Result(Board,Nil) =
+const SERVICE: &str = r#"main key next Board prior =
   next.title == "" -> Reject("empty")
   _ -> Commit
 "#;

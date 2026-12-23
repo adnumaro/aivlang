@@ -1,6 +1,6 @@
 # Freestanding Linux ARM64
 
-This experiment adds an independent output path to `aivk build`. It compiles standalone Edition 4 programs to static little-endian Linux AArch64 ELF executables. The existing Kit commands still target OTP by default. The [independent transition compiler](native.md) is a separate tool for one integer transition.
+This experiment adds an independent output path to `aivk build`. It compiles standalone programs to static little-endian Linux AArch64 ELF executables. The existing Kit commands still target OTP by default. The [independent transition compiler](native.md) is a separate tool for one integer transition.
 
 ## Build a program
 
@@ -164,7 +164,7 @@ Use OTP for lookaround. Other unsupported regex constructs can still produce ord
 
 ### Recoverable input check
 
-An Edition 4 [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) checks `text.bytes(s) > 4096` on the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity.
+A [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) checks `text.bytes(s) > 4096` on the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity.
 
 | Decoded text | UTF-8 bytes | Worker response |
 | --- | --- | --- |
@@ -312,11 +312,11 @@ Seven of the ten are silent on ARM64. The process exits 0 and prints the other a
 
 The first version, `3c9445d`, printed text without its length and separated cases with a mark. It accepted two targets that disagreed in two ways and blamed the rule for a container that never started. A reviewer found this, not its author. The second, `c6eecb1`, still ran every case in one process and built each answer in memory. It blamed the rule when its own writer filled the arena: with 80 cases that each return 1,001 short texts it reported two stops, and one case with 5,778 texts was enough for one. The third, `c8bda64`, let one case erase the others and refused a valid project. The fourth, `9b00640`, let cases take room from each other. The fifth, `ba9c198`, could leave a container after Ctrl-C and dropped the first of two different answers. The inputs are kept as [N1 to N12](escapes.md#comparing-two-targets). The count above was run again after each fix and every row is the same.
 
-The first harness called every case from one body. Edition 4 refused it with `P003` at nine bindings, so each case called the next until each became its own program. The first long input built the list in one function and passed the 4,080 bytes of an ARM64 frame. Split into parts, 32,000 items gave `N004`, because the code that builds them put the rule more than 1 MiB away from its overflow handler. That code now comes first in the program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
+The first harness called every case from one body. The syntax of that time refused it with `P003` at nine bindings, so each case called the next until each became its own program. The first long input built the list in one function and passed the 4,080 bytes of an ARM64 frame. Split into parts, 32,000 items gave `N004`, because the code that builds them put the rule more than 1 MiB away from its overflow handler. That code now comes first in the program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
 
 ## Local Qwen inference
 
-The [worked example](../../examples/qwen/README.md) implements a restricted Qwen2.5-0.5B-Instruct engine in Edition 4. It loads the pinned BF16 tensors through a read-only Linux mapping, reads the byte-pair vocabulary and merge ranks, and runs all 24 layers. It normalizes input to NFC, reserves 48 MiB for a 2,048-position key/value cache and returns incremental UTF-8 output on a pipe. Generation can select the maximum or sample with a seed, temperature, top-k and top-p. The compiler supplies machine operations and has no model-specific path.
+The [worked example](../../examples/qwen/README.md) implements a restricted Qwen2.5-0.5B-Instruct engine in Aiv. It loads the pinned BF16 tensors through a read-only Linux mapping, reads the byte-pair vocabulary and merge ranks, and runs all 24 layers. It normalizes input to NFC, reserves 48 MiB for a 2,048-position key/value cache and returns incremental UTF-8 output on a pipe. Generation can select the maximum or sample with a seed, temperature, top-k and top-p. The compiler supplies machine operations and has no model-specific path.
 
 Run `just arm64-check` for arithmetic and model-independent layer tests. Run `just qwen-check` with Docker for the full check, including the tokenizer and checkpoint. The latter downloads about one gigabyte on the first run. Set `QWEN_CACHE` to an existing directory and `AIV_OFFLINE=1` for a cached run. The test needs the pinned ARM64 container image in the local Docker cache for offline use.
 

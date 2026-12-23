@@ -9,7 +9,7 @@ Catalog(title String, status Status, books List(Book), shelves List(Shelf))
 Summary(title String)
 "#;
 
-const SERVICE: &str = r#"main key String next Catalog prior Result(Catalog,Nil) =
+const SERVICE: &str = r#"main key next Catalog prior =
   next.title == "" -> Reject("empty")
   _ -> Commit
 

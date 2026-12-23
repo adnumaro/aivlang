@@ -3,7 +3,8 @@
 use crate::{Diagnostic, Policy};
 use aiv_core::{
     ast::{
-        Definition, TypeAst, TypeAstConstructor, TypeAstConstructorName, TypedModule, UntypedModule,
+        Definition, TypeAst, TypeAstConstructor, TypeAstConstructorName, TypedModule, UntypedArg,
+        UntypedModule,
     },
     parse::lexer::string_to_keyword,
 };
@@ -37,6 +38,35 @@ fn prelude(name: &str, location: SrcSpan, arguments: Vec<TypeAst>) -> TypeAst {
         arguments,
         start_parentheses: None,
     })
+}
+
+/// The parameters of a stored main whose types repeat what the second one says.
+pub(crate) fn given(ast: &UntypedModule, source: &str) -> Vec<(String, usize)> {
+    let text = |at: SrcSpan| -> String {
+        let text = &source[at.start as usize..at.end as usize];
+        text.split_whitespace().collect()
+    };
+    for item in &ast.definitions {
+        let Definition::Function(fun) = &item.definition else {
+            continue;
+        };
+        let main = fun.name.as_ref().is_some_and(|(_, name)| name == "main");
+        let [key, next, prior] = fun.arguments.as_slice() else {
+            continue;
+        };
+        let Some(record) = next.annotation.as_ref().filter(|_| main) else {
+            continue;
+        };
+        let stored = format!("Result({},Nil)", text(record.location()));
+        let same = |arg: &UntypedArg, ty: &str| {
+            let written = arg.annotation.as_ref().map(TypeAst::location);
+            written.is_some_and(|at| at != arg.location && text(at) == ty)
+        };
+        let places = [(0, same(key, "String")), (2, same(prior, &stored))];
+        let places = places.into_iter().filter(|(_, same)| *same);
+        return places.map(|(i, _)| ("main".to_owned(), i)).collect();
+    }
+    vec![]
 }
 
 // The only public main/3 entry is a transaction. The author selects T once.
@@ -266,7 +296,8 @@ fn generated_vote_matches_explicit_erlang_and_keeps_source_offsets() {
                 include_str!("../../../examples/tasks/src/domain.aivl").into(),
             ),
         ]);
-        let app = crate::project::check_config(
+        // P010 refuses the long header of an author. The program is the same.
+        let app = crate::project::check_given(
             include_str!("../../../examples/tasks/aiv.toml"),
             &mut sources,
             &Default::default(),

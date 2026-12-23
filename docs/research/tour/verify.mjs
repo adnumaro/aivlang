@@ -40,7 +40,7 @@ function captureReference() {
     const discovery = output(['discover','main.board','--args','town','--to','Int']);
     const fill = output(['fill','main.board'],withLF(reference.replacement));
     assert.equal(read(join(cwd,main)),withLF(lesson.source));
-    assert.equal(signature,'main.board(town:String,gate:String)->String');
+    assert.equal(signature,'main.board(town String,gate String)->String');
     assert.equal(JSON.parse(fill).ok,true);
     const decision = output(['decide',resolve('examples/decisions/visibility.toml'),'--invariants',
       resolve('examples/decisions/invariants.toml'),'--brief']);

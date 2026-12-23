@@ -171,7 +171,7 @@ impl<A> ModuleAnalyzerConstructor<'_, A> {
         self.infer_module_with_implicit_nullaries(module, line_numbers, src_path, false)
     }
 
-    /// Aiv edition 5 resolves bare references to zero-parameter declarations
+    /// Aiv resolves bare references to zero-parameter declarations
     /// as calls. Keep the upstream entry point and every other module explicit.
     pub fn infer_module_with_implicit_nullaries(
         self,

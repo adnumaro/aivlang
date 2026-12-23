@@ -1,5 +1,5 @@
 //! Exercise an authenticated publication and the receiver through separate logins.
-//! The Edition 4 worker judges the observed audience and delivery counts.
+//! The Aiv worker judges the observed audience and delivery counts.
 use super::*;
 use sha2::{Digest, Sha256};
 use std::os::unix::fs::OpenOptionsExt;

@@ -40,10 +40,11 @@ fn read(root: &Path, args: &[&str], success: bool) -> Value {
     serde_json::from_slice(&json).unwrap()
 }
 
-fn error(config: &str, domain: &str, task: &str, code: &str) {
+fn error(config: &str, domain: &str, task: &str, code: &str) -> String {
     let dir = project(config, domain, task);
     let issue = read(dir.path(), &["check", "--json"], false);
     assert_eq!(issue["code"], code, "{issue}");
+    issue["message"].as_str().unwrap().to_owned()
 }
 
 const HEADER: &str = "main key next Task prior =";
@@ -60,23 +61,11 @@ fn vote_config() -> String {
 #[test]
 fn vote_header_preserves_the_public_contract_and_scoped_edit_boundary() {
     let short = project(MANIFEST, DOMAIN, TASK);
-    let full = project(MANIFEST, DOMAIN, &TASK.replacen(HEADER, EXPLICIT, 1));
-    for args in [
-        &["inspect", "--json"][..],
-        &["inspect", "--web"],
-        &["describe", "task.main", "--json"],
-        &["teach", "task.main", "--json"],
-    ] {
-        assert_eq!(
-            read(short.path(), args, true),
-            read(full.path(), args, true)
-        );
-    }
-    let ticket = |path| read(path, &["ticket", "task.main"], true);
-    let current = ticket(short.path());
-    let previous = ticket(full.path());
-    assert_eq!(current["markdown"], previous["markdown"]);
-    assert_ne!(current["base"], previous["base"]);
+    // The host already gives the other two types, so a source never repeats them.
+    let long = TASK.replacen(HEADER, EXPLICIT, 1);
+    let message = error(MANIFEST, DOMAIN, &long, "P010");
+    assert!(message.contains(&format!("Write {HEADER}")), "{message}");
+    let current = read(short.path(), &["ticket", "task.main"], true);
     assert!(
         current["markdown"]
             .as_str()
@@ -111,7 +100,9 @@ fn vote_header_preserves_the_public_contract_and_scoped_edit_boundary() {
 fn vote_types_never_come_from_argument_names_fields_or_extra_authority() {
     let config = &vote_config();
     let simple = format!("{HEADER} Commit");
-    let check = |code: &str, task: &str| error(config, DOMAIN, task, code);
+    let check = |code: &str, task: &str| {
+        error(config, DOMAIN, task, code);
+    };
     check("D004", "main key next prior = Commit");
     check("D004", &simple.replace("Task", "Status"));
     check(
@@ -162,19 +153,18 @@ fn mixed_annotations_still_require_independent_inference() {
         ("main key next Task prior Result(Task,Nil) =", "key == \"\""),
     ] {
         let unresolved = project(config, DOMAIN, &format!("{header} Commit"));
-        let error = read(unresolved.path(), &["check", "--json"], false);
-        assert_eq!(error["code"], "D004", "{error}");
-        assert_eq!(error["line"], 1);
+        let found = read(unresolved.path(), &["check", "--json"], false);
+        assert_eq!(found["code"], "D004", "{found}");
+        assert_eq!(found["line"], 1);
         assert!(
-            error["message"]
+            found["message"]
                 .as_str()
                 .unwrap()
                 .contains("annotate only the second")
         );
         // An ordinary expression can fix the outer type that the header leaves open.
         let resolved = format!("{header}\n  {other} -> Reject(\"same\")\n  _ -> Commit");
-        let dir = project(config, DOMAIN, &resolved);
-        read(dir.path(), &["check", "--json"], true);
+        error(config, DOMAIN, &resolved, "P010");
     }
     let partial = project(
         MANIFEST,

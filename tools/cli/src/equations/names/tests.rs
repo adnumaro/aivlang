@@ -92,9 +92,9 @@ fn every_example_survives_what_a_refusal_prints() {
     }
     let native = cfg!(feature = "native");
     let expected: &[&str] = if native {
-        &["prisma", "rejected", "selector", "sigils"]
+        &["prisma", "rejected", "selector"]
     } else {
-        &["arm64", "prisma", "qwen", "rejected", "selector", "sigils"]
+        &["arm64", "prisma", "qwen", "rejected", "selector"]
     };
     assert_eq!(skipped, expected);
     // Every equation as it stands, on one row, and with its pipe on several rows.

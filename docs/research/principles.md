@@ -42,13 +42,13 @@ Aiv [rejects a query that writes through a helper](../../examples/rejected/src/m
 
 > **For the same operation with the same guarantees, minimize the number of valid spellings and the tokens required to produce a correct change.**
 
-**Working rule.** When two spellings express the same checked operation, choose one for the project edition. Teach it, generate it and enforce it on both complete files and scoped edits. Prefer a shorter form that keeps inputs, order, effects and failure handling explicit. Count the cost of the rule itself. An author should never have to choose a syntax by running a tokenizer.
+**Working rule.** When two spellings express the same checked operation, choose one. Teach it, generate it and enforce it on both complete files and scoped edits. Prefer a shorter form that keeps inputs, order, effects and failure handling explicit. Count the cost of the rule itself. An author should never have to choose a syntax by running a tokenizer.
 
 **Example.** A sequence of named functions has one direction of evaluation. In `x |> clean scale(2)` the compiler supplies the previous result as the first argument of `scale`. A single call stays `clean(x)`. The [paired measurements](innovation.md#call-order-and-token-cost) track source length and how many calls the author must keep open at once.
 
 **Limit.** Fewer tokens can remove opportunities for mismatched delimiters. They can also conceal a missing check or a swapped argument. A shorter program that drops an obligation fails admission. The compiler can reject specific alternative spellings. General equivalence of arbitrary implementations lies outside this rule. The [single-deletion experiment](evidence.md#can-a-shorter-chain-hide-a-missing-step) kept the same six wrong outputs after removing eleven syntactic deletion sites.
 
-**Test.** Submit equivalent and invalid examples to the same edition. Require the accepted form to run and the alternatives to produce a local repair. Compare token counts with a declared tokenizer and newline policy. For fresh author trials, include instructions, tool responses, errors and retries. Track syntax failures separately from wrong behavior that compiled.
+**Test.** Submit equivalent and invalid examples to the same Kit. Require the accepted form to run and the alternatives to produce a local repair. Compare token counts with a declared tokenizer and newline policy. For fresh author trials, include instructions, tool responses, errors and retries. Track syntax failures separately from wrong behavior that compiled.
 
 ## 5. Generate information on demand
 

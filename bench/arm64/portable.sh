@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compile identical Edition 4 sources for OTP and freestanding Linux ARM64.
+# Compile identical sources for OTP and freestanding Linux ARM64.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 kit=${AIVK:-"$PWD/bin/native/aivk"}

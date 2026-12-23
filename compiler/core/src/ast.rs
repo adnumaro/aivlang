@@ -43,7 +43,7 @@ use vec1::Vec1;
 
 pub const PIPE_VARIABLE: &str = "_pipe";
 
-/// Unspellable by the source lexer. Only the edition 5 template expander
+/// Unspellable by the source lexer. Only the template expander
 /// emits this zero-width callee for a numbered slot.
 pub const TEMPLATE_SLOT: &str = "$template";
 pub const TEMPLATE_DECIMAL: &str = "$template:d";

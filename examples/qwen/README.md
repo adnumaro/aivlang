@@ -1,6 +1,6 @@
 # Qwen2.5 on an ARM64 CPU
 
-This Edition 4 program generates text from the official [Qwen2.5-0.5B-Instruct checkpoint](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/7ae557604adf67be50417f59c2c2f167def9a775). The checkpoint stays in its original BF16 representation. The tokenizer, loader, model, decoding policy and input loop are Aiv. The static Linux executable needs neither a dynamic library nor a network. The compiler runs on the build host and emits the complete ELF internally.
+This program generates text from the official [Qwen2.5-0.5B-Instruct checkpoint](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/7ae557604adf67be50417f59c2c2f167def9a775). The checkpoint stays in its original BF16 representation. The tokenizer, loader, model, decoding policy and input loop are Aiv. The static Linux executable needs neither a dynamic library nor a network. The compiler runs on the build host and emits the complete ELF internally.
 
 ## Try it
 

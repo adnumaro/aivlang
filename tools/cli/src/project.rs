@@ -1212,12 +1212,19 @@ fn infer_modules(
     }
     let order = order(&parsed, target)?;
     let bare = names.bare(&parsed, &policies);
-    let mixed = if !is_gleam
+    let vote = !is_gleam
         && !private
         && contracts
             .get(&format!("{entry}.main"))
-            .is_some_and(BTreeSet::is_empty)
-    {
+            .is_some_and(BTreeSet::is_empty);
+    // The host gives the key and the stored value their types.
+    let given = match (parsed.get(&entry), sources.get(&entry)) {
+        (Some(ast), Some(source)) if vote => {
+            annotations::needless(&entry, source, ast, &crate::inputs::given(ast, source))
+        }
+        _ => vec![],
+    };
+    let mixed = if vote {
         parsed.get_mut(&entry).and_then(crate::inputs::bind_vote)
     } else {
         None
@@ -1253,6 +1260,9 @@ fn infer_modules(
         },
     )
     .map_err(explain_vote)?;
+    let known: BTreeSet<_> = needless.iter().map(|n| n.cut.start).collect();
+    let known = |n: &Needless| n.cut.module == entry && known.contains(&n.cut.start);
+    needless.extend(given.into_iter().filter(|n| !known(n)));
     // The author did not write the annotations of a generated body.
     needless.retain(|n| !policies.get(&n.cut.module).is_some_and(|p| p.generated));
     let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred

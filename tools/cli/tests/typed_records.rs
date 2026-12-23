@@ -132,20 +132,21 @@ fn positional_vote_types_reach_the_packaged_transaction_without_access_or_web() 
         "id value Data previous",
         "id value Data previous Result(Data,Nil)",
     );
-    for source in [rule, &explicit] {
-        let dir = fixture("Data(n Int)", source);
-        assert_eq!(
-            probe(&dir, &cases),
-            [
-                json!({"commit":true}),
-                json!({"reject":"order"}),
-                json!({"commit":true}),
-                json!({"reject":"order"}),
-                json!({"reject":"invalid_record"}),
-                json!({"reject":"key"}),
-            ]
-        );
-    }
+    let dir = fixture("Data(n Int)", rule);
+    assert_eq!(
+        probe(&dir, &cases),
+        [
+            json!({"commit":true}),
+            json!({"reject":"order"}),
+            json!({"commit":true}),
+            json!({"reject":"order"}),
+            json!({"reject":"invalid_record"}),
+            json!({"reject":"key"}),
+        ]
+    );
+    // The host already gives these two types.
+    let dir = fixture("Data(n Int)", &explicit);
+    assert_eq!(check(&dir).unwrap_err()["code"], "P010");
 }
 
 #[cfg(feature = "server")]
@@ -271,7 +272,7 @@ fn nullable_values_lists_enums_and_utf8_are_decoded_without_defaults() {
     let dir = fixture(
         r#"Role = TeamLead | Member
 Data(name Result(String, Nil), flags List(List(Bool)), people List(Result(Role, Nil)))"#,
-        r#"main key String next Data prior Result(Data,Nil) =
+        r#"main key next Data prior =
   next.name == Error(Nil) -> Reject("empty")
   next.name != Ok("水🌱") -> Reject("unicode")
   next.flags != [[True,False],[]] -> Reject("flags")
@@ -379,7 +380,7 @@ fn transaction_version_is_bounded_independently_of_domain_integers() {
 fn pure_text_and_list_operations_link_without_json_imports() {
     let dir = fixture(
         "Data(title String, tags List(String))",
-        r#"main key String next Data prior Result(Data,Nil) =
+        r#"main key next Data prior =
   let title = text.trim(next.title)
   text.length(title) != 3 -> Reject("length")
   text.bytes(title) > 8 -> Reject("bytes")

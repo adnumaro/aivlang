@@ -4,27 +4,22 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- Opt in to the [edition 5 candidate](docs/research/reference.md#edition-5-candidate) with `edition = 5` or the Kit's `new --edition 5` and `single --edition 5`. New projects still default to edition 4.
-- In edition 5, write a type or constructor without its module when one authorised module declares it, and build and match two or more fields by name. P008 and P009 name the repair.
-- In edition 5, use a declaration without parameters and effects by name. With effects it keeps `()`. Allow constructors to count as stages in a whole chain. Preserve project editions in checked edits and generated decision changes.
-- In edition 5, declare a record as `Order(id String, total Int)` and alternatives as `Stage = Paid | Held(String)`, without `pub`. A type follows its name after a space, also on an equation parameter. P010 refuses an annotation that changes no signature. `fill` and `compose` keep the header right for a new body.
-- In edition 5, a pattern cannot repeat a name in scope: a value of its module, a parameter, a `let` or a name of an outer pattern. P012 prints the guard that compares and the row that binds. A guard can name such a value directly, as in `User(id, ..) if id == admin`.
-- In edition 5, a message prints both readings where a finished line would have to guess, and P008 refuses a name that this module and one of its imports both declare.
-- In edition 5, P010 leaves an annotation that any rule of the project needs, such as the record of a query view. `fill` and `compose` write a type that a new body no longer gives. `check-targets` writes its programs in the edition of the project.
-- In edition 5, `print` and `trace` mean the same in every module and no name can hide them. A plain String that holds `$name` for a name in scope shows the row for its value and the row for its characters.
-- In edition 5, any `f"..."` writes an Int with `$name:d`, as in `print(f"total $n:d")`. The first lesson, `discover` and the refusals show this form. `$0:d` also works on the freestanding ARM64 target.
-- In edition 5, a row can end with its arrow and hold `let` rows below it, with the value in the last one. The refusal of a `let` between two conditions prints this form.
-- In edition 5, a type beside equations belongs to its module. Others can name it, hold it and pass it on. T008 refuses to build one from outside and T009 to look inside, and both name the equations to call.
-- `aivk teach --error P007` shows the order of effects. The `AGENTS.md` of a new project names the commands that test it.
-- A project of edition 5 can hold a `[transitions]` module. No repair touches its clauses.
-- `aivk decide` with a policy file and `aivk derive` write their projects in edition 5. `aivk reading` takes a request with `edition = 5`, whose inputs read `"who Person"`.
-- In edition 5, T006 refuses a call to itself that keeps every value that led to it, as in `[x, ..rest] -> x + sum(xs)`, because it never ends.
-- In edition 5, one round of `check` names every equation at fault, with every finished row. A type declaration that does not parse still ends the round.
-- In edition 5, write `?` for a missing expression. `aivk check` reports its type and scope, and nothing with a hole builds or runs. `aivk skeleton` drafts an equation from its contract or its calls.
-- One refusal in edition 5 prints every finished row of the project. It covers `if`, braces, `or`, pipes on several rows, a field that lacks its type and an Int inside a string. The first lesson is a program of nine lines, shorter than in edition 4.
-- Edition 5 has no sigils. Write `print(text)`, `trace(value)` and `Error(reason)`. `print` and `trace` give their argument back, also as a stage in any position. Write `let s = "Aiv" |> print` to bind a String once and print it.
-- In edition 5, a refused spelling prints the finished line with every rule applied, and `aivk repair` rewrites the whole module in one step.
-- In edition 5, build a String with `name,count |> f"$0 ($1:d)"` and let other stages follow, as in `name,count |> f"$0 ($1:d)" print`. Number inputs and tuple elements from zero. Each input runs once in order. Only `:d` formats Int.
+- **Breaking.** Aiv has one [syntax](docs/research/reference.md#functions-and-decisions). The `edition` key, `--edition` and the grammars of editions 1 to 4 are gone. A manifest with the key is refused with A000. The Kit does not migrate an old project, but `aivk check` prints the finished rows and `aivk repair` writes them. No fresh author has tried this syntax, so nothing here says that it costs less.
+- Declare a record as `Order(id String, total Int)` and alternatives as `Stage = Paid | Held(String)`. A type follows its name after a space, also on a parameter. P010 refuses an annotation that says nothing, and `fill` and `compose` keep the header right for a new body.
+- Write a type or constructor without its module when one authorised module declares it. Build and match two or more fields by name. P008 and P009 print the repair.
+- `print(text)`, `trace(value)` and `Error(reason)` are ordinary calls. There are no sigils. `print` and `trace` give their argument back, also as a stage, as in `let s = "Aiv" |> print`.
+- Two or more calls in a row are one pipe, also with constructors, as in `name,count |> f"$0 ($1:d)" print`. Any `f"..."` writes an Int with `:d`. A plain String that holds `$name` for a name in scope shows the row for its value and the row for its characters.
+- A declaration without parameters and effects is a value. With effects it keeps `()`.
+- A pattern cannot repeat a name in scope. P012 prints the guard that compares and the row that binds. A guard can name a value directly, as in `User(id, ..) if id == admin`.
+- A type beside equations belongs to its module. Others can name it, hold it and pass it on. T008 refuses to build one from outside and T009 to look inside, and both name the equations to call.
+- T006 refuses a call to itself that keeps every value that led to it, as in `[x, ..rest] -> x + sum(xs)`, because it never ends.
+- Write `?` for a missing expression. `aivk check` reports its type and scope, and nothing with a hole builds or runs. `aivk skeleton` drafts an equation from its contract or its calls.
+- One round of `check` names every equation at fault, with every finished row. Where a row would have to guess, the message prints both readings. A type declaration that does not parse still ends the round.
+- `aivk teach` starts with a program of nine lines. `aivk teach --syntax` prints the rules in one page, and `--error P007` shows the order of effects. The `AGENTS.md` of a new project names the commands that test it.
+- `aivk check-rule` compares two versions with every type written in every header, so a deleted check counts as one change and not as two. Its variants no longer fail with P010.
+- A needless annotation is no longer looked for in the generated body of a transition. Its place pointed into the author's text, and `aivk repair` could delete a condition.
+- `aivk suggest` is gone. It turned parentheses into braces, which only edition 1 needed.
+- The programs, prompts and answers of the trials in older syntax left the tree. Their results stay in the book, with links to the tag `v0.3.0-dev.3`, which replays them with its own Kit. `just cold-check` still compares two decisions with independent references over 28,561 and 7,488 inputs.
 - The [cold replay](bench/cold/oracle/README.md) limits the processor time of a program instead of its clock time, so a busy machine changes no result.
 - Retire [covered controls](docs/research/ui.md#covered-controls) in Aiv UI. A button under a filled layer no longer accepts Tab, Enter or a click, and a panel without an action no longer lets a click through. The shared layout computes the part of each control that is open. The browser and the ARM64 surface both read it. `design.Control` has a new last field, `open`, so a client that matches or builds that constructor needs one more argument. To upgrade a client, remove its copies of `design.aivl` and `layout.aivl` and run the installer again, which never replaces a file that differs.
 - Refuse a [control that paints nothing](docs/research/ui.md#controls-that-paint-nothing) in Aiv UI, and a control with a blank label. An invisible button took the click meant for the button that a person saw under it. A control takes a press only while some of its own paint shows, so one whose text is covered, off the canvas or without room is dead.

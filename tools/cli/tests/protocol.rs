@@ -528,7 +528,7 @@ fn scoped_body_replacements_cannot_bypass_the_lifetime_pass() {
 
 #[test]
 fn resolved_aliases_and_conservative_limits_are_explicit() {
-    let regular = "main key String next Reservation prior Result(Reservation,Nil) =
+    let regular = "main key next Reservation prior =
   let t = protocol.begin(next)
   protocol.commit(t)
 ";

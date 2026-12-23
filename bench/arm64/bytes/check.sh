@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compare the same Edition 4 program with independent UTF-8 byte and scalar counts.
+# Compare the same program with independent UTF-8 byte and scalar counts.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 source bench/arm64/strings/common.sh

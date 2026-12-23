@@ -30,7 +30,7 @@ spin n =
   _ -> spin(n - 1)"#;
 
 const TYPED_VOTER: &str = r#"Row(amount Int)
-main _key String next Row _previous Result(Row, Nil) =
+main _key next Row _previous =
   next.amount > 0 -> Commit
   _ -> Reject("positive amount required")"#;
 

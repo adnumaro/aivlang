@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.3 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -19,9 +19,9 @@ The [freestanding compiler experiment](arm64.md) has its own acceptance tests. C
 
 ## Independent web applications
 
-Use the [edition 4 syntax inventory](tour.md#inventory) as a baseline for syntax changes. Before removing a spelling, test both editions, its expansion and a case where an apparently similar expression changes a binding or result. Extend the sample as new operations appear. The measured counts apply to the sampled contexts only.
+Use the [syntax inventory](tour.md#inventory) as a baseline for syntax changes. Before removing a spelling, test it, its expansion and a case where an apparently similar expression changes a binding or result. Extend the sample as new operations appear. The measured counts apply to the sampled contexts only.
 
-Track [Aiv source, manifests and infrastructure](tour.md#inventory) separately. Keep the [parenthesis probes](Aiv-tour.html#tour-syntax-review) and [annotation cases](Aiv-tour.html#tour-explicit-parameters) reproducible in the original edition when testing a candidate grammar.
+Track [Aiv source, manifests and infrastructure](tour.md#inventory) separately. Keep the [parenthesis probes](Aiv-tour.html#tour-syntax-review) and [annotation cases](Aiv-tour.html#tour-explicit-parameters) reproducible when testing a change of the grammar.
 
 **0.2.0 distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately. Before separating Rust features, verify that compiler identities distinguish different capabilities and retain all policy checks. The optional [JavaScript backend](../../backends/javascript/README.md) has a distinct [compiler identity](../../tools/cli/tests/kit_sources.rs).
 
@@ -185,7 +185,7 @@ Test typed clients separately from the [inbound HTTP server](web.md) and [local 
 
 **SSR layout.** Compare the [two compatibility targets](ssr.md#adapt-a-form-to-its-container) on the same single-record form. Require a usable edit at narrow widths with scripts and container queries disabled. Record browser versions and repeat the [upgrade checks](ssr.md#review-each-kit-upgrade) when the Kit changes its layout rules. Collection paging and picture updates remain separate exit tests.
 
-**Unreleased grammar trial.** Compare [edition 5](reference.md#edition-5-candidate) against the edition 4 baseline on the same hidden edits. Keep the project manifest, author model, reviewer and behavioral oracle fixed apart from the selected edition and required spellings. Track the first attempt, repair count, input and output tokens and authority violations separately. The [five source examples](../../bench/edition5/printpipe.md) of an earlier candidate with sigils total 112 tokens in each edition. Each word that replaces a sigil costs the same or one token less. Keep edition 4 as the default until broader trials justify a change.
+**Open grammar trial.** The [one syntax](reference.md#functions-and-decisions) replaced four editions without a fresh author. Give the same hidden edits to authors who use this Kit and to authors who use [dev.3](https://github.com/adnumaro/aivlang/releases/tag/v0.3.0-dev.3) with edition 4. Keep the project, author model, reviewer and behavioral oracle fixed apart from the required spellings. Track the first attempt, repair count, input and output tokens and authority violations separately. The [five source examples](../../bench/edition5/printpipe.md) of an earlier candidate with sigils total 112 tokens in each edition. Each word that replaces a sigil costs the same or one token less. If authors do worse, change the syntax that failed. There is no older one to go back to.
 
 Evaluate [pipe templates](reference.md#pipe-templates) separately. Include typed integer suffixes, reordered inputs with visible effects, tuple paths and literal data from worker requests. Compare the first submission, time to repair and semantic errors against an executable baseline. A shorter source example alone cannot establish a reduction in model cost.
 
@@ -197,7 +197,7 @@ The [permission checks](advice.md#keep-a-quorum-change-in-scope) distinguish fiv
 
 **Finite results.** A Boolean summary can miss a change between two different outcomes on the same side of a decision. For an operation returning a closed enum, try generating a test-only equality check against each constructor, then compare the two revisions with `witness`. Keep this check outside the shipped application. Compare the number of cases, changed inputs and author cost with a direct result comparison. The existing limit of 256 combinations applies to the complete test signature. Require an independent specification to decide which changes are correct.
 
-**Dev.23 checkpoint.** [The compiler and the generator](reference.md#functions-and-decisions) share a project-wide edition. A scoped edit can switch between expressions, matches and decisions without the agent reproducing the header or choosing indentation after it. Next, compare unseen tasks with fixed models, contracts and semantics. Record first-pass failures, P007 repairs and all input and output tokens. A source-token improvement alone cannot justify a new spelling.
+**Dev.23 checkpoint.** [The compiler and the generator](reference.md#functions-and-decisions) share one spelling. A scoped edit can switch between expressions, matches and decisions without the agent reproducing the header or choosing indentation after it. Next, compare unseen tasks with fixed models, contracts and semantics. Record first-pass failures, P007 repairs and all input and output tokens. A source-token improvement alone cannot justify a new spelling.
 
 **Open experiment.** [Six missing transformations](evidence.md#can-a-shorter-chain-hide-a-missing-step) survived ordinary String typing. Try generating ordered type obligations from an independently approved sequence. Test omissions, reordering, duplicated steps and an implementation that returns its input unchanged. A compiler cannot infer the need for a transformation from a candidate that omitted it.
 

@@ -141,7 +141,7 @@ export function renderTour(read,version) {
         <a href="#tour-inventory" data-view="inventory" aria-label="Syntax inventory">Syntax<span> inventory</span></a>
         <a href="#tour-rejected" data-view="rejected">Diagnostics</a>
       </div>
-      ${bookMode ? '<a class="back-book" href="#language">← Guide</a>' : `<span class="tour-version">Edition 4 <b>·</b> ${h(version)}</span>`}
+      ${bookMode ? '<a class="back-book" href="#language">← Guide</a>' : `<span class="tour-version">Aiv ${h(version)}</span>`}
       <button type="button" class="open-index" aria-controls="tour-index" aria-expanded="false">Index ☰</button>
     </div></header>
     <div id="tour-lessons">
@@ -190,7 +190,7 @@ export function renderTour(read,version) {
       <div class="op-grid columns"><span>Operation / lesson</span><span>Forms</span><span>Canonical</span><span>Other accepted forms</span></div>
       ${list(lessons,l=>list(l.operations,op=>operationRow(op,l,proof)))}
     </div>
-    <div class="tour-end">Aiv ${h(version)} · Edition 4 · Offline reference ${bookMode ? '<a href="#source-docs-research-tour-md">Method and sources</a>' : ''} <a href="#tour">Back to lessons ↑</a></div>`;
+    <div class="tour-end">Aiv ${h(version)} · Offline reference ${bookMode ? '<a href="#source-docs-research-tour-md">Method and sources</a>' : ''} <a href="#tour">Back to lessons ↑</a></div>`;
   const css = read('docs/research/portal/tour.css'), js = read('docs/research/portal/tour.js');
   const book = `<article id="tour" data-live data-label="Language tour" tabindex="-1">${page(true)}</article>`;
   const html = `<!doctype html>
