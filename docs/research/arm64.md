@@ -55,7 +55,7 @@ Treat the `Machine` grant as full process authority. A profile relying on constr
 
 ## String parity
 
-Run `just arm64-strings` with OTP 29, stable Rust and Linux ARM64 or Docker with the pinned image already cached. The first run downloads two checksummed Unicode data files for the host tests. Set `AIV_OFFLINE=1` to require the local `target/ucd16` cache or supply `UCD_FOLD_CACHE`. Building the Kit alone requires neither download.
+Run `just arm64-strings` with OTP 29, stable Rust and Linux ARM64 or Docker with the pinned image already cached. The last check compares case folding with two Unicode data files in `target/ucd16`, or in the directory that `UCD_FOLD_CACHE` names. It fetches them only with `AIV_FETCH=1`, as in `AIV_FETCH=1 bash bench/arm64/unicode/fold/check.sh`. Without the files and without that word it stops with their addresses. With `AIV_OFFLINE=1` it reports that it skipped the check. Building the Kit needs neither file. See [which checks fetch files](workspace.md#checks-that-fetch-files).
 
 For a quick check with an existing Kit, run [`bash bench/arm64/strings.sh`](../../bench/arm64/strings.sh). It saves outputs and diagnostics under the printed `target/string-parity.*` path. Only `Print` is granted to the [portable entry](../../bench/arm64/strings/main.aivl). The shared [cases](../../bench/arm64/strings/cases.aivl) have no grants. The two targets run identical source and must match the independent expected bytes as well as each other.
 

@@ -42,7 +42,7 @@ Aiv [rejects a query that writes through a helper](../../examples/rejected/src/m
 
 > **For the same operation with the same guarantees, minimize the number of valid spellings and the tokens required to produce a correct change.**
 
-**Working rule.** When two spellings express the same checked operation, choose one. Teach it, generate it and enforce it on both complete files and scoped edits. Prefer a shorter form that keeps inputs, order, effects and failure handling explicit. Count the cost of the rule itself. An author should never have to choose a syntax by running a tokenizer.
+**Working rule.** When two spellings express the same checked operation, choose one. Teach it, generate it and enforce it on both complete files and scoped edits. Aiv has one syntax. A change of syntax rewrites every Aiv source of the tree in the same version. Prefer a shorter form that keeps inputs, order, effects and failure handling explicit. Count the cost of the rule itself. An author should never have to choose a syntax by running a tokenizer.
 
 **Example.** A sequence of named functions has one direction of evaluation. In `x |> clean scale(2)` the compiler supplies the previous result as the first argument of `scale`. A single call stays `clean(x)`. The [paired measurements](innovation.md#call-order-and-token-cost) track source length and how many calls the author must keep open at once.
 

@@ -104,3 +104,23 @@ In a local release test with both optional backends enabled, a concurrent `kit-f
 ```sh
 cargo test --release --locked --offline -p aivlang --no-default-features --features javascript,native --test javascript --test kit_sources --test prepare --test arm64
 ```
+
+## Checks that fetch files
+
+`just offline`, `just acceptance` and `just docs-check` fetch nothing. These checks and tools can.
+
+| Command | Files | From | When |
+| --- | --- | --- | --- |
+| `just arm64-strings`, in its [fold check](../../bench/arm64/unicode/fold/check.sh) | `CaseFolding.txt` of Unicode 16 and 17 | `www.unicode.org` | Only with `AIV_FETCH=1` |
+| [`just qwen-nfc-check`](../../bench/qwen/nfc/check.sh) | `UnicodeData.txt`, `DerivedNormalizationProps.txt` and `NormalizationTest.txt` of Unicode 17, `NormalizationTest.txt` of Unicode 9 | `www.unicode.org` | First run |
+| [`just qwen-check`](../../examples/qwen/fetch.sh) | `LICENSE`, `tokenizer.json` and `model.safetensors`, about 1 GB | `huggingface.co` | First run |
+| [`just qwen-parity`](../../bench/qwen/parity/check.sh) | The same, `config.json`, `tokenizer_config.json` and the crates of its own workspace | `huggingface.co`, `crates.io` | First run |
+| [`just beam-libs`](../../packages/adapters/install.sh), also from `just external-check` | `decimal-3.2.1.tar` and `gleam_stdlib-0.65.0.tar` | `repo.hex.pm` | Every run |
+| `just external-check` | The release records of both packages | `hex.pm` | Every run |
+| `just savia-tools`, `just ui-tools` and `just ui-chromium` | The npm packages of each lock file | The npm registry | What the npm cache lacks |
+| [`tools/web-standards/check.sh`](../../tools/web-standards/check.sh), run by a maintainer | Two specifications and three browser support files | `html.spec.whatwg.org`, `www.w3.org`, `raw.githubusercontent.com` | Every run |
+| [`packaging/linux/build.sh`](../../packaging/linux/Dockerfile) | Base images, Debian packages, crates and Gleam 1.19.2 | Docker Hub, `snapshot.debian.org`, `crates.io`, `github.com` | What the build cache lacks |
+
+The Unicode, Qwen, Hex and Gleam files must match a pinned SHA-256 before use. With `AIV_OFFLINE=1`, the fold check reports that it was skipped if a file is missing, and the Qwen checks stop.
+
+Docker fetches a missing image for the PostgreSQL recipes, `bench/arm64/check.sh`, `bench/qwen/check.sh` and `bench/qwen/numeric.sh`. The other ARM64 checks use `--pull=never`. Cargo fetches a missing crate in every recipe without `--offline`.

@@ -7,12 +7,14 @@ dir=$(mktemp -d "$PWD/target/fold-check.XXXXXX")
 trap 'rm -r "$dir"' EXIT
 cache=${UCD_FOLD_CACHE:-"$PWD/target/ucd16"}
 mkdir -p "$cache" "$dir/src"
+# Fetch only when the caller sets AIV_FETCH=1. An offline run without the files skips the check.
 source_file() {
     local version=$1 file="$cache/$2" digest=$3
+    local url="https://www.unicode.org/Public/$version/ucd/CaseFolding.txt"
     if [[ ! -f $file ]]; then
-        if [[ ${AIV_OFFLINE:-0} == 1 ]]; then echo "Missing cached $file" >&2; exit 1; fi
-        curl -fsSL --retry 3 --connect-timeout 15 --proto '=https' --proto-redir '=https' \
-            "https://www.unicode.org/Public/$version/ucd/CaseFolding.txt" -o "$dir/data"
+        if [[ ${AIV_OFFLINE:-0} == 1 ]]; then echo "Skipped the fold check. Missing $file"; exit 0; fi
+        if [[ ${AIV_FETCH:-0} != 1 ]]; then echo "Missing $file. Set AIV_FETCH=1 to fetch $url" >&2; exit 1; fi
+        curl -fsSL --retry 3 --connect-timeout 15 --proto '=https' --proto-redir '=https' "$url" -o "$dir/data"
         printf '%s  %s\n' "$digest" "$dir/data" | shasum -a 256 -c - >/dev/null
         mv "$dir/data" "$file"
     fi
