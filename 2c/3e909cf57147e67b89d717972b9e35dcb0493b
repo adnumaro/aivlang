@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_f9dedaac735524::t_4f5dc8d5b0f1e5 17-18
+compiler/transition/src/manifest.rs
+  s_f9dedaac735524::t_5c7be9844e38c6 830
+docs/research/reference.md
+  s_f9dedaac735524::t_88a239ff488fdb 188-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2c3e909cf57147e67b89d717972b9e35dcb0493b",
+  "prompts": {},
+  "sessions": {
+    "s_f9dedaac735524": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_f9dedaac735524",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
