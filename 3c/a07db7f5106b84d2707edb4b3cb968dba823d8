@@ -1,0 +1,48 @@
+tools/cli/tests/pipes.rs
+  s_cbe35fd0f38c46::t_862319d6d77381 154,157-158
+docs/research/current.md
+  s_cbe35fd0f38c46::t_79c7805a618903 65,131
+bench/web/README.md
+  s_cbe35fd0f38c46::t_79c7805a618903 19
+docs/research/changelog.md
+  s_cbe35fd0f38c46::t_79c7805a618903 18
+bench/readings/README.md
+  s_cbe35fd0f38c46::t_79c7805a618903 25
+docs/research/roadmap.md
+  s_cbe35fd0f38c46::t_79c7805a618903 233
+bench/decisions/README.md
+  s_cbe35fd0f38c46::t_79c7805a618903 19
+bench/onboarding/README.md
+  s_cbe35fd0f38c46::t_6903de2dd71601 27
+docs/research/infra.md
+  s_cbe35fd0f38c46::t_6903de2dd71601 102
+tools/cli/tests/chain_failures.rs
+  s_cbe35fd0f38c46::t_862319d6d77381 67,71,74-75,77-85,101,114-117
+  s_cbe35fd0f38c46::t_766d4b6b625a10 92
+bench/native_validation/README.md
+  s_cbe35fd0f38c46::t_6903de2dd71601 17
+bench/native/README.md
+  s_cbe35fd0f38c46::t_6903de2dd71601 6
+bench/revision/README.md
+  s_cbe35fd0f38c46::t_79c7805a618903 15
+compiler/README.md
+  s_cbe35fd0f38c46::t_0247121044e35c 46
+docs/research/status.md
+  s_cbe35fd0f38c46::t_bb112c95444a8a 116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3ca07db7f5106b84d2707edb4b3cb968dba823d8",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
