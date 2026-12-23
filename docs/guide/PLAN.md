@@ -156,6 +156,7 @@ All of them come from what the book already marks as open or unproven.
 - Call each type by its name in Aiv or by the usual word: string, integer, float, Boolean, list, tuple.
 - Keep one idea per sentence and one to three sentences per paragraph.
 - State a limit where it matters, with the exact error.
+- Say "contract" only for the files in `contracts`. What is in `aiv.toml` is called `aiv.toml`.
 - Explain a term of the project the first time a page uses it, or do not use it. Do not invent names.
 - Describe the current version only. The changelog tells what changed.
 - Leave token counts, trials, dates and version numbers to Research. The Introduction may quote one number when a belief needs it.

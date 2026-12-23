@@ -30,7 +30,7 @@ The file `aiv.toml`, the names of modules, imports, exports and calls.
 
 @diagnostics A
 
-## Contracts of a function
+## Parameters and purpose of a function
 
 The tables `inputs` and `intent`, the search for functions and the entry of a transaction.
 

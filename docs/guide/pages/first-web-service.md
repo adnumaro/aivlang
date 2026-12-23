@@ -1,6 +1,6 @@
 # Your first web service
 
-In this guide we start a service that keeps tasks in PostgreSQL and talk to it with `curl`. We write no server and no SQL. An Aiv service consists of types, a rule and a contract, and the Kit generates the rest.
+In this guide we start a service that keeps tasks in PostgreSQL and talk to it with `curl`. We write no server and no SQL. An Aiv service consists of types, a rule and the file `aiv.toml`, and the Kit generates the rest.
 
 > **Preview.** Nobody has audited the security of these services. Use them with data that you can afford to lose.
 

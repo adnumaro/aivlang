@@ -11,7 +11,7 @@ The database does learn some things:
 - how many records and versions there are, how large they are and when each one is used
 - which rows belong to the same record, without knowing which record it is
 - the name of the key, but not the key
-- the fields that the contract shows on purpose
+- the fields that `aiv.toml` shows on purpose
 
 A project that forgets the encryption does not compile, as we saw in [aiv.toml](aiv-toml.md#a-service).
 
@@ -35,11 +35,11 @@ aivk deploy shop --postgres shop
 aivk serve shop --postgres shop --port 8080
 ```
 
-`aivk deploy` generates the tables and their permissions from the contract. With `--dry-run` it prints the SQL and changes nothing.
+`aivk deploy` generates the tables and their permissions from `aiv.toml` and the types. With `--dry-run` it prints the SQL and changes nothing.
 
 ## Checking
 
-`aivk audit` compares what is installed with what the contract says: roles, permissions, tables, columns and policies. With `--deep` it also opens every version of every record, which needs the key:
+`aivk audit` compares what is installed with what the project says: roles, permissions, tables, columns and policies. With `--deep` it also opens every version of every record, which needs the key:
 
 ```sh
 aivk audit shop --postgres shop --deep

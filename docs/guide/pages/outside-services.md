@@ -4,7 +4,9 @@ In this guide a program calls a service that somebody else runs, such as a shop 
 
 ## Describing the service
 
-A program cannot call any address that it likes. The project names the service, its calls and the answers that it understands. This table is for a test server on the same machine. A real service needs [a contract](contracts.md), which somebody else signs.
+A program cannot call any address that it likes. A [contract](contracts.md) names the service, its calls and the answers that we understand. In this guide we use one for a test server on the same machine, which needs no signature.
+
+The module gets the grant `Http<shop>`. Without it, it cannot reach the service:
 
 ```toml
 entry = "orders"
@@ -13,35 +15,36 @@ entry = "orders"
 exports = ["main"]
 imports = ["aiv/console"]
 grants = ["Http<shop>", "Print"]
-
-[outbound.shop]
-host = "localhost"
-port = 8443
-test_loopback = true
-timeout_ms = 2000
-max_bytes = 4096
-secret_env = "SHOP_TOKEN"
-error = "Problem"
-
-[outbound.shop.types]
-Status = ["accepted", "shipped"]
-Order = ["id:String", "status:Status"]
-Problem = ["code:String"]
-
-[outbound.shop.calls.place]
-method = "POST"
-path = "/v1/orders"
-headers = { idempotency-key = "key" }
-inputs = ["key:String", "sku:String"]
-reply = "Order"
-refuse = [409]
 ```
 
-- `Http<shop>` is the grant. Without it, a module cannot reach the service.
+These are the types of what we send and of what we read in an answer:
+
+```text shop/contracts/outbound/shop.aivl
+PlaceInput(key Key, sku Sku)
+Key(String)
+Sku(String)
+Order(id String, status Status)
+Status = Accepted | Shipped
+Problem(code String)
+```
+
+And this fills in the form with one call, `place`:
+
+```run
+cd shop
+aivk form shop host=localhost port=8443 test_loopback=true timeout_ms=2000 max_bytes=4096 secret_env=SHOP_TOKEN body=json fixed=none error=Problem
+aivk form shop place.method=POST place.path=/v1/orders place.reply=Order place.accept=200 place.refuse=409 PlaceInput.key="header idempotency-key" | head -1
+```
+
+```output
+shop · 10 of 10 filled.
+No call yet. Give one a name: aivk form shop CALL.method=..
+shop · 17 of 17 filled.
+```
+
 - `secret_env` names the variable with the credential. The program never sees its value.
-- `types` lists what the program reads of an answer.
-- `calls.place` becomes the function `shop.place`. It takes the two inputs and nothing else, so a program cannot choose an address or a header.
-- `refuse` lists the status codes with which the service says that it did nothing.
+- `place` becomes the function `shop.place`. It takes the key and the article and nothing else, so a program cannot choose an address or a header.
+- `place.refuse` lists the status codes with which the service says that it did nothing.
 
 ## Four outcomes
 
@@ -58,8 +61,8 @@ A call returns one of four things, and they come from the module [aiv/outbound](
 
 It is tempting to treat that as one more error:
 
-```aiv
-main!Http<shop>,Print = "k1", "map" |> shop.place describe print
+```aiv orders
+main!Http<shop>,Print = Key("k1"), Sku("map") |> shop.place describe print
 describe result = case result
   Answered(reply: Order(id, ..), ..) -> "Ordered " <> id
   Refused(refusal: Problem(code), ..) -> "Refused: " <> code
@@ -67,14 +70,21 @@ describe result = case result
   _ -> "Something went wrong"
 ```
 
+```run
+aivk check shop
+```
+
 ```output
 T005 · This row also matches Unknown. Add the row Unknown(..) before it and decide what an unanswered request means.
+  src/orders.aivl:6:3
+  |   _ -> "Something went wrong"
+  |   ^
 ```
 
 Aiv insists on a row of its own. If the program reported a failure here, somebody would try again and order twice.
 
-```aiv
-main!Http<shop>,Print = "k1", "map" |> shop.place describe print
+```aiv orders
+main!Http<shop>,Print = Key("k1"), Sku("map") |> shop.place describe print
 describe result = case result
   Answered(reply: Order(id, ..), ..) -> "Ordered " <> id
   Refused(refusal: Problem(code), ..) -> "Refused: " <> code
@@ -82,11 +92,17 @@ describe result = case result
   Unknown(..) -> "We do not know. Look for the order before you try again"
 ```
 
+```run
+aivk run shop
+```
+
 ```output
+Claimed · shop · 7 without a recording: Order.id String, Order.status Status, Status.accepted, Status.shipped, Problem.code String, place.accept 200, place.refuse 409
+Advisory · shop · Your part is done. Until an operator reviews and signs, it reaches only a test double, with the credential aiv-test-credential.
 Not sent
 ```
 
-No test server was running, so nothing left the machine. The Kit also reminds us, apart from the output, that this table can reach only a test server.
+The first two lines are the remarks of the Kit about [the contract](contracts.md#declaring-what-is-sent-and-read). The last one is our program. No test server was running, so nothing left the machine.
 
 ## Asking twice
 
@@ -96,7 +112,7 @@ If the service offers a way to search, look for the order first. That is safer t
 
 ## Checking the description
 
-The description can be wrong, and then every answer is `Unknown`. You can keep real answers in the project, in `samples/shop.toml`. `aivk check` reads each one with the same code that will read the live answers, and says where they disagree.
+The description can be wrong, and then every answer is `Unknown`. An operator can record real ones with `aivk contract record`, and they stay in the project, in `samples/shop.toml`. `aivk check` reads each one with the same code that will read the live answers, and says where they disagree.
 
 An answer that you have stored does not change when the service does. If the service adds a new status next month, the samples still pass, and the program gets `Unknown`.
 
@@ -108,4 +124,4 @@ This has been tried with servers on the same machine. No real provider has been 
 
 A program like this one loses what it knows when it stops. If the call is the consequence of something that a person decided, use a queue. The [next guide](delivery-and-recovery.md) is about that.
 
-@checks just outbound-check, tools/cli/tests/outbound.rs, tools/cli/tests/outbound_samples.rs
+@checks just outbound-check, tools/cli/tests/contracts.rs, tools/cli/tests/outbound_samples.rs

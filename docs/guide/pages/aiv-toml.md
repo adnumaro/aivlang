@@ -143,7 +143,7 @@ Declared {"goal":"Write the amount that a group pays","params":{"seats":"people 
 
 ## A service
 
-A service on PostgreSQL has more tables. Its guides explain them.
+A service on PostgreSQL has more tables. Its guides explain them. They stay in this file: contracts, in the folder `contracts`, are only for services outside the program.
 
 | Table | Says |
 |---|---|
@@ -186,7 +186,7 @@ P401 · Transactions and protected replies require [encryption] cipher, key_id, 
 
 | Table | Says |
 |---|---|
-| `outbound.NAME` | an outside service, for a test server on the same machine. A real one needs [a contract](contracts.md) |
+| `outbound.NAME` | another way to describe an outside service. Nobody can sign this table, so it reaches only a test server on the same machine. Use [a contract](contracts.md) instead |
 | `dispatch` | which decisions the delivery queue sends, and where |
 | `external` | with `policy`, how strictly to check the published warnings about the Gleam and Elixir packages that Aiv can use: `strict`, `warn` or `skip` |
 | `transitions` | functions that move amounts between balances, in a form of their own |

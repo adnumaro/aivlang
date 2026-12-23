@@ -26,7 +26,7 @@ When an application gains features that have nothing to do with an operation, ch
 
 > Every decision the compiler can resolve correctly and deterministically should disappear from the code the AI needs to write.
 
-The author of a service does not write the access policies of its database, for example. Aiv generates them from the contract. Permissions are the exception: an agent does not gain a right by using it in the code. Somebody has to grant it.
+The author of a service does not write the access policies of its database, for example. Aiv generates them from the file that says who may see what. Permissions are the exception: an agent does not gain a right by using it in the code. Somebody has to grant it.
 
 ### Separate implementation freedom from authority
 

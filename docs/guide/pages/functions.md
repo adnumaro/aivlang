@@ -153,6 +153,6 @@ main!Print = print("Hello") // greet the user
 P007 · Keep source free of comments. Use the operation contract for intent.
 ```
 
-Aiv is written by agents, and a comment is a second description that nobody checks. What an operation has to do belongs in its contract, which Aiv does check.
+Aiv is written by agents, and a comment is a second description that nobody checks. What an operation is for, and what it has to call, can go in [aiv.toml](aiv-toml.md#intent), and Aiv checks the second part.
 
 Several of these examples pass a value to a function with `|>`, and the guide on [chains](chains.md) explains when to use it. Before that, we look at strings more closely.

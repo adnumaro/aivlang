@@ -2,13 +2,15 @@
 
 In this guide we decide who can read, write and find each record. All of it is in `aiv.toml`, so a person can approve it without reading the program.
 
+This is not the job of a [contract](contracts.md). A contract describes a service outside our program. The table `access` describes our own, and a person confirms it when they [activate the roles](#where-people-come-from).
+
 ## Three roles
 
 A person has a role for each record, and not one for the whole service:
 
 - The **owner** reads everything and writes the record.
-- An **editor** reads what the contract gives to editors and members, and writes where the contract says so.
-- A **member** reads what the contract gives to members.
+- An **editor** reads the fields listed for editors and members, and writes where `aiv.toml` says so.
+- A **member** reads the fields listed for members.
 
 The table `access` puts each field under the role that needs it least:
 
@@ -72,7 +74,7 @@ T001 · Unknown record field
 ...
 ```
 
-The contract does not let us give the draft to that function either, because every query is open to members:
+`aiv.toml` does not let us give the draft to that function either, because every query is open to members:
 
 ```toml
 [encryption]

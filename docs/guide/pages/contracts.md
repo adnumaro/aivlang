@@ -10,6 +10,15 @@ A program that calls another service needs to know its address, which credential
 
 So the description lives in files of its own, in the folder `contracts`. Another person or another agent reads it and signs it, with a key that the author does not have. Without the signature, the program can talk to a test server on the same machine and to nothing else.
 
+## What belongs in a contract
+
+| Question | Where the answer is |
+|---|---|
+| Which services outside does the program call, with what and for what? | a contract, in `contracts/outbound` |
+| What may each module use and do? | `aiv.toml` |
+| Who can read and write the records of our own service? | `aiv.toml` |
+| Who has which role? | [the directory of the operator](access-and-roles.md#where-people-come-from) |
+
 ## Filling in the form
 
 The first file is a form. Only the Kit writes it, so an author cannot invent a field or misspell one. `aivk form` shows what is missing. We ask for a service that we call `gateway`:

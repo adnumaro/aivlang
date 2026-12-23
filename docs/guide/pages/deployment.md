@@ -53,13 +53,13 @@ The connection to a database on another machine has to be encrypted as well, and
 
 ## Changing the program
 
-If only the functions change, replace the file and start the new version. When the contract changes, for example who can read a field, the directory has to be activated again for the new contract. Until then the new service refuses every request. That is on purpose: a person confirms each change of who can see what.
+If only the functions change, replace the file and start the new version. When `aiv.toml` changes, for example who can read a field, the directory has to be activated again for the new version. Until then the new service refuses every request. That is on purpose: a person confirms each change of who can see what.
 
 If the shape of the records changes, the new version needs tables of its own. There is no general way to change stored records while the service runs.
 
 ## Several databases
 
-A service with [documents](lists-and-documents.md#documents-with-a-version-of-their-own) can divide its projects among 2 to 8 PostgreSQL servers. Each project lives in one of them. The contract names them:
+A service with [documents](lists-and-documents.md#documents-with-a-version-of-their-own) can divide its projects among 2 to 8 PostgreSQL servers. Each project lives in one of them. `aiv.toml` names them:
 
 ```toml
 [encryption]

@@ -39,27 +39,26 @@ on = "stage=Pending"
 people = ["Draft"]
 send = { call = "gateway.charge", key = "key", request = "bank.charge", settle = "bank.charged" }
 deadline_seconds = 86400
+```
 
-[outbound.gateway]
-host = "localhost"
-port = 8443
-test_loopback = true
-timeout_ms = 3000
-max_bytes = 16384
-secret_env = "GATEWAY_KEY"
-error = "Problem"
+The bank is described in [a contract](contracts.md) called `gateway`, with one call:
 
-[outbound.gateway.types]
-Charge = ["id:String", "amount:Int"]
-Problem = ["code:String"]
+```text shop/contracts/outbound/gateway.aivl
+ChargeInput(key Key, amount Int)
+Key(String)
+Charge(id String, amount Int)
+Problem(code String)
+```
 
-[outbound.gateway.calls.charge]
-method = "POST"
-path = "/v1/charges"
-headers = { idempotency-key = "key" }
-inputs = ["key:String", "amount:Int"]
-reply = "Charge"
-refuse = [402]
+```run
+cd shop
+aivk form gateway host=localhost port=8443 test_loopback=true timeout_ms=3000 max_bytes=16384 secret_env=GATEWAY_KEY body=json fixed=none error=Problem | head -1
+aivk form gateway charge.method=POST charge.path=/v1/charges charge.reply=Charge charge.accept=200 charge.refuse=402 ChargeInput.key="header idempotency-key" | head -1
+```
+
+```output
+gateway · 10 of 10 filled.
+gateway · 17 of 17 filled.
 ```
 
 The table `dispatch` connects the two steps. A payment whose `stage` is `Pending` is waiting. `send` names the call, the function that builds the request and the one that reads the outcome.
@@ -72,7 +71,7 @@ Payment(stage Stage, amount Int, reference String)
 These are the two functions. They are pure, and neither of them sends anything:
 
 ```aiv bank
-charge key payment Payment = ChargeInput(key, amount: payment.amount)
+charge key payment Payment = ChargeInput(key: Key(key), amount: payment.amount)
 charged payment Payment result = case result
   Answered(reply: Charge(id, amount), ..) if amount == payment.amount -> Payment(..payment, stage: Paid, reference: id)
   Answered(..) -> Payment(..payment, stage: Unclear)
@@ -83,7 +82,7 @@ charged payment Payment result = case result
 
 `charged` returns the payment as it should be stored now. The rule of the service votes on it like on any other change:
 
-```aiv
+```aiv payment
 main key next Payment prior =
   let allowed = case prior
     Error(Nil) -> next.stage == Draft && next.reference == ""
@@ -96,7 +95,13 @@ follows old Payment next = case old.stage
   _ -> False
 ```
 
+```run
+aivk check shop
+```
+
 ```output
+Claimed · gateway · 5 without a recording: Charge.id String, Charge.amount Int, Problem.code String, charge.accept 200, charge.refuse 402
+Advisory · gateway · Your part is done. Until an operator reviews and signs, it reaches only a test double, with the credential aiv-test-credential.
 OK · 3 modules · 4 functions · types, architecture, and effects · no recorded reply for gateway.charge 200, gateway.charge 402
 ```
 
@@ -145,4 +150,4 @@ A test makes up orders of events, such as a crash or a change of mind at a bad m
 
 There is another kind of delivery, for a service that [publishes with approvals](access-and-roles.md#approving-a-publication). Readers can follow a chapter and get a notice in an inbox of the service for each new publication. It uses the same command, with `--followers`. The notice stays inside the service, and nothing goes out by mail.
 
-@checks just delivery-check, just dispatch-load, just publication-check, tools/cli/tests/delivery.rs
+@checks just delivery-check, just dispatch-load, tools/cli/tests/contracts.rs, just publication-check, tools/cli/tests/delivery.rs
