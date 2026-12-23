@@ -104,6 +104,13 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | C20 | `pair` with a pipe in the place of its form or of its samples | `aivk form`, `aivk check` | `509778ed` | Nothing, for ever | An answer |
 | C21 | `pair` with `test_loopback=true` and a host that is not `localhost` | `aivk check` | `509778ed` | It passes, and no call can leave | A refusal |
 | C22 | `pair` with six more types of 32 fields, one inside the other | `aivk check` | `509778ed`, found by its author's random test | Nothing, for as long as anybody waited | An answer |
+| C23 | `pair`, whose type for any other text calls that constructor `None` | `aivk check` | `40d65b5e` | N104 for a good reply. The host decodes it as `Unknown` | It passes |
+| C24 | `pair` with 2,100 places of 64 keys, in three fills | `aivk form` | `40d65b5e` | Each fill exits 0. No command reads the form after that | The fill that crosses 1 MiB is refused |
+| C25 | `pair` with one good and one wrong value in a fill | `aivk form` | `40d65b5e` | Exit 1, and the good value is in the form | The form as it was |
+| C26 | `pair` with `key_env` in `aiv.toml` and the same name in `secret_env` | `aivk form` | `40d65b5e` | It fills it, and `check` refuses the form | U003 |
+| C27 | `pair` and 40 fills at the same time, each of another place | `aivk form` | `40d65b5e` | 40 times exit 0, and about 10 of the values | Each value that a fill with exit 0 gave |
+| C28 | `pair` without its form, and `keep=none` | `aivk form` | `40d65b5e` | Exit 0 and no form | A form |
+| C29 | `examples/gateway` and a line of its listing that ends in `· shown by charge.succeeded` | `aivk form` | `40d65b5e` | U003 | It changes nothing |
 | N6 | `shop/one.json` | `aivk check-targets` | `3c9445d`, still open on `c8bda64` | P003, an ambiguous qualifier, for a project that `aivk check` accepts | `ok: true` |
 | N7 | `orders/many.json` | `aivk check-targets` | `3c9445d`, still open on `c8bda64` | N003, a stack frame too large, and nothing about the second case | N006 naming the second case, with a verdict for the first |
 | N8 | `orders/two.json` with a program named `docker` that refuses its second start | `aivk check-targets` | `c8bda64` | N007 and nothing about the difference | N006 naming the difference |
@@ -120,7 +127,7 @@ The S cases state the digest of the approved file in the manifest when the Kit k
 
 The C cases use one project whose contract names a place that does not exist, and no trusted key. On the Kit of `cc2d327` C1 to C4 escaped, C5 and C6 on that of `b9ed0458`, and C7 on that of `b8d09dd`. C5 makes a throwaway key. C2 escaped as an edition 4 project. The rule starts with edition 5, so the script judges an edition 5 copy and skips it on a Kit without that edition.
 
-C11 to C22 use `pair`, a contract whose call takes two inputs of one type. The script makes the forged forms from the form in that directory and computes the mark again, so a Kit with other words in its definition does not refuse them for the words. If a Kit writes a form or a seal that the script cannot forge, that case is skipped and not closed. C9 and C10 were files until 23 December 2026. They are made in the same way now, because a Kit with another definition refused those files for that alone.
+C11 to C28 use `pair`, a contract whose call takes two inputs of one type. C29 uses the gateway example, because only a recorded reply gives a line that end. The script makes the forged forms from the form in that directory and computes the mark again, so a Kit with other words in its definition does not refuse them for the words. If a Kit writes a form or a seal that the script cannot forge, that case is skipped and not closed. C9 and C10 were files until 23 December 2026. They are made in the same way now, because a Kit with another definition refused those files for that alone.
 
 On `509778ed` the server Kit prints `64 closed, 30 open, 2 groups skipped` and the native Kit `67 closed, 29 open, 2 groups skipped`, before C22, S14 and S15 were known. With the first part of the new structure they print `90 closed, 8 open, 2 groups skipped` and `93 closed, 7 open, 2 groups skipped`. C11 twice and the seal of C14 were open then. With the second part they print `93 closed, 5 open, 2 groups skipped` and `96 closed, 4 open, 2 groups skipped`. What is open is K7 on the server Kit, and P3 and T1 three times on both.
 

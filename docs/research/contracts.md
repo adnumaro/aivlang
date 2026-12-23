@@ -4,7 +4,7 @@
 
 Projects without `contracts/` keep their meaning. No existing example was migrated. The [gateway example](../../examples/gateway/contracts/outbound/gateway.seal) declares the same destination as the [payments example](../../examples/payments/aiv.toml). Every key, provider and reply is synthetic. No real provider was contacted, and who holds the keys of a real project is not decided.
 
-**No defect that a review found is open here, but for one that waits.** A review on 23 December 2026 found twelve. They are closed by one rule: what can judge a value, a file or a type exists once, and every command asks it. A project in edition 4 can still declare a real place in `aiv.toml` without a signature, see the [limits](#limits). No review found a way to send without a trusted signature where a key is trusted. [What an approver reads](#the-approver) was changed after that review, and no fresh reviewer has tried the new text yet.
+**One gap is known.** A project in edition 4 can declare a real place in `aiv.toml` without a signature, see the [limits](#limits). Where a key is trusted, no review found a way to send without a trusted signature. No fresh reviewer has tried [what an approver reads](#the-approver). What reviewers and tests found is in the [record of escapes](escapes.md#a-contract-that-nobody-approved).
 
 ## Files
 
@@ -19,7 +19,7 @@ The folder and the extension say what a file is, so no line inside can say other
 
 ### A form that the Kit reads for you
 
-A form was a text at first. An author could delete a name or invent a line, and `check` said so one round later. Now only the Kit writes one, and the file describes itself: each field has its name, what it takes, its details, an example and its value.
+Only the Kit writes a form, so no author can delete a name or invent a line. The file describes itself: each field has its name, what it takes, its details, an example and its value.
 
 ```text
 $ aivk form gateway.charge
@@ -39,30 +39,33 @@ gateway · 16 of 16 filled.
 - `aivk form gateway.charge --use` prints the grant and the call with a row for each outcome. It asks for each state of the reply, also one inside another record. A state in a list, or in a record that may be missing, is not in it.
 - A text tool cannot edit the file. After a changed byte it is no form.
 
-**A fill and a check ask one function.** It says of each problem whether something is wrong or is not given yet. A fill that exits 0 leaves nothing wrong. It takes back a value that is wrong where it stands, and one that alone makes something else wrong. It writes every other value, so nobody is locked out of a form because of a change in the types. When it exits 1, it says what it took, what it did not take and what is still wrong, with the code and the place that `check` gives. Samples and `src/` have their own refusals, and a fill does not answer for them.
+**A command that fails has changed no file under `contracts/`.** A fill takes all of its values or none. When it exits 0, each value is in the form, and the answer says what is still open. When it exits 1, the form is as it was, and the answer names what is wrong, with the code and the place that `check` gives. A fill and a check ask one function, which also knows what lies beside the form: a key of `aiv.toml` that the credential would share, or a destination declared there. Samples and `src/` have their own refusals, and a fill does not answer for them.
 
 ```text
 $ aivk form gateway charge.path=/v1/{amount} port=8444
-gateway · accepted: port · not taken: charge.path
-gateway · 22 of 22 filled.
+gateway · Nothing was written. Correct what is wrong, and give every value again.
 U003 · contracts/outbound/gateway.aivf · charge.path · {amount} is no String but Int. A header and the path carry a String.
 ```
 
+**One thing can be wrong after a fill that exits 0: a recording that has something else than the types say.** The fill writes, and its answer says that nothing builds yet. Otherwise nobody could write the fill that corrects it. A value that this fill gives and a recording contradicts is refused like any other.
+
+**One Kit at a time changes the contracts of a project.** Another one waits, so two fills, two recordings or two signatures at the same time are both there. If somebody ends the Kit in the middle, the form is the old one or the new one. What was not finished is `.aivk-unfinished` in the project, and the next command that writes replaces it.
+
 **The Kit does not believe the file.** It takes the values out, gives each one to the function that takes a value from the command line, writes the form again from its own definition and compares the bytes. The writer never sees the list of the file. A difference is U000. The mark at the end of the file has no key, so anybody can compute it, and it proves nothing.
 
-**One set of values has one file.** The file holds what somebody chose and what the Kit says about each field, and nothing that can be computed. A place that a name says already is not in it. Whoever lists a form, removes it and fills it again with that listing gets the same bytes. A test asks that after every step of random stories, for each form that `check` accepts.
+**One set of values has one file.** The file holds what somebody chose and what the Kit says about each field, and nothing that can be computed. A place that a name says already is not in it. Whoever lists a form, removes it and fills it again with that listing gets the same bytes. Each line of a listing can be given as it stands, with what follows the ` · `, and changes nothing. A test asks both after every step of random stories, for each form that nothing keeps from being written.
 
 **The cost of this rule:** when a new Kit changes a text of the definition, it refuses each form that an older one wrote. U000 then has the command that fills it again, with every value from the seal. The approval still holds, because the seal has the values and not the words about them. An operator signs again if the Kit changed the name or the order of a field, whether it needs an approval, or what it accepts so that a value is none any more. A new field asks for it too. If a value begins to mean something else, the seal gets a new version and every seal is signed again. A test fails when the definition changes and nobody has decided that.
 
 **The format prevents mistakes. Only the signature of an approver prevents lies**, because an author with a script can write any file, also a valid one with a false value.
 
-`gateway` is a name and never a path. It has at most 48 lowercase letters, digits and `_`, and is no word of the language. A call has a name of the same kind. The Kit reads and writes `contracts/outbound/gateway.aivf` of the project. Each file of a contract is a regular one of at most 1 MiB, with no symbolic link on the way. A new version takes the name of the old one, so another hard link keeps the old content.
+`gateway` is a name and never a path. It has at most 48 lowercase letters, digits and `_`, and is no word of the language. A call has a name of the same kind. The Kit reads and writes `contracts/outbound/gateway.aivf` of the project. Each file of a contract is a regular one of at most 1 MiB, with no symbolic link on the way. The Kit writes no larger one. A new version takes the name of the old one, so another hard link keeps the old content.
 
 **To see what changed in a form between two commits, use `git diff` in a clone where `git config diff.aiv.textconv "aivk form --file"` ran once, and on GitHub, which shows a form as binary, read the text of the `.seal`.** The seal has every value of the form and the types. A version that this Kit would not write shows as one line with its digest.
 
 ### Types are Aiv
 
-The types of a contract were a notation of their own, a `.shape`. A second spelling for a type is a second thing to learn, so they are Aiv declarations now. **The compiler reads the file as it reads a module of `src/` that holds types, and its refusal stands with its own code**: `P001` for the syntax, `P007` for anything that is no `pub type`, `T001` for two declarations of one name. A name that nobody has declared yet is `T001` too, and counts as open: `aivk contract fill` says what a recording has for it.
+The types of a contract are Aiv declarations, because a second spelling for a type would be a second thing to learn. **The compiler reads the file as it reads a module of `src/` that holds types, and its refusal stands with its own code**: `P001` for the syntax, `P007` for anything that is no `pub type`, `T001` for two declarations of one name. A name that nobody has declared yet is `T001` too, and counts as open: `aivk contract fill` says what a recording has for it.
 
 ```text
 pub type Order { Order(String) }
@@ -174,7 +177,7 @@ Lost · parts · Part.facts · 1 of 3 recorded items arrive as Error(Nil). In fi
 - **A reflected credential is no lost item.** It refuses the whole reply, if the host reaches it. In an item whose earlier field does not fit, the host stops there: the item arrives as `Error(Nil)`, and the program does not see the credential.
 - A lost entry loses its key, so the program cannot say which one it was.
 
-The Kit judges a field in Rust, and the host decodes a reply in Erlang. A test changes every value of one reply in turn, 432 replies in all, and requires both to refuse the same ones and to lose the same number of items. Its first run found a reply that was `null` as a whole, which the Kit had passed over. Two probes with random damage ran on 23 December 2026: 1,061 projects with changed types and places, and 1,743 with random recorded replies. The first found that a field of type `Float` stopped `fill` and `seal` with a crash. The second found suggested declarations that the Kit itself refused. Both are fixed, and each suggestion is now accepted as it stands. The scripts are not in the repository.
+The Kit judges a field in Rust, and the host decodes a reply in Erlang. A test changes every value of one reply in turn, 432 replies in all, and requires both to refuse the same ones and to lose the same number of items.
 
 ### What still has no notation
 
@@ -203,7 +206,7 @@ From edition 5 on, `aiv.toml` asks like a contract does. That edition is not par
 
 The host refuses a reply that carries the credential in a field or header that the program reads. The outcome is `Unknown(Unexpected)`, and nothing says why. In a part that nobody reads, the credential disappears without a word. `aivk contract record` does say it.
 
-An unapproved contract never reads a variable of the environment. The author names the variable, so otherwise a test double could receive any secret of the machine.
+An unapproved contract never reads the variable that `secret_env` names. The author chooses that name, so otherwise a test double could receive any secret of the machine. The host reads one variable of its own for every contract: `AIV_OUTBOUND_CA_FILE`, the roots that it trusts. Whoever runs the program sets it, and no contract can name it.
 
 Every command reads the contracts in one place, and the program is built from the bytes that were judged. A project whose recordings contradict its contract is refused by all of them. Three commands only look or stop: `audit`, `grants --disable` and a `dispatch` pass that does not deliver.
 
@@ -298,7 +301,7 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 | No approval, U006 or U011 | 23 to 26 |
 | Five values that differ from the seal, U006 | 96 |
 
-The types of the gateway take 123 tokens in this edition, and an author writes 49 more for the places that the Kit cannot find. The `.shape` that they replace took 123 for both. The gain is one spelling for a type and fewer rules to learn, and no shorter contract.
+The types of the gateway take 123 tokens, and an author writes 49 more for the places that the Kit cannot find.
 
 ### Two fresh authors
 
@@ -314,9 +317,9 @@ On 22 December 2026 one Opus 5.6 agent got the Kit, a page of documentation of t
 
 **The format has not earned its place by these numbers.** Rounds fell by half, and the output of the Kit rose by a fifth. The three failed checks of the first author were all in the program: `match` for `case`, an invented import and a missing annotation. The second one had none of them, because it pasted what `aivk form gateway.charge --use` prints. That help does not need the format. The second author read 264 tokens of `teach --alternatives` and 268 of `teach --approval` that the task did not need.
 
-Both met the same refusal: one value that goes to two places. The first author's report had led to a text in the details of `inputs`, and the second one never asked for them. The lesson and the refusal say it now.
+Both met the same refusal: one value that goes to two places. The lesson, the refusal and the details of `inputs` say it.
 
-The second author also found that the printed example read the id of any answer, although `Status` has `Failed`. Pasted as it stood, it would have printed an id for a charge that did not go through. The example has a row for each state now. It failed one check for the order of two effects, which the example now shows. No fresh author has tried the changed texts. The second author never opened the raw `.aivf`. It saw the form only through `aivk form`.
+The second author's report led to a row for each state in the printed example, and to the order of its two effects. No fresh author has tried these texts. The second author never opened the raw `.aivf`. It saw the form only through `aivk form`.
 
 ## Limits
 
@@ -336,7 +339,7 @@ The second author also found that the printed example read the id of any answer,
 These are the [questions for admitting a feature](principles.md#questions-for-admitting-a-feature).
 
 1. **Which problem does it prevent?** The author of a program also writes what it may send and where. A review of `aiv.toml` is the only guard, and no command asks whether it happened.
-2. **What exactly does it prevent, and what remains?** Without a trusted signature over these contracts and this program, no command or artifact of the Kit holds the address of a real place. The [limits](#limits) remain. Reviewers [found four ways past the first version](escapes.md#a-contract-that-nobody-approved), [two ways to deceive an approver](escapes.md#what-the-approver-saw) and [a third one](escapes.md#two-copies-of-one-rule), C11.
+2. **What exactly does it prevent, and what remains?** Without a trusted signature over these contracts and this program, no command or artifact of the Kit holds the address of a real place. The [limits](#limits) remain. The [record of escapes](escapes.md#a-contract-that-nobody-approved) has what reviewers tried and what went through.
 3. **How will the AI know what to fix?** Each refusal points at a value. `Advisory` says that the author is done and who decides.
 4. **What is derived and what does product engineering decide?** The Kit derives the markers, the seal and what changed. The author names things and chooses what to read. An approver decides on the place, the limits, the inputs and the claims.
 5. **Would a library or the Kit suffice?** The Kit does all of it. The language has no new syntax. The distinct input types are ordinary Aiv types that the Kit generates.
@@ -353,4 +356,4 @@ just delivery-check
 sh bench/escapes/replay.sh
 ```
 
-The first runs without a network. `contract_stories` tells random stories: fills, changed types, forged forms, broken files and recordings. After every step it asks what this page claims about a form, a fill, a text of a file and a command that ends. It also sends one generated reply of each generated type through a built program and compares what arrives. `AIV_STORIES=8` tells eight times as many. The second opens loopback sockets. The third needs PostgreSQL.
+The first runs without a network. `contract_stories` tells random stories: fills, changed types, forged forms, broken files and recordings. After every step it asks what this page claims about a form, a fill, a text of a file and a command that ends. It crosses every fixed number of a form, fills 40 at a time and ends 200 fills at random moments. It also sends one generated reply of each generated type through a built program and compares what arrives. `AIV_STORIES=8` tells eight times as many. The second opens loopback sockets. The third needs PostgreSQL.

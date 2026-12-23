@@ -18,7 +18,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 15, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
-| Found in the contract files | 22, C1 to C22. C2 waits, and the others are fixed |
+| Found in the contract files | 29, C1 to C29. C2 waits, and the others are fixed |
 
 ## What happened
 
@@ -383,7 +383,7 @@ A fourth reviewer got the commit with those fixes, `509778ed`, on the same day. 
 
 **The fix of the last review closed its cases and not the pattern.** The lead had asked for one validator and one writer. The code got a second call in each place, and the tests asked the new code about itself. So this time the structure came first, on paper, with one function for each finding. The tests know only the command line.
 
-**14 of the 73 cases of this record have this cause**: S1, S4, P2, C4, C7, C9, C11 to C16, C20 and C21. That is one reader's count. In S4 eight places compiled `infra/` for themselves, in P2 the arguments had a conversion of their own, and in C20 the command that shows a form opened it in another way than `check`. No tool finds this. The question to ask of a new check is where else its answer is already known.
+**14 of the 73 cases up to C22 have this cause**: S1, S4, P2, C4, C7, C9, C11 to C16, C20 and C21. That is one reader's count. In S4 eight places compiled `infra/` for themselves, in P2 the arguments had a conversion of their own, and in C20 the command that shows a form opened it in another way than `check`. No tool finds this. The question to ask of a new check is where else its answer is already known.
 
 | Asks | Now exists once |
 |---|---|
@@ -401,6 +401,39 @@ A fourth reviewer got the commit with those fixes, `509778ed`, on the same day. 
 **The second part closed C11 and C14 by leaving things out.** The seal held digests of the definition and of the client, because nobody had said what a reader does with one. It holds what somebody chose now, and every line that a reader sees is worked out from that, for the seal as for the project. A test changes one thing at random between two signatures and looks for its old and its new text in the review: a value, a place, an order, a name, a type, a line of a file, a reply. While it was written it was the author who found three more, by reading the text as somebody who wants to deceive: a plain sentence as the name of a header stood there without quotes, one long line pushed the rest out of view, and a reader whose tool cuts a text could not know it.
 
 **What could Aiv have refused?** The compiler already had the answer to C16, and the Kit did not ask it. The others are Rust that states one fact twice, and no checker of Aiv reads that.
+
+Two probes with random damage ran on 23 December 2026: 1,061 projects with changed types and places, and 1,743 with random recorded replies. The first found that a field of type `Float` stopped `contract fill` and `seal` with a crash. The second found suggested declarations that the Kit itself refused. Both were fixed. The scripts are not in the repository.
+
+### Writing checked less than reading
+
+A fifth reviewer got `40d65b5e`, the commit that gives each rule one place. The rules held. What the Kit wrote and what it said about it did not:
+
+| Id | Command | What was accepted | Pattern | State |
+|---|---|---|---|---|
+| C23 | `aivk check`, the host | A constructor called `None`. The host used that word for "there is none", so a reply with another text was `Unknown` | Wrong model | Fixed |
+| C24 | `aivk form` | A fill that made the form larger than any command reads. The author had no way back | Unlisted event | Fixed |
+| C25 | `aivk form`, `contract fill` | A command that failed and had written half | Yes without looking | Fixed |
+| C26 | `aivk form` | The key of the database as the credential. Only `check` read `aiv.toml` | Another shape | Fixed |
+| C27 | `aivk form` | 40 fills at the same time. Each said that its value is in the form, and 10 were | Unlisted event | Fixed |
+| C28 | `aivk form` | An answer about a value that no file has | Yes without looking | Fixed |
+| C29 | `aivk form` | A line of the Kit's own listing, refused | Another shape | Fixed |
+
+**Three causes.** C24 to C26 and C28 are one: the writer checked less than the reader, and its answer was made from what it was asked and not from what it had written. C23 and C29 are the second: one word had two meanings, where a text of an author or of a listing met one of the Kit. C27 is the third, and no check in the writer cures it. A fill reads, decides and writes, and nothing said that somebody else must wait.
+
+**The random stories had passed on this commit, because they asked too little.** One command ran at a time. No number of a form was near its limit. `aiv.toml` never changed. And the stories compared what a fill said with what `check` said, and not with the file. They ask the file now: a command that fails has changed nothing under `contracts/`, and an answer of a fill is what the listing then has. Each of 27 fixed numbers is crossed from both sides, 40 fills run at once, and 200 fills are ended at a random moment.
+
+The new questions found two more on their first runs. A constructor whose own name makes a text of more than 64 characters was refused with "The Kit has no word for what is wrong here". And a long list of open fields ended before the line that says why they are open: the file of the types is missing.
+
+**The simplest promise was the cheapest.** The code that kept the good values of a fill and took the wrong ones back is gone, and `sheet.rs` is 93 lines shorter with more promised. One exception is left: a recording that has something else than the types say does not stop a fill, because the fill that corrects it could not be written otherwise.
+
+**What could Aiv have refused?** More than before, if the Kit were a [transaction service](service.md) in Aiv.
+
+| Id | In Aiv |
+|---|---|
+| C23 | A value that may be missing is `Result(T, Nil)`. No name of an author can be mistaken for its `Error(Nil)`. The host is Erlang, where both were atoms |
+| C25, C28 | A decision returns the whole next record or a refusal, and the host writes once and answers from what it wrote. Half a fill has no spelling |
+| C27 | A write names the revision that it read, and [the host refuses an old one](collaboration.md) |
+| C24, C26, C29 | Nothing. That a reader has a limit, that another file has a say and that a listing is also an input are facts that somebody has to state |
 
 ## Where the defects lived
 

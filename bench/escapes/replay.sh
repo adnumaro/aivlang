@@ -749,6 +749,100 @@ foreign_double() {
   rm -r "$work"
 }
 
+# The constructor for any other text is called $1, and a reply has such a text.
+other_text() {
+  pair || return 1
+  echo "pub type Found { Found(seen: Seen) }
+pub type Seen { Paid(units: Int) $1(String) }" >> "$work/contracts/outbound/shop.aivl"
+  mkdir -p "$work/samples"
+  printf '[find.new]\norigin = "written"\nexpect = "Answered"\nstatus = 200\nbody = %s\n' "'{\"seen\":{\"type\":\"disputed\"}}'" > "$work/samples/shop.toml"
+  out=$(in_pair form shop find.method=GET find.path=/ find.inputs=none find.reply=Found find.accept=200 find.refuse=none Seen.by=type && in_pair check .)
+  passed=$?
+  rm -r "$work"
+  return "$passed"
+}
+reserved_name() {
+  if ! other_text Rest; then skip "$1 pair, a constructor called None" "constructor for any other text"; return; fi
+  if other_text None; then closed "$1 pair, a constructor called None"
+  else still "$1 pair, a constructor called None" "$(first "$(printf '%s\n' "$out" | grep '^[A-Z][0-9]')")"; fi
+}
+
+# 2,100 places of types that nobody has declared yet are more than one MiB.
+long_form() {
+  pair || return
+  for part in 1 2 3; do
+    # shellcheck disable=SC2046 # 700 values, none with a blank.
+    in_pair form shop $(awk -v part="$part" 'BEGIN {
+      key = "k"; while (length(key) < 64) key = key "k"
+      place = key; for (i = 1; i < 8; i++) place = place "." key
+      for (i = 0; i < 700; i++) print "T" part "x" i ".f=" place }') >/dev/null
+  done
+  if out=$(in_pair form shop); then closed "$1 pair, 2,100 long places"
+  else still "$1 pair, 2,100 long places" "$(first "$out")"; fi
+  rm -r "$work"
+}
+
+# A fill that fails leaves the form as it was.
+half_a_fill() {
+  pair || return
+  in_pair form shop port=9000 'move.path=/{nope}' >/dev/null
+  passed=$?
+  if [ "$passed" -ne 0 ] && cmp -s "$work/contracts/outbound/shop.aivf" "$here/pair/contracts/outbound/shop.aivf"; then closed "$1 pair, one good value and a wrong one"
+  else still "$1 pair, one good value and a wrong one" "exit $passed, and the form has changed"; fi
+  rm -r "$work"
+}
+
+# The credential is the key of the database.
+shared_key() {
+  pair || return
+  if ! in_pair form shop secret_env=OTHER_KEY >/dev/null; then rm -r "$work"; skip "$1 pair, secret_env=OTHER_KEY" "field secret_env"; return; fi
+  rm -r "$work"
+  pair || return
+  printf '\n[encryption]\nkey_env = "OTHER_KEY"\n' >> "$work/aiv.toml"
+  if in_pair form shop secret_env=OTHER_KEY >/dev/null; then still "$1 pair, the key of the database as secret_env" "it is filled"
+  else closed "$1 pair, the key of the database as secret_env"; fi
+  rm -r "$work"
+}
+
+# Forty fills at the same time, each of another place.
+at_the_same_time() {
+  pair || return
+  n=0
+  while [ "$n" -lt 40 ]; do
+    (in_pair form shop "Later$n.f=a.b" >/dev/null && echo "$n" >> "$work/told") &
+    n=$((n + 1))
+  done
+  wait
+  told=$(wc -l < "$work/told" | tr -d ' ')
+  kept=$(in_pair form shop | grep -c '^Later')
+  if [ "$told" -eq "$kept" ]; then closed "$1 pair, 40 fills at once"
+  else still "$1 pair, 40 fills at once" "$told exit 0, and the form has $kept"; fi
+  rm -r "$work"
+}
+
+# The first value of a new form is one that a form starts with.
+first_value() {
+  pair || return
+  rm "$work/contracts/outbound/shop.aivf"
+  in_pair form shop keep=none >/dev/null
+  passed=$?
+  if [ "$passed" -ne 0 ] || [ -f "$work/contracts/outbound/shop.aivf" ]; then closed "$1 pair, aivk form shop keep=none"
+  else still "$1 pair, aivk form shop keep=none" "exit 0 and no form"; fi
+  rm -r "$work"
+}
+
+# A line of a listing, given back as it stands. Only a recorded reply gives a line
+# such an end, and the example has some.
+pasted_line() {
+  work=$(mktemp -d) || return
+  cp -R "$here/../../examples/gateway/." "$work"
+  line=$(in_pair form gateway | grep '^Charge.order=.* · ')
+  if [ -z "$line" ]; then skip "$1 gateway, a line of its listing" "line that names a recording"
+  elif out=$(in_pair form gateway "$line"); then closed "$1 gateway, $line"
+  else still "$1 gateway, $line" "$(first "$(printf '%s\n' "$out" | grep '^[A-Z][0-9]')")"; fi
+  rm -r "$work"
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -897,11 +991,18 @@ if has form; then
     piped C20 samples/shop.toml "check ."
     foreign_double C21
     wide_types C22
+    reserved_name C23
+    long_form C24
+    half_a_fill C25
+    shared_key C26
+    at_the_same_time C27
+    first_value C28
+    pasted_line C29
   else
-    skip "C11 to C22" "contract of pair"
+    skip "C11 to C29" "contract of pair"
   fi
 else
-  skip "C1 to C22" "form command"
+  skip "C1 to C29" "form command"
 fi
 
 if has check-targets; then
