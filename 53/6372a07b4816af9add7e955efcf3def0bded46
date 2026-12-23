@@ -1,0 +1,36 @@
+bench/escapes/README.md
+  s_1917232f90adf5::t_d6fc5d5e56faa1 100
+packages/json/aiv_json.erl
+  s_1917232f90adf5::t_c994a960ea2e34 53,59-68
+tools/cli/tests/text_bytes.rs
+  s_1917232f90adf5::t_c994a960ea2e34 225-226,230-232,234,236-271,275-276,278-281,283-284,286
+docs/research/escapes.md
+  s_1917232f90adf5::t_d3cf9176bc9687 418
+  s_1917232f90adf5::t_d6fc5d5e56faa1 404,420
+bench/escapes/patterns/heap.json
+  s_1917232f90adf5::t_d6fc5d5e56faa1 12
+CHANGELOG.md
+  s_1917232f90adf5::t_d6fc5d5e56faa1 7
+docs/research/arm64.md
+  s_1917232f90adf5::t_d6fc5d5e56faa1 184,186,237
+docs/research/Aiv.sha256
+  s_1917232f90adf5::t_dc317f07576dbd 1
+docs/research/tour/evidence.json
+  s_1917232f90adf5::t_d9dcca48c6ce30 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "536372a07b4816af9add7e955efcf3def0bded46",
+  "prompts": {},
+  "sessions": {
+    "s_1917232f90adf5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8bf1707a-6c52-4c6b-bbf5-2fc8db46df3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
