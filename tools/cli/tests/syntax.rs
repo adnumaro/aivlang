@@ -889,7 +889,10 @@ fn every_lesson_shows_the_one_syntax() {
             continue;
         }
         let card = teach(&[&format!("--{topic}")]);
-        let text = card.replace("domain.Error", "");
+        // A place in a form, as Datum.Quantity.amount, is an argument and no source.
+        let source = card.lines().filter(|line| !line.starts_with("aivk form "));
+        let text = source.collect::<Vec<_>>().join("\n");
+        let text = text.replace("domain.Error", "");
         for (i, _) in text.match_indices('.') {
             let before = text[..i].ends_with(|c: char| c.is_ascii_lowercase());
             let after = text[i + 1..]

@@ -3627,6 +3627,7 @@ fn nothing_that_can_send_is_made_without_an_approval() {
         command
             .args(args)
             .current_dir(root)
+            .env("AIV_PRIVATE_TERMS", "none")
             .env("GATEWAY_KEY", "synthetic-credential-7f3a");
         match trust {
             Some(trust) => command.env("AIV_TRUST_FILE", trust),
