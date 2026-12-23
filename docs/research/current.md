@@ -1,10 +1,10 @@
 # Aiv today
 
-**0.3.0-dev.4 · Edition 4 · 23 December 2026**
+**0.3.0-dev.5 · Edition 4 · 23 December 2026**
 
-**Unreleased work** · On ARM64 a pattern outside [one list of supported forms](arm64.md#supported-patterns) no longer answers. A literal is refused at build time and a computed one stops the program. A rule computes with [the same Float](arm64.md#the-float-of-a-rule) on OTP and on ARM64. On OTP `matches` accepts long texts that it used to refuse, within [16 MB for one match](arm64.md#where-otp-gives-up), and `!=` is the opposite of `==` for every number.
+**New in this build** · On ARM64 a pattern outside [one list of supported forms](arm64.md#supported-patterns) no longer answers. A literal is refused at build time and a computed one stops the program. A rule computes with [the same Float](arm64.md#the-float-of-a-rule) on OTP and on ARM64. On OTP `matches` accepts long texts that it used to refuse, within [16 MB for one match](arm64.md#where-otp-gives-up), and `!=` is the opposite of `==` for every number.
 
-**New in this build** · Every point of an Aiv UI view has [one owner or none](ui.md#covered-controls). A press, Tab and Enter reach a control only where nothing else is over it and no other control shares the point. The shared layout decides it from boxes, fills and order, for the browser and for Linux ARM64, and `layout.faults` tells the author which controls own nothing and why. In Chromium the [painted pixel](ui.md#the-painted-pixel) must show the same control, which fixes two wrong presses of `v0.3.0-dev.3`.
+**New in 0.3.0-dev.4** · Every point of an Aiv UI view has [one owner or none](ui.md#covered-controls). A press, Tab and Enter reach a control only where nothing else is over it and no other control shares the point. The shared layout decides it from boxes, fills and order, for the browser and for Linux ARM64, and `layout.faults` tells the author which controls own nothing and why. In Chromium the [painted pixel](ui.md#the-painted-pixel) must show the same control, which fixes two wrong presses of `v0.3.0-dev.3`.
 
 **New in 0.3.0-dev.3** · [Server-rendered forms](ssr.md#adapt-a-form-to-its-container) can place adjacent short controls side by side when space permits. The default `baseline` layout needs no manifest change. Choose `modern` for additional container queries.
 

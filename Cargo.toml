@@ -5,7 +5,7 @@ debug = 0
 strip = true
 
 [workspace.package]
-version = "0.3.0-dev.4"
+version = "0.3.0-dev.5"
 
 [workspace]
 exclude = ["bench/cold/oracle", "packages/ui"]

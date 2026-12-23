@@ -1,6 +1,6 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.4 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.5 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.3.0-dev.2` before comparing a local binary to a published one.
 
@@ -22,7 +22,7 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 [Request reading](ideas.md#read-a-request-before-implementing-it) replays offline with `just readings-check`. The six stored replies give three open decisions. Thirteen spellings of one rule gave the same three in review. The Kit compares rules and never judges them: six equal answers can all be wrong. Replies whose limits cross give more decisions than a person counts. No new author has used the ticket.
 
-The [review record](escapes.md) keeps the 59 cases that review found in this work after its authors' tests passed. A diagnostic can still [repeat a text of `aiv.toml` without quotes](escapes.md#three-more-in-what-the-kit-prints), so a forged verdict can stand inside its line.
+The [review record](escapes.md) keeps the 67 cases that review found in this work after its authors' tests passed. A diagnostic can still [repeat a text of `aiv.toml` without quotes](escapes.md#three-more-in-what-the-kit-prints), so a forged verdict can stand inside its line.
 
 The ARM64, JavaScript and Aiv UI experiments joined this branch on 22 December 2026. The merge adapted two calls to the current checker and removed the retired PostgreSQL driver files from the [Kit source identity](../../tools/cli/build.rs). On the merged tree `just offline` passed 4,491 tests. `just arm64-check` executed the fixtures in a read-only Linux ARM64 container without a network. The Qwen checkpoint, the browser pages and the pixel adapter were not run again.
 

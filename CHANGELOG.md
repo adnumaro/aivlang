@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.5
 
 - Give patterns on ARM64 [one list of supported forms](docs/research/arm64.md#supported-patterns). A pattern outside it was an ordinary miss, or for `[:digit:]` a false hit. Now a direct literal is refused at build time with `N005` and a computed one stops the program with `R118`. This includes malformed patterns, which answer `False` on OTP. `\A` is supported. `just targets-check` compares 135 forms and 102,889 generated patterns on both targets.
 - **Behaviour change:** `json.matches` and `text.matches` no longer refuse long texts that fit. Aiv limited a match to 1,000 levels, so `^(ab)+$` answered `False` from 998 bytes on. The limit is now [16 MB of memory for one match](docs/research/arm64.md#where-otp-gives-up), and that pattern fits up to 34,948 bytes. **A service accepts long texts that it refused by mistake.** Such a match on 4 KB takes between 0.05 and 1.4 ms, where the refusal took 0.03 ms. The limit of 100,000 steps stays, and past either limit the answer is `False`, the convention of OTP. The steps count for each position where a match can begin, so [they do not bound the time](docs/research/arm64.md#time-of-one-match). A pattern without `^` or `\A` can take 3 seconds of CPU on 4 KB, and one with it 8 seconds on 64 KB. 0.3.0-dev.3 does the same. Bound the text first, anchor the pattern and never take a pattern from a caller.
