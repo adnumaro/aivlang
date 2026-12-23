@@ -56,6 +56,7 @@ const ASKS_SINCE: i64 = 5;
 /// A contract that nobody approved never reads a variable of the environment.
 pub const DOUBLE: &str = "aiv-test-credential";
 
+#[derive(Clone)]
 struct Problem {
     /// Of the Kit, or of the compiler for a file of types.
     code: String,
@@ -234,9 +235,14 @@ fn open(root: &Path, file: &str) -> Result<Option<Vec<u8>>, Diagnostic> {
     regular(&own(root, file)?, file)
 }
 
+/// The size of a file that a contract can have, in MiB. A recording is at most one,
+/// and a file has many.
+fn most(file: &str) -> u64 {
+    if file.starts_with("samples/") { 64 } else { 1 }
+}
+
 fn regular(path: &Path, file: &str) -> Result<Option<Vec<u8>>, Diagnostic> {
-    // A recording is at most 1 MiB, and a file has many.
-    let most: u64 = if file.starts_with("samples/") { 64 } else { 1 } << 20;
+    let most = most(file) << 20;
     let refuse = |why: &str| Err(Diagnostic::project("U000", format!("{file} · {why}")));
     match fs::symlink_metadata(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -264,19 +270,50 @@ fn manifest(root: &Path) -> Result<String, Diagnostic> {
     text(root, MANIFEST)?.ok_or_else(why)
 }
 
-/// The one way to write such a file: a new one takes its name. Whatever else has
-/// the old one, under another name, keeps what it had.
-fn put(root: &Path, file: &str, bytes: impl AsRef<[u8]>) -> Result<(), Diagnostic> {
-    let path = own(root, file)?;
-    let folder = path.parent().expect("a folder of the project");
-    fs::create_dir_all(folder)?;
-    let mut new = tempfile::Builder::new();
-    #[cfg(unix)]
-    new.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
-    let mut new = new.tempfile_in(folder)?;
-    std::io::Write::write_all(&mut new, bytes.as_ref())?;
-    new.persist(path).map_err(|e| e.error)?;
-    Ok(())
+/// Whoever changes a file of the contracts holds the project, from before it reads
+/// until it has written. Another one waits, so none writes over what it did not
+/// read. The system lets go when the Kit ends, however that happens.
+struct Held {
+    root: PathBuf,
+    _project: fs::File,
+}
+
+fn hold(root: &Path) -> Result<Held, Diagnostic> {
+    let project = fs::File::open(root)?;
+    project.lock()?;
+    Ok(Held {
+        root: root.into(),
+        _project: project,
+    })
+}
+
+/// What `put` has not finished. A Kit that was killed can leave it, and the next one
+/// writes over it. It lies in no folder where a file has a meaning.
+const UNFINISHED: &str = ".aivk-unfinished";
+
+impl Held {
+    /// The one way to write such a file, and never one that `open` refuses. A new
+    /// file takes its name. Whatever else has the old one, under another name, keeps
+    /// what it had.
+    fn put(&self, file: &str, bytes: impl AsRef<[u8]>) -> Result<(), Diagnostic> {
+        let (bytes, most) = (bytes.as_ref(), most(file));
+        if bytes.len() as u64 > most << 20 {
+            let why =
+                format!("{file} · With this it has more than {most} MiB. Nothing was written.");
+            return Err(Diagnostic::project("U000", why));
+        }
+        let path = own(&self.root, file)?;
+        fs::create_dir_all(path.parent().expect("a folder of the project"))?;
+        let new = self.root.join(UNFINISHED);
+        if new.symlink_metadata().is_ok() {
+            fs::remove_file(&new)?;
+        }
+        let mut open = fs::OpenOptions::new();
+        let mut opened = open.write(true).create_new(true).open(&new)?;
+        std::io::Write::write_all(&mut opened, bytes)?;
+        fs::rename(new, path)?;
+        Ok(())
+    }
 }
 
 /// The files of one destination: its form with its calls, its types, its seal,
@@ -287,6 +324,36 @@ struct Parts {
     types: Option<String>,
     seal: Option<String>,
     samples: Option<String>,
+    beside: Beside,
+}
+
+/// What aiv.toml says that a destination has to fit.
+#[derive(Clone, Default, PartialEq)]
+struct Beside {
+    /// Nobody can read it.
+    broken: bool,
+    /// The variable with the key of the database.
+    key_env: Option<String>,
+    /// A destination that it declares itself.
+    table: Option<String>,
+}
+
+impl Beside {
+    fn of(manifest: &str) -> Self {
+        let Ok(manifest) = manifest.parse::<toml::Table>() else {
+            return Self {
+                broken: true,
+                ..Self::default()
+            };
+        };
+        let key = manifest.get("encryption").and_then(|e| e.get("key_env"));
+        let tables = manifest.get("outbound").and_then(|own| own.as_table());
+        Self {
+            broken: false,
+            key_env: key.and_then(|key| key.as_str()).map(str::to_owned),
+            table: tables.and_then(|own| own.keys().next()).cloned(),
+        }
+    }
 }
 
 /// The files of a folder. Each is a regular one, so nothing else may lie there.
@@ -336,7 +403,7 @@ fn misplaced(folder: &str, file: &str) -> Diagnostic {
 }
 
 /// The files of one destination, as they are now.
-fn files(root: &Path, name: &str) -> Result<Parts, Diagnostic> {
+fn files(root: &Path, name: &str, manifest: &str) -> Result<Parts, Diagnostic> {
     let at = place(name, FORM);
     let sheet = match open(root, &at)?.map(|bytes| file::read(&bytes)) {
         None => None,
@@ -352,10 +419,11 @@ fn files(root: &Path, name: &str) -> Result<Parts, Diagnostic> {
         types: text(root, &place(name, TYPES))?,
         seal: text(root, &place(name, SEAL))?,
         samples: text(root, &format!("samples/{name}.toml"))?,
+        beside: Beside::of(manifest),
     })
 }
 
-fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
+fn load(root: &Path, manifest: &str) -> Result<BTreeMap<String, Parts>, Diagnostic> {
     scan(root, DIR)?;
     let folder = format!("{DIR}/{OUTBOUND}");
     let mut names = BTreeSet::new();
@@ -365,7 +433,7 @@ fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
             _ => return Err(misplaced(&folder, &file)),
         };
     }
-    let one = |name: String| Ok((name.clone(), files(root, &name)?));
+    let one = |name: String| Ok((name.clone(), files(root, &name, manifest)?));
     names.into_iter().map(one).collect()
 }
 
@@ -608,8 +676,8 @@ impl Contracts {
     pub fn read(root: &Path, manifest: String) -> Result<Self, Diagnostic> {
         Ok(Self {
             root: root.into(),
+            parts: load(root, &manifest)?,
             manifest,
-            parts: load(root)?,
         })
     }
 
@@ -636,20 +704,6 @@ impl Contracts {
                 format!(
                     "outbound.{name} · {MANIFEST} declares no choice, no object whose keys are data and no item that can be lost alone. {} does.",
                     place(&name, TYPES)
-                ),
-            ));
-        }
-        // Two spellings of one thing would need two sets of rules.
-        let tables = declared
-            .as_ref()
-            .and_then(|table| table.get("outbound")?.as_table());
-        if let (Some(first), false) = (tables.and_then(|t| t.keys().next()), self.parts.is_empty())
-        {
-            return Err(Diagnostic::project(
-                "U000",
-                format!(
-                    "{MANIFEST} · [outbound.{}] · A project with {DIR}/ declares every destination there. Move this one to {DIR}/{OUTBOUND}/.",
-                    Name(first)
                 ),
             ));
         }
@@ -1127,7 +1181,7 @@ pub fn withdraw(root: &Path, why: &Diagnostic) {
 
 /// The files of one destination that a command names.
 fn named(root: &Path, name: &str) -> Result<Parts, Diagnostic> {
-    load(root)?.remove(name).ok_or_else(|| {
+    load(root, &manifest(root)?)?.remove(name).ok_or_else(|| {
         Diagnostic::project(
             "U000",
             "No contract of that name. Name a destination of contracts/, as gateway.",
@@ -1216,7 +1270,7 @@ fn current(root: &Path) -> Result<Program, Diagnostic> {
     let mut files = crate::project::files(&sources);
     files.extend(crate::infra::files(&infra));
     let mut destinations = BTreeMap::new();
-    for (name, parts) in load(root)? {
+    for (name, parts) in load(root, &manifest)? {
         let lowered = draft(&name, &parts)?;
         destinations.insert(name, lowered.destination);
     }
@@ -1241,6 +1295,8 @@ fn seal(
     key: Option<&Path>,
     expect: Option<&str>,
 ) -> Result<(), Diagnostic> {
+    // Two approvers can sign at the same time, and each adds a signature.
+    let held = hold(root)?;
     let parts = &named(root, name)?;
     let basis = Basis::draft(root, name, parts)?;
     let mut new = Seal::new(name, parts, &basis);
@@ -1262,7 +1318,7 @@ fn seal(
         review::review(&now, old, kept)
     };
     let Some(key) = key else {
-        put(root, &file, new.text())?;
+        held.put(&file, new.text())?;
         let digest = &new.digest;
         // Whoever signs reads another text. This one says what the author changed.
         let program = old.as_ref().filter(|old| !old.program.is_empty());
@@ -1270,7 +1326,9 @@ fn seal(
         let changes = show(&new, program.as_ref(), old.as_ref(), None);
         match old.is_some_and(|old| old.digest == *digest) {
             true => say(format!("Unchanged {file} · {digest}")),
-            false => say(format!("Sealed {file} · {digest} · Nobody has approved it.")),
+            false => say(format!(
+                "Sealed {file} · {digest} · Nobody has approved it."
+            )),
         }
         changes.into_iter().for_each(say);
         let open = (!basis.faults.is_empty()).then(|| report(&basis.faults).message);
@@ -1344,7 +1402,7 @@ fn seal(
     }
     new.signatures.insert(holder.name.clone(), signature);
     kept.keep(&new.text(), &program)?;
-    put(root, &file, new.text())?;
+    held.put(&file, new.text())?;
     say(format!("Signed {file} · {}", trust.approver(&holder.name)));
     Ok(())
 }

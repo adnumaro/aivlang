@@ -95,36 +95,6 @@ impl Sheet {
         }
     }
 
-    /// Put one value back as it was in `before`. A call that nobody had given
-    /// goes with its last value.
-    pub fn restore(&mut self, name: &str, before: &Self) {
-        let back = |own: &mut BTreeMap<_, _>, old: &BTreeMap<String, String>| {
-            match old.get(name) {
-                Some(old) => own.insert(name.to_owned(), old.clone()),
-                None => own.remove(name),
-            };
-        };
-        back(&mut self.places, &before.places);
-        let owner = name.split_once('.').map_or("", |(owner, _)| owner);
-        if types::nominal(owner) {
-            return;
-        }
-        let new = !owner.is_empty() && !before.calls.iter().any(|call| call == owner);
-        if !new {
-            return back(&mut self.values, &before.values);
-        }
-        let mut blank = before.clone();
-        blank.add(owner);
-        back(&mut self.values, &blank.values);
-        let same = |field: &form::Field| {
-            let name = whole(owner, field.name);
-            self.values.get(&name) == blank.values.get(&name)
-        };
-        if form::fields(CALL).iter().all(same) {
-            self.remove(owner);
-        }
-    }
-
     pub fn remove(&mut self, call: &str) -> bool {
         let known = self.calls.len();
         self.calls.retain(|own| own != call);
@@ -520,27 +490,6 @@ mod tests {
             format!("{start}{}", &last[last.find("]}").unwrap()..])
         }] {
             assert_eq!(read(&signed(&other)), None, "{other}");
-        }
-    }
-
-    /// Somebody takes a value back, and the form is as it was.
-    #[test]
-    fn a_value_that_is_taken_back_leaves_nothing() {
-        let before = sample();
-        for (name, value) in [
-            ("host", "pay.example.test"),
-            ("port", "1"),
-            ("keep", "request-id"),
-            ("charge.path", "/v1"),
-            ("find.path", "/v1"),
-            ("Charge.order", "order"),
-            ("Charge.id", "a.b"),
-        ] {
-            let mut sheet = before.clone();
-            assert!(sheet.set(name, value).is_ok());
-            assert_ne!(sheet, before, "{name}");
-            sheet.restore(name, &before);
-            assert_eq!(sheet, before, "{name}");
         }
     }
 }

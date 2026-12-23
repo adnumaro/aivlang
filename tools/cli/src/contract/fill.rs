@@ -4,11 +4,11 @@
 //! more. A place that somebody gave stays. Only `aivk contract fill` and a new
 //! recording do this. `aivk form` writes what somebody gives and nothing else.
 use super::{
-    Basis, FORM, Fault, Parts, TYPES, UNSEEN, evidence,
+    FORM, Fault, Parts, TYPES, UNSEEN, evidence,
     evidence::Survey,
-    file, judge,
+    file, hold, judge,
     judge::Judged,
-    key, named, place, put, quote, report, say, say_lines, sheet,
+    key, named, place, quote, report, say, say_lines, sheet,
     types::{self, Decl},
 };
 use crate::Diagnostic;
@@ -103,25 +103,23 @@ fn lost(name: &str, parts: &Parts) -> Vec<String> {
     sheet.places().keys().filter(gone).cloned().collect()
 }
 
-/// What the Kit wrote into a form by itself.
+/// What the Kit puts into a form by itself.
 #[derive(Default)]
 struct Taken {
     places: BTreeMap<String, String>,
-    dropped: bool,
+    dropped: Vec<String>,
 }
 
-/// Write into the form what the recordings show, and return it. One place can
-/// uncover the next, so it goes on until nothing is new.
-fn take(root: &Path, name: &str, parts: &mut Parts) -> Result<Taken, Diagnostic> {
+/// Put into the sheet what the recordings show. One place can uncover the next, so
+/// it goes on until nothing is new.
+fn take(name: &str, parts: &mut Parts) -> Taken {
     let mut taken = Taken::default();
-    let Some(before) = parts.sheet.clone() else {
-        return Ok(taken);
+    let Some(mut sheet) = parts.sheet.clone() else {
+        return taken;
     };
-    let mut sheet = before.clone();
     for own in lost(name, parts) {
         sheet.forget(&own);
-        taken.dropped = true;
-        say(format!("{own} · dropped, the types have no such name."));
+        taken.dropped.push(own);
     }
     parts.sheet = Some(sheet.clone());
     // A type is at most six deep.
@@ -134,10 +132,7 @@ fn take(root: &Path, name: &str, parts: &mut Parts) -> Result<Taken, Diagnostic>
         parts.sheet = Some(sheet.clone());
         taken.places.extend(new);
     }
-    if sheet != before {
-        put(root, &place(name, FORM), file::write(name, &sheet))?;
-    }
-    Ok(taken)
+    taken
 }
 
 /// The names that the project declares for itself, one at the start of a line.
@@ -262,33 +257,64 @@ pub fn unread(seen: &Survey, decl: &Decl, of: Option<&str>) -> Option<String> {
 /// `new` is the recording that was just made. Then a contradiction is news and no
 /// failure, because the recording stays.
 pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic> {
+    let held = hold(root)?;
     let mut parts = named(root, name)?;
-    let taken = take(root, name, &mut parts)?;
-    let basis = Basis::draft(root, name, &parts)?;
-    let count = basis.samples.iter().filter(|sample| sample.proves).count();
+    let before = parts.sheet.clone();
+    let taken = take(name, &mut parts);
+    let judged = judge(name, &parts);
+    if let Some(why) = judged.unread {
+        return Err(why);
+    }
+    // What is left beside a destination is what a recording contradicts.
+    let wrong = judged.faults.iter().filter(|f| f.is_wrong()).cloned();
+    let wrong: Vec<_> = wrong.collect();
+    let (Some(lowered), Some(sheet)) = (judged.lowered, &parts.sheet) else {
+        let report = report(if wrong.is_empty() {
+            &judged.faults
+        } else {
+            &wrong
+        });
+        // The recording that was just made stays, whatever the contract says.
+        if new.is_none() {
+            return Err(report);
+        }
+        say_lines(&report.message);
+        return Ok(());
+    };
+    let writes = parts.sheet != before;
+    if !writes && !wrong.is_empty() && new.is_none() {
+        return Err(report(&wrong));
+    }
+    if writes {
+        held.put(&place(name, FORM), file::write(name, sheet))?;
+        for own in &taken.dropped {
+            say(format!("{own} · dropped, the types have no such name."));
+        }
+    }
+    let samples = judged.samples;
+    let count = samples.iter().filter(|sample| sample.proves).count();
     let from = match count {
         0 => "no recording".into(),
         1 => "1 recording".into(),
         n => format!("{n} recordings"),
     };
-    if !taken.places.is_empty() {
+    if writes && !taken.places.is_empty() {
         say(format!("Filled {} from {from}:", place(name, FORM)));
-        let showing = evidence::showing(&basis.lowered, &basis.samples);
+        let showing = evidence::showing(&lowered, &samples);
         for (own, at) in &taken.places {
             say(format!("{own}={at}{}", sheet::shown_by(showing.get(own))));
         }
-    } else if new.is_none() && !taken.dropped {
+    } else if new.is_none() && !writes {
         say(format!("Unchanged · {name} has what {from} can show."));
     }
-    if let Some(at) = evidence::elsewhere(&basis.samples) {
+    if let Some(at) = evidence::elsewhere(&samples) {
         say(format!(
             "The recordings are of {at}, and the contract names another host or port. They show nothing here."
         ));
     }
-    let seen = Survey::of(&basis.lowered.destination, &basis.samples);
-    let known =
-        |name: &str| name.contains('.') || basis.lowered.decls.iter().any(|d| d.name == name);
-    let mut declared = types::declared(&basis.lowered.decls);
+    let seen = Survey::of(&lowered.destination, &samples);
+    let known = |name: &str| name.contains('.') || lowered.decls.iter().any(|d| d.name == name);
+    let mut declared = types::declared(&lowered.decls);
     for of in seen.decls.iter().filter(|of| !known(of)) {
         if of == UNSEEN {
             say(format!(
@@ -298,30 +324,27 @@ pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic
             suggest(root, name, of, &seen, &mut declared);
         }
     }
-    for decl in basis.lowered.decls.iter().filter(|_| new.is_some()) {
+    for decl in lowered.decls.iter().filter(|_| new.is_some()) {
         if let Some(list) = unread(&seen, decl, new) {
             say(format!("New and not read by {} · {list}", decl.title()));
         }
     }
-    let faults = basis.faults.into_iter();
-    let wrong: Vec<_> = faults.filter(Fault::is_wrong).collect();
     if !wrong.is_empty() {
-        let report = report(&wrong);
-        if new.is_none() {
-            return Err(report);
-        }
-        say_lines(&report.message);
+        sheet::contradicted(&wrong);
         return Ok(());
     }
-    for lost in &basis.lost {
+    for lost in &judged.lost {
         say(format!("Lost · {lost}"));
     }
-    if !basis.claims.is_empty() {
-        let claims: Vec<_> = basis.claims.iter().map(|row| row.text()).collect();
+    if !judged.claims.is_empty() {
+        let claims: Vec<_> = judged.claims.iter().map(|row| row.text()).collect();
         say(format!(
             "Claimed, because no recording shows it: {}",
             claims.join(", ")
         ));
+    }
+    if sheet.rows().iter().any(|(_, _, value)| value.is_none()) {
+        sheet::left(name, sheet, false);
     }
     Ok(())
 }

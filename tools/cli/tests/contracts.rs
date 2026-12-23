@@ -351,7 +351,7 @@ fn one_answer_points_at_every_mistake() {
     };
     let missing = wrong(&["gateway", "error=none"]);
     assert!(
-        missing.starts_with("gateway · accepted: none · not taken: error\n")
+        missing.starts_with("gateway · Nothing was written. ")
             && missing.contains("A call lists refuse, so name the record"),
         "{missing}"
     );
@@ -363,6 +363,7 @@ fn one_answer_points_at_every_mistake() {
         undeclared.contains("search.path · {id} is no input of this call."),
         "{undeclared}"
     );
+    let mut others = Vec::new();
     for value in [
         "fixed=x-a \"b\\r\\nc: d\"",
         "fixed=x-a \"\"",
@@ -391,16 +392,26 @@ fn one_answer_points_at_every_mistake() {
     ] {
         let said = wrong(&["gateway", value]);
         let name = value.split('=').next().unwrap();
-        let start = format!("gateway · accepted: none · not taken: {name}\n");
-        assert!(said.starts_with(&start), "{value} {said}");
+        assert!(
+            said.starts_with("gateway · Nothing was written. "),
+            "{said}"
+        );
+        // Whoever gave it finds its name in the reason, or what it does not fit.
+        let other = match value {
+            "charge.path=/v1/{key}" => "ChargeInput.key · The path",
+            "charge.method=GET" => "This call sends no body.",
+            _ => name,
+        };
+        others.extend((!said.contains(other)).then(|| format!("{value}: {said}")));
     }
+    assert!(others.is_empty(), "{}", others.join("\n"));
     // A part of a form is no place to write, so a name has one spelling.
     let said = wrong(&["gateway.charge", "path=/v1"]);
     assert!(
         said.contains("Write aivk form gateway charge.path=.."),
         "{said}"
     );
-    // The good ones of a command stay, and the answer names each.
+    // The good ones of a command wait for the others.
     let mixed = [
         "form",
         "gateway",
@@ -414,9 +425,11 @@ fn one_answer_points_at_every_mistake() {
     let said = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
     assert!(!out.status.success(), "{said}");
     assert!(
-        said.starts_with("gateway · accepted: keep, timeout_ms · not taken: port, body\n"),
+        said.starts_with("gateway · Nothing was written. "),
         "{said}"
     );
+    assert!(!said.contains("timeout_ms ·"), "{said}");
+    assert_eq!(fs::read(root.join(FORM)).unwrap(), FORMS);
     for part in ["· port · ", "  body · "] {
         assert!(said.contains(part), "{said}");
     }
@@ -473,10 +486,10 @@ fn a_refusal_says_what_a_fresh_author_asked() {
     );
     let out = kit(&["form", "gateway", "port=8443", "--project"], root);
     let back = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-    let start = "gateway · accepted: port\n";
-    assert!(!out.status.success() && back.starts_with(start), "{back}");
+    let start = "gateway · 22 of 22 filled.\nWritten. Nothing builds yet, because a recording has something else:\n";
+    assert!(out.status.success() && back.starts_with(start), "{back}");
     assert!(
-        back.contains("\ngateway · still wrong: Charge.amount\nU005 · "),
+        back.contains(" · Charge.amount · charge.succeeded has an Int"),
         "{back}"
     );
     // A double is reached before anybody signs, and the advice does not deny it.
@@ -820,12 +833,12 @@ fn a_recording_fills_the_places_that_it_shows() {
     );
     let left = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
     assert!(
-        !out.status.success() && left.contains("16 of 16 filled.\n"),
+        out.status.success() && left.contains("16 of 16 filled.\n"),
         "{left}"
     );
-    let still = "\ngateway · still wrong: Found.parts\nU005 · ";
+    let still = "\nWritten. Nothing builds yet, because a recording has something else:\n";
     assert!(
-        left.contains(still) && !left.contains("not taken"),
+        left.contains(still) && left.contains(" · Found.parts · find.two has an object"),
         "{left}"
     );
     set(root, &["Part.id={key}"]);
@@ -893,8 +906,8 @@ fn a_recording_fills_the_places_that_it_shows() {
 fn a_reply_that_does_not_fit_names_the_field() {
     let types =
         |from: &'static str, to: &'static str| move |root: &Path| edit(root, TYPES, from, to);
-    // A fill takes no value that a recording contradicts, so this one is written
-    // as somebody with a script does it.
+    // A fill takes no value that a recording contradicts under its name, so that one
+    // is written as somebody with a script does it.
     let given = |value: &'static str| {
         move |root: &Path| {
             let (name, value) = value.split_once('=').unwrap();
@@ -903,8 +916,14 @@ fn a_reply_that_does_not_fit_names_the_field() {
                 root,
             );
             let said = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-            let start = format!("gateway · accepted: none · not taken: {name}\n");
-            assert!(!out.status.success() && said.starts_with(&start), "{said}");
+            if out.status.success() {
+                assert!(said.contains("\nWritten. Nothing builds yet"), "{said}");
+                return;
+            }
+            assert!(
+                said.starts_with("gateway · Nothing was written. "),
+                "{said}"
+            );
             forge(root, |whole| {
                 let places = whole["places"].as_array_mut().unwrap();
                 let one = places.iter().position(|one| one["name"] == name).unwrap();
@@ -1754,7 +1773,7 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
     );
     let example = "\nExample: charge.inputs=ChargeInput\n";
     assert!(told.contains(example), "{told}");
-    // Every wrong value at once. The right ones stay, so nobody repeats them.
+    // Every wrong value at once. The form takes all of them or none.
     let given = [
         "gateway",
         "host=https://localhost",
@@ -1777,10 +1796,10 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
         "ChargeInput.gone=x",
     ];
     let (ok, said) = form(&given);
-    let left = "10 of 16 filled · left: host, secret_env, charge.path, charge.reply, charge.accept, charge.refuse\n";
-    assert!(!ok && said.contains(left), "{said}");
+    let start = "gateway · Nothing was written. Correct what is wrong, and give every value again.\nU003 · ";
+    assert!(!ok && said.starts_with(start), "{said}");
+    assert!(!root.join(FORM).exists());
     for part in [
-        " · not taken: host, secret_env, keep, title, charge.accept, ChargeInput.key, ChargeInput.gone\n",
         "host · Character 6 is ':'",
         "secret_env · Character 1 is no uppercase",
         "keep · Given twice.",
@@ -1788,11 +1807,27 @@ fn a_form_is_filled_through_the_kit_and_in_no_other_way() {
         "charge.accept · This value is not accepted. accept takes 200..299",
         "ChargeInput.key · This value is not accepted. place takes key.key | header name",
         "ChargeInput.gone · There is no such name. ChargeInput has key, amount, currency, order, delivery.",
-        "\ncharge.path=? /segment/{input}",
     ] {
         assert!(said.contains(part), "{part} · {said}");
     }
     assert!(!said.contains("synthetic credential"), "{said}");
+    // What is right is written, and what is open is no failure.
+    let good = given.iter().filter(|value| {
+        let wrong = [
+            "host=",
+            "secret_env=",
+            "keep=none",
+            "title=",
+            "charge.accept=",
+            "ChargeInput.key=",
+            "ChargeInput.gone=",
+        ];
+        !wrong.iter().any(|name| value.starts_with(name))
+    });
+    let (ok, said) = form(&good.copied().collect::<Vec<_>>());
+    let left = "gateway · 10 of 16 filled · left: host, secret_env, charge.path, charge.reply, charge.accept, charge.refuse\n";
+    assert!(ok && said.starts_with(left), "{said}");
+    assert!(said.contains("\ncharge.path=? /segment/{input}"), "{said}");
     // One command takes the rest, whatever part of the form it is for.
     let (ok, said) = form(&[
         "gateway",
@@ -3723,7 +3758,9 @@ fn a_destination_has_one_declaration_and_the_folder_holds_only_contracts() {
         .unwrap();
         let message = said(dir.path(), "U000");
         assert!(
-            message.starts_with(&format!("aiv.toml · [outbound.{name}] · ")),
+            message.starts_with(&format!(
+                "aiv.toml · outbound.{name} · A project with contracts/ declares"
+            )),
             "{message}"
         );
     }
@@ -3872,4 +3909,61 @@ fn samples_of_a_contract_meet_the_same_comparison() {
         fs::write(dir.path().join(SAMPLES), text).unwrap();
         assert!(said(dir.path(), "N104").contains("Record at least one reply"));
     }
+}
+
+/// What a check refuses because of something beside the form, a fill refuses too. It
+/// names the field and the reason, and the form is as it was.
+#[test]
+fn a_fill_fits_what_lies_beside_the_form() {
+    let dir = project();
+    let root = dir.path();
+    let manifest = fs::read_to_string(root.join("aiv.toml")).unwrap();
+    let refuses = |beside: &str, value: &str, code: &str, why: &str| {
+        fs::write(root.join("aiv.toml"), beside).unwrap();
+        let out = kit(&["form", "gateway", value, "--project"], root);
+        let said = String::from_utf8(out.stderr).unwrap();
+        assert!(!out.status.success() && said.starts_with(code), "{said}");
+        assert!(said.contains(why), "{said}");
+        assert_eq!(fs::read(root.join(FORM)).unwrap(), FORMS);
+        fs::write(root.join("aiv.toml"), &manifest).unwrap();
+    };
+    let key = manifest.replace("AIV_PAYMENTS_KEY", "PAY_KEY");
+    assert_ne!(key, manifest);
+    let why = "gateway.aivf · secret_env · aiv.toml names this variable in [encryption]. It holds the key of the database";
+    refuses(&key, "secret_env=PAY_KEY", "U003", why);
+    let table = format!("{manifest}\n[outbound.other]\nhost = 'pay.example.test'\n");
+    let why =
+        "aiv.toml · outbound.other · A project with contracts/ declares every destination there.";
+    refuses(&table, "port=8444", "U000", why);
+    let broken = format!("{manifest}\n[broken");
+    refuses(&broken, "port=8444", "A001", "aiv.toml · Invalid TOML.");
+    // The recorded reply has the order under metadata.
+    record(root, "charge.succeeded", "localhost:8443");
+    refuses(
+        &manifest,
+        "Charge.order=order",
+        "U005",
+        " · Charge.order · charge.succeeded has no value at order.",
+    );
+    // A value that is there stays, also if somebody gives it again.
+    set(root, &["Charge.order=metadata.order", "port=8444"]);
+}
+
+/// The first value makes the file, also one that a new form has already.
+#[test]
+fn a_new_form_is_a_file_after_the_first_fill() {
+    let dir = project();
+    let root = dir.path();
+    fs::remove_file(root.join(FORM)).unwrap();
+    let out = kit(&["form", "gateway", "keep=none", "--project"], root);
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        said.starts_with("gateway · 1 of 10 filled · left: host, "),
+        "{said}"
+    );
+    assert!(root.join(FORM).exists());
+    let out = kit(&["form", "gateway", "Charge.id=id", "--project"], root);
+    let said = String::from_utf8(out.stdout).unwrap();
+    let usual = "\nCharge.id=id · Its name says this already, so the form does not list it.\n";
+    assert!(said.contains(usual), "{said}");
 }

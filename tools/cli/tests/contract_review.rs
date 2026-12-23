@@ -953,3 +953,46 @@ fn a_draft_says_what_is_still_open() {
         "{said}"
     );
 }
+
+/// Two approvers sign at the same time, and the seal has both.
+#[test]
+fn two_signatures_at_the_same_time_are_two() {
+    let desk = Desk::new();
+    let bob = desk.keys.path().join("bob");
+    let args = ["contract", "key", "bob", "--key", bob.to_str().unwrap()];
+    let (ok, said) = desk.kit(&args);
+    assert!(ok, "{said}");
+    let public = said.trim_end().rsplit(' ').next().unwrap();
+    let trust = desk.keys.path().join("trust");
+    let both = format!(
+        "{}approver bob {public}\napprovals 2\n",
+        fs::read_to_string(&trust).unwrap()
+    );
+    fs::write(&trust, both).unwrap();
+    for turn in 0..5 {
+        desk.form(&format!("port={}", 9000 + turn));
+        let review = desk.review();
+        let expect = review.trim_end().rsplit(' ').next().unwrap();
+        let sign = |key: String| {
+            let mut one = Command::new(KIT);
+            one.args([
+                "contract", "seal", "shop", "--key", &key, "--expect", expect,
+            ]);
+            one.current_dir(desk.root.path())
+                .env("AIV_TRUST_FILE", &trust);
+            one.stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            one.spawn().unwrap()
+        };
+        let some = [sign(desk.key()), sign(bob.to_str().unwrap().into())];
+        for mut one in some {
+            assert!(one.wait().unwrap().success());
+        }
+        let seal = desk.read(SEAL);
+        assert!(
+            seal.contains("\n  alice ") && seal.contains("\n  bob "),
+            "{turn} {seal}"
+        );
+    }
+}

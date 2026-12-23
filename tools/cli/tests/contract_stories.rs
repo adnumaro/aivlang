@@ -1,13 +1,17 @@
 //! Random stories about contracts, through the command line and nothing else.
 //! After every step the same questions are asked, whatever the step was:
 //!
-//! A. A form that `check` accepts comes back byte for byte from its own listing.
-//! B. A fill leaves nothing wrong when it exits 0. When it exits 1, it names what
-//!    `check` then names, with the same code and place, and what it did not take.
+//! A. A form that `check` accepts comes back byte for byte from its own listing, and
+//!    each line of a listing can be pasted whole.
+//! B. A fill that exits 0 leaves nothing wrong. It can leave something open, and a
+//!    recording can contradict the types, which it says. Its answer is what the
+//!    listing then has. A fill exits 1 exactly if a check refuses the form that
+//!    somebody writes with the same values.
 //! C. `NAME.aivl` is accepted as the compiler accepts it, but for the limits that
 //!    the book lists, and a reply of each accepted type arrives as it was sent.
 //! E. A text of a file appears inside quotes, cut to a length, or not at all.
 //! F. No command panics or hangs, whatever a file holds or is.
+//! G. A command that fails has changed no file under `contracts/`.
 //!
 //! D is about two signed states of a contract. Its test comes with the review.
 //!
@@ -63,9 +67,32 @@ impl Said {
     }
 }
 
-/// F. Every command of every test goes through here.
+/// Every regular file under contracts/.
+fn contracts(root: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let entries = fs::read_dir(root.join("contracts/outbound")).into_iter();
+    let paths = entries.flatten().map(|entry| entry.unwrap().path());
+    let plain = |path: &std::path::PathBuf| path.symlink_metadata().unwrap().is_file();
+    let mut files: Vec<_> = paths.filter(plain).collect();
+    files.sort();
+    let read = |path: std::path::PathBuf| (path.clone(), fs::read(path).unwrap());
+    files.into_iter().map(read).collect()
+}
+
+/// F and G. Every command of every test goes through here.
 #[track_caller]
 fn kit(root: &Path, args: &[&str]) -> Said {
+    let before = contracts(root);
+    let said = run(root, args);
+    assert!(
+        said.ok || contracts(root) == before,
+        "{args:?} {}",
+        said.all()
+    );
+    said
+}
+
+#[track_caller]
+fn run(root: &Path, args: &[&str]) -> Said {
     let mut child = Command::new(KIT)
         .args(args)
         .current_dir(root)
@@ -184,7 +211,7 @@ fn checked(root: &Path) -> Judged {
     let all = all.unwrap_or_else(|| vec![details.clone()]);
     let own = |one: &&Value| {
         let file = one["file"].as_str().unwrap_or("");
-        file == FORM || file == TYPES
+        file == FORM || file == TYPES || file == "aiv.toml"
     };
     let spot = |one: &Value| {
         let text = |key: &str| one[key].as_str().unwrap().to_owned();
@@ -201,42 +228,6 @@ fn checked(root: &Path) -> Judged {
         open: open.len(),
         lines: message.lines().map(str::to_owned).collect(),
     }
-}
-
-/// The lines of a refusal. A line leaves out what the one before it said.
-fn spots(text: &str) -> BTreeSet<Spot> {
-    let mut found = BTreeSet::new();
-    let (mut first, mut file) = (String::new(), String::new());
-    for line in text.lines() {
-        let mut words = line.trim_start().split(" · ").peekable();
-        let coded = |word: &&str| {
-            word.len() == 4
-                && word.starts_with(|c: char| c.is_ascii_uppercase())
-                && word[1..].bytes().all(|b| b.is_ascii_digit())
-        };
-        let mut code = words.next_if(coded).map(str::to_owned);
-        if first.is_empty() {
-            first = code.clone().unwrap_or_default();
-        }
-        let named = words.next_if(|word| word.ends_with(".aivf") || word.ends_with(".aivl"));
-        if let Some(named) = named {
-            file = named.into();
-        }
-        let row = words.next_if(|word| word.strip_prefix("line ").is_some_and(|n| n != ""));
-        let name = |word: &&str| {
-            word.bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"_.".contains(&b))
-                || word.starts_with('"')
-        };
-        let field = words.next_if(name);
-        if code.is_none() && named.is_none() && row.is_none() && field.is_none() {
-            continue;
-        }
-        let code = code.take().unwrap_or(first.clone());
-        let field = field.unwrap_or("").to_owned();
-        found.insert((code, file.clone(), field));
-    }
-    found
 }
 
 /// The values of a form in the spelling that fills it.
@@ -573,15 +564,47 @@ fn sampled(dice: &mut Dice) -> String {
     }
 }
 
-/// B, for one fill of a form that was there before it.
+/// What keeps a form from being written: everything wrong but a recording that
+/// contradicts the types.
+fn stops(judged: &Judged) -> Vec<&Spot> {
+    judged
+        .wrong
+        .iter()
+        .filter(|spot| spot.0 != "U005")
+        .collect()
+}
+
+/// The lines of a listing that have a name, as they stand there.
+fn rows(text: &str) -> Vec<&str> {
+    let name = |name: &str| {
+        let good = |b: u8| b.is_ascii_alphanumeric() || b"_.".contains(&b);
+        !name.is_empty() && name.bytes().all(good)
+    };
+    let own = |line: &&str| match line.split_once('=') {
+        Some((own, _)) => name(own),
+        None => line
+            .split_once(" · ")
+            .is_some_and(|(own, _)| own.contains('.') && name(own)),
+    };
+    text.lines().filter(own).collect()
+}
+
+/// B, for one fill.
 #[track_caller]
-fn filled(root: &Path, before: &Option<Vec<u8>>, given: &[&str], told: &str) {
+fn filled(root: &Path, before: &Option<Vec<u8>>, given: &[&str], told: &str) -> bool {
     let said = kit(root, &[&["form", "shop"], given].concat());
     unquoted(&said.all());
-    if said.err.starts_with("U000") {
-        // This is no form, or the types are no file. Nothing was written.
-        assert_eq!(&fs::read(root.join(FORM)).ok(), before, "{told}");
-        return;
+    if !said.ok {
+        assert!(
+            said.err.starts_with("U000") || said.out.starts_with("shop · Nothing was written. "),
+            "{told} {}",
+            said.all()
+        );
+        let names: BTreeSet<_> = given.iter().map(|text| text.split('=').next()).collect();
+        if !said.err.starts_with("U000") && names.len() == given.len() {
+            refused(root, before, given);
+        }
+        return false;
     }
     let judged = check(root);
     let told = format!(
@@ -590,34 +613,77 @@ fn filled(root: &Path, before: &Option<Vec<u8>>, given: &[&str], told: &str) {
         judged.wrong,
         judged.lines
     );
-    if said.ok {
-        assert!(judged.wrong.is_empty(), "{told}");
+    assert!(stops(&judged).is_empty(), "{told}");
+    for spot in &judged.wrong {
+        assert!(said.out.contains(&spot.2), "{spot:?} {told}");
+    }
+    // What the answer says is what the file has.
+    let listing = kit(root, &["form", "shop"]);
+    assert!(listing.ok, "{told} {}", listing.all());
+    let listed = rows(&listing.out);
+    let spelled = |text: &str| text.replace(", ", ",");
+    let has = |text: &str| {
+        listed
+            .iter()
+            .any(|line| spelled(line.split(" · ").next().unwrap()) == spelled(text))
+    };
+    for text in given.iter().filter(|text| !text.ends_with("=?")) {
+        let usual = said
+            .out
+            .contains(&format!("{text} · Its name says this already"));
+        assert!(has(text) || usual, "{text} {told} {}", listing.out);
+    }
+    let own = listed.iter().copied();
+    let own = own.filter(|line| line.starts_with(|c: char| c.is_ascii_lowercase()));
+    let (open, full): (Vec<&str>, Vec<&str>) = own.partition(|line| line.contains("=? "));
+    let count = format!(
+        "shop · {} of {} filled",
+        full.len(),
+        full.len() + open.len()
+    );
+    assert!(said.out.starts_with(&count), "{count} {told}");
+    true
+}
+
+/// A, for every listing of a form that nothing keeps from being written.
+#[track_caller]
+fn pasted(root: &Path, told: &str) {
+    let Ok(form) = fs::read(root.join(FORM)) else {
+        return;
+    };
+    let judged = check(root);
+    if judged.code == "U000" || !stops(&judged).is_empty() {
         return;
     }
-    let first = said.out.lines().next().unwrap();
-    let not = first
-        .split_once(" · not taken: ")
-        .map_or("", |(_, not)| not);
-    let not: Vec<_> = not.split(", ").filter(|name| !name.is_empty()).collect();
-    let named = spots(&said.err);
-    for spot in &judged.wrong {
-        assert!(named.contains(spot), "{spot:?} {named:?} {told}");
-    }
-    for spot in named.difference(&judged.wrong) {
-        let refused = not
-            .iter()
-            .any(|name| *name == spot.2 || name.starts_with('"'));
-        assert!(refused && spot.1 == FORM, "{spot:?} {told}");
-    }
-    assert!(!not.is_empty() || !judged.wrong.is_empty(), "{told}");
-    // With nothing open there is no third answer.
-    if judged.open == 0 && not.is_empty() {
-        assert_eq!(said.ok, judged.wrong.is_empty(), "{told}");
+    let whole = kit(root, &["form", "shop"]).out;
+    for part in [
+        "shop",
+        "shop.move",
+        "shop.find",
+        "shop.Moved",
+        "shop.Datum",
+        "shop.State",
+        "shop.MoveInput",
+    ] {
+        // A call that is not there is listed as somebody would begin it.
+        let call = part.strip_prefix("shop.").unwrap_or("");
+        let gone = call.starts_with(|c: char| c.is_ascii_lowercase());
+        if gone && !whole.contains(&format!("\n{call}.")) {
+            continue;
+        }
+        let listing = kit(root, &["form", part]);
+        let lines = rows(&listing.out);
+        if !listing.ok || lines.is_empty() {
+            continue;
+        }
+        let said = kit(root, &[&["form", "shop"], &lines[..]].concat());
+        assert!(said.ok, "{told} {part} {}", said.all());
+        assert!(fs::read(root.join(FORM)).unwrap() == form, "{told} {part}");
     }
 }
 
-/// The other half of B: what a fill did not take, a check refuses in the form that
-/// somebody writes with it.
+/// The other half of B: what a fill refuses, a check refuses in the form that
+/// somebody writes with the same values.
 #[track_caller]
 fn refused(root: &Path, before: &Option<Vec<u8>>, given: &[&str]) {
     let Some(before) = before else { return };
@@ -639,9 +705,13 @@ fn refused(root: &Path, before: &Option<Vec<u8>>, given: &[&str]) {
                 call => {
                     let calls = whole["calls"].as_array_mut().unwrap();
                     if !calls.iter().any(|one| one["name"] == call) {
-                        let mut new = calls[0].clone();
+                        let blank = |name: &&str| json!({"name":name,"takes":"","approval":false,"details":"","example":"","value":null});
+                        let names = ["method", "path", "inputs", "reply", "accept", "refuse"];
+                        let blank: Vec<_> = names.iter().map(blank).collect();
+                        let mut new = calls.first().cloned();
+                        let new = new.get_or_insert(json!({"name":"","fields":blank}));
                         new["name"] = json!(call);
-                        calls.push(new);
+                        calls.push(new.clone());
                         calls.sort_by_key(|one| one["name"].as_str().unwrap().to_owned());
                     }
                     let at = calls.iter().position(|one| one["name"] == call).unwrap();
@@ -657,7 +727,17 @@ fn refused(root: &Path, before: &Option<Vec<u8>>, given: &[&str]) {
     });
     let judged = check(root);
     fs::write(root.join(FORM), after).unwrap();
-    assert!(!judged.ok, "{given:?}");
+    let named = |spot: &Spot| {
+        given
+            .iter()
+            .any(|text| text.split('=').next() == Some(&spot.2))
+    };
+    let stops = !stops(&judged).is_empty() || judged.wrong.iter().any(named);
+    assert!(
+        judged.code == "U000" || stops,
+        "{given:?} {:?}",
+        judged.lines
+    );
 }
 
 /// A, for a form that `check` accepts.
@@ -685,22 +765,22 @@ fn a_form_is_what_somebody_gave_after_any_story() {
         some.fold([0; 3], |a, b| [a[0] + b[0], a[1] + b[1], a[2] + b[2]])
     });
     // Otherwise the stories say little: forms that are accepted, forms that are not,
-    // and fills that change nothing in a complete one.
-    let [accepted, wrong, kept] = told;
-    println!("{accepted} accepted, {wrong} wrong, {kept} unchanged");
-    assert!(accepted > 30 && wrong > 20 && kept > 2, "{told:?}");
+    // and fills that are refused.
+    let [accepted, wrong, refused] = told;
+    println!("{accepted} accepted, {wrong} wrong, {refused} fills refused");
+    assert!(accepted > 30 && wrong > 20 && refused > 20, "{told:?}");
 }
 
 fn stories(seed: u64) -> [usize; 3] {
     let mut dice = Dice(20_261_223 + seed);
-    let (mut accepted, mut wrong, mut kept) = (0, 0, 0);
+    let (mut accepted, mut wrong, mut refused) = (0, 0, 0);
     for story in 0..4 * more() {
         let dir = project();
         let root = dir.path();
         let mut told = format!("seed {seed} story {story}");
         fs::write(root.join(TYPES), GOOD).unwrap();
         let anew = |told: &mut String| {
-            for (file, text) in [(TYPES, GOOD), (SAMPLES, "")] {
+            for (file, text) in [(TYPES, GOOD), (SAMPLES, ""), ("aiv.toml", MANIFEST)] {
                 fs::write(root.join(file), text).unwrap();
             }
             let _ = fs::remove_file(root.join(FORM));
@@ -716,25 +796,12 @@ fn stories(seed: u64) -> [usize; 3] {
                 anew(&mut told);
             }
             let before = fs::read(root.join(FORM)).ok();
-            match dice.roll(16) {
+            match dice.roll(18) {
                 0..=6 => {
                     let given: Vec<_> = (0..=dice.roll(4)).map(|_| given(&mut dice)).collect();
                     let given: Vec<_> = given.iter().map(String::as_str).collect();
                     told += &format!("\nform {given:?}");
-                    let complete = check(root).ok;
-                    filled(root, &before, &given, &told);
-                    let after = fs::read(root.join(FORM)).ok();
-                    if complete && before == after && !check(root).code.starts_with('U') {
-                        kept += 1;
-                        let usual = given.iter().all(|text| {
-                            let (name, value) = text.split_once('=').unwrap();
-                            let said = kit(root, &["form", "shop", name]);
-                            said.ok && said.out.contains(&format!("Now: {name}={value}\n"))
-                        });
-                        if !usual && given.len() == 1 {
-                            refused(root, &before, &given);
-                        }
-                    }
+                    refused += usize::from(!filled(root, &before, &given, &told));
                 }
                 7..=9 => {
                     fs::write(root.join(TYPES), typed(&mut dice)).unwrap();
@@ -759,6 +826,18 @@ fn stories(seed: u64) -> [usize; 3] {
                     fs::write(root.join(SAMPLES), sampled(&mut dice)).unwrap();
                     told += "\nsamples";
                 }
+                15..=16 => {
+                    // What lies beside a form decides about it too.
+                    let beside = dice.of(&[
+                        "",
+                        "",
+                        "\n[encryption]\nkey_env = \"SHOP_KEY\"\n",
+                        "\n[outbound.x]\nhost = \"a.example.test\"\n",
+                        "\n[broken",
+                    ]);
+                    fs::write(root.join("aiv.toml"), format!("{MANIFEST}{beside}")).unwrap();
+                    told += &format!("\naiv.toml {beside:?}");
+                }
                 _ => {
                     let call = dice.of(&["shop.find", "shop.move", "shop.gone"]);
                     unquoted(&kit(root, &["form", call, "--remove"]).all());
@@ -771,7 +850,9 @@ fn stories(seed: u64) -> [usize; 3] {
                 told += "\ncontract fill";
                 if said.ok {
                     let judged = check(root);
-                    assert!(judged.wrong.is_empty(), "{told} {:?}", judged.wrong);
+                    assert!(stops(&judged).is_empty(), "{told} {:?}", judged.wrong);
+                    let listing = kit(root, &["form", "shop"]);
+                    assert!(listing.ok, "{told} {}", listing.all());
                 }
             }
             for part in [
@@ -792,6 +873,7 @@ fn stories(seed: u64) -> [usize; 3] {
                 refilled(root, &told);
             }
             wrong += usize::from(!judged.wrong.is_empty());
+            pasted(root, &told);
             // Go on from a form, or from none.
             if check(root)
                 .lines
@@ -805,7 +887,7 @@ fn stories(seed: u64) -> [usize; 3] {
             }
         }
     }
-    [accepted, wrong, kept]
+    [accepted, wrong, refused]
 }
 
 /// F. A file can be anything that has a name.
@@ -1989,4 +2071,389 @@ fn no_name_of_an_author_means_something_to_the_host() {
         some.into_iter().map(|some| some.join().unwrap()).collect()
     });
     println!("names that arrive, and names that somebody refuses: {told:?}");
+}
+
+/// Every fixed number that a form or its types can meet, from both sides. On this
+/// side the fill is written, listed and checked. Past it nothing is written.
+#[test]
+fn a_fill_stops_at_every_limit_and_never_later() {
+    let long = |c: char, n: usize| c.to_string().repeat(n);
+    let name = |n: usize| format!("A{}", long('a', n - 1));
+    let host = |last: usize| [63, 63, 63, last].map(|n| long('a', n)).join(".");
+    let keys = |n: usize| vec!["k"; n].join(".");
+    let headers = |n: usize, text: &str| -> String {
+        let one = (0..n).map(|i| format!("x-{i}{text}"));
+        one.collect::<Vec<_>>().join(", ")
+    };
+    let fields = |n: usize| -> String {
+        let own = (0..n).map(|i| format!("f{i}: Int"));
+        own.collect::<Vec<_>>().join(", ")
+    };
+    let cases = |n: usize| -> String { (0..n).map(|i| format!(" C{i}")).collect() };
+    let nested = |n: usize| -> String {
+        let one = |i: usize| match i + 1 == n {
+            true => format!("pub type N{i} {{ N{i}(a: Int) }}\n"),
+            false => format!("pub type N{i} {{ N{i}(a: N{}) }}\n", i + 1),
+        };
+        (0..n).map(one).collect()
+    };
+    // 64 fields of a record with N fields are 64 N, and the record itself has 64.
+    let size = |n: usize| {
+        format!(
+            "pub type W {{ W({}) }}\npub type Reply {{ Reply({}) }}\n",
+            fields(n),
+            fields(64).replace("Int", "W")
+        )
+    };
+    let lists = |n: usize| {
+        let (open, close) = ("List(".repeat(n), ")".repeat(n));
+        format!("pub type Reply {{ Reply(a: {open}Int{close}) }}\n")
+    };
+    let reply = "pub type Reply { Reply(a: Int) }\n";
+    let calls = |n: usize| -> Vec<String> {
+        let one = |i: usize| ONE.map(|value| value.replacen("one.", &format!("c{i}."), 1));
+        (0..n).flat_map(one).collect()
+    };
+    let inputs = |n: usize| {
+        let own = (0..n).map(|i| format!("i{i}: W")).collect::<Vec<_>>();
+        format!(
+            "pub type W {{ W(String) }}\npub type OneInput {{ OneInput({}) }}\n{reply}",
+            own.join(", ")
+        )
+    };
+    let one = |value: String| (reply.to_owned(), vec![value]);
+    let types = |types: String| (types, Vec::new());
+    let named = |name: String| {
+        let value = format!("one.reply={name}");
+        (
+            format!("pub type {name} {{ {name}(a: Int) }}\n"),
+            vec![value],
+        )
+    };
+    type Case = (String, Vec<String>);
+    let limits: Vec<(&str, Case, Case)> = vec![
+        (
+            "a label of the host",
+            one(format!("host={}.a", long('a', 63))),
+            one(format!("host={}.a", long('a', 64))),
+        ),
+        (
+            "the host",
+            one(format!("host={}", host(61))),
+            one(format!("host={}", host(62))),
+        ),
+        ("port", one("port=65535".into()), one("port=65536".into())),
+        (
+            "timeout_ms",
+            one("timeout_ms=60000".into()),
+            one("timeout_ms=60001".into()),
+        ),
+        (
+            "max_bytes",
+            one("max_bytes=1048576".into()),
+            one("max_bytes=1048577".into()),
+        ),
+        (
+            "a variable",
+            one(format!("secret_env={}", long('A', 63))),
+            one(format!("secret_env={}", long('A', 64))),
+        ),
+        (
+            "fixed headers",
+            one(format!("fixed={}", headers(16, " \"a\""))),
+            one(format!("fixed={}", headers(17, " \"a\""))),
+        ),
+        (
+            "the text of a header",
+            one(format!("fixed=x-a \"{}\"", long('a', 256))),
+            one(format!("fixed=x-a \"{}\"", long('a', 257))),
+        ),
+        (
+            "the name of a header",
+            one(format!("keep={}", long('x', 64))),
+            one(format!("keep={}", long('x', 65))),
+        ),
+        (
+            "kept headers",
+            one(format!("keep={}", headers(8, ""))),
+            one(format!("keep={}", headers(9, ""))),
+        ),
+        (
+            "accept",
+            one("one.accept=299".into()),
+            one("one.accept=300".into()),
+        ),
+        (
+            "a path",
+            one(format!("one.path=/{}", long('a', 511))),
+            one(format!("one.path=/{}", long('a', 512))),
+        ),
+        (
+            "the keys of a place",
+            one(format!("Reply.a={}", keys(8))),
+            one(format!("Reply.a={}", keys(9))),
+        ),
+        (
+            "a key",
+            one(format!("Reply.a={}", long('k', 64))),
+            one(format!("Reply.a={}", long('k', 65))),
+        ),
+        (
+            "the name of a call",
+            (
+                reply.into(),
+                ONE.map(|v| v.replacen("one", &long('c', 48), 1)).into(),
+            ),
+            (
+                reply.into(),
+                ONE.map(|v| v.replacen("one", &long('c', 49), 1)).into(),
+            ),
+        ),
+        (
+            "calls",
+            (reply.into(), calls(31)),
+            (reply.into(), calls(32)),
+        ),
+        (
+            "the name of a type",
+            named(long('T', 64)),
+            named(long('T', 65)),
+        ),
+        (
+            "the name of a constructor",
+            types(format!(
+                "pub type Reply {{ Reply(s: S) }}\npub type S {{ {} B }}\n",
+                name(64)
+            )),
+            types(format!(
+                "pub type Reply {{ Reply(s: S) }}\npub type S {{ {} B }}\n",
+                name(65)
+            )),
+        ),
+        (
+            "the text of a constructor",
+            (
+                format!("{reply}pub type S {{ A B }}\n").replace("a: Int", "a: S"),
+                vec![format!("S.A={}", long('a', 64))],
+            ),
+            (
+                format!("{reply}pub type S {{ A B }}\n").replace("a: Int", "a: S"),
+                vec![format!("S.A={}", long('a', 65))],
+            ),
+        ),
+        (
+            "a text that a name makes",
+            (
+                format!(
+                    "{}pub type S {{ {} B }}\n",
+                    reply.replace("Int", "S"),
+                    long('A', 40)
+                ),
+                vec![format!("S.{}=a", long('A', 40))],
+            ),
+            types(format!(
+                "{}pub type S {{ {} B }}\n",
+                reply.replace("Int", "S"),
+                long('A', 40)
+            )),
+        ),
+        (
+            "the name of a field",
+            types(format!(
+                "pub type Reply {{ Reply({}: Int) }}\n",
+                long('f', 64)
+            )),
+            types(format!(
+                "pub type Reply {{ Reply({}: Int) }}\n",
+                long('f', 65)
+            )),
+        ),
+        (
+            "fields",
+            types(format!("pub type Reply {{ Reply({}) }}\n", fields(64))),
+            types(format!("pub type Reply {{ Reply({}) }}\n", fields(65))),
+        ),
+        (
+            "constructors",
+            types(format!(
+                "pub type Reply {{ Reply(s: S) }}\npub type S {{{} }}\n",
+                cases(64)
+            )),
+            types(format!(
+                "pub type Reply {{ Reply(s: S) }}\npub type S {{{} }}\n",
+                cases(65)
+            )),
+        ),
+        (
+            "types in each other",
+            (nested(6), vec!["one.reply=N0".into()]),
+            (nested(7), vec!["one.reply=N0".into()]),
+        ),
+        ("all fields", types(size(63)), types(size(64))),
+        ("brackets in each other", types(lists(62)), types(lists(63))),
+        (
+            "inputs",
+            (
+                inputs(32),
+                vec!["one.method=POST".into(), "one.inputs=OneInput".into()],
+            ),
+            (
+                inputs(33),
+                vec!["one.method=POST".into(), "one.inputs=OneInput".into()],
+            ),
+        ),
+    ];
+    for (what, good, past) in &limits {
+        for (n, (types, given)) in [good, past].into_iter().enumerate() {
+            let dir = project();
+            let root = dir.path();
+            fs::write(root.join(TYPES), reply).unwrap();
+            let base = [
+                "host=b.example.test",
+                "port=8443",
+                "timeout_ms=2000",
+                "max_bytes=4096",
+                "secret_env=none",
+                "test_loopback=false",
+                "body=json",
+                "fixed=none",
+                "error=none",
+            ];
+            let said = kit(root, &[&["form", "shop"], &base[..], &ONE].concat());
+            assert!(said.ok, "{what} {}", said.all());
+            fs::write(root.join(TYPES), types).unwrap();
+            let before = fs::read(root.join(FORM)).unwrap();
+            let own: Vec<_> = given.iter().map(String::as_str).collect();
+            let own = if own.is_empty() {
+                vec!["port=8444"]
+            } else {
+                own
+            };
+            let said = kit(root, &[&["form", "shop"], &own[..]].concat());
+            assert_eq!(said.ok, n == 0, "{what} {n} {}", said.all());
+            assert!(
+                !said.err.contains("no word for what is wrong"),
+                "{what} {}",
+                said.err
+            );
+            let listed = kit(root, &["form", "shop"]);
+            assert!(listed.ok, "{what} {n} {}", listed.all());
+            if n == 0 {
+                assert!(check(root).ok, "{what} {:?}", check(root).lines);
+            } else {
+                assert!(fs::read(root.join(FORM)).unwrap() == before, "{what}");
+            }
+        }
+    }
+    // The file itself. Places of types that nobody has declared yet are open.
+    let dir = project();
+    let root = dir.path();
+    fs::write(root.join(TYPES), reply).unwrap();
+    complete(root, &ONE);
+    let place = vec![long('k', 64); 8].join(".");
+    let mut last = 0;
+    let past = loop {
+        let many: Vec<_> = (0..700).map(|i| format!("T{last}x{i}.f={place}")).collect();
+        let many: Vec<_> = many.iter().map(String::as_str).collect();
+        let before = fs::read(root.join(FORM)).unwrap();
+        let said = kit(root, &[&["form", "shop"], &many[..]].concat());
+        let listed = kit(root, &["form", "shop"]);
+        assert!(listed.ok, "{}", listed.err);
+        if !said.ok {
+            assert!(fs::read(root.join(FORM)).unwrap() == before);
+            break said;
+        }
+        last += 1;
+        assert!(last < 5, "a form has no limit");
+    };
+    let why = format!("U000 · {FORM} · With this it has more than 1 MiB. Nothing was written.");
+    assert!(
+        last > 0 && past.err.starts_with(&why),
+        "{last} {}",
+        past.err
+    );
+    let said = kit(root, &["form", "shop", "port=1"]);
+    assert!(said.ok, "{}", said.all());
+}
+
+/// Agents send commands at the same time. Whoever is told that a value is written
+/// finds it in the form.
+#[test]
+fn fills_at_the_same_time_lose_nothing() {
+    let dir = project();
+    let root = dir.path();
+    fs::write(root.join(TYPES), GOOD).unwrap();
+    let said = kit(root, &[&["form", "shop"], &FILLED[..]].concat());
+    assert!(said.ok, "{}", said.all());
+    for turn in 0..20 {
+        for n in [2, 8, 40] {
+            let value = |i: usize| format!("Later{i}.f{n}=k{turn}");
+            let some = (0..n).map(|i| {
+                let mut one = Command::new(KIT);
+                one.args(["form", "shop", &value(i)]).current_dir(root);
+                one.stdin(Stdio::null()).stdout(Stdio::null());
+                one.stderr(Stdio::null()).spawn().unwrap()
+            });
+            let some: Vec<_> = some.collect();
+            let done: Vec<_> = some
+                .into_iter()
+                .map(|mut one| one.wait().unwrap())
+                .collect();
+            let listed = kit(root, &["form", "shop"]).out;
+            for (i, status) in done.iter().enumerate() {
+                assert_eq!(status.code(), Some(0), "{turn} {n} {i}");
+                assert!(
+                    listed.contains(&format!("\n{}\n", value(i))),
+                    "{turn} {n} {i}"
+                );
+            }
+        }
+    }
+}
+
+/// Somebody ends the Kit in the middle of a fill. The form is the old one or the new
+/// one, and the next command works.
+#[cfg(unix)]
+#[test]
+fn a_killed_fill_leaves_a_form() {
+    let dir = project();
+    let root = dir.path();
+    fs::write(root.join(TYPES), GOOD).unwrap();
+    // A long form takes longer to write.
+    let place = vec!["k".repeat(64); 8].join(".");
+    let many: Vec<_> = (0..700).map(|i| format!("Later{i}.f={place}")).collect();
+    let many: Vec<_> = many.iter().map(String::as_str).collect();
+    let said = kit(root, &[&["form", "shop"], &FILLED[..], &many].concat());
+    assert!(said.ok, "{}", said.all());
+    let mut dice = Dice(41);
+    let (mut old, mut turned) = (8443, 0);
+    for new in 1..=200 {
+        let mut one = Command::new(KIT);
+        one.args(["form", "shop", &format!("port={new}")]);
+        one.current_dir(root).stdin(Stdio::null());
+        let mut one = one
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        std::thread::sleep(Duration::from_micros(dice.roll(60_000) as u64));
+        one.kill().unwrap();
+        one.wait().unwrap();
+        let listed = kit(root, &["form", "shop"]);
+        assert!(listed.ok, "{new} {}", listed.err);
+        let has = |port: i32| listed.out.contains(&format!("\nport={port}\n"));
+        assert!(has(old) || has(new), "{new}");
+        if has(new) {
+            (old, turned) = (new, turned + 1);
+        }
+        assert_eq!(contracts(root).len(), 2, "{new}");
+    }
+    println!("{turned} of 200 were written before the end");
+    assert!((1..200).contains(&turned), "{turned}");
+    // What a killed Kit can leave lies outside the contracts, and goes.
+    let left = root.join(".aivk-unfinished");
+    fs::write(&left, "half a form").unwrap();
+    let said = kit(root, &["form", "shop", "port=9000"]);
+    assert!(said.ok && !left.exists(), "{}", said.all());
+    assert_ne!(check(root).code, "U000");
 }

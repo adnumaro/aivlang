@@ -2,7 +2,7 @@
 //! provider, through the host's own client, written down as it came. This is
 //! the only place that writes a recorded origin.
 use super::{
-    Basis, DOUBLE, Key, May, Role, Trust, approved, doubt, evidence, fill, named, problem, put,
+    Basis, DOUBLE, Key, May, Role, Trust, approved, doubt, evidence, fill, hold, named, problem,
     quote, refusal, review, say, text, trust,
 };
 use crate::{Diagnostic, infra::identifier, outbound, runtime};
@@ -234,12 +234,21 @@ pub fn record(
         entry.origin += &format!(" {} {signature}", key.name);
     }
     let file = format!("samples/{name}.toml");
+    let held = hold(root)?;
     let mut text = text(root, &file)?.unwrap_or_default();
+    // Somebody else can have recorded while the provider answered.
+    let known: Value = toml::from_str(&text).unwrap_or_default();
+    if known[call].get(sample).is_some() {
+        return Err(wrong(format!(
+            "The request left, and {file} has got {title} from somebody else. Nothing was recorded. Ask the provider before you repeat it."
+        )));
+    }
     if !text.is_empty() {
         text.push_str(if text.ends_with('\n') { "\n" } else { "\n\n" });
     }
     text += &written(&entry)?;
-    put(root, &file, text)?;
+    held.put(&file, text)?;
+    drop(held);
 
     say(format!(
         "Recorded {file} · {title} · status {status} · {} bytes · expect {}",

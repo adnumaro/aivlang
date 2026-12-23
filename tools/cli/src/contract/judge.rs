@@ -6,14 +6,14 @@
 //! A value that nobody has given yet is replaced by a neutral one, which breaks
 //! no rule. So no rule is left out because something else is open.
 use super::{
-    CALL, FORM, Lowered, OUTBOUND, Parts, Problem, Row, TYPES, evidence,
+    Beside, CALL, DIR, FORM, Lowered, OUTBOUND, Parts, Problem, Row, TYPES, evidence,
     evidence::Sample,
     file::Sheet,
     form::{self, Slot},
     granted, opened, place, problem, sent, statements,
     types::{self, Decl, Item, Place},
 };
-use crate::Diagnostic;
+use crate::{Diagnostic, MANIFEST};
 use aiv_transition::{At, Call, Case, Choice, Destination, input_type, limit, rule};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,6 +27,7 @@ pub enum How {
 }
 
 /// One reason why a contract does not build, and the file to correct.
+#[derive(Clone)]
 pub struct Fault {
     pub file: String,
     pub problem: Problem,
@@ -46,6 +47,11 @@ impl Fault {
     }
     pub fn is_wrong(&self) -> bool {
         self.how == How::Wrong
+    }
+    /// A recording has something else there. Nothing builds until the two agree. That
+    /// is no reason to refuse a fill, because the next one can be what corrects it.
+    pub fn is_contradicted(&self) -> bool {
+        self.problem.code == "U005"
     }
 }
 
@@ -124,6 +130,31 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
         return (None, found);
     };
     let mut found = Vec::new();
+    // What aiv.toml says is no part of a form, and a value has to fit it.
+    let Beside {
+        broken,
+        key_env,
+        table,
+    } = &parts.beside;
+    if *broken {
+        let why = "Invalid TOML. Nobody can say whether a contract fits it.";
+        found.push(Fault::wrong(MANIFEST, problem("A001", 0, "", why)));
+    }
+    if key_env.is_some() && sheet.get("secret_env") == key_env.as_deref() {
+        let why = format!(
+            "{MANIFEST} names this variable in [encryption]. It holds the key of the database, and the host would send it to {name}. Name another one."
+        );
+        let own = problem("U003", 0, "secret_env", why);
+        found.push(Fault::wrong(&file, own));
+    }
+    if let Some(table) = table {
+        // Two spellings of one thing would need two sets of rules.
+        let why = format!(
+            "A project with {DIR}/ declares every destination there. Move this one to {DIR}/{OUTBOUND}/."
+        );
+        let own = problem("U000", 0, &format!("outbound.{table}"), why);
+        found.push(Fault::wrong(MANIFEST, own));
+    }
     let slots = form::slots(OUTBOUND, "", sheet);
     let calls = sheet.calls().iter();
     let forms: Vec<_> = calls
@@ -709,6 +740,16 @@ impl<'a> Types<'a> {
             });
             let own = given.or(inner).unwrap_or_else(|| field(decl, item));
             return self.value(&own, why);
+        }
+        // The form says no text, and the one that the name makes is no text either.
+        let text = match item {
+            Some(item) if decl.set => item.name.as_str(),
+            None if decl.of.is_some() => decl.text(),
+            _ => "",
+        };
+        if why == rule::VALUE && text.len() > 64 {
+            let why = "A text of the provider has at most 64 characters, and this name makes a longer one. Give the text that the provider writes.";
+            return self.value(&field(decl, item), why);
         }
         match given.filter(|_| why == rule::TEXTS) {
             // Two names never say one text, so somebody gave one of them.

@@ -4,20 +4,18 @@
 //! values, and the Kit checks them and writes the file. There is no line to
 //! delete and no place for a field that nobody defined.
 //!
-//! A fill asks `judge`, which is what a check asks. It takes a value back that is
-//! wrong, or that alone makes something else wrong. It writes every other one,
-//! and says what is still wrong.
+//! A fill asks `judge`, which is what a check asks. All of it goes into the form, or
+//! nothing does: a command that fails has changed no file. What is still open is no
+//! failure.
 use super::{
-    CALL, FORM, Fault, OUTBOUND, Parts, Problem, TYPES, complete, evidence,
+    CALL, FORM, Fault, Held, OUTBOUND, Parts, Problem, TYPES, complete, evidence,
     evidence::Survey,
     file::{self, Sheet},
-    files, fill, form, judge,
-    judge::Judged,
-    place, problem, put, regular, report, say,
+    files, fill, form, hold, judge, place, problem, regular, report, say, say_lines,
     seal::Seal,
     types::{self, Decl, Item},
 };
-use crate::Diagnostic;
+use crate::{Diagnostic, MANIFEST};
 use aiv_transition::{Call, input_type, show::Message, type_name};
 use std::{collections::BTreeMap, collections::BTreeSet, path::Path};
 
@@ -73,9 +71,21 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
             "Name a destination with at most 48 lowercase letters, digits and _ and no word of the language, as gateway. For a part of it add a call, as gateway.charge, or a type, as gateway.Charge.",
         ));
     }
-    let mut parts = files(root, destination)?;
+    // Whoever only reads waits for nobody. A file changes all at once.
+    let writes = remove || given.iter().any(|text| text.contains('='));
+    let held = writes.then(|| hold(root)).transpose()?;
+    let manifest = super::text(root, MANIFEST)?.unwrap_or_default();
+    let mut parts = files(root, destination, &manifest)?;
+    if let (Some(held), false) = (&held, remove) {
+        if part.is_some() {
+            return Err(wrong(format!(
+                "A value has its whole name. Write aivk form {destination} charge.path=.. for one of a call, and Charge.order=.. for one of a type."
+            )));
+        }
+        return give(held, destination, parts, given);
+    }
     let sheet = parts.sheet.get_or_insert_default();
-    if remove {
+    if let Some(held) = held {
         // A field belongs to the definition. A call is the author's.
         let gone = part.filter(|_| given.is_empty());
         if !gone.is_some_and(|call| sheet.remove(call)) {
@@ -83,11 +93,7 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
                 "Name one call to remove, as aivk form gateway.charge --remove.",
             ));
         }
-        put(
-            root,
-            &place(destination, FORM),
-            file::write(destination, sheet),
-        )?;
+        held.put(&place(destination, FORM), file::write(destination, sheet))?;
         say(format!("{name} · removed."));
         return Ok(());
     }
@@ -105,20 +111,18 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
     }
     if part.is_some() {
         return Err(wrong(format!(
-            "A value has its whole name. Write aivk form {destination} charge.path=.. for one of a call, and Charge.order=.. for one of a type."
+            "Ask by the whole name, as aivk form {destination} charge.path."
         )));
     }
-    if given.iter().all(|text| !text.contains('=')) {
-        let source = parts.types.clone().unwrap_or_default();
-        let sheet = parts.sheet.clone().unwrap_or_default();
-        let (decls, _) = types::read(destination, &source, &sheet);
-        for asked in given {
-            details(asked, &sheet, &decls)
-                .map_err(|why| report(&[Fault::wrong(&place(destination, FORM), why)]))?;
-        }
-        return Ok(());
+    let source = parts.types.clone().unwrap_or_default();
+    let sheet = parts.sheet.clone().unwrap_or_default();
+    let (decls, _) = types::read(destination, &source, &sheet);
+    for asked in given {
+        let asked = asked.split(" · ").next().unwrap_or(asked);
+        details(asked, &sheet, &decls)
+            .map_err(|why| report(&[Fault::wrong(&place(destination, FORM), why)]))?;
     }
-    give(root, destination, parts, given)
+    Ok(())
 }
 
 /// The fields of a destination with its calls, or of one call.
@@ -206,94 +210,68 @@ pub fn lacks(ty: &str, decls: &[Decl]) -> String {
     )
 }
 
-/// The faults that are more than open, each by the file, the code and the name.
-fn wrongs(judged: &Judged) -> Vec<&Fault> {
-    judged.faults.iter().filter(|f| f.is_wrong()).collect()
-}
-
-fn same(one: &Fault, other: &Fault) -> bool {
-    let spot = |fault: &Fault| {
-        let problem = &fault.problem;
-        (
-            fault.file.clone(),
-            problem.code.clone(),
-            problem.field.clone(),
-        )
+/// A line of a listing as somebody pastes it: what follows the value is the Kit's.
+/// Nothing if the line says that a field has no value.
+fn pasted<'a>(text: &'a str, sheet: &Sheet) -> Option<(&'a str, &'a str)> {
+    let whole = text.split(" · ").next().unwrap_or(text);
+    let Some((own, value)) = whole.split_once('=') else {
+        // The path of a call has this input, and the listing says so.
+        return Some((whole, "")).filter(|_| whole == text);
     };
-    spot(one) == spot(other)
+    let open = value == "?" || value.starts_with("? ");
+    let known = form::about(own).is_some() && sheet.get(own).is_none();
+    Some((own, value)).filter(|_| !(open && known))
 }
 
-/// Fill in what somebody gives, and write what stands.
-fn give(root: &Path, name: &str, mut parts: Parts, given: &[String]) -> Result<(), Diagnostic> {
+/// Fill in what somebody gives.
+fn give(held: &Held, name: &str, mut parts: Parts, given: &[String]) -> Result<(), Diagnostic> {
     let at = place(name, FORM);
-    let before = parts.sheet.clone().unwrap_or_default();
-    let mut sheet = before.clone();
+    let before = parts.sheet.take();
+    let mut sheet = before.clone().unwrap_or_default();
     let mut refused = Vec::new();
-    let mut taken: Vec<String> = Vec::new();
+    let mut usual = Vec::new();
     let mut seen = BTreeSet::new();
-    let mut not = Vec::new();
     for text in given {
-        let (own, value) = text.split_once('=').unwrap_or((text, ""));
+        let Some((own, value)) = pasted(text, &sheet) else {
+            continue;
+        };
         let set = match seen.insert(own) {
             true => sheet.set(own, value),
             false => Err(problem("U002", 0, own, "Given twice.")),
         };
         match set {
-            Ok(()) => taken.push(own.into()),
-            Err(why) => {
-                not.push(why.field.to_string());
-                refused.push(Fault::wrong(&at, why));
-            }
+            Ok(()) if sheet.get(own).is_none() => usual.push(format!("{own}={value}")),
+            Ok(()) => {}
+            Err(why) => refused.push(Fault::wrong(&at, why)),
         }
     }
     parts.sheet = Some(sheet);
-    let judged = settle(
-        name,
-        &mut parts,
-        &before,
-        &mut taken,
-        &mut not,
-        &mut refused,
-    );
-    let sheet = parts.sheet.clone().unwrap_or_default();
-    if sheet != before {
-        put(root, &at, file::write(name, &sheet))?;
+    let judged = judge(name, &parts);
+    let sheet = parts.sheet.unwrap_or_default();
+    // A name that was refused is said once.
+    let told: BTreeSet<_> = refused.iter().map(|f| f.problem.field.clone()).collect();
+    let wrong = judged.faults.iter().filter(|fault| fault.is_wrong());
+    let wrong = wrong.filter(|f| f.problem.field.is_empty() || !told.contains(&f.problem.field));
+    // A value that stands already is no news, as when somebody pastes a listing.
+    let old = before.clone().unwrap_or_default();
+    let news = |own: &str| seen.contains(own) && old.get(own) != sheet.get(own);
+    let (later, now): (Vec<_>, Vec<_>) =
+        wrong.partition(|f| f.is_contradicted() && !news(f.problem.field.as_str()));
+    refused.extend(now.into_iter().cloned());
+    if !refused.is_empty() {
+        say(format!(
+            "{name} · Nothing was written. Correct what is wrong, and give every value again."
+        ));
+        return Err(report(&refused));
     }
-
-    let still = wrongs(&judged);
-    if !refused.is_empty() || !still.is_empty() {
-        let list = |names: &[String]| match names {
-            [] => "none".into(),
-            names => names.join(", "),
-        };
-        let not = match &not[..] {
-            [] => String::new(),
-            not => format!(" · not taken: {}", list(not)),
-        };
-        say(format!("{name} · accepted: {}{not}", list(&taken)));
+    if before.as_ref() != Some(&sheet) {
+        held.put(&at, file::write(name, &sheet))?;
     }
-    let rows = sheet.rows();
-    let fields = rows
-        .iter()
-        .filter(|(name, ..)| !sheet.places().contains_key(name));
-    let (open, filled): (Vec<_>, Vec<_>) = fields.partition(|(_, _, value)| value.is_none());
-    let all = open.len() + filled.len();
-    let left: Vec<_> = open.iter().map(|(name, ..)| name.as_str()).collect();
-    say(match left.is_empty() {
-        true => format!("{name} · {all} of {all} filled."),
-        false => format!(
-            "{name} · {} of {all} filled · left: {}",
-            filled.len(),
-            left.join(", ")
-        ),
-    });
-    // The reason below says what a refused one takes.
-    let told: BTreeSet<_> = not.iter().map(String::as_str).collect();
-    for (name, field, _) in open
-        .iter()
-        .filter(|(name, ..)| !told.contains(name.as_str()))
-    {
-        say(format!("{name}=? {}", field.takes()));
+    left(name, &sheet, true);
+    for own in usual {
+        say(format!(
+            "{own} · Its name says this already, so the form does not list it."
+        ));
     }
     if sheet.calls().is_empty() {
         say(format!(
@@ -309,110 +287,39 @@ fn give(root: &Path, name: &str, mut parts: Parts, given: &[String]) -> Result<(
             offers.join(", ")
         ));
     }
-    if !still.is_empty() {
-        let names = still
-            .iter()
-            .map(|fault| match fault.problem.field.as_str() {
-                "" => fault.file.clone(),
-                field => field.into(),
-            });
-        let names: Vec<_> = names.collect();
-        say(format!("{name} · still wrong: {}", names.join(", ")));
-    }
-    let still = judged.faults.into_iter().filter(Fault::is_wrong);
-    refused.extend(still);
-    match refused.is_empty() {
-        true => Ok(()),
-        false => Err(report(&refused)),
+    contradicted(&later.into_iter().cloned().collect::<Vec<_>>());
+    Ok(())
+}
+
+/// What is written, and what still keeps it from building.
+pub fn contradicted(faults: &[Fault]) {
+    if !faults.is_empty() {
+        say("Written. Nothing builds yet, because a recording has something else:");
+        say_lines(&report(faults).message);
     }
 }
 
-/// Take back each value that is wrong where it stands now, and each one that alone
-/// makes something else wrong. What was wrong before is no reason to refuse a
-/// value, so nobody is locked out of a form.
-fn settle(
-    name: &str,
-    parts: &mut Parts,
-    before: &Sheet,
-    taken: &mut Vec<String>,
-    not: &mut Vec<String>,
-    refused: &mut Vec<Fault>,
-) -> Judged {
-    let at = place(name, FORM);
-    let with = |sheet: &Sheet| {
-        let sheet = Some(sheet.clone());
-        judge(
-            name,
-            &Parts {
-                sheet,
-                ..parts.clone()
-            },
-        )
-    };
-    let old = with(before);
-    let old = wrongs(&old);
-    let mut sheet = parts.sheet.clone().unwrap_or_default();
-    let judged = loop {
-        let judged = with(&sheet);
-        let mut again = false;
-        for fault in wrongs(&judged) {
-            let own = fault.problem.field.as_str();
-            let given = taken
-                .iter()
-                .position(|name| name == own && fault.file == at);
-            if let Some(i) = given {
-                sheet.restore(own, before);
-                not.push(taken.remove(i));
-                let Problem { code, why, .. } = &fault.problem;
-                refused.push(Fault::wrong(&at, problem(code, 0, own, why.clone())));
-                again = true;
-            }
-        }
-        if again {
-            continue;
-        }
-        let new = |judged: &Judged| -> Vec<(String, String, Message)> {
-            let own = wrongs(judged).into_iter();
-            let own = own.filter(|fault| !old.iter().any(|old| same(old, fault)));
-            own.map(|Fault { file, problem, .. }| {
-                let line = match problem.line {
-                    0 => String::new(),
-                    n => format!("{file} line {n} "),
-                };
-                let spot = format!("{line}{}", problem.field);
-                (spot, problem.code.clone(), problem.why.clone())
-            })
-            .collect()
-        };
-        let now = new(&judged);
-        // A value that was open before breaks no rule there either, which says
-        // nothing about this one. And another host has other recordings.
-        let had = |own: &&String| before.get(own).is_some() || own.contains(char::is_uppercase);
-        let told = |own: &str| own.contains(char::is_uppercase) || own.ends_with("reply");
-        let own = taken.iter().enumerate().filter(|(_, own)| had(own));
-        let guilty = own.into_iter().find_map(|(i, own)| {
-            let shown = now.iter().any(|(_, code, _)| code == "U005");
-            if shown && !told(own) && own != "error" {
-                return None;
-            }
-            let mut other = sheet.clone();
-            other.restore(own, before);
-            let left = new(&with(&other));
-            let less = left.len() < now.len() && left.iter().all(|one| now.contains(one));
-            let gone = now.iter().find(|one| !left.contains(one));
-            gone.filter(|_| less).map(|gone| (i, other, gone.clone()))
-        });
-        let Some((i, other, (spot, _, why))) = guilty else {
-            break judged;
-        };
-        let own = taken.remove(i);
-        let why = format!("With this value {spot} is wrong. {why}");
-        refused.push(Fault::wrong(&at, problem("U003", 0, &own, why)));
-        not.push(own);
-        sheet = other;
-    };
-    parts.sheet = Some(sheet);
-    judged
+/// How many fields of the form have a value, as its listing has them, and which
+/// have none.
+pub fn left(name: &str, sheet: &Sheet, tell: bool) {
+    let rows = sheet.rows();
+    let fields = rows
+        .iter()
+        .filter(|(name, ..)| !sheet.places().contains_key(name));
+    let (open, filled): (Vec<_>, Vec<_>) = fields.partition(|(_, _, value)| value.is_none());
+    let all = open.len() + filled.len();
+    let left: Vec<_> = open.iter().map(|(name, ..)| name.as_str()).collect();
+    say(match left.is_empty() {
+        true => format!("{name} · {all} of {all} filled."),
+        false => format!(
+            "{name} · {} of {all} filled · left: {}",
+            filled.len(),
+            left.join(", ")
+        ),
+    });
+    for (name, field, _) in open.iter().filter(|_| tell) {
+        say(format!("{name}=? {}", field.takes()));
+    }
 }
 
 /// The names of one type: where the provider has each field, and its text for
