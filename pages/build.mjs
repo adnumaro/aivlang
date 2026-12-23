@@ -63,7 +63,7 @@ for (const base of ['Aiv', 'Aiv-tour']) {
   const html = read(join(docs, base + '.html'))
   const sha = read(join(docs, base + '.sha256'))
   assert.equal(sha, digest(html) + '  ' + base + '.html\n', 'Review the upstream digest for ' + base)
-  const marker = base === 'Aiv' ? '"source_version":"' + order[0] + '"' : '·</b> ' + order[0] + '</span>'
+  const marker = base === 'Aiv' ? '"source_version":"' + order[0] + '"' : '<span class="tour-version">Aiv ' + order[0] + '</span>'
   assert(html.includes(marker), 'Check the upstream version in ' + base)
   // A source shows the marker too, in its escaped form. Only a built page has it as a tag.
   if (base === 'Aiv') assert(html.includes(bookMarker(true)), 'This book was not searched for private terms. Build it with just docs and the list of the operator.')
