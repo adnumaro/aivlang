@@ -1,0 +1,74 @@
+justfile
+  s_27c6fb9add026e::t_110c4055fa56fb 346,350
+docs/guide/build.mjs
+  s_27c6fb9add026e::t_0ea377428e9a16 168
+  s_27c6fb9add026e::t_ecdaa03e090b44 6,84-115,124,163
+  s_27c6fb9add026e::t_110c4055fa56fb 4,133,135-139,141-143,145-146
+  s_27c6fb9add026e::t_7e402ace5a66d5 166-167,270
+docs/guide/pages/decisions.md
+  s_27c6fb9add026e::t_7a1e4f3aef3a13 28,49-54
+  s_27c6fb9add026e::t_389d5b77a9f43a 38-40,72-74,98-100,150-153,206-208,227-229
+  s_27c6fb9add026e::t_dea9fe62f58f5c 192
+  s_27c6fb9add026e::t_23b37eacf985ed 1-27,29-37,41-48,55-71,75-97,101-149,154-191,193-205,209-226,230-234
+docs/guide/pages/reviewing-a-requirement.md
+  s_27c6fb9add026e::t_7a1e4f3aef3a13 25-33,73-82
+  s_27c6fb9add026e::t_25ca7fd2e963b5 47,58,63-64,84-85
+  s_27c6fb9add026e::t_389d5b77a9f43a 122-124,136-139
+  s_27c6fb9add026e::t_23b37eacf985ed 1-24,34-46,48-57,59-62,65-72,83,86-121,125-135,140-149
+docs/guide/pages/contracts.md
+  s_27c6fb9add026e::t_25ca7fd2e963b5 1-2,4,7-35,47-57,61-81,85-100,115-120,122-123,125-127,130-131,133,138-139,144-145,163-164,167-169,174-175,177-180,182-184,187,190-195
+  s_27c6fb9add026e::t_7a1e4f3aef3a13 3,5-6,36-46,58-60,82-84,101-114,121,124,129,132,134-137,140-143,146-162,165-166,170-173,176,181,185-186,188-189
+  s_27c6fb9add026e::t_dea9fe62f58f5c 128
+docs/guide/PLAN.md
+  s_27c6fb9add026e::t_110c4055fa56fb 197
+  s_27c6fb9add026e::t_132daa8e8c9c71 67,69,106,210-211,214-217,224,240
+docs/guide/pages/learning-on-demand.md
+  s_27c6fb9add026e::t_0ea377428e9a16 41-46,62-63,75-80,94,104,114,128-131,141-149
+  s_27c6fb9add026e::t_323d71fabbfc5f 1-40,47-61,64-74,81-93,95-103,105-113,115-127,132-140,150-152
+docs/guide/pages/aiv-toml.md
+  s_27c6fb9add026e::t_110c4055fa56fb 20-23
+  s_27c6fb9add026e::t_2dce82bd20533b 19,66,73,80,82-84,87-92,96-97,102,105,137-141,182
+  s_27c6fb9add026e::t_ecdaa03e090b44 1-18,24-65,67-72,74-79,81,85-86,93-95,98-101,103-104,106-136,142-181,183-192
+docs/guide/pages/introduction-to-the-kit.md
+  s_27c6fb9add026e::t_0ea377428e9a16 17-18,28,42,57-62,86-87,99
+  s_27c6fb9add026e::t_323d71fabbfc5f 3,5,9,21,24,30-33,35,38,45,47-50,65,67,71,75-79,92,101,104-113
+  s_27c6fb9add026e::t_7a1e4f3aef3a13 103
+  s_27c6fb9add026e::t_7e402ace5a66d5 1-2,4,6-8,10-16,19-20,22-23,25-27,29,34,36-37,39-41,43-44,46,51-56,63-64,66,68-70,72-74,80-85,88-91,93-98,100
+  s_27c6fb9add026e::t_389d5b77a9f43a 102
+docs/guide/pages/editing-one-operation.md
+  s_27c6fb9add026e::t_389d5b77a9f43a 79-81,99-101
+  s_27c6fb9add026e::t_323d71fabbfc5f 1-40,42-52,54-62,66-78,82-98,102-117,119-128,139-142,147-149
+  s_27c6fb9add026e::t_0ea377428e9a16 41,53,63-65,118,129-138,143-146
+docs/guide/pages/diagnostics.md
+  s_27c6fb9add026e::t_ecdaa03e090b44 1-107
+docs/guide/run.mjs
+  s_27c6fb9add026e::t_7e402ace5a66d5 9-10,21-22,32-37,45-47,50-53,70-71,73-74,101-103,106-109,111-112,114,117-124,127-128,131-134,156
+  s_27c6fb9add026e::t_389d5b77a9f43a 125-126,130
+  s_27c6fb9add026e::t_0ea377428e9a16 40-44,129
+  s_27c6fb9add026e::t_05e8465d335bf0 113
+  s_27c6fb9add026e::t_7a1e4f3aef3a13 104-105,110,115-116
+docs/guide/pages/repairing-a-project.md
+  s_27c6fb9add026e::t_323d71fabbfc5f 1-38,45-58,61-81,88-112,117-136,139-140,143-146,151-153,155-157,161-163
+  s_27c6fb9add026e::t_23b37eacf985ed 141-142,147-150,154
+  s_27c6fb9add026e::t_0ea377428e9a16 59-60,113-116,137-138
+  s_27c6fb9add026e::t_7a1e4f3aef3a13 158-160
+  s_27c6fb9add026e::t_389d5b77a9f43a 39-44,82-87
+docs/guide/pages/aivk-commands.md
+  s_27c6fb9add026e::t_ecdaa03e090b44 1-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b7a1d1169392a66945fd68932323ee227a307fb9",
+  "prompts": {},
+  "sessions": {
+    "s_27c6fb9add026e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25a59ff0-11ba-4a33-9011-9068f5112026",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
