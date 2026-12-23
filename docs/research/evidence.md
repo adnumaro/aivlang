@@ -320,11 +320,11 @@ Three new author sessions received the same small task and had no project histor
 
 | Syntax guide | Lesson tokens | Source tokens | Total visible | First outcome |
 |---|---:|---:|---:|---|
-| None | 0 | 118 | 118 | [P007 on line one](../../bench/pipes/first/no-lesson.txt) |
-| [Pipe and Boolean rows](../../bench/pipes/first/focused-lesson.txt) | 73 | 62 | 135 | [Executed](../../bench/pipes/first/focused.txt) |
-| [Five topics](../../bench/pipes/first/expanded-lesson.txt) | 102 | 62 | 164 | [Executed](../../bench/pipes/first/expanded.txt) |
+| None | 0 | 118 | 118 | [P007 on line one](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/first/no-lesson.txt) |
+| [Pipe and Boolean rows](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/first/focused-lesson.txt) | 73 | 62 | 135 | [Executed](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/first/focused.txt) |
+| [Five topics](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/first/expanded-lesson.txt) | 102 | 62 | 164 | [Executed](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/first/expanded.txt) |
 
-Run `just chain-check`. The [replay](../../bench/pipes/replay.sh) checks the exact lessons, the original rejection and the successful outputs. Both successful submissions returned `ok`. Changing the initial input to 0 and 9 returned `bad` each time. The successful sources differed only in empty lines. Counts include final LF. The o200k_base and cl100k_base tokenizers agree. The focused guide removed 29 visible tokens. These totals exclude instructions, tool protocol, reasoning, evaluation and billed cost. One attempt per condition on a prompted example cannot establish comparative accuracy or independent discovery of the required topics.
+Run `just chain-check`. The [replay](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/replay.sh) checks the exact lessons, the original rejection and the successful outputs. Both successful submissions returned `ok`. Changing the initial input to 0 and 9 returned `bad` each time. The successful sources differed only in empty lines. Counts include final LF. The o200k_base and cl100k_base tokenizers agree. The focused guide removed 29 visible tokens. These totals exclude instructions, tool protocol, reasoning, evaluation and billed cost. One attempt per condition on a prompted example cannot establish comparative accuracy or independent discovery of the required topics.
 
 ### Can a shorter chain hide a missing step?
 
@@ -800,7 +800,7 @@ The nine opt-in tests passed separately during integration. The [six database ex
 
 The final dev.23 workspace run on disposable PostgreSQL 19 passed **4,238 tests** with zero failures. Of these, **535** belong to the Kit and transition packages and **3,703** to the compiler core and supporting crates. All seven opt-in jobs passed separately. The [six database exercises](../../bench/postgres/dev23.json) include 16 denials after disable, 1,040 confirmed deliveries across four process kills, 1,024 verified receipts after migration, privacy and HTTP observations, and four public observer cases. Other jobs overlapped the timing window.
 
-The saved cross-language comparison ran in an isolated copy with the same compiler sources. Its first attempt lacked Go on the search path. With the installed tools on the path it reproduced the expected results, including saved failures. The cold and decision replays also matched. The task service confirmed eight retries against a single revision. Both stock variants passed 23 HTTP probes each and the parcel service passed 12. The [chain replay](../../bench/pipes/replay.sh) reproduced all three first attempts.
+The saved cross-language comparison ran in an isolated copy with the same compiler sources. Its first attempt lacked Go on the search path. With the installed tools on the path it reproduced the expected results, including saved failures. The cold and decision replays also matched. The task service confirmed eight retries against a single revision. Both stock variants passed 23 HTTP probes each and the parcel service passed 12. The [chain replay](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/replay.sh) reproduced all three first attempts.
 
 During development a change to the effect checker left a test caller on the prior signature. Expanding the chain rule also invalidated two JSON lessons. The updated tests compile the examples under the same edition as a new project. These counts describe the final snapshot.
 

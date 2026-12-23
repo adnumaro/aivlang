@@ -12,7 +12,7 @@ The [spelling test](../../tools/cli/tests/pipes.rs) counts complete equations in
 | Edition 4 chain with a trailing sigil | 16 | 19 |
 | Unimplemented prefix spelling with an explicit innermost call | 15 | 18 |
 
-The [dev.21 prototype](../../bench/pipes/compact.patch) preceded the [edition 4 implementation](../../tools/cli/src/equations/chain.rs). The live grammar uses `main!Print = [1,2],0 |> sum label ~p`. A single physical separator starts a series of two or more named functions. Grouping and stage order are deterministic. The Kit lowers the expression to checked calls. The final sigil still needs the Print capability.
+The [dev.21 prototype](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/compact.patch) preceded the [edition 4 implementation](../../tools/cli/src/equations/chain.rs). The live grammar uses `main!Print = [1,2],0 |> sum label ~p`. A single physical separator starts a series of two or more named functions. Grouping and stage order are deterministic. The Kit lowers the expression to checked calls. The final sigil still needs the Print capability.
 
 The short chain ties the nested form before LF and costs one more token with LF. Five functions save three with LF. Edition 4 chooses a stable rule across both lengths. Keep a single stage as a direct call. Line breaks delimit bindings and decisions. No experiment here establishes that a model would implement or repair the program faster. Compare fresh authors on unseen cases before claiming a net gain.
 

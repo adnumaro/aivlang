@@ -1,6 +1,6 @@
 # Inventory transitions in the compiler
 
-This is a replay of a known stock transfer task. Each of three earlier author sessions per variant received the inventory section of [the brief](../prompts/base.md), the [shared field names](schema.txt) and one card for [plain Aiv](plain.txt), [Aiv with helpers](helpers.txt) or [transfer rules](rules.txt). The same author then saw [the change](../prompts/change.md) and their previous answer. They returned a complete replacement without compiler feedback. All eighteen body files retain their original bytes.
+This is a replay of a known stock transfer task. Each of three earlier author sessions per variant received the inventory section of [the brief](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/prompts/base.md), the [shared field names](schema.txt) and one card for [plain Aiv](plain.txt), [Aiv with helpers](helpers.txt) or [transfer rules](rules.txt). The same author then saw [the change](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/prompts/change.md) and their previous answer. They returned a complete replacement without compiler feedback. All eighteen body files retain their original bytes.
 
 The [runner](replay.py) adds the same [signature](signature.aivl) to the plain and helper bodies and supplies [local helpers](api.aivl) in the second arm. Edition 2 now compiles the rules directly as a dedicated module with [a fixed schema](contract.toml). The earlier prototype used an external translator. This replay never invokes that translator or a model.
 

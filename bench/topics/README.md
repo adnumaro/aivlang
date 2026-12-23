@@ -16,7 +16,7 @@ All 15 console sessions received the first two paragraphs of [the original reque
 
 ## Transfer service
 
-All 24 sessions use the earlier [warehouse protocol](../luna/README.md) and [evaluator](../luna/replay.py). Each context received the exact [specification](../luna/spec.txt), a blank line and one lesson in a file named `brief`. Only a fully passing base response could receive the [change](../luna/change.txt), a blank line and [presence lesson](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/topics/change.txt). In each phase at most one full correction followed the compiler report or the first mismatched response. A rejected program counts as zero correct cases. Each pair of phases stayed in the same context. Programs and recorded feedback are under `authors`.
+All 24 sessions use the earlier [warehouse protocol](../luna/README.md) and [evaluator](../luna/replay.py). Each context received the exact [specification](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/luna/spec.txt), a blank line and one lesson in a file named `brief`. Only a fully passing base response could receive the [change](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/luna/change.txt), a blank line and [presence lesson](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/topics/change.txt). In each phase at most one full correction followed the compiler report or the first mismatched response. A rejected program counts as zero correct cases. Each pair of phases stayed in the same context. Programs and recorded feedback are under `authors`.
 
 | Lesson | Luna low | Luna xhigh | Astra Ultra |
 |---|---|---|---|

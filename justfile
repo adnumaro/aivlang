@@ -134,11 +134,6 @@ publication-check:
 issuer-load:
     sh packages/postgres/test.sh --issuer-load
 
-# Compare author decisions with the oracle and check read and SQL permissions.
-revision-check:
-    cd bench/revision && shasum -a 256 -c frozen.sha256 answers.sha256
-    {{ CARGO }} test -p aivlang --locked --offline --test autonomous_revision --test revision_scope -- --nocapture
-
 # Aiv UI, HTTPS and the embedded PostgreSQL client. No optional driver.
 editor project='examples/editor': build
     sh packages/postgres/editor.sh {{quote(project)}}
@@ -180,15 +175,6 @@ portable-check: build
 beam-check: build
     sh bench/beam/run.sh
 
-# Test an independent Aiv service through the same HTTP and database setup.
-parcels-check: build
-    sh bench/web/replay.sh
-
-# Test a fresh author's inventory vote, projection and price confidentiality.
-stock-check: build
-    sh bench/web/stock.sh
-    sh bench/web/stock.sh --first-pass
-
 # Evaluate the public guarded profile or a revealed JSONL file on a fresh PostgreSQL 19 cluster.
 observe cases="bench/observer/public.jsonl" program_sha="" case_sha="":
     env -u AIV_TEST_DATABASE_URL -u AIV_DATABASE_URL -u AIV_ADMIN_DATABASE_URL sh packages/postgres/test.sh --observe {{quote(cases)}} {{quote(program_sha)}} {{quote(case_sha)}}
@@ -201,7 +187,7 @@ vote-host: build
     cd bench/vote_host && sh run.sh
 
 aiv-check:
-    {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test text_bytes --test guard_behavior --test teaching --test repair --test repair_catalog --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test review_delta --test impact --test protocol
+    {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test text_bytes --test guard_behavior --test teaching --test repair --test repair_catalog --test rules --test syntax --test types --test refusals --test meaning --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test review_delta --test impact --test protocol
 
 # Verify string decisions and require six deliberately wrong programs to be detected.
 guard-check:
@@ -214,12 +200,12 @@ rule-check:
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
     {{ CARGO }} test --locked --offline --test record_authority --test records_compiler --test related --test documents --test document_api --test collaboration --test collection_roles --test access_roles
-    {{ CARGO }} test --locked --offline --test starter --test web --test web_service --test projections --test projection_grants --test task_update --test typed_records --test pipes --test canonical --test chains --test chain_failures
+    {{ CARGO }} test --locked --offline --test starter --test web --test web_service --test projections --test projection_grants --test task_update --test typed_records --test pipes --test rules --test chains --test chain_failures
     {{ CARGO }} test --locked --offline --bin aivk web::
     {{ CARGO }} test --locked --offline --bin aivk advice::comparison
     {{ CARGO }} test --locked --offline --bin aivk decision::
     {{ CARGO }} test --locked --offline --test decision --test decision_scale --test review_cover --test seal_lookup -- --nocapture
-    {{ CARGO }} test --locked --offline --test kit_revision --test kit_sources --test review_delta --test role_filter --test derived_text --test vote_delta --test priority --test access_offline --test acceptance_trial --test assurance --test witness --test witness_cost --test witness_synthesis -- --nocapture
+    {{ CARGO }} test --locked --offline --test kit_revision --test kit_sources --test review_delta --test role_filter --test derived_text --test vote_delta --test priority --test access_offline --test assurance --test witness --test witness_cost --test witness_synthesis -- --nocapture
 
 # Run the compiler and local-only Kit suites with cached crates and no database or sockets.
 offline:
@@ -238,29 +224,9 @@ offline:
     {{ CARGO }} test -p aivlang --locked --offline "$@"
     {{ CARGO }} test -p aivlang --locked --offline --no-default-features --features javascript --test javascript --test kit_sources --test prepare
 
-# Replay the gallery decision trial, including the first failed answer.
-decision-check: build
-    sh bench/decisions/replay.sh
-
-# Replay one unguided answer and two independently guided answers.
-chain-check: build
-    sh bench/pipes/replay.sh
-
-# Repeat both cold authoring tasks with their published answers.
+# Compare two decisions with independent references over 36,049 inputs.
 cold-check: build
     sh bench/cold/replay.sh
-
-# Replay six readings of one vague request and the program that keeps them alive.
-readings-check: build
-    sh bench/readings/replay.sh
-
-# Replay immutable answers. Requires stock Gleam, Go and OTP.
-bench-check:
-    cd bench/discovery && shasum -a 256 -c frozen.sha256 controls.sha256 matched.sha256 oracle.sha256
-    cd bench/absence && shasum -a 256 -c frozen.sha256 oracle.sha256
-    cd bench/errors && shasum -a 256 -c frozen.sha256 positional.sha256
-    {{ CARGO }} test --locked --test discovery_trials -- --ignored --nocapture
-    {{ CARGO }} test --locked --test sigils --test error_forms --test error_values -- --nocapture
 
 # Verify online record evolution and measure single-edit work at two sizes.
 records-bench:

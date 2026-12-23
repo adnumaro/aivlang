@@ -201,7 +201,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - [P007](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/canonical.rs) rejects competing spellings including braced control flow, repeated contract types, named constructor arguments and long-form printing. The Kit chooses the indentation when an operation changes shape. [Teaching](tools/cli/tests/teaching.rs) and [discovery](tools/cli/src/discover.rs) show the accepted forms.
 - [Generate decisions](tools/cli/tests/decision.rs) with aligned exhaustive matches. The [task API](examples/tasks/src/task.aivl) and [approval rule](examples/approval/src/main.aivl) now use edition 4. [Source counts](docs/research/innovation.md#call-order-and-token-cost) vary with chain length. Total agent cost remains unmeasured for this edition.
 - [Delete each computation token](tools/cli/tests/chain_failures.rs) in two equivalent programs. All six same-type stage omissions change the output without a compile error. Five private intermediate types make all six fail type checking.
-- [Replay three first attempts](bench/pipes/replay.sh) with `just chain-check`. Two authors used different lesson budgets and passed. One tried unsupported syntax without a lesson.
+- [Replay three first attempts](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/pipes/replay.sh) with `just chain-check`. Two authors used different lesson budgets and passed. One tried unsupported syntax without a lesson.
 
 ## 0.2.0-dev.22
 

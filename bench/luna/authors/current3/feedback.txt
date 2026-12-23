@@ -1,1 +1,0 @@
-{"code":"T001","column":20,"file":"src/main.aivl","hint":"JSON values and lists differ. Use items to unpack an array or array to wrap a list.","line":26,"message":"Type mismatch\nExpected type:\n\n    List(#(String, json.Value))\n\nFound type:\n\n    List(#(String, Bool))","ok":false}

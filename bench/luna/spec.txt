@@ -1,9 +1,0 @@
-Build the pure decision function of a warehouse transfer service. Each request is an independent JSON object. The stored fields are valid: rev (0..1000), a and b (balances 0..100 each), last (null or {"id":string,"moves":array,"rev":int,"a":int,"b":int} containing the last accepted command and its resulting state). Other fields are untrusted. All JSON numbers are integers in [-10000,10000]. No state outside the request. Ignore extra object keys.
-
-Apply these rules in order. Errors return exactly {"error":CODE}:
-1. id must be a string matching [a-z][a-z0-9]{0,11} in full, else "id".
-2. moves must be an array of 1..8 objects. Each from must be "a" or "b", each qty an integer 1..30 (never Boolean or string). Any invalid item gives "moves" before checking balances.
-3. If id equals last.id, compare the ordered sequence of (from,qty) to last.moves. Any difference gives "conflict". Else return {"status":"replay","rev":R,"a":A,"b":B} from last, ignoring expected.
-4. expected must be an integer equal to rev, else "stale".
-5. Apply moves in order to local balances, taking qty from from and giving it to the other account. At each move, first check source shortage ("short"), then destination above 100 ("full"). Abort the whole transfer on the first failure.
-6. Return exactly {"status":"commit","rev":rev+1,"a":finalA,"b":finalB}.

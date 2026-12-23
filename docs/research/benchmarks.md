@@ -34,7 +34,7 @@ Aiv's median submission was **27% shorter** than the first accepted Aiv solution
 
 ## Simpler programs · cost and iteration
 
-The [shared requirements](../../bench/prompts/base.md) cover a delivery fee and an inventory ledger with five operations, ordering rules, version checks, retries and conservation of stock. The [change](../../bench/prompts/change.md) adds direct shipment in bundles of three. All six accepted implementations passed 3,000 fee cases, 9,000 base ledger cases and 9,900 extended ledger cases, including reruns of earlier inputs. Every agent completed the change in one submission.
+The [shared requirements](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/prompts/base.md) cover a delivery fee and an inventory ledger with five operations, ordering rules, version checks, retries and conservation of stock. The [change](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/prompts/change.md) adds direct shipment in bundles of three. All six accepted implementations passed 3,000 fee cases, 9,000 base ledger cases and 9,900 extended ledger cases, including reruns of earlier inputs. Every agent completed the change in one submission.
 
 | Language | Fee attempts | Fee tokens | Ledger tokens | Changed ledger tokens | Total submitted | Lines added / removed |
 |---|---:|---:|---:|---:|---:|---:|
