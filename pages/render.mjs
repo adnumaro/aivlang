@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.11',
+  version: '0.3.0-dev.12',
   status: 'Development build',
-  notesDigest: 'd1610c0929a82c0e778a41abbf8a6aa0a21381f8c18248e5c868c8cc475ab5e7'
+  notesDigest: '4382c7c42743c82a14d2920bc3028b2d8e3bc01f74220924b369ad08de8b1b02'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -120,12 +120,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>A queue sends requests to outside services</h3>
-        <p>When a decision of a user calls for an outside service, for example to make a charge, a web service can send the request through a delivery queue. One queue can serve several outside services. The command <code>aivk dispatch</code> sends what is waiting, and the queue keeps each answer of a provider with the decision that caused it. The code of the program never runs in the process that holds the credential of a delivery.</p>
+        <h3>A real service needs a signed contract</h3>
+        <p>Before a program can call a real outside service, somebody other than its author has to agree. The author describes the service in a contract: the address, the name of the credential, what each call sends and what the program reads of a reply. An approver, a person or another agent, reads a review of the contract and the program, and signs both with a key that the author does not have. Contracts are an experiment.</p>
       </div>
       <div>
-        <h3>Limits of the queue</h3>
-        <p>No real provider was tried, and no restart of a real database. A database restored from a backup sends again what was sent after that backup was taken, with the same key. A second charge for one decision goes unnoticed if its reply cannot be read and the queue has already learned the outcome by asking the provider.</p>
+        <h3>Limits of the experiment</h3>
+        <p>No real provider was tried, and no approver without prior knowledge has read a review. An approver who signs without reading protects nobody. An older approval stays valid, so the Kit still accepts an older version of a project with its old signature. A contract cannot limit a value, such as the highest amount of a payment.</p>
       </div>
     </div>
   </div>

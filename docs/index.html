@@ -78,7 +78,7 @@
 <main id="main">
 <section class="hero wrap" aria-labelledby="headline">
   <div>
-    <p class="label">0.3.0-dev.11</p>
+    <p class="label">0.3.0-dev.12</p>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
@@ -113,18 +113,18 @@
     </div>
     <div class="release">
       <div class="release-id">
-        <h3>0.3.0-dev.11</h3>
+        <h3>0.3.0-dev.12</h3>
         <span>Development build</span>
         <time datetime="2026-12-23">23 Dec 2026</time>
-        <a href="Aiv.html#changelog-0-3-0-dev-11">Read version notes <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+        <a href="Aiv.html#changelog-0-3-0-dev-12">Read version notes <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
       </div>
       <div>
-        <h3>A queue sends requests to outside services</h3>
-        <p>When a decision of a user calls for an outside service, for example to make a charge, a web service can send the request through a delivery queue. One queue can serve several outside services. The command <code>aivk dispatch</code> sends what is waiting, and the queue keeps each answer of a provider with the decision that caused it. The code of the program never runs in the process that holds the credential of a delivery.</p>
+        <h3>A real service needs a signed contract</h3>
+        <p>Before a program can call a real outside service, somebody other than its author has to agree. The author describes the service in a contract: the address, the name of the credential, what each call sends and what the program reads of a reply. An approver, a person or another agent, reads a review of the contract and the program, and signs both with a key that the author does not have. Contracts are an experiment.</p>
       </div>
       <div>
-        <h3>Limits of the queue</h3>
-        <p>No real provider was tried, and no restart of a real database. A database restored from a backup sends again what was sent after that backup was taken, with the same key. A second charge for one decision goes unnoticed if its reply cannot be read and the queue has already learned the outcome by asking the provider.</p>
+        <h3>Limits of the experiment</h3>
+        <p>No real provider was tried, and no approver without prior knowledge has read a review. An approver who signs without reading protects nobody. An older approval stays valid, so the Kit still accepts an older version of a project with its old signature. A contract cannot limit a value, such as the highest amount of a payment.</p>
       </div>
     </div>
   </div>
