@@ -21,6 +21,10 @@ pub(crate) struct Args {
     /// and still wait. What the installed queue sent or an operator closed stays closed.
     #[arg(long, requires = "install")]
     include_history: bool,
+    /// Replace a queue whose dispatch key is lost. Each delivery that cannot be read
+    /// without it goes to the review and stays there until --cancel. None is sent.
+    #[arg(long, requires = "install")]
+    unread_to_review: bool,
     /// Manage subscriptions or deliver approved publications to follower inboxes.
     #[arg(long, value_enum, conflicts_with_all=["on","install","cancel","status","stage_only","workers","limit"])]
     followers: Option<followers::Action>,
@@ -70,6 +74,7 @@ pub(crate) fn observe(
             on,
             install: None,
             include_history: false,
+            unread_to_review: false,
             followers: None,
             receiver: None,
             stage_only: false,
@@ -110,10 +115,10 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     } else {
         opts.on.clone().unwrap_or_default()
     };
-    if opts.include_history && app.dispatch.is_none() {
+    if (opts.include_history || opts.unread_to_review) && app.dispatch.is_none() {
         return Err(Diagnostic::project(
             "Q501",
-            "Use --include-history only with [dispatch]. A local inbox always covers the whole history.",
+            "Use --include-history and --unread-to-review only with [dispatch]. A local inbox always covers the whole history.",
         ));
     }
     if app.mode != Entry::Transaction || app.vote_shape.is_none() || selector(app, &on).is_none() {
@@ -206,7 +211,17 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
         } else {
             "new"
         };
-        args.extend(["install".into(), role.clone(), history.into()]);
+        let unread = if opts.unread_to_review {
+            "review"
+        } else {
+            "stop"
+        };
+        args.extend([
+            "install".into(),
+            role.clone(),
+            history.into(),
+            unread.into(),
+        ]);
     } else {
         inputs.extend(["AIV_DATABASE_URL", "AIV_DISPATCH_DATABASE_URL"]);
         if opts.status {
@@ -276,14 +291,22 @@ fn refusal(found: &str) -> Diagnostic {
 
 /// A new queue has new tickets, so it knows nothing of what is still open.
 fn forgotten(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
-    let open = found["open"].as_u64().unwrap_or(0);
+    let count = |why: &str| found.get(why).and_then(serde_json::Value::as_u64);
+    let unread = count("unread").or(count("nameless"));
+    let open = unread.or(count("open")).unwrap_or(0);
     let deliveries = if open == 1 {
         " delivery"
     } else {
         " deliveries"
     };
+    let verb = if unread.is_some() {
+        "cannot read "
+    } else {
+        "would forget "
+    };
     let mut lines = vec![shown![
-        "The new queue would forget ",
+        "The new queue ",
+        verb,
         open,
         deliveries,
         ". Nothing was installed or removed."
@@ -294,7 +317,7 @@ fn forgotten(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
         let ticket = delivery["ticket"].as_str();
         let key = match delivery["key"].as_str() {
             Some(key) => Foreign(key).into(),
-            // The queue that knows its commit has another dispatch key.
+            // Its queue has another dispatch key, and the ledger another storage key.
             None => Shown::from("A record that this key cannot name"),
         };
         let (state, close) = match (delivery["state"].as_str(), ticket) {
@@ -306,9 +329,13 @@ fn forgotten(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
                 "removed",
                 "removed: the record asks for a call that this project does not have. Send or settle it with the project that installed the queue.",
             ),
-            (Some("closed"), _) => (
-                "closed",
-                "closed: an operator closed it, and the new queue must not send it. The installed queue has another dispatch key. Give that key as AIV_DISPATCH_PREVIOUS_KEY.",
+            (Some("unread"), _) if count("nameless").is_some() => (
+                "unread",
+                "unread: the installed queue has another dispatch key, and its storage key has changed too. Give the former key as AIV_DISPATCH_PREVIOUS_KEY. Without it nobody can say which records these are.",
+            ),
+            (Some("unread"), _) => (
+                "unread",
+                "unread: the installed queue has another dispatch key, so nobody can tell here whether it sent or closed this. Give that key as AIV_DISPATCH_PREVIOUS_KEY. If it is lost, add --unread-to-review. Then none of these is sent, and each one stays in the review until a person closes it.",
             ),
             (Some("escalated"), _) => (
                 "escalated",

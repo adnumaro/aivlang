@@ -7,7 +7,8 @@
 //! outside can see: the records, the reports and the provider's own log. The
 //! test touches the queue's tables only to let time pass.
 //!
-//! `AIV_PROMISES=1..200` or `=3,11` runs those seeds. A failure prints its story.
+//! `AIV_PROMISES=1..200` or `=3,11` runs those seeds and stops at the first
+//! failure, unless `AIV_PROMISES_ALL` is set. A failure prints its story.
 use super::{served::Served, *};
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
@@ -104,6 +105,8 @@ struct Decision {
     owed: bool,
     /// Lookups that found its charge.
     found: u64,
+    /// An installation could not read it and left it to a person.
+    unread: bool,
 }
 
 impl Decision {
@@ -114,10 +117,11 @@ impl Decision {
     /// The provider was asked and nobody has settled or closed it. A refusal
     /// of a decision that is over needs nobody, if a host lived to read it.
     fn open(&self) -> bool {
-        self.attempts > 0
-            && !self.settled
-            && (!self.closed || self.owed)
-            && (self.held || self.case() != "declined")
+        self.unread
+            || self.attempts > 0
+                && !self.settled
+                && (!self.closed || self.owed)
+                && (self.held || self.case() != "declined")
     }
 
     fn waits(&self) -> bool {
@@ -136,6 +140,9 @@ struct Sleeper {
 struct World {
     served: Served,
     random: u64,
+    /// Choices that later versions of this test added. Seeds up to 1000 do not
+    /// make them, so they still tell the stories that they told at first.
+    later: u64,
     story: Vec<String>,
     decisions: Vec<Decision>,
     records: BTreeMap<String, Value>,
@@ -176,6 +183,7 @@ impl World {
         Self {
             served,
             random: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
+            later: if seed > 1000 { seed } else { 0 },
             story: vec![format!("seed {seed}")],
             decisions: Vec::new(),
             records: BTreeMap::new(),
@@ -193,6 +201,12 @@ impl World {
         self.random ^= self.random >> 7;
         self.random ^= self.random << 17;
         (self.random >> 20) as usize % n
+    }
+
+    /// One time in `n`, and never in a story of the first version.
+    fn also(&mut self, n: u64) -> bool {
+        self.later = self.later.wrapping_mul(0x5851_F42D_4C95_7F2D);
+        self.later != 0 && (self.later >> 33).is_multiple_of(n)
     }
 
     fn count(&mut self, what: &'static str, when: bool) {
@@ -501,6 +515,7 @@ impl World {
             let decision = &mut self.decisions[at];
             decision.closed = true;
             decision.owed = false;
+            decision.unread = false;
             decision.escalated = false;
             let asks = decision.held && self.records[&decision.key]["value"]["stage"] == "Pending";
             let asleep = self.sleepers.iter().any(|s| s.holds.contains(&at));
@@ -544,10 +559,24 @@ impl World {
     fn install(&mut self) {
         let project = ["app", "idle", "renamed", "retry"][self.pick(4)];
         let (history, renew, given) = (self.pick(3) != 0, self.pick(3) == 0, self.pick(4) != 0);
-        self.installs(project, history, renew, given);
+        // The former key is lost more often than chance alone would have it.
+        let (renew, given) = if self.also(4) {
+            (true, false)
+        } else {
+            (renew, given)
+        };
+        let review = self.also(2);
+        self.installs(project, history, renew, given, review);
     }
 
-    fn installs(&mut self, project: &'static str, history: bool, renew: bool, given: bool) -> bool {
+    fn installs(
+        &mut self,
+        project: &'static str,
+        history: bool,
+        renew: bool,
+        given: bool,
+        review: bool,
+    ) -> bool {
         let former = self.served.trial.dispatch_key.clone();
         if renew {
             self.served.trial.dispatch_key = random();
@@ -562,6 +591,9 @@ impl World {
         if given {
             install.env("AIV_DISPATCH_PREVIOUS_KEY", &former);
         }
+        if review {
+            install.arg("--unread-to-review");
+        }
         let out = self.served.trial.quiet(install.output().unwrap());
         let done = out.status.success();
         self.say(format!(
@@ -569,6 +601,8 @@ impl World {
             if history { " with history" } else { "" },
             match (renew, given) {
                 (true, true) => " under a new key",
+                (true, false) if review =>
+                    " under a new key and leaves what it cannot read to a person",
                 (true, false) => " under a new key and does not give the former one",
                 _ => "",
             },
@@ -583,13 +617,29 @@ impl World {
             },
         ));
         let calls = |project: &str| project != "idle";
+        // A queue knows of a decision that waits if one of the two has a call for it.
+        let seen = calls(self.queue) || calls(project);
         let waits = self.decisions.iter().any(Decision::waits);
-        let lost = self.decisions.iter().any(Decision::open)
+        // Without its key nobody can verify what the installed queue says. What
+        // the records do not show themselves is unread.
+        let foreign = renew && !given;
+        let unread = |d: &Decision| {
+            foreign && (d.unread || d.closed || d.attempts > 0 && !d.settled || seen && d.waits())
+        };
+        let left: Vec<_> = (0..self.decisions.len())
+            .filter(|i| unread(&self.decisions[*i]))
+            .collect();
+        let review = review && !left.is_empty();
+        let lost = !left.is_empty()
+            || self.decisions.iter().any(Decision::open)
             || waits && calls(self.queue) && !calls(project)
             || waits && calls(project) && !history;
         if done {
             // Nothing is forgotten.
-            assert!(!lost, "The new queue forgot something");
+            assert!(!lost || review, "The new queue forgot something");
+            if review {
+                self.leave(&out.stdout, &left);
+            }
             let asks = self
                 .decisions
                 .iter()
@@ -614,15 +664,38 @@ impl World {
                     .decisions
                     .iter()
                     .any(|d| d.escalated || (d.attempts > 0 && !d.settled && !d.closed));
-            let unnamed = renew && !given && self.decisions.iter().any(|d| d.closed);
             assert!(
-                same || lost || unclear || unnamed,
+                same || (lost || unclear) && !review,
                 "An installation was refused for nothing"
             );
             let code: &[u8] = if same { b"Q502 " } else { b"Q504 " };
             assert!(out.stderr.starts_with(code), "{out:?}");
         }
         done
+    }
+
+    /// The installation has named each delivery that it could not read. None of
+    /// them is sent any more, and each one stays until a person closes it.
+    fn leave(&mut self, report: &[u8], left: &[usize]) {
+        let report: Value = serde_json::from_slice(report).unwrap();
+        let mut named = report["review"].as_array().unwrap().clone();
+        assert_eq!(report["unread"], left.len(), "{report}");
+        for at in left {
+            let decision = &mut self.decisions[*at];
+            let mine = |entry: &Value| match &decision.ticket {
+                Some(ticket) if decision.attempts > 0 || decision.closed => {
+                    entry["ticket"].as_str() == Some(ticket)
+                }
+                _ => entry["key"].as_str() == Some(&decision.key),
+            };
+            let place = named.iter().position(mine);
+            let entry = named.remove(place.unwrap_or_else(|| panic!("{report} {decision:?}")));
+            assert_eq!(entry["key"], decision.key.as_str(), "{entry}");
+            assert_eq!(entry["state"], "unread", "{entry}");
+            decision.ticket = entry["ticket"].as_str().map(str::to_owned);
+            (decision.closed, decision.unread) = (true, true);
+        }
+        self.count("left to a person unread", true);
     }
 
     // ---- What must hold ----
@@ -666,7 +739,7 @@ impl World {
             assert_eq!(entry["key"], decision.key.as_str(), "{entry}");
             // Closed stays closed. Only an answer that nobody has seen brings it back.
             assert!(
-                !decision.closed || decision.owed,
+                !decision.closed || decision.owed || decision.unread,
                 "A closed delivery is back: {entry}"
             );
             decision.shown |= entry.get("answer").is_some();
@@ -807,6 +880,7 @@ impl World {
             for at in 0..self.decisions.len() {
                 if self.decisions[at].escalated && !self.decisions[at].closed
                     || self.decisions[at].owed
+                    || self.decisions[at].unread
                 {
                     assert!(
                         self.cancel(at),
@@ -818,7 +892,7 @@ impl World {
         }
         if self.queue != "app" {
             assert!(
-                self.installs("app", true, false, false),
+                self.installs("app", true, false, false, false),
                 "The first project cannot come back"
             );
         }
@@ -862,7 +936,7 @@ fn story(seed: u64, steps: usize) -> Result<BTreeMap<&'static str, usize>, Strin
 
 #[test]
 fn the_queue_keeps_its_promises_in_any_order() {
-    let seeds = std::env::var("AIV_PROMISES").unwrap_or("1..8".into());
+    let seeds = std::env::var("AIV_PROMISES").unwrap_or("1..4,102,103,1001..1006".into());
     let steps = std::env::var("AIV_PROMISES_STEPS").map_or(20, |n| n.parse().unwrap());
     let seeds: Vec<u64> = seeds
         .split(',')
@@ -872,6 +946,7 @@ fn the_queue_keeps_its_promises_in_any_order() {
         })
         .collect();
     // The first broken promise is enough to read. Begin no story after it.
+    let all = std::env::var_os("AIV_PROMISES_ALL").is_some();
     let (next, failed) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
     thread::scope(|scope| {
         for _ in 0..8 {
@@ -880,7 +955,9 @@ fn the_queue_keeps_its_promises_in_any_order() {
                     match story(*seed, steps) {
                         Ok(reached) => println!("seed {seed}: {reached:?}"),
                         Err(text) => {
-                            next.store(seeds.len(), Ordering::Relaxed);
+                            if !all {
+                                next.store(seeds.len(), Ordering::Relaxed);
+                            }
                             failed.lock().unwrap().push(text);
                         }
                     }

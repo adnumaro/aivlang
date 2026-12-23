@@ -1034,8 +1034,9 @@ fn a_closed_delivery_stays_closed_in_every_later_queue() {
     let former = std::mem::replace(&mut trial.dispatch_key, random());
     for extra in [&[][..], &history] {
         let refused = trial.forgets(&next, extra);
-        assert!(refused.contains("forget 2 deliveries"), "{refused}");
+        assert!(refused.contains("cannot read 2 deliveries"), "{refused}");
         assert!(refused.contains("AIV_DISPATCH_PREVIOUS_KEY"), "{refused}");
+        assert!(refused.contains("\"p1\" is unread, ticket "), "{refused}");
     }
     let given = |trial: &Trial, key: &str| {
         let mut install = trial.command("dispatch", &next);
@@ -1085,7 +1086,7 @@ fn a_closed_delivery_stays_closed_when_its_tag_comes_back() {
             trial.dispatch_key = random();
             // The closed record does not wait here, and it must not be lost.
             let refused = trial.forgets(&without, &[]);
-            assert!(refused.contains(" is closed, ticket "), "{refused}");
+            assert!(refused.contains("\"p1\" is unread, ticket "), "{refused}");
         }
         trial.renews(&without, &former, &[]);
         assert_eq!(counts(&trial.dispatch(&without)), BTreeMap::new());
@@ -1099,6 +1100,114 @@ fn a_closed_delivery_stays_closed_when_its_tag_comes_back() {
         trial.commit(&[("p2", "good-2")]);
         assert_eq!(trial.dispatch(&app)["sent"], 1);
     }
+}
+
+/// Seed 103 of the made-up orders. A payment waits, the next project has no call
+/// for its tag, and the operator does not give the former key. Up to 946d301 the
+/// installation was accepted and nobody was told. What it cannot read is open.
+#[test]
+fn seed_103_a_waiting_payment_is_not_left_behind_without_the_former_key() {
+    let mut trial = Trial::new();
+    let app = trial.dir.path().join("app");
+    let without = trial.variant("without", |text| {
+        text.replacen("on = \"stage=Pending\"", "on = \"stage=Failed\"", 1)
+    });
+    // One was sent, one is unknown, one is closed and one waits.
+    trial.commit(&[("p1", "good-1"), ("p2", "lost-2"), ("p3", "lost-3")]);
+    let blind = trial.blind();
+    let report = trial.dispatch(&blind);
+    let ticket = |key: &str| {
+        let review = report["review"].as_array().unwrap();
+        review.iter().find(|r| r["key"] == key).unwrap()["ticket"].clone()
+    };
+    trial.close(&blind, &ticket("p3"));
+    trial.commit(&[("p4", "good-4")]);
+    trial.dispatch_key = random();
+    for extra in [&[][..], &["--include-history"]] {
+        let refused = trial.forgets(&without, extra);
+        assert!(refused.contains("cannot read 3 deliveries"), "{refused}");
+        assert!(refused.contains("AIV_DISPATCH_PREVIOUS_KEY"), "{refused}");
+        for key in ["p2", "p3", "p4"] {
+            let line = format!("\"{key}\" is unread, ticket ");
+            assert!(refused.contains(&line), "{refused}");
+        }
+        assert!(!refused.contains("\"p1\""), "{refused}");
+    }
+    // The key is lost. One command names them and leaves each one to a person.
+    let done = trial.installs(&without, &["--unread-to-review"]);
+    assert_eq!(done["unread"], 3, "{done}");
+    let left = [("p2", "unread"), ("p3", "unread"), ("p4", "unread")];
+    assert_eq!(review(&done), left);
+    let report = trial.dispatch(&without);
+    assert_eq!(review(&report), left);
+    assert_eq!(report["escalated"], 3, "{report}");
+    let refused = trial.forgets(&app, &["--include-history"]);
+    assert!(refused.contains("forget 3 deliveries"), "{refused}");
+    for entry in report["review"].as_array().unwrap() {
+        trial.close(&without, &entry["ticket"]);
+    }
+    assert_eq!(trial.dispatch(&without)["review"], json!([]));
+    trial.installs(&app, &["--include-history"]);
+    trial.commit(&[("p5", "good-5")]);
+    let report = trial.dispatch(&app);
+    assert_eq!(
+        (&report["sent"], &report["review"]),
+        (&json!(1), &json!([]))
+    );
+    let seen = trial.seen();
+    for (order, attempts) in [("good-1", 1), ("lost-2", 1), ("lost-3", 1), ("good-5", 1)] {
+        assert_eq!(seen[format!("attempts {order}")], attempts, "{order}");
+    }
+    assert_eq!(seen["attempts good-4"], Value::Null);
+}
+
+/// The storage key and the dispatch key have both changed since the queue wrote
+/// about a delivery. Without the former dispatch key nobody can say which record
+/// it belongs to, so it cannot be left to anybody. With that key it has a name.
+#[test]
+fn a_delivery_that_nobody_can_name_stops_every_installation() {
+    let mut trial = Trial::new();
+    let blind = trial.blind();
+    trial.commit(&[("p1", "lost-1")]);
+    trial.dispatch(&blind);
+    let again = |text: String| text.replacen("key_id = \"v1\"", "key_id = \"v2\"", 1);
+    let next = trial.variant("next", again);
+    let config = fs::read_to_string(blind.join("aiv.toml")).unwrap();
+    let previous = trial.dir.path().join("previous.toml");
+    fs::write(&previous, config.replace("AIV_PAYMENTS_KEY", "AIV_OLD_KEY")).unwrap();
+    let old = std::mem::replace(&mut trial.key, random());
+    let mut migrate = trial.command("migrate", &next);
+    migrate
+        .arg("--from")
+        .arg(&previous)
+        .env("AIV_OLD_KEY", old)
+        .env("AIV_ADMIN_DATABASE_URL", &trial.owner_url)
+        .env_remove("AIV_DATABASE_URL");
+    let moved = trial.quiet(migrate.output().unwrap());
+    assert!(moved.status.success(), "{moved:?}");
+    let former = std::mem::replace(&mut trial.dispatch_key, random());
+    for extra in [&[][..], &["--unread-to-review"]] {
+        let refused = trial.forgets(&next, extra);
+        assert!(refused.contains("cannot read 1 delivery"), "{refused}");
+        assert!(
+            refused.contains("A record that this key cannot name is unread, ticket "),
+            "{refused}"
+        );
+        assert_eq!(
+            refused.contains("its storage key has changed too"),
+            !extra.is_empty(),
+            "{refused}"
+        );
+    }
+    let mut install = trial.command("dispatch", &next);
+    install
+        .args(["--install", &trial.sender])
+        .env("AIV_ADMIN_DATABASE_URL", &trial.owner_url)
+        .env("AIV_DISPATCH_PREVIOUS_KEY", &former);
+    let out = trial.quiet(install.output().unwrap());
+    let refused = String::from_utf8(out.stderr).unwrap();
+    assert!(refused.contains("\"p1\" is unknown, ticket "), "{refused}");
+    assert_eq!(trial.seen()["attempts lost-1"], 1);
 }
 
 /// A program may write something each time that it hears of an unknown outcome.
@@ -1175,7 +1284,7 @@ fn an_escalated_delivery_blocks_a_new_queue_until_a_person_closes_it() {
     let ticket = report["review"][0]["ticket"].as_str().unwrap().to_owned();
     let key = std::mem::replace(&mut trial.dispatch_key, random());
     let refused = trial.forgets(&blind, &["--include-history"]);
-    let line = format!("A record that this key cannot name is escalated, ticket {ticket}\n");
+    let line = format!("\"p1\" is unread, ticket {ticket}\n");
     assert!(refused.contains(&line), "{refused}");
     let former = key.clone();
     let other = std::mem::replace(&mut trial.dispatch_key, key);
@@ -1185,7 +1294,6 @@ fn an_escalated_delivery_blocks_a_new_queue_until_a_person_closes_it() {
     trial.dispatch_key = other;
     // A person has closed it. The next queue has to be able to tell.
     let refused = trial.forgets(&blind, &["--include-history"]);
-    let line = format!("A record that this key cannot name is closed, ticket {ticket}\n");
     assert!(refused.contains(&line), "{refused}");
     let installed = trial.renews(&blind, &former, &[]);
     assert_eq!(installed["skipped"], 1);

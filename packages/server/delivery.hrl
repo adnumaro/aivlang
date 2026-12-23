@@ -54,19 +54,21 @@ delivery_stage(State,{_,_,Key,Epoch} = Selection,Pool,S,Next) ->
         >>,[Source,Revision]),
         {#{<<"value">> := #{?AIV_FIELD := Tag}} = Command,Bytes} = pg_original(Seal,Row),
         {ok,Ticket} = selected(Selection,Command,Bytes),
-        {Ticket,{Source,Revision,delivery_count(Tag,Steps)},commit(Ns,Key,Bytes),Parent}
+        {Ticket,{Source,Revision,delivery_count(Tag,Steps)},commit(Ns,Key,Bytes),Parent,Source,Revision}
     end) || {Parent,{Source,Revision,Steps}} <- Next],
     walk(Pool,fun(Queue) ->
         lock(Queue,S),
         fence(Queue,S,Epoch),
         pg_query(Queue, <<
-            "INSERT INTO ",S/binary,".jobs(ticket,commit,root,state) SELECT n.ticket,n.commit,p.root,"
+            "INSERT INTO ",S/binary,".jobs(ticket,commit,root,source,revision,state) "
+            "SELECT n.ticket,n.commit,p.root,n.source,n.revision,"
             "CASE WHEN p.root IN (SELECT root FROM ",S/binary,".closed) THEN 'cancelled' ELSE 'pending' END "
-            "FROM unnest($1::bytea[],$2::bytea[],$3::bytea[]) n(ticket,commit,parent) "
+            "FROM unnest($1::bytea[],$2::bytea[],$3::bytea[],$4::bytea[],$5::bigint[]) "
+            "n(ticket,commit,parent,source,revision) "
             "JOIN ",S/binary,".jobs p ON p.ticket=n.parent ON CONFLICT DO NOTHING"
-        >>,[[element(I,Each) || Each <- Read] || I <- [1,3,4]])
+        >>,[[element(I,Each) || Each <- Read] || I <- [1,3,4,5,6]])
     end),
-    #{Ticket => Follow || {Ticket,Follow,_,_} <- Read}.
+    #{Ticket => Follow || {Ticket,Follow,_,_,_,_} <- Read}.
 
 delivery_round(State,Pool,S,Workers,Limit,Sources,Before) ->
     {Sent,Report} = delivery_send(State,Pool,S,Sources,Workers,Limit,maps:keys(Sources),{[],Before}),
@@ -567,7 +569,7 @@ delivery_review(State,Pool,S,Sources) ->
         "SELECT ticket,state,answer FROM ",S/binary,".jobs "
         "WHERE state IN ('unknown','escalated','dead') AND ticket=ANY($1) "
         "UNION SELECT ticket,state,answer FROM ",S/binary,".closed "
-        "WHERE state='escalated' AND ticket=ANY($1) ORDER BY ticket LIMIT 32"
+        "WHERE state<>'closed' AND ticket=ANY($1) ORDER BY ticket LIMIT 32"
     >>,[maps:keys(Sources)]),
     [begin
         {Key,_} = delivery_load(State,maps:get(Ticket,Sources)),
