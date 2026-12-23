@@ -645,10 +645,10 @@ fn types_say_what_the_provider_really_sends() {
     // The seal lists the call and the one text that its constructor does not
     // name. What comes back rests on the recording.
     let sealed = seal(root);
-    assert!(!sealed.contains("claimed"), "{sealed}");
+    assert!(!sealed.contains("Claimed"), "{sealed}");
     assert!(
-        sealed.contains("\n  + reads Datum.Note is string\n")
-            && sealed.contains("\n  + reads Part.id String key\n"),
+        sealed.contains("\n  Datum.Note the text string\n")
+            && sealed.contains("\n  Part.id String key\n"),
         "{sealed}"
     );
 
@@ -1097,9 +1097,10 @@ fn a_type_says_how_far_a_mismatch_reaches() {
     let report: Value = serde_json::from_str(&said).unwrap();
     assert_eq!(report["contracts"]["gateway"]["lost"], json!([lost]));
     // An approver reads it, as every value that nobody described.
-    assert!(seal(root).contains("  + Part.facts Result(List(Result(Fact, Nil)), Nil)\n"));
+    let lost = "\n  Part.facts Result(List(Result(Fact, Nil)), Nil)\n";
+    assert!(seal(root).contains(lost));
     other(root);
-    assert!(seal(root).contains("  + Datum by type or Other\n"));
+    assert!(seal(root).contains("  Datum · Not in the seal: by type or Other.\n"));
     // The compiler asks what happens to a lost item.
     edit(
         root,
@@ -1590,7 +1591,10 @@ fn a_new_claim_waits_for_an_approval() {
     let dir = project();
     assert!(kit(&swapped, dir.path()).status.success());
     let lie = placed(dir.path(), "U006", FORM, 0, "Status.Succeeded");
-    assert!(lie.contains("Not in the seal: is failed."), "{lie}");
+    assert!(
+        lie.contains("Sealed as the text succeeded, now the text failed."),
+        "{lie}"
+    );
     // The same for a value that a recording has under another key, whoever put
     // the place there. The next recording does not wait for it.
     let dir = project();
@@ -1613,7 +1617,7 @@ fn a_new_claim_waits_for_an_approval() {
     );
     let sealed = seal(root);
     assert!(
-        sealed.contains("\n  + reads Charge.fee Result(Int, Nil) at balance.fee\n"),
+        sealed.contains("\n  Charge.fee · Not in the seal: Result(Int, Nil) at balance.fee.\n"),
         "{sealed}"
     );
     assert!(!environment(root, &["check"], None).1.contains("balance"));
@@ -2194,39 +2198,64 @@ fn a_review_shows_each_changed_value() {
     assert!(review().contains("\n  none\n"));
     let form = fs::read(root.join(FORM)).unwrap();
     let types = fs::read_to_string(root.join(TYPES)).unwrap();
+    // The old value and the new one, in one line and in words.
     for (given, shown) in [
         (
             "host=pay.example.test|test_loopback=false",
-            "+ host pay.example.test",
+            "host · Sealed as localhost, now pay.example.test.",
         ),
         (
             "host=pay.example.test|test_loopback=false",
-            "+ test_loopback false",
+            "test_loopback · Sealed as true, now false.",
         ),
-        ("port=8444", "+ port 8444"),
-        ("timeout_ms=4000", "+ timeout_ms 4000"),
-        ("max_bytes=1", "+ max_bytes 1"),
-        ("secret_env=OTHER_KEY", "+ secret_env OTHER_KEY"),
-        ("body=json", "+ body json"),
-        ("fixed=none", "+ fixed none"),
-        ("keep=none", "+ reads keep none"),
-        ("charge.method=PUT", "+ charge.method PUT"),
-        ("charge.path=/v2/charges", "+ charge.path /v2/charges"),
-        ("charge.reply=Page", "+ reads charge.reply Page"),
-        ("charge.accept=201", "+ reads charge.accept 201"),
-        ("charge.refuse=402", "+ reads charge.refuse 402"),
+        ("port=8444", "port · Sealed as 8443, now 8444."),
+        ("timeout_ms=4000", "timeout_ms · Sealed as 3000, now 4000."),
+        ("max_bytes=1", "max_bytes · Sealed as 16384, now 1."),
+        (
+            "secret_env=OTHER_KEY",
+            "secret_env · Sealed as GATEWAY_KEY, now OTHER_KEY.",
+        ),
+        ("body=json", "body · Sealed as form, now json."),
+        (
+            "fixed=none",
+            "fixed · Sealed as gateway-version \"2026-11-01\", now none.",
+        ),
+        ("keep=none", "keep · Sealed as request-id, now none."),
+        (
+            "charge.method=PUT",
+            "charge.method · Sealed as POST, now PUT.",
+        ),
+        (
+            "charge.path=/v2/charges",
+            "charge.path · Sealed as /v1/charges, now /v2/charges.",
+        ),
+        (
+            "charge.reply=Page",
+            "charge.reply · Sealed as Charge, now Page.",
+        ),
+        (
+            "charge.accept=201",
+            "charge.accept · Sealed as 200, now 201.",
+        ),
+        (
+            "charge.refuse=402",
+            "charge.refuse · Sealed as 400, 402, now 402.",
+        ),
         (
             "Charge.order=metadata.delivery",
-            "+ reads Charge.order String at metadata.delivery",
+            "Charge.order · Sealed as String at metadata.order, now String at metadata.delivery.",
         ),
         (
             "Charge.id=reference",
-            "+ reads Charge.id String at reference",
+            "Charge.id · Sealed as String, now String at reference.",
         ),
-        ("Status.Failed=lost", "+ reads Status.Failed is lost"),
+        (
+            "Status.Failed=lost",
+            "Status.Failed · Sealed as the text failed, now the text lost.",
+        ),
         (
             "ChargeInput.key=header x-key",
-            "+ ChargeInput.key Ticket(String) header x-key",
+            "ChargeInput.key · Sealed as Ticket(String) header idempotency-key, now Ticket(String) header x-key.",
         ),
     ] {
         edit(root, FORM, "", given);
@@ -2235,21 +2264,27 @@ fn a_review_shows_each_changed_value() {
         fs::write(root.join(FORM), &form).unwrap();
     }
     for (from, to, shown) in [
-        ("id: String, ", "", "- reads Charge.id String"),
+        ("id: String, ", "", "Charge.id · Sealed as String and gone."),
         (
             "amount: Int, currency: String, order: String",
             "amount: Bool, currency: String, order: String",
-            "+ reads Charge.amount Bool",
+            "Charge.amount · Sealed as Int, now Bool.",
         ),
         (
             "Succeeded Failed",
             "Succeeded Failed Lost",
-            "+ reads Status.Lost is lost",
+            "Status.Lost · Not in the seal: the text lost.",
         ),
         (
             "code: Result(String, Nil)",
             "code: String",
-            "+ reads ApiError.code String at error.code",
+            "ApiError.code · Sealed as Result(String, Nil) at error.code, now String at error.code.",
+        ),
+        // Nothing uses this one, and it is a change of a declaration all the same.
+        (
+            "pub type Order ",
+            "pub type Spare { Spare(a: Int) }\npub type Order ",
+            "Spare · Not in the seal: pub type Spare { Spare(a: Int) }.",
         ),
         (
             "amount: Int, currency: String, order: Order",
@@ -2271,6 +2306,11 @@ fn a_review_shows_each_changed_value() {
         }
         fs::write(root.join(TYPES), &types).unwrap();
     }
+    // The layout of the file says nothing, and neither does the order of its types.
+    let mut lines: Vec<_> = types.lines().collect();
+    lines.reverse();
+    fs::write(root.join(TYPES), lines.join("\n\n")).unwrap();
+    assert!(review().contains("\n  none\n"));
 }
 
 /// Git compares two versions of a form line by line, through the Kit.
@@ -2405,7 +2445,7 @@ fn a_change_of_authority_waits_for_an_approval() {
             // Both are tickets, so only the seal sees that they change places.
             "delivery: Ticket, amount: Int, currency: String, order: Order, key: Ticket",
             Some(9),
-            "ChargeInput.delivery",
+            "ChargeInput",
         ),
         (
             "aiv.toml",
@@ -2496,7 +2536,7 @@ fn a_change_of_authority_waits_for_an_approval() {
     }
     let changes = seal(root);
     assert!(
-        changes.contains("\n  + again.path /v1/charges?delivery={delivery}\n"),
+        changes.contains("\n  again.path · Not in the seal: /v1/charges?delivery={delivery}.\n"),
         "{changes}"
     );
     assert!(!changes.contains("host"), "{changes}");
@@ -2521,12 +2561,19 @@ fn only_the_kit_writes_a_seal() {
     let root = dir.path();
     // The contract and the seal changed together by hand.
     set(root, &["host=pay.example.test", "test_loopback=false"]);
-    edit(root, SEAL, "host localhost", "host pay.example.test");
-    edit(root, SEAL, "test_loopback true", "test_loopback false");
-    assert!(said(root, "U006").contains("Only the Kit writes this file"));
+    edit(root, SEAL, "host=localhost", "host=pay.example.test");
+    edit(root, SEAL, "test_loopback=true", "test_loopback=false");
+    assert!(said(root, "U006").contains("This is no seal that this Kit writes"));
     let changes = seal(root);
     assert!(
-        changes.starts_with("Sealed ") && changes.contains("+ host pay.example.test"),
+        changes.starts_with("Sealed ") && changes.contains("\n  host pay.example.test\n"),
+        "{changes}"
+    );
+    // It is no approval, and does not read like one.
+    let first = changes.lines().next().unwrap();
+    assert!(first.ends_with(" · Nobody has approved it."), "{changes}");
+    assert!(
+        !changes.contains("--expect") && !changes.contains("Review"),
         "{changes}"
     );
 
@@ -2548,13 +2595,6 @@ fn only_the_kit_writes_a_seal() {
     );
     fs::remove_dir_all(root.join("samples")).unwrap();
     assert_eq!(places(&issue(root, "U007")).len(), 8);
-
-    // The seal names each file with its kind, and the definition that its
-    // values were written for.
-    let text = fs::read_to_string(root.join(SEAL)).unwrap();
-    assert!(
-        text.contains("\n  outbound/gateway.aivf ") && text.contains("\n  outbound/gateway.aivl ")
-    );
 }
 
 /// An environment that the author cannot reach: private keys and the file that
@@ -2691,9 +2731,10 @@ fn only_a_signature_from_outside_the_project_counts() {
     seal(root);
     let said = operator.sign(root, "alice");
     for line in [
-        "+ host localhost",
-        "+ timeout_ms 4000",
-        "+ claimed Status.failed",
+        "\n  host localhost\n",
+        "\n  timeout_ms 4000\n",
+        "\nClaimed by the author. No recording shows these:\n",
+        "\n  Status.failed\n",
     ] {
         assert!(said.contains(line), "{said}");
     }
@@ -2840,16 +2881,19 @@ fn an_approval_covers_the_program_that_runs() {
     let dir = project();
     let root = dir.path();
     let first = operator.sign(root, "alice");
-    assert!(first.contains("+ program src/adapter.aivl "), "{first}");
+    let size = fs::metadata(root.join("src/adapter.aivl")).unwrap().len();
+    let named = format!(
+        "\nThe program. Open each of these files:\n  aiv.toml · {} bytes\n  src/adapter.aivl · {size} bytes\n",
+        FILES[0].1.len()
+    );
+    assert!(first.contains(&named), "{first}");
     assert!(
         first.contains("your first approval, so all of it"),
         "{first}"
     );
     // The approver reads what the signature is about, and what it is not.
     assert!(
-        first.contains(
-            "\nEight digits after a name stand for a file. Open it. For contracts/ they stand for the client that the values above make. It covers these contracts and samples, aiv.toml, src/ and infra/. It does not cover "
-        ),
+        first.contains("\nDecide from this text and from the files that it tells you to open. An approval covers this contract with its samples, aiv.toml, src/ and infra/. It does not cover "),
         "{first}"
     );
     held(operator.run(root, &SEND), "N103");
@@ -2884,7 +2928,7 @@ fn an_approval_covers_the_program_that_runs() {
         let (ok, said) = environment(root, &["check"], None);
         assert!(ok && said.contains("Advisory · gateway"), "{said}");
         let line = match how {
-            "keep" => format!("{named} · keep · Not in the seal: none."),
+            "keep" => format!("{named} · keep · Sealed as request-id, now none."),
             how => format!("{named} · {how} · since the approval of gateway."),
         };
         held(operator.run(root, &SEND), &line);
@@ -2899,13 +2943,16 @@ fn an_approval_covers_the_program_that_runs() {
             again.contains("changes since your last approval"),
             "{again}"
         );
-        let named = if how == "keep" {
-            "contracts/outbound/gateway"
-        } else {
-            named
+        let shown = match named {
+            "src/adapter.aivl" => {
+                "\nThe program:\n  src/adapter.aivl · changed\n    - 1 \"charge key p:domain.Payment = "
+            }
+            "src/domain.aivl" => "\nThe program:\n  src/domain.aivl · changed\n    + 1 \"\"\n",
+            "aiv.toml" => "\nThe program:\n  aiv.toml · changed\n    - ",
+            _ => "\n  keep · Sealed as request-id, now none.\n",
         };
-        assert!(again.contains(&format!("  + program {named} ")), "{again}");
-        assert_eq!(again.matches("  + program ").count(), 1, "{again}");
+        assert!(again.contains(shown), "{again}");
+        assert!(how != "keep" || !again.contains("The program:"), "{again}");
         assert!(!again.contains("host"), "{again}");
         held(operator.run(root, &SEND), "N103");
         fs::write(root.join(file), before).unwrap();
@@ -2941,7 +2988,7 @@ fn an_approval_covers_the_program_that_runs() {
     fs::write(root.join(SEAL), sealed.replace(&format!("{line}\n"), "")).unwrap();
     held(operator.run(root, &SEND), "0 of 1 approvals");
     let again = operator.sign(root, "alice");
-    assert!(again.contains("  - program src/extra.aivl "), "{again}");
+    assert!(again.contains("\n  src/extra.aivl · gone\n"), "{again}");
 
     // Nobody signs what they did not read.
     let key = operator.file("alice");
@@ -3102,7 +3149,7 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
             edit(r, TYPES, "Succeeded", &format!("A \"{x}\""))
         }),
         ("a seal", |r, x| {
-            edit(r, SEAL, "  host localhost", &format!("  host {x}"))
+            edit(r, SEAL, "  host=localhost", &format!("  host={x}"))
         }),
         ("a sample", |r, x| {
             every(
@@ -3325,7 +3372,7 @@ fn a_refusal_leaves_nothing_to_ship_and_no_line_to_move() {
     let trust = operator.file("trust");
     let built = root.join("build/payment.escript");
     let review = operator.sign(root, "alice");
-    assert!(review.contains("  + host localhost\n"), "{review}");
+    assert!(review.contains("\n  host localhost\n"), "{review}");
     assert!(operator.run(root, &["build"]).0 && built.is_file());
     // A refused build takes the artifact of the approved one with it.
     set(root, &["timeout_ms=4000"]);
@@ -3757,7 +3804,7 @@ fn no_refusal_names_its_own_way_past() {
             "",
             "host=pay.example.test|test_loopback=false",
         ),
-        ("U006", SEAL, "  host localhost", "  host pay.example.test"),
+        ("U006", SEAL, "  host=localhost", "  host=pay.example.test"),
         ("U007", SAMPLES, "\"id\":\"ch_3f3\"", "\"id\":\"ch_3f4\""),
         ("U009", SAMPLES, "origin = \"written\"", "origin = \"docs\""),
     ] {

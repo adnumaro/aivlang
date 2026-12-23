@@ -3,7 +3,6 @@
 //! place that says whether a value is one, by the whole name that it is for. It
 //! serves whoever gives a value and whoever reads one from a file.
 use super::{Problem, Res, file::Sheet, problem, split, types};
-use crate::runtime::shape_id;
 use aiv_transition::{
     dns_name, fixed_headers, header_text, input_type, kept_headers, path_fault, request_header,
     service_name, show::Message, type_name,
@@ -12,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// One field of a definition. A hole shows `accepts`, so a new file says what to
 /// write. A filled line holds the value alone, and a refusal says the rest.
+#[derive(Clone, Copy)]
 pub struct Field {
     pub name: &'static str,
     pub accepts: &'static str,
@@ -36,6 +36,11 @@ impl Field {
     /// a claim that the seal lists.
     pub fn claims(&self) -> bool {
         matches!(self.name, "keep" | "accept" | "refuse")
+    }
+
+    #[cfg(test)]
+    pub fn rule(&self) -> &'static str {
+        self.rule
     }
 
     const fn with(mut self, needs: &'static str) -> Self {
@@ -305,7 +310,7 @@ pub fn about(name: &str) -> Option<&'static Field> {
         "by" => 2,
         last => usize::from(types::nominal(last)),
     };
-    titled(name).then(|| &TYPES[kind])
+    titled(name).then(|| &fields("types")[kind])
 }
 
 /// What a name says if nobody gives a value for it: the field has it as its own
@@ -319,19 +324,31 @@ pub fn usual(name: &str) -> Option<String> {
     }
 }
 
-/// The digest of a definition. The seal lists it, so a changed definition
-/// asks for a new approval of the values that were written for the old one.
-pub fn mark(kind: &str) -> String {
-    let mut text = format!("aiv/form/v2 {kind}\n");
-    for f in fields(kind) {
-        text += &format!("{} {} {}\n", f.sealed, f.name, f.accepts);
-    }
-    shape_id(&text)
-}
-
 pub fn fields(kind: &str) -> &'static [Field] {
+    #[cfg(test)]
+    if let Some(planted) = PLANTED.with(|planted| planted.borrow().get(kind).copied()) {
+        return planted;
+    }
     let found = KINDS.iter().find(|(name, _)| *name == kind);
     found.expect("a kind").1
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Another definition than this Kit has, to ask what it does to a seal.
+    static PLANTED: std::cell::RefCell<BTreeMap<String, &'static [Field]>> = const { std::cell::RefCell::new(BTreeMap::new()) };
+}
+
+/// What `ask` answers under a changed definition of this kind.
+#[cfg(test)]
+pub fn plant<T>(kind: &str, change: impl Fn(&mut Vec<Field>), ask: impl Fn() -> T) -> T {
+    let mut own = fields(kind).to_vec();
+    change(&mut own);
+    let own: &'static [Field] = Box::leak(own.into_boxed_slice());
+    PLANTED.with(|planted| planted.borrow_mut().insert(kind.into(), own));
+    let answer = ask();
+    PLANTED.with(|planted| planted.borrow_mut().remove(kind));
+    answer
 }
 
 /// The fields that nobody has to approve.

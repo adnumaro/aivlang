@@ -2,8 +2,8 @@
 //! provider, through the host's own client, written down as it came. This is
 //! the only place that writes a recorded origin.
 use super::{
-    Basis, DOUBLE, Key, May, Role, SEAL, Trust, approved, doubt, evidence, fill, named, place, put,
-    quote, refusal, say, text, trust,
+    Basis, DOUBLE, Key, May, Role, Trust, approved, doubt, evidence, fill, named, problem, put,
+    quote, refusal, review, say, text, trust,
 };
 use crate::{Diagnostic, infra::identifier, outbound, runtime};
 use aiv_transition::{Kind, Shape, header_name, show::Message};
@@ -66,12 +66,16 @@ pub fn record(
     // contracts is enough. The code that will use them does not run here.
     let approval = match approved(name, &parts) {
         Ok(seal) => {
-            let differences =
-                seal.differences(&place(name, SEAL), &basis.authority, &[], &[], ("", &[]));
-            if differences.is_empty() {
+            // What the program reads of the reply can still change.
+            let changes = review::changes(name, &seal, &basis.said).into_iter();
+            let changes = changes.filter(|change| change.sends(d) && !change.told);
+            let found: Vec<_> = changes
+                .map(|c| (c.file, problem("U006", c.line, &c.name, c.why)))
+                .collect();
+            if found.is_empty() {
                 doubt(trust.as_ref(), name, &seal, &basis.samples, None)?
             } else {
-                Err(refusal(differences))
+                Err(refusal(found))
             }
         }
         Err(why) => Err(why),

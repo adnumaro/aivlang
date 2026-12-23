@@ -11,7 +11,11 @@ use super::{
     types::{self, Decl},
 };
 use crate::{Diagnostic, infra::identifier, runtime::shape_id};
-use aiv_transition::{Destination, Field, Kind, Shape, dns_name};
+use aiv_transition::{
+    Destination, Field, Kind, Shape, dns_name,
+    show::{Foreign, Message, Name, Shown},
+    shown,
+};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -42,6 +46,46 @@ pub struct Sample {
     pub proves: bool,
     call: String,
     entry: Entry,
+    /// What a documentation says about the request that leads to it.
+    request: Option<Value>,
+}
+
+impl Sample {
+    /// Every part of it, for whoever approves. A reply is nobody's words but the
+    /// provider's, so it is quoted, and whole.
+    pub fn whole(&self) -> Vec<Shown> {
+        let Entry {
+            expect,
+            status,
+            headers,
+            body,
+            origin,
+            ..
+        } = &self.entry;
+        let origin = origin.as_deref().unwrap_or("written");
+        let mut words = origin.split(' ');
+        let from = match (words.next(), words.next(), words.next()) {
+            (Some("recorded"), Some(at), Some(time)) => format!("recorded at {at} on {time}"),
+            _ => "written by somebody".into(),
+        };
+        let from = match &self.signed {
+            Some((by, _)) => format!("{from}, signed by {by}"),
+            None => from,
+        };
+        let from = Message::from(format!(
+            "  {} · {from} · HTTP {status} · expected ",
+            self.name
+        ));
+        let mut lines = vec![shown![&from, Name(expect)]];
+        for (name, value) in headers {
+            lines.push(shown!["    header ", Name(name), " = ", Foreign(value)]);
+        }
+        if let Some(request) = &self.request {
+            lines.push(shown!["    request ", Shown::json(request)]);
+        }
+        lines.push(shown!["    body ", Foreign(body)]);
+        lines
+    }
 }
 
 /// A statement of a form about the provider: a status or a kept header.
@@ -132,6 +176,7 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
                 proves,
                 call: call.clone(),
                 entry,
+                request: value.get("request").cloned(),
             });
         }
     }
@@ -1040,6 +1085,7 @@ pub type Datum { Quantity(amount: Int) Note(text: String) Unknown }
                         body: body.clone(),
                         origin: None,
                     },
+                    request: None,
                 };
                 let seen = Survey::of(d, &[sample]);
                 let lost: usize = seen.items.values().map(|items| items.lost).sum();

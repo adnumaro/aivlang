@@ -14,14 +14,11 @@ use super::{
     files, fill, form, judge,
     judge::Judged,
     place, problem, put, regular, report, say,
+    seal::Seal,
     types::{self, Decl, Item},
 };
 use crate::Diagnostic;
-use aiv_transition::{
-    Call, input_type,
-    show::{Message, Name},
-    type_name,
-};
+use aiv_transition::{Call, input_type, show::Message, type_name};
 use std::{collections::BTreeMap, collections::BTreeSet, path::Path};
 
 fn wrong(why: impl Into<Message>) -> Diagnostic {
@@ -626,9 +623,30 @@ fn states(
     all.into_iter().map(one).collect()
 }
 
-pub fn damaged(at: &str) -> Diagnostic {
+/// The file has no value that the Kit believes. The seal has, so one line fills the
+/// form again. Whether those values are approved is not said here.
+pub fn damaged(name: &str, seal: Option<&Seal>) -> Diagnostic {
+    let at = place(name, FORM);
+    let again = seal.map(|seal| {
+        let rows = seal.sheet.rows();
+        let given = rows
+            .iter()
+            .filter_map(|(name, _, value)| Some((name, (*value)?)));
+        let given = given.map(|(name, value)| format!(" {}", argument(&format!("{name}={value}"))));
+        let given: String = given.collect();
+        format!("aivk form {name}{given}")
+    });
+    let again = again.unwrap_or("aivk form".into());
     wrong(format!(
-        "{} · This is no form that this Kit writes. Take it back from git, or remove it and fill it again with aivk form.",
-        Name(at)
+        "{at} · This is no form that this Kit writes. Take it back from git, or remove it and fill it again with {again}"
     ))
+}
+
+/// One argument of a shell, for somebody who copies a command.
+fn argument(text: &str) -> String {
+    let word = |b: u8| b.is_ascii_alphanumeric() || b"_-.,/=:@".contains(&b);
+    match text.bytes().all(word) {
+        true => text.into(),
+        false => format!("'{}'", text.replace('\'', "'\\''")),
+    }
 }

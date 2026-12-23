@@ -6,22 +6,17 @@
 //! default that follows from the names. Recorded replies judge both, in
 //! `evidence`.
 use super::{Fault, Problem, Res, TYPES, UNSEEN, file::Sheet, place, problem};
-use crate::{Diagnostic, runtime::shape_id};
+use crate::Diagnostic;
 use aiv_core::{
     ast::{
-        CustomType, Definition, RecordConstructorArg, TypeAst, TypeAstConstructorName,
-        UntypedModule,
+        CustomType, Definition, RecordConstructor, RecordConstructorArg, TypeAst,
+        TypeAstConstructorName, UntypedModule,
     },
     build::Target,
     strings::to_snake_case,
 };
 use aiv_transition::{input_type, limit, type_name};
 use std::collections::{BTreeMap, BTreeSet};
-
-/// The version of the rules below, as a seal names it.
-pub fn mark() -> String {
-    shape_id("aiv/contract-types/v1")
-}
 
 /// Where a value travels. Only an input of a call uses a header or the path.
 /// Only a reply has an object whose keys are data. There a field reads the key
@@ -249,6 +244,75 @@ pub fn declaration(name: &str, fields: &[(String, String)]) -> String {
 /// A type that keeps one input from being mistaken for another.
 pub fn wrapper(name: &str, plain: &str) -> String {
     format!("pub type {name} {{ {name}({plain}) }}")
+}
+
+/// One declaration in the one spelling that a seal and a review have, whatever the
+/// layout of the file.
+pub struct Written {
+    pub name: String,
+    pub text: String,
+    pub line: usize,
+    /// The fields of each constructor that has some, in their order. The program
+    /// passes and matches them by position.
+    pub fields: Vec<(String, Vec<String>)>,
+}
+
+/// Every declaration of a file that `read` found nothing wrong with, by its name.
+pub fn written(name: &str, source: &str) -> Vec<Written> {
+    let Ok(module) = module(name, source) else {
+        return Vec::new();
+    };
+    let line = |at: u32| 1 + source[..at as usize].matches('\n').count();
+    let one = |ty: &CustomType<()>| {
+        let mut fields = Vec::new();
+        let constructor = |c: &RecordConstructor<()>| {
+            let own = c.arguments.iter().map(|argument| match &argument.label {
+                Some((_, label)) => format!("{label}: {}", shown(&argument.ast)),
+                None => shown(&argument.ast),
+            });
+            let own: Vec<_> = own.collect();
+            let labels = c.arguments.iter().filter_map(|a| a.label.as_ref());
+            let labels: Vec<_> = labels.map(|(_, label)| label.to_string()).collect();
+            if !labels.is_empty() {
+                let title = match c.name == ty.name {
+                    true => c.name.to_string(),
+                    false => format!("{}.{}", ty.name, c.name),
+                };
+                fields.push((title, labels));
+            }
+            match own.is_empty() {
+                true => c.name.to_string(),
+                false => format!("{}({})", c.name, own.join(", ")),
+            }
+        };
+        let all: Vec<_> = ty.constructors.iter().map(constructor).collect();
+        Written {
+            name: ty.name.to_string(),
+            text: format!("pub type {} {{ {} }}", ty.name, all.join(" ")),
+            line: line(ty.name_location.start),
+            fields,
+        }
+    };
+    let own = module.definitions.iter();
+    let own = own.filter_map(|item| match &item.definition {
+        Definition::CustomType(ty) => Some(one(ty)),
+        _ => None,
+    });
+    let mut own: Vec<_> = own.collect();
+    own.sort_by(|a, b| a.name.cmp(&b.name));
+    own
+}
+
+/// A type as Aiv writes it. The host can decode none that has another form.
+fn shown(ty: &TypeAst) -> String {
+    match named(ty) {
+        Some((name, [])) => name.into(),
+        Some((name, inner)) => {
+            let inner: Vec<_> = inner.iter().map(shown).collect();
+            format!("{name}({})", inner.join(", "))
+        }
+        None => "_".into(),
+    }
 }
 
 /// The manifest's text for a type and the innermost name that it refers to. Aiv

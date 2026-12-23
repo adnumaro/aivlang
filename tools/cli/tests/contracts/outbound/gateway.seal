@@ -1,26 +1,51 @@
-digest 6a4fbe4a80b8aca18cc4b14d0dfcb1447ed15b6ed85cd9cfbe044385c6f124a8
+digest 930ddc45359e1ec76856846cab1ff740394111926fd9a4de21dd2f2d545ff5a3
 
 authority
-  outbound/gateway.aivf d4150eda04e1599dc5576175e6bdfad25b03be26f8ff437bc9b5c9201f9b66c2
-  outbound/gateway.aivl 82d90447747e915b3b21f0be697ed2d796f52ff7bfa78e6c81e7da7afb3cfd90
-  host localhost
-  port 8443
-  timeout_ms 3000
-  max_bytes 16384
-  secret_env GATEWAY_KEY
-  test_loopback true
-  body form
-  fixed gateway-version "2026-11-01"
-  charge.method POST
-  charge.path /v1/charges
-  search.method GET
-  search.path /v1/charges?delivery={delivery}
-  ChargeInput.key Ticket(String) header idempotency-key
-  ChargeInput.amount Int
-  ChargeInput.currency String
-  ChargeInput.order Order(String) at metadata.order
-  ChargeInput.delivery Ticket(String) at metadata.delivery
-  SearchInput.delivery Ticket(String) path
+  host=localhost
+  port=8443
+  timeout_ms=3000
+  max_bytes=16384
+  secret_env=GATEWAY_KEY
+  test_loopback=true
+  body=form
+  fixed=gateway-version "2026-11-01"
+  charge.method=POST
+  charge.path=/v1/charges
+  search.method=GET
+  search.path=/v1/charges?delivery={delivery}
+
+reads
+  keep=request-id
+  error=ApiError
+  charge.inputs=ChargeInput
+  charge.reply=Charge
+  charge.accept=200
+  charge.refuse=400, 402
+  search.inputs=SearchInput
+  search.reply=Page
+  search.accept=200
+  search.refuse=none
+
+places
+  ApiError.code=error.code
+  ApiError.kind=error.type
+  Charge.order=metadata.order
+  ChargeInput.delivery=metadata.delivery
+  ChargeInput.key=header idempotency-key
+  ChargeInput.order=metadata.order
+  Page.charges=data
+
+types
+  pub type ApiError { ApiError(kind: String, code: Result(String, Nil)) }
+  pub type Charge { Charge(id: String, status: Status, amount: Int, currency: String, order: String) }
+  pub type ChargeInput { ChargeInput(key: Ticket, amount: Int, currency: String, order: Order, delivery: Ticket) }
+  pub type Order { Order(String) }
+  pub type Page { Page(charges: List(Charge)) }
+  pub type SearchInput { SearchInput(delivery: Ticket) }
+  pub type Status { Succeeded Failed }
+  pub type Ticket { Ticket(String) }
+
+project
   dispatch.on stage=Pending
   dispatch.deadline_seconds 86400
   dispatch.send gateway.charge key key request adapter.charge
@@ -42,28 +67,6 @@ claims
   charge.refuse 400
   charge.refuse 402
   search.accept 200
-
-reads
-  keep request-id
-  error ApiError
-  charge.inputs ChargeInput
-  charge.reply Charge
-  charge.accept 200
-  charge.refuse 400, 402
-  search.inputs SearchInput
-  search.reply Page
-  search.accept 200
-  search.refuse none
-  Status.Succeeded is succeeded
-  Status.Failed is failed
-  Charge.id String
-  Charge.status Status
-  Charge.amount Int
-  Charge.currency String
-  Charge.order String at metadata.order
-  Page.charges List(Charge) at data
-  ApiError.kind String at error.type
-  ApiError.code Result(String, Nil) at error.code
 
 samples
   charge.declined written fabf602e12855366cdf90d3376265ec52b1a91a96b28314817df57f4138b5b11

@@ -257,9 +257,13 @@ pub fn check_without_samples(
 
 /// Before the compiler lowers anything, so the digests are of the files.
 pub fn files(sources: &BTreeMap<String, String>) -> BTreeMap<String, String> {
-    let digest =
-        |(name, text): (&String, &String)| (format!("src/{name}.{EXT}"), runtime::shape_id(text));
+    let digest = |(name, text): (&String, &String)| (file(name), runtime::shape_id(text));
     sources.iter().map(digest).collect()
+}
+
+/// The file of a module.
+pub fn file(name: &str) -> String {
+    format!("src/{name}.{EXT}")
 }
 
 /// Every command reads the manifest here, so each sees the same contracts.

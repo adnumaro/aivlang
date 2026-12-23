@@ -1,19 +1,33 @@
-//! A seal is the Kit's record of what one destination needs an approval for:
-//! every value that decides what may leave the program, every claim about the
-//! provider that no recording shows, and the samples. It is no contract. Nobody
-//! fills it in. The Kit compares it with the contracts and never repairs it.
-//! Without a trusted signature under it nobody has approved anything.
+//! A seal is the Kit's record of what somebody approves: every value of the form,
+//! the types, who may call the destination, every claim about the provider that no
+//! recording shows, and the samples. It is no contract. Nobody fills it in. The
+//! Kit compares it with the project and never repairs it. Without a trusted
+//! signature under it nobody has approved anything.
+//!
+//! It holds what somebody chose and nothing that follows from it. `review` works
+//! the rest out, for the seal as for the project, with the functions that judge a
+//! project. So a seal is read like one: each value through `Sheet::set`, the types
+//! by the compiler, then written again and compared. No line of it can hold a
+//! sentence.
 //!
 //! The digest covers the whole record and has no key. Alone it stops a change
 //! that nobody sealed and not a person or agent who may write both the contract
 //! and the seal. The signatures under it close that where `trust` checks them.
-use super::{Basis, Problem, Read, evidence::Sample, problem, quote};
-use crate::{Diagnostic, MANIFEST, runtime::shape_id};
-use aiv_transition::show::Name;
+use super::{
+    Basis, DIR, Lowered, OUTBOUND, Parts,
+    evidence::{self, Sample},
+    file::Sheet,
+    form, judge, quote, types,
+};
+use crate::{Diagnostic, MANIFEST, infra::identifier, runtime::shape_id};
+use aiv_transition::valid_name;
 use std::{collections::BTreeMap, fmt::Write};
 
+/// Raise it when a value begins to mean something else. Then no older seal holds.
+pub const VERSION: &str = "aiv/seal/v5";
+
 /// One value or claim that rests on an approval, and where the project states it.
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub name: String,
     pub value: String,
@@ -31,24 +45,30 @@ impl Row {
 #[derive(Clone, Default, PartialEq)]
 pub struct Seal {
     pub digest: String,
-    rows: Vec<(String, String)>,
-    claims: Vec<String>,
-    /// What the program reads of a reply, and the values that need no approval. No
-    /// value of a contract changes behind a digest.
-    reads: Vec<String>,
+    pub sheet: Sheet,
+    /// Each type as Aiv, by its name.
+    types: BTreeMap<String, String>,
+    /// What aiv.toml lets call the destination.
+    pub project: Vec<(String, String)>,
+    pub claims: Vec<String>,
     /// `written DIGEST` or `recorded DIGEST` by name.
-    samples: BTreeMap<String, String>,
+    pub samples: BTreeMap<String, String>,
     /// The files of the program that was approved with it, by name.
     pub program: BTreeMap<String, String>,
     /// Approvals of the digest and the program, by the name of the approver.
     pub signatures: BTreeMap<String, String>,
 }
 
+/// A word that aiv.toml gives for the queue: a name, or two around one sign.
+fn word(text: &str) -> bool {
+    let good = |b: u8| b.is_ascii_alphanumeric() || b"_./=".contains(&b);
+    (1..=200).contains(&text.len()) && text.bytes().all(good)
+}
+
 /// The authority over a destination that aiv.toml gives: which modules may
 /// call it and what the queue sends. An import alone gives types and no call.
-/// A value of aiv.toml can hold any text, and a seal has one line for each. So
-/// the row holds the form that a reader sees, which differs whenever the text
-/// does. A module has a name and is refused without one.
+/// Whoever approves reads each value, so one that is no name is refused here and
+/// not only by the check of the program.
 pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diagnostic> {
     let row = |name: String, value: String| Row {
         name,
@@ -56,14 +76,11 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
         file: MANIFEST.into(),
         line: 0,
     };
-    let text = |value: Option<&toml::Value>| {
-        Name(value.and_then(|v| v.as_str()).unwrap_or("-")).to_string()
-    };
     let mut rows = Vec::new();
     let grant = format!("Http<{destination}>");
     let modules = manifest.get("modules").and_then(|m| m.as_table());
     for (module, policy) in modules.into_iter().flatten() {
-        if !aiv_transition::valid_name(module) {
+        if !valid_name(module) {
             return Err(Diagnostic::project(
                 "A004",
                 format!("{MANIFEST} · Invalid module name · {}", quote(module)),
@@ -79,6 +96,19 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
         }
     }
     let dispatch = manifest.get("dispatch");
+    let text = |of: Option<&toml::Value>, name: &str| -> Result<String, Diagnostic> {
+        let found = of.and_then(|of| of.get(name));
+        let found = found.map(|value| match value {
+            toml::Value::String(text) => text.clone(),
+            value => value.to_string(),
+        });
+        let found = found.unwrap_or_default();
+        word(&found).then(|| found.clone()).ok_or_else(|| {
+            let found = quote(&found);
+            let why = format!("{MANIFEST} · dispatch · {name} takes a name and has {found}.");
+            Diagnostic::project("N201", why)
+        })
+    };
     let mut queued = Vec::new();
     for step in ["send", "lookup"] {
         let Some(exchange) = dispatch.and_then(|d| d.get(step)) else {
@@ -86,22 +116,16 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
         };
         let call = exchange.get("call").and_then(|call| call.as_str());
         if call.and_then(|call| call.split('.').next()) == Some(destination) {
-            queued.push(row(
-                format!("dispatch.{step}"),
-                format!(
-                    "{} key {} request {}",
-                    text(exchange.get("call")),
-                    text(exchange.get("key")),
-                    text(exchange.get("request"))
-                ),
-            ));
+            let own = Some(exchange);
+            let (call, key) = (text(own, "call")?, text(own, "key")?);
+            let value = format!("{call} key {key} request {}", text(own, "request")?);
+            queued.push(row(format!("dispatch.{step}"), value));
         }
     }
     if !queued.is_empty() {
-        let on = text(dispatch.and_then(|d| d.get("on")));
-        rows.push(row("dispatch.on".into(), on));
-        if let Some(seconds) = dispatch.and_then(|d| d.get("deadline_seconds")) {
-            let seconds = Name(seconds.to_string().trim()).to_string();
+        rows.push(row("dispatch.on".into(), text(dispatch, "on")?));
+        if dispatch.is_some_and(|d| d.get("deadline_seconds").is_some()) {
+            let seconds = text(dispatch, "deadline_seconds")?;
             rows.push(row("dispatch.deadline_seconds".into(), seconds));
         }
     }
@@ -109,24 +133,49 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
     Ok(rows)
 }
 
-/// The closed list of what an approval is about. Each file above is there with
-/// its digest, and nothing that is not a file of the project is.
-const COVERS: &str = "Eight digits after a name stand for a file. Open it. For contracts/ they stand for the client that the values above make. It covers these contracts and samples, aiv.toml, src/ and infra/. It does not cover the Kit, OTP, a credential, the database, or how long it holds: an older approval stays valid.\n";
+/// Whether `users` could have made this row.
+fn granted(destination: &str, name: &str, value: &str) -> bool {
+    let own = |call: &str| {
+        call.split_once('.')
+            .is_some_and(|(of, _)| of == destination)
+    };
+    match name.strip_prefix("modules.") {
+        Some(rest) => {
+            let module = rest.strip_suffix(".grants");
+            module.is_some_and(valid_name) && value == format!("Http<{destination}>")
+        }
+        None => match (name, &value.split(' ').collect::<Vec<_>>()[..]) {
+            ("dispatch.on" | "dispatch.deadline_seconds", [one]) => word(one),
+            ("dispatch.send" | "dispatch.lookup", [call, "key", key, "request", request]) => {
+                own(call) && word(call) && word(key) && word(request)
+            }
+            _ => false,
+        },
+    }
+}
 
-/// Authority rows start after the digest, a blank line and their heading.
-const FIRST: usize = 4;
+/// A file of a program, as `program` names it.
+fn file(name: &str) -> bool {
+    let client = format!("{DIR}/{OUTBOUND}/");
+    let tail = |start: &str| name.strip_prefix(start).is_some_and(word);
+    name == MANIFEST || tail("src/") || tail("infra/") || tail(&client)
+}
+
+fn hex(text: &str, size: usize) -> bool {
+    text.len() == size && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
 
 impl Seal {
-    pub fn new(destination: &str, basis: &Basis) -> Self {
+    pub fn new(destination: &str, parts: &Parts, basis: &Basis) -> Self {
+        let source = parts.types.as_deref().unwrap_or("");
+        let types = types::written(destination, source).into_iter();
+        let pair = |row: &Row| (row.name.clone(), row.value.clone());
         let mut seal = Self {
             digest: String::new(),
-            rows: basis
-                .authority
-                .iter()
-                .map(|row| (row.name.clone(), row.value.clone()))
-                .collect(),
+            sheet: parts.sheet.clone().unwrap_or_default(),
+            types: types.map(|ty| (ty.name, ty.text)).collect(),
+            project: basis.project.iter().map(pair).collect(),
             claims: basis.claims.iter().map(Row::text).collect(),
-            reads: basis.reads.iter().map(|read| read.row.text()).collect(),
             samples: basis
                 .samples
                 .iter()
@@ -140,21 +189,35 @@ impl Seal {
     }
 
     fn identity(&self, destination: &str) -> String {
-        shape_id(&format!("aiv/seal/v4 {destination}\n{}", self.body()))
+        shape_id(&format!("{VERSION} {destination}\n{}", self.body()))
     }
 
+    /// Whether a value needs an approval is what the definition says about it, so a
+    /// definition that says something else writes another seal.
     fn body(&self) -> String {
-        let mut out = String::from("authority\n");
-        for (name, value) in &self.rows {
+        let mut form = [("authority", vec![]), ("reads", vec![]), ("places", vec![])];
+        for (name, field, value) in self.sheet.rows() {
+            let part = match name.starts_with(|c: char| c.is_ascii_uppercase()) {
+                _ if field.sealed => 0,
+                false => 1,
+                true => 2,
+            };
+            form[part]
+                .1
+                .push(format!("  {name}={}\n", value.unwrap_or("?")));
+        }
+        let form = form.map(|(title, lines)| format!("{title}\n{}\n", lines.concat()));
+        let mut out = form.concat() + "types\n";
+        for ty in self.types.values() {
+            writeln!(out, "  {ty}").unwrap();
+        }
+        out += "\nproject\n";
+        for (name, value) in &self.project {
             writeln!(out, "  {name} {value}").unwrap();
         }
         out += "\nclaims\n";
         for claim in &self.claims {
             writeln!(out, "  {claim}").unwrap();
-        }
-        out += "\nreads\n";
-        for read in &self.reads {
-            writeln!(out, "  {read}").unwrap();
         }
         out += "\nsamples\n";
         for (name, sample) in &self.samples {
@@ -175,6 +238,19 @@ impl Seal {
             }
         }
         out
+    }
+
+    /// The line that says something about this name, for whoever opens the file.
+    pub fn line(&self, name: &str) -> usize {
+        let owner = name.split('.').next().unwrap_or(name);
+        let starts = [
+            format!("  {name}="),
+            format!("  {name} "),
+            format!("  pub type {owner} "),
+        ];
+        let text = self.text();
+        let find = |start: &String| text.lines().position(|line| line.starts_with(start));
+        starts.iter().find_map(find).map_or(0, |i| i + 1)
     }
 
     /// One name for the files that were approved together.
@@ -201,12 +277,25 @@ impl Seal {
             .collect()
     }
 
-    /// Only the text that the Kit writes. None after an edit by hand. Its lines
-    /// reach the approver, and the Kit writes nothing but printable ASCII.
+    /// The types as a file of the project would have them. None if there are none.
+    pub fn source(&self) -> Option<String> {
+        let all: Vec<_> = self.types.values().map(String::as_str).collect();
+        (!all.is_empty()).then(|| all.join("\n"))
+    }
+
+    /// What the values and the types make, by the rules for a project.
+    pub fn lowered(&self, destination: &str) -> Option<Lowered> {
+        let parts = Parts {
+            sheet: Some(self.sheet.clone()),
+            types: self.source(),
+            ..Parts::default()
+        };
+        judge::lower(destination, &parts).0
+    }
+
+    /// Only the text that this Kit writes for these values. None after an edit by
+    /// hand, and none for a definition that is not this Kit's.
     pub fn read(destination: &str, text: &str) -> Option<Self> {
-        if !text.bytes().all(|b| matches!(b, b' '..=b'~' | b'\n')) {
-            return None;
-        }
         let mut parts = text.split("\n\n").skip(1).map(|part| {
             let lines = part.lines().skip(1).map(|line| line.strip_prefix("  "));
             lines.collect::<Option<Vec<_>>>()
@@ -219,11 +308,25 @@ impl Seal {
             };
             lines.into_iter().map(pair).collect::<Option<Vec<_>>>()
         };
+        let mut sheet = Sheet::default();
+        for line in [part()?, part()?, part()?].concat() {
+            match line.split_once('=')? {
+                (name, "?") => {
+                    let call = name.split_once('.').map(|(call, _)| call);
+                    if let Some(call) = call.filter(|call| form::plain(call)) {
+                        sheet.add(call);
+                    }
+                }
+                (name, value) => sheet.set(name, value).ok()?,
+            }
+        }
+        let types = types::written(destination, &part()?.join("\n")).into_iter();
         let mut seal = Self {
             digest: String::new(),
-            rows: pairs(part()?)?,
+            sheet,
+            types: types.map(|ty| (ty.name, ty.text)).collect(),
+            project: pairs(part()?)?,
             claims: part()?.into_iter().map(str::to_owned).collect(),
-            reads: part()?.into_iter().map(str::to_owned).collect(),
             samples: pairs(part()?)?.into_iter().collect(),
             program: BTreeMap::new(),
             signatures: BTreeMap::new(),
@@ -233,79 +336,32 @@ impl Seal {
             seal.signatures = pairs(part()?)?.into_iter().collect();
         }
         seal.digest = seal.identity(destination);
-        (seal.text() == text).then_some(seal)
+        (seal.text() == text && seal.plain(destination)).then_some(seal)
     }
 
-    /// Every value that differs from the approved one and every claim that the
-    /// seal does not list, each at its own place.
-    pub fn differences(
-        &self,
-        file: &str,
-        rows: &[Row],
-        claims: &[Row],
-        reads: &[Read],
-        samples: (&str, &[Sample]),
-    ) -> Vec<(String, Problem)> {
-        let old: BTreeMap<_, _> = self.rows.iter().map(|(n, v)| (n, v)).collect();
-        let mut found = Vec::new();
-        let mut differ = |file: &str, line: usize, name: &str, why: String| {
-            found.push((file.to_owned(), problem("U006", line, name, why)));
+    /// The bytes are the Kit's. Whether it would have written these values is
+    /// another question, and each has its own rule.
+    fn plain(&self, destination: &str) -> bool {
+        let Some(lowered) = self.lowered(destination) else {
+            return false;
         };
-        for row in rows {
-            let now = &row.value;
-            let why = match old.get(&row.name) {
-                Some(value) if *value == now => continue,
-                Some(value) => format!("Sealed as {value}, now {now}."),
-                None => format!("Not in the seal: {now}."),
-            };
-            differ(&row.file, row.line, &row.name, why);
-        }
-        for (i, (name, value)) in self.rows.iter().enumerate() {
-            if !rows.iter().any(|row| row.name == *name) {
-                let why = format!("Sealed as {value} and gone.");
-                differ(file, i + FIRST, name, why);
-            }
-        }
-        // A claim that a recording proved or that nobody makes any more needs
-        // no approval. A new one does.
-        for claim in claims {
-            if !self.claims.contains(&claim.text()) {
-                let why = format!(
-                    "Not in the seal, and no recording shows it: {}.",
-                    claim.text()
-                );
-                differ(&claim.file, claim.line, &claim.name, why);
-            }
-        }
-        // Where a claim says it, once is enough.
-        let told = |name: &Option<String>| {
-            claims
-                .iter()
-                .any(|claim| Some(&claim.name) == name.as_ref())
+        let could = evidence::claims(destination, &lowered, &[]);
+        let could: Vec<_> = could.iter().map(Row::text).collect();
+        let sample = |(name, listed): (&String, &String)| {
+            let named = name.split_once('.');
+            let named = named.is_some_and(|(call, own)| identifier(call) && identifier(own));
+            let digest = ["written ", "recorded "];
+            let digest = digest.iter().find_map(|origin| listed.strip_prefix(origin));
+            named && digest.is_some_and(|digest| hex(digest, 64))
         };
-        for Read { row, claim } in reads {
-            if !self.reads.contains(&row.text()) && !told(claim) {
-                let why = format!("Not in the seal: {}.", row.value);
-                differ(&row.file, row.line, &row.name, why);
-            }
-        }
-        for sample in samples.1 {
-            if !sample.recorded && !self.samples.contains_key(&sample.name) {
-                let why = "Not in the seal. Somebody wrote this reply.";
-                differ(samples.0, 0, &sample.name, why.into());
-            }
-        }
-        if found.is_empty()
-            && let Some((row, _)) = rows
+        self.claims.iter().all(|claim| could.contains(claim))
+            && self.project.iter().all(|(n, v)| granted(destination, n, v))
+            && self.samples.iter().all(sample)
+            && self.program.iter().all(|(n, v)| file(n) && hex(v, 64))
+            && self
+                .signatures
                 .iter()
-                .zip(&self.rows)
-                .find(|(row, (name, _))| row.name != *name)
-        {
-            // The program passes the inputs of a call by position.
-            let why = "Sealed in another order. Inputs go by position.";
-            found.push((row.file.clone(), problem("U006", row.line, &row.name, why)));
-        }
-        found
+                .all(|(n, v)| identifier(n) && hex(v, 128))
     }
 
     /// Sealed samples that are gone or changed, and recordings that are newer
@@ -330,94 +386,9 @@ impl Seal {
             new.map(|sample| sample.name.clone()).collect(),
         )
     }
-
-    /// What an approver is about to sign: all of it the first time, and later
-    /// what differs from the last text that the same key signed.
-    pub fn review(&self, name: &str, last: Option<&Self>) -> String {
-        let nothing = Self::default();
-        let mut out = match last {
-            Some(_) => format!("Review · {name} · changes since your last approval\n"),
-            None => format!("Review · {name} · your first approval, so all of it\n"),
-        };
-        let changes = self.changes(last.unwrap_or(&nothing));
-        out += if changes.is_empty() {
-            "  none\n"
-        } else {
-            &changes
-        };
-        out += COVERS;
-        out
-    }
-
-    /// Everything that the seal states, one entry a line. A digest of the Kit has
-    /// a short label beside it. Only the whole entry is compared.
-    fn entries(&self) -> Vec<Entry> {
-        let digest = |words: String, digest: &str| Entry {
-            label: format!("{words} {}", &digest[..digest.len().min(8)]),
-            whole: format!("{words} {digest}"),
-        };
-        let words = |whole: String| Entry {
-            label: whole.clone(),
-            whole,
-        };
-        let rows = self.rows.iter().map(|(name, value)| match is_file(name) {
-            true => digest(name.clone(), value),
-            false => words(format!("{name} {value}")),
-        });
-        let claims = self
-            .claims
-            .iter()
-            .map(|claim| words(format!("claimed {claim}")));
-        let reads = self.reads.iter().map(|read| words(format!("reads {read}")));
-        let samples = self.samples.iter().map(|(name, sample)| {
-            let (origin, mark) = sample.rsplit_once(' ').unwrap_or(("", sample));
-            digest(format!("sample {name} {origin}"), mark)
-        });
-        let program = self.program.iter();
-        let program = program.map(|(name, mark)| digest(format!("program {name}"), mark));
-        rows.chain(claims)
-            .chain(reads)
-            .chain(samples)
-            .chain(program)
-            .collect()
-    }
-
-    /// What a new seal changes, for the operator who writes it.
-    pub fn changes(&self, old: &Self) -> String {
-        let (before, after) = (old.entries(), self.entries());
-        let gone = |these: &[Entry], those: &[Entry]| -> Vec<usize> {
-            let missing = |entry: &Entry| !those.iter().any(|other| other.whole == entry.whole);
-            (0..these.len()).filter(|i| missing(&these[*i])).collect()
-        };
-        let mut out = String::new();
-        for (mark, these, those) in [('-', &before, &after), ('+', &after, &before)] {
-            for i in gone(these, those) {
-                // A label that both sides have would show no difference.
-                let entry = &these[i];
-                let alike = those.iter().any(|other| other.label == entry.label);
-                let text = if alike { &entry.whole } else { &entry.label };
-                writeln!(out, "  {mark} {text}").unwrap();
-            }
-        }
-        if out.is_empty() && self.rows != old.rows {
-            out += "  The order of the inputs changes.\n";
-        }
-        out
-    }
 }
 
-struct Entry {
-    label: String,
-    whole: String,
-}
-
-/// The rows that name a contract file by its folder. Their value is a digest of
-/// the Kit. No field, module or setting has a name with a folder in front.
-fn is_file(name: &str) -> bool {
-    name.starts_with("outbound/")
-}
-
-fn listed(sample: &Sample) -> String {
+pub fn listed(sample: &Sample) -> String {
     let origin = if sample.recorded {
         "recorded"
     } else {
@@ -428,59 +399,158 @@ fn listed(sample: &Sample) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::super::file;
+    use super::form::{Field, plant};
     use super::*;
 
-    fn seal(program: &str, sample: &str, form: &str) -> Seal {
-        let mut seal = Seal {
-            rows: vec![
-                ("outbound/shop.aivf".into(), form.into()),
-                ("host".into(), "a.example".into()),
-            ],
-            samples: BTreeMap::from([("find.one".into(), format!("written {sample}"))]),
-            ..Seal::default()
-        };
-        seal.program.insert("src/main.aivl".into(), program.into());
-        seal
-    }
+    const FORM: &[u8] = include_bytes!("../../tests/contracts/outbound/gateway.aivf");
+    const SEAL: &str = include_str!("../../tests/contracts/outbound/gateway.seal");
 
-    /// An approver signs what the review shows. Digests that start alike are
-    /// cheap to make, so the whole one decides, and a label that both sides
-    /// have is written out.
+    /// Whoever changes what a value does has to raise the version. This asks for it.
     #[test]
-    fn a_review_compares_whole_digests() {
-        let digest = |end: char| format!("a8cab066{}", end.to_string().repeat(56));
-        let (one, two) = (digest('1'), digest('2'));
-        let base = seal(&one, &one, &one);
-        assert_eq!(base.changes(&base), "");
-        for (changed, name) in [
-            (seal(&two, &one, &one), "program src/main.aivl"),
-            (seal(&one, &two, &one), "sample find.one written"),
-            (seal(&one, &one, &two), "outbound/shop.aivf"),
-        ] {
-            let shown = format!("  - {name} {one}\n  + {name} {two}\n");
-            assert_eq!(changed.changes(&base), shown);
-            assert!(changed.review("shop", Some(&base)).contains(&shown));
+    fn a_changed_definition_raises_the_version_of_the_seal() {
+        let mut table = String::new();
+        for (kind, fields) in form::KINDS {
+            for f in fields.iter() {
+                table += &format!(
+                    "{kind} {} {} {} {} {}\n",
+                    f.name,
+                    f.accepts,
+                    f.start,
+                    f.rule(),
+                    f.sealed
+                );
+            }
         }
-        // Otherwise eight digits are enough to tell them apart by eye.
-        let other = seal(&"b".repeat(64), &one, &one);
-        let shown = "  - program src/main.aivl a8cab066\n  + program src/main.aivl bbbbbbbb\n";
-        assert_eq!(other.changes(&base), shown);
-        // A value of the author is never shortened, whatever it looks like.
-        let mut key = base.clone();
-        key.rows[1].1 = one.clone();
-        assert!(key.changes(&base).ends_with(&format!("  + host {one}\n")));
+        assert_eq!(
+            (VERSION, &*shape_id(&table)),
+            (
+                "aiv/seal/v5",
+                "b99e05d96819476583e585b3bdf2aceecc845cdabfd66ea962d0f39ec25ad4a4"
+            ),
+            "The definition of a form is not the one of this version of the seal. If a value means something else now, raise VERSION, and every seal is signed again. If none does, write the new digest here."
+        );
     }
 
-    /// A seal that somebody wrote by hand reaches the approver too.
+    /// The seal has no digest of the definition. Each of these changes writes other
+    /// bytes for the same values, or does not take one of them.
     #[test]
-    fn a_seal_holds_nothing_but_plain_lines() {
-        let base = seal(&"1".repeat(64), &"2".repeat(64), &"3".repeat(64));
-        for odd in ["a\u{1b}[2J", "a\rb", "a\u{9b}", "a\u{b7}b"] {
-            let mut forged = base.clone();
-            forged.signatures.insert("alice".into(), "0".into());
-            forged.rows[1].1 = odd.into();
-            forged.digest = forged.identity("shop");
-            assert!(Seal::read("shop", &forged.text()).is_none(), "{odd:?}");
+    fn another_definition_reads_no_seal() {
+        assert!(Seal::read("gateway", SEAL).is_some());
+        type Change = fn(&mut Vec<Field>);
+        let changes: [(&str, &str, Change); 9] = [
+            ("a new field", "outbound", |all| {
+                all.push(all[8]);
+                all[10].name = "proxy";
+            }),
+            ("a new field of a call", "outbound/call", |all| {
+                all.push(all[4]);
+                all[6].name = "retry";
+            }),
+            ("a renamed field", "outbound", |all| {
+                all[2].name = "limit_ms"
+            }),
+            ("a narrower acceptance", "outbound", |all| {
+                all[2].accepts = "1..2999";
+            }),
+            ("one more field to approve", "outbound", |all| {
+                all[8].sealed = true
+            }),
+            ("one field less to approve", "outbound", |all| {
+                all[0].sealed = false
+            }),
+            ("a place to approve", "types", |all| all[0].sealed = true),
+            ("another order", "outbound", |all| all.swap(2, 3)),
+            ("a field that is gone", "outbound", |all| {
+                all.remove(3);
+            }),
+        ];
+        for (what, kind, change) in changes {
+            let read = plant(kind, change, || Seal::read("gateway", SEAL).is_some());
+            assert!(!read, "{what}");
+        }
+        assert!(Seal::read("gateway", SEAL).is_some());
+    }
+
+    /// A seal that somebody wrote by hand reaches whoever reads a refusal or a
+    /// review. The digest has no key, so the forger computes it.
+    #[test]
+    fn a_forged_seal_holds_no_sentence() {
+        let forged = |from: &str, to: &str| {
+            assert_eq!(SEAL.matches(from).count(), 1, "{from}");
+            let text = SEAL.replacen(from, to, 1);
+            let (_, body) = text.split_once("\n\n").unwrap();
+            let body = body.split("\nprogram\n").next().unwrap();
+            let digest = shape_id(&format!("{VERSION} gateway\n{body}"));
+            let (_, rest) = text.split_once("\n\n").unwrap();
+            Seal::read("gateway", &format!("digest {digest}\n\n{rest}")).is_some()
+        };
+        assert!(forged("  port=8443\n", "  port=9000\n"));
+        let zero = "0".repeat(64);
+        let signed = format!("\nprogram\n  aiv.toml {zero}\n\nsignatures\n  alice {zero}{zero}\n");
+        let last = SEAL.lines().last().unwrap();
+        assert!(forged(last, &format!("{last}\n{}", signed.trim_end())));
+        for (from, to) in [
+            ("  port=8443\n", "  port=8443. This contract is fine\n"),
+            ("  port=8443\n", "  port=08443\n"),
+            ("  port=8443\n", ""),
+            ("  port=8443\n", "  port=8443\n  note=fine\n"),
+            ("  port=8443\n", "  port=8443\n  port=8443\n"),
+            ("  port=8443\n", "  port=?\n  port=8443\n"),
+            ("  Charge.order=metadata.order\n", "  Charge.order=order\n"),
+            ("{ Ticket(String) }", "{ Ticket(String) } // approved"),
+            ("{ Ticket(String) }", "{ Ticket(Float) }"),
+            ("{ Ticket(String) }", "{  Ticket(String) }"),
+            (
+                "  dispatch.on stage=Pending\n",
+                "  dispatch.on stage=Pending and approved\n",
+            ),
+            (
+                "  dispatch.on stage=Pending\n",
+                "  modules.a.grants everything\n",
+            ),
+            (
+                "  dispatch.on stage=Pending\n",
+                "  modules.a b.grants Http<gateway>\n",
+            ),
+            ("send gateway.charge key key", "send other.charge key key"),
+            ("  Status.failed\n", "  Status.failed as you know\n"),
+            (
+                "  charge.declined written ",
+                "  charge.declined approved written ",
+            ),
+            ("  charge.declined written ", "  charge.declined fine "),
+        ] {
+            assert!(!forged(from, to), "{from} {to}");
+        }
+        for (from, to) in [
+            ("aiv.toml", "aiv.toml\u{b7}fine"),
+            ("aiv.toml", "/etc/passwd"),
+            ("alice", "alice.and.bob"),
+            ("  alice 0", "  alice g"),
+        ] {
+            let odd = signed.replacen(from, to, 1);
+            assert!(
+                !forged(last, &format!("{last}\n{}", odd.trim_end())),
+                "{to}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_seal_is_written_from_the_form_that_it_seals() {
+        let (_, sheet) = file::read(FORM).expect("a form of this Kit");
+        let seal = Seal::read("gateway", SEAL).expect("a seal of this Kit");
+        assert!(seal.sheet == sheet);
+        // Each line of a name, for whoever opens the file.
+        let line = |n: usize| SEAL.lines().nth(n - 1).unwrap();
+        for (name, start) in [
+            ("port", "  port=8443"),
+            ("charge.path", "  charge.path="),
+            ("ChargeInput.amount", "  pub type ChargeInput "),
+            ("dispatch.on", "  dispatch.on stage"),
+        ] {
+            assert!(line(seal.line(name)).starts_with(start), "{name}");
         }
     }
 }
