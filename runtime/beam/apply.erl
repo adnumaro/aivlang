@@ -3,12 +3,13 @@
 
 %% Answer one question of the dispatcher about the program, in a process that
 %% starts without a credential, a database address or a key. This module, the
-%% program's compiled modules and the question arrive over one pipe, and the
-%% answer leaves through it. No file takes part, so there is none to read,
+%% Kit's search, the program's compiled modules and the question arrive over one
+%% pipe, and the answer leaves through it. No file takes part, so there is none to read,
 %% replace or block. The host and the client are not in the program.
 main(Port) ->
     code:del_path("."),
-    [Beams, Question] = [receive {Port, {data, Bytes}} -> binary_to_term(Bytes) end || _ <- [program, question]],
+    [Kit, Beams, Question] = [receive {Port, {data, Bytes}} -> binary_to_term(Bytes) end || _ <- [kit, program, question]],
+    [{module, Name} = code:load_binary(Name, atom_to_list(Name) ++ ".beam", Bytes) || {Name, Bytes} <- Kit],
     port_command(Port, term_to_binary(answer(Question, maps:from_list(Beams)))),
     halt(0).
 
@@ -27,10 +28,11 @@ answer({Module, Function, Arguments}, Beams) ->
     end,
     Parent = self(),
     Heap = #{size => 4000000, kill => true, error_logger => false},
+    {Before, _} = statistics(reductions),
     {Pid, Ref} = spawn_opt(fun() ->
         Parent ! {self(), apply(Module, Function, Arguments)}
     end, [monitor, {max_heap_size, Heap}]),
-    finish(Pid, Ref).
+    finish(Pid, Ref, Before + 50000000).
 
 %% A console program with outbound calls runs in the process that holds its
 %% credential, and the entry of a transaction host in the one that holds the
@@ -49,14 +51,16 @@ lines(Refused) ->
 %% the work that it did, not the time that passed. A busy machine can give it
 %% no time at all, and that says nothing about the program. The dispatcher
 %% bounds the time. The limit is about 25 times the work of decoding 1 MB of JSON.
-finish(Pid, Ref) ->
+%% A search of a pattern works in a process of its own, so count all of them.
+%% Nothing else runs here.
+finish(Pid, Ref, Limit) ->
     receive
         {Pid, Result} -> Result;
         {'DOWN', Ref, process, Pid, _} -> halt(70)
     after 10 ->
-        case process_info(Pid, reductions) of
-            {_, Work} when Work > 50000000 -> halt(70);
-            _ -> finish(Pid, Ref)
+        case statistics(reductions) of
+            {Work, _} when Work > Limit -> halt(70);
+            _ -> finish(Pid, Ref, Limit)
         end
     end.
 
@@ -67,6 +71,9 @@ finish(Pid, Ref) ->
 %% reference to a function outside the module and code that runs while loading
 %% have no entry in the import table, so the instructions are read as well.
 reach([], _, _, Loads, Refused) -> {Loads, Refused};
+%% The Kit brings this one itself and nothing checks it. Here it is a stranger.
+reach([aiv_search | Rest], Beams, Allowed, Loads, Refused) ->
+    reach(Rest, Beams, Allowed, Loads, [{aiv_search, "has the name of a module of the Kit"} | Refused]);
 reach([Module | Rest], Beams, Allowed, Loads, Refused) when is_map_key(Module, Loads) ->
     reach(Rest, Beams, Allowed, Loads, Refused);
 reach([Module | Rest], Beams, Allowed, Loads, Refused) when not is_map_key(Module, Beams) ->
@@ -116,6 +123,8 @@ permitted({erlang, Name, Arity}) ->
         {iolist_to_binary,1},{list_to_binary,1},{list_to_bitstring,1},{list_to_float,1},{list_to_integer,1},
         {list_to_tuple,1},{tuple_to_list,1},
         {error,1},{error,2},{throw,1},{raise,3},{get_module_info,1},{get_module_info,2}]);
+%% It starts processes, and only for a search that ends with its caller.
+permitted({aiv_search, run, 4}) -> true;
 permitted({Module, _, _}) ->
     lists:member(Module, [lists, maps, binary, string, unicode, math, re]).
 

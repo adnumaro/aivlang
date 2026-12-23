@@ -25,11 +25,13 @@ held([], Files) -> Files;
 %% and the program become data that it passes on to another process, already
 %% framed for that process's pipe.
 held(["dispatch"], Files) ->
-    {Host, Program} = lists:partition(fun(File) ->
+    {Host, Rest} = lists:partition(fun(File) ->
         lists:member(File, ["aiv_entry.beam", "aiv_outbound.beam"])
     end, Files),
-    ok = file:write_file("child.bin",
-        [[<<(byte_size(Part)):32>>, Part] || Part <- [checker(), term_to_binary(beams(Program))]]),
+    %% The one module of the Kit that the child loads without a check goes apart.
+    {Kit, Program} = lists:partition(fun(File) -> File =:= "aiv_search.beam" end, Rest),
+    ok = file:write_file("child.bin", [[<<(byte_size(Part)):32>>, Part]
+        || Part <- [checker(), term_to_binary(beams(Kit)), term_to_binary(beams(Program))]]),
     Host;
 %% The program shares a process with a credential or a storage key. Package it
 %% only if no module reaches past what the Kit provides. Only the modules named
@@ -37,7 +39,7 @@ held(["dispatch"], Files) ->
 %% whatever its name.
 held(["shared"], Files) ->
     {module, aiv_apply} = code:load_binary(aiv_apply, "aiv_apply.erl", checker()),
-    Trusted = ["aiv_entry", "aiv_outbound", "aiv_rt", "aiv_bridge", "gleam@string", "gleam_stdlib",
+    Trusted = ["aiv_entry", "aiv_outbound", "aiv_rt", "aiv_search", "aiv_bridge", "gleam@string", "gleam_stdlib",
                "Elixir.Decimal", "Elixir.Decimal.Context", "Elixir.Process"],
     Checked = [File || File <- Files, not lists:member(filename:rootname(File), Trusted)],
     case aiv_apply:shared(maps:from_list(beams(Checked))) of
@@ -60,6 +62,7 @@ imports(File) ->
 
 builtin("aiv_rt") -> true;
 builtin("aiv_json") -> true;
+builtin("aiv_search") -> true;
 builtin("aiv_outbound") -> true;
 builtin("aiv@" ++ _) -> true;
 builtin(_) -> false.

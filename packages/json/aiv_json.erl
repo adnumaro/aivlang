@@ -54,7 +54,7 @@ matches(Text, Regex) when byte_size(Regex) =< 1024 ->
         Budget = budget(Regex, byte_size(Text)),
         true ?= Budget > 0,
         Levels = 16777216 div (3 * (144 + 16 * groups(Regex))),
-        search(Text, Pattern, [{capture, none}, {match_limit_recursion, Levels}], Budget)
+        aiv_search:run(Text, Pattern, [{capture, none}, {match_limit_recursion, Levels}], Budget)
     else _ -> false end;
 matches(_, _) -> false.
 %% The reductions for one search. OTP charges a long scan of one class as a single
@@ -77,38 +77,6 @@ budget(Regex, Size) ->
         not Uncounted -> min(1000000, 200000000000 div max(Size, 1));
         Size =< 2048 -> min(10000, 10000000 div max(Size, 1));
         true -> 0
-    end.
-%% The search reports its own reductions, so the load of the machine decides
-%% nothing. A second process looks at it, ends it past the budget and ends with
-%% the caller. The caller has no link and gets one message.
-search(Text, Pattern, Limits, Budget) ->
-    Caller = self(),
-    Search = fun() ->
-        Fits = try re:run(Text, Pattern, Limits) =:= match catch error:_ -> false end,
-        {_, Used} = process_info(self(), reductions),
-        exit({Fits, Used})
-    end,
-    {_, Watch} = spawn_monitor(fun() ->
-        process_flag(trap_exit, true),
-        monitor(process, Caller),
-        exit(watch(Search, spawn_link(Search), Budget, 0))
-    end),
-    receive {'DOWN', Watch, _, _, Fits} -> Fits =:= true end.
-%% A look adds up to 20 reductions to the search. So the watch allows 100 for each,
-%% and a search that fits thanks to them runs again and nobody looks.
-watch(Search, Pid, Budget, Looks) ->
-    Allowed = Budget + 100 * Looks,
-    receive
-        {'EXIT', Pid, {true, Used}} when Used > Budget, Used =< Allowed ->
-            Again = spawn_link(Search),
-            receive {'EXIT', Again, {true, Exact}} -> Exact =< Budget; _ -> false end;
-        {'EXIT', Pid, {true, Used}} -> Used =< Budget;
-        _ -> false
-    after 5 + 5 * Looks ->
-        case process_info(Pid, reductions) of
-            {_, Used} when Used > Allowed -> false;
-            _ -> watch(Search, Pid, Budget, Looks + 1)
-        end
     end.
 %% The groups of a pattern that compiles. {0} skips it. \E and the line break end
 %% a \Q or a comment that it leaves open. The last group always matches, so the

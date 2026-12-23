@@ -4,7 +4,7 @@ import { siteHeader, siteStyles } from './shell.mjs'
 export const homeRelease = {
   version: '0.3.0-dev.11',
   status: 'Development build',
-  notesDigest: 'e8cf87c7e358143d82fee8f53bb23e6717a29f530b73b28c6c6955785100cfdb'
+  notesDigest: 'd1610c0929a82c0e778a41abbf8a6aa0a21381f8c18248e5c868c8cc475ab5e7'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'

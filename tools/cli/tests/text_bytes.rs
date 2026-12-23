@@ -276,8 +276,10 @@ fn a_long_text_fits_a_repeated_group_and_an_explosion_is_cut() {
 const GROUPS: &str = r#"#!/usr/bin/env escript
 %%! -noinput -kernel logger_level none
 main([]) ->
-    {ok, M, Beam} = compile:file("aiv_json.erl", [binary, report]),
-    {module, M} = code:load_binary(M, "aiv_json.erl", Beam),
+    [M, _] = [begin
+        {ok, Name, Beam} = compile:file(File, [binary, report]),
+        {module, Name} = code:load_binary(Name, File, Beam), Name
+    end || File <- ["aiv_json.erl", "aiv_search.erl"]],
     persistent_term:put(run, fun(_, _, Limits) -> persistent_term:put(limits, Limits), match end),
     %% What `matches` allows the engine for one pattern.
     Levels = fun(Regex) ->
@@ -327,8 +329,10 @@ main([]) ->
 const SEARCH: &str = r#"#!/usr/bin/env escript
 %%! -noinput +S 2:2
 main([]) ->
-    {ok, M, Beam} = compile:file("aiv_json.erl", [binary, report]),
-    {module, M} = code:load_binary(M, "aiv_json.erl", Beam),
+    [M, _] = [begin
+        {ok, Name, Beam} = compile:file(File, [binary, report]),
+        {module, Name} = code:load_binary(Name, File, Beam), Name
+    end || File <- ["aiv_json.erl", "aiv_search.erl"]],
     persistent_term:put(used, fun(Used) -> Used end),
     Copy = fun binary:copy/2,
     Explodes = <<(Copy(<<"(?:a|a)">>, 14))/binary, "[bc]">>,
@@ -395,11 +399,18 @@ main([]) ->
     io:format("ok~n").
 "#;
 
-/// Compile the binding with some calls replaced and run a program that uses it.
+/// Write the two modules of the binding with some calls replaced and run a
+/// program that uses them. `endless.erl` starts as a copy of the first one.
 fn with_binding(files: &[(&str, &[(&str, &str)])], program: &str) -> std::process::Output {
     let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("aiv_json.erl"), aiv_json::BEAM).unwrap();
+    fs::write(dir.path().join("aiv_search.erl"), aiv_json::SEARCH).unwrap();
     for (name, edits) in files {
-        let mut source = include_str!("../../../packages/json/aiv_json.erl").to_owned();
+        let mut source = match *name {
+            "aiv_search.erl" => aiv_json::SEARCH,
+            _ => aiv_json::BEAM,
+        }
+        .to_owned();
         for (from, to) in *edits {
             assert_eq!(source.matches(from).count(), 1, "{from}");
             source = source.replace(from, to);
@@ -423,7 +434,7 @@ fn the_groups_of_a_pattern_set_a_limit_that_holds_16_mb() {
         "re:run(Text, Pattern,",
         "(persistent_term:get(run))(Text, Pattern,",
     );
-    let out = with_binding(&[("aiv_json.erl", &[seen])], GROUPS);
+    let out = with_binding(&[("aiv_search.erl", &[seen])], GROUPS);
     assert!(out.status.success(), "{out:?}");
     assert_eq!(String::from_utf8_lossy(&out.stdout), "ok\n");
 }
@@ -438,7 +449,7 @@ fn a_search_ends_alone_and_with_its_caller() {
     );
     let endless = ("min(1000000, 200000000000 div max(Size, 1))", "1 bsl 60");
     let out = with_binding(
-        &[("aiv_json.erl", &[used]), ("endless.erl", &[endless])],
+        &[("aiv_search.erl", &[used]), ("endless.erl", &[endless])],
         SEARCH,
     );
     assert!(out.status.success(), "{out:?}");
@@ -454,8 +465,10 @@ fn a_refused_pattern_would_print_the_text() {
     let program = r#"#!/usr/bin/env escript
 %%! -noinput
 main([]) ->
-    {ok, M, Beam} = compile:file("aiv_json.erl", [binary]),
-    {module, M} = code:load_binary(M, "aiv_json.erl", Beam),
+    [M, _] = [begin
+        {ok, Name, Beam} = compile:file(File, [binary]),
+        {module, Name} = code:load_binary(Name, File, Beam), Name
+    end || File <- ["aiv_json.erl", "aiv_search.erl"]],
     false = M:matches(binary:copy(<<"MARKER">>, 10000), <<"(*LIMIT_HEAP=1000)^(MARKER)+$">>),
     false = M:matches(binary:copy(<<"RECURSE\\n">>, 10000), <<"^(?>(?R)?)!">>),
     timer:sleep(500).

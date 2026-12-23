@@ -24,6 +24,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk check` reports a row whose name has a letter outside ASCII, such as `été = 1`, with P001. In 0.3.0-dev.8 to 0.3.0-dev.10 the Kit stopped there with an internal error.
 
+- `text.matches` and `json.matches` keep their [limit of work](docs/research/arm64.md#time-of-one-match) in all three places where the Kit checks the compiled program: a transaction host, a console program with outbound calls and an operation of the queue. The part of the search that starts processes is a small module of the Kit. It is the only module that an operation of the queue uses [without a check](docs/research/outbound.md#keep-the-program-away-from-the-credentials), and `aiv_search` is now a reserved module name.
+
 - The [review record](docs/research/escapes.md) adds the cases O5 to O34 and W1, which review, measurement and a test with made-up orders found in this work. W1 is open: a page whose action is not called `save` passes `aivk check` and answers 503.
 
 ## 0.3.0-dev.10

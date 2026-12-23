@@ -27,7 +27,8 @@ main(_) ->
         %% The Kit's runtime and packages, past what they offer to a program.
         {"t(X) -> aiv_rt:observe_once(X).", "calls aiv_rt:observe_once/1"},
         {"t(X) -> aiv_rt:handle_call(X, X, X).", "calls aiv_rt:handle_call/3"},
-        {"t(X) -> 'Elixir.Decimal':new(X).", "calls Elixir.Decimal:new/1"}
+        {"t(X) -> 'Elixir.Decimal':new(X).", "calls Elixir.Decimal:new/1"},
+        {"t(X) -> aiv_search:watch(X, X, X, X).", "calls aiv_search:watch/4"}
     ],
     Accepted = [
         "t(X) -> aiv_outbound:'shop@find'(X).",
@@ -36,6 +37,7 @@ main(_) ->
         "t(_) -> aiv_rt:now().",
         "t(X) -> aiv_rt:commit_once(X, X, X, X).",
         "t(X) -> aiv_bridge:decimal_add(X, X).",
+        "t(X) -> aiv_search:run(X, X, X, X).",
         "t(X) -> lists:map(fun aiv@flow:step/1, maps:keys(X))."
     ],
     [differs(Code, Why, answer(Code)) || {Code, Why} <- Refused],

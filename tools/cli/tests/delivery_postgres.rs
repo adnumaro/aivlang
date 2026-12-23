@@ -1507,6 +1507,66 @@ fn an_entry_that_also_holds_the_operations_is_delivered() {
     assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_good-1", "")]);
 }
 
+/// A search runs in processes of its own. The vote of the transaction host uses
+/// one beside the storage key, and settle uses one in the child, on a text that
+/// it read from JSON. Both answer False past the work that a search may use.
+#[test]
+fn a_vote_and_a_conclusion_may_search_a_text() {
+    let trial = Trial::empty();
+    let app = trial.variant("app", |text| {
+        text.swap(
+            "[modules.payment]\nimports = [\"aiv/tx\", ",
+            "[modules.payment]\nimports = [\"aiv/text\", \"aiv/tx\", ",
+        )
+        .swap(
+            "[modules.adapter]\nimports = [",
+            "[modules.adapter]\nimports = [\"aiv/json\", \"aiv/text\", ",
+        )
+        .swap(
+            "  next.stage == Confirmed && ",
+            "  !text.matches(next.order,\"^good-[0-9]+$\") && !text.matches(next.order,\"\\\\d+-|!$\") -> Reject(\"order\")\n  next.stage == Confirmed && ",
+        )
+        .swap(
+            "Succeeded -> Payment(..p, stage: Confirmed, reference: charge.id)",
+            "Succeeded -> Payment(..p, stage: Confirmed, reference: both(charge.id))",
+        )
+        .swap(
+            "named code kind = case code",
+            &format!(
+                "both id =\n  let near = said(5651)\n  let past = said(5652)\n  f\"$id $near $past\"\n\n{}\nnamed code kind = case code",
+                include_str!("delivery/fits.aivl")
+            ),
+        )
+    });
+    trial.operator("deploy", &app, &[]);
+    assert_eq!(trial.install(&[])["skipped"], 0);
+    let built = trial.quiet(Command::new(KIT).arg("build").arg(&app).output().unwrap());
+    assert!(built.status.success(), "{built:?}");
+    trial.commit(&[("p1", "good-1")]);
+    assert_eq!(
+        counts(&trial.dispatch(&app)),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+    assert_eq!(
+        trial.stages(&["p1"]),
+        [row("Confirmed", "ch_good-1 yes no", "")]
+    );
+    let open = |key: &str, order: String| {
+        json!({"id":format!("open-{key}"),"key":key,"version":0,"value":{
+            "stage":"Pending","order":order,"amount":1200,"currency":"eur","reference":"","reason":""}})
+    };
+    let said: Vec<_> = trial
+        .ask(&[
+            open("p2", "1".repeat(5651) + "!"),
+            open("p3", "1".repeat(5652) + "!"),
+            open("p4", "bad".into()),
+        ])
+        .iter()
+        .map(|reply| reply["commit"] == true)
+        .collect();
+    assert_eq!(said, [true, false, false]);
+}
+
 /// Only the order lost-1 gets a reason of 1 MiB.
 fn one_large_conclusion(text: String) -> String {
     without_lookup(text).swap("outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)", "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown, reason: noted(p.order))\n\nnoted order = case order\n  \"lost-1\" -> grown(\"x\",20)\n  _ -> \"\"\n\ngrown text times = case times\n  0 -> text\n  _ -> grown(f\"$text$text\",times - 1)")

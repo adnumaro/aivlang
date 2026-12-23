@@ -1135,6 +1135,7 @@ fn build(program: &Program, stage: &Path, i: usize) -> Result<Built> {
         .collect();
     modules.push(("aiv_rt".into(), aiv_runtime::RUNTIME.into()));
     modules.push(("aiv_json".into(), aiv_json::BEAM.into()));
+    modules.push(("aiv_search".into(), aiv_json::SEARCH.into()));
     Ok(Built {
         modules,
         entry: backend::beam_name(&program.entry),

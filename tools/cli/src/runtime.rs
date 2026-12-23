@@ -537,12 +537,30 @@ pub(crate) fn compile_with_admin(
         files.push(file);
     }
     tool(app, "erlc", dir, &files)?;
+    // The packager trusts a few modules by name, and only the Kit adds those
+    // from here on. So the compiler may leave nothing but what it was given.
+    // Repartitioning has compiled the former program into this folder.
+    for made in fs::read_dir(dir)? {
+        let file = made?.file_name().to_string_lossy().into_owned();
+        if let Some(name) = file.strip_suffix(".beam")
+            && !name.starts_with("aivold@@")
+            && !files.contains(&format!("{name}.erl"))
+        {
+            return Err(Diagnostic::project(
+                "N105",
+                format!(
+                    "The compiled program has a module {name} that its source does not have. The compiler is at fault. Report it. Nothing was built."
+                ),
+            ));
+        }
+    }
     for module in app.builtins.values() {
         let file = format!("{}.erl", backend::beam_name(&module.name));
         fs::write(dir.join(file), backend::generate(module))?;
     }
     fs::write(dir.join("aiv_rt.erl"), aiv_runtime::RUNTIME)?;
     fs::write(dir.join("aiv_json.erl"), aiv_json::BEAM)?;
+    fs::write(dir.join("aiv_search.erl"), aiv_json::SEARCH)?;
     if !app.outbound.is_empty() {
         let file = format!("{}.erl", outbound::HOST);
         fs::write(dir.join(file), outbound::host(&app.outbound))?;

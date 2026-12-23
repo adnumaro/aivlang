@@ -153,6 +153,7 @@ fn scan(
             || (name.starts_with("aiv/") && !(extension == gleam::EXT && gleam::supported(&name)))
             || name == "aiv_rt"
             || name == "aiv_json"
+            || name == "aiv_search"
             || name == "aiv_entry"
             || name == "aiv_bridge"
             || name == "gleam"

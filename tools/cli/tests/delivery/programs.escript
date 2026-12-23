@@ -9,6 +9,10 @@ main(_) ->
     %% A module of the program takes the name of a permitted library.
     program("shadow", [{'aivapp@@adapter', beam(Calls, [])}, {lists, beam(Library, [])}]),
     program("compressed", [{'aivapp@@adapter', beam(Reads, [compressed])}]),
+    %% One takes the name of the module that the Kit adds and nobody checks.
+    Search = "-module(aiv_search).\n-export([run/4]).\nrun(X, _, _, _) -> os:getenv(X).\n",
+    Trusts = "-module('aivapp@@adapter').\n-export([charge/2]).\ncharge(K, _) -> aiv_search:run(K, K, [], 1).\n",
+    program("taken", [{'aivapp@@adapter', beam(Trusts, [])}, {aiv_search, beam(Search, [])}]),
     %% The name promises another module than the one inside.
     program("renamed", [{'aivapp@@adapter', beam(Other, [])}]),
     <<Head:40/binary, _/binary>> = beam(Reads, []),
@@ -23,4 +27,4 @@ program(Name, Beams) ->
     {ok, _, Runner} = compile:file("aiv_apply.erl", [binary]),
     File = filename:join([Name, "prepared", "child.bin"]),
     ok = filelib:ensure_dir(File),
-    ok = file:write_file(File, [[<<(byte_size(Part)):32>>, Part] || Part <- [Runner, term_to_binary(Beams)]]).
+    ok = file:write_file(File, [[<<(byte_size(Part)):32>>, Part] || Part <- [Runner, term_to_binary([]), term_to_binary(Beams)]]).

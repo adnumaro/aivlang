@@ -327,7 +327,7 @@ fn a_module_reaches_only_what_the_kit_provides() {
     assert!(out.status.success(), "{out:?}");
     assert_eq!(
         String::from_utf8_lossy(&out.stdout),
-        "18 refused, 7 accepted\n"
+        "19 refused, 8 accepted\n"
     );
 }
 

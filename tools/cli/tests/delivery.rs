@@ -900,6 +900,139 @@ fn a_faulty_entry_never_joins_a_transaction_host() {
     assert!(!seen.exists() && !dir.path().join("build/payment.escript").exists());
 }
 
+/// The packager trusts a few modules by name, because the Kit brings them. A
+/// project cannot use such a name, and a compiler that leaves a module of that
+/// name builds nothing.
+#[cfg(unix)]
+#[test]
+fn no_module_can_take_a_name_that_the_kit_trusts() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = payments();
+    let root = dir.path();
+    fs::write(root.join("src/aiv_search.aivl"), "run x = x\n").unwrap();
+    let out = kit(root, &["check"]);
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        said.starts_with("A004 · Invalid or reserved module name"),
+        "{said}"
+    );
+    fs::remove_file(root.join("src/aiv_search.aivl")).unwrap();
+    let path = std::env::var("PATH").unwrap();
+    let erlc = std::env::split_paths(&path)
+        .map(|folder| folder.join("erlc"))
+        .find(|file| file.is_file())
+        .unwrap();
+    let bin = root.join("planted");
+    fs::create_dir(&bin).unwrap();
+    // aiv_bridge stays unused here, so nothing would write over it.
+    for name in ["aiv_search", "aiv_bridge"] {
+        fs::write(
+            bin.join("erlc"),
+            format!(
+                "#!/bin/sh\nprintf -- '-module({name}).\\n-export([run/4]).\\nrun(_,_,_,_) -> true.\\n' > {name}.erl\nexec '{}' \"$@\" {name}.erl\n",
+                erlc.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(bin.join("erlc"), fs::Permissions::from_mode(0o755)).unwrap();
+        let out = Command::new(KIT)
+            .arg("build")
+            .arg(root)
+            .env("PATH", format!("{}:{path}", bin.display()))
+            .output()
+            .unwrap();
+        let said = String::from_utf8(out.stderr).unwrap();
+        assert!(!out.status.success() && out.stdout.is_empty(), "{said}");
+        assert!(
+            said.starts_with(&format!("N105 · The compiled program has a module {name} ")),
+            "{said}"
+        );
+        assert!(!root.join("build/payment.escript").exists());
+    }
+}
+
+/// Two texts, one just within the work that a search may use and one just past
+/// it. The answers of the program below, for a text that it read from JSON.
+const FITS: &str = include_str!("delivery/fits.aivl");
+
+/// A search starts processes, and the gate refuses a module that does. So the
+/// Kit brings that part itself. It answers in the child as everywhere else.
+#[cfg(unix)]
+#[test]
+fn an_operation_may_search_a_text_in_the_child() {
+    let manifest = swap(
+        MANIFEST,
+        "[modules.adapter]\nimports = [\"aiv/outbound/gateway\", \"domain\"]",
+        "[modules.adapter]\nimports = [\"aiv/json\", \"aiv/outbound/gateway\", \"aiv/text\", \"domain\"]",
+    );
+    let with = |from: &str, to: &str, more: &str| {
+        project(
+            &manifest,
+            &[
+                ("domain", DOMAIN),
+                ("payment", PAYMENT),
+                ("adapter", &(swap(ADAPTER, from, to) + "\n" + FITS + more)),
+            ],
+        )
+    };
+    let (dir, _) = prepared(
+        with(
+            "currency: p.currency,order: p.order,",
+            "currency: said(5651),order: said(5652),",
+            "",
+        ),
+        None,
+        true,
+    );
+    assert_eq!(
+        applied(dir.path(), &["check", "charge"]),
+        "{ok,{charge_input,<<\"t-1\">>,1200,<<\"yes\">>,<<\"no\">>,<<\"t-1\">>}}\n"
+    );
+    // The searches work in processes of their own, and their work counts. If it
+    // did not, this one would look like a slow machine.
+    let (dir, _) = prepared(
+        with(
+            "amount: p.amount,",
+            "amount: until(1000),",
+            "\nuntil n =\n  n == 0 || fits(5652) -> n\n  _ -> until(n - 1)\n",
+        ),
+        None,
+        true,
+    );
+    assert_eq!(applied(dir.path(), &["charge"]), "failed\n");
+}
+
+/// The same two texts in a console program, whose modules share a process with
+/// the credential of its calls.
+#[test]
+fn a_console_program_with_outbound_calls_may_search_a_text() {
+    let (head, rest) = MANIFEST.split_once("[encryption]").unwrap();
+    let (_, outbound) = rest.split_once("[outbound.gateway]").unwrap();
+    let manifest = swap(head, "entry = \"payment\"", "entry = \"oracle\"")
+        + "[modules.oracle]\nexports = ['main']\ngrants = ['Print']\nimports = ['aiv/console', 'aiv/json', 'aiv/text']\n[outbound.gateway]"
+        + outbound;
+    let payment = swap(
+        PAYMENT,
+        "main key next Payment prior =",
+        "main key next prior Result(Payment,Nil) =",
+    );
+    let dir = project(
+        &manifest,
+        &[
+            ("domain", DOMAIN),
+            ("payment", &payment),
+            ("adapter", ADAPTER),
+            (
+                "oracle",
+                &format!("main!Print =\n  let near = said(5651)\n  let past = said(5652)\n  print(f\"$near $past\")\n\n{FITS}"),
+            ),
+        ],
+    );
+    let out = kit(dir.path(), &["run"]);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), "yes no\n");
+}
+
 /// The gate reads the bytes that the child would load. A program built by
 /// hand cannot make it read anything else: not with a module that takes the
 /// name of a permitted library, not with a compressed module, and not with a
@@ -928,6 +1061,7 @@ fn a_hand_built_program_cannot_pass_the_gate() {
     std::thread::scope(|scope| {
         for (program, why) in [
             ("shadow", "lists calls os:getenv/1"),
+            ("taken", "aiv_search has the name of a module of the Kit"),
             ("compressed", "aivapp@@adapter calls os:getenv/1"),
             ("renamed", "aivapp@@adapter cannot be read"),
             ("cut", "aivapp@@adapter cannot be read"),
