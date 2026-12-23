@@ -1,1 +1,0 @@
-Convert a request into an integer number of batteries. For action 1 a pack contains four batteries, for action 2 it contains two, and for action 3 it contains one. Allow 1 through 12 packs inclusive. Return zero for invalid pack counts or unknown actions.

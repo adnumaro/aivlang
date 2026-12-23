@@ -1,3 +1,0 @@
-main req = ticket(json.int(json.get(req, "qty"), 0), json.bool(json.get(req, "member"), False))
-ticket qty member = case qty >= 1 && qty <= 6 { True -> json.obj([#("cents", json.num(qty * price(member)))]) False -> json.obj([#("error", json.str("invalid_quantity"))]) }
-price member = case member { True -> 700 False -> 900 }

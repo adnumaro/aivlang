@@ -1,1 +1,0 @@
-Aiv. One file workflow.aivl. Use Gleam expressions and types. Entry is pub pure run(events: List(#(Int, Int, Int, Int, Int, Int, Int, Int))) -> List(#(Int, Int, Int, Int, Int)) { ... }. Private fn helpers and custom types allowed. No closures or imports, only language builtins.

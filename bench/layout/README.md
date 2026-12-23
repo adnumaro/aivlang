@@ -1,8 +1,8 @@
 # Editing a nested traversal without a lesson
 
-Six fresh GPT-5.6 Luna xhigh contexts each receive [one request](task.txt) followed by the same recursive function, three with [explicit braces](braced.aivl) and three with [indented arms](layout.aivl). The supplied equations differ only in the two pairs of braces and their surrounding whitespace. The end of the inner match returns to a sibling arm in the outer match. Authors predict the old result and replace the function without feedback. The existing function demonstrates the syntax. No separate lesson is supplied.
+Six fresh GPT-5.6 Luna xhigh contexts each receive [one request](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/layout/task.txt) followed by the same recursive function, three with [explicit braces](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/layout/braced.aivl) and three with [indented arms](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/layout/layout.aivl). The supplied equations differ only in the two pairs of braces and their surrounding whitespace. The end of the inner match returns to a sibling arm in the outer match. Authors predict the old result and replace the function without feedback. The existing function demonstrates the syntax. No separate lesson is supplied.
 
-The [frozen inputs](frozen.txt) include an [independent iterative evaluator](oracle.py). Authors share a host and are isolated by instruction, without OS isolation. The case set is now public.
+The [frozen inputs](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/layout/frozen.txt) include an [independent iterative evaluator](oracle.py). Authors share a host and are isolated by instruction, without OS isolation. The case set is now public.
 
 > Author trial. Work only in ABSOLUTE_DIR. Read only the file brief there. Write the prediction in predictions and the complete replacement in answer. Use absolute paths. No other reads, no tools except reading brief and writing predictions and answer, no testing, no internet or delegation. Reply only Done.
 

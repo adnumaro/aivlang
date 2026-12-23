@@ -12,7 +12,7 @@ The [normal Gleam path](../../tools/cli/src/gleam.rs) now checks the actual file
 
 ## What twelve new submissions cost
 
-Three fresh authors per language and library condition received the same [publishing requirements](../../bench/workflow/brief.md). The [plan](../../bench/agents/plan.json) allowed two repairs. **All twelve passed on the first attempt** across 70 batches and 15,203 events each. All twelve source hashes differed. This is one product task under one model configuration. It provides no measured first-pass error reduction between these four groups.
+Three fresh authors per language and library condition received the same [publishing requirements](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/workflow/brief.md). The [plan](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/agents/plan.json) allowed two repairs. **All twelve passed on the first attempt** across 70 batches and 15,203 events each. All twelve source hashes differed. This is one product task under one model configuration. It provides no measured first-pass error reduction between these four groups.
 
 | Profile | Three submissions in tokens | Median source | Median visible total |
 |---|---|---:|---:|
@@ -37,7 +37,7 @@ Three fresh authors per language and library condition received the same [publis
 | Incorrect authorization gate | Accept | Accept | Accept |
 | Total rejected | 1/8 | 7/8 | 7/8 |
 
-[The control report](../../bench/agents/overlay.json) includes policy violations. Some rejected code is valid general-purpose Gleam. These are selected controls, not frequencies of mistakes in practice. The authorization mutant produced **6,929 wrong observations out of 15,203** in 67 batches under both compilers. Only comparison with the intended behavior exposed the defect. Keep this study separate from the earlier seven credit-operation controls.
+[The control report](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/agents/overlay.json) includes policy violations. Some rejected code is valid general-purpose Gleam. These are selected controls, not frequencies of mistakes in practice. The authorization mutant produced **6,929 wrong observations out of 15,203** in 67 batches under both compilers. Only comparison with the intended behavior exposed the defect. Keep this study separate from the earlier seven credit-operation controls.
 
 **Known syntax failures.** [Replaying seven archived Aiv first drafts](../../bench/edition/README.md) accepted three in edition 1 and seven in edition 2. All 51,203 observations then matched. Four malformed, type and permission controls remained rejected. On the three tasks with repair history, the most this could have saved is 1,947 of 4,307 submitted tokens and 141 feedback tokens. The rule was designed after observing these errors. Just using the existing checked brace suggestions is a cheaper compatibility alternative. New projects stay on edition 1.
 
@@ -51,7 +51,7 @@ Three fresh authors per language and library condition received the same [publis
 
 ## What survived an interruption?
 
-A separate author derived the [reference chronology](../../bench/durable/oracle.py) from a [stock reservation requirement](../../bench/durable/brief.md). Two other authors supplied complete decision functions. Another supplied a single expression reused by both languages. The [runner](../../bench/durable/trial.py) admits that expression through the same scoped Aiv envelope before building each version. The Gleam module uses its own ordinary declaration and policy.
+A separate author derived the [reference chronology](../../bench/durable/oracle.py) from a [stock reservation requirement](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/durable/brief.md). Two other authors supplied complete decision functions. Another supplied a single expression reused by both languages. The [runner](../../bench/durable/trial.py) admits that expression through the same scoped Aiv envelope before building each version. The Gleam module uses its own ordinary declaration and policy.
 
 | Delivery | Source tokens | Brief and card | Total visible |
 |---|---:|---:|---:|
@@ -59,7 +59,7 @@ A separate author derived the [reference chronology](../../bench/durable/oracle.
 | Gleam function | 61 | 260 | 321 |
 | Shared expression | 40 | 264 | 304 |
 
-Each of the four builds passed **2,034 requests**, with 328 writes, 349 historical replays and 1,357 rejections. An independent database connection compared every balance and receipt after every request. The [host](../../bench/durable/HOST.md) enforces authority, identity, revision and arithmetic. The agent supplies the pure decision. The host checks some of the same rules as the submitted code. Its cost and trust are real.
+Each of the four builds passed **2,034 requests**, with 328 writes, 349 historical replays and 1,357 rejections. An independent database connection compared every balance and receipt after every request. The [host](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/durable/HOST.md) enforces authority, identity, revision and arithmetic. The agent supplies the pure decision. The host checks some of the same rules as the submitted code. Its cost and trust are real.
 
 For each complete function, four child processes exited at specified points. Three interruptions rolled back. After commit, the reply could be lost and the next retry recovered the original receipt. Eight independent clients issued 32 requests across four races and committed exactly eleven writes. Six malformed worker behaviors left both tables empty. Six deliberately misleading outcomes were detected, including a fabricated success and a write to the wrong account. The answer and trace could both look correct while the database was wrong.
 

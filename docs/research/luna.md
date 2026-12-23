@@ -37,7 +37,7 @@ Three additional low-effort Luna contexts received only one private helper contr
 
 ## Earlier syntax exploration
 
-The [six saved drafts](../../bench/drafts/results.json) used GPT-6.3 Astra Ultra before the switch to Luna. Three received [nested cases](../../bench/drafts/first.txt) and three received [decision rows](../../bench/drafts/rows.txt). All six passed the example and the same 400 distinct inputs. Two row drafts were byte-identical. Median source dropped from 85 to 64 tokens and median prompt plus source from 258 to 246. The cards also differ in Boolean and export guidance. These data motivated a syntax option. They cannot establish its suitability for an unfamiliar smaller model.
+The [six saved drafts](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/drafts/results.json) used GPT-6.3 Astra Ultra before the switch to Luna. Three received [nested cases](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/drafts/first.txt) and three received [decision rows](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/drafts/rows.txt). All six passed the example and the same 400 distinct inputs. Two row drafts were byte-identical. Median source dropped from 85 to 64 tokens and median prompt plus source from 258 to 246. The cards also differ in Boolean and export guidance. These data motivated a syntax option. They cannot establish its suitability for an unfamiliar smaller model.
 
 ## Reproduce the evidence
 

@@ -34,8 +34,8 @@ label n =
 - Start a declaration in column one. Write `name arg1 arg2 = expression`. Use spaces between parameters and positional calls such as `add(x,y)`. Call a nullary function as `ready()`. Keep a single expression on the header line. Its value and type are the result.
 - For local bindings, put the first `let name = expression` on the next line, indented by two spaces. Keep each binding and final expression on its own line. A binding can open a `case` with arms another two spaces deeper. Use `let _ = ~p"one"` to sequence a print. Discarding a `Result` still fails with T004.
 - [Decision rows](../../tools/cli/tests/decision_rows.rs) evaluate Boolean conditions in order. The first true row wins. End with `_ -> result`. Use `&&`, `||` and `!`. Repeated conditions and literal Booleans are rejected as decision rows.
-- [Pattern matching](../../tools/cli/tests/case_layout.rs) uses an exhaustive `case` with aligned arms. Write the subject beside `=` and indent arms by two spaces. The guard `x if x > 0 -> x` refines a pattern. Use recursion for iteration.
-- [Equation limits](../../tools/cli/src/equations.rs) include eight leading bindings and sixteen decision conditions plus the fallback. Factor larger bodies into typed helpers. Keep comments and explicit imports out of [equation modules](../../tools/cli/tests/equations.rs).
+- [Pattern matching](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/case_layout.rs) uses an exhaustive `case` with aligned arms. Write the subject beside `=` and indent arms by two spaces. The guard `x if x > 0 -> x` refines a pattern. Use recursion for iteration.
+- [Equation limits](../../tools/cli/src/equations.rs) include eight leading bindings and sixteen decision conditions plus the fallback. Factor larger bodies into typed helpers. Keep comments and explicit imports out of [equation modules](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/equations.rs).
 
 ### Pass a result forward
 
@@ -51,7 +51,7 @@ Position matters. Both `Error(code)` and `~e(code)` match the same result in the
 
 `new`, `single` and new generated projects default to edition 4. A checked change preserves the target project’s edition. One manifest governs all its modules. A [data module](../../examples/approval/src/domain.aivl) holds public types and plain imports. Function declarations use equations. Braces delimit record declarations and JSON objects only. The compiler rejects explicit instruction blocks, repeated pipe markers, lowercase Boolean literals, named call arguments, redundant contract types and direct calls to the print primitive. Use `aivk teach --error P007` for repair guidance.
 
-The [paired checks](../../tools/cli/tests/canonical.rs) compare with edition 3. They cover syntax and a bounded set of equivalent calls. The checker cannot decide whether arbitrary algorithms are equivalent. Spaces around operators and empty lines can still differ. The Kit owns the whitespace after `=` during a scoped edit. Preserve the project edition when replaying earlier work.
+The [paired checks](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/canonical.rs) compare with edition 3. They cover syntax and a bounded set of equivalent calls. The checker cannot decide whether arbitrary algorithms are equivalent. Spaces around operators and empty lines can still differ. The Kit owns the whitespace after `=` during a scoped edit. Preserve the project edition when replaying earlier work.
 
 ### Edition 5 candidate
 
@@ -264,7 +264,7 @@ The [approval manifest](../../examples/approval/aiv.toml) supplies `["chapter:do
 | Need | Accepted form |
 |---|---|
 | Shared data | [Domain declaration](../../examples/approval/src/domain.aivl) such as `pub type Policy { Policy(minimum: Int) }`. Construct with `domain.Policy(2)` and read `policy.minimum`. |
-| Local alternatives | [Private variants](../../tools/cli/tests/variants.rs) such as `Signal = Idle | Sample(Int)`. Match `Idle` and `Sample(n)`. |
+| Local alternatives | [Private variants](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/variants.rs) such as `Signal = Idle | Sample(Int)`. Match `Idle` and `Sample(n)`. |
 | Strings | Write `"Aiv"` for a literal, `f"Hello $name"` for [interpolation](../../tools/cli/tests/string_syntax.rs) and `<>` to join expressions. An interpolated binding must be a String. |
 | Structured values | `#(x,y)` is a tuple. `#{ok:True,count:n}` builds a [JSON object](../../tools/cli/tests/object_syntax.rs) with the authorized `aiv/json` import. |
 | JSON input | `r@user@id` reads a raw value. A [path](../../tools/cli/tests/field_syntax.rs) has at most 16 keys and one optional final literal default, such as `r@qty(0)`. Missing or wrong types use the default without coercion. Use bare keys when possible and `json.get` for dynamic keys. Use `json.has(r,"qty")` to distinguish absence from null. |
@@ -294,7 +294,7 @@ Run `aivk teach --text=bytes` for one signature. Use `--text=length` for code po
 
 ## Effects and failures
 
-An equation without an effect row is pure. An effectful caller declares required effects in alphabetical order, as in `main!Print,Trace`. Its module needs the corresponding imports and grants. [Checked example](../../tools/cli/tests/canonical.rs). An intent can require `via = "~p"`. The same spelling appears in discovery, context, descriptions and effect errors.
+An equation without an effect row is pure. An effectful caller declares required effects in alphabetical order, as in `main!Print,Trace`. Its module needs the corresponding imports and grants. [Checked example](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/canonical.rs). An intent can require `via = "~p"`. The same spelling appears in discovery, context, descriptions and effect errors.
 
 | Expression | Result and permission |
 |---|---|
@@ -302,7 +302,7 @@ An equation without an effect row is pure. An effectful caller declares required
 | `~t(expr)` | Evaluates once and preserves the value and type. Requires `aiv/observe` and `Trace`. Enable site and shape events with `AIV_TRACE=1`. |
 | `~e"missing"` or `~e(domain.Error("Username","reserved"))` | Constructs a typed `Error` value. It neither throws nor logs. Pair with `Ok(value)` and match both cases. |
 
-[Typed errors](../../tools/cli/tests/canonical.rs) accept positional payloads in constructor order. Two swapped strings can still type-check. Use distinct nominal types when the distinction matters. [T004](../../tools/cli/tests/sigils.rs) rejects discarded direct results. It cannot verify the product meaning of a handler.
+[Typed errors](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/canonical.rs) accept positional payloads in constructor order. Two swapped strings can still type-check. Use distinct nominal types when the distinction matters. [T004](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/sigils.rs) rejects discarded direct results. It cannot verify the product meaning of a handler.
 
 ## Module names on BEAM
 

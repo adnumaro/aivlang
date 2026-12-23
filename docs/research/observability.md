@@ -52,9 +52,9 @@ Both runs print `rejected` on standard output. With tracing enabled, standard er
 
 - `~t(expr)` evaluates its argument once and returns the same typed value. The [runtime](../../runtime/beam/aiv_rt.erl) reports `ok`, `error` or `value`. Neither the payload nor an error message appears in this event.
 - `~e"empty"` constructs an error value. It emits no event by itself. `~p(s)` prints the supplied string verbatim and returns `Nil`. Never use printing to inspect a protected field.
-- The [manifest](../../examples/sigils/aiv.toml) grants `Trace` and `Print` and approves their imports. Turning tracing off leaves the compiler's effect checks in force. [Tests](../../tools/cli/tests/sigils.rs) check evaluation count, unexecuted branches and rejected attempts to choose a site.
+- The [manifest](../../examples/sigils/aiv.toml) grants `Trace` and `Print` and approves their imports. Turning tracing off leaves the compiler's effect checks in force. [Tests](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/tools/cli/tests/sigils.rs) check evaluation count, unexecuted branches and rejected attempts to choose a site.
 
-The [compiler](../../compiler/frontend/src/sigils.rs) assigns `module.function@byte_offset` at the sigil. Keep the matching source revision with a capture. Moving earlier code can change that offset. Each execution of the same expression shares the site.
+The [compiler](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/compiler/frontend/src/sigils.rs) assigns `module.function@byte_offset` at the sigil. Keep the matching source revision with a capture. Moving earlier code can change that offset. Each execution of the same expression shares the site.
 
 ## Distinguish a write from a retry
 

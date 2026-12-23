@@ -3,7 +3,7 @@
 The [throughput benchmark](../native/README.md) runs independent invocations.
 This correctness check feeds each result back into the next request for the
 same account. It checks the generated [transfer rules](../transfers/rules/1/changed.aivl)
-and the [handwritten C++ ledger](../submissions/cpp/change/ledger.cpp)
+and the [handwritten C++ ledger](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/submissions/cpp/change/ledger.cpp)
 against a serial [Python reference](../oracle.py).
 
 ## Reproduce

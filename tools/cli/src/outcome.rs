@@ -39,7 +39,7 @@ fn mentions(ty: &Type) -> bool {
         }
 }
 
-/// `outbound.Unknown(_, _)` with nothing narrowed.
+/// `Unknown(..)` with nothing narrowed.
 fn names_unknown(pattern: &TypedPattern) -> bool {
     match pattern {
         Pattern::Assign { pattern, .. } => names_unknown(pattern),
@@ -50,10 +50,10 @@ fn names_unknown(pattern: &TypedPattern) -> bool {
     }
 }
 
-const ROW: &str = "This row also matches outbound.Unknown. Add the row outbound.Unknown(_, _) before it and decide what an unanswered request means.";
-const USE: &str = "This use could hide outbound.Unknown. Match the outcome with case, pass it to a parameter declared as outbound.Outcome(reply, refusal), or return it.";
-const HOLD: &str = "Settle an outcome before storing it. A value that holds outbound.Outcome could hide outbound.Unknown from a later row.";
-const PATH: &str = "Some path ignores this outcome, and it could be outbound.Unknown. Match it, pass it on or return it on every path. Bind it after the decisions that do not need it.";
+const ROW: &str = "This row also matches Unknown. Add the row Unknown(..) before it and decide what an unanswered request means.";
+const USE: &str = "This use could hide Unknown. Match the outcome with case, pass it to a parameter declared as Outcome(reply, refusal), or return it.";
+const HOLD: &str = "Settle an outcome before storing it. A value that holds an Outcome could hide Unknown from a later row.";
+const PATH: &str = "Some path ignores this outcome, and it could be Unknown. Match it, pass it on or return it on every path. Bind it after the decisions that do not need it.";
 
 /// What the surrounding expression does with a value.
 #[derive(Clone, Copy, Default, PartialEq)]

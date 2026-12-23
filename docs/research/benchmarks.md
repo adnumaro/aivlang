@@ -4,7 +4,7 @@
 
 ## Product test · from a brief to a running application
 
-The [brief](../../bench/workflow/brief.md) asks for a publishing application with project isolation, revocable editors, replayable request IDs, mutable graphs and immutable publication snapshots. A separate agent implemented the [reference](../../bench/workflow/oracle.py) from the brief. The runner compared five fields after **every one of 15,203 events** across 70 batches. These included 7,683 successful mutations, 5,102 rejected requests, 1,213 retries and 1,205 public reads. The application stores everything in memory.
+The [brief](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/workflow/brief.md) asks for a publishing application with project isolation, revocable editors, replayable request IDs, mutable graphs and immutable publication snapshots. A separate agent implemented the [reference](../../bench/workflow/oracle.py) from the brief. The runner compared five fields after **every one of 15,203 events** across 70 batches. These included 7,683 successful mutations, 5,102 rejected requests, 1,213 retries and 1,205 public reads. The application stores everything in memory.
 
 | Language | Attempts | Accepted source tokens | All submitted tokens | Long path, ms | 200 projects, ms |
 |---|---:|---:|---:|---:|---:|
@@ -15,7 +15,7 @@ The [brief](../../bench/workflow/brief.md) asks for a publishing application wit
 | Go | 1 | 737 | 737 | 0.58 | 0.17 |
 | C++ | 1 | 725 | 725 | 0.68 | 0.19 |
 
-The two rightmost columns time **2,000 events per batch**. Each value is the median of 33 samples across three processes after warmup. Timing excludes compilation, startup, fixture preparation, transport and verification. Every timed call returned the expected observations. The [raw attempt record](../../bench/workflow/results.json), [timing series](../../bench/workflow/speed.json) and [workloads](../../bench/workflow/speed.md) distinguish code quality from execution speed.
+The two rightmost columns time **2,000 events per batch**. Each value is the median of 33 samples across three processes after warmup. Timing excludes compilation, startup, fixture preparation, transport and verification. Every timed call returned the expected observations. The [raw attempt record](../../bench/workflow/results.json), [timing series](../../bench/workflow/speed.json) and [workloads](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/workflow/speed.md) distinguish code quality from execution speed.
 
 **Why was Aiv slow?** The submitted solution scanned a growing list of past grants and successful requests. The Gleam submission maintained indexes. Compiling the first algorithm with Gleam still took 17.94 ms on the long path. Compiling the second with Aiv took 2.24 ms. Both were valid. The requirements imposed no response-time budget. A compiler cannot infer the expected traffic, workload or retention policy from the data types.
 

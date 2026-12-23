@@ -1,4 +1,4 @@
-//! IO, limits and scoring for two frozen Aiv references. Business rules live in cases/.
+//! IO, limits and scoring for two Aiv references. Business rules live in cases/.
 use serde_json::{Value, json};
 use std::{
     env, fs,
@@ -11,8 +11,6 @@ use std::{
 };
 use tempfile::{tempdir, tempfile};
 
-const A: &str = include_str!("../../tasks/a.txt");
-const B: &str = include_str!("../../tasks/b.txt");
 fn tokens(s: &str) -> usize {
     tiktoken_rs::o200k_base_singleton().encode_ordinary(s).len()
 }
@@ -192,9 +190,9 @@ fn dataset(task: &str) -> Vec<Batch> {
 }
 fn score(task: &str, body: &str, batches: &[Batch]) -> Value {
     let header = if task == "a" {
-        "window duration:Int start:Int stop:Int resume:Int ="
+        "window duration start stop resume ="
     } else {
-        "main key:String next:domain.Document prior:Result(domain.Document,Nil) ="
+        "main key next Document prior ="
     };
     let compact = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
     let declarations = body
@@ -245,7 +243,7 @@ fn main() {
     let result = score(task, &body, &dataset(task));
     println!(
         "{}",
-        json!({"task":task,"brief_tokens":tokens(if task=="a"{A}else{B}),"output_tokens":tokens(&body),"assessment":result})
+        json!({"task":task,"output_tokens":tokens(&body),"assessment":result})
     );
     if result["status"] != "pass" {
         std::process::exit(1)

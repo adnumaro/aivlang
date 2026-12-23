@@ -1,7 +1,0 @@
-band prefix used limit =
-  used < 0 || limit < 0 -> "invalid"
-  used > limit -> f"$prefix:over"
-  used == limit -> f"$prefix:full"
-  _ -> f"$prefix:open"
-
-main!Print = console.println(band("m", 3, 5))
