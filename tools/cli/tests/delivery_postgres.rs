@@ -336,6 +336,7 @@ impl Trial {
             .args(["--postgres", &self.ns])
             .env_remove("AIV_TEST_DATABASE_URL")
             .env_remove("AIV_ADMIN_DATABASE_URL")
+            .env("AIV_PRIVATE_TERMS", "none")
             .env("AIV_DATABASE_URL", &self.service_url)
             .env("AIV_DISPATCH_DATABASE_URL", &self.sender_url)
             .env("AIV_PAYMENTS_KEY", &self.key)

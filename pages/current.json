@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.0-dev.9",
+    "id": "private-terms-before-a-publish",
+    "title": "Does a private name stop before it leaves the machine?",
+    "topic": "Verification",
+    "method": "The name of a private project had been published in the book. One search for listed terms was then built into the Kit, into both generators and into a check of what a push sends. One independent review tried to pass it, and its author answered each finding with a test that fails without the corrected line.",
+    "result": "The review found ten ways past the first version. With the declaration `none` both generators reported a searched book, and a list was accepted inside a linked worktree of the same repository. All ten are fixed, and 24 lines that were removed one at a time are each noticed by a test.",
+    "limit": "The search finds only the terms that somebody listed, and no encoded text, image or Git history. The commands that print, most database commands, `aivc` and the Linux images are not searched. An agent that can write the list or set the variable can pass. Nobody has reviewed the corrections.",
+    "source": "escapes-a-private-name-in-the-public-book"
+  },
+  {
     "version": "0.3.0-dev.8",
     "id": "one-syntax-against-the-old-meaning",
     "title": "Does a program mean the same in the one syntax?",

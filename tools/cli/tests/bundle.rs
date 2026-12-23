@@ -11,6 +11,7 @@ fn bundle(project: impl AsRef<Path>, dest: &Path) -> Command {
         .arg("--out")
         .arg(dest)
         .env("ERL_FLAGS", "+S 1:1 +A 1")
+        .env("AIV_PRIVATE_TERMS", "none")
         .env("AIV_TASKS_KEY", CANARY)
         .env("AIV_ADMIN_DATABASE_URL", CANARY)
         .env("AIV_DATABASE_URL", CANARY)
