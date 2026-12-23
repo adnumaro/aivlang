@@ -39,7 +39,7 @@ gateway.charge · 6 of 6 filled.
 
 **The format prevents mistakes. Only the signature of an approver prevents lies**, because an author with a script can write any file. The Kit judges a value by its own definition and never by what a file says about a field. It reads a file by the names in it, so an older file stays readable when the definition gets a field.
 
-To compare two commits field by field, run `git config diff.aiv.textconv "aivk form"` once in a clone.
+**To see what changed in a form between two commits, use `git diff` in a clone where `git config diff.aiv.textconv "aivk form"` ran once, and on GitHub, which shows a form as binary, read the text of the `.seal`.** The seal has each value that needs an approval and each place of a reply. It does not have `inputs`, `reply`, `error`, or a status or kept header that a recording shows.
 
 ### Types are Aiv
 
@@ -251,7 +251,7 @@ On 22 December 2026 one Opus 5.6 agent got the Kit, a page of documentation of t
 
 Both met the same refusal: one value that goes to two places. The first author's report had led to a text in the details of `inputs`, and the second one never asked for them. The lesson and the refusal say it now.
 
-The second author also found that the printed example read the id of any answer, although `Status` has `Failed`. Pasted as it stood, it would have printed an id for a charge that did not go through. The example has a row for each state now. It failed one check for the order of two effects, which the example now shows. No fresh author has tried the changed texts.
+The second author also found that the printed example read the id of any answer, although `Status` has `Failed`. Pasted as it stood, it would have printed an id for a charge that did not go through. The example has a row for each state now. It failed one check for the order of two effects, which the example now shows. No fresh author has tried the changed texts. The second author never opened the raw `.aivf`. It saw the form only through `aivk form`.
 
 ## Limits
 

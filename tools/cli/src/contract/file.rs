@@ -18,8 +18,8 @@ pub const AIVF: &str = "aivf";
 
 /// No text starts like this. A copy that converted line ends or dropped the high
 /// bit does not either.
-/// shortcut: the JSON stands behind a marker of its own. Use gzip, which the
-/// compiler core and OTP both read, when flate2 may be a dependency of the Kit.
+/// shortcut: whoever opens the raw file can read the JSON behind it. Encode the
+/// body when an author spends tokens on that. None has so far.
 const MAGIC: [u8; 9] = *b"\x89AIVF\r\n\x1a\0";
 const MARK: usize = 32;
 
