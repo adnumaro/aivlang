@@ -131,7 +131,7 @@ fn a_string_literal_cannot_reach_an_artifact() {
     let built = fs::read(root.join("build/main.escript")).unwrap();
 
     fs::write(root.join("src/main.aivl"), source.replace("\"Aiv\"", &format!("\"{TERM}\""))).unwrap();
-    refused(&kit(Some(&terms), root, &["build"]), &["P428", "src/main.aivl:4 · line 2 of the list"]);
+    refused(&kit(Some(&terms), root, &["build"]), &["P428", "src/main.aivl:1 · line 2 of the list"]);
     assert_eq!(fs::read(root.join("build/main.escript")).unwrap(), built);
     // The same tree without a list builds, so the literal does reach the program.
     accepted(&kit(None, root, &["build"]));

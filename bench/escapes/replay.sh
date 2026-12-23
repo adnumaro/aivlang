@@ -6,6 +6,8 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 kit=${AIVK:-$here/../../bin/aivk}
+# Some cases run the Kit from another directory.
+case "$kit" in /*) ;; *) kit="$PWD/$kit" ;; esac
 # The cases are synthetic. Without this line `aivk evidence` refuses each tree for another reason.
 export AIV_PRIVATE_TERMS=none
 open=0
