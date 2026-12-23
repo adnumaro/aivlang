@@ -1,0 +1,143 @@
+// Take the fenced blocks out of a page and run its programs with the Kit.
+import {spawn} from 'node:child_process';
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const kit = fileURLToPath(new URL('../../bin/aivk', import.meta.url));
+const kinds = ['aiv', 'output', 'values', 'sh', 'toml', 'input'];
+export const refused = output => /^[A-Z]+\d+ · /.test(output);
+
+/** The page with @@N@@ in place of block N, the blocks, and what is wrong with them. */
+export function extract(id, source) {
+  const blocks = [], problems = [];
+  const text = source.replace(/^```([a-z]*)(?: (\S+))?\n(?:([\s\S]*?)\n)??```$/gm,
+    (_, kind, name, code = '') => `@@${blocks.push({kind, name, code}) - 1}@@`);
+  for (const [i, {kind, name}] of blocks.entries()) {
+    const at = `${id}, block ${i + 1}`, before = blocks[i - 1], after = blocks[i + 1];
+    const joined = text.includes(`@@${i - 1}@@\n\n@@${i}@@`);
+    if (!kinds.includes(kind) || name && kind !== 'aiv') problems.push(`${at} has the unknown kind "${kind}"`);
+    if (kind === 'output' && !(joined && (before.kind === 'input' || before.kind === 'aiv' && !before.name))
+      || kind === 'input' && !(joined && before.kind === 'aiv')) problems.push(`${at} does not follow a program`);
+    if (kind === 'aiv' && !name && !['output', 'input'].includes(after?.kind)
+      || kind === 'input' && after?.kind !== 'output') problems.push(`${at} does not show its output`);
+  }
+  return {text, blocks, problems};
+}
+
+/** Every program of a page. A toml block starts a project, `aiv NAME` adds a module to it and `aiv` is its entry. */
+export function programs(id, blocks, problems = []) {
+  const list = [];
+  let manifest, modules = {}, entry = 'main', idle;
+  for (const [i, {kind, name, code}] of blocks.entries()) {
+    const at = `${id}, block ${i + 1}`;
+    if (kind === 'toml') {
+      if (idle) problems.push(`${idle} starts a project that never runs`);
+      manifest = code, modules = {}, entry = code.match(/^entry = "(.+)"$/m)?.[1], idle = at;
+    } else if (kind === 'aiv' && name) modules[name] = code;
+    else if (kind === 'aiv') {
+      const input = blocks[i + 1]?.kind === 'input' ? blocks[i + 1].code : undefined;
+      const output = blocks[i + (input === undefined ? 1 : 2)];
+      list.push({at, output, manifest, input, modules: {...modules, [entry]: code}, expected: output?.code});
+      idle = null;
+    } else if (kind === 'values') {
+      const rows = code.split('\n').map((line, n) => `  !(${line}) -> print("line ${n + 1} is not True")`);
+      list.push({at, manifest, modules: {...modules, main: ['main!Print =', ...rows, '  _ -> print("ok")'].join('\n')}, expected: 'ok'});
+      idle = null;
+    }
+  }
+  if (idle) problems.push(`${idle} starts a project that never runs`);
+  return list;
+}
+
+export function aivk(args, input = '') {
+  return new Promise((resolve, reject) => {
+    const env = {PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'en_US.UTF-8', ERL_FLAGS: '+S 2:2'};
+    const child = spawn(kit, args, {env, timeout: 45000});
+    let out = '', err = '';
+    child.stdout.on('data', data => out += data);
+    child.stderr.on('data', data => err += data);
+    child.on('error', reject);
+    child.on('close', status => resolve({status, out, err}));
+    child.stdin.on('error', () => {});
+    child.stdin.end(input);
+  });
+}
+
+export async function execute({manifest, modules, input}, command = ['run']) {
+  if (!manifest) return aivk(['single'], modules.main + '\n');
+  const project = mkdtempSync(join(tmpdir(), 'aiv-guide-'));
+  try {
+    writeFileSync(join(project, 'aiv.toml'), manifest + '\n');
+    for (const [name, code] of Object.entries(modules)) {
+      const file = join(project, 'src', name + '.aivl');
+      mkdirSync(dirname(file), {recursive: true});
+      writeFileSync(file, code + '\n');
+    }
+    return await aivk([...command, project], input === undefined ? '' : input + '\n');
+  } finally {
+    rmSync(project, {recursive: true, force: true});
+  }
+}
+
+/** Run `work` over `items`, a few at a time. */
+export async function each(items, work) {
+  const queue = [...items];
+  await Promise.all(Array.from({length: 6}, async () => {
+    for (let item; item = queue.shift();) await work(item);
+  }));
+}
+
+/** A refusal shows the first lines of the message, or the start of the first one. */
+export async function wrong(program) {
+  // A service needs its database to run, so the page shows what aivk check says.
+  const {status, out, err} = await execute(program, program.expected.startsWith('OK · ') ? ['check'] : ['run']);
+  const fine = refused(program.expected) ? status !== 0 && err.startsWith(program.expected)
+    : status === 0 && out === program.expected + '\n';
+  return fine ? null : `${program.at} printed something else\n${(out + err).trimEnd().replace(/^/gm, '    ')}`;
+}
+
+/** What the Kit exports, by module. `NAME` in the menu stands for a store that the author names. */
+export async function library() {
+  const once = ['stage', 'request', 'commit', 'confirm'].map(name => `"aiv/once/chapters.${name}"`);
+  const project = (imports, grants, extra = '') => `entry = "main"\n[modules.main]\nexports = ["main"]\n` +
+    `imports = [${imports.split(' ').map(name => `"aiv/${name}"`)}]\ngrants = [${grants.split(' ').filter(Boolean).map(name => `"${name}"`)}]\n${extra}`;
+  const contexts = await Promise.all([
+    [project('console observe clock store store/pages text list dict json flow protocol tx outbound ui external/decimal external/gleam_string',
+      'Print Trace Clock Read Write Read<pages> Write<pages> External'), 'main = 1'],
+    [project('once/chapters', '', `calls = [${once}]\n`), 'main = 1'],
+    [project('privacy', '', '[encryption]\ncipher = "aes-256-gcm"\nkey_id = "v1"\nkey_env = "AIV_CONTACT_SECRET"\n[postgres]\nrole = "aiv_contact_reader"\n'),
+      'main viewer email = privacy.reply(viewer,email)'],
+  ].map(async ([manifest, main]) => {
+    const {status, out, err} = await execute({manifest, modules: {main}}, ['context', 'main', '--types', '--json']);
+    if (status) throw Error('The Kit does not list its modules. ' + out + err);
+    return JSON.parse(out);
+  }));
+  const modules = new Map();
+  const add = (key, kind, value) => {
+    const [path, name] = key === 'print' ? ['aiv/console', key] : key.split(/\.(?=[^.]+$)/);
+    const id = path.replace(/^(aiv\/(?:store|once))\/.+/, '$1/NAME');
+    if (!modules.has(id)) modules.set(id, {functions: new Map(), types: new Map()});
+    modules.get(id)[kind].set(name, value);
+  };
+  for (const {available, types} of contexts) {
+    for (const [key, value] of Object.entries(available)) add(key, 'functions', value);
+    for (const [key, value] of Object.entries(types)) if (key.startsWith('aiv/')) add(key, 'types', value);
+  }
+  // The Kit leaves trace out of this list.
+  add('aiv/observe.trace', 'functions', {signature: 'fn(a) -> a', effects: ['Trace']});
+  return modules;
+}
+
+/** A signature as the reader writes it. A function without parameters and effects is a value. */
+export function signature(name, {signature: text, effects}) {
+  const rest = text.replace(/^fn/, '').replaceAll('<pages>', '<NAME>').replaceAll('<chapters>', '<NAME>');
+  return !effects.length && rest.startsWith('() -> ') ? `${name} ${rest.slice(6)}` : name + rest;
+}
+export function declaration(name, {constructors, opaque, parameters = []}) {
+  const head = name + (parameters.length ? `(${parameters.join(', ')})` : '');
+  if (opaque || !constructors.length) return head;
+  return constructors.length === 1 && constructors[0].startsWith(name + '(') && !parameters.length ? constructors[0]
+    : `${head} = ${constructors.join('\n  | ')}`;
+}

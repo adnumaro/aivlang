@@ -244,4 +244,4 @@ access user = case user
 all
 ```
 
-We have used a few types with alternatives and fields along the way. The next guide shows how to declare them.
+We have used a few types with alternatives and fields along the way. The next guide shows how to [declare them](declaring-types.md).

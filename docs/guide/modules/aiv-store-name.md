@@ -1,0 +1,70 @@
+# aiv/store/NAME
+
+A store in memory for one kind of data, with its own keys and its own permissions.
+
+Choose the name in the import. `aiv/store/pages` creates the store `pages`, and the module that uses it needs the grants `Read<pages>` and `Write<pages>`:
+
+```toml
+entry = "main"
+
+[modules.main]
+exports = ["main"]
+imports = ["aiv/console", "aiv/store/pages"]
+grants = ["Print", "Read<pages>", "Write<pages>"]
+```
+
+```aiv
+main!Print,Read<pages>,Write<pages> =
+  let key = pages.key("7")
+  let receipt = pages.put(key, "Map")
+  print(pages.value(receipt) <> " / " <> show(pages.get(key)))
+show found = case found
+  Ok(text) -> text
+  Error(Nil) -> "nothing"
+```
+
+```output
+Map / Map
+```
+
+Each store has its own type of key and of receipt. A key of another store does not work here, as [Effects](effects.md#one-store-for-each-kind-of-data) shows.
+
+Like [aiv/store](aiv-store.md), it is empty again the next time the program runs.
+
+## Types
+
+### Key
+
+A key of this store. Build one with `key`.
+
+### Receipt
+
+Proof that a text was stored. Only `put` returns one.
+
+## Functions
+
+### get
+
+Looks for the text stored under a key.
+
+The result is `Ok` with the text, or `Error(Nil)` if there is none.
+
+### key
+
+Turns a text into a key of this store.
+
+### key_of
+
+Returns the key of a receipt.
+
+### put
+
+Stores a text under a key and returns a receipt.
+
+A second text under the same key takes the place of the first one.
+
+### value
+
+Returns the text that a receipt stands for.
+
+It is the text of that write. If somebody has written another one since then, the receipt does not change.

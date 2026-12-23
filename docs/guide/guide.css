@@ -74,12 +74,17 @@ th { font: 600 11px/1.45 var(--mono); letter-spacing: .085em; text-transform: up
 td:first-child { min-width: 128px }
 .modules td:first-child { white-space: nowrap }
 
+.signature pre { margin: 10px 0 14px; padding: 10px 14px; background: var(--mint); border-radius: 7px; white-space: pre-wrap }
+.signature code { font-size: 14px; background: none; padding: 0 }
+
 .example { position: relative; margin: 18px 0 24px; background: var(--deep); color: #f5fbf4; border-radius: 10px; overflow: hidden }
 .example pre { margin: 0; padding: 18px 22px; white-space: pre-wrap }
 .example code { font: 15px/1.62 var(--mono); background: none; padding: 0; color: inherit }
 .example :focus-visible { outline-offset: -4px }
 .example .string { color: #dded9e } .example .value { color: #d0baff } .example .keyword { color: #ffa98a } .example .call { color: #89e6d5 }
+.file { padding: 9px 22px; border-bottom: 1px solid #ffffff20; font: 13px/1.4 var(--mono); color: #c5dcd5 }
 .result { background: #1c3e3a; padding: 12px 22px 14px }
+.result + .result { border-top: 1px solid #ffffff1c }
 .result pre { padding: 0 }
 .result span { display: block; font: 600 11px/1.6 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: #a5e6ca }
 .refused span { color: #ffb79c }

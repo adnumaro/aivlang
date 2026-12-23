@@ -1,0 +1,61 @@
+# Operators
+
+This page lists every operator of Aiv, from the one that binds most tightly to the one that binds least.
+
+| Operators | Work with | Result |
+|---|---|---|
+| `!` and `-` before a value | `Bool`, `Int` | the same type |
+| `*` `/` `%` | `Int` | `Int` |
+| `*.` `/.` | `Float` | `Float` |
+| `+` `-` | `Int` | `Int` |
+| `+.` `-.` | `Float` | `Float` |
+| `<>` | `String` | `String` |
+| `<` `<=` `>` `>=` | `Int` | `Bool` |
+| `<.` `<=.` `>.` `>=.` | `Float` | `Bool` |
+| `==` `!=` | two values of the same type | `Bool` |
+| `&&` | `Bool` | `Bool` |
+| `||` | `Bool` | `Bool` |
+
+Operators of the same row or level go from left to right. Parentheses change the order:
+
+```values
+2 + 3 * 4 == 14
+(2 + 3) * 4 == 20
+10 - 3 - 2 == 5
+1 + 1 == 2 && 3 > 2
+True || False && False
+```
+
+A `!` takes only the value next to it. Put a comparison in parentheses:
+
+```values
+!(1 == 2)
+```
+
+There is one set of operators for `Int` and another one, with a point, for `Float`. Aiv refuses a mix:
+
+```aiv
+main!Print =
+  2.5 * 2.0 == 5.0 -> print("yes")
+  _ -> print("no")
+```
+
+```output
+T001 · Type mismatch
+  Use *. instead
+  The * operator can only be used on Ints.
+```
+
+You cannot define new operators or change what these do. The section on operators in [Kernel](kernel.md#operators) shows how each one behaves at the edges, such as a division by zero.
+
+These signs look like operators and are part of the syntax:
+
+| Sign | Use |
+|---|---|
+| `|>` | starts [a chain](chains.md) |
+| `->` | separates a condition or a pattern from its result |
+| `|` | separates alternatives in a type or in a pattern |
+| `..` | stands for the rest of a list or the other fields |
+| `!` after a name | starts the list of [effects](effects.md) |
+| `@` | reads a field of a [JSON value](json-and-workers.md) |
+| `?` | a hole, for something not written yet |

@@ -1,22 +1,33 @@
 // Run every program of the documentation, then write one HTML file per page.
 // Usage: node docs/guide/build.mjs [--check]. It needs just build and Erlang.
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {escape, renderCurrent} from '../research/portal/current.mjs';
 import {siteHeader, siteStyles} from '../../pages/shell.mjs';
+import {aivk, declaration, each, extract, library, programs, refused, signature, wrong} from './run.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const here = join(root, 'docs/guide');
 const target = join(root, 'pages/build/aivlang/docs');
-const kit = join(root, 'bin/aivk');
 const checkOnly = process.argv[2] === '--check';
 assert(process.argv.length === (checkOnly ? 3 : 2), 'Usage: node docs/guide/build.mjs [--check]');
 const read = file => readFileSync(join(root, file), 'utf8');
 const version = read('Cargo.toml').match(/\[workspace\.package\]\s+version\s*=\s*"([^"]+)"/)[1];
 const slug = title => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+// The changelog of the project, from the first version of this series. Its links lead to the files of this version.
+function changelog() {
+  const series = version.match(/^\d+\.\d+/)[0], dates = JSON.parse(read('pages/versions.json'));
+  const files = `https://github.com/adnumaro/aivlang/blob/v${version}/`;
+  const entries = read('CHANGELOG.md').split(/^(?=## )/m).filter(entry => entry.startsWith(`## ${series}.`));
+  assert(entries.length, 'CHANGELOG.md has no entry for ' + series);
+  return `# Changelog for Aiv ${series}\n\nWhat changed in each version of Aiv ${series}, starting with the latest. ` +
+    `Earlier versions are in the [complete changelog](${files}CHANGELOG.md).\n\n` +
+    entries.join('').replace(/^## (\S+)$/gm, (line, name) => dates[name] ? `${line} (${dates[name]})` : line)
+      .replace(/\]\((?!https?:)/g, '](' + files);
+}
 
 const problems = [];
 const pages = new Map();
@@ -26,7 +37,7 @@ for (const [tab, groups] of Object.entries(menu)) {
     assert(/^[a-z0-9-]+$/.test(id) && !pages.has(id), 'Bad or repeated page ' + id);
     const file = join(here, tab, id + '.md');
     pages.set(id, {id, title, tab, group: group || (tab === 'modules' ? 'Modules' : 'Pages'),
-      source: existsSync(file) ? readFileSync(file, 'utf8').replaceAll('{{version}}', version) : null});
+      source: id === 'changelog' ? changelog() : existsSync(file) ? readFileSync(file, 'utf8').replaceAll('{{version}}', version) : null});
   }
 }
 for (const tab of Object.keys(menu)) for (const file of readdirSync(join(here, tab))) {
@@ -35,63 +46,61 @@ for (const tab of Object.keys(menu)) for (const file of readdirSync(join(here, t
 const origins = ['principles', 'product'].map(name => read(`docs/research/${name}.md`)).join('\n').replaceAll('**', '');
 const written = [...pages.values()].filter(page => page.source);
 
-// Take the fenced blocks out before the Markdown is rendered. An aiv block is a whole
-// program and the output block after it is what the Kit prints.
-const fence = /^```([a-z]*)\n([\s\S]*?)\n```$/gm;
+assert.equal((await aivk(['--version'])).out.trim(), 'aivk ' + version, 'Run just build. The Kit has another version');
+
+// The page of a module explains each function under its name. The Kit supplies the rest,
+// so the page cannot miss a function, invent one or show an old signature.
+const kit = await library();
+function describe(page) {
+  if (!kit.has(page.title)) return problems.push(`${page.id}: the Kit has no module ${page.title}`);
+  const {types, functions} = kit.get(page.title);
+  const known = {Types: types, Functions: functions};
+  const summary = [], seen = {Types: new Set(), Functions: new Set()};
+  const parts = page.text.split(/^(?=## )/m).map(part => {
+    const kind = part.match(/^## (Types|Functions)\n/)?.[1];
+    if (!kind) return part;
+    const rows = [`| ${kind} | Description |`, '|---|---|'];
+    const text = part.replace(/^### (\S+)\n\n([\s\S]*?)(?=\n\n|\n*$(?![\s\S]))/gm, (_, name, first) => {
+      const item = known[kind].get(name);
+      if (!item) return problems.push(`${page.id} describes ${name}, which the Kit does not have`), '';
+      seen[kind].add(name);
+      const title = kind === 'Types' ? name + ' type' : name;
+      rows.push(`| [\`${name}\`](#${slug(title)}) | ${first.replaceAll('\n', ' ').match(/^.*?\.(?=\s|$)/)?.[0] ?? first} |`);
+      const code = kind === 'Types' ? declaration(name, item) : signature(name, item);
+      const effects = item.effects?.map(effect => '`' + effect.replace(/<.+>/, '<NAME>') + '`').join(', ');
+      return `### ${title}\n\n@@${page.blocks.push({kind: 'signature', code}) - 1}@@\n\n${first}${effects ? `\n\nEffect: ${effects}.` : ''}`;
+    });
+    summary.push(rows.join('\n'));
+    return text;
+  });
+  for (const kind of ['Types', 'Functions']) for (const name of known[kind].keys())
+    if (!seen[kind].has(name)) problems.push(`${page.id} does not describe ${name}`);
+  const first = parts.findIndex(part => /^## (Types|Functions)\n/.test(part));
+  if (first > 0) parts.splice(first, 0, '## Summary\n\n' + summary.join('\n\n') + '\n\n');
+  page.text = parts.join('');
+}
+
 for (const page of written) {
   const {id, title, source} = page;
   if (!source.startsWith(`# ${title}\n`)) problems.push(`${id} does not start with its title in menu.json`);
-  page.blocks = [];
-  page.text = source.replace(fence, (_, kind, code) => `@@${page.blocks.push({kind, code}) - 1}@@`);
-  for (const [i, block] of page.blocks.entries()) {
-    const at = `${id}, block ${i + 1}`;
-    if (!['aiv', 'output', 'values', 'sh'].includes(block.kind)) problems.push(`${at} has the unknown kind "${block.kind}"`);
-    if (block.kind === 'output' && !(page.blocks[i - 1]?.kind === 'aiv' && page.text.includes(`@@${i - 1}@@\n\n@@${i}@@`)))
-      problems.push(`${at} does not follow a program`);
-    if (block.kind === 'aiv' && page.blocks[i + 1]?.kind !== 'output') problems.push(`${at} does not show its output`);
-  }
+  const {text, blocks, problems: found} = extract(id, source);
+  Object.assign(page, {text, blocks});
+  problems.push(...found);
+  page.programs = programs(id, blocks, problems);
+  if (title.startsWith('aiv/')) describe(page);
   // A quote repeats the project's own words. A note starts with a bold title instead.
   for (const [, quote] of page.text.matchAll(/^> (?!\*\*)(.+)$/gm))
     if (!origins.includes(quote.replaceAll('**', ''))) problems.push(`${id} quotes "${quote.slice(0, 40)}...", which is not in the principles`);
-  // What we assume has pages of its own.
-  const hedge = page.group !== 'Assumptions' && page.text.match(/\b(unproven|probably|we (?:expect|hope|assume)|not (?:been )?measured|should be faster)\b/i);
+  // What we assume has pages of its own. The changelog keeps the words of its time.
+  const hedge = page.group !== 'Assumptions' && id !== 'changelog' && page.text.match(/\b(unproven|probably|we (?:expect|hope|assume)|not (?:been )?measured|should be faster)\b/i);
   if (hedge) problems.push(`${id} says "${hedge[0]}". Move that statement to Assumptions`);
 }
 
-function run(args, input) {
-  return new Promise((resolve, reject) => {
-    const env = {PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'en_US.UTF-8', ERL_FLAGS: '+S 2:2'};
-    const child = spawn(kit, args, {env, timeout: 45000});
-    let out = '', err = '';
-    child.stdout.on('data', data => out += data);
-    child.stderr.on('data', data => err += data);
-    child.on('error', reject);
-    child.on('close', status => resolve({status, out, err}));
-    child.stdin.on('error', () => {});
-    child.stdin.end(input);
-  });
-}
-assert.equal((await run(['--version'], '')).out.trim(), 'aivk ' + version, 'Run just build. The Kit has another version');
-
-const programs = written.flatMap(({id, blocks}) => blocks.flatMap(({kind, code}, i) => {
-  const at = `${id}, block ${i + 1}`;
-  if (kind === 'values') {
-    const rows = code.split('\n').map((line, n) => `  !(${line}) -> print("line ${n + 1} is not True")`);
-    return [{at, source: ['main!Print =', ...rows, '  _ -> print("ok")', ''].join('\n'), expected: 'ok'}];
-  }
-  return kind === 'aiv' && blocks[i + 1]?.kind === 'output' ? [{at, source: code + '\n', expected: blocks[i + 1].code}] : [];
-}));
-const queue = [...programs];
-await Promise.all(Array.from({length: 4}, async () => {
-  for (let next; next = queue.shift();) {
-    const {at, source, expected} = next;
-    const {status, out, err} = await run(['single'], source);
-    // A refusal starts with its code. The page shows its first lines, or the start of the first one.
-    const refusal = /^[A-Z]+\d+ · /.test(expected);
-    if (refusal ? status === 0 || !err.startsWith(expected) : status !== 0 || out !== expected + '\n')
-      problems.push(`${at} printed something else\n${(out + err).trimEnd().replace(/^/gm, '    ')}`);
-  }
-}));
+const list = written.flatMap(page => page.programs);
+await each(list, async program => {
+  const problem = await wrong(program);
+  if (problem) problems.push(problem);
+});
 
 function highlight(code) {
   const token = /f?"(?:\\.|[^"\\])*"|\b(?:case|let|if|as)\b|\b[A-Z]\w*|^[a-z]\w*|\b[a-z]\w*(?=\()|\b\d\w*(?:\.\d+)?|\|>|->|<>|==|!=|&&|\|\||[<>]=?\.?|[!=]/gm;
@@ -104,14 +113,20 @@ function highlight(code) {
   return html + escape(code.slice(start));
 }
 const pre = html => `<pre tabindex="0"><code>${html}</code></pre>`;
+const caption = text => `<div class="file">${escape(text)}</div>`;
 function example(blocks, i) {
-  const {kind, code} = blocks[i], next = blocks[i + 1];
-  if (kind === 'output') return '';
-  if (kind === 'aiv') {
-    const label = /^[A-Z]+\d+ · /.test(next?.code) ? 'Refused' : 'Output';
-    return `<div class="example">${pre(highlight(code))}<div class="result ${label.toLowerCase()}"><span>${label}</span>${pre(escape(next?.code ?? ''))}</div></div>`;
-  }
-  return `<div class="example">${pre(kind === 'values' ? highlight(code) : escape(code))}${kind === 'values' ? '<div class="result"><span>All true</span></div>' : ''}</div>`;
+  const {kind, name, code} = blocks[i];
+  const result = (label, text) => `<div class="result ${label === 'Refused' ? 'refused' : ''}"><span>${label}</span>${text === undefined ? '' : pre(escape(text))}</div>`;
+  if (kind === 'signature') return `<div class="signature">${pre(highlight(code))}</div>`;
+  if (kind === 'output' || kind === 'input') return '';
+  if (kind === 'toml') return `<div class="example">${caption('aiv.toml')}${pre(escape(code))}</div>`;
+  if (name) return `<div class="example">${caption(`src/${name}.aivl`)}${pre(highlight(code))}</div>`;
+  if (kind === 'values') return `<div class="example">${pre(highlight(code))}${result('All true')}</div>`;
+  if (kind === 'sh') return `<div class="example">${pre(escape(code))}</div>`;
+  const input = blocks[i + 1]?.kind === 'input' ? blocks[i + 1].code : undefined;
+  const output = blocks[i + (input === undefined ? 1 : 2)]?.code ?? '';
+  const label = refused(output) ? 'Refused' : output.startsWith('OK · ') ? 'aivk check' : 'Output';
+  return `<div class="example">${pre(highlight(code))}${input === undefined ? '' : result('Input', input)}${result(label, output)}</div>`;
 }
 
 for (const page of written) {
@@ -121,13 +136,14 @@ for (const page of written) {
     page.links = [...page.links ?? [], [id || page.id, anchor, href]];
     return (id && id !== page.id ? id + '.html' : '') + (anchor ? '#' + anchor : '');
   }, 'x');
-  page.body = body.replaceAll('id="x-', 'id="').replaceAll('href="#x-', 'href="#')
+  // A type and a function can share a name. The link of the type says which one it is.
+  page.body = body.replace(/(<h3 id="x-[a-z-]+-type">\S+) type/g, '$1').replaceAll('id="x-', 'id="').replaceAll('href="#x-', 'href="#')
     .replaceAll('<blockquote><p><strong>', '<blockquote class="note"><p><strong>')
     .replace(/<p[^>]*>@@(\d+)@@<\/p>/g, (_, i) => example(page.blocks, +i));
   page.anchors = new Set(Array.from(page.body.matchAll(/ id="([^"]+)"/g), match => match[1]));
   page.sections = [];
   for (const [, marks, title] of page.text.matchAll(/^(##|###) (.+)$/gm)) {
-    const section = {title: title.replaceAll('`', ''), href: `${page.id}.html#${slug(title)}`, children: []};
+    const section = {title: title.replaceAll('`', '').replace(/^(\S+) type$/, '$1'), href: `${page.id}.html#${slug(title)}`, children: []};
     if (marks === '##') page.sections.push(section);
     else if (page.tab === 'modules') page.sections.at(-1).children.push(section);
   }
@@ -204,4 +220,4 @@ if (!checkOnly) {
   for (const [name, text] of html) writeFileSync(join(target, name), text);
   for (const name of ['guide.css', 'guide.js']) writeFileSync(join(target, name), readFileSync(join(here, name)));
 }
-console.log(`OK · ${written.length} of ${pages.size} pages written · ${programs.length} programs run with aivk ${version}`);
+console.log(`OK · ${written.length} of ${pages.size} pages written · ${list.length} programs run with aivk ${version}`);

@@ -2,9 +2,9 @@
 
 The types, values and operators that every Aiv module has without an import.
 
-Aiv has no module called `kernel`. This page gathers what belongs to the language itself, and you always write it without a module name. The syntax around it, such as `case` and `let`, has its own page, Kernel forms.
+Aiv has no module called `kernel`. This page gathers what belongs to the language itself, and you always write it without a module name. The syntax around it, such as `case` and `let`, has its own page, [Kernel forms](kernel-forms.md).
 
-The functions `print` and `trace` are not here. You also write them without a module name, but a module needs permission to use them. They belong to `aiv/console` and `aiv/observe`.
+The functions `print` and `trace` are not here. You also write them without a module name, but a module needs permission to use them. They belong to [aiv/console](aiv-console.md) and [aiv/observe](aiv-observe.md).
 
 Examples come in two kinds. A complete program has its output under it. In a block marked *All true*, each line is an expression with the value `True`.
 
@@ -109,7 +109,7 @@ Two texts are equal when they have the same code points. The same letter can be 
 "\u{e9}" != "e\u{301}"
 ```
 
-The module `aiv/text` measures and trims texts.
+The module [aiv/text](aiv-text.md) measures and trims texts.
 
 ### Nil
 
@@ -151,7 +151,7 @@ first items = case items
 T001 · Expected Int and found String.
 ```
 
-Read a list with [a pattern](pattern-matching.md#lists-and-tuples). Aiv has no loops, so a function goes through a list by calling itself.
+Read a list with [a pattern](pattern-matching.md#lists-and-tuples). Aiv has no loops, so a function [goes through a list](lists-and-recursion.md) by calling itself.
 
 ### Tuple
 

@@ -133,4 +133,4 @@ Hello, Ada!
 
 The same rule covers reading and writing data. It also follows the calls: `main` calls `greeting`, so `main` has to name `Print` too.
 
-We have used texts so far. The next guide goes through the other basic types.
+We have used texts so far. The next guide goes through the other [basic types](basic-types.md).
