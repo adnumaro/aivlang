@@ -147,7 +147,7 @@
     "method": "Copy the task executable outside the checkout on macOS and run it with only OTP and system tools available on the command path.",
     "result": "Eight identical writes returned version 1. SQL showed one revision. Members received no private notes and the estimate returned three days.",
     "limit": "The trial used a single host and the earlier Postgrex driver.",
-    "source": "bundle-verification"
+    "source": "changelog-0-2-0-dev-24"
   },
   {
     "version": "0.2.0-dev.24",
@@ -157,7 +157,7 @@
     "method": "Build an ARM64 archive under OTP 29.0.6 on macOS and test it under OTP 29.2 on Linux with seven HTTP checks.",
     "result": "The two identical owner writes left one revision. The first administrator audit failed with P404 until the driver path was supplied.",
     "limit": "This pairing used Postgrex. It leaves broader OTP compatibility and the later embedded client unverified.",
-    "source": "bundle-verification"
+    "source": "changelog-0-2-0-dev-24"
   },
   {
     "version": "0.2.0-dev.24",
@@ -167,7 +167,7 @@
     "method": "Run a task service with a temporary RSA certificate for localhost and a P-256 certificate for the loopback address.",
     "result": "The first run confirmed an owner write and a filtered member view. The second returned version 1 and a member estimate of three days.",
     "limit": "These local OTP 29 and PostgreSQL 19 observations used the former Postgrex setup.",
-    "source": "transport-earlier-observations-with-postgrex"
+    "source": "changelog-0-2-0-dev-24"
   },
   {
     "version": "0.2.0-dev.24",
@@ -177,7 +177,7 @@
     "method": "Run a generated service inside an internal Docker network and connect from another container with an independent trust root.",
     "result": "The client rejected the first self-signed leaf. With a temporary CA it received 403 for a request without credentials. Both explicit port 8443 and default port 443 worked.",
     "limit": "No web port was published. The historical test used the previous driver.",
-    "source": "transport-earlier-observations-with-postgrex"
+    "source": "changelog-0-2-0-dev-24"
   },
   {
     "version": "0.2.0-dev.24",
@@ -297,7 +297,7 @@
     "method": "Request a full stored record where only a quote input is allowed. Inspect which fields reach the HTTP worker.",
     "result": "H002 rejected the oversized input. Earlier reads could copy extra fields into the worker. The revised selector filtered them before startup without changing the task grant fingerprint.",
     "limit": "This control concerns the worker boundary. The original authenticated read still needs separate authorization.",
-    "source": "web-an-inventory-service"
+    "source": "changelog-0-2-0-dev-22"
   },
   {
     "version": "0.2.0-dev.22",
@@ -447,7 +447,7 @@
     "method": "Publish 260 eligible commits per wave. Kill the scheduler after four receipts while it holds four jobs, then let two dispatchers compete.",
     "result": "The run left 1,040 distinct inbox entries from 1,056 attempts and 16 retries. Idle replay claimed nothing. Recovery took 2,670–4,105 ms per wave.",
     "limit": "A single bounded schedule cannot establish recovery under continuous arrivals, machine loss or external delivery.",
-    "source": "dispatch-transfer-and-recovery-under-load"
+    "source": "changelog-0-2-0-dev-20"
   },
   {
     "version": "0.2.0-dev.20",
@@ -487,7 +487,7 @@
     "method": "Compare index reuse with unchanged behavior over four runs and eight repeat runs on loopback PostgreSQL, using one and eight clients.",
     "result": "Single-client commit rates fell 14.0% and 13.4% in the two series. Eight-client rates rose 3.0% and 0.1%. Eight-client read rates changed by +3.2% and −8.9%.",
     "limit": "The isolated local timing gain did not establish a general end-to-end benefit.",
-    "source": "storage-measuring-encryption-changes"
+    "source": "changelog-0-2-0-dev-20"
   },
   {
     "version": "0.2.0-dev.20",
@@ -497,7 +497,7 @@
     "method": "Run eight comparisons with combined lookups and index reuse, then eight with combined lookups alone, checking one and eight clients.",
     "result": "Eight-client commit rates rose 2.6% with both changes and 8.5% with combined lookups alone. Replay rates fell 3.1% and 4.8% respectively. All four series together covered 86,016 timed requests.",
     "limit": "Even the unchanged read path fluctuated. These observations did not justify changing the implementation.",
-    "source": "storage-measuring-encryption-changes"
+    "source": "changelog-0-2-0-dev-20"
   },
   {
     "version": "0.2.0-dev.20",
@@ -1097,7 +1097,7 @@
     "method": "Run two dispatchers with four workers each on 128 eligible commits. Separately interrupt workers around a local commit and exercise reassignment and exhausted retries.",
     "result": "The concurrent run produced 128 claims and 128 inbox rows in 871 ms including startup. A late acknowledgment was denied. An earlier audit expected a fixed nine-column layout and needed correction.",
     "limit": "One local run cannot estimate sustained throughput or delivery to an external recipient.",
-    "source": "dispatch-reproduce-the-evidence"
+    "source": "changelog-0-2-0-dev-15"
   },
   {
     "version": "0.2.0-dev.15",
