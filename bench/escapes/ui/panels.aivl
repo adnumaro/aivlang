@@ -2,17 +2,17 @@ main = start(0)
 
 count = 60000
 
-start initial:Int = domain.Model("",initial)
+start initial = Model(value: "",step: initial)
 
-receive m:domain.Model name:String key:Int value:String = m
+receive m Model name String key Int value String = m
 
-view m:domain.Model width:Int = compose.group("page",panels(count(),[]))
+view m Model width Int = compose.group("page",panels(count,[]))
 
-panels n:Int tail =
+panels n tail =
   n == 0 -> tail
   _ -> panels(n-1,[compose.group("flat",[]), ..tail])
 
-draw m:domain.Model w:Int h:Int =
+draw m w h =
   let page = compose.rule("page")
   let flat = compose.rule("flat")
-  layout.project(view(m,w),[design.Rule(..page,axis: design.Layer,fill: 16777215),flat],w,h)
+  layout.project(view(m,w),[Rule(..page,axis: Layer,fill: 16777215),flat],w,h)

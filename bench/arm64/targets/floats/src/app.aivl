@@ -1,1 +1,1 @@
-main!Print = ~p"never started"
+main!Print = print("never started")

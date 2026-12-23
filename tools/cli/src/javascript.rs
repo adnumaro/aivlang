@@ -1,4 +1,4 @@
-//! Experimental whole-project emitter for purpose-built, pure edition 4 clients.
+//! Experimental whole-project emitter for purpose-built, pure clients.
 //! All source modules are distributed, including private helpers in those files.
 //! Never build a client by stripping effects or access checks from a service.
 use crate::{Diagnostic, project, runtime};

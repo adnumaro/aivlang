@@ -1,0 +1,4 @@
+main key next Task prior = Commit
+
+estimate task Summary request Estimate = case task
+  Summary(effort) -> Plan(effort / request.per_day)

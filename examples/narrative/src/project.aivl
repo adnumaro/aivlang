@@ -1,53 +1,53 @@
-has_text nodes:List(domain.Node) = case nodes
+has_text nodes List(Node) = case nodes
   [] -> True
   [node, ..rest] -> node.text != "" && has_text(rest)
 
-in_flow id:String flow:String nodes:List(domain.Node) = case nodes
+in_flow id flow nodes List(Node) = case nodes
   [] -> False
   [node, ..rest] -> node.id == id && node.flow == flow || in_flow(id, flow, rest)
 
-same_ports a:domain.Connection b:domain.Connection = a.source == b.source && a.source_port == b.source_port && a.target == b.target && a.target_port == b.target_port
+same_ports a Connection b Connection = a.source == b.source && a.source_port == b.source_port && a.target == b.target && a.target_port == b.target_port
 
-unique edge:domain.Connection others:List(domain.Connection) = case others
+unique edge others = case others
   [] -> True
   [other, ..rest] -> !same_ports(edge, other) && unique(edge, rest)
 
-valid_edge edge:domain.Connection nodes:List(domain.Node) =
+valid_edge edge Connection nodes =
   edge.source == edge.target || edge.source_port == "" || edge.target_port == "" -> False
   _ -> in_flow(edge.source, edge.flow, nodes) && in_flow(edge.target, edge.flow, nodes)
 
-connected edges:List(domain.Connection) nodes:List(domain.Node) = case edges
+connected edges nodes = case edges
   [] -> True
   [edge, ..rest] -> valid_edge(edge, nodes) && unique(edge, rest) && connected(rest, nodes)
 
-on_layer pin:domain.Pin layers:List(domain.Layer) = case layers
+on_layer pin Pin layers List(Layer) = case layers
   [] -> False
   [layer, ..rest] -> pin.layer == layer.id && pin.scene == layer.scene || on_layer(pin, rest)
 
-placed pins:List(domain.Pin) layers:List(domain.Layer) = case pins
+placed pins layers = case pins
   [] -> True
   [pin, ..rest] -> on_layer(pin, layers) && placed(rest, layers)
 
-main next:domain.Project = next.title != "" && has_text(next.nodes) && connected(next.connections, next.nodes) && placed(next.pins, next.layers)
+main next Project = next.title != "" && has_text(next.nodes) && connected(next.connections, next.nodes) && placed(next.pins, next.layers)
 
-find_name id:String sheets:List(domain.Sheet) = case sheets
-  [] -> ~e(Nil)
+find_name id sheets = case sheets
+  [] -> Error(Nil)
   [sheet, ..rest] -> choose_name(id, sheet, rest)
 
-choose_name id:String sheet:domain.Sheet rest:List(domain.Sheet) =
+choose_name id sheet Sheet rest =
   sheet.id == id -> Ok(sheet.name)
   _ -> find_name(id, rest)
 
-speaker id:Result(String, Nil) sheets:List(domain.Sheet) = case id
-  Error(Nil) -> ~e(Nil)
+speaker id sheets = case id
+  Error(Nil) -> Error(Nil)
   Ok(value) -> find_name(value, sheets)
 
-lines nodes:List(domain.Node) flow:String sheets:List(domain.Sheet) = case nodes
+lines nodes flow sheets = case nodes
   [] -> []
   [node, ..rest] -> add_line(node, flow, sheets, lines(rest, flow, sheets))
 
-add_line node:domain.Node flow:String sheets:List(domain.Sheet) rest:List(domain.Line) =
-  node.flow == flow -> [domain.Line(node.id, speaker(node.speaker, sheets), node.text), ..rest]
+add_line node Node flow sheets rest =
+  node.flow == flow -> [Line(id: node.id, speaker: speaker(node.speaker, sheets), text: node.text), ..rest]
   _ -> rest
 
-dialogue view:domain.Script request:domain.Selection = domain.Dialogue(lines(view.nodes, request.flow, view.sheets))
+dialogue view Script request Selection = view.nodes, request.flow, view.sheets |> lines Dialogue

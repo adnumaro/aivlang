@@ -16,11 +16,11 @@ main([File]) ->
                || {A, B} <- Pairs, Op <- ["plus", "minus", "times", "over"], R <- result(Op, A, B)],
     Relations = [["relate(", text(A), ", ", text(B), ") == ", integer_to_list(relation(A, B))] || {A, B} <- Pairs],
     ok = file:write_file(File, [table("result", Results), table("relation", Relations),
-        "plus a:Float b:Float = a +. b\n\nminus a:Float b:Float = a -. b\n\n",
-        "times a:Float b:Float = a *. b\n\nover a:Float b:Float = a /. b\n\n",
-        "relate a:Float b:Float = bit(a <. b, 1) + bit(a <=. b, 2) + bit(a >. b, 4) + bit(a >=. b, 8)",
+        "plus a b = a +. b\n\nminus a b = a -. b\n\n",
+        "times a b = a *. b\n\nover a b = a /. b\n\n",
+        "relate a b = bit(a <. b, 1) + bit(a <=. b, 2) + bit(a >. b, 4) + bit(a >=. b, 8)",
         " + bit(a == b, 16) + bit(a != b, 32)\n\n",
-        "bit on:Bool value:Int =\n  on -> value\n  _ -> 0\n"]),
+        "bit on value =\n  on -> value\n  _ -> 0\n"]),
     io:format("~p ~p~n", [length(Results), length(Relations)]).
 
 %% A result that is not finite has no row. The case stops has those.
@@ -32,7 +32,7 @@ relation(A, B) ->
     lists:sum([V || {true, V} <- [{A < B, 1}, {A =< B, 2}, {A > B, 4}, {A >= B, 8}, {A =:= B, 16}, {A =/= B, 32}]]).
 
 table(Name, Rows) ->
-    [Name, " n:Int = case n\n", [["  ", integer_to_list(N), " -> ", Row, "\n"] || {N, Row} <- lists:enumerate(1, Rows)],
+    [Name, " n = case n\n", [["  ", integer_to_list(N), " -> ", Row, "\n"] || {N, Row} <- lists:enumerate(1, Rows)],
      "  _ -> False\n\n"].
 
 %% Any finite bit pattern, and numbers of one size, whose sums and quotients round.

@@ -3,10 +3,10 @@
     "id": "postgres-ledger",
     "title": "Append a revision",
     "intro": "A meter can start at any nonnegative reading and must never decrease. Aiv compares the proposal with the last committed reading. The host appends the accepted proposal.",
-    "source": "main key next:domain.Meter prior =\n  let floor = case prior\n    Error(Nil) -> 0\n    Ok(old) -> old.reading\n  next.reading < floor -> tx.Reject(\"decrease\")\n  _ -> tx.Commit\n",
-    "manifest": "edition = 4\n\n[web]\nservice = \"main\"\nbase = \"/meters\"\n\n[access]\nmember = [\"reading\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "source": "main key next Meter prior =\n  let floor = case prior\n    Error(Nil) -> 0\n    Ok(old) -> old.reading\n  next.reading < floor -> Reject(\"decrease\")\n  _ -> Commit\n",
+    "manifest": "[web]\nservice = \"main\"\nbase = \"/meters\"\n\n[access]\nmember = [\"reading\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Meter { Meter(reading: Int) }\n"
+      "src/domain.aivl": "Meter(reading Int)\n"
     },
     "route": "PUT /meters/{key}",
     "lines": [
@@ -97,6 +97,7 @@
           {
             "code": "Ok(old) -> prior.reading",
             "kind": "rejected",
+            "note": "prior is a Result. Only its Ok case holds a Meter.",
             "error": "T001"
           }
         ]
@@ -114,10 +115,10 @@
     "id": "postgres-reads",
     "title": "Choose what each reader sees",
     "intro": "Members may read a ticket title and its open flag. The note stays with the owner. Only the flag also gets a plaintext SQL copy.",
-    "source": "main ticket:domain.Ticket = ticket.title != \"\"\n",
-    "manifest": "edition = 4\n\n[web]\nservice = \"main\"\nbase = \"/tickets\"\n\n[access]\nmember = [\"title\", \"open\"]\nowner = [\"note\"]\nsql_plaintext = [\"open\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "source": "main ticket Ticket = ticket.title != \"\"\n",
+    "manifest": "[web]\nservice = \"main\"\nbase = \"/tickets\"\n\n[access]\nmember = [\"title\", \"open\"]\nowner = [\"note\"]\nsql_plaintext = [\"open\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Ticket {\n  Ticket(title: String, open: Bool, note: String)\n}\n"
+      "src/domain.aivl": "Ticket(title String, open Bool, note String)\n"
     },
     "route": "GET /tickets/{key}",
     "lines": [
@@ -190,10 +191,10 @@
     "id": "postgres-private",
     "title": "Scope creation to an owner",
     "intro": "A private collection gives each approved owner two note slots. The application validates the text. The host allocates a key for that subject.",
-    "source": "main note:domain.Note = note.text != \"\"\n",
-    "manifest": "edition = 4\n\n[web]\nservice = \"main\"\nbase = \"/notes\"\ncollection = true\nowned = 2\n\n[access]\nowner = [\"text\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "source": "main note Note = note.text != \"\"\n",
+    "manifest": "[web]\nservice = \"main\"\nbase = \"/notes\"\ncollection = true\nowned = 2\n\n[access]\nowner = [\"text\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Note { Note(text: String) }\n"
+      "src/domain.aivl": "Note(text String)\n"
     },
     "route": "POST /notes",
     "lines": [
@@ -270,10 +271,10 @@
     "id": "postgres-capacity",
     "title": "Reserve units under a parent",
     "intro": "A load belongs to one trip. Accept positive weights before closing time. The host checks the total against the trip quota in the same PostgreSQL transaction.",
-    "source": "main trip:domain.Trip = trip.quota >= 0\n\npack clock trip input =\n  clock.now >= trip.closes -> ~e(Nil)\n  input.kg <= 0 -> ~e(Nil)\n  _ -> Ok(domain.Load(input.kg))\n",
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"pack\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.pack\" = [\n  \"clock:domain.Clock\", \"trip:domain.Trip\",\n  \"input:domain.Request\"\n]\n\n[web]\nbase = \"/trips\"\n\n[web.records.loads]\ncreate = \"main.pack\"\nwrite = \"editor\"\ncapacity = \"quota\"\nunits = \"weight\"\n\n[access]\neditor = [\"quota\", \"closes\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "source": "main trip Trip = trip.quota >= 0\n\npack clock trip input =\n  clock.now >= trip.closes -> Error(Nil)\n  input.kg <= 0 -> Error(Nil)\n  _ -> Ok(Load(input.kg))\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"pack\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.pack\" = [\n  \"clock:domain.Clock\", \"trip:domain.Trip\",\n  \"input:domain.Request\"\n]\n\n[web]\nbase = \"/trips\"\n\n[web.records.loads]\ncreate = \"main.pack\"\nwrite = \"editor\"\ncapacity = \"quota\"\nunits = \"weight\"\n\n[access]\neditor = [\"quota\", \"closes\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Trip { Trip(quota: Int, closes: Int) }\npub type Clock { Clock(now: Int) }\npub type Request { Request(kg: Int) }\npub type Load { Load(weight: Int) }\n"
+      "src/domain.aivl": "Trip(quota Int, closes Int)\nClock(now Int)\nRequest(kg Int)\nLoad(weight Int)\n"
     },
     "route": "POST /trips/{key}/loads",
     "lines": [
@@ -282,8 +283,8 @@
         "The host supplies Unix seconds at decision time. The request supplies only kg. A batch uses a single time."
       ],
       [
-        "Ok and ~e",
-        "Ok returns the exact child to store. The record handler uses ~e(Nil) to refuse the operation."
+        "Ok and Error",
+        "Ok returns the exact child to store. Error(Nil) refuses the operation."
       ],
       [
         "POST /trips/t1/loads",
@@ -331,6 +332,7 @@
           {
             "code": "input.now >= trip.closes",
             "kind": "rejected",
+            "note": "The request has no clock.",
             "error": "T001"
           },
           {
@@ -343,18 +345,26 @@
       {
         "id": "postgres-pack",
         "title": "Propose a child record",
-        "canonical": "Ok(domain.Load(input.kg))",
+        "canonical": "Ok(Load(input.kg))",
         "note": "The handler returns a Result with the new child on success and Nil on refusal.",
         "variants": [
           {
-            "code": "domain.Load(input.kg)",
+            "code": "Load(input.kg)",
             "kind": "rejected",
+            "note": "The other rows return a Result.",
             "error": "T001"
           },
           {
-            "code": "Ok(domain.Load(weight: input.kg))",
+            "code": "Ok(Load(weight: input.kg))",
             "kind": "rejected",
-            "error": "P007"
+            "note": "One field stays without a name.",
+            "error": "P009"
+          },
+          {
+            "code": "Ok(domain.Load(input.kg))",
+            "kind": "rejected",
+            "note": "Load is unique here, so it needs no module.",
+            "error": "P008"
           }
         ]
       }
@@ -364,10 +374,10 @@
     "id": "postgres-actor",
     "title": "Restrict an edit to its author",
     "intro": "Editors and owners can submit edits. The update checks the original creator too. Changing the title must preserve the task’s position.",
-    "source": "main board:domain.Board = board.limit > 0\n\nadd ctx board input =\n  input.title == \"\" -> ~e(Nil)\n  _ -> Ok(domain.Task(input.title, ctx.position))\n\nrename ctx board old input =\n  ctx.actor == ctx.author && input.title != \"\" -> Ok(set(old, input.title))\n  _ -> ~e(Nil)\n\nset old:domain.Task title = domain.Task(..old, title:)\n",
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"add\", \"rename\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.add\" = [\n  \"ctx:domain.Slot\", \"board:domain.Board\",\n  \"input:domain.Title\"\n]\n\"main.rename\" = [\n  \"ctx:domain.Who\", \"board:domain.Board\",\n  \"old:domain.Task\", \"input:domain.Title\"\n]\n\n[web]\nbase = \"/boards\"\n\n[web.records.tasks]\ncreate = \"main.add\"\nwrite = \"editor\"\ncapacity = \"limit\"\n\n[web.records.tasks.update]\nrename = \"main.rename\"\n\n[access]\neditor = [\"limit\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "source": "main board Board = board.limit > 0\n\nadd ctx board input =\n  input.title == \"\" -> Error(Nil)\n  _ -> Ok(Task(title: input.title, rank: ctx.position))\n\nrename ctx board old input =\n  ctx.actor == ctx.author && input.title != \"\" -> old,input.title |> set Ok\n  _ -> Error(Nil)\n\nset old title = Task(..old, title)\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"add\", \"rename\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.add\" = [\n  \"ctx:domain.Slot\", \"board:domain.Board\",\n  \"input:domain.Title\"\n]\n\"main.rename\" = [\n  \"ctx:domain.Who\", \"board:domain.Board\",\n  \"old:domain.Task\", \"input:domain.Title\"\n]\n\n[web]\nbase = \"/boards\"\n\n[web.records.tasks]\ncreate = \"main.add\"\nwrite = \"editor\"\ncapacity = \"limit\"\n\n[web.records.tasks.update]\nrename = \"main.rename\"\n\n[access]\neditor = [\"limit\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Board { Board(limit: Int) }\npub type Slot { Slot(position: Int) }\npub type Who { Who(actor: String, author: String) }\npub type Title { Title(title: String) }\npub type Task { Task(title: String, rank: Int) }\n"
+      "src/domain.aivl": "Board(limit Int)\nSlot(position Int)\nWho(actor String, author String)\nTitle(title String)\nTask(title String, rank Int)\n"
     },
     "route": "POST /boards/{key}/tasks/{record}/rename",
     "lines": [
@@ -393,7 +403,7 @@
       ],
       [
         "Record rules",
-        "All three forms of set return the same Task here. Any source change can change the rule identity. Review the new policy and activate it before serving requests."
+        "Both accepted forms of set return the same Task here. Any source change can change the rule identity. Review the new policy and activate it before serving requests."
       ]
     ],
     "operations": [
@@ -411,6 +421,7 @@
           {
             "code": "input.actor == ctx.author",
             "kind": "rejected",
+            "note": "The request says nothing about its sender.",
             "error": "T001"
           }
         ]
@@ -418,23 +429,31 @@
       {
         "id": "postgres-preserve",
         "title": "Update only the title",
-        "canonical": "domain.Task(..old, title:)",
-        "note": "The update keeps rank. In this fixed two-field type the expanded constructor supplies it explicitly.",
+        "canonical": "set old title = Task(..old, title)",
+        "note": "The update keeps rank. A variable with the name of its field stands alone.",
         "variants": [
           {
-            "code": "domain.Task(..old, title: title)",
-            "kind": "sugar",
-            "note": "The label shorthand expands to the local parameter with the same name."
-          },
-          {
-            "code": "domain.Task(title, old.rank)",
-            "kind": "equivalent",
-            "note": "Copies the same rank for this type. Changing the code still changes the record rule identity."
-          },
-          {
-            "code": "domain.Task(title)",
+            "code": "set old title = Task(..old, title: title)",
             "kind": "rejected",
+            "note": "Write the name once.",
+            "error": "P009"
+          },
+          {
+            "code": "set old Task title = Task(title, rank: old.rank)",
+            "kind": "equivalent",
+            "note": "Copies the same rank for this type. Reading old.rank needs the type of old. The new code still changes the record rule identity."
+          },
+          {
+            "code": "set old title = Task(title, rank: old.rank)",
+            "kind": "rejected",
+            "note": "A field read needs the type of its record.",
             "error": "T001"
+          },
+          {
+            "code": "set old title = Task(title)",
+            "kind": "rejected",
+            "note": "rank is missing. Only an update can leave a field out.",
+            "error": "P009"
           }
         ]
       },
@@ -461,16 +480,16 @@
         "id": "postgres-edit-input",
         "title": "Keep identity out of the request",
         "file": "src/domain.aivl",
-        "canonical": "Title(title: String)",
+        "canonical": "Title(title String)",
         "note": "The client submits a title. The host supplies the authenticated actor and original author.",
         "variants": [
           {
-            "code": "Title(title: String, actor: String)",
+            "code": "Title(title String, actor String)",
             "kind": "rejected",
             "error": "H001"
           },
           {
-            "code": "Title(title: String, author: String)",
+            "code": "Title(title String, author String)",
             "kind": "rejected",
             "error": "H001"
           }

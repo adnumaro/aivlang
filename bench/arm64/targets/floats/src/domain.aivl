@@ -1,2 +1,2 @@
-pub type Order { Order(buyer: String, first: Int, last: Int) }
-pub type Share { Share(part: Float, name: String) }
+Order(buyer String, first Int, last Int)
+Share(part Float, name String)

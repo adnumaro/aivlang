@@ -29,7 +29,7 @@ The owner saves seven drafts. Ana and Luis approve revision 7. Eva and Sol
 are eligible editors with separate tokens. Both submit chapter `42`, version
 `7` and `publish=true`. Eva uses `r17`, Sol uses `r18`. The app and its access
 policy come from the verified review generator. Only status is projected to
-SQL. An [Edition 4 Aiv oracle](../../tools/cli/tests/access_postgres/publication/oracle/src/main.aivl)
+SQL. An [Aiv oracle](../../tools/cli/tests/access_postgres/publication/oracle/src/main.aivl)
 specifies the expected receipt, refusals, read views and history. It receives
 the scheduled first ID and synthetic draft fields before the requests run.
 
@@ -49,12 +49,9 @@ role. Its outcome cannot satisfy a retry in the first project.
 
 ## Observed results
 
-On the workspace based on `9814c13` with these tests, both publication cases
-passed together on a fresh PostgreSQL 19.0 primary using OTP 29 and stable
-Rust 1.100.1. The final run used two test threads. The existing dispatch
-control also passed against that primary. The previous grant activation and
-projection rotation controls passed in a separate run. The commands below
-select those checks with the same setup.
+The first command below runs the three publication cases with the dispatch
+control. The second runs the grant activation and projection rotation controls. Use the
+setup above.
 
 ```sh
 cargo test --locked --offline -p aivlang --test dispatch --test access_postgres publication:: -- --test-threads=2 protected_publication_derives_its_selector_and_rechecks_quorum_at_execution
@@ -91,11 +88,11 @@ The restart is a service restart. There is no claim about primary failover,
 an external identity issuer, delivery to followers, or independently held
 release acceptance cases.
 
-## Live quorum changes in 0.3.0-dev.1
+## Live quorum changes
 
 The [round trip](../../tools/cli/tests/access_postgres/publication/revision.rs)
 keeps two HTTP processes running on one disposable primary. They use distinct
-local directories and the same history format. The [Edition 4 oracle](../../tools/cli/tests/access_postgres/publication/revision/src/main.aivl)
+local directories and the same history format. The [Aiv oracle](../../tools/cli/tests/access_postgres/publication/revision/src/main.aivl)
 specifies the grants, requests, responses, private outcomes and expected
 ledger changes before either host starts. Rust supplies ephemeral credentials,
 switches the active directory, cuts one reply and compares the observations.
@@ -121,12 +118,9 @@ checks that a stale operator cannot activate the original file (`P421`) and
 that auditing those bytes against the current directory fails (`P422`).
 The inactive listener must report `stale_directory` on each policy switch.
 
-On the workspace based on `a05c076`, all three publication cases passed
-together on PostgreSQL 19.0 with OTP 29 and stable Rust 1.100.1, using one
-test thread. The isolated round trip also passed on a fresh primary.
-The five audits matched the row counts above. The final history
-held three drafts and three publications. Neither retries nor policy changes
-rewrote any earlier row.
+The five audits match the row counts above. The final history holds three
+drafts and three publications. Neither retries nor policy changes rewrite any
+earlier row.
 
 The first oracle check reported P007 for a standalone expression on the line
 after `=`. Moving that expression onto the function header fixed the syntax.

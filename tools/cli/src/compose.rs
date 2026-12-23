@@ -96,8 +96,8 @@ pub fn ticket(
 ) -> Result<(), Diagnostic> {
     let (config, loaded, beside, base) = read(root, is_gleam)?;
     *sources = loaded;
-    let original = operation::check(&config, is_gleam, sources, &beside)?;
-    let card = teach::checked_card(&original, operation, &config, is_gleam, false, sources)?;
+    let original = operation::open(&config, is_gleam, sources, &beside)?;
+    let card = teach::checked_card(&original, operation, is_gleam, false, sources)?;
     show::json(&json!({"operation":operation,"base":base,"version":VERSION,"markdown":card}));
     Ok(())
 }
@@ -155,7 +155,7 @@ pub fn compose(
             "The project or compiler changed. Issue fresh tickets and review the bodies against the new base.",
         ));
     }
-    let original = operation::check(&config, is_gleam, sources, &beside)?;
+    let original = operation::open(&config, is_gleam, sources, &beside)?;
     let mut edits = authorized
         .into_iter()
         .map(|(op, (_, body))| Ok((operation::select(&original, sources, op)?, body)))

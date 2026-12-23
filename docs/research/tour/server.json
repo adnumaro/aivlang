@@ -3,11 +3,11 @@
     "id": "contract-inputs",
     "title": "Bind a project contract",
     "intro": "The manifest fixes both parameter names and their types. Two records can have the same fields and still play different roles.",
-    "source": "main!Print =\n  let item = domain.Item(3)\n  let cap = domain.Limit(4)\n  ~p(fits(item, cap))\n\nfits item cap =\n  item.size <= cap.size -> \"fits\"\n  _ -> \"too large\"\n",
+    "source": "main!Print =\n  let item = Item(3)\n  let cap = Limit(4)\n  item,cap |> fits print\n\nfits item cap =\n  item.size <= cap.size -> \"fits\"\n  _ -> \"too large\"\n",
     "output": "fits",
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"fits\"]\nimports = [\"domain\", \"aiv/console\"]\ngrants = [\"Print\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.fits\" = [\"item:domain.Item\", \"cap:domain.Limit\"]\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"fits\"]\nimports = [\"domain\", \"aiv/console\"]\ngrants = [\"Print\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.fits\" = [\"item:domain.Item\", \"cap:domain.Limit\"]\n",
     "files": {
-      "src/domain.aivl": "pub type Item { Item(size: Int) }\npub type Limit { Limit(size: Int) }\n"
+      "src/domain.aivl": "Item(size Int)\nLimit(size Int)\n"
     },
     "operations": [
       {
@@ -17,14 +17,15 @@
         "note": "In a contracted header, list names in manifest order. The Kit supplies the types.",
         "variants": [
           {
-            "code": "fits item:domain.Item cap =",
-            "kind": "historical",
-            "note": "Edition 3 allowed a repeated type from [inputs].",
+            "code": "fits item Item cap =",
+            "kind": "rejected",
+            "note": "The type is already in [inputs]. Do not repeat it.",
             "error": "P007"
           },
           {
             "code": "fits cap item =",
             "kind": "rejected",
+            "note": "The names must follow the order of the manifest.",
             "error": "D002"
           }
         ]
@@ -32,17 +33,23 @@
       {
         "id": "contract-call",
         "title": "Pass nominal inputs",
-        "canonical": "fits(item, cap)",
+        "canonical": "item,cap |> fits print",
         "note": "Use the declared order even when both records contain a size.",
         "variants": [
           {
-            "code": "fits(item,cap)",
+            "code": "item, cap |> fits print",
             "kind": "spacing"
           },
           {
-            "code": "fits(cap, item)",
+            "code": "cap,item |> fits print",
             "kind": "rejected",
+            "note": "A Limit is not an Item, even with the same field.",
             "error": "T001"
+          },
+          {
+            "code": "print(fits(item, cap))",
+            "kind": "rejected",
+            "error": "P007"
           }
         ]
       }
@@ -51,10 +58,10 @@
   {
     "id": "trace-values",
     "title": "Trace a value",
-    "intro": "A trace returns its input. Grant Trace to the module and declare both effects on the caller.",
-    "source": "main!Print,Trace = ~p(~t(\"checkpoint\"))\n",
+    "intro": "trace gives its value back and logs the place, never the value. Import aiv/observe, grant Trace to the module and declare both effects on the caller.",
+    "source": "main!Print,Trace = \"checkpoint\" |> trace print\n",
     "output": "checkpoint",
-    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/observe\"]\ngrants = [\"Print\", \"Trace\"]\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/observe\"]\ngrants = [\"Print\", \"Trace\"]\n",
     "operations": [
       {
         "id": "effect-order",
@@ -68,8 +75,8 @@
           },
           {
             "code": "main!Trace,Print",
-            "kind": "historical",
-            "note": "Edition 3 accepted the reverse order.",
+            "kind": "rejected",
+            "note": "The order is part of the one spelling.",
             "error": "P007"
           },
           {
@@ -82,17 +89,24 @@
       {
         "id": "trace-expression",
         "title": "Observe an expression",
-        "canonical": "~t(\"checkpoint\")",
+        "canonical": "\"checkpoint\" |> trace print",
         "note": "The Kit supplies the trace site. AIV_TRACE=1 enables trace events.",
         "variants": [
           {
-            "code": "observe.tap(\"site\", \"checkpoint\")",
+            "code": "print(trace(\"checkpoint\"))",
             "kind": "rejected",
             "error": "P007"
           },
           {
-            "code": "~t\"checkpoint\"",
+            "code": "\"checkpoint\" |> observe.trace print",
             "kind": "rejected",
+            "note": "trace needs no module, like print.",
+            "error": "P007"
+          },
+          {
+            "code": "print(~t(\"checkpoint\"))",
+            "kind": "rejected",
+            "note": "Older releases had sigils.",
             "error": "P005"
           }
         ]
@@ -104,44 +118,54 @@
     "route": "PUT /pages/{key}",
     "title": "Vote on a write",
     "intro": "The host proposes a record. Return a vote to accept it or explain the refusal. Only the host writes to PostgreSQL.",
-    "source": "main key next:domain.Page prior =\n  next.title == \"\" -> tx.Reject(\"empty_title\")\n  _ -> tx.Commit\n",
-    "manifest": "edition = 4\n\n[web]\nservice = \"main\"\nbase = \"/pages\"\n\n[access]\nread = { title = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "source": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n",
+    "manifest": "[web]\nservice = \"main\"\nbase = \"/pages\"\n\n[access]\nread = { title = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Page { Page(title: String) }\n"
+      "src/domain.aivl": "Page(title String)\n"
     },
     "operations": [
       {
         "id": "reject-write",
         "title": "Refuse a write",
-        "canonical": "tx.Reject(\"empty_title\")",
+        "canonical": "Reject(\"empty_title\")",
         "note": "A refusal carries a reason. The result must be a transaction vote.",
         "variants": [
           {
-            "code": "~e\"empty_title\"",
+            "code": "Error(\"empty_title\")",
             "kind": "rejected",
+            "note": "An Error is a Result. The host expects a vote.",
             "error": "T001"
           },
           {
-            "code": "tx.Reject",
+            "code": "Reject",
             "kind": "rejected",
+            "note": "The reason is missing.",
             "error": "T001"
+          },
+          {
+            "code": "tx.Reject(\"empty_title\")",
+            "kind": "rejected",
+            "note": "Reject is unique here, so it needs no module.",
+            "error": "P008"
           }
         ]
       },
       {
         "id": "commit-write",
         "title": "Accept the proposal",
-        "canonical": "tx.Commit",
-        "note": "The constructor takes no payload. The host already has the proposed record.",
+        "canonical": "_ -> Commit",
+        "note": "The constructor carries nothing. The host already has the proposed record.",
         "variants": [
           {
-            "code": "tx.Commit()",
+            "code": "_ -> Commit()",
             "kind": "rejected",
+            "note": "A constructor without fields takes no parentheses.",
             "error": "T001"
           },
           {
-            "code": "tx.Commit(next)",
+            "code": "_ -> Commit(next)",
             "kind": "rejected",
+            "note": "The vote never carries the record.",
             "error": "T001"
           }
         ]
@@ -153,49 +177,61 @@
     "route": "POST /rooms/{key}/fits",
     "title": "Limit an HTTP query",
     "intro": "POST /rooms/{key}/fits checks capacity. The Kit builds RoomView from the seats field selected in the manifest. The query cannot read the owner note.",
-    "source": "main key next:domain.Room prior =\n  next.seats < 0 -> tx.Reject(\"negative_seats\")\n  _ -> tx.Commit\n\nfits room:domain.RoomView ask:domain.Request =\n  ask.count <= 0 -> ~e(domain.Invalid(\"count\"))\n  _ -> Ok(domain.Answer(ask.count <= room.seats))\n",
-    "manifest": "edition = 4\n\n[web]\nservice = \"main\"\nbase = \"/rooms\"\nqueries.fits = [\"seats\"]\n\n[access]\nread = { seats = \"member\", note = \"owner\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "source": "main key next Room prior =\n  next.seats < 0 -> Reject(\"negative_seats\")\n  _ -> Commit\n\nfits room RoomView ask Request =\n  ask.count <= 0 -> Error(Invalid(\"count\"))\n  _ -> Ok(Answer(ask.count <= room.seats))\n",
+    "manifest": "[web]\nservice = \"main\"\nbase = \"/rooms\"\nqueries.fits = [\"seats\"]\n\n[access]\nread = { seats = \"member\", note = \"owner\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Room { Room(seats: Int, note: String) }\npub type Request { Request(count: Int) }\npub type Answer { Answer(allowed: Bool) }\npub type Invalid { Invalid(field: String) }\n"
+      "src/domain.aivl": "Room(seats Int, note String)\nRequest(count Int)\nAnswer(allowed Bool)\nInvalid(field String)\n"
     },
     "operations": [
       {
         "id": "query-view",
         "title": "Receive selected fields",
-        "canonical": "room:domain.RoomView",
+        "canonical": "room RoomView",
         "note": "Use a fresh name for the generated type. Room already names the stored record.",
         "variants": [
           {
-            "code": "room:domain.Room",
+            "code": "room Room",
             "kind": "rejected",
+            "note": "Room already names the stored record.",
             "error": "H005"
           },
           {
             "code": "room",
             "kind": "rejected",
+            "note": "The Kit needs a name for the type that it generates.",
             "error": "H005"
+          },
+          {
+            "code": "room:domain.RoomView",
+            "kind": "rejected",
+            "note": "Write the name, a space and the type.",
+            "error": "P007"
           }
         ]
       },
       {
         "id": "query-error",
         "title": "Return a typed field error",
-        "canonical": "~e(domain.Invalid(\"count\"))",
-        "note": "Wrap the payload in ~e to return an error branch alongside a possible answer.",
+        "canonical": "Error(Invalid(\"count\"))",
+        "note": "Wrap the payload in Error to return a failure beside a possible answer.",
         "variants": [
           {
-            "code": "~e((domain.Invalid(\"count\")))",
-            "kind": "grouping"
+            "code": "\"count\" |> Invalid Error",
+            "kind": "rejected",
+            "note": "Constructors nest. A pipe is for calls.",
+            "error": "P007"
           },
           {
-            "code": "~e\"count\"",
+            "code": "Error(\"count\")",
             "kind": "rejected",
+            "note": "A query error is a record of the domain.",
             "error": "D004"
           },
           {
-            "code": "~e(domain.Invalid(field: \"count\"))",
+            "code": "Error(Invalid(field: \"count\"))",
             "kind": "rejected",
-            "error": "P007"
+            "note": "One field stays without a name.",
+            "error": "P009"
           }
         ]
       }
@@ -206,35 +242,42 @@
     "route": "POST /pages/{key}/ui",
     "title": "Render a form and apply an edit",
     "intro": "The view builds UI nodes for /pages/{key}/ui. The update returns a new view of the record. The transaction still gets the final vote.",
-    "source": "view page:domain.Summary =\n  let name = page.title\n  let title = ui.Field(\"field\",\"title\",\"Title\",name,\"\")\n  let save = ui.Action(\"primary\",\"Save\",\"save\",0,\"\",False,[])\n  ui.Box(\"panel\", [title, save])\n\nupdate page edit = domain.Summary(edit.title)\n",
-    "manifest": "edition = 4\nentry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.update\" = [\n  \"page:domain.Summary\", \"edit:domain.Edit\"\n]\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { title = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "source": "view page Summary =\n  let name = page.title\n  let title = Field(style: \"field\", name: \"title\", label: \"Title\", value: name, hint: \"\")\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [title, save])\n\nupdate page edit = Summary(edit.title)\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.update\" = [\n  \"page:domain.Summary\", \"edit:domain.Edit\"\n]\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { title = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "pub type Page { Page(title: String) }\npub type Summary { Summary(title: String) }\npub type Edit { Edit(title: String) }\n",
-      "src/page.aivl": "main key next:domain.Page prior =\n  next.title == \"\" -> tx.Reject(\"empty_title\")\n  _ -> tx.Commit\n"
+      "src/domain.aivl": "Page(title String)\nSummary(title String)\nEdit(title String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n"
     },
     "operations": [
       {
         "id": "ui-field",
         "title": "Build a text field",
-        "canonical": "ui.Field(\"field\",\"title\",\"Title\",name,\"\")",
-        "note": "Pass style, form key, label, value and hint in order. The presenter checks the form keys at render time.",
+        "canonical": "Field(style: \"field\", name: \"title\", label: \"Title\", value: name, hint: \"\")",
+        "note": "Name the style, form key, label, value and hint. The presenter checks the form keys at render time.",
         "variants": [
           {
-            "code": "ui.Field(\"field\",\"title\",\"Title\",name)",
+            "code": "Field(style: \"field\", name: \"title\", label: \"Title\", value: name)",
             "kind": "rejected",
-            "error": "T001"
+            "note": "An empty hint is still a field.",
+            "error": "P009"
           },
           {
-            "code": "ui.Field(\"field\",\"title\",\"Title\",name,hint: \"\")",
+            "code": "Field(\"field\",\"title\",\"Title\",name,\"\")",
             "kind": "rejected",
-            "error": "P007"
+            "error": "P009"
+          },
+          {
+            "code": "ui.Field(style: \"field\", name: \"title\", label: \"Title\", value: name, hint: \"\")",
+            "kind": "rejected",
+            "note": "Field is unique here, so it needs no module.",
+            "error": "P008"
           }
         ]
       },
       {
         "id": "ui-box",
         "title": "Group form controls",
-        "canonical": "ui.Box(\"panel\", [title, save])",
+        "canonical": "Box(style: \"panel\", children: [title, save])",
         "note": "The page needs one node. Give the panel a list of children.",
         "variants": [
           {
@@ -243,7 +286,7 @@
             "error": "H001"
           },
           {
-            "code": "ui.Box(\"panel\", [save, title])",
+            "code": "Box(style: \"panel\", children: [save, title])",
             "kind": "different",
             "note": "Reverses the order of the controls."
           }
@@ -252,13 +295,13 @@
       {
         "id": "ui-update",
         "title": "Return the same view type",
-        "canonical": "domain.Summary(edit.title)",
+        "canonical": "Summary(edit.title)",
         "note": "The contract supplies both input types. Return the same type that view takes.",
         "variants": [
           {
-            "code": "domain.Summary(..page, title: edit.title)",
+            "code": "Summary(..page, title: edit.title)",
             "kind": "equivalent",
-            "note": "Equivalent here because title is the only field. An update would preserve any extra fields."
+            "note": "Equivalent here because title is the only field. An update would keep any other field of page."
           },
           {
             "code": "edit",

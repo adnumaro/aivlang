@@ -118,7 +118,7 @@ fn project(root: &Path, ports: &Value) {
         .map(|d| format!("Http<{}>", d.0))
         .collect();
     let mut manifest = format!(
-        "edition = 4\nentry = 'main'\n[modules.main]\nexports = ['main']\n[modules.gateway]\nexports = {:?}\ngrants = {grants:?}\n",
+        "entry = 'main'\n[modules.main]\nexports = ['main']\n[modules.gateway]\nexports = {:?}\ngrants = {grants:?}\n",
         destinations
             .iter()
             .flat_map(|d| [d.0.to_string(), format!("{}_write", d.0)])

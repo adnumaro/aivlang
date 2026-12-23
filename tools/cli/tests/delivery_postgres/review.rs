@@ -54,7 +54,7 @@ fn outage(trial: &Trial, dead: usize) {
     let port = closed.local_addr().unwrap().port();
     drop(closed);
     let (here, there) = (format!("port = {}", trial.port), format!("port = {port}"));
-    let down = trial.variant("down", |text| text.replacen(&here, &there, 1));
+    let down = trial.variant("down", |text| text.swap(&here, &there));
     commits(trial, "d", "good", dead);
     for _ in 0..3 {
         pass(trial, &down);
@@ -164,9 +164,9 @@ fn whatever_an_installation_names_can_be_closed_for_good() {
         let shown: BTreeSet<_> = tickets(&first).into_iter().collect();
         // It has no call for the tag that the dead ones have now.
         let next = trial.variant("renamed", |text| {
-            text.replace("calls.charge]", "calls.pay]")
-                .replace("gateway.charge\"", "gateway.pay\"")
-                .replace("gateway.ChargeInput", "gateway.PayInput")
+            text.swap("calls.charge]", "calls.pay]")
+                .swap("gateway.charge\"", "gateway.pay\"")
+                .swap("ChargeInput", "PayInput")
         });
         let former = trial.dispatch_key.clone();
         let later = random();
@@ -632,9 +632,9 @@ fn an_answer_without_a_delivery_goes_through_every_installation() {
     ] {
         let mut served = Served::start("checkout", "/payments", |text| text, None);
         let renamed = |text: String| {
-            text.replace("calls.charge]", "calls.pay]")
-                .replace("gateway.charge\"", "gateway.pay\"")
-                .replace("gateway.ChargeInput", "gateway.PayInput")
+            text.swap("calls.charge]", "calls.pay]")
+                .swap("gateway.charge\"", "gateway.pay\"")
+                .swap("ChargeInput", "PayInput")
         };
         let second = served.trial.copy("checkout", "second", retry);
         let third = served.trial.copy("checkout", "third", renamed);
@@ -833,11 +833,7 @@ fn an_installation_sees_a_decision_with_the_id_of_a_conclusion() {
 
 /// Another queue, with the same call for a second tag.
 fn retry(text: String) -> String {
-    text.replacen(
-        "deadline_seconds = 86400\n",
-        "deadline_seconds = 86400\n\n[dispatch.also.Failed]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n",
-        1,
-    )
+    text.swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Failed]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n")
 }
 
 /// The operator asks for the past, and the past contains a payment that was
@@ -1077,9 +1073,9 @@ fn two_replies_that_were_cut_off_are_two_answers() {
 fn a_pass_of_a_former_queue_sends_nothing_from_the_next_one() {
     let mut served = Served::start("checkout", "/payments", |text| text, None);
     let renamed = served.trial.copy("checkout", "renamed", |text| {
-        text.replace("calls.charge]", "calls.pay]")
-            .replace("gateway.charge\"", "gateway.pay\"")
-            .replace("gateway.ChargeInput", "gateway.PayInput")
+        text.swap("calls.charge]", "calls.pay]")
+            .swap("gateway.charge\"", "gateway.pay\"")
+            .swap("ChargeInput", "PayInput")
     });
     served.decide("p1", "good-1");
     let line = "execute(Args,Reader,Ns,Seal,Selection,Writer,Schema)";
@@ -1102,11 +1098,7 @@ fn a_pass_of_a_former_queue_sends_nothing_from_the_next_one() {
 fn a_pass_does_not_take_the_next_page_to_another_queue() {
     let mut served = Served::start("feed", "/feeds", |text| text, None);
     let next = served.trial.copy("feed", "next", |text| {
-        text.replacen(
-            "deadline_seconds = 3600\n",
-            "deadline_seconds = 3600\n\n[dispatch.also.Partial]\nsend = { call = \"library.page\", key = \"key\", request = \"reading.ask\", settle = \"reading.took\" }\n",
-            1,
-        )
+        text.swap("deadline_seconds = 3600\n", "deadline_seconds = 3600\n\n[dispatch.also.Partial]\nsend = { call = \"library.page\", key = \"key\", request = \"reading.ask\", settle = \"reading.took\" }\n")
     });
     for (version, stage) in [(0, "Idle"), (1, "Reading")] {
         let value = json!({"stage":stage,"source":"long-3","cursor":"first","titles":[]});
@@ -1134,7 +1126,7 @@ fn a_pass_does_not_take_the_next_page_to_another_queue() {
 fn a_remark_after_the_note_does_not_decide_again() {
     let mut served = Served::start("checkout", "/payments", without_lookup, None);
     let again = served.trial.copy("checkout", "again", |text| {
-        retry(without_lookup(text)).replace("[dispatch.also.Failed]", "[dispatch.also.Unknown]")
+        retry(without_lookup(text)).swap("[dispatch.also.Failed]", "[dispatch.also.Unknown]")
     });
     served.decide("p1", "lost-1");
     let report = served.pass();

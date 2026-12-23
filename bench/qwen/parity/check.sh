@@ -12,6 +12,7 @@ base="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/$revision"
 config() {
     local path="$cache/$1" sha=$2
     if [[ ! -f $path && ${AIV_OFFLINE:-0} != 1 ]]; then
+        if [[ ${AIV_FETCH:-0} != 1 ]]; then echo "Missing $path. Set AIV_FETCH=1 to fetch $base/$1" >&2; exit 1; fi
         local tmp
         tmp=$(mktemp "$cache/.config.XXXXXX")
         curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' "$base/$1" -o "$tmp"
@@ -26,7 +27,7 @@ config tokenizer_config.json 5b5d4f65d0acd3b2d56a35b56d374a36cbc1c8fa5cf3b3febbb
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-"$PWD/target/qwen-reference"}
 export RAYON_NUM_THREADS=2 TOKENIZERS_PARALLELISM=false
-if [[ ${AIV_OFFLINE:-0} == 1 ]]; then export CARGO_NET_OFFLINE=true; fi
+if [[ ${AIV_OFFLINE:-0} == 1 || ${AIV_FETCH:-0} != 1 ]]; then export CARGO_NET_OFFLINE=true; fi
 cargo build --manifest-path "$suite/Cargo.toml" --locked --release
 tools=$(cd "$CARGO_TARGET_DIR/release" && pwd)
 cases="$suite/fixtures/cases.jsonl"

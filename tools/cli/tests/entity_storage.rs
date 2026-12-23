@@ -42,7 +42,7 @@ fn generate(contract: &str) -> (Plans, String) {
     fs::create_dir(root.join("infra")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition = 3\nentry = 'main'\n[modules.main]\nexports = ['main']\n",
+        "entry = 'main'\n[modules.main]\nexports = ['main']\n",
     )
     .unwrap();
     fs::write(root.join("src/main.aivl"), "main = Nil\n").unwrap();

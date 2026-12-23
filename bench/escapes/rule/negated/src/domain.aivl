@@ -1,6 +1,6 @@
-pub type Project { Project(archived: Bool, quota: Int, closes_at: Int) }
-pub type Task { Task(title: String, owner: String) }
-pub type Who { Who(actor: String) }
-pub type Title { Title(title: String) }
-pub type Review { Review(actor: String, author: String) }
-pub type Approval { Approval(confirm: Bool) }
+Project(archived Bool, quota Int, closes_at Int)
+Task(title String, owner String)
+Who(actor String)
+Title(title String)
+Review(actor String, author String)
+Approval(confirm Bool)

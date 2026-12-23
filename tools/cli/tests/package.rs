@@ -56,10 +56,7 @@ exports=['main']
 imports=['aiv/json','aiv/tx','aiv/clock','aiv/console','aiv/store','aiv/once/log','aiv/flow']
 calls=[]
 grants=['Clock','Write<drafts>']"#,
-        &[(
-            "main",
-            "import aiv/json as j\nimport aiv/clock\nfn dead() { clock.now() }\npub pure main(v: j.Value) -> j.Value { v }",
-        )],
+        &[("main", "dead!Clock = clock.now()\nmain v Value = v")],
         13,
         &[],
         "42 = 'aivapp@@main':main(42)",
@@ -78,20 +75,15 @@ imports=['aiv/clock','aiv/store','aiv/once/log']
 calls=['aiv/once/log.request']
 grants=['Clock','Read','Write','Write<drafts>']"#,
         &[
-            ("main", "pub pure main() { Nil }"),
+            ("main", "main = Nil"),
             (
                 "api",
-                r#"import aiv/clock
-import aiv/store
-import aiv/store/drafts
-import aiv/once/log
-fn now() { clock.now() }
-pub command save() ! {Clock, Read, Write, Write<drafts>} {
-  store.put("k", "raw")
-  let receipt = drafts.put(drafts.key("k"), "draft")
+                r#"now!Clock = clock.now()
+save!Clock,Read,Write,Write<drafts> =
+  let _ = store.put("k", "raw")
+  let receipt = "k" |> drafts.key drafts.put("draft")
   #(now() > 0, store.get("k"), drafts.value(receipt))
-}
-pub pure request() { log.request(key: "k", revision: 1, id: "id") }"#,
+request = log.request("k", 1, "id")"#,
             ),
         ],
         8,
@@ -113,7 +105,7 @@ fn only_used_json_helpers_survive_transaction_linking() {
         )],
         5,
         &["aiv_json"],
-        r#"[{bool,2},{get,2},{int,2},{kind,1},{text,2}] = _Exports(aiv_json),
+        r#"[{bool,2},{get,2},{integer,2},{kind,1},{text,2}] = _Exports(aiv_json),
            commit = 'aivapp@@main':main(#{<<"action">> => <<"reserve">>, <<"quantity">> => 1},
                               #{<<"enabled">> => true, <<"available">> => 2})"#,
     );
@@ -125,17 +117,18 @@ fn direct_and_transitive_dictionary_calls_both_survive() {
         .replace("\"aiv/flow\"", "\"aiv/flow\", \"aiv/dict\"")
         .replace("[\"main\"]", "[\"main\", \"empty\"]");
     let source = format!(
-        "import aiv/dict\n{}\npub pure empty() {{ dict.delete(dict.new(), 1) }}",
+        "{}\nempty = dict.delete(dict.new, 1)",
         include_str!("../../../examples/stream/src/main.aivl")
     );
     check(
         &config,
         &[("main", &source)],
         6,
-        &["aiv_rt", "aiv@dict", "aiv@flow"],
+        &["aiv_rt", "aiv@console", "aiv@dict", "aiv@flow"],
         "[{println,1}] = _Exports(aiv_rt),
+         [{print,1}] = _Exports('aiv@console'),
          [{delete,2},{get,2},{insert,3}] = _Exports('aiv@dict'),
-         #{} = 'aivapp@@main':empty(), nil = 'aivapp@@main':main()",
+         #{} = 'aivapp@@main':empty(), <<\"10 observations matched.\">> = 'aivapp@@main':main()",
     );
 }
 
@@ -149,8 +142,7 @@ fn otp_names_do_not_change_source_identities_or_redirect_external_calls() {
     for (name, body) in [
         (
             "aiv.toml",
-            r#"edition=1
-entry="queue"
+            r#"entry="queue"
 [modules.queue]
 exports=["main"]
 imports=["erlang","maps","json","aivapp/queue","aiv/console"]
@@ -169,43 +161,21 @@ exports=["ok"]
         ),
         (
             "src/queue.aivl",
-            r#"import erlang
-import maps
-import json
-import aivapp/queue as nested
-import aiv/console
-pub command main() -> Nil ! {Print} {
-  console.println(json.say(erlang.count() + maps.count() + nested.ok()))
-}
-"#,
+            "main!Print = erlang.count + maps.count + queue.ok |> json.say print\n",
         ),
-        (
-            "src/erlang.aivl",
-            r#"import aiv/list
-pub pure count() { list.length([1, 2, 3]) }
-"#,
-        ),
+        ("src/erlang.aivl", "count = list.length([1, 2, 3])\n"),
         (
             "src/maps.aivl",
-            r#"import aiv/dict
-pub pure count() { dict.size(dict.insert(dict.new(),1,2)) }
-"#,
+            "count = dict.new, 1, 2 |> dict.insert dict.size\n",
         ),
         (
             "src/json.aivl",
-            r#"pub pure say(n: Int) {
-  case n {
-    5 -> "queue:ok maps:ok erlang:ok"
-    _ -> "bad"
-  }
-}
+            r#"say n = case n
+  5 -> "queue:ok maps:ok erlang:ok"
+  _ -> "bad"
 "#,
         ),
-        (
-            "src/aivapp/queue.aivl",
-            r#"pub pure ok() { 1 }
-"#,
-        ),
+        ("src/aivapp/queue.aivl", "ok = 1\n"),
     ] {
         fs::write(root.join(name), body).unwrap();
     }
@@ -238,9 +208,9 @@ fn nested_entry_longer_than_a_single_filename_still_builds_and_runs() {
     let entry = format!("{}/{}/queue", "a".repeat(130), "b".repeat(130));
     let src = root.join(format!("src/{entry}.aivl"));
     fs::create_dir_all(src.parent().unwrap()).unwrap();
-    fs::write(&src, "main!Print = ~p\"ready\"\n").unwrap();
+    fs::write(&src, "main!Print = print(\"ready\")\n").unwrap();
     fs::write(root.join("aiv.toml"), format!(
-        "edition=3\nentry='{entry}'\n[modules.'{entry}']\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n"
+        "entry='{entry}'\n[modules.'{entry}']\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n"
     )).unwrap();
     let built = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .arg("build")

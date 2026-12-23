@@ -55,7 +55,7 @@ add(C, [{Lo, Hi}|Rest]) when Hi+1 =:= C -> [{Lo, C}|Rest];
 add(C, Rows) -> [{C, C}|Rows].
 
 predicate(Name, Values) ->
-    [Name," c:Int = ",lists:join(" || ", [["c == ",integer_to_list(C)] || C <- Values]),"\n"].
+    [Name," c = ",lists:join(" || ", [["c == ",integer_to_list(C)] || C <- Values]),"\n"].
 
 %% Four base-40 digits (ASCII 48..87) per endpoint. No escapes or delimiters.
 field(C) -> [48+(C div Place) rem 40 || Place <- [64000,1600,40,1]].

@@ -1,6 +1,0 @@
-Use this experimental grammar only. One clause per line, no outer braces. Expressions use Gleam operators (== != < <= > >= && || + - * %), parentheses allowed. Syntax in order, placeholders in capitals:
-stop CODE if CONDITION
-move AMOUNT by SELECTOR invalid CODE short CODE
-VALUE: SOURCE -> DESTINATION
-set FIELD = EXPRESSION
-Repeat stop, route and set lines as needed. First matching stop preserves state and returns its code. The move selects a route by integer value. Unknown route or insufficient balance preserves state with the corresponding code. Success updates balances, applies simultaneous metadata assignments and returns 0. Use field names exactly.

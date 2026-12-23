@@ -236,7 +236,7 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
 pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic> {
     if app.vote_shape.is_none() || !app.canonical {
         return Err(invalid(
-            "[dispatch] requires an edition 4 typed transaction main(String, T, Result(T, Nil)), or main(T) -> Bool with [access].",
+            "[dispatch] requires a typed transaction main(String, T, Result(T, Nil)), or main(T) -> Bool with [access].",
         ));
     }
     if app

@@ -10,7 +10,6 @@ escript bench/arm64/unicode/trim/generate.escript "$dir/src/probes.aivl" > "$dir
 tail -n 3 runtime/native/grapheme.aivl | cmp "$dir/equations" -
 cp bench/arm64/unicode/trim/check.aivl "$dir/src/"
 cat > "$dir/aiv.toml" <<'END'
-edition = 4
 entry = "check"
 [modules.check]
 imports = ["aiv/console","aiv/json","probes"]

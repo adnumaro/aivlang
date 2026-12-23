@@ -36,8 +36,7 @@ fn project() -> TempDir {
     fs::create_dir(root.join("infra")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        r#"edition = 2
-entry = "main"
+        r#"entry = "main"
 
 [encryption.visible]
 assets = 'id token title alternate'
@@ -49,11 +48,7 @@ imports = ["aiv/json"]
 "#,
     )
     .unwrap();
-    fs::write(
-        root.join("src/main.aivl"),
-        "import aiv/json as j\npub pure main(v: j.Value) -> j.Value { v }",
-    )
-    .unwrap();
+    fs::write(root.join("src/main.aivl"), "main v Value = v").unwrap();
     fs::write(root.join("infra/storage.toml"), STORE).unwrap();
     fs::write(root.join("infra/refresh.toml"), PLAN).unwrap();
     dir

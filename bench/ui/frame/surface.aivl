@@ -12,7 +12,7 @@ session p m buf n!Machine =
 
 present p m items buf n!Machine =
   let mark = machine.mark()
-  let _ = paint.box(p,0,0,412,915,layout.paper())
+  let _ = paint.box(p,0,0,412,915,layout.paper)
   let _ = render(p,items,machine.alloc(16480))
   let _ = machine.reset(mark)
   let _ = write(p,1507920)
@@ -39,9 +39,9 @@ tap m items x y =
   x >= 412 || y >= 915 -> m
   _ -> apply(m,layout.hit(items,x,y))
 
-apply m:domain.Model action:design.Hit = case action
-  design.Press(name,id,value) -> app.receive(m,name,id,value)
-  design.Miss -> m
+apply m action = case action
+  Press(name,key: id,value) -> app.receive(m,name,id,value)
+  Miss -> m
 
 write src n!Machine =
   let sent = machine.sys(64,1,src,n,0,0,0)
@@ -55,20 +55,20 @@ clear p n!Machine =
   n == 8 -> 0
   _ -> clear(p+8,n-8)
 
-render p items:List(design.Item) mask!Machine = case items
+render p items List(Item) mask!Machine = case items
   [] -> 0
   [item,..rest] -> layer(p,item.rect,item.rule,item.kind,mask,rest)
 
-layer p r:design.Rect style:design.Rule kind:design.Kind mask rest!Machine =
+layer p r Rect style Rule kind mask rest!Machine =
   let _ = case style.fill < 0
     True -> 0
     False -> paint.pill(p,r.x,r.y,r.w,r.h,style.radius,style.fill)
   let _ = case kind
-    design.Caption(text) -> caption(p,r,style,text,mask)
+    Caption(text) -> caption(p,r,style,text,mask)
     _ -> 0
   render(p,rest,mask)
 
-caption p r:design.Rect style:design.Rule text mask!Machine =
+caption p r Rect style Rule text mask!Machine =
   let pad = style.pad
   let w = r.w-2*pad
   let h = r.h-2*pad
@@ -79,7 +79,7 @@ caption p r:design.Rect style:design.Rule text mask!Machine =
   w <= 0 || h <= 0 || limit < 1 || length == 0 -> 0
   _ -> label(p,mask,text,style,r.x+pad,y,w,h,limit,em)
 
-label p mask text style:design.Rule left y w h limit em!Machine =
+label p mask text style Rule left y w h limit em!Machine =
   let _ = clear(mask,16480)
   let used = font.label(mask,text,0,1,1,limit,style.ink)
   let width = used*em/10
@@ -89,10 +89,10 @@ label p mask text style:design.Rule left y w h limit em!Machine =
   width < 1 -> 0
   _ -> rows(p,mask,x,y,em,style,width,top,bottom)
 
-offset align:design.Align extra = case align
-  design.Start -> 0
-  design.Center -> extra/2
-  design.End -> extra
+offset align extra = case align
+  Start -> 0
+  Center -> extra/2
+  End -> extra
 
 smaller a b =
   a < b -> a
@@ -102,7 +102,7 @@ larger a b =
   a > b -> a
   _ -> b
 
-rows p mask x y em style:design.Rule w j bottom!Machine =
+rows p mask x y em style Rule w j bottom!Machine =
   let upper = mask+1648*((10*j+2)/em)
   let lower = mask+1648*((10*j+7)/em)
   let extra = larger(0,style.weight-400)*em/1800

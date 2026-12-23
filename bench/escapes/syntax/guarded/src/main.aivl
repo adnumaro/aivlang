@@ -1,0 +1,7 @@
+main!Print = chapter.sample |> guess id print
+
+id s = s
+
+guess item = case item
+  q if q == Reviewed("c1") -> "guessed"
+  _ -> "no"

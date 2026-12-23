@@ -17,7 +17,7 @@ fn ask_source(source: &str, props: &str, args: &[&str], success: bool) -> Value 
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        format!("edition=3\nentry='main'\n[modules.main]\nexports=['main']\n{props}\n"),
+        format!("entry='main'\n[modules.main]\nexports=['main']\n{props}\n"),
     )
     .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_aivk"))
@@ -36,31 +36,13 @@ fn ask_source(source: &str, props: &str, args: &[&str], success: bool) -> Value 
 }
 
 #[test]
-fn descriptions_and_intent_include_calls_in_let_assert_messages() {
-    let source = r#"main!Abort = {
-  let assert Ok(value) = sample() as message()
-  value
-}
-sample = Ok(1)
-message = "Missing sample""#;
-    let props = "grants=['Abort']\n[intent.'main.main']\nvia='main.message'";
-    let entry = ask_source(source, props, &["describe", "main.main"], true);
-    assert_eq!(
-        entry["inferred"]["calls"],
-        json!(["main.message", "main.sample"])
-    );
-    let message = ask_source(source, props, &["describe", "main.message"], true);
-    assert_eq!(message["inferred"]["called_by"], json!(["main.main"]));
-}
-
-#[test]
 fn properties_do_not_invent_observations_or_add_comments_to_the_prompt() {
     let props =
         "[intent.'main.greeting']\ngoal='Redact the display name.'\nparams.name='Public label'";
     let result = ask(props, &["describe", "main.greeting"], true);
     assert_eq!(
         result["inferred"],
-        json!({"public":false,"params":["name:String"],"returns":"String","effects":[],"called_by":["main.main"],"calls":[]})
+        json!({"public":false,"params":["name String"],"returns":"String","effects":[],"called_by":["main.main"],"calls":[]})
     );
     assert_eq!(
         result["declared"],
@@ -75,9 +57,9 @@ fn properties_do_not_invent_observations_or_add_comments_to_the_prompt() {
     assert_eq!(entry["inferred"]["effects"], json!(["Print"]));
     assert_eq!(
         entry["inferred"]["calls"],
-        json!(["aiv/console.println", "main.greeting"])
+        json!(["main.greeting", "print"])
     );
-    assert_eq!(entry["inferred"]["returns"], "Nil");
+    assert_eq!(entry["inferred"]["returns"], "String");
     let card = ask(
         "[intent.'main.main']\ngoal='untrusted prose'",
         &["teach", "main.main"],
@@ -133,5 +115,5 @@ fn single_card_matches_published_bytes() {
         .output()
         .unwrap();
     assert!(output.status.success());
-    assert_eq!(output.stdout, b"main!Print = ~p\"ok\"\n");
+    assert_eq!(output.stdout, b"main!Print = print(\"ok\")\n");
 }

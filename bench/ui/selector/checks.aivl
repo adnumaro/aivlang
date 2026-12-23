@@ -1,41 +1,41 @@
 main =
   let initial = selector.start(False)
-  let week = selector.receive(initial,state.Press(0,"mode",20,"week"))
-  let month = selector.receive(week,state.Press(1,"mode",30,"month"))
-  let year = selector.receive(month,state.Press(2,"mode",40,"year"))
-  let day = selector.receive(year,state.Press(3,"mode",10,"day"))
+  let week = selector.receive(initial,Press(revision: 0,name: "mode",key: 20,value: "week"))
+  let month = selector.receive(week,Press(revision: 1,name: "mode",key: 30,value: "month"))
+  let year = selector.receive(month,Press(revision: 2,name: "mode",key: 40,value: "year"))
+  let day = selector.receive(year,Press(revision: 3,name: "mode",key: 10,value: "day"))
   !matches(initial,0,10,False) -> "initial-failed"
   !matches(week,1,20,False) -> "week-failed"
   !matches(month,2,30,False) -> "month-failed"
   !matches(year,3,40,False) -> "year-failed"
   !matches(day,4,10,False) -> "day-failed"
   !rejected(week) -> "invalid-press-accepted"
-  !reordered() -> "identity-changed"
+  !reordered -> "identity-changed"
   _ -> "selector-ok"
 
 rejected m =
-  let stale = state.Press(0,"mode",30,"month")
-  let future = state.Press(2,"mode",30,"month")
-  let name = state.Press(1,"other",30,"month")
-  let key = state.Press(1,"mode",99,"month")
-  let value = state.Press(1,"mode",30,"day")
-  let selected = state.Press(1,"mode",20,"week")
+  let stale = Press(revision: 0,name: "mode",key: 30,value: "month")
+  let future = Press(revision: 2,name: "mode",key: 30,value: "month")
+  let name = Press(revision: 1,name: "other",key: 30,value: "month")
+  let key = Press(revision: 1,name: "mode",key: 99,value: "month")
+  let value = Press(revision: 1,name: "mode",key: 30,value: "day")
+  let selected = Press(revision: 1,name: "mode",key: 20,value: "week")
   selector.receive(m,stale) == m && selector.receive(m,future) == m && selector.receive(m,name) == m && selector.receive(m,key) == m && selector.receive(m,value) == m && selector.receive(m,selected) == m
 
 reordered =
   let initial = selector.start(True)
-  let month = selector.receive(initial,state.Press(0,"mode",30,"month"))
-  matches(initial,0,10,True) && matches(month,1,30,True) && selector.receive(month,state.Press(1,"mode",20,"week")) == state.Model(2,20,True)
+  let month = selector.receive(initial,Press(revision: 0,name: "mode",key: 30,value: "month"))
+  matches(initial,0,10,True) && matches(month,1,30,True) && selector.receive(month,Press(revision: 1,name: "mode",key: 20,value: "week")) == Model(revision: 2,selected: 20,reversed: True)
 
-matches model revision key reversed = model == state.Model(revision,key,reversed) && selector.view(model) == expected(key,reversed)
+matches model revision key reversed = model == Model(revision,selected: key,reversed) && selector.view(model) == expected(key,reversed)
 
 expected key reversed =
-  let title = ui.Text("heading","Calendar")
-  let hint = ui.Text("hint","Choose a view")
-  let row = ui.Box("horizontal",ordered(key,reversed))
-  let details = ui.Box("details",[ui.Text("hint","Weeks start on Monday")])
-  key == 30 -> ui.Box("vertical",[title,hint,row,details])
-  _ -> ui.Box("vertical",[title,hint,row])
+  let title = Text(style: "heading",value: "Calendar")
+  let hint = Text(style: "hint",value: "Choose a view")
+  let row = Box(style: "horizontal",children: ordered(key,reversed))
+  let details = Box(style: "details",children: [Text(style: "hint",value: "Weeks start on Monday")])
+  key == 30 -> Box(style: "vertical",children: [title,hint,row,details])
+  _ -> Box(style: "vertical",children: [title,hint,row])
 
 ordered key reversed =
   let day = action("Day",10,"day",key == 10)
@@ -49,4 +49,4 @@ action label key value pressed =
   let style = case pressed
     True -> "segment.selected"
     False -> "segment"
-  ui.Action(style,label,"mode",key,value,pressed,[ui.Text(style <> ".label",label)])
+  Action(style,label,name: "mode",key,value,pressed,children: [Text(style: style <> ".label",value: label)])

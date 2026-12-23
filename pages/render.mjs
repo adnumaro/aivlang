@@ -2,10 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.5',
-  edition: 4,
+  version: '0.3.0-dev.8',
   status: 'Development build',
-  notesDigest: 'c6cec72bdaa54a73fd85cbeabc7680a0da353ca4ceec9324f04fbef0e9290a98'
+  notesDigest: '9cf975c905195edea916ddfd5d7cf3968c1cb66d50262d385a944fd125a50068'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -96,7 +95,7 @@ function home(version, date, pilot) {
   if (version !== homeRelease.version) throw Error('Review the home page summary for ' + version)
   return `<section class="hero wrap" aria-labelledby="headline">
   <div>
-    <p class="label">Edition ${homeRelease.edition} <span>·</span> ${version}</p>
+    <p class="label">${version}</p>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
@@ -121,12 +120,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>One answer on both targets</h3>
-        <p>A rule computes the same Float on OTP and on Linux ARM64. On ARM64 a pattern outside one written list no longer answers: a literal is refused at build time and a computed one stops the program.</p>
+        <h3>One syntax</h3>
+        <p>Aiv has one syntax and no editions. A record is <code>Order(id String, total Int)</code> and alternatives are <code>Stage = Paid | Held(String)</code>. <code>print</code>, <code>trace</code> and <code>Error</code> are ordinary calls, and a <code>?</code> marks an expression that is still missing. A manifest with an <code>edition</code> key is refused.</p>
       </div>
       <div>
-        <h3>Long texts that fit</h3>
-        <p>On OTP <code>matches</code> accepts long texts within 16 MB for one match, and <code>!=</code> is the opposite of <code>==</code>. The step limit does not bound the time of a match, so bound the text first.</p>
+        <h3>What nobody has tried</h3>
+        <p>No fresh author has written in this syntax, so nothing says that it costs less. The Kit does not migrate a project of an earlier version: <code>aivk check</code> prints the finished rows. One review found six cases before the syntax landed. Five are fixed and nobody has reviewed the corrected tree.</p>
       </div>
     </div>
   </div>

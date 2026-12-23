@@ -1,26 +1,26 @@
-pair a:Int b:Int =
+pair a b =
   let p = mem.alloc(16)
   let _ = machine.store(p,a)
   let _ = machine.store(p+8,b)
   p
 
-head p:Int = machine.load(p)
-tail p:Int = machine.load(p+8)
+head p = machine.load(p)
+tail p = machine.load(p+8)
 
-tag p:Int =
+tag p =
   p == 0 -> 0
   _ -> head(p)
 
 null = 0
-num n:Int = pair(1,n)
-str s:String = pair(3,machine.ptr(s))
-array xs:Int = pair(4,xs)
+num n = pair(1,n)
+str s = pair(3,machine.ptr(s))
+array xs = pair(4,xs)
 
-flag b:Bool =
+flag b =
   b -> pair(2,1)
   _ -> pair(2,0)
 
-kind v:Int = case tag(v)
+kind v = case tag(v)
   1 -> "number"
   2 -> "boolean"
   3 -> "string"
@@ -28,25 +28,25 @@ kind v:Int = case tag(v)
   5 -> "object"
   _ -> "null"
 
-integer v:Int fallback:Int =
+integer v fallback =
   tag(v) == 1 -> tail(v)
   _ -> fallback
 
-bool v:Int fallback:Bool =
+bool v fallback =
   tag(v) == 2 -> tail(v) != 0
   _ -> fallback
 
-text v:Int fallback:String =
-  tag(v) == 3 -> machine.str(tail(v))
+text v fallback =
+  tag(v) == 3 -> v |> tail machine.str
   _ -> fallback
 
-items v:Int =
+items v =
   tag(v) == 4 -> tail(v)
   _ -> 0
 
-at v:Int i:Int =
+at v i =
   i < 0 -> 0
-  _ -> index(items(v),i)
+  _ -> v |> items index(i)
 
 index xs i =
   xs == 0 -> 0
@@ -57,15 +57,15 @@ count xs n =
   xs == 0 -> n
   _ -> count(tail(xs),n+1)
 
-size v:Int =
+size v =
   let k = tag(v)
-  k == 4 || k == 5 -> count(tail(v),0)
+  k == 4 || k == 5 -> v |> tail count(0)
   k == 3 -> units(tail(v)+8,limit(tail(v)),False,0)
   _ -> 0
 
 limit p = p+8+machine.load(p)
 
-units_of_string s:String =
+units_of_string s =
   let p = machine.ptr(s)
   units(p+8,limit(p),False,0)
 
@@ -74,7 +74,7 @@ compare a b i =
   machine.byte(a+8+i) != machine.byte(b+8+i) -> machine.byte(a+8+i)-machine.byte(b+8+i)
   _ -> compare(a,b,i+1)
 
-obj fields:Int =
+obj fields =
   let map = pair(5,0)
   let _ = fill_object(map,fields)
   map
@@ -105,24 +105,24 @@ lookup v key =
 seek fields key =
   fields == 0 -> 0
   compare(head(head(fields)),key,0) == 0 -> head(fields)
-  _ -> seek(tail(fields),key)
+  _ -> fields |> tail seek(key)
 
-has v:Int key:String = lookup(v,key) != 0
+has v key = lookup(v,key) != 0
 
-get v:Int key:String =
+get v key =
   let field = lookup(v,key)
   field == 0 -> 0
   _ -> tail(field)
 
-keys v:Int =
-  tag(v) == 5 -> names(tail(v))
+keys v =
+  tag(v) == 5 -> v |> tail names
   _ -> 0
 
 names fields =
   fields == 0 -> 0
   _ -> pair(head(head(fields)),names(tail(fields)))
 
-equal a:Int b:Int =
+equal a b =
   a == b -> True
   tag(a) != tag(b) -> False
   tag(a) == 3 -> compare(tail(a),tail(b),0) == 0
@@ -159,7 +159,7 @@ prefix p q n =
   machine.byte(p) != machine.byte(q) -> False
   _ -> prefix(p+1,q+1,n-1)
 
-split s:String sep:String =
+split s sep =
   let p = machine.ptr(s)
   let q = machine.ptr(sep)
   head(q) == 0 -> pair(p,0)
@@ -167,7 +167,7 @@ split s:String sep:String =
 
 scan_parts start p end_at q n rev =
   p+n > end_at && rev == 0 -> pair(start-8,0)
-  p+n > end_at -> reverse(pair(machine.ptr(slice(start,end_at)),rev),0)
+  p+n > end_at -> start,end_at |> slice machine.ptr pair(rev) reverse(0)
   prefix(p,q,n) -> scan_parts(p+n,p+n,end_at,q,n,pair(machine.ptr(slice(start,p)),rev))
   _ -> scan_parts(start,p+1,end_at,q,n,rev)
 
@@ -197,7 +197,7 @@ decode p end_at n rest minimum =
 
 surrogate c = c >= 55296 && c <= 57343
 
-utf16 s:String =
+utf16 s =
   let p = machine.ptr(s)
   units(p+8,limit(p),True,0)
 
@@ -212,7 +212,7 @@ units p stop wide n =
 space c = c >= 9 && c <= 13 || c == 32 || c == 133 || c == 8232 || c == 8233
 blank_space c = space(c) || c == 160 || c == 5760 || c >= 8192 && c <= 8202 || c == 8239 || c == 8287 || c == 12288
 
-nonblank s:String =
+nonblank s =
   let p = machine.ptr(s)
   visible(p+8,limit(p))
 
@@ -221,7 +221,7 @@ visible p stop =
   !blank_space(scalar(p,stop)) -> True
   _ -> visible(p+width(scalar(p,stop)),stop)
 
-trim s:String =
+trim s =
   let p = machine.ptr(s)
   let first = trim_start(p+8,limit(p))
   let last = trim_stop(first,limit(p))
@@ -273,10 +273,10 @@ digits p stop negative strict =
   strict && machine.byte(p) == 48 && p+1 < stop -> 0
   _ -> accumulate(p,stop,negative,0)
 
-int v:Int fallback:Int =
+int v fallback =
   tag(v) != 3 -> integer(v,fallback)
   head(tail(v)) > 128 -> fallback
-  _ -> integer(signed_number(tail(v)+8,limit(tail(v)),False),fallback)
+  _ -> tail(v)+8,limit(tail(v)),False |> signed_number integer(fallback)
 
 next_digit p stop =
   p >= stop || !decimal_byte(machine.byte(p)) -> p
@@ -297,12 +297,12 @@ skip p stop =
   machine.byte(p) == 32 || machine.byte(p) == 9 || machine.byte(p) == 13 || machine.byte(p) == 10 -> skip(p+1,stop)
   _ -> p
 
-parse input:String =
+parse input =
   let result = parse_checked(input)
   result < 0 -> 0
   _ -> result
 
-parse_checked input:String =
+parse_checked input =
   let src = machine.ptr(input)
   let stop = limit(src)
   let cur = mem.alloc(8)
@@ -354,7 +354,7 @@ read_object cur p stop depth map n =
   _ -> after_key(cur,stop,depth,map,n,quoted(cur,p+1,stop))
 
 after_key cur stop depth map n key =
-  let colon = skip(head(cur),stop)
+  let colon = cur |> head skip(stop)
   key <= 0 || colon >= stop || machine.byte(colon) != 58 -> 0-1
   _ -> after_field(cur,stop,depth,map,n,key,read(cur,colon+1,stop,depth))
 
@@ -446,9 +446,9 @@ joined p stop dst high low =
 
 write_scalar p c =
   c < 128 -> put(p,c)
-  c < 2048 -> continuation(put(p,192+c/64),c,1)
-  c < 65536 -> continuation(put(p,224+c/4096),c,64)
-  _ -> continuation(put(p,240+c/262144),c,4096)
+  c < 2048 -> p,192+c/64 |> put continuation(c,1)
+  c < 65536 -> p,224+c/4096 |> put continuation(c,64)
+  _ -> p,240+c/262144 |> put continuation(c,4096)
 
 continuation p c weight =
   weight == 0 -> p
@@ -458,7 +458,7 @@ put p b =
   let _ = machine.put(p,b)
   p+1
 
-dump value:Int =
+dump value =
   let n = write(0,0,value)
   let p = mem.alloc(n+9)
   let bytes = write(p+8,0,value)

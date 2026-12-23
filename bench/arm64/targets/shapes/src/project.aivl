@@ -1,25 +1,25 @@
-main project:domain.Project = project.quota >= 0 && project.closes_at > 0
+main project Project = project.quota >= 0 && project.closes_at > 0
 
-create ctx:domain.Time project:domain.Project input:domain.Title =
-  ctx.now < project.closes_at && input.title != "" -> Ok(domain.Task(input.title, False, 0 - input.effort, input.tags, [input.effort, project.quota], input.status, domain.Label(mark(30), ctx.now)))
-  _ -> ~e(Nil)
+create ctx Time project Project input Title =
+  ctx.now < project.closes_at && input.title != "" -> Ok(Task(title: input.title, approved: False, effort: 0 - input.effort, tags: input.tags, sizes: [input.effort, project.quota], status: input.status, label: Label(text: mark(30), weight: ctx.now)))
+  _ -> Error(Nil)
 
-edit ctx:domain.Review project:domain.Project old:domain.Task input:domain.Title =
-  ctx.actor == ctx.author && input.title != "" -> Ok(domain.Task(..old, title: mark(30)))
-  _ -> ~e(Nil)
+edit ctx Review project Project old input Title =
+  ctx.actor == ctx.author && input.title != "" -> Ok(Task(..old, title: mark(30)))
+  _ -> Error(Nil)
 
-approve ctx:domain.Review project:domain.Project old:domain.Task input:domain.Approval =
-  ctx.actor != ctx.author && input.confirm -> Ok(domain.Task(..old, approved: True))
-  _ -> ~e(Nil)
+approve ctx Review project Project old input Approval =
+  ctx.actor != ctx.author && input.confirm -> Ok(Task(..old, approved: True))
+  _ -> Error(Nil)
 
-mark n:Int =
+mark n =
   arm64(n) -> "ARM64"
   _ -> "OTP"
 
-arm64 copies:Int =
+arm64 copies =
   let long = repeated("a", copies)
   json.matches(long, "(a+)+b|a$")
 
-repeated unit:String copies:Int =
+repeated unit copies =
   copies == 0 -> ""
   _ -> unit <> repeated(unit, copies - 1)

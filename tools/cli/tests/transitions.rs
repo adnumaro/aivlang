@@ -16,6 +16,15 @@ by = "action"
 routes = {1 = ["free", "held"], 2 = ["held", "free"], 3 = ["held", "sent"]}
 "#;
 
+/// The same project with a shorter console module.
+const MAIN5: &str = r#"main!Print =
+  let reserved = #(6,4,0,10,9)
+  let shipped = inventory.step(reserved,3,4,10)
+  case inventory.step(#(10,0,0,9,2),1,4,9), shipped
+    #(6, 4, 0, 10, 9, 0), #(6, 0, 4, 11, 10, 0) -> print("Reserve and ship.")
+    _, _ -> print("Unexpected result.")
+"#;
+
 fn fixture(policy: &str, body: Option<&str>) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path();
@@ -89,11 +98,7 @@ fn first_fill_can_replace_a_missing_or_malformed_transition_but_never_edits_file
         assert_eq!(ok(cli(p, &["fill", OP, "--emit"], Some(&body))), body);
         err(cli(p, &["fill", OP], Some(" ")), "C004");
         err(
-            cli(
-                p,
-                &["fill", OP],
-                Some(&format!("{body}pub pure extra() {{ 0 }}")),
-            ),
+            cli(p, &["fill", OP], Some(&format!("{body}extra = 0"))),
             "R002",
         );
         assert_eq!(
@@ -102,7 +107,7 @@ fn first_fill_can_replace_a_missing_or_malformed_transition_but_never_edits_file
                 .as_deref(),
             old
         );
-        fs::write(p.join("src/main.aivl"), "pub pure main() { 1 + True }").unwrap();
+        fs::write(p.join("src/main.aivl"), "main = 1 + True").unwrap();
         err(cli(p, &["fill", OP], Some(SOURCE)), "T001");
     }
 }
@@ -126,7 +131,6 @@ fn generated_offsets_never_leak_into_original_source() {
 #[test]
 fn schema_requires_a_single_closed_module_and_portable_identifiers() {
     for policy in [
-        POLICY.replace("edition = 2", "edition = 1"),
         POLICY.replace(
             "[modules.inventory]",
             "[modules.inventory]\ngrants=['Print']",
@@ -189,7 +193,7 @@ fn trusted_policy_can_own_the_exact_movement() {
     let wrong = fixed.replace("qty <= 0", "qty <= 4");
     ok(cli(p, &["fill", OP], Some(&wrong)));
     fs::write(p.join("src/inventory.aivl"), wrong).unwrap();
-    assert!(!cli(p, &["run"], None).status.success());
+    assert_eq!(ok(cli(p, &["run"], None)), "Unexpected result.\n");
 }
 
 #[test]
@@ -204,4 +208,63 @@ fn policy_routes_use_real_balances_and_unambiguous_keys() {
         let dir = fixture(&format!("{POLICY}{bad}"), None);
         err(cli(dir.path(), &["teach", OP, "--json"], None), "R010");
     }
+}
+
+/// The clauses belong to the transition compiler, so no equation rule reads or writes them.
+#[test]
+fn a_program_calls_a_transition_and_the_kit_never_respells_its_clauses() {
+    let dir = fixture(POLICY, Some(SOURCE));
+    let p = dir.path();
+    let main = |text: &str| fs::write(p.join("src/main.aivl"), text).unwrap();
+    let clauses = |text: &str| fs::write(p.join("src/inventory.aivl"), text).unwrap();
+    main(MAIN5);
+    assert_eq!(ok(cli(p, &["run"], None)), "Reserve and ship.\n");
+    let focus = ok(cli(p, &["focus", OP], None));
+    assert!(focus.contains("stop 10 if action < 1"), "{focus}");
+    assert!(ok(cli(p, &["teach", OP], None)).contains("Return only clauses"));
+    let none = cli(p, &["skeleton", OP], None);
+    assert!(!none.status.success());
+    let text = String::from_utf8(none.stderr).unwrap();
+    assert!(text.contains("clauses of a transition"), "{text}");
+
+    // A wrong clause is the only fault of its round, and nothing offers to replace it.
+    clauses(&SOURCE.replace("expected != revision", "expected ! revision"));
+    let wrong = err(cli(p, &["check", "--json"], None), "R002");
+    assert_eq!(
+        (&wrong["file"], &wrong["line"]),
+        (&Value::from("src/inventory.aivl"), &Value::from(2))
+    );
+    let message = wrong["message"].as_str().unwrap();
+    assert_eq!(
+        message,
+        "Invalid token. Write one transition clause per line."
+    );
+    let plan: Value = serde_json::from_slice(&cli(p, &["repair"], None).stdout).unwrap();
+    assert!(
+        plan["diagnostics"][0]["actions"][0].get("id").is_none(),
+        "{plan}"
+    );
+
+    // A clause module takes no equation, and `fill` still writes clauses.
+    clauses("step state action qty expected = state\n");
+    err(cli(p, &["check", "--json"], None), "R002");
+    ok(cli(p, &["fill", OP], Some(SOURCE)));
+
+    // A wrong call is a fault of the caller. Its spelling is still repaired.
+    clauses(SOURCE);
+    main(&MAIN5.replace("(reserved,3,4,10)", "(reserved,3,4)"));
+    let arity = err(cli(p, &["check", "--json"], None), "T001");
+    assert_eq!(
+        (&arity["file"], &arity["line"]),
+        (&Value::from("src/main.aivl"), &Value::from(3))
+    );
+    main(&MAIN5.replace("print(\"Unexpected", "println(\"Unexpected"));
+    let spelled = err(cli(p, &["check", "--json"], None), "T001");
+    assert!(
+        spelled["message"]
+            .as_str()
+            .unwrap()
+            .contains("Write _, _ -> print("),
+        "{spelled}"
+    );
 }

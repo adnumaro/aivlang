@@ -1,6 +1,6 @@
 # Outbound calls and unknown outcomes
 
-**0.3.0-dev.3 · Edition 4, with [unreleased work](status.md#unreleased-work) on the queue.** An external service can time out, answer with an unexpected body or fail with a status that nobody foresaw. The request may still have worked. Aiv gives that situation a type. Every outbound call returns one of four outcomes, and the compiler accepts it only where `Unknown` stays visible.
+An external service can time out, answer with an unexpected body or fail with a status that nobody foresaw. The request may still have worked. Aiv gives that situation a type. Every outbound call returns one of four outcomes, and the compiler accepts it only where `Unknown` stays visible.
 
 This work covers two items of the [parallel service research](roadmap.md#parallel-service-research). Every trial uses synthetic data and a local provider. No real provider was contacted.
 
@@ -43,7 +43,7 @@ The operator describes the answers that the product understands. Everything else
 
 | Declaration | Meaning |
 |---|---|
-| `Status = ["accepted", "shipped"]` | A closed set. The program receives constructors such as `shop.Accepted`. Another text makes the reply unknown. |
+| `Status = ["accepted", "shipped"]` | A closed set. The program receives constructors such as `Accepted`. Write `shop.Accepted` only if another module declares the same name. Another text makes the reply unknown. |
 | `Order = ["id:String", ...]` | A record. Fields use `String`, `Int`, `Bool`, `List(T)` and other declared types. |
 | `"order:String@metadata.order"` | A field at another place in the body. It also places an input there. |
 | `"code:String?@error.code"` | An optional field. It arrives as `Result(String, Nil)`. JSON null and an absent key mean the same. |
@@ -59,10 +59,10 @@ Each input has exactly one place: a segment or query value in the path, a header
 
 ```aivl
 describe result = case result
-  outbound.Answered(shop.Order(id, _, _), _) -> f"order $id"
-  outbound.Refused(_, shop.Problem(code), _) -> f"refused $code"
-  outbound.Unsent(_) -> "not sent"
-  outbound.Unknown(_, _) -> "unknown"
+  Answered(reply: Order(id, ..), ..) -> f"order $id"
+  Refused(refusal: Problem(code), ..) -> f"refused $code"
+  Unsent(_) -> "not sent"
+  Unknown(..) -> "unknown"
 ```
 
 | Outcome | The host saw | Did the request leave? |
@@ -81,14 +81,14 @@ Only the host can decide the row. It knows whether application bytes left. The w
 Gleam already requires every constructor or a wildcard. The wildcard is the problem. It lets an author write "everything else is a failure", and a timeout recorded as a failed payment is how a customer pays twice.
 
 ```text
-T005 · This row also matches outbound.Unknown. Add the row outbound.Unknown(_, _)
-before it and decide what an unanswered request means.
+T005 · This row also matches Unknown. Add the row Unknown(..) before it and decide
+what an unanswered request means.
 ```
 
 An outcome has three uses. The compiler rejects every other one with T005.
 
 1. A `case` matches it and has a row for `Unknown`.
-2. A call passes it to a parameter that is declared as `outbound.Outcome(reply, refusal)`.
+2. A call passes it to a parameter of the type `Outcome(reply, refusal)`.
 3. A function returns it.
 
 A `let` can give it a name first. The name must then reach one of the three uses **on every path**. This function is rejected, because the first row answers without looking.
@@ -100,12 +100,12 @@ rush key units!Http<shop> =
   _ -> describe(r)
 ```
 
-The rule needs no list of forbidden tricks. A guard such as `_ if r == ...`, a comparison, a tuple whose other field is read later, a list, a `Result`, a declared type that stores the outcome, a generic helper, an ignored parameter and a discarded call are all outside the three uses. A wildcard is valid only after a complete `outbound.Unknown(_, _)` row without a guard. It then covers the remaining outcomes.
+The rule needs no list of forbidden tricks. A guard such as `_ if r == ...`, a comparison, a tuple whose other field is read later, a list, a `Result`, a declared type that stores the outcome, a generic helper, an ignored parameter and a discarded call are all outside the three uses. A wildcard is valid only after a complete `Unknown(..)` row without a guard. It then covers the remaining outcomes.
 
-**Limit of the guarantee.** The compiler makes the author decide. It cannot judge the decision. This row compiles and is wrong.
+**Limit of the guarantee.** The compiler makes the author decide. It cannot judge the decision. This row of the [payments adapter](../../examples/payments/src/adapter.aivl) compiles and is wrong. It names the module because the domain has an `Unknown` stage too.
 
 ```aivl
-outbound.Unknown(_, _) -> failed(p,"assumed")
+outbound.Unknown(..) -> failed(p,"assumed")
 ```
 
 An independent test catches it. The [oracle](../../tools/cli/tests/delivery/oracle.aivl) reports `doubt` for this change. The queue described below also records what the host saw, whatever the program concluded.
@@ -196,7 +196,7 @@ The [runner](../../runtime/beam/samples.escript) also explains a refusal. It com
 
 **Write the reply as the provider sent it.** Keep `content-length` and `transfer-encoding` if you copy headers, because the check believes them. A body that was trimmed or formatted after the recording no longer matches its `content-length`, and the sample fails. Leave the header out and the body ends with the connection. A body with `transfer-encoding = "chunked"` is written without its chunk sizes and is read as one chunk. A `content-encoding` other than `identity` is refused, because the host reads no compressed reply and the text in the sample is not what was sent.
 
-The first version of this check, in `fa408c2`, called the classifier with the recorded headers and measured the body itself. A sample could state 2,000,000 bytes, 80 header lines or two framings, pass as `Answered` and be `Unknown` in production. [S1](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) records it.
+[S1](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) records what a check that measures the body itself lets pass: a sample that states 2,000,000 bytes, 80 header lines or two framings.
 
 ### State the request too
 
@@ -323,15 +323,48 @@ The comparison is part of `aivk check`. It has no command of its own, for three 
 - The replies stay out of `aiv.toml`, which holds only their digest. An author reads the manifest for every task, and one reply can be as large as `max_bytes`.
 - A project without `samples/` starts no BEAM and checks as before. With samples, one `aivk check` of the payments example took 0.39 to 0.57 seconds instead of 0.02, with a debug Kit and OTP 29 on one Mac. That is one BEAM start and one compilation of the host module. Reading each sample as bytes added about 0.1 seconds in the quietest of eight alternating pairs, 0.48 against 0.58 seconds. The machine was busy, and the other pairs vary too much to use.
 
+### Limits of the comparison
+
+A sample file can hold any reply, also one that the host would refuse, so `max_bytes` does not bound it. The comparison has limits of its own. Past one of them the answer is N104, and no partial result is used.
+
+| What | Limit | The refusal names |
+|---|---|---|
+| The process that reads one reply | 256 MB of heap | The reply |
+| The process that waits for it, with what it keeps of all replies | 256 MB of heap | `samples` |
+| All values that `aivk inspect --samples` lists | 128 MB of text | The reply that passes it |
+| All replies of a project | 2 minutes on the clock | `samples` |
+
+These are limits of a heap and not of the machine's memory. The script and the Kit together reached 584 MB on 100 replies of 1 MiB, and 622 MB in the run of a reviewer.
+
+**If the refusal names a reply, record a smaller one, such as a shorter page of a list. If it names `samples`, record fewer or smaller ones.** Then no single reply has to be too large. The check keeps each key that no field reads, next to a field that no reply has. So 15 replies of 809 KB with objects keyed by id are too much together, beside one optional field that none of them has. One text of 140 MB is refused under the name `samples` too.
+
+**`aivk check` compares most replies of 1 MiB, the largest that a destination allows, and not all.** The [tests](../../tools/cli/tests/outbound_samples.rs) have 500,000 lists in each other, 140,000 objects in each other, 350,000 declared records with one optional field and 524,000 numbers. A list of 349,521 empty objects, each declared with 30 optional fields, is refused.
+
+**`aivk inspect --samples` needs more, because it has a line for each optional field that a record lacks.** These are rows like `{"id":7}`, of which only the first has every field:
+
+| Optional fields of a row | Listed up to | Refused from | `aivk check` at 1 MiB |
+|---|---|---|---|
+| 8 | 736 KB, 58,819 rows | 768 KB | Compared |
+| 30 | 256 KB, 20,984 rows | 288 KB | Compared |
+| 60 | 96 KB, 8,209 rows | 128 KB | Compared |
+
+Nesting has the same effect, because each value stands there with its whole path. If each level holds a value beside the next level, the listing fits up to about 8,000 levels, which is 32 KB of lists. An operator approves what they have read, so a reply that cannot be listed cannot be approved. Record a smaller page.
+
+**The two minutes are time on the clock.** So a busy machine can refuse an honest project. 100 replies of 1 MiB took 6 to 15 seconds on a quiet machine with ten cores and 83 to 135 seconds beside 100 busy processes. 140 replies were refused there, at a load of 254, and took 33 seconds without them. Run the command again when the machine is less busy. The examples took 12 seconds at a load of 50.
+
+- **The Kit's own reading has no limit yet.** It reads each file of `samples/` whole before the script starts. A file of 10 GB took it to 3 GB of memory within three seconds. It is open as [S19](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies).
+- **The script ends with the Kit**, also after `kill -9`. It holds a pipe that closes when the Kit is gone.
+- `samples/` holds regular files, or links to them. A pipe, a device or a dangling link is refused.
+
 ### One verdict for every command
 
-The first versions compared the samples in `aivk check` and in four more commands. The others still called the same tree fine: `aivk repair` and `aivk suggest` printed `"ok":true`, `aivk evidence` recorded that the compiler passed and `aivk deploy` went ahead. [S4](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) records it.
+Every command that judges, builds or sends from a project refuses a tree whose samples fail, `aivk repair`, `aivk evidence` and `aivk deploy` included. The table names the few that go on. [S4](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) records what happens when each command checks for itself.
 
-There is now one definition of a checked project, `check_config` in [project.rs](../../tools/cli/src/project.rs): types, architecture and effects, then `infra/`, then the recorded replies. It takes what lies beside the manifest and `src/` as a parameter, so a caller that leaves it out does not compile. A new check goes in that function and every command has it.
+There is one definition of a checked project, `check_config` in [project.rs](../../tools/cli/src/project.rs): types, architecture and effects, then `infra/`, then the recorded replies. It takes what lies beside the manifest and `src/` as a parameter, so a caller that leaves it out does not compile. A new check goes in that function and every command has it.
 
 | Commands | With a tree that `aivk check` refuses |
 |---|---|
-| `check`, `repair`, `suggest`, `evidence`, `inspect`, `context`, `describe`, `discover`, `teach OPERATION`, `focus`, `fill`, `ticket`, `compose`, `impact`, `protocol`, `witness`, `check-rule`, `check-targets`, `decide --from` | Refuse it. `impact` says only that the project does not check |
+| `check`, `repair`, `evidence`, `inspect`, `context`, `describe`, `discover`, `teach OPERATION`, `focus`, `fill`, `ticket`, `compose`, `impact`, `protocol`, `witness`, `check-rule`, `check-targets`, `decide --from` | Refuse it. `impact` says only that the project does not check |
 | `generate`, `prepare`, `build`, `bundle`, `run`, `serve`, `dev`, `deploy`, `grants`, `migrate`, `rebalance`, `placement`, `provision`, `repartition`, `dispatch` | Refuse it before they write, start or connect |
 | `audit`, `grants --disable`, `dispatch` with `--status`, `--stage-only`, `--install` or `--cancel` | Go on. An operator looks at, prepares or stops what is deployed. They send nothing and do not judge the tree |
 | `inspect --samples` | Refuses samples that fail and goes on with samples that nobody approved, because it is how an operator approves them |
@@ -372,8 +405,8 @@ An idle pass took 1.37 to 1.50 seconds without samples and 1.72 to 1.95 seconds 
 2. **What exactly does it prevent, and what remains?** A recorded reply that lands on another outcome than the one stated, and a stated request part that the host would send differently or not at all. The [tests](../../tools/cli/tests/outbound_samples.rs) reject 25 such replies and 15 such requests and accept the same samples with the matching declaration. Ten ways to edit or remove approved samples are refused. They also refuse five declared fields that no reply fills, and 39 command lines that read a failing tree. Everything in the list above remains. A declaration that is false in a way no sample exercises still passes.
 3. **How will the AI know what to fix?** N104 names the file, the call, the sample, both outcomes and the first place that disagrees. Its hint and `aivk teach --error N104` say to keep the recording, change the declaration and leave the approval to an operator. A malformed sample file is reported with its line and without its contents.
 4. **What is derived and what does product engineering decide?** The Kit derives the outcome of each sample and the request for its inputs, from the declaration and the host's client. The operator decides which replies to record and what the product expects for each. Whether a new status is `Answered` or stays `Unknown` is a product decision, and `expect` records it.
-5. **Would a library or the Kit suffice?** The Kit suffices. The language does not change, and the manifest gains one key. A library cannot do it, because the decoder belongs to the trusted host and a test written in Aiv would need a second one. The alternative that exists today is a local TLS provider like the repository's own, 351 lines of test and a 265-line provider, against one file and one digest per destination.
-6. **What does it cost?** One spelling and no new command. `aivk inspect` gains one option. An approval costs the reading of every recorded value, 38 lines for the five replies of the console example. The two example files have 42 and 56 lines. The Kit gained 409 lines of Rust, a 295-line runner, a 42-line stand-in for the connection and one function boundary in the client. The manifest gains one line per destination, with a count and 64 hexadecimal digits, and each new recording needs an approval. A check with samples starts one BEAM, about half a second, and a delivering pass takes 0.2 to 0.6 seconds longer, measured before samples were read as bytes. Source tokens of a sample were not counted, and no fresh author has tried the diagnostic, so repairs and total cost are not measured.
+5. **Would a library or the Kit suffice?** The Kit suffices. The language does not change, and the manifest gains one key. A library cannot do it, because the decoder belongs to the trusted host and a test written in Aiv would need a second one. The alternative that exists today is a local TLS provider like the repository's own, 490 lines of test and a 265-line provider, against one file and one digest per destination.
+6. **What does it cost?** One spelling and no new command. `aivk inspect` gains one option. An approval costs the reading of every recorded value, 38 lines for the five replies of the console example. The two example files have 42 and 56 lines. The Kit gained 676 lines of Rust, a 481-line runner, a 42-line stand-in for the connection and one function boundary in the client. The manifest gains one line per destination, with a count and 64 hexadecimal digits, and each new recording needs an approval. A check with samples starts one BEAM, about half a second, and a delivering pass takes 0.2 to 0.6 seconds longer, measured before samples were read as bytes. Source tokens of a sample were not counted, and no fresh author has tried the diagnostic, so repairs and total cost are not measured.
 7. **Who verifies the outcome when something fails?** At check time the host's decoder gives the verdict. In production the same decoder gives `Unknown`, and the queue keeps it. With no samples nothing is compared, and the report names those calls. Collecting them stays with the operator.
 8. **How will it evolve or be retired?** A new cause extends the report without changing a sample file. An imported provider description could generate the declaration, with samples as the independent check. Revisit the design if authors approve their own digests, if a call without samples should fail, or if 0.4 seconds per check matters enough to keep a BEAM alive. Retire it if providers publish contracts that the Kit can verify directly.
 
@@ -622,8 +655,8 @@ sequence = 5
 | `Unknown` or `Unsent` | Refused. The delivery is `escalated`. Nobody knows what there would be to follow |
 
 ```
-outbound.Unsent(outbound.Exhausted) -> domain.Feed(..f, stage: domain.Partial)
-outbound.Unknown(outbound.RecordFull, _) -> domain.Feed(..f, stage: domain.Partial)
+Unsent(Exhausted) -> Feed(..f, stage: Partial)
+outbound.Unknown(cause: RecordFull, ..) -> Feed(..f, stage: Partial)
 ```
 
 **A list longer than a record.** One record holds all pages, and a record has 1 MiB. When the next page does not fit, `settle` runs again on the record as it was before that page, with `Unknown(RecordFull)`. The pages already read stay. The request was made and its answer was not kept, so this is not `Unsent`. The delivery is `escalated`, also when the program handles the row, because a person has to know that the list is cut.
@@ -653,7 +686,7 @@ An unknown outcome stops the sequence and does not lose it. If the lookup is the
 - In a guarded service the record waits for the whole sequence, so nobody can edit it meanwhile. An operator can disable the grants to stop it.
 - A page can change between two calls. The queue does not know. The provider's cursor has to be stable.
 
-The [live tests](../../tools/cli/tests/delivery_postgres/sequence.rs) read a list to its end, meet a provider that always has another page, lose a page in the middle, kill every process between two pages, decide again while three passes overlap, let a dispatcher wake after its lease or after an installation, close a page while its answer is on the way, run three programs that try to stretch a sequence, and read two lists that are longer than a record. Three changes took a guard away: allow one call more, start the count again after a lookup, try every ticket in every round. Each failed a test. The last one cannot happen any more, because a round only holds the tickets of the pages it asked for.
+The [live tests](../../tools/cli/tests/delivery_postgres/sequence.rs) read a list to its end, meet a provider that always has another page, lose a page in the middle, kill every process between two pages, decide again while three passes overlap, let a dispatcher wake after its lease or after an installation, close a page while its answer is on the way, run three programs that try to stretch a sequence, and read two lists that are longer than a record.
 
 ## Serve people and send from one project
 
@@ -670,7 +703,7 @@ people = ["Draft"]
 | `aivk serve` | Storage key, service login, grant directory | Checks who writes and commits. It is not started with the provider's credential |
 | `aivk dispatch` | All of those keys, the sender login and the credential, no grant directory | Sends and concludes. Its archive has no program module and none of the pages |
 
-Running the program apart from the credential was not what kept these two apart. Two rules did, and they are now stated in one place each.
+Two rules keep the two apart, and each is stated in one place.
 
 1. **Only the queue records an outcome.** The entry has to accept `Confirmed`, because the queue commits it through the same rule, and the entry cannot see who is asking. Without more, a person could write `Confirmed` with an invented reference. The service refuses that. A person may set the tag in `on`, set the tags in `people`, or leave the tag alone. Every other tag is the queue's, and an omission in the manifest closes instead of opening.
 2. **Every revision names its author, and the queue signs as itself.** Its mark cannot belong to a person. A revision with the id of a conclusion and another author does not count as one.
@@ -745,43 +778,18 @@ If a module calls anything else, `aivk build` and `aivk run` stop with N105 and 
 
 Neither case records a delivery as `sent`, and neither sends it again. The second row exists because a busy machine can lose a process. That must not leave a charge with a person when the next pass can settle it. For the same reason the first row counts work and not time. An operation may use 50 million reductions, about 25 times the work of decoding 1 MB of JSON.
 
-**What was tested.** A [hand-written Erlang module](../../bench/escapes/planted/probe.erl) takes the place of the generated adapter. A stand-in for `erlc` swaps it in during the build, which is what a faulty code generator would amount to. Checked Aiv cannot express any of it. The module reads the secret variable, every key and every database address by name. It lists the whole environment, the process dictionary, persistent terms, application settings, the VM's arguments, registered names, open ports, the files beside it and the state and messages of every process. It also tries to open a socket.
+**What was tested.** A [hand-written Erlang module](../../bench/escapes/planted/probe.erl) takes the place of the generated adapter. A stand-in for `erlc` swaps it in during the build, which is what a faulty code generator would amount to. Checked Aiv cannot express any of it. Another test puts a module in the place of the entry, because the entry votes on every conclusion. The module reads the secret variable, every key and every database address by name. It lists the whole environment, the process dictionary, persistent terms, application settings, the VM's arguments, registered names, open ports, the files beside it and the state and messages of every process. It also tries to open a socket.
 
 | Where the module ran | What it found |
 |---|---|
-| A console program on `3723904`, before this change | The credential, with `os:getenv` |
-| The dispatcher on `3723904` | The credential, and both PostgreSQL connections as open ports. The keys and addresses were already gone. |
-| A console program without its check | Nothing with this probe. The variable is gone, and the process that keeps the value shows no state, dictionary or messages. A second module, written for the purpose, did find it: `ps` printed the credential, and the client's own entrance accepted a call with any arguments. |
-| A console program now | It never ran. `aivk run` stopped with N105 and built nothing. |
-| The child without its check, in a live delivery on `3ab4616` and offline today | Nothing. Its environment has none of nine planted variables, including one that no manifest names. It has one connection, the pipe on which it answers. It could still open a socket. |
-| The child now | It never ran. The dispatcher stopped with Q501 before it claimed the delivery. The checked program then delivered the same record with one attempt. |
+| A console program without its check | Nothing with this probe. The variable is gone, and the process that keeps the value shows no state, dictionary or messages. A second module, written for the purpose, finds it: `ps` prints the credential, and the client's own entrance accepts a call with any arguments. |
+| A console program | It never ran. `aivk run` stopped with N105 and built nothing. |
+| The child without its check, offline | Nothing. Its environment has none of nine planted variables, including one that no manifest names. It has one connection, the pipe on which it answers. It could still open a socket. |
+| The child | It never ran. The dispatcher stopped with Q501 before it claimed the delivery. The checked program then delivered the same record with one attempt. |
 
 Three more checks took the guard away. Start the child with the dispatcher's environment, and the offline test fails. Stop removing the variable, and the console test fails. Skip the type check on the answer, and the test with a wrong field fails. Each change was reverted. The check of the modules has [its own trial](#attack-the-check-of-the-modules). A project without `secret_env` still runs, a missing `settle` is N201 and an empty credential is N103. An [external adapter](external.md) cannot reach the dispatcher either: a project with `[dispatch]` that imports one is refused with X105.
 
-The first probe wrote its findings once, at the end. The limit of that time, one second, stopped it before that line, so the file stayed empty on the old dispatcher too. An empty file would have passed as nothing found. The probe now appends each finding as it gets it, the cheapest first, and the tests require the lines that prove it looked.
-
-### What a review found in the first version
-
-The first version, `3ab4616`, passed its tests and claimed that the dispatcher never loads the program. An independent review showed that this was false and found four more defects. The one-second limit surfaced in another session, as a test that failed on a busy machine. The first four rows are reproduced as tests that failed before the fix. All are recorded as [O5 to O10](../../bench/escapes/README.md#cases).
-
-| Defect in `3ab4616` | Shown by | Now |
-|---|---|---|
-| The vote ran the entry inside the dispatcher | A planted entry sent `POST /v1/charges` with the real token, its own key and its own amount. The provider recorded the charge | The archive has no program module. The vote is a third question to a child |
-| A valid project whose entry module also holds `request` and `settle` stopped with Q502 after its charge had been sent and concluded | A one-module version of the example | It is delivered |
-| Children shared a directory | One child read the request of another delivery. One replaced the runner, and the next honest operation returned the forged value | No directory, no files |
-| The answer had no bound | A named pipe as the answer stopped the dispatcher for good. An answer of 60 KB took 120 MB of its memory | 2 MiB, five seconds, no compression |
-| The lease was shorter than a slow conclusion | Reading the code. Nothing was sent twice | The lease covers the call and 40 seconds |
-| One second of time decided that an operation never returns | A test that failed on a busy machine | Work is counted |
-
-The guard that failed asked at run time whether two named modules were loaded. The tests planted a fault in one of those two and never in the entry. The new tests look at what the file contains, and they plant the entry as well.
-
-### What a second review found
-
-A second review confirmed the six fixes and found two more defects. Both come from legal source, without a planted module. Both failed as tests before they were fixed. They are [O11 and O12](../../bench/escapes/README.md#cases).
-
-**`aivk check` accepted what `aivk dispatch` refused.** The check looked at the module of the operation. The child followed every import. A pure function in a module that also prints passed the first and stopped the whole queue at the second. Two pieces of code answered one question. Now the walk above answers it once, and the child's program is built from the answer. All 322 pure functions of 101 programs from the tour, the examples and the trials were packaged this way, and the child refused none. Packaged with their whole modules, as before, 45 of 107 modules were refused.
-
-**One conclusion could stop every later pass.** `settle` may return a reason of 1 MiB. The answer was below the limit of the pipe and above the limit of the ledger, so storing it failed, the pass ended with Q502, and so did each pass after it, for all deliveries and past every deadline. A number with a million digits did something similar: writing it took longer than any limit, and nothing can interrupt that. One pass took 47 seconds and left a charged delivery at `sending`. Each value is now measured where it enters. What does not fit ends its own delivery as `escalated`, or as `Unsent` before a call. A failure that nobody thought of leaves its delivery for the next pass, the others go on, and the deadline ends it. A test takes one limit out of the host to make that happen.
+**Failed attempt.** A probe that wrote its findings once, at the end, was stopped by the one-second limit before that line, so its file stayed empty where there was something to find. An empty file would have passed as nothing found. The probe appends each finding as it gets it, the cheapest first, and the tests require the lines that prove it looked.
 
 ### Attack the check of the modules
 
@@ -795,20 +803,20 @@ The three probes from the [review record](escapes.md#three-probes-that-need-no-m
 
 **It must not refuse correct programs either.** The check ran over the 429 application modules of 301 built examples and lessons. It accepted 207. Each of the other 222 reaches an effect: it prints, keeps state, reads the environment or makes an outbound call. None of them is an operation of a queue.
 
-That count missed a defect. The first version refused every reference to a function of another module. `flow.run` takes its steps in that form, and no program in the collection uses it across modules. A checked queue operation written for this purpose was refused, and the message blamed the compiler. The check now follows the reference like a call. That program is a test.
+A step of `flow.run` is a reference to a function of another module. The check follows it like a call.
 
 **The check in the packager had its own trial.** 18 functions that leave the module were refused, one at a time: the client's entrances by name, as a value and by message, its process and its code, the entry, the environment, files, programs, and the parts of the runtime and the packages that a program has no business with. Seven that the Kit provides passed. The 301 built examples and lessons, 497 generated modules, were all accepted. So was a checked program that uses an approved call, tracing and both Hex packages together. Five changes took the guard away: do not ask for a console program, do not ask for a transaction host, allow every function of the client, skip function values, check only modules with the usual prefix. Each fails a test.
 
-On `8b203e7` a planted entry in the transaction host read the storage key and the database address with `ps`, on PostgreSQL. Now it is not built. Of the 104 projects in this repository, 71 build. The packager checked 35 of them, with 71 application modules, and refused none. For all 71 the modules in the finished file are the same bytes with and without the check. It adds about 0.1 seconds to the build of the largest service.
+The check adds about 0.1 seconds to the build of the largest service. For the 71 projects of this repository that build, the modules in the finished file are the same bytes with and without it.
 
-**What it costs.** One pass over 16 answered deliveries against a local provider, measured on one Mac with OTP 29. An idle pass takes 1.3 to 1.7 seconds in every column.
+**What it costs.** One pass over 16 answered deliveries against a local provider, measured on one Mac with OTP 29. An idle pass takes 1.3 to 1.7 seconds.
 
-| Workers | Everything in the dispatcher | `3ab4616`, two children | Now, three children and the check |
-|---|---|---|---|
-| 1 | 1.9 to 2.0 s, 23 to 36 ms per delivery | 9.3 to 9.4 s, 494 to 504 ms per delivery | 8.1 to 8.4 s, 412 to 435 ms per delivery |
-| 4 | 1.8 s, 20 to 25 ms per delivery | 3.7 s, 144 to 150 ms per delivery | 3.6 to 3.7 s, 127 to 138 ms per delivery |
+| Workers | The pass | Per delivery |
+|---|---|---|
+| 1 | 8.1 to 8.4 s | 412 to 435 ms |
+| 4 | 3.6 to 3.7 s | 127 to 138 ms |
 
-Each delivery starts three children, and each start costs about 140 ms. The first version compiled its runner in every child. Now the Kit compiles it once. The columns were measured at different times on a shared machine, so small differences mean nothing. Nothing is reused between operations on purpose. Run `cargo test -p aivlang --locked --offline --test delivery_postgres -- --ignored --exact delivery_pass_cost --nocapture` with a disposable database to repeat the measurement.
+Each delivery starts three children, and each start costs about 140 ms. For comparison, a pass with the program inside the dispatcher took 23 to 36 ms per delivery with one worker and 20 to 25 ms with four. Nothing is reused between operations on purpose. Run `cargo test -p aivlang --locked --offline --test delivery_postgres -- --ignored --exact delivery_pass_cost --nocapture` with a disposable database to repeat the measurement.
 
 ## The payments adapter
 
@@ -822,20 +830,15 @@ Each delivery starts three children, and each start costs about 140 ms. The firs
 
 These are the [questions for admitting a feature](principles.md#questions-for-admitting-a-feature), answered for the `Unknown` outcome.
 
-1. **Which problem does it prevent?** A request that worked is recorded as failed and sent again. The customer pays twice. The first version of this branch accepted `Error(_) -> failed(p)` and `aivk check` printed OK.
-2. **What exactly does it prevent, and what remains?** Within the application's modules, an outcome can only be matched with a row for `Unknown`, passed to a parameter declared for it or returned, on every path. An independent review found three programs that passed an earlier version of this rule: a comparison in a guard, a tuple field and a branch that ignored the value. They are tests now. The rule does not judge the row. An explicit wrong row compiles, and so does a function that never returns.
+1. **Which problem does it prevent?** A request that worked is recorded as failed and sent again. The customer pays twice. Without the rule, `Error(_) -> failed(p)` compiles and `aivk check` prints OK.
+2. **What exactly does it prevent, and what remains?** Within the application's modules, an outcome can only be matched with a row for `Unknown`, passed to a parameter of its type or returned, on every path. Three programs that an independent review wrote against the rule are its tests: a comparison in a guard, a tuple field and a branch that ignores the value. The rule does not judge the row. An explicit wrong row compiles, and so does a function that never returns.
 3. **How will the AI know what to fix?** T005 points at the row, names the missing one and keeps every permission unchanged. `aivk teach --error T005` explains the consequence.
 4. **What is derived and what does product engineering decide?** The host derives the outcome from the declaration and from what left the machine. The operator declares the expected answers, the lookup and the deadline. The author decides what an unknown result means for the product.
-5. **Would a library or the Kit suffice?** No for the row check. A library type is what the first version had, and a wildcard absorbed it. The check needs types and control flow. The formats and the queue binding stay in a package and the Kit.
-6. **What does it cost?** The row in the adapter takes 16 tokens, against 8 for the wildcard that hid the case (`o200k_base`). The rule is one [pass of 338 lines](../../tools/cli/src/outcome.rs). No trial with a fresh author has measured repairs or total cost.
+5. **Would a library or the Kit suffice?** No for the row check. A wildcard absorbs a library type. The check needs types and control flow. The formats and the queue binding stay in a package and the Kit.
+6. **What does it cost?** The row in the adapter took 16 tokens in the syntax of dev.3, against 8 for the wildcard that hid the case (`o200k_base`). The rule is one [pass of 338 lines](../../tools/cli/src/outcome.rs). No trial with a fresh author has measured repairs or total cost.
 7. **Who verifies the outcome when something fails?** The compiler checks the rows. The host owns the outcome. The queue keeps it as an independent signal, and a program that concluded something else ends in `escalated`. Missing evidence stays `unknown`.
 8. **How will it evolve or be retired?** A new cause extends `Cause` without breaking a complete row. A fifth outcome would break every adapter on purpose. Revisit the rule if authors satisfy it by copying the failure row.
 
-## A design that was removed
-
-The first version answered the roadmap text literally. It added `aivk pay`, a `[payment]` table, a payment host with its own idempotency key, a fixed webhook format and three diagnostics. Its live trial passed: one charge per payment after lost replies, a killed host, competing processes and an expired key.
-
-It was still the wrong place. The Kit serves the language, the compiler and the agent. Payments are one application. The [placement rule](principles.md#where-each-solution-belongs) sends a rule that depends on a family of applications to a library, adapter or profile. The version also missed the real problem. `Unknown` was only a constructor that the example's author had written, and the checker accepted a program that turned a timeout into a failure. It duplicated the dispatcher's tickets and recovery scan as well. The replacement keeps the tests and moves the guarantee into the client's type.
 
 ## Reproduce the checks
 
@@ -853,12 +856,12 @@ just delivery-check
 - **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Four use [several calls](#several-calls-in-one-queue) and eighteen [follow an answer](#follow-an-answer-to-its-end). Nineteen more serve people from the same project. Twenty-nine ask [what a person sees and can close](../../tools/cli/tests/delivery_postgres/review.rs) when a limit is crossed, when the database refuses a write, when two charges come for one decision and when the machine is too busy to run the program. The other twenty-seven cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a dropped queue, a queue that is [replaced](#replace-a-queue) and one that must not be, closed deliveries under later queues, tags and keys, a dispatcher that dies on its last attempt, a planted adapter and a planted entry that stop the pass before it claims anything, one module that holds the entry and both operations, a conclusion that no process can deliver, one that the ledger cannot keep, a number too long to write and a failure inside one delivery. The provider records one attempt and at most one charge per payment.
 - **[The promises in any order](../../tools/cli/tests/delivery_postgres/promises.rs).** Part of `just delivery-check`. The test makes up stories. People decide, take back and remark. Operators pass, stage, close and install, among four queues, with and without history, under old and new keys. Hosts stop at seven places, wake up or die, and leases and deadlines end. The provider answers, declines, loses its reply, names two charges, or says something that nobody declared. After each step it compares the provider's log, the records and the reports with the [seven promises](#what-the-queue-promises). It does not read the queue's tables. Eighteen stories run by default. `AIV_PROMISES=1..200` runs those seeds and stops at the first one that breaks a promise. `AIV_PROMISES_ALL=1` runs them all. Each failure prints its story. A seed keeps its story when the test learns something new: seeds above 1000, 2000, 3000 and 4000 each add what a later version brought. In the newest ones an outage leaves dead calls, the review has two places instead of 32, and the database refuses a write while a host has an answer in hand. Its stories have one call per decision, one operator action at a time, and a database and a ledger that stay. [Sequences](#follow-an-answer-to-its-end) have tests of their own.
 
-Four failures are worth keeping. The first test observer registered two names for one address in separate calls. The second call replaced the first name, and some concurrent calls ended before connecting. The provider's connection count made them visible. Later the queue's lease parameter reached PostgreSQL as a floating-point value that the embedded client does not encode. Every dispatch stopped with Q502 before sending anything. Finally the full suite rejected four new counters in the report of an ordinary inbox, which existing callers compare exactly. Only a queue for an external call prints them now. The fourth was a program that kept the selected tag after a lost reply. Without a lookup the second pass sent it again under a new key, and the provider recorded two charges for one payment.
+**Failed attempts.** A test observer that registered two names for one address in separate calls replaced the first name, and the provider's count of connections showed it. A lease that reached PostgreSQL as a floating-point value stopped every pass with Q502 before it sent anything.
 
 ## Limits
 
 - The client supports IPv4, HTTP/1.1, JSON replies and bearer tokens. It has no proxy, client certificate, revocation check, connection reuse or rate limit. Inputs cannot be lists or optional.
-- Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction and has one queue per namespace. It works with `[access]` and with a `[web]` service of [independent records](#serve-people-and-send-from-one-project).
+- Direct calls run from a console entry. `[dispatch]` requires a typed transaction and has one queue per namespace. It works with `[access]` and with a `[web]` service of [independent records](#serve-people-and-send-from-one-project).
 - An operator starts each pass. There is no schedule and nobody is notified of an escalation. `--cancel TICKET` closes an escalated delivery after a person has settled the record.
 - A host that dies with an answer in hand takes the answer with it. The delivery stays `unknown` and in the review. A host that lives [keeps the answer or prints it](#an-answer-belongs-to-its-decision). If a person has closed its delivery meanwhile and installed the queue for another login, it can keep it nowhere and stops with Q505.
 - An answer can count as shown although nobody saw it. The host has written the report and marked its answers, and it is killed before it ends. The Kit prints no report then. If a person closes that delivery with a ticket from an earlier review, no later review has the answer. `--cancel` does not mention it as `unseen`. It is still in the queue's table `answers`, encrypted, and no command prints it. The same happens if the Kit is killed, or its output is closed, after the host has marked the answers. Ask the provider for the charge. Run a pass before you close something after a pass that failed.
@@ -866,7 +869,7 @@ Four failures are worth keeping. The first test observer registered two names fo
 - Two answers that differ only in something that the program ignores count as one, also if the record has taken the first. If the review showed the first and a person closed it, the second is not shown.
 - A person can take a decision back between the last check and the first byte. The request then leaves, and its answer goes to the review.
 - A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider. With `[access]` nobody can.
-- The list of permitted calls is written by hand, and the check trusts OTP to read a compiled module the way the VM loads it. If a call that acts ever entered the list, the module would run as the same operating system user as the dispatcher, and `ps` shows the environment that a process started with. That now takes two faults at once: one in the compiler or code generator and one in this list. Keep the list short. A separate user or container for the child would add setup for every operator, and it is not worth it before the list has failed once.
+- The list of permitted calls is written by hand, and the check trusts OTP to read a compiled module the way the VM loads it. If a call that acts ever entered the list, the module would run as the same operating system user as the dispatcher, and `ps` shows the environment that a process started with. That takes two faults at once: one in the compiler or code generator and one in this list. Keep the list short. A separate user or container for the child would add setup for every operator, and it is not worth it before the list has failed once.
 - A console program shares one VM with the process that keeps its credential. The check above is the only wall there. A faulty module can still make an approved call with wrong arguments, and a hole in the list would expose the credential. A queue has a second wall, because the process that runs the program never receives the value. Use one where a wrong call costs money.
 - The pinned Hex packages and the Kit's runtime run beside a secret without the check. The compiler does not generate them. The packages are fixed by their checksum.
 - The check covers what the Kit builds. Somebody who can edit the finished file can put anything into it.

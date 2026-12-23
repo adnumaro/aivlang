@@ -513,7 +513,7 @@ mod tests {
 
     fn check(outbound: &str) -> Result<crate::Manifest, crate::Diagnostic> {
         manifest(&format!(
-            "edition = 4\nentry = 'main'\n[modules.main]\nexports = ['main']\n{outbound}"
+            "entry = 'main'\n[modules.main]\nexports = ['main']\n{outbound}"
         ))
     }
 
@@ -625,12 +625,5 @@ mod tests {
             assert!(!error.message.contains("synthetic"), "{error:?}");
             assert!(!error.message.contains("PAY_TOKEN"), "{error:?}");
         }
-    }
-
-    #[test]
-    fn outbound_requires_edition_four() {
-        let source =
-            format!("edition = 3\nentry = 'main'\n[modules.main]\nexports = ['main']\n{PAYMENTS}");
-        assert_eq!(manifest(&source).err().unwrap().code, "N101");
     }
 }

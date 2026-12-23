@@ -184,7 +184,7 @@ case "${1:-}" in
         reject wrong device-only "$host" 's/,first+.5-half)/)/; s/,last+.5+half)/)/' 'shows' & jobs+=($!)
         reject wrong css-only "$host" 's/(device+.5-half)\/ratio,//; s/(device+.5+half)\/ratio,//' 'shows' & jobs+=($!)
         reject wrong thin-box "$host" 's/const half = root.*/const half = .25/' 'activates L' & jobs+=($!)
-        reject wrong no-strip "$rules" 's/^thin all:List(design.Item) reach:Int = .*/thin all:List(design.Item) reach:Int = narrow(all,[],0)/' 'beside' & jobs+=($!)
+        reject wrong no-strip "$rules" 's/^thin all reach = .*/thin all reach Int = narrow(all,[],0)/' 'beside' & jobs+=($!)
         for job in "${jobs[@]}"; do wait "$job"; done
         ;;
     --text)

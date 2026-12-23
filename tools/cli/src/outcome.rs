@@ -3,7 +3,7 @@
 //! parameter declared for it, and a function can return it. Any other use
 //! could lose the difference between a failure and a lost reply. The use must
 //! happen on every path, because a branch that ignores it answers for it.
-use crate::{Diagnostic, effects::function_name, outbound::OUTCOME};
+use crate::{Diagnostic, effects::function_name, equations::names, outbound::OUTCOME};
 use aiv_core::{
     ast::{
         BinOp, Pattern, Statement, TypedClause, TypedClauseGuard, TypedExpr, TypedModule,
@@ -39,7 +39,7 @@ fn mentions(ty: &Type) -> bool {
         }
 }
 
-/// `outbound.Unknown(_, _)` with nothing narrowed.
+/// `Unknown(..)` with nothing narrowed.
 fn names_unknown(pattern: &TypedPattern) -> bool {
     match pattern {
         Pattern::Assign { pattern, .. } => names_unknown(pattern),
@@ -50,10 +50,10 @@ fn names_unknown(pattern: &TypedPattern) -> bool {
     }
 }
 
-const ROW: &str = "This row also matches outbound.Unknown. Add the row outbound.Unknown(_, _) before it and decide what an unanswered request means.";
-const USE: &str = "This use could hide outbound.Unknown. Match the outcome with case, pass it to a parameter declared as outbound.Outcome(reply, refusal), or return it.";
-const HOLD: &str = "Settle an outcome before storing it. A value that holds outbound.Outcome could hide outbound.Unknown from a later row.";
-const PATH: &str = "Some path ignores this outcome, and it could be outbound.Unknown. Match it, pass it on or return it on every path. Bind it after the decisions that do not need it.";
+const ROW: &str = "This row also matches Unknown. Add the row Unknown(..) before it and decide what an unanswered request means.";
+const USE: &str = "This use could hide Unknown. Match the outcome with case, pass it to a parameter declared as Outcome(reply, refusal), or return it.";
+const HOLD: &str = "Settle an outcome before storing it. A value that holds an Outcome could hide Unknown from a later row.";
+const PATH: &str = "Some path ignores this outcome, and it could be Unknown. Match it, pass it on or return it on every path. Bind it after the decisions that do not need it.";
 
 /// What the surrounding expression does with a value.
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -293,8 +293,13 @@ impl<'a> Visit<'a> for Flow<'a> {
     }
 }
 
-pub(crate) fn check(modules: &BTreeMap<String, TypedModule>) -> Result<(), Diagnostic> {
+pub(crate) fn check(
+    modules: &BTreeMap<String, TypedModule>,
+    bare: &names::Bare,
+) -> Result<(), Diagnostic> {
     for (name, ast) in modules {
+        // A module that sees another Unknown has to write which one it means.
+        let unknown = names::written(bare, name, OUTCOME, "Unknown");
         // A type that stores an outcome would carry it past this check.
         for data in &ast.definitions.custom_types {
             for field in data.constructors.iter().flat_map(|c| &c.arguments) {
@@ -330,7 +335,7 @@ pub(crate) fn check(modules: &BTreeMap<String, TypedModule>) -> Result<(), Diagn
             flow.sequence(Place::Accepts, &fun.body);
             flow.finish(0, parameters);
             if let Some((at, message)) = flow.found {
-                return Err(Diagnostic::at("T005", name, at, message));
+                return Err(Diagnostic::at("T005", name, at, message.replace("Unknown", &unknown)));
             }
         }
     }

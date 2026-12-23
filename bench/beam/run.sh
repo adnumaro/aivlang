@@ -19,7 +19,6 @@ gleam --version
 elixirc --version
 
 cat >aiv/aiv.toml <<'EOF'
-edition = 4
 entry = "aiv_step"
 [modules.aiv_step]
 imports = []
@@ -27,10 +26,10 @@ exports = ["main", "step", "consume"]
 EOF
 cat >aiv/src/aiv_step.aivl <<'EOF'
 main = Nil
-step n:Int =
+step n =
   n >= 0 -> Ok(n + 1)
-  _ -> ~e"negative"
-consume value:Result(Int,String) = case value
+  _ -> Error("negative")
+consume value = case value
   Ok(n) -> n + 1
   Error("negative") -> -1
   _ -> 0
@@ -101,7 +100,6 @@ expect_error() {
     echo "Expected rejection $1"
 }
 cat >denied/aiv.toml <<'EOF'
-edition = 4
 entry = "aiv_step"
 [modules.aiv_step]
 imports = ["gleam_step"]
@@ -109,28 +107,15 @@ exports = ["main", "step"]
 EOF
 cat >denied/src/aiv_step.aivl <<'EOF'
 main = Nil
-step n:Int = gleam_step.step(n)
+step n = gleam_step.step(n)
 EOF
 expect_error A005
 cp aiv/aiv.toml denied/aiv.toml
 cat >denied/src/aiv_step.aivl <<'EOF'
 main = Nil
 @external(erlang, "gleam_step", "step")
-step n:Int = Ok(n)
-consume n:Int = n
+step n = Ok(n)
+consume n = n
 EOF
 expect_error P003
-cat >denied/aiv.toml <<'EOF'
-edition = 1
-entry = "aiv_step"
-[modules.aiv_step]
-imports = []
-exports = ["main", "step"]
-EOF
-cat >denied/src/aiv_step.aivl <<'EOF'
-pub pure main() -> Nil { Nil }
-@external(erlang, "gleam_step", "step")
-pub pure step(n: Int) -> Result(Int, String) { Ok(n) }
-EOF
-expect_error A003
 )

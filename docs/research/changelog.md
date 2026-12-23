@@ -15,6 +15,6 @@ Edit [the current chapter](current.md), relevant technical notes, source and tes
 
 1. Run `just brief` for a short introduction and `just build` for the compiler.
 2. Run `just docs` to regenerate the interactive guide and its tracked digest. Direct edits to the generated HTML disappear on regeneration.
-3. Run `just docs-check` to compare a fresh rendering with the digest and any existing local HTML. Use `just test` with disposable PostgreSQL for the workspace checks and `just bench-check` for saved author responses.
+3. Run `just docs-check` to compare a fresh rendering with the digest and any existing local HTML. Use `just test` with disposable PostgreSQL for the workspace checks. Replay the saved author responses at [its tag](../../bench/README.md#replay-an-old-trial).
 
 A local digest can detect drift in a checkout. Someone who can replace both the sources and the digest can change the reference. Keep acceptance evidence and authority to publish under independent control.

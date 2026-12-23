@@ -34,7 +34,7 @@ fn reject(dir: &TempDir, source: &[u8], code: &str) -> Value {
 #[test]
 fn single_runs_one_source_and_check_never_executes() {
     let dir = tempdir().unwrap();
-    let source = r#"main!Print = ~p(greeting("Aiv"))
+    let source = r#"main!Print = "Aiv" |> greeting print
 greeting name = f"Hello, $name!""#
         .as_bytes();
     let checked = single(&dir, &["--check", "--json"], source);
@@ -57,21 +57,59 @@ greeting name = f"Hello, $name!""#
 }
 
 #[test]
+fn single_input_keeps_the_console_ceiling() {
+    let dir = tempdir().unwrap();
+    let source = b"main!Print = print(ready)\nready = \"All aboard\"\n";
+    let flags = ["--check", "--json"];
+    // The old spelling prints its finished line here too.
+    let old = single(&dir, &flags, b"main!Print = ~p(ready())\nready = \"a\"\n");
+    let d: Value = serde_json::from_slice(&old.stderr).unwrap();
+    let line = "Aiv has no sigils. Write main!Print = print(ready)";
+    assert_eq!((&d["code"], &d["message"]), (&json!("P005"), &json!(line)));
+    let checked = single(&dir, &flags, source);
+    assert!(checked.status.success(), "{checked:?}");
+    let info: Value = serde_json::from_slice(&checked.stdout).unwrap();
+    assert_eq!(
+        info["effects"],
+        json!({"main.main":["Print"], "main.ready":[]})
+    );
+    let output = single(&dir, &[], source);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(output.stdout, b"All aboard\n");
+    for (source, code) in [
+        ("main = clock.now", "T001"),
+        ("main!Clock = clock.now", "E301"),
+        ("main = ready()\nready!Print = print(\"no\")", "E201"),
+        ("main = ready()\nready = 7", "P007"),
+        ("main = True\nf x: :String = x", "P007"),
+        ("main = True\nf x:: = x", "P003"),
+        ("main = True\nf x:::String = x", "P007"),
+    ] {
+        let out = single(&dir, &flags, source.as_bytes());
+        assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+        let diag: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(diag["code"], code, "{source} {diag}");
+        assert_eq!(diag["file"], "<stdin>");
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
 fn single_never_adopts_project_authority_or_sibling_code() {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/helper.aivl"), "value = 7").unwrap();
     fs::write(dir.path().join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['helper','aiv/clock']\ngrants=['Clock']\n[modules.helper]\nexports=['value']\n").unwrap();
+        "entry='main'\n[modules.main]\nexports=['main']\nimports=['helper','aiv/clock']\ngrants=['Clock']\n[modules.helper]\nexports=['value']\n").unwrap();
     for (source, code) in [
         ("main = helper.value()", "T001"),
         ("main = clock.now()", "T001"),
         ("main!Clock = clock.now()", "E301"),
         ("main = Nil\nunused!Write = Nil", "E301"),
         ("main!Abort = 1", "E301"),
-        ("main = ~p\"no\"", "E201"),
+        ("main = print(\"no\")", "E201"),
         ("main!Print = console.println(\"no\")", "P007"),
-        ("main = other()\nother!Print = ~p\"no\"", "E201"),
+        ("main = other()\nother!Print = print(\"no\")", "E201"),
         ("main = panic", "E301"),
         ("main = 1 } fn helper() { 2", "P007"),
         (
@@ -99,11 +137,7 @@ fn stdin_limits_and_diagnostics_are_deterministic() {
     assert!(single(&dir, &["--check"], &input).status.success());
     input.push(b' ');
     reject(&dir, &input, "P003");
-    let d = reject(
-        &dir,
-        "main = x()\nx = #(\"ñλ\", 1 + True)".as_bytes(),
-        "T001",
-    );
+    let d = reject(&dir, "main = x\nx = #(\"ñλ\", 1 + True)".as_bytes(), "T001");
     assert_eq!(d["line"], 2);
     assert_eq!(d["column"], 17);
     let human = single(&dir, &["--check"], b"main = 1 + True");

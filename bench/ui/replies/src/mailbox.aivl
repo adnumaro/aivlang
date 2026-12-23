@@ -1,9 +1,9 @@
-open port:state.Port editor:state.Model = state.Inbox(port,lifetime.mount(state.Owner(0,False)),editor,state.Empty)
+open port editor = Inbox(port,owner: lifetime.mount(Owner(generation: 0,mounted: False)),editor,queued: Empty)
 
-capture box:state.Inbox value:String = state.Reply(box.port,lifetime.bind(box.owner,box.editor),value)
+capture box Inbox value = Reply(port: box.port,callback: lifetime.bind(box.owner,box.editor),value)
 
-rebuild box:state.Inbox editor:state.Model = state.Inbox(..box,owner: lifetime.mount(state.Owner(0,False)),editor: editor,queued: state.Empty)
+rebuild box editor = Inbox(..box,owner: lifetime.mount(Owner(generation: 0,mounted: False)),editor,queued: Empty)
 
-drain box:state.Inbox = case box.queued
-  state.Reply(port,callback,value) if port == box.port -> lifetime.deliver(box.owner,callback,box.editor,value)
+drain box Inbox = case box.queued
+  Reply(port,callback,value) if port == box.port -> lifetime.deliver(box.owner,callback,box.editor,value)
   _ -> box.editor

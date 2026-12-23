@@ -1,0 +1,11 @@
+User(id String, by String)
+
+id = "root"
+
+main!Print = User(id: "root", by: "ana") |> f show print
+
+show s = s
+
+f u = case u
+  User(id: value, by) if value == id -> id <> by
+  _ -> "other"

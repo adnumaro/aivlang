@@ -1,18 +1,7 @@
-import aiv/store/chapters
+Reviewed(key Key, title String)
 
-pub opaque type Reviewed {
-  Reviewed(key: chapters.Key, title: String)
-}
+sample = Reviewed(key: chapters.key("42:7"), title: "The Threshold")
 
-// Chapter 42, revision 7 has already passed editorial review.
-pub pure sample() -> Reviewed {
-  Reviewed(key: chapters.key("42:7"), title: "The Threshold")
-}
+key item Reviewed = item.key
 
-pub pure key(item: Reviewed) -> chapters.Key {
-  item.key
-}
-
-pub pure title(item: Reviewed) -> String {
-  item.title
-}
+title item Reviewed = item.title

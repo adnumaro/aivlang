@@ -328,10 +328,10 @@ fn disabled_grants_stop_the_queue_and_a_committed_decision_stands() {
 fn a_rule_without_history_keeps_the_same_walls() {
     let served = Served::with(|text| {
         match text.find("main key next") {
-        Some(_) => "main p:domain.Payment = p.order != \"\" && p.amount > 0 && (p.stage != domain.Confirmed || p.reference != \"\")\n".into(),
+        Some(_) => "main p Payment = p.order != \"\" && p.amount > 0 && (p.stage != Confirmed || p.reference != \"\")\n".into(),
         None => text
-            .replace("\"aiv/tx\", ", "")
-            .replace("base = \"/payments\"\n", "base = \"/payments\"\ncollection = true\n"),
+            .swap("\"aiv/tx\", ", "")
+            .swap("base = \"/payments\"\n", "base = \"/payments\"\ncollection = true\n"),
     }
     });
     served.decide("p1", "good-1");
@@ -355,8 +355,7 @@ fn a_rule_without_history_keeps_the_same_walls() {
 #[test]
 fn a_withdrawal_during_the_call_ends_with_a_person() {
     // The provider charges and then says nothing until the call times out.
-    let mut served =
-        Served::with(|text| text.replacen("timeout_ms = 20000", "timeout_ms = 12000", 1));
+    let mut served = Served::with(|text| text.swap("timeout_ms = 20000", "timeout_ms = 12000"));
     served.decide("p1", "held-1");
     let pass = served
         .trial
@@ -463,7 +462,7 @@ fn an_answer_after_the_closure_returns_to_the_review() {
     for (replaced, renew) in [(false, false), (true, false), (true, true)] {
         let mut served = Served::with(without_lookup);
         let idle = served.trial.copy("checkout", "idle", |text| {
-            without_lookup(text).replacen("on = \"stage=Pending\"", "on = \"stage=Failed\"", 1)
+            without_lookup(text).swap("on = \"stage=Pending\"", "on = \"stage=Failed\"")
         });
         served.decide("p1", "good-1");
         let (path, pause) = served.trial.paused_host("Kind = element(1,Outcome),");
@@ -507,7 +506,7 @@ fn an_answer_after_the_closure_returns_to_the_review() {
         // The delivery is closed, so it does not hold up another queue. The
         // answer goes along, and there it stays until a person closes it.
         let both = served.trial.copy("checkout", "both", |text| {
-            text.replacen("on = \"stage=Pending\"", "on = \"stage=Confirmed\"", 1)
+            text.swap("on = \"stage=Pending\"", "on = \"stage=Confirmed\"")
         });
         served.trial.installs(&both, &["--include-history"]);
         next = both;
@@ -527,7 +526,7 @@ fn seed_102_an_answer_that_was_seen_and_closed_does_not_return() {
     for (order, replaced) in [("good-1", false), ("good-1", true), ("twin-1", false)] {
         let mut served = Served::new();
         let idle = served.trial.copy("checkout", "idle", |text| {
-            text.replacen("on = \"stage=Pending\"", "on = \"stage=Failed\"", 1)
+            text.swap("on = \"stage=Pending\"", "on = \"stage=Failed\"")
         });
         served.decide("p1", order);
         let (path, pause) = served.trial.paused_host("Kind = element(1,Outcome),");
@@ -683,15 +682,12 @@ fn closing_does_not_cover_an_answer_that_no_review_has_shown() {
 /// so the delivery stays open for the next one.
 #[test]
 fn a_lookup_that_finds_nothing_closes_nothing() {
-    let mut served =
-        Served::with(|text| text.replacen("timeout_ms = 20000", "timeout_ms = 12000", 1));
+    let mut served = Served::with(|text| text.swap("timeout_ms = 20000", "timeout_ms = 12000"));
     let hidden = served.trial.copy("checkout", "hidden", |text| {
-        text.replacen("timeout_ms = 20000", "timeout_ms = 12000", 1)
-            .replacen(
-                "path = \"/v1/charges?delivery={delivery}\"\n",
-                "path = \"/v1/charges/hidden?delivery={delivery}\"\nrefuse = [404]\n",
-                1,
-            )
+        text.swap("timeout_ms = 20000", "timeout_ms = 12000").swap(
+            "path = \"/v1/charges?delivery={delivery}\"\n",
+            "path = \"/v1/charges/hidden?delivery={delivery}\"\nrefuse = [404]\n",
+        )
     });
     served.decide("p1", "held-1");
     let pass = served.trial.command("dispatch", &hidden).spawn().unwrap();
@@ -841,10 +837,10 @@ fn every_operator_command_accepts_a_served_queue() {
     // A new storage key keeps the tickets, so nothing is sent again.
     let config = fs::read_to_string(served.app.join("aiv.toml")).unwrap();
     let previous = served.trial.dir.path().join("previous.toml");
-    fs::write(&previous, config.replace("AIV_PAYMENTS_KEY", "AIV_OLD_KEY")).unwrap();
+    fs::write(&previous, config.swap("AIV_PAYMENTS_KEY", "AIV_OLD_KEY")).unwrap();
     fs::write(
         served.app.join("aiv.toml"),
-        config.replacen("key_id = \"v1\"", "key_id = \"v2\"", 1),
+        config.swap("key_id = \"v1\"", "key_id = \"v2\""),
     )
     .unwrap();
     let old = std::mem::replace(&mut served.trial.key, random());
@@ -936,21 +932,9 @@ fn a_button_on_a_page_decides_and_the_page_shows_the_answer() {
         "checkout",
         "/payments",
         |text| {
-            text.replacen(
-                "base = \"/payments\"\n",
-                "base = \"/payments\"\n\n[web.ui]\nrow = \"screen.row\"\nview = \"screen.view\"\nupdate = \"screen.update\"\n",
-                1,
-            )
-            .replacen(
-                "[modules.payment]",
-                "[modules.screen]\nimports = [\"domain\", \"aiv/ui\"]\nexports = [\"row\", \"view\", \"update\"]\n\n[modules.payment]",
-                1,
-            )
-            .replacen(
-                "pub type Payment {",
-                "pub type Summary { Summary(order: String, stage: Stage) }\npub type Edit { Edit(order: String) }\npub type Payment {",
-                1,
-            )
+            text.swap("base = \"/payments\"\n", "base = \"/payments\"\n\n[web.ui]\nrow = \"screen.row\"\nview = \"screen.view\"\nupdate = \"screen.update\"\n")
+            .swap("[modules.payment]", "[modules.screen]\nimports = [\"domain\", \"aiv/ui\"]\nexports = [\"row\", \"view\", \"update\"]\n\n[modules.payment]")
+            .swap("Payment(stage", "Summary(order String, stage Stage)\nEdit(order String)\nPayment(stage")
         },
         Some(include_str!("screen.aivl")),
     );
@@ -994,18 +978,10 @@ fn a_button_on_a_page_decides_and_the_page_shows_the_answer() {
 fn a_second_call_is_open_to_people_only_when_the_operator_says_so() {
     let retry = |people: &'static str| {
         move |text: String| {
-            text.replacen("Confirmed Failed }", "Confirmed Failed Retrying }", 1)
-                .replacen(
-                    "domain.Failed -> False",
-                    "domain.Failed -> next.stage == domain.Retrying\n  domain.Retrying -> True",
-                    1,
-                )
-                .replacen("people = [\"Draft\"]", people, 1)
-                .replacen(
-                    "deadline_seconds = 86400\n",
-                    "deadline_seconds = 86400\n\n[dispatch.also.Retrying]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n",
-                    1,
-                )
+            text.swap("Confirmed | Failed", "Confirmed | Failed | Retrying")
+                .swap("  Failed -> False", "  Failed -> next.stage == Retrying\n  Retrying -> True")
+                .swap("people = [\"Draft\"]", people)
+                .swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Retrying]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n")
         }
     };
     for (people, code) in [

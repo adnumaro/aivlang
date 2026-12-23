@@ -1,30 +1,30 @@
 main!Print =
   let s = repeat("中",1366)
-  let good = loop(rounds(),s)
+  let good = loop(rounds,s)
   !good -> 1
   _ -> signal()
 
-repeat unit:String count:Int =
+repeat unit count =
   count == 0 -> ""
   count%2 == 1 -> unit <> repeat(unit,count-1)
   _ -> repeat(unit <> unit,count/2)
 
-loop id:Int s:String =
+loop id s =
   id == 0 -> answered(1,"a","hit") && answered(2,"b","miss")
   _ -> answered(id,s,"too_long") && loop(id-1,s)
 
-answered id:Int s:String status:String =
+answered id s String status =
   let reply = gate.main(#{id:id,text:s,bytes:1})
   reply@id(0) == id && reply@status("missing") == status
 
 signal!Print =
-  let _ = ~p"ready"
+  let _ = print("ready")
   drain(32768)
 
-drain n:Int!Print =
+drain n!Print =
   n == 0 -> 0
   _ -> line(n)
 
 line n!Print =
-  let _ = ~p"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  let _ = print("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
   drain(n-1)

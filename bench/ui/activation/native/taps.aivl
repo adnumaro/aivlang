@@ -1,16 +1,16 @@
-main!Print = lines(app.probes())
+main!Print = lines(app.probes)
 
 lines probes!Print = case probes
   [] -> 0
   [#(x,y,value), ..rest] -> line(decimal(x),decimal(y),value,rest)
 
 line x y value rest!Print =
-  let _ = ~p"$x $y $value"
+  let _ = print(f"$x $y $value")
   lines(rest)
 
-decimal n:Int = digits(n/10,digit(n%10))
+decimal n = digits(n/10,digit(n%10))
 
-digits n:Int tail =
+digits n tail =
   n == 0 -> tail
   _ -> digits(n/10,digit(n%10) <> tail)
 

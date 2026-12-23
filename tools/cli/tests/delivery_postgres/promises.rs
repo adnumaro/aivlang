@@ -59,29 +59,20 @@ const CASES: [&str; 6] = ["good", "good", "lost", "lost", "declined", "unrecorde
 fn project(name: &str, text: String) -> String {
     // A record can be used again after its outcome, and one tag that nobody writes.
     let text = text
-        .replacen("Confirmed Failed }", "Confirmed Failed Parked }", 1)
-        .replacen(
-            "  domain.Confirmed -> False\n  domain.Failed -> False",
-            "  domain.Confirmed -> drafted(next)\n  domain.Failed -> drafted(next)\n  domain.Parked -> False",
-            1,
+        .swap("Confirmed | Failed", "Confirmed | Failed | Parked")
+        .swap(
+            "  Confirmed -> False\n  Failed -> False",
+            "  Confirmed -> drafted(next)\n  Failed -> drafted(next)\n  Parked -> False",
         );
     match name {
         "blind" => without_lookup(text),
-        "stubborn" => without_lookup(text).replacen(
-            "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
-            "outbound.Unknown(_, _) -> domain.Payment(..p, reason: \"again\")",
-            1,
-        ),
-        "idle" => text.replacen("on = \"stage=Pending\"", "on = \"stage=Parked\"", 1),
+        "stubborn" => without_lookup(text).swap("outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)", "outbound.Unknown(..) -> Payment(..p, reason: \"again\")"),
+        "idle" => text.swap("on = \"stage=Pending\"", "on = \"stage=Parked\""),
         "renamed" => text
-            .replace("calls.charge]", "calls.pay]")
-            .replace("gateway.charge\"", "gateway.pay\"")
-            .replace("gateway.ChargeInput", "gateway.PayInput"),
-        "retry" => text.replacen(
-            "deadline_seconds = 86400\n",
-            "deadline_seconds = 86400\n\n[dispatch.also.Unknown]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n",
-            1,
-        ),
+            .swap("calls.charge]", "calls.pay]")
+            .swap("gateway.charge\"", "gateway.pay\"")
+            .swap("ChargeInput", "PayInput"),
+        "retry" => text.swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Unknown]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n"),
         _ => text,
     }
 }
@@ -285,7 +276,7 @@ impl World {
         );
         drop(closed);
         served.trial.copy("checkout", "down", |text| {
-            project("app", text).replacen(&format!("port = {here}"), &format!("port = {there}"), 1)
+            project("app", text).swap(&format!("port = {here}"), &format!("port = {there}"))
         });
         let path = (seed > 4000).then(|| {
             let path = std::env::var("PATH").unwrap();

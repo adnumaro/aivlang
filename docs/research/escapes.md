@@ -1,6 +1,6 @@
 # What did passing tests miss?
 
-**Review record · 22 December 2026 · Edition 4.** Five agents each built one roadmap item on its own branch. Every branch arrived with a passing suite and a confident report. Reviewers who had not written the code then found 16 defects that sent a branch back, and a seventeenth in the released Kit. All five branches merged after a third round. The [reproductions](../../bench/escapes/README.md) are kept with the commit where each one escaped. Later the same day three more pieces were reviewed: [recorded replies](#thirteen-more-in-the-comparison-with-recorded-replies), [two targets](#comparing-two-targets) and [the credential isolation](#the-credential-isolation). The counts and scores on this page cover the first 17 only.
+**Review record · 22 December 2026 · Edition 4.** Five agents each built one roadmap item on its own branch. Every branch arrived with a passing suite and a confident report. Reviewers who had not written the code then found 16 defects that sent a branch back, and a seventeenth in the released Kit. All five branches merged after a third round. The [reproductions](../../bench/escapes/README.md) are kept with the commit where each one escaped. A sixth command was reviewed later the same day and is recorded under [Comparing two targets](#comparing-two-targets). The counts and scores on this page cover the first 17 only. Programs on this page keep the syntax of the commit that was reviewed.
 
 This page records what escaped, sorts it into five patterns and asks what Aiv could do about each. The sorting and the scores are one reviewer's judgement. No fresh author trial was run.
 
@@ -16,8 +16,10 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Branches merged after round three | 5 of 5 |
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
-| Found later, in the comparison with recorded replies | 13, all fixed |
+| Found later, in the comparison with recorded replies | 19, and S19 is open |
 | Found after that, in what the Kit prints | 3, and P3 is open |
+| Found later, in the unreleased Edition 5 | 3, all fixed |
+| Found in the same syntax before it landed | 6, all fixed |
 | Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 
 ## What happened
@@ -164,6 +166,12 @@ After the fix the script prints `25 closed, 4 open`: T1 three times and K7.
 | S11 | `aivk check`, `aivk inspect --samples` | A key of the request body with a line break wrote lines of its own into the refusal, a forged verdict and approval line among them. The refusal also printed the value | Boundary | Fixed |
 | S12 | `aivk check` | The cause repeated the recorded `content-length`, here `ana@example.test · Answered` | Boundary | Fixed |
 | S13 | `aivk inspect --samples` | `ord` and `ord` with an invisible letter had the same listing, and so had `1.0` and `1.00000000000000000001`. 150 blanks moved the rest of a value to what looked like a new line | Yes without looking | Fixed |
+| S14 | `aivk check` and every command that compares samples | A reply of 100,000 nested lists took more memory than the machine had | Unlisted event | Fixed |
+| S15 | The same commands | The script that compares went on after the Kit had been killed | Unlisted event | Fixed |
+| S16 | The same commands | A named pipe in `samples/` made the Kit wait for ever | Unlisted event | Fixed |
+| S17 | `aivk check` | 15 replies, none too large, were refused with the advice to record a smaller reply. An author who follows it never gets done | Another shape | Fixed |
+| S18 | The book | It said that every reply of 1 MiB is compared and every flat one listed. Ordinary rows with many optional fields are not | Yes without looking | Corrected |
+| S19 | `aivk check` and every command that compares samples | The Kit reads a file of `samples/` whole, of any size, before a limit counts | Unlisted event | Open |
 
 **S1.** The chapter had a section named "One decoder". Its author had split the host's reply function and called the second half, so the first half never saw a sample. One sentence said that framing stayed outside. The sample format still accepted the headers that the check ignored. The fix removes the split. The check now writes the sample as the bytes of a response and enters where a live call enters. A test compares 20 replies on both paths.
 
@@ -218,6 +226,34 @@ Three fixes in a row had closed the reported place. Each author had asked where 
 - **A program that reports to the Kit sends data and not sentences.** The runner now marks what it read. If it forgets, its words come out in quotes, which is ugly and safe.
 - **What may appear is a list, and what may not is everything else.** S13 got through a list of forbidden characters. Unicode has invisible characters that count as letters, so a rule by category lets them in too.
 - **The test walks the places and not the findings.** It puts the same hostile text wherever text can stand. While it was written it failed on this fix as well: a long value that went on in the next line began that line with the forged row. Each piece now has its own quotes.
+
+**S14 and S15 were found by the machine and by no reviewer.** On 23 December 2026 three runs took the development machine down. Its disk was full of swap. Five processes had taken 21 to 43 GB each. All five were the script that compares samples, all five had lost the Kit that started them, and each had the same reply: 100,000 lists, one inside the other, in 200 KB. That reply came from a test of contract files that asks whether any file can stop a command.
+
+- **The line that grew** gave each value its path, and copied the path at each level. For a list that is 100,000 deep these are 5,000,000,000 numbers. The line came with the listing for whoever approves replies, `a00c04da`, one day before, and is in dev.3, dev.4 and dev.5. A file of 20 KB takes 2 GB.
+- **`max_bytes` was no limit.** The list of values was made for `inspect --samples`, by every command, and also for a reply that the host refuses as too large.
+- **The author did not look at what was left.** An alarm ended the Kit after eight seconds. It ended the Kit and nothing else. No test looked for the children of a Kit that had been killed.
+- **The first check of the released Kit was wrong.** The lead wrote the reply again instead of taking the saved file, with the open brackets only. That is no JSON, the parser stopped before the line, and the released Kit seemed to be safe. The saved file showed the truth. A finding is checked with the input that made it.
+- **The first fix refused good replies.** Each reply had 256 MB, and `check` refused an accepted one with 350,000 small records in 1 MiB, because it kept a note for each record. The listing refused a flat list of 520,000 numbers. Replies of other shapes than the reported one showed both before the fix was reviewed. The script now keeps one note for each declared field and writes each value as it finds it.
+
+S16 came from the question that S14 left: what else can stop a command? Two questions for each program that the Kit starts would have found all three: what ends it if its input is hostile, and what ends it if the Kit is gone? These are the answers now. "Killed" is the time that the program went on after `kill -9` of the Kit.
+
+| Program | Started by | Memory | Time | Killed |
+|---|---|---|---|---|
+| `samples.escript` | Every command that reads a project with samples | 256 MB of heap for a reply, and 256 MB for what is kept of all | 2 minutes | Ends at once |
+| `cases.escript` | `aivk check-rule` | 8 MB | 400,000,000 steps for each run of the cases, and 60 seconds and more in all | 1.4 seconds |
+| `witness.escript` | `aivk witness`, `aivk decide` | 8 MB | 2 seconds, and 8 with its start | 1.6 seconds |
+| `apply.escript` | The dispatcher, for each operation of a delivery | 32 MB, **without texts** | 1 second, and 5 with its start | Not measured |
+| `targets.escript` and the ARM64 programs | `aivk check-targets` | 512 MB for each case on OTP | 10 minutes in all | Ends at once |
+| `curl` | The Hex checks and `aivk prepare` | 1 MiB of reply | 10 and 60 seconds | Goes on until then |
+| The compiled comparisons of `aivk reading` | `aivk reading` | None | None. They hold comparisons only and always end | Not measured |
+| `erlc`, `package.escript`, `link.escript`, `crypto_check.escript`, `docker` | `build`, `run`, `inspect --crypto` and the local database | None | None. Their input is written by the Kit | Not measured |
+| The program of the author | `aivk run`, `aivk dispatch` | None | None | Not measured |
+
+`cases`, `witness` and `apply` were run with a rule that never ends, one that grows a list and one that grows a text. `cases` and `witness` ended all three with their own refusal, and no run passed 110 MB. **`apply` is open:** its limit does not count texts, and a rule that doubles one took more than 3 GB before its second was over. The rule has to be in the deployed program for that.
+
+**S17 to S19 came from the review of the fix for S14 to S16.** A fresh reviewer compared 476 pairs of commands with dev.5 and found no other difference, no hang and no script that stayed. What they found was in the words. S17 and S18 share a cause: **a limit was stated for one process, and it binds another one too.** The author had asked which reply is too large. Nobody had asked what the process that waits keeps of all of them, so one sentence stood for two causes and gave the advice for the wrong one. The book then repeated what the tests had shown and left out that the tests chose the shapes. S19 is the same question one step earlier: the Kit reads the file before the bounded process starts.
+
+A sentence about a limit now says what has it, what else counts against it, and what a reader does then. The numbers in [the chapter](outbound.md#limits-of-the-comparison) were measured for it.
 
 ## Three more, in what the Kit prints
 
@@ -387,7 +423,7 @@ The same review read two promises that nothing kept. A container went on after t
 
 ## The credential isolation
 
-The work that moves the application code of a delivery away from the provider's credential was reviewed the same way after it had merged. Its author ran 4,495 offline tests and 13 live ones, applied the three probes to the fix and wrote that the dispatcher never loads the program. An independent reviewer found five defects in it. The sixth surfaced as a test of the author's that failed on a busy machine. The [chapter](outbound.md#what-a-review-found-in-the-first-version) has the details of both reviews.
+The work that moves the application code of a delivery away from the provider's credential was reviewed the same way after it had merged. Its author ran 4,495 offline tests and 13 live ones, applied the three probes to the fix and wrote that the dispatcher never loads the program. An independent reviewer found five defects in it. The sixth surfaced as a test of the author's that failed on a busy machine. The [table of cases](../../bench/escapes/README.md#cases) has the details, with the commit that shows each one.
 
 | Id | What was accepted | Pattern | State |
 |---|---|---|---|
@@ -476,7 +512,7 @@ The first version of this fix had the old mistake in a new place. It took all an
 | O25 | 64 calls that never left took the 32 places of the review for good, and hid eight charges. Nobody could close either | Unlisted event | Fixed | The table of states, before any story. `dead` was listed and had no end |
 | O26 | A host that was alive dropped the answer when the ledger refused it, and ended with exit 0 | Unlisted event | Fixed | A story in which the database says no between two steps |
 | O27 | The record took one charge, and nobody heard of the second | Yes without looking | Fixed | The test without its own excuse, `!self.settled` |
-| O28 | `--include-history` asks again for a payment that was declined | Wrong model | Open by design. The book says it now | One sentence about what the history contains |
+| O28 | `--include-history` asks again for a payment that was declined | Wrong model | Open by design, and the book says it | One sentence about what the history contains |
 | O29 | The review printed the credential with one letter as an escape | Another shape | Fixed | A search in the bytes that are printed, not in what a decoder makes of them |
 | O30 | A new decision with a borrowed id was cancelled in silence | Two answers to one question | Fixed | The sentence in the book, tried once. The code that writes a conclusion checked the author, and the code that reads the history did not |
 | O31 | An answer counts as shown if the host dies between its report and its end | Unlisted event | Open, a limit that the book names | Nothing. The report and the mark are in two places |
@@ -512,6 +548,58 @@ Nothing was sent twice and nothing was concluded wrongly. Both states were true,
 *What Aiv could have refused.* O25 is a `case` over nine states with a row for each, and a type for "a person can close it" that the review requires. O26 is a value that has to be used: an answer that is neither stored nor printed when the function returns. A linear type says that. T004 says it for a `Result` and for nothing else. O30 is two functions that ask whether a revision is the queue's own, in Erlang, where one of them compared an id and the other one an author.
 
 **Found on the way, W1.** While a page got its first queue, its author called the form's button `send`. The host accepts one name, `save`. `aivk check` printed `OK` and each load of the page answered 503 without a reason. It is O11 in another place: the check of the source and the host that renders the page each decide what a valid page is. It is open. The page is a value that the program computes, so `check` would have to render it once with sample data, or the type of the action would have to allow nothing else.
+
+## The Edition 5 candidate
+
+Edition 5, which became [the one syntax of Aiv](reference.md#functions-and-decisions), was reviewed at `f23b6ecc`, before any release, with 4,584 passing offline tests. The reviewer had not written it and used it as an author would. The verdict was "sound with fixes".
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| E1 | `User(id: admin, ..) -> "admin"` under `admin = "root"`. It reads as a comparison and it bound a new name, so every user was the administrator | Wrong model | Fixed |
+| E2 | `data Shape = Round Paid \| Flat` was refused with the finished line `Shape = Round \| Paid \| Flat`. The author meant a `Paid` inside `Round`. The new `Paid` then hid the one of an imported module | Yes without looking | Fixed |
+| E3 | No program passed. P010 refused the annotation of a query view because its equation did without, and H005 refused the query without it | Yes without looking | Fixed |
+
+**E1 is a program that checks and means something else.** Aiv can refuse it without a loss, because the author can always choose another name. The refusal prints the row that compares and the row that binds, since only the author knows which one was meant. The first version of the fix computed the value of a guard before its equation started. A value that calls that equation then never ended, with every test green. The Kit now refuses such a guard.
+
+**E2 is a promise that nobody had written down.** A finished line saves a round only if the author can paste it without reading it again. So it has to keep the meaning, and a line that merely parses does not. The search for its neighbours found six more lines that guessed. Two were in the reviewed commit: `print (s) <> "!"` chose what to print, and a result type that the header stated was dropped without a word. Its author had written the other four after it, before reading the review: `not x == 1` became `!x == 1`, `f"$n.txt"` was read as a field, `++` between two lists became `<>`, and a chain on one long row lost its first input or took the next condition for a stage. Only the native Kit converts the example that shows the last one, so every run on the server Kit was green.
+
+**E3 is a rule that asked one judge.** P010 compared the signatures that the compiler infers. The host reads the same annotation for another reason and was never asked. The rule now fires only if the whole project passes every rule without the annotation. A test takes every starter and example, adds, respells and removes its annotations, writes only what each refusal prints and expects the source back.
+
+Two more defects of the same review stopped a command and hid nothing. `fill` and `compose` refused a body that said less about a parameter than the old one. `check-targets` wrote its programs in Edition 4 for a project of Edition 5. One test then took a project through every command of each Kit and compared how each one ended with its Edition 4 twin. Today the [same test](../../tools/cli/tests/every_command.rs) states how each command ends, and a new command fails it until it has a step.
+
+## The syntax before it landed
+
+The tree of the one syntax was reviewed again at `83a3b5aa`, with 4,578 passing offline tests and dev.5 as the reference for the old meaning. The verdict was "do not publish". 99 old programs had no different answer when both Kits accepted them. What failed was the way from one Kit to the other, and three rules that did not reach every place.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| E4 | `domain.Move(to,from)` gave the first value to the first field. The Kit printed `Move(to,from)` as a finished row, which takes fields by name. After two repairs a program that said "alice pays bob" said "bob pays alice" | Yes without looking | Fixed |
+| E5 | A guard outside the module built an owned value, as in `q if q == Reviewed("pin!")`, and learned a secret by asking | Another shape | Fixed |
+| E6 | `[x, ..rest] -> xs \|> sum add(x)` never ends and T006 did not see it, while `sum(xs)` was refused | Another shape | Fixed |
+| E7 | P012 printed `User(id: value, by) if value == id`, and the Kit refused that row for a reason that was false | Yes without looking | Fixed |
+| E8 | `"total $n"` with an Int got the row `f"total $n"`, which the Kit refuses | Yes without looking | Fixed |
+| E9 | `examples/worker` answered `{"page":"3"}` in another way after it was converted. Nobody had compared the answers | Wrong model | Kept, and in the changelog |
+
+**E4, E7 and E8 have one cause.** A row counted as finished because it parsed, and nobody ran the program before and after. Now a refusal with several readings holds each one as an edit. The Kit places it, applies what needs no decision, and prints the row only if the program accepts it. If not, it says why. `aivk repair` writes none of them.
+
+**E4 is wider than its report.** The rule for the fix named the evidence: a module in front, or a `_` in a place. `Move(to, from)` without either is accepted as well, and an author who counts places writes exactly that. So a value for each field has to stand in the declared order or have a label. That is a new refusal of the syntax and no program of this tree needed a change for it. `Move(to, ..)` stays the field `to`, because nothing else says so in one word.
+
+**E5 and E6 are not three more cases.** Every other expression asked whether a name of another module is private. A guard and a constant found the name in a second place of the compiler that did not ask. There is one answer now, so T008 and T009 need no list of positions. T006 already read the typed program, where a pipe is a list of bindings, but it stopped at the first name. It follows a name back to its value now.
+
+**What Aiv itself could have prevented.** E4 needed a language in which a position never means anything, which is the rule that this syntax had written down and the repair had not kept. E5 would not exist if the compiler had one function that finds a name, and nothing in Aiv can say that about Rust. E6 to E8 are properties that a program can check and a reader cannot: every spelling of one program gets one verdict, and every row that is offered is accepted. Three tests hold them now. They try 2,232 orders of field names, 600 programs of the editions before and 244 readings, and their answers never come from the Kit. While they were written they found three more faults that nobody had reported. In `User(id: by, by: id)` the printed row used `by` twice. Where a module has to stay in front, dropping a `_` moved a name to another place, and the row that was offered asked the same question again.
+
+**E9 came from a claim that was too wide.** The author had said that every converted project compiles to the same instructions. Compared function by function with the Kit of dev.5, that holds for 19 examples: approval, booking, catalog, documents, editor, entities, equations, errors, external, narrative, outbound, payments, privacy, protocol, records, review, savia, shipments and tasks. Nine were written again, because the converter does not read their edition or because the old form has no counterpart:
+
+| Written again | What shows that it answers the same |
+|---|---|
+| chapters, hello, intent, publishing, stream, transfer | Both Kits print the same text. These programs take no input |
+| reservation | The same vote on 331,776 pairs of request and state, from 24 awkward values in each of four fields |
+| notebook | The same answer to 47 requests with the same values |
+| worker | The same answer to 46 of 47. A page as text was read as a number and is now refused, as everywhere else in Aiv |
+
+arm64, prisma, qwen and selector need another Kit or a library beside them, and `rejected` is refused on purpose. Their own checks run them.
+
+A replacement in a test can also match nothing after a conversion, and then the test passes on an unchanged program. One in `delivery_postgres` did. The reviewer instrumented 1,909 replacements and found no other.
 
 ## Patterns that missed
 

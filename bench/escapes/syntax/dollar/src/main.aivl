@@ -1,0 +1,5 @@
+main!Print = 3 |> total show print
+
+show s = s
+
+total n = "total $n"

@@ -1,6 +1,0 @@
-abs n =
-  n < 0 -> 0 - n
-  _ -> n
-bit n = case n { 0 -> False _ -> True }
-main key:String next:domain.Item prior:Result(domain.Item,Nil) = tx.Commit
-Error(Nil) = absent. Return tx.Reject(reason) to refuse.

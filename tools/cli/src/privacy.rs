@@ -55,6 +55,6 @@ pub(super) fn check(
         "P410",
         entry,
         main.map_or(0, |f| f.location.start),
-        "Importing aiv/privacy requires a pure public main(privacy.Principal, privacy.Email) -> privacy.Reply.",
+        "Importing aiv/privacy requires a public main viewer Principal email Email that is pure and returns a Reply.",
     ))
 }

@@ -34,6 +34,27 @@ mod served;
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const TOKEN: &str = "synthetic-gateway-key";
 
+thread_local! {
+    /// Each text that an edit of a variant looks for, and whether a file had it.
+    static LOOKED: std::cell::RefCell<BTreeMap<String, bool>> = const { std::cell::RefCell::new(BTreeMap::new()) };
+}
+
+/// Replace a text in one file of an example. An edit sees every file, and
+/// `copy` fails if none of them has the text. Otherwise a test would go on with
+/// the example as it is, and pass.
+trait Swap {
+    fn swap(&self, from: &str, to: &str) -> String;
+}
+
+impl Swap for str {
+    fn swap(&self, from: &str, to: &str) -> String {
+        LOOKED.with_borrow_mut(|looked| {
+            *looked.entry(from.to_owned()).or_default() |= self.contains(from);
+        });
+        self.replace(from, to)
+    }
+}
+
 fn random() -> String {
     let mut bytes = [0; 32];
     File::open("/dev/urandom")
@@ -245,6 +266,8 @@ impl Trial {
         let root = self.dir.path().join(name);
         fs::create_dir_all(root.join("src")).unwrap();
         let example = Path::new("../../examples").join(example);
+        let mut edited = name == "app";
+        LOOKED.take();
         let sources = fs::read_dir(example.join("src")).unwrap();
         let sources = sources.map(|f| format!("src/{}", f.unwrap().file_name().to_str().unwrap()));
         for file in sources.chain(["aiv.toml".to_owned()]) {
@@ -264,8 +287,14 @@ impl Trial {
                 .lines()
                 .filter(|line| !line.starts_with("samples = "))
                 .map(|line| format!("{line}\n"))
-                .collect();
-            fs::write(root.join(file), edit(text)).unwrap();
+                .collect::<String>();
+            let changed = edit(text.clone());
+            edited |= changed != text;
+            fs::write(root.join(file), changed).unwrap();
+        }
+        assert!(edited, "{name} is the example itself");
+        for (text, found) in LOOKED.take() {
+            assert!(found, "No file of {name} has {text}");
         }
         root
     }
@@ -278,13 +307,9 @@ impl Trial {
             .collect();
         let replies = samples.matches("\nexpect = ").count();
         let root = self.variant(name, |text| {
-            text.replacen(
-                "[outbound.gateway]\n",
-                &format!(
+            text.swap("[outbound.gateway]\n", &format!(
                     "[outbound.gateway]\nsamples = {{ replies = {replies}, sha256 = \"{digest}\" }}\n"
-                ),
-                1,
-            )
+                ))
         });
         fs::create_dir(root.join("samples")).unwrap();
         fs::write(root.join("samples/gateway.toml"), samples).unwrap();
@@ -295,11 +320,7 @@ impl Trial {
     /// The same program under another selector is another queue.
     fn another_queue(&self) -> PathBuf {
         self.variant("next", |text| {
-        text.replacen(
-            "deadline_seconds = 86400\n",
-            "deadline_seconds = 86400\n\n[dispatch.also.Failed]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n",
-            1,
-        )
+        text.swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Failed]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n")
     })
     }
 
@@ -747,7 +768,7 @@ fn an_unanswered_delivery_is_escalated_after_its_deadline() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "unrecorded-1")]);
     let app = trial.variant("hour", |text| {
-        text.replacen("deadline_seconds = 86400", "deadline_seconds = 3600", 1)
+        text.swap("deadline_seconds = 86400", "deadline_seconds = 3600")
     });
     // Move the start of the attempt back. How long the passes take on this
     // machine then says nothing about the deadline.
@@ -802,7 +823,7 @@ fn a_delivery_that_never_left_can_be_tried_again() {
         .port();
     let current = trial.port.clone();
     let down = trial.variant("down", |text| {
-        text.replacen(&format!("port = {current}"), &format!("port = {port}"), 1)
+        text.swap(&format!("port = {current}"), &format!("port = {port}"))
     });
     // One attempt per pass, so a short outage cannot use up all three.
     let first = trial.dispatch(&down);
@@ -838,10 +859,9 @@ fn a_wrong_program_is_caught_by_the_queue() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "lost-1")]);
     let wrong = trial.variant("wrong", |text| {
-        text.replacen(
-            "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
-            "outbound.Unknown(_, _) -> failed(p,\"assumed\")",
-            1,
+        text.swap(
+            "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)",
+            "outbound.Unknown(..) -> failed(p,\"assumed\")",
         )
     });
     let report = trial.dispatch(&wrong);
@@ -864,20 +884,18 @@ fn a_wrong_program_is_caught_by_the_queue() {
 fn a_conclusion_cannot_ask_for_a_second_send() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "lost-1")]);
-    let doubt = "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)";
+    let doubt = "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)";
     let permissive = |text: String| {
-        text.replacen(
-            "  _ -> next != old && next != domain.Pending",
-            "  _ -> old == domain.Pending",
-            1,
+        text.swap(
+            "  _ -> next != old && next != Pending",
+            "  _ -> old == Pending",
         )
     };
     // Without a lookup nothing else could settle the record first.
     let retry = trial.variant("retry", |text| {
-        without_lookup(permissive(text)).replacen(
+        without_lookup(permissive(text)).swap(
             doubt,
-            "outbound.Unknown(_, _) -> domain.Payment(..p, reason: \"retry\")",
-            1,
+            "outbound.Unknown(..) -> Payment(..p, reason: \"retry\")",
         )
     });
     let passes: Vec<_> = (0..3).map(|_| trial.dispatch(&retry)).collect();
@@ -893,10 +911,9 @@ fn a_conclusion_cannot_ask_for_a_second_send() {
     // An operation that never returns concludes nothing and holds no lease.
     trial.commit(&[("p2", "lost-2")]);
     let spin = trial.variant("spin", |text| {
-        text.replacen(
+        text.swap(
             doubt,
-            "outbound.Unknown(_, _) -> spin(p)\n\nspin p:domain.Payment = spin(p)",
-            1,
+            "outbound.Unknown(..) -> spin(p)\n\nspin p Payment = around(p)\n\naround p = spin(p)",
         )
     });
     let report = trial.dispatch(&spin);
@@ -917,10 +934,9 @@ fn only_the_current_revision_is_sent_with_the_ticket_as_its_key() {
     assert_eq!(withdrawn[0]["commit"], true, "{withdrawn:?}");
     // This program puts the order where the key belongs.
     let swapped = trial.variant("swapped", |text| {
-        text.replacen(
-            "gateway.ChargeInput(key,p.amount",
-            "gateway.ChargeInput(p.order,p.amount",
-            1,
+        text.swap(
+            "ChargeInput(key,amount: p.amount",
+            "ChargeInput(key: p.order,amount: p.amount",
         )
     });
     let report = trial.dispatch(&swapped);
@@ -1032,10 +1048,9 @@ fn a_closed_delivery_stays_closed_in_every_later_queue() {
     let mut trial = Trial::new();
     // This program keeps the waiting tag after a lost reply.
     let faulty = trial.variant("faulty", |text| {
-        without_lookup(text).replacen(
-            "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
-            "outbound.Unknown(_, _) -> domain.Payment(..p, reason: \"again\")",
-            1,
+        without_lookup(text).swap(
+            "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)",
+            "outbound.Unknown(..) -> Payment(..p, reason: \"again\")",
         )
     });
     trial.commit(&[("p1", "lost-1")]);
@@ -1093,14 +1108,13 @@ fn a_closed_delivery_stays_closed_when_its_tag_comes_back() {
         let mut trial = Trial::new();
         let app = trial.dir.path().join("app");
         let stubborn = trial.variant("stubborn", |text| {
-            without_lookup(text).replacen(
-                "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
-                "outbound.Unknown(_, _) -> domain.Payment(..p, reason: \"again\")",
-                1,
+            without_lookup(text).swap(
+                "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)",
+                "outbound.Unknown(..) -> Payment(..p, reason: \"again\")",
             )
         });
         let without = trial.variant("without", |text| {
-            text.replacen("on = \"stage=Pending\"", "on = \"stage=Failed\"", 1)
+            text.swap("on = \"stage=Pending\"", "on = \"stage=Failed\"")
         });
         trial.commit(&[("p1", "lost-1")]);
         let report = trial.dispatch(&stubborn);
@@ -1134,7 +1148,7 @@ fn seed_103_a_waiting_payment_is_not_left_behind_without_the_former_key() {
     let mut trial = Trial::new();
     let app = trial.dir.path().join("app");
     let without = trial.variant("without", |text| {
-        text.replacen("on = \"stage=Pending\"", "on = \"stage=Failed\"", 1)
+        text.swap("on = \"stage=Pending\"", "on = \"stage=Failed\"")
     });
     // One was sent, one is unknown, one is closed and one waits.
     trial.commit(&[("p1", "good-1"), ("p2", "lost-2"), ("p3", "lost-3")]);
@@ -1194,11 +1208,11 @@ fn a_delivery_that_nobody_can_name_stops_every_installation() {
     let blind = trial.blind();
     trial.commit(&[("p1", "lost-1")]);
     trial.dispatch(&blind);
-    let again = |text: String| text.replacen("key_id = \"v1\"", "key_id = \"v2\"", 1);
+    let again = |text: String| text.swap("key_id = \"v1\"", "key_id = \"v2\"");
     let next = trial.variant("next", again);
     let config = fs::read_to_string(blind.join("aiv.toml")).unwrap();
     let previous = trial.dir.path().join("previous.toml");
-    fs::write(&previous, config.replace("AIV_PAYMENTS_KEY", "AIV_OLD_KEY")).unwrap();
+    fs::write(&previous, config.swap("AIV_PAYMENTS_KEY", "AIV_OLD_KEY")).unwrap();
     let old = std::mem::replace(&mut trial.key, random());
     let mut migrate = trial.command("migrate", &next);
     migrate
@@ -1242,11 +1256,7 @@ fn an_unknown_outcome_is_noted_once() {
     let trial = Trial::new();
     trial.commit(&[("p1", "lost-1")]);
     let counting = trial.variant("counting", |text| {
-        text.replacen(
-            "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
-            "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown, reason: again(p.reason))\n\nagain text = f\"$text!\"",
-            1,
-        )
+        text.swap("outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)", "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown, reason: again(p.reason))\n\nagain text = f\"$text!\"")
     });
     let report = trial.dispatch(&counting);
     assert_eq!(
@@ -1476,15 +1486,9 @@ fn an_entry_that_also_holds_the_operations_is_delivered() {
     let trial = Trial::new();
     trial.commit(&[("p1", "good-1")]);
     let one = trial.variant("one", |text| {
-        text.replace(
-            "[modules.payment]\nimports = [\"aiv/tx\", \"domain\"]\nexports = [\"main\"]\n",
-            "[modules.payment]\nimports = [\"aiv/outbound/gateway\", \"aiv/tx\", \"domain\"]\nexports = [\"charge\", \"charged\", \"found\", \"main\", \"search\"]\n",
-        )
-        .replace(
-            "[modules.adapter]\nimports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\", \"charged\", \"search\", \"found\"]\n",
-            "",
-        )
-        .replace("\"adapter.", "\"payment.")
+        text.swap("[modules.payment]\nimports = [\"aiv/tx\", \"domain\"]\nexports = [\"main\"]\n", "[modules.payment]\nimports = [\"aiv/outbound/gateway\", \"aiv/tx\", \"domain\"]\nexports = [\"charge\", \"charged\", \"found\", \"main\", \"search\"]\n")
+        .swap("[modules.adapter]\nimports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\", \"charged\", \"search\", \"found\"]\n", "")
+        .swap("\"adapter.", "\"payment.")
     });
     let adapter = fs::read_to_string(one.join("src/adapter.aivl")).unwrap();
     fs::remove_file(one.join("src/adapter.aivl")).unwrap();
@@ -1501,11 +1505,7 @@ fn an_entry_that_also_holds_the_operations_is_delivered() {
 
 /// Only the order lost-1 gets a reason of 1 MiB.
 fn one_large_conclusion(text: String) -> String {
-    without_lookup(text).replacen(
-        "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
-        "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown, reason: noted(p.order))\n\nnoted order = case order\n  \"lost-1\" -> grown(\"x\",20)\n  _ -> \"\"\n\ngrown text times:Int = case times\n  0 -> text\n  _ -> grown(f\"$text$text\",times - 1)",
-        1,
-    )
+    without_lookup(text).swap("outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)", "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown, reason: noted(p.order))\n\nnoted order = case order\n  \"lost-1\" -> grown(\"x\",20)\n  _ -> \"\"\n\ngrown text times = case times\n  0 -> text\n  _ -> grown(f\"$text$text\",times - 1)")
 }
 
 /// A legal program can conclude something that the ledger cannot keep. On
@@ -1587,26 +1587,10 @@ fn a_huge_number_ends_only_its_own_delivery() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "good-1"), ("p2", "good-2"), ("p3", "good-3")]);
     let huge = trial.variant("huge", |text| {
-        text.replacen(
-            "gateway.ChargeInput(key,p.amount",
-            "gateway.ChargeInput(key,asked(p)",
-            1,
-        )
-        .replacen(
-            "outbound.Answered(charge, _) -> settle(p,charge)",
-            "outbound.Answered(charge, _) -> kept(p,settle(p,charge))",
-            1,
-        )
-        .replacen(
-            "\nsearch key",
-            "\nasked p:domain.Payment = case p.order\n  \"good-2\" -> power(10,20)\n  _ -> p.amount\n\nkept p:domain.Payment next:domain.Payment = case p.order\n  \"good-1\" -> domain.Payment(..next, amount: power(10,20))\n  _ -> next\n\npower base:Int times:Int = case times\n  0 -> base\n  _ -> power(base * base,times - 1)\n\nsearch key",
-            1,
-        )
-        .replacen(
-            "domain.Payment(..old, stage: next.stage,",
-            "domain.Payment(..old, amount: next.amount, stage: next.stage,",
-            1,
-        )
+        text.swap("charge key p Payment = ChargeInput(key,amount: p.amount", "charge key p = ChargeInput(key,amount: asked(p)")
+        .swap("Answered(reply: charge, ..) -> settle(p,charge)", "Answered(reply: charge, ..) -> kept(p,settle(p,charge))")
+        .swap("\nsearch key", "\nasked p Payment = case p.order\n  \"good-2\" -> power(10,20)\n  _ -> p.amount\n\nkept p Payment next = case p.order\n  \"good-1\" -> Payment(..next, amount: power(10,20))\n  _ -> next\n\npower base times = case times\n  0 -> base\n  _ -> power(base * base,times - 1)\n\nsearch key")
+        .swap("Payment(..old, stage: next.stage,", "Payment(..old, amount: next.amount, stage: next.stage,")
     });
     let start = Instant::now();
     let report = trial.dispatch(&huge);
@@ -1671,10 +1655,9 @@ fn a_failing_sample_stops_the_pass_before_anything_is_sent() {
     trial.commit(&[("p1", "good-1")]);
     let samples = include_str!("../../../examples/payments/samples/gateway.toml");
     // The proxy page is recorded as if the product understood it.
-    let wrong = samples.replacen(
+    let wrong = samples.swap(
         "expect = \"Unknown\"\nstatus = 402",
         "expect = \"Refused\"\nstatus = 402",
-        1,
     );
     assert_ne!(wrong, samples);
     let (disagrees, agrees) = (

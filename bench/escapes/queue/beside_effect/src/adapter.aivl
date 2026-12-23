@@ -1,29 +1,29 @@
-charge key p:domain.Payment = gateway.ChargeInput(key,util.same(p.amount),p.currency,p.order,key)
+charge key p Payment = ChargeInput(key,amount: util.same(p.amount),currency: p.currency,order: p.order,delivery: key)
 
-charged p:domain.Payment result = case result
-  outbound.Answered(charge, _) -> settle(p,charge)
-  outbound.Refused(_, gateway.ApiError(kind, code), _) -> failed(p,named(code,kind))
-  outbound.Unsent(_) -> failed(p,"not_sent")
-  outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)
+charged p result = case result
+  Answered(reply: charge, ..) -> settle(p,charge)
+  Refused(refusal: ApiError(kind, code), ..) -> failed(p,named(code,kind))
+  Unsent(_) -> failed(p,"not_sent")
+  outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)
 
-search key _p:domain.Payment = gateway.SearchInput(key)
+search key _p Payment = SearchInput(key)
 
-found p:domain.Payment result = case result
-  outbound.Answered(gateway.Page([charge]), _) -> settle(p,charge)
-  outbound.Answered(_, _) -> p
-  outbound.Refused(_, gateway.ApiError(_, _), _) -> p
-  outbound.Unsent(_) -> p
-  outbound.Unknown(_, _) -> p
+found p result = case result
+  Answered(reply: Page([charge]), ..) -> settle(p,charge)
+  Answered(..) -> p
+  Refused(refusal: ApiError(..), ..) -> p
+  Unsent(_) -> p
+  outbound.Unknown(..) -> p
 
-settle p:domain.Payment charge:gateway.Charge =
-  charge.order != p.order || charge.amount != p.amount || charge.currency != p.currency -> domain.Payment(..p, stage: domain.Unknown)
+settle p Payment charge Charge =
+  charge.order != p.order || charge.amount != p.amount || charge.currency != p.currency -> Payment(..p, stage: domain.Unknown)
   _ -> decide(p,charge)
 
-decide p:domain.Payment charge:gateway.Charge = case charge.status
-  gateway.Succeeded -> domain.Payment(..p, stage: domain.Confirmed, reference: charge.id)
-  gateway.Failed -> domain.Payment(..p, stage: domain.Failed, reference: charge.id, reason: "charge_failed")
+decide p charge Charge = case charge.status
+  Succeeded -> Payment(..p, stage: Confirmed, reference: charge.id)
+  gateway.Failed -> Payment(..p, stage: domain.Failed, reference: charge.id, reason: "charge_failed")
 
-failed p:domain.Payment reason = domain.Payment(..p, stage: domain.Failed, reason: reason)
+failed p reason = Payment(..p, stage: domain.Failed, reason)
 
 named code kind = case code
   Ok(text) -> text

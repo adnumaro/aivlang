@@ -5,32 +5,12 @@ const SECOND: &str = "synthetic-warehouse-token-81d4";
 
 /// The payments example with a second destination that ships what was paid.
 fn shop(text: String) -> String {
-    text.replacen(
-        "Stage { Pending Unknown Confirmed Failed }",
-        "Stage { Pending Unknown Confirmed Failed Shipping Shipped Lost }",
-        1,
-    )
+    text.swap("Stage = Pending | Unknown | Confirmed | Failed", "Stage = Pending | Unknown | Confirmed | Failed | Shipping | Shipped | Lost")
     // The entry: a paid order may ask for its shipment, once.
-    .replacen(
-        "follows old:domain.Stage next:domain.Stage =\n",
-        "follows old:domain.Stage next:domain.Stage = case old\n  domain.Confirmed -> next == domain.Shipping\n  domain.Shipping -> next == domain.Shipped || next == domain.Lost\n  domain.Shipped -> False\n  domain.Lost -> False\n  _ -> pays(old,next)\n\npays old:domain.Stage next:domain.Stage =\n",
-        1,
-    )
-    .replacen(
-        "search key _p:domain.Payment",
-        "ship key p:domain.Payment = warehouse.PlaceInput(key,p.order,1)\n\nshipped p:domain.Payment result:outbound.Outcome(warehouse.Order,Nil) = case result\n  outbound.Answered(warehouse.Order(id, _), _) -> domain.Payment(..p, stage: domain.Shipped, reason: id)\n  outbound.Refused(_, _, _) -> domain.Payment(..p, stage: domain.Lost)\n  outbound.Unsent(_) -> domain.Payment(..p, stage: domain.Lost)\n  outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Lost)\n\nsearch key _p:domain.Payment",
-        1,
-    )
-    .replacen(
-        "imports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\",",
-        "imports = [\"aiv/outbound/gateway\", \"aiv/outbound/warehouse\", \"domain\"]\nexports = [\"ship\", \"shipped\", \"charge\",",
-        1,
-    )
-    .replacen(
-        "deadline_seconds = 86400\n",
-        "deadline_seconds = 86400\n\n[dispatch.also.Shipping]\nsend = { call = \"warehouse.place\", key = \"key\", request = \"adapter.ship\", settle = \"adapter.shipped\" }\n",
-        1,
-    )
+    .swap("follows old next =\n", "follows old next = case old\n  Confirmed -> next == Shipping\n  Shipping -> next == Shipped || next == Lost\n  Shipped -> False\n  Lost -> False\n  _ -> pays(old,next)\n\npays old next =\n")
+    .swap("search key _p Payment", "ship key p Payment = PlaceInput(key,order: p.order,units: 1)\n\nshipped p result Outcome(Order,Nil) = case result\n  Answered(reply: Order(id, ..), ..) -> Payment(..p, stage: Shipped, reason: id)\n  Refused(..) -> Payment(..p, stage: Lost)\n  Unsent(_) -> Payment(..p, stage: Lost)\n  outbound.Unknown(..) -> Payment(..p, stage: Lost)\n\nsearch key _p Payment")
+    .swap("imports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\",", "imports = [\"aiv/outbound/gateway\", \"aiv/outbound/warehouse\", \"domain\"]\nexports = [\"ship\", \"shipped\", \"charge\",")
+    .swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Shipping]\nsend = { call = \"warehouse.place\", key = \"key\", request = \"adapter.ship\", settle = \"adapter.shipped\" }\n")
 }
 
 /// The second destination, at the port of the first.
@@ -132,11 +112,7 @@ fn another_call_under_a_tag_needs_another_queue() {
     // The program without that route, and with the first call under both tags.
     for other in [
         single.clone(),
-        text.replacen(
-            "send = { call = \"warehouse.place\", key = \"key\", request = \"adapter.ship\", settle = \"adapter.shipped\" }",
-            "send = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }",
-            1,
-        ),
+        text.swap("send = { call = \"warehouse.place\", key = \"key\", request = \"adapter.ship\", settle = \"adapter.shipped\" }", "send = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }"),
     ] {
         fs::write(&path, other).unwrap();
         let mut command = shop.trial.command("dispatch", &shop.app);
@@ -170,7 +146,7 @@ fn one_provider_that_is_down_does_not_hold_the_other() {
     let path = shop.app.join("aiv.toml");
     let text = fs::read_to_string(&path).unwrap();
     let at = text.find("[outbound.warehouse]").unwrap();
-    let down = text[at..].replacen(&format!("port = {}", shop.trial.port), "port = 1", 1);
+    let down = text[at..].swap(&format!("port = {}", shop.trial.port), "port = 1");
     fs::write(&path, format!("{}{down}", &text[..at])).unwrap();
     for (i, order) in ["good-2", "good-3", "good-4"].into_iter().enumerate() {
         let key = format!("p{}", i + 2);
@@ -191,10 +167,9 @@ fn one_provider_that_is_down_does_not_hold_the_other() {
 fn a_second_field_that_waits_asks_for_nothing() {
     let mut trial = Trial::empty();
     let app = trial.variant("app", |text| {
-        shop(text).replacen(
-            "Payment(stage: Stage, ",
-            "Payment(stage: Stage, parcel: Stage, ",
-            1,
+        shop(text).swap(
+            "Payment(stage Stage, ",
+            "Payment(stage Stage, parcel Stage, ",
         )
     });
     warehouse(&trial, &app);

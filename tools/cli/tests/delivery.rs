@@ -59,11 +59,17 @@ fn judge(payment: &str, adapter: &str) -> String {
     let manifest = swap(head, "entry = \"payment\"", "entry = \"oracle\"")
         + "[modules.oracle]\nexports = ['main']\ngrants = ['Print']\nimports = ['aiv/console', 'aiv/tx', 'aiv/outbound/gateway', 'domain', 'payment', 'adapter']\n[outbound.gateway]"
         + outbound;
+    // The entry of a console program gets no types from the host.
+    let payment = swap(
+        payment,
+        "main key next Payment prior =",
+        "main key next prior Result(Payment,Nil) =",
+    );
     let dir = project(
         &manifest,
         &[
             ("domain", DOMAIN),
-            ("payment", payment),
+            ("payment", &payment),
             ("adapter", adapter),
             ("oracle", ORACLE),
         ],
@@ -81,19 +87,19 @@ fn the_adapter_matches_an_independent_oracle() {
 /// A test that no wrong program can fail proves nothing.
 #[test]
 fn the_oracle_detects_each_planted_defect() {
-    const UNKNOWN: &str = "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)";
+    const UNKNOWN: &str = "outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)";
     let mutants = [
         // The checker accepts an explicit wrong row. Only a test can reject it.
         (
             "adapter",
             UNKNOWN,
-            "outbound.Unknown(_, _) -> failed(p,\"assumed\")",
+            "outbound.Unknown(..) -> failed(p,\"assumed\")",
             "doubt",
         ),
         (
             "adapter",
-            "outbound.Unsent(_) -> failed(p,\"not_sent\")",
-            "outbound.Unsent(_) -> domain.Payment(..p, stage: domain.Unknown)",
+            "Unsent(_) -> failed(p,\"not_sent\")",
+            "Unsent(_) -> Payment(..p, stage: domain.Unknown)",
             "unsent",
         ),
         (
@@ -110,40 +116,35 @@ fn the_oracle_detects_each_planted_defect() {
         ),
         (
             "adapter",
-            "gateway.Page([charge])",
-            "gateway.Page([charge, .._])",
+            "Page([charge])",
+            "Page([charge, .._])",
             "ambiguous",
         ),
         (
             "adapter",
-            "gateway.ChargeInput(key,p.amount,p.currency,p.order,key)",
-            "gateway.ChargeInput(key,p.amount,p.currency,key,p.order)",
+            "ChargeInput(key,amount: p.amount,currency: p.currency,order: p.order,delivery: key)",
+            "ChargeInput(key,amount: p.amount,currency: p.currency,order: key,delivery: p.order)",
             "request",
         ),
         (
             "payment",
-            "old == domain.Confirmed || old == domain.Failed",
-            "old == domain.Failed",
+            "old == Confirmed || old == Failed",
+            "old == Failed",
             "transition",
         ),
         (
             "payment",
-            " && next == domain.Payment(..old, stage: next.stage, reference: next.reference, reason: next.reason)",
+            " && next == Payment(..old, stage: next.stage, reference: next.reference, reason: next.reason)",
             "",
             "payload",
         ),
         (
             "payment",
-            "next.stage == domain.Confirmed && next.reference == \"\"",
+            "next.stage == Confirmed && next.reference == \"\"",
             "next.amount == 0",
             "unproven",
         ),
-        (
-            "payment",
-            "p.stage == domain.Pending && empty",
-            "empty",
-            "opening",
-        ),
+        ("payment", "p.stage == Pending && empty", "empty", "opening"),
     ];
     std::thread::scope(|scope| {
         for group in mutants.chunks(4) {
@@ -186,11 +187,15 @@ fn refused(manifest: &str, adapter: &str, code: &str) -> String {
 fn a_wildcard_cannot_turn_a_lost_reply_into_a_failure() {
     let wildcard = swap(
         ADAPTER,
-        "  outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)\n",
+        "  outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)\n",
         "  _ -> failed(p,\"other\")\n",
     );
     let message = refused(MANIFEST, &wildcard, "T005");
-    assert!(message.contains("outbound.Unknown(_, _)"), "{message}");
+    // The domain has an Unknown too, so the row has to name its module.
+    assert!(
+        message.contains("the row outbound.Unknown(..)"),
+        "{message}"
+    );
     // A status that the operator adds later needs its own decision.
     let extended = swap(
         MANIFEST,
@@ -198,7 +203,7 @@ fn a_wildcard_cannot_turn_a_lost_reply_into_a_failure() {
         r#"["succeeded", "failed", "disputed"]"#,
     );
     let message = refused(&extended, ADAPTER, "T001");
-    assert!(message.contains("gateway.Disputed"), "{message}");
+    assert!(message.contains("  Disputed -> ?"), "{message}");
 }
 
 #[test]
@@ -263,8 +268,8 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
     // A program that ignores the outcome does not have the required type.
     let blind = swap(
         ADAPTER,
-        "charged p:domain.Payment result = case result",
-        "charged p:domain.Payment _ = failed(p,\"x\")\n\nother p:domain.Payment result = case result",
+        "charged p result = case result",
+        "charged p _ = failed(p,\"x\")\n\nother p result = case result",
     );
     refused(MANIFEST, &blind, "N201");
     // Third-party code only links into console programs, never into a queue.
@@ -331,6 +336,7 @@ fn payments() -> TempDir {
 
 /// The example that people reach over HTTP, with the same storage key name.
 fn checkout() -> TempDir {
+    assert!(CHECKOUT.contains("AIV_CHECKOUT_KEY"));
     let manifest = CHECKOUT.replace("AIV_CHECKOUT_KEY", "AIV_PAYMENTS_KEY");
     served(&manifest)
 }
@@ -429,13 +435,8 @@ fn check_names_each_setting_that_a_served_queue_cannot_have() {
                 "domain",
                 &swap(
                     include_str!("../../../examples/checkout/src/domain.aivl"),
-                    "Payment(stage: Stage, ",
-                    "Payment(stage: Stage, parcel: Parcel, ",
-                )
-                .replacen(
-                    "pub type Payment",
-                    "pub type Parcel { Packed Shipping }\npub type Payment",
-                    1,
+                    "Payment(stage Stage, ",
+                    "Parcel = Packed | Shipping\nPayment(stage Stage, parcel Parcel, ",
                 ),
             ),
             (
@@ -489,21 +490,28 @@ fn check_names_each_setting_that_a_served_queue_cannot_have() {
     }
     // A publication is a queue of its own, and a namespace has one.
     let dir = project(
-        &swap(CHECKOUT, "[access]\n", "[access]\npublish = \"seal\"\nminimum = 1\n"),
+        &swap(
+            CHECKOUT,
+            "[access]\n",
+            "[access]\npublish = \"seal\"\nminimum = 1\n",
+        ),
         &[
             (
                 "domain",
                 &swap(
-                    include_str!("../../../examples/checkout/src/domain.aivl"),
-                    "pub type Payment { Payment(stage: Stage,",
-                    "pub type Seal { Draft Published }\npub type Payment { Payment(seal: Seal, stage: Stage,",
-                )
-                .replace("Stage { Draft ", "Stage { Open "),
+                    &swap(
+                        include_str!("../../../examples/checkout/src/domain.aivl"),
+                        "Payment(stage Stage,",
+                        "Seal = Draft | Published\nPayment(seal Seal, stage Stage,",
+                    ),
+                    "Stage = Draft |",
+                    "Stage = Open |",
+                ),
             ),
             (
                 "payment",
                 &include_str!("../../../examples/checkout/src/payment.aivl")
-                    .replace("domain.Draft", "domain.Open"),
+                    .replace("Draft", "Open"),
             ),
             (
                 "adapter",
@@ -700,18 +708,19 @@ fn the_child_computes_the_request_of_the_checked_program() {
 #[cfg(unix)]
 #[test]
 fn a_pure_operation_may_use_the_library_and_other_modules() {
-    let charge = "gateway.ChargeInput(key,p.amount,p.currency,p.order,key)";
+    let charge =
+        "ChargeInput(key,amount: p.amount,currency: p.currency,order: p.order,delivery: key)";
     let imports = "imports = [\"aiv/outbound/gateway\", \"domain\"]";
     assert!(ADAPTER.contains(charge) && MANIFEST.contains(imports));
     let adapter = ADAPTER.replace(
         charge,
-        "gateway.ChargeInput(key,total(p.amount),text.trim(p.currency),p.order,key)\n\ntotal n:Int = case flow.run([n],0,sums.part,sums.gate,sums.add,sums.show,flow.Codes(0,11,12))\n  [sum] -> sum\n  _ -> 0",
+        "ChargeInput(key,amount: total(p.amount),currency: text.trim(p.currency),order: p.order,delivery: key)\n\ntotal n = case flow.run([n],0,sums.part,sums.gate,sums.add,sums.show,Codes(success: 0, conflict: 11, stale: 12))\n  [sum] -> sum\n  _ -> 0",
     );
     let manifest = MANIFEST.replace(
         imports,
         "imports = [\"aiv/flow\", \"aiv/outbound/gateway\", \"aiv/text\", \"domain\", \"sums\"]",
     ) + "\n[modules.sums]\nimports = [\"aiv/flow\"]\nexports = [\"add\", \"gate\", \"part\", \"show\"]\n";
-    let sums = "part _n:Int = \"all\"\n\ngate _sum:Int n:Int = flow.Change(n,0)\n\nadd sum:Int n:Int _revision:Int = Ok(sum + n)\n\nshow sum:Int _revision:Int _status:Int = sum\n";
+    let sums = "part _n Int = \"all\"\n\ngate _sum Int n Int = Change(n,0)\n\nadd sum n _revision Int = Ok(sum + n)\n\nshow sum Int _revision Int _status Int = sum\n";
     let dir = project(
         &manifest,
         &[
@@ -806,7 +815,7 @@ fn a_faulty_module_is_refused_before_it_loads() {
 #[test]
 fn a_pure_function_may_live_beside_an_effect() {
     let dir = with_util(
-        "same n:Int = n\n\nloud name!Print = ~p\"Hello $name\"\n",
+        "same n Int = n\n\nloud name!Print = print(f\"Hello $name\")\n",
         "util.same(p.amount)",
         "",
     );
@@ -825,7 +834,7 @@ fn a_pure_function_may_live_beside_an_effect() {
 #[test]
 fn an_operation_that_acts_is_refused_with_the_way_to_the_effect() {
     let dir = with_util(
-        "same n:Int!Print = told(n)\n\ntold n:Int!Print =\n  let _ = ~p\"Asked\"\n  n\n\nloud name!Print = ~p\"Hello $name\"\n",
+        "same n Int!Print = told(n)\n\ntold n Int!Print =\n  let _ = print(\"Asked\")\n  n\n\nloud name!Print = print(f\"Hello $name\")\n",
         "util.same(p.amount)",
         "!Print",
     );
@@ -841,7 +850,7 @@ fn an_operation_that_acts_is_refused_with_the_way_to_the_effect() {
 /// The example, with an amount that comes from the module util.
 fn with_util(util: &str, amount: &str, effect: &str) -> TempDir {
     let imports = "imports = [\"aiv/outbound/gateway\", \"domain\"]";
-    let call = "charge key p:domain.Payment = gateway.ChargeInput(key,p.amount,";
+    let call = "charge key p Payment = ChargeInput(key,amount: p.amount,";
     assert!(MANIFEST.contains(imports) && ADAPTER.contains(call));
     project(
         &(MANIFEST.replace(
@@ -855,9 +864,7 @@ fn with_util(util: &str, amount: &str, effect: &str) -> TempDir {
                 "adapter",
                 &ADAPTER.replace(
                     call,
-                    &format!(
-                        "charge key p:domain.Payment{effect} = gateway.ChargeInput(key,{amount},"
-                    ),
+                    &format!("charge key p Payment{effect} = ChargeInput(key,amount: {amount},"),
                 ),
             ),
             ("util", util),

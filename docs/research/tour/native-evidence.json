@@ -1,12 +1,11 @@
 {
-  "version": "0.3.0-dev.5",
-  "fingerprint": "8a10c997bd520b2c41999529da459219badd780c4db86508c88b1b2f148f2946",
+  "version": "0.3.0-dev.8",
+  "fingerprint": "3017018706964ef30abc4139d5d852c187cca72b352b988da9ae9ff8b63d17a4",
   "check": {
     "ok": true,
     "operation": "stock.step",
     "target": "checked-i64"
   },
   "stdout": "5 5 5 0\n8 2 4 10\n8 2 4 11\n8 2 4 12\n",
-  "overflow": "N004 · Arithmetic overflow. This row has no result.",
-  "edition4": "R010"
+  "overflow": "N004 · Arithmetic overflow. This row has no result."
 }

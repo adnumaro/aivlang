@@ -8,7 +8,7 @@ use std::{
 use tempfile::TempDir;
 
 const PRINT: &str = "imports=['aiv/console']\ngrants=['Print']";
-const SUM: &str = r#"main!Print = [1,2],0 |> sum label ~p
+const SUM: &str = r#"main!Print = [1,2],0 |> sum label print
 sum xs total = case xs
   [] -> total
   [x, ..rest] -> sum(rest,total+x)
@@ -16,13 +16,21 @@ label n =
   n == 3 -> "three"
   _ -> "wrong""#;
 
+const CARD: &str = "main->String!Print
+Body only. A declaration without parameters is a value. With effects write ().
+name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.
+print(String)->String
+label(Int)->String
+sum(List(Int),Int)->Int
+";
+
 fn project(source: &str, policy: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     fs::write(
         dir.path().join("aiv.toml"),
-        format!("edition=4\nentry='main'\n[modules.main]\nexports=['main']\n{policy}\n"),
+        format!("entry='main'\n[modules.main]\nexports=['main']\n{policy}\n"),
     )
     .unwrap();
     dir
@@ -66,18 +74,18 @@ fn reject_project(dir: &TempDir, code: &str) -> Value {
 fn list_and_seed_feed_sum_then_label_and_print() {
     run(SUM, "three\n");
     let card = report(&project(SUM, PRINT), &["describe", "main.main", "--json"]);
-    assert_eq!(card["inferred"]["returns"], "Nil");
+    assert_eq!(card["inferred"]["returns"], "String");
     assert_eq!(card["inferred"]["effects"], json!(["Print"]));
     assert_eq!(
         card["inferred"]["calls"],
-        json!(["main.label", "main.sum", "~p"])
+        json!(["main.label", "main.sum", "print"])
     );
 }
 
 #[test]
 fn fixed_arguments_follow_the_previous_value_in_source_order() {
     run(
-        r#"main!Print = 1 |> inc add(2) affine(3,-1) check(0.5,-0.5,True,False) ~p
+        r#"main!Print = 1 |> inc add(2) affine(3,-1) check(0.5,-0.5,True,False) print
 inc n = n+1
 add a b = a+b
 affine n factor offset = n*factor + offset
@@ -88,7 +96,7 @@ check n high low enabled hidden =
     );
     run(
         r#"main!Print = emit("!")
-emit suffix!Print = "ab" |> double wrap("[","]") append(suffix) ~p
+emit suffix!Print = "ab" |> double wrap("[","]") append(suffix) print
 double text = text <> text
 wrap text left right = left <> text <> right
 append text suffix = text <> suffix"#,
@@ -141,33 +149,30 @@ fn fixed_arguments_have_one_spelling_and_a_complete_source_span() {
 #[test]
 fn equivalent_nested_and_mixed_spellings_are_rejected() {
     for alternative in [
-        "~p(label(sum([1,2],0)))",
-        "~p((label((sum([1,2],0)))))",
-        "sum([1,2],0) |> label ~p",
-        "sum([1,2],0) |> keep label ~p",
-        "[1,2],0 |> sum |> label ~p",
+        "print(label(sum([1,2],0)))",
+        "print((label((sum([1,2],0)))))",
+        "sum([1,2],0) |> label print",
+        "sum([1,2],0) |> keep label print",
+        "[1,2],0 |> sum |> label print",
         "[1,2],0 |> sum label console.println",
-        "~p([1,2],0 |> sum label)",
+        "print([1,2],0 |> sum label)",
     ] {
-        let source = SUM.replace("[1,2],0 |> sum label ~p", alternative);
+        let source = SUM.replace("[1,2],0 |> sum label print", alternative);
         reject(&format!("{source}\nkeep n = n"), PRINT, "P007");
     }
 }
 
 #[test]
 fn scoped_edits_keep_the_whole_equation_and_neighboring_sources() {
-    let compact = "[1,2],0 |> sum label ~p";
-    let other = "[1],2 |> sum label ~p";
+    let compact = "[1,2],0 |> sum label print";
+    let other = "[1],2 |> sum label print";
     for (before, after) in [(compact, other), (other, compact)] {
         let source = SUM.replace(compact, before);
         let dir = project(&source, PRINT);
         let focus = report(&dir, &["focus", "main.main"]);
         assert_eq!(focus["source"], source.lines().next().unwrap());
         let ticket = report(&dir, &["ticket", "main.main"]);
-        assert_eq!(
-            ticket["markdown"],
-            "main()->Nil!Print\nBody only.\n~p(String)->Nil\nlabel(Int)->String\nsum(List(Int),Int)->Int\n"
-        );
+        assert_eq!(ticket["markdown"], CARD);
         let mut child = kit(&dir)
             .args(["fill", "main.main", "--emit"])
             .stdin(Stdio::piped())
@@ -194,15 +199,15 @@ fn scoped_edits_keep_the_whole_equation_and_neighboring_sources() {
 #[test]
 fn arguments_and_stages_run_once_in_order() {
     run(
-        r#"main!Print = probe("first","a"),probe("second","b") |> join mark(">") ~p
+        r#"main!Print = probe("first","a"),probe("second","b") |> join mark(">") print
 probe label value!Print =
-  let _ = ~p(label)
+  let _ = print(label)
   value
 join a b!Print =
-  let _ = ~p"join"
+  let _ = print("join")
   a <> b
 mark text prefix!Print =
-  let _ = ~p"mark"
+  let _ = print("mark")
   decorate(prefix <> text)
 decorate text = text |> bang wrap
 bang text = text <> "!"
@@ -218,11 +223,11 @@ fn types_and_arity_are_checked_at_each_call() {
         ("1 |> inc add", 23),
         (r#""a",2 |> add show"#, 14),
         ("1 |> show inc", 24),
-        ("1 |> inc inc ~p", 14),
+        ("1 |> inc inc print", 27),
         ("1 |> inc missing", 23),
     ] {
         let source =
-            format!("main!Print = {body}\ninc n = n+1\nadd a b = a+b\nshow _n:Int = \"ok\"");
+            format!("main!Print = {body}\ninc n = n+1\nadd a b = a+b\nshow _n Int = \"ok\"");
         let d = reject(&source, PRINT, "T001");
         assert_eq!(d["column"], column, "{body}: {d}");
     }
@@ -230,13 +235,13 @@ fn types_and_arity_are_checked_at_each_call() {
 
 #[test]
 fn stages_require_import_grant_and_declared_effects() {
-    let source = "main!Print = \"ok\" |> keep keep ~p\nkeep s = s";
+    let source = "main!Print = \"ok\" |> keep keep print\nkeep s = s";
     reject(source, "grants=['Print']", "A002");
     reject(source, "imports=['aiv/console']", "E301");
     let d = reject(&source.replace("!Print", ""), PRINT, "E201");
     assert_eq!(d["column"], 26);
     let d = reject(
-        "main = 1 |> inc emit\ninc n = n+1\nemit _n!Print = ~p\"value\"",
+        "main = 1 |> inc emit\ninc n = n+1\nemit _n!Print = print(\"value\")",
         PRINT,
         "E201",
     );
@@ -272,7 +277,6 @@ fn reject_ambiguous_chains_and_point_to_the_malformed_stage() {
         "a:1,2 |> add inc",
         "1 |> inc inc |> inc",
         "1 |> inc",
-        "1 |> inc ~p",
         "1,2 |> add",
         "1 |> inc(2) inc",
         "1 |> inc inc()",
@@ -285,32 +289,35 @@ fn reject_ambiguous_chains_and_point_to_the_malformed_stage() {
         "inc(1 |> inc inc)",
         "(1 |> inc inc)",
         "[1 |> inc inc]",
-        "case 1\n  _ -> 1 |> inc inc",
         "True -> 1 |> inc inc\n  _ -> 0",
-        "1 |> inc inc~p",
-        "1 + 2 |> inc inc",
         "1 |> inc inc + 2",
         "1 |> inc\n  inc",
+    ] {
+        reject(&chained(body), PRINT, "P007");
+    }
+    for sigil in [
+        "1 |> inc ~p",
+        "1 |> inc inc~p",
         "1 |> inc~p",
         "1 |> inc ~p inc",
         "1,2 |> add inc ~e",
         "1,2 |> add inc ~t",
     ] {
-        reject(
-            &format!("main = {body}\ninc n = n+1\nadd a b = a+b"),
-            PRINT,
-            "P007",
-        );
+        reject(&chained(sigil), PRINT, "P005");
     }
     let d = reject("keep s = s\r\nmain = \"λ\" |> keep keep 2", PRINT, "P007");
     assert_eq!(d["line"], 2);
     assert_eq!(d["column"], 25);
 }
 
+fn chained(body: &str) -> String {
+    format!("main = {body}\ninc n = n+1\nadd a b = a+b")
+}
+
 #[test]
 fn nullary_producers_and_literal_text_are_inputs() {
     run(
-        r#"main!Print = pair() |> wrap bang ~p
+        r#"main!Print = pair |> wrap bang print
 pair = "a, |> ~p"
 bang text = text <> "!"
 wrap s = "[" <> s <> "]""#,

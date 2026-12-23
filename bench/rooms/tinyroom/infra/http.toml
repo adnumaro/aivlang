@@ -1,4 +1,0 @@
-mount="/api"
-database="rooms.sqlite"
-[public]
-list={view="rooms",limit=50}

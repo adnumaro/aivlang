@@ -1,4 +1,3 @@
-edition = 4
 entry = "main"
 
 [external]

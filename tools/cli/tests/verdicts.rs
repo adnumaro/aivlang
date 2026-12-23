@@ -20,7 +20,6 @@ const COVERED: &[&str] = &[
     "check PROJECT",
     "check PROJECT --json",
     "repair PROJECT",
-    "suggest PROJECT",
     "evidence PROJECT",
     "inspect PROJECT",
     "inspect PROJECT --json",
@@ -35,6 +34,7 @@ const COVERED: &[&str] = &[
     "fill adapter.charge PROJECT",
     "ticket adapter.charge PROJECT",
     "compose PROJECT --allow adapter.charge",
+    "skeleton adapter.charge PROJECT",
     "impact PROJECT --baseline OTHER",
     "impact OTHER --baseline PROJECT",
     "protocol PROJECT --json",
@@ -289,7 +289,7 @@ fn a_client_is_compared_too() {
     }
     fs::write(
         dir.path().join("aiv.toml"),
-        "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
+        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
     )
     .unwrap();
     fs::write(dir.path().join("src/main.aivl"), "main = 0\n").unwrap();

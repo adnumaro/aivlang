@@ -1,14 +1,14 @@
-ask key f:domain.Feed = library.PageInput(key,f.source,f.cursor)
+ask key f Feed = PageInput(key,source: f.source,cursor: f.cursor)
 
-took f:domain.Feed result:outbound.Outcome(library.Page,Nil) = case result
-  outbound.Answered(library.Page(entries, Ok(next)), _) -> domain.Feed(..f, stage: domain.Reading, cursor: next, titles: joined(f.titles,entries))
-  outbound.Answered(library.Page(entries, Error(Nil)), _) -> domain.Feed(..f, stage: domain.Complete, titles: joined(f.titles,entries))
-  outbound.Unsent(outbound.Exhausted) -> domain.Feed(..f, stage: domain.Partial)
-  outbound.Unsent(_) -> domain.Feed(..f, stage: domain.Failed)
-  outbound.Refused(_, _, _) -> domain.Feed(..f, stage: domain.Failed)
-  outbound.Unknown(outbound.RecordFull, _) -> domain.Feed(..f, stage: domain.Partial)
-  outbound.Unknown(_, _) -> domain.Feed(..f, stage: domain.Unknown)
+took f result Outcome(Page,Nil) = case result
+  Answered(reply: Page(entries, next: Ok(next)), ..) -> Feed(..f, stage: Reading, cursor: next, titles: joined(f.titles,entries))
+  Answered(reply: Page(entries, next: Error(Nil)), ..) -> Feed(..f, stage: Complete, titles: joined(f.titles,entries))
+  Unsent(Exhausted) -> Feed(..f, stage: Partial)
+  Unsent(_) -> Feed(..f, stage: Failed)
+  Refused(..) -> Feed(..f, stage: Failed)
+  outbound.Unknown(cause: RecordFull, ..) -> Feed(..f, stage: Partial)
+  outbound.Unknown(..) -> Feed(..f, stage: domain.Unknown)
 
-joined old:List(String) new:List(String) = case old
+joined old new = case old
   [] -> new
   [first, ..rest] -> [first, ..joined(rest,new)]

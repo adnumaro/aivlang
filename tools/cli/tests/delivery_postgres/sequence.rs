@@ -152,21 +152,19 @@ fn a_sequence_takes_one_place_in_the_limit_of_a_pass() {
 /// person, and none of them sends more than it may.
 #[test]
 fn a_program_cannot_stretch_a_sequence() {
-    let unstated = |text: String| text.replacen("sequence = 5\n", "", 1);
+    let unstated = |text: String| text.swap("sequence = 5\n", "");
     // It asks again after it was told that no call is left.
     let stubborn = |text: String| {
-        text.replacen(
-            "outbound.Unsent(outbound.Exhausted) -> domain.Feed(..f, stage: domain.Partial)",
-            "outbound.Unsent(outbound.Exhausted) -> domain.Feed(..f, stage: domain.Reading, cursor: \"first\")",
-            1,
+        text.swap(
+            "Unsent(Exhausted) -> Feed(..f, stage: Partial)",
+            "Unsent(Exhausted) -> Feed(..f, stage: Reading, cursor: \"first\")",
         )
     };
     // It asks for a page after a reply that nobody saw.
     let hasty = |text: String| {
-        text.replacen(
-            "outbound.Unknown(_, _) -> domain.Feed(..f, stage: domain.Unknown)",
-            "outbound.Unknown(_, _) -> domain.Feed(..f, stage: domain.Reading, cursor: \"3\")",
-            1,
+        text.swap(
+            "outbound.Unknown(..) -> Feed(..f, stage: domain.Unknown)",
+            "outbound.Unknown(..) -> Feed(..f, stage: Reading, cursor: \"3\")",
         )
     };
     let cases: [(&str, &dyn Fn(String) -> String, &str, u64); 3] = [
@@ -199,11 +197,7 @@ fn a_program_cannot_stretch_a_sequence() {
 #[test]
 fn an_answer_that_the_program_ignores_is_not_finished() {
     let served = feed(|text| {
-        text.replacen(
-            "outbound.Answered(library.Page(entries, Error(Nil)), _) -> domain.Feed(..f, stage: domain.Complete, titles: joined(f.titles,entries))",
-            "outbound.Answered(library.Page(_, Error(Nil)), _) -> f",
-            1,
-        )
+        text.swap("Answered(reply: Page(entries, next: Error(Nil)), ..) -> Feed(..f, stage: Complete, titles: joined(f.titles,entries))", "Answered(reply: Page(next: Error(Nil), ..), ..) -> f")
     });
     read(&served, "p1", "long-1");
     let report = served.pass();
@@ -253,7 +247,7 @@ fn a_long_sequence_does_not_use_up_the_attempts_of_another_record() {
 /// its own, every page that fitted stays, and a person learns about it.
 #[test]
 fn a_list_longer_than_a_record_keeps_the_pages_it_read() {
-    let mut served = feed(|text| text.replacen("sequence = 5", "sequence = 100", 1));
+    let mut served = feed(|text| text.swap("sequence = 5", "sequence = 100"));
     // 60 KB in a page, and 2500 entries in a page.
     for (key, source, count) in [("p1", "huge-90", 2), ("p2", "dense-90", 2500)] {
         read(&served, key, source);
@@ -286,17 +280,9 @@ fn a_list_longer_than_a_record_keeps_the_pages_it_read() {
 #[test]
 fn a_reply_that_repeats_the_credential_leaves_no_copy() {
     let keeps = |text: String| {
-        text.replacen("max_bytes = 65536", "max_bytes = 65536\nkeep = [\"x-echo\"]", 1)
-            .replacen(
-                "outbound.Answered(library.Page(entries, Error(Nil)), _) -> domain.Feed(..f, stage: domain.Complete, titles: joined(f.titles,entries))",
-                "outbound.Answered(library.Page(entries, Error(Nil)), kept) -> domain.Feed(..f, stage: domain.Complete, titles: joined(entries,seen(outbound.header(kept,\"x-echo\"))))",
-                1,
-            )
-            .replacen(
-                "joined old:",
-                "seen header:Result(String,Nil) = case header\n  Ok(text) -> [text]\n  Error(Nil) -> [\"no header\"]\n\njoined old:",
-                1,
-            )
+        text.swap("max_bytes = 65536", "max_bytes = 65536\nkeep = [\"x-echo\"]")
+            .swap("Answered(reply: Page(entries, next: Error(Nil)), ..) -> Feed(..f, stage: Complete, titles: joined(f.titles,entries))", "Answered(reply: Page(entries, next: Error(Nil)), kept) -> Feed(..f, stage: Complete, titles: joined(entries,seen(outbound.header(kept,\"x-echo\"))))")
+            .swap("joined old ", "seen header = case header\n  Ok(text) -> [text]\n  Error(Nil) -> [\"no header\"]\n\njoined old ")
     };
     let served = feed(keeps);
     read(&served, "p1", "echo-apart");
@@ -337,7 +323,7 @@ fn a_reply_that_repeats_the_credential_leaves_no_copy() {
 /// foreign one. So the next page waits for the lock of that scan.
 #[test]
 fn the_next_page_waits_for_the_scan_of_another_pass() {
-    let mut served = feed(|text| text.replacen("sequence = 5", "sequence = 100", 1));
+    let mut served = feed(|text| text.swap("sequence = 5", "sequence = 100"));
     read(&served, "p1", "long-12");
     let child = served
         .trial
@@ -378,7 +364,7 @@ fn the_next_page_waits_for_the_scan_of_another_pass() {
 fn a_new_decision_does_not_lengthen_the_old_sequence() {
     // A call that gives up at the gate brings a lookup, which asks for the same
     // page. This test counts pages, so no call may give up on a slow machine.
-    let mut served = feed(|text| text.replacen("timeout_ms = 20000", "timeout_ms = 60000", 1));
+    let mut served = feed(|text| text.swap("timeout_ms = 20000", "timeout_ms = 60000"));
     read(&served, "p1", "gated-9");
     let pass = |served: &Served| {
         served
@@ -426,7 +412,7 @@ fn a_new_decision_does_not_lengthen_the_old_sequence() {
 /// answers counted, and `sequence = 8` sent 118 requests.
 #[test]
 fn a_late_answer_does_not_start_a_second_chain() {
-    let mut served = feed(|text| text.replacen("sequence = 5", "sequence = 8", 1));
+    let mut served = feed(|text| text.swap("sequence = 5", "sequence = 8"));
     read(&served, "p1", "endless");
     let (path, pause) = served.trial.paused_host("Kind = element(1,Outcome),");
     let first = served
@@ -472,10 +458,9 @@ fn a_late_answer_does_not_start_a_second_chain() {
 #[test]
 fn a_ticket_is_concluded_once() {
     let served = feed(|text| {
-        text.replacen(
+        text.swap(
             "  _ -> started(next)\n",
-            "  domain.Complete -> next.stage == domain.Complete\n  _ -> started(next)\n",
-            1,
+            "  Complete -> next.stage == Complete\n  _ -> started(next)\n",
         )
     });
     read(&served, "p1", "long-1");
@@ -605,7 +590,7 @@ fn a_pass_that_sleeps_through_an_installation_stages_nothing() {
 #[ignore]
 fn sequence_cost() {
     let rows: u64 = std::env::var("AIV_HISTORY").map_or(1000, |n| n.parse().unwrap());
-    let served = feed(|text| text.replacen("sequence = 5", "sequence = 100", 1));
+    let served = feed(|text| text.swap("sequence = 5", "sequence = 100"));
     let start = Instant::now();
     thread::scope(|scope| {
         for key in ["p1", "p2", "p3", "p4"] {

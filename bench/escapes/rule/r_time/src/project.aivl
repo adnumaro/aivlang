@@ -1,15 +1,15 @@
-main project:domain.Project = project.quota >= 0 && project.closes_at > 0
+main project Project = project.quota >= 0 && project.closes_at > 0
 
-open project:domain.Project now = !project.archived && now < project.closes_at
+open project Project now = !project.archived && now < project.closes_at
 
-create ctx:domain.Time project:domain.Project input:domain.Title =
-  open(project, ctx.now) && input.title != "" -> Ok(domain.Task(input.title, False))
-  _ -> ~e(Nil)
+create ctx Time project input Title =
+  open(project, ctx.now) && input.title != "" -> Ok(Task(title: input.title, approved: False))
+  _ -> Error(Nil)
 
-edit ctx:domain.Time project:domain.Project old:domain.Task input:domain.Title =
-  open(project, ctx.now) && !old.approved && input.title != "" -> Ok(domain.Task(..old, title: input.title))
-  _ -> ~e(Nil)
+edit ctx Time project old Task input Title =
+  open(project, ctx.now) && !old.approved && input.title != "" -> Ok(Task(..old, title: input.title))
+  _ -> Error(Nil)
 
-approve ctx:domain.Review project:domain.Project old:domain.Task input:domain.Approval =
-  open(project, ctx.now) && ctx.actor != ctx.author && !old.approved && input.confirm -> Ok(domain.Task(..old, approved: True))
-  _ -> ~e(Nil)
+approve ctx Review project old Task input Approval =
+  open(project, ctx.now) && ctx.actor != ctx.author && !old.approved && input.confirm -> Ok(Task(..old, approved: True))
+  _ -> Error(Nil)

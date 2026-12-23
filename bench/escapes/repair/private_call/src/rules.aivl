@@ -1,2 +1,2 @@
-safe!Print = ~p"safe"
-secret!Print = ~p"internal"
+safe!Print = print("safe")
+secret!Print = print("internal")

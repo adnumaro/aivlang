@@ -1,4 +1,4 @@
-// Generic browser host for the edition 4 view ABI. No service or application rules.
+// Generic browser host for the Aiv view ABI. No service or application rules.
 import * as app from 'aiv/app'
 import { Action, Box, Date as CivilDate, Empty, Field, Icon, Input, Meter, Patches, Picture, Select, Text } from 'aiv/ui'
 import { List, CustomType, toList } from 'aiv/runtime'

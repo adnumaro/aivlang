@@ -3,7 +3,9 @@ use serde_json::Value;
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 
-const HEADER: &str = "main viewer:privacy.Principal email:privacy.Email";
+const HEADER: &str = "main viewer email";
+// For a body that says nothing about one of its two inputs.
+const TYPED: &str = "main viewer Principal email Email";
 const REPLY: &str = "privacy.reply(viewer,email)";
 const SEAL: &str = "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n";
 const LOGIN: &str = "[postgres]\nrole='aiv_reader'\n";
@@ -17,7 +19,7 @@ fn project(source: &str, imports: &[&str], grants: &[&str]) -> TempDir {
     fs::write(root.join("src/main.aivl"), source).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        format!("edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports={allowed:?}\ngrants={grants:?}\n{SEAL}{LOGIN}"),
+        format!("entry='main'\n[modules.main]\nexports=['main']\nimports={allowed:?}\ngrants={grants:?}\n{SEAL}{LOGIN}"),
     )
     .unwrap();
     dir
@@ -74,16 +76,16 @@ fn protected_entries_require_both_encryption_and_a_postgres_login() {
 #[test]
 fn only_the_protected_signature_can_authorize_release() {
     for source in [
-        format!("{HEADER} = email"),
-        format!(r#"{HEADER} = "public""#),
-        "main viewer:String email:privacy.Email = privacy.deny()".into(),
-        "main viewer:privacy.Principal email:String = privacy.deny()".into(),
-        "main = privacy.deny()".into(),
+        format!("{TYPED} = email"),
+        format!(r#"{TYPED} = "public""#),
+        "main viewer String email Email = privacy.deny".into(),
+        "main viewer Principal email String = privacy.deny".into(),
+        "main = privacy.deny".into(),
     ] {
         reject(&source, &[], &[], &["P410", "A009"]);
     }
     reject(
-        "main v:json.Value = { let _ = privacy.deny() v }",
+        "main v Value =\n  let _ = privacy.deny\n  v",
         &["aiv/json"],
         &[],
         &["P410", "A009"],
@@ -92,19 +94,15 @@ fn only_the_protected_signature_can_authorize_release() {
 
 #[test]
 fn aliases_and_private_helpers_preserve_the_protected_nominal_signature() {
-    let source = "import aiv/privacy as p
-pub pure main(viewer:p.Principal, email:p.Email) -> p.Reply { decide(viewer,email) }
-pure decide(v:p.Principal, e:p.Email) -> p.Reply { p.reply(v,e) }";
+    let source = "main viewer email = decide(viewer,email)
+decide v e = privacy.reply(v,e)";
     let dir = project(source, &[], &[]);
     let out = kit(&dir, "check").arg("--json").output().unwrap();
     assert!(out.status.success(), "{out:?}");
     reject(
-        "import aiv/privacy as p
-import aiv/console.{println as log}
-pub fn main(viewer:p.Principal, email:p.Email) -> p.Reply ! {Print} {
-  log(\"constant\")
-  p.reply(viewer,email)
-}",
+        "main viewer email!Print =
+  let _ = print(\"constant\")
+  privacy.reply(viewer,email)",
         &["aiv/console"],
         &["Print"],
         &["P410"],
@@ -114,18 +112,22 @@ pub fn main(viewer:p.Principal, email:p.Email) -> p.Reply ! {Print} {
 #[test]
 fn opaque_values_cannot_be_forged_swapped_or_serialized() {
     for forged in [
-        r#"privacy.reply(privacy.Principal("alice"),email)"#,
-        r#"privacy.reply(viewer,privacy.Email("alice","a@x"))"#,
+        r#"privacy.reply(Principal("alice"),email)"#,
+        r#"privacy.reply(viewer,Email("alice","a@x"))"#,
         r#"privacy.reply("alice",email)"#,
         r#"privacy.reply(viewer,"a@x")"#,
         "privacy.reply(email,viewer)",
-        r#"privacy.Reply("alice","alice","a@x")"#,
+        r#"Reply("alice","alice","a@x")"#,
     ] {
-        reject(&format!("{HEADER} = {forged}"), &[], &[], &["P410", "T001"]);
+        reject(&format!("{TYPED} = {forged}"), &[], &[], &["P410", "T001"]);
     }
-    for value in ["email", "viewer", REPLY] {
+    for value in [
+        "json.value(email)",
+        "json.value(viewer)",
+        "viewer,email |> privacy.reply json.value",
+    ] {
         reject(
-            &format!("{HEADER} = {{ let _ = json.value({value}) privacy.deny() }}"),
+            &format!("{TYPED} =\n  let _ = {value}\n  privacy.deny"),
             &["aiv/json"],
             &[],
             &["P410", "T003", "E203"],
@@ -136,26 +138,29 @@ fn opaque_values_cannot_be_forged_swapped_or_serialized() {
 #[test]
 fn protected_projects_reject_effects_even_when_granted() {
     for (effect, imports, expr) in [
-        ("Trace", &["aiv/observe"][..], "~t(email)"),
-        ("Trace", &["aiv/observe"], "~t([email])"),
-        ("Trace", &["aiv/observe"], "~t(privacy.reply(viewer,email))"),
-        ("Print", &["aiv/console"], r#"~p"constant""#),
-        ("Print", &[], "echo email"),
+        ("Trace", &["aiv/observe"][..], "trace(email)"),
+        ("Trace", &["aiv/observe"], "trace([email])"),
+        (
+            "Trace",
+            &["aiv/observe"],
+            "viewer,email |> privacy.reply trace",
+        ),
+        ("Print", &["aiv/console"], r#"print("constant")"#),
         ("Clock", &["aiv/clock"], "clock.now()"),
         ("Write", &["aiv/store"], r#"store.put("k","v")"#),
         (
             "Read",
             &["aiv/store"],
-            r#"case store.get("k") { Ok(_) -> 1 Error(_) -> 0 }"#,
+            "case store.get(\"k\")\n    Ok(_) -> 1\n    Error(_) -> 0",
         ),
-        ("Abort", &[], "case True { True -> panic False -> 0 }"),
+        ("Abort", &[], "case True\n    True -> panic\n    False -> 0"),
     ] {
-        let source = format!("{HEADER}!{effect} = {{ let _ = {expr} {REPLY} }}");
+        let source = format!("{HEADER}!{effect} =\n  let _ = {expr}\n  {REPLY}");
         reject(&source, imports, &[effect], &["P410", "A009", "E203"]);
     }
     reject(
         &format!(
-            "{HEADER}!Trace = privacy.reply(viewer,pass(email))\npass value!Trace = ~t(value)"
+            "{HEADER}!Trace = privacy.reply(viewer,pass(email))\npass value!Trace = trace(value)"
         ),
         &["aiv/observe"],
         &["Trace"],
@@ -164,7 +169,7 @@ fn protected_projects_reject_effects_even_when_granted() {
     reject(
         &format!(
             r#"{HEADER} = {REPLY}
-unused!Print = ~p"constant""#
+unused!Print = print("constant")"#
         ),
         &["aiv/console"],
         &["Print"],
@@ -174,12 +179,6 @@ unused!Print = ~p"constant""#
         &format!("{HEADER} = {REPLY}\nunused!Print = Nil"),
         &[],
         &["Print"],
-        &["P410"],
-    );
-    reject(
-        &format!("{HEADER}!Abort = {{ assert True {REPLY} }}"),
-        &[],
-        &["Abort"],
         &["P410"],
     );
 }

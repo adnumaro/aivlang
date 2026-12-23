@@ -1,27 +1,27 @@
 start today =
-  let one = domain.Task(1,"Revisar el prototipo móvil",1,today,1,False,"Comprobar el flujo de registro y los estados de error.",True)
-  let two = domain.Task(2,"Preparar la reunión de equipo",2,today,2,False,"Compartir el orden del día y revisar los pendientes.",False)
-  let three = domain.Task(3,"Reservar una clase de yoga",3,today,3,False,"Buscar una sesión por la tarde.",False)
-  let four = domain.Task(4,"Enviar el presupuesto",2,today,2,True,"",False)
-  let five = domain.Task(5,"Actualizar la biblioteca de componentes",1,today+1,1,False,"Revisar colores y variantes de botones.",True)
-  let six = domain.Task(6,"Recoger el pedido de la librería",3,today+1,3,False,"",False)
-  let seven = domain.Task(7,"Planificar el próximo lanzamiento",2,today+3,2,False,"Coordinar diseño, contenidos y desarrollo.",False)
-  let eight = domain.Task(8,"Organizar referencias visuales",1,today+4,3,True,"",False)
+  let one = Task(id: 1,title: "Revisar el prototipo móvil",project: 1,day: today,priority: 1,done: False,notes: "Comprobar el flujo de registro y los estados de error.",starred: True)
+  let two = Task(id: 2,title: "Preparar la reunión de equipo",project: 2,day: today,priority: 2,done: False,notes: "Compartir el orden del día y revisar los pendientes.",starred: False)
+  let three = Task(id: 3,title: "Reservar una clase de yoga",project: 3,day: today,priority: 3,done: False,notes: "Buscar una sesión por la tarde.",starred: False)
+  let four = Task(id: 4,title: "Enviar el presupuesto",project: 2,day: today,priority: 2,done: True,notes: "",starred: False)
+  let five = Task(id: 5,title: "Actualizar la biblioteca de componentes",project: 1,day: today+1,priority: 1,done: False,notes: "Revisar colores y variantes de botones.",starred: True)
+  let six = Task(id: 6,title: "Recoger el pedido de la librería",project: 3,day: today+1,priority: 3,done: False,notes: "",starred: False)
+  let seven = Task(id: 7,title: "Planificar el próximo lanzamiento",project: 2,day: today+3,priority: 2,done: False,notes: "Coordinar diseño, contenidos y desarrollo.",starred: False)
+  let eight = Task(id: 8,title: "Organizar referencias visuales",project: 1,day: today+4,priority: 3,done: True,notes: "",starred: False)
   initial([one,two,three,four,five,six,seven,eight],9,today)
 
-initial tasks next today = domain.Model(tasks,next,today,"all","all","day",0-1,"",[])
+initial tasks next today = Model(tasks,next,today,scope: "all",filter: "all",order: "day",editor: 0-1,notice: "",removed: [])
 
-restore tasks:List(domain.Task) next today =
+restore tasks next today =
   next < 1 || next > 2147483647 || !valid(tasks,next,300,[]) -> start(today)
   _ -> initial(tasks,next,today)
 
-valid tasks:List(domain.Task) next room seen = case tasks
+valid tasks List(Task) next room seen = case tasks
   [] -> True
   [t, ..rest] -> room > 0 && t.id > 0 && t.id < next && t.title != "" && attributes(t.project,t.priority,t.day) && !exists(seen,t.id) && valid(rest,next,room-1,[t, ..seen])
 
 attributes project priority day = project >= 1 && project <= 3 && priority >= 1 && priority <= 3 && day >= 0-719162 && day <= 2932896
 
-exists tasks:List(domain.Task) id = case tasks
+exists tasks List(Task) id = case tasks
   [] -> False
   [t, ..rest] -> t.id == id || exists(rest,id)
 
@@ -29,12 +29,12 @@ count tasks = case tasks
   [] -> 0
   [_, ..rest] -> 1 + count(rest)
 
-pending tasks:List(domain.Task) = case tasks
+pending tasks List(Task) = case tasks
   [] -> 0
   [t, ..rest] if t.done -> pending(rest)
   [_, ..rest] -> 1 + pending(rest)
 
-matches t:domain.Task scope today = case scope
+matches t Task scope today = case scope
   "all" -> True
   "today" -> t.day == today
   "upcoming" -> t.day > today
@@ -44,15 +44,15 @@ matches t:domain.Task scope today = case scope
   "p3" -> t.project == 3
   _ -> False
 
-allows t:domain.Task filter = filter == "all" || filter == "open" && !t.done || filter == "done" && t.done
+allows t Task filter = filter == "all" || filter == "open" && !t.done || filter == "done" && t.done
 
-scoped m:domain.Model = select(m.tasks,m.scope,m.today,"all")
+scoped m Model = select(m.tasks,m.scope,m.today,"all")
 
-visible m:domain.Model =
+visible m Model =
   let rows = select(m.tasks,m.scope,m.today,m.filter)
   sort(rows,count(rows),m.order)
 
-select tasks:List(domain.Task) scope today filter = case tasks
+select tasks scope today filter = case tasks
   [] -> []
   [t, ..rest] -> include(t,scope,today,filter,select(rest,scope,today,filter))
 
@@ -60,7 +60,7 @@ include t scope today filter rest =
   matches(t,scope,today) && allows(t,filter) -> [t, ..rest]
   _ -> rest
 
-sort tasks:List(domain.Task) size order =
+sort tasks size order =
   size < 2 -> tasks
   _ -> split(tasks,[],size/2,size,order)
 
@@ -77,14 +77,14 @@ pick x xs y ys order =
   before(x,y,order) -> [x, ..merge(xs,[y, ..ys],order)]
   _ -> [y, ..merge([x, ..xs],ys,order)]
 
-before x:domain.Task y:domain.Task order =
+before x Task y Task order =
   order == "recent" -> x.id > y.id
   order == "priority" && x.priority != y.priority -> x.priority < y.priority
   x.day != y.day -> x.day < y.day
   x.done != y.done -> !x.done
   _ -> x.id < y.id
 
-item m:domain.Model =
+item m Model =
   let project = case m.scope
     "p2" -> 2
     "p3" -> 3
@@ -92,97 +92,97 @@ item m:domain.Model =
   let day = case m.scope
     "upcoming" -> m.today+1
     _ -> m.today
-  find(m.tasks,m.editor,domain.Task(0,"",project,day,2,False,"",m.scope == "starred"))
+  find(m.tasks,m.editor,Task(id: 0,title: "",project,day,priority: 2,done: False,notes: "",starred: m.scope == "starred"))
 
-find tasks:List(domain.Task) id fallback = case tasks
+find tasks List(Task) id fallback = case tasks
   [] -> fallback
   [t, ..rest] if t.id == id -> t
   [_, ..rest] -> find(rest,id,fallback)
 
-update m:domain.Model e:domain.Event = case e.name
+update m e Event = case e.name
   "scope" -> navigate(m,e.title)
   "filter" -> filter_rows(m,e.title)
   "order" -> reorder(m,e.title)
-  "toggle" | "star" | "priority" -> domain.Model(..m, tasks: change(m.tasks,e.key,e.name))
+  "toggle" | "star" | "priority" -> Model(..m, tasks: change(m.tasks,e.key,e.name))
   "edit" -> edit(m,e.key)
   "new" -> open_editor(m,0)
   "close" -> open_editor(m,0-1)
   "save" -> save(m,e)
   "delete" -> remove(m,e.key)
   "undo" -> undo(m)
-  "dismiss" -> domain.Model(..m, notice: "", removed: [])
+  "dismiss" -> Model(..m, notice: "", removed: [])
   _ -> m
 
-navigate m:domain.Model scope =
-  scope == "all" || scope == "today" || scope == "upcoming" || scope == "starred" || scope == "p1" || scope == "p2" || scope == "p3" -> domain.Model(..m, scope: scope, filter: "all", editor: 0-1)
+navigate m scope =
+  scope == "all" || scope == "today" || scope == "upcoming" || scope == "starred" || scope == "p1" || scope == "p2" || scope == "p3" -> Model(..m, scope, filter: "all", editor: 0-1)
   _ -> m
 
-filter_rows m:domain.Model filter =
-  filter == "all" || filter == "open" || filter == "done" -> domain.Model(..m, filter: filter)
+filter_rows m filter =
+  filter == "all" || filter == "open" || filter == "done" -> Model(..m, filter)
   _ -> m
 
-reorder m:domain.Model order =
-  order == "day" || order == "priority" || order == "recent" -> domain.Model(..m, order: order)
+reorder m order =
+  order == "day" || order == "priority" || order == "recent" -> Model(..m, order)
   _ -> m
 
-change tasks:List(domain.Task) id action = case tasks
+change tasks List(Task) id action = case tasks
   [] -> []
   [t, ..rest] if t.id == id -> [changed(t,action), ..rest]
   [t, ..rest] -> [t, ..change(rest,id,action)]
 
-changed t:domain.Task action = case action
-  "star" -> domain.Task(..t, starred: !t.starred)
-  "priority" -> domain.Task(..t, priority: t.priority%3+1)
-  "toggle" -> domain.Task(..t, done: !t.done)
+changed t action = case action
+  "star" -> Task(..t, starred: !t.starred)
+  "priority" -> Task(..t, priority: t.priority%3+1)
+  "toggle" -> Task(..t, done: !t.done)
   _ -> t
 
-open_editor m:domain.Model id =
-  id == 0 && full(m) -> domain.Model(..m, notice: "limit", removed: [])
-  _ -> domain.Model(..m, editor: id, notice: "", removed: [])
+open_editor m id =
+  id == 0 && full(m) -> Model(..m, notice: "limit", removed: [])
+  _ -> Model(..m, editor: id, notice: "", removed: [])
 
-full m:domain.Model = count(m.tasks) >= 300 || m.next >= 2147483647
+full m Model = count(m.tasks) >= 300 || m.next >= 2147483647
 
-save m:domain.Model e:domain.Event =
+save m Model e Event =
   m.editor < 0 -> m
-  e.title == "" -> domain.Model(..m, notice: "empty")
-  !attributes(e.project,e.priority,e.day) -> domain.Model(..m, notice: "invalid")
-  m.editor == 0 && full(m) -> domain.Model(..m, notice: "limit")
+  e.title == "" -> Model(..m, notice: "empty")
+  !attributes(e.project,e.priority,e.day) -> Model(..m, notice: "invalid")
+  m.editor == 0 && full(m) -> Model(..m, notice: "limit")
   _ -> store(m,e,item(m))
 
-store m:domain.Model e:domain.Event old:domain.Task =
+store m Model e Event old Task =
   let id = case m.editor
     0 -> m.next
     n -> n
-  let t = domain.Task(id,e.title,e.project,e.day,e.priority,old.done,e.notes,old.starred)
-  m.editor == 0 -> reveal(domain.Model(..m, tasks: [t, ..m.tasks], next: m.next+1),t,"created")
+  let t = Task(id,title: e.title,project: e.project,day: e.day,priority: e.priority,done: old.done,notes: e.notes,starred: old.starred)
+  m.editor == 0 -> reveal(Model(..m, tasks: [t, ..m.tasks], next: m.next+1),t,"created")
   old.id == 0 -> m
-  _ -> reveal(domain.Model(..m, tasks: replace(m.tasks,t)),t,"saved")
+  _ -> reveal(Model(..m, tasks: replace(m.tasks,t)),t,"saved")
 
-replace tasks:List(domain.Task) changed:domain.Task = case tasks
+replace tasks List(Task) changed Task = case tasks
   [] -> []
   [t, ..rest] if t.id == changed.id -> [changed, ..rest]
   [t, ..rest] -> [t, ..replace(rest,changed)]
 
-reveal m:domain.Model t:domain.Task notice =
-  let saved = domain.Model(..m, editor: 0-1, notice: notice, removed: [])
-  !matches(t,m.scope,m.today) -> domain.Model(..saved, scope: "all", filter: "all")
-  !allows(t,m.filter) -> domain.Model(..saved, filter: "all")
+reveal m t notice =
+  let saved = Model(..m, editor: 0-1, notice, removed: [])
+  !matches(t,m.scope,m.today) -> Model(..saved, scope: "all", filter: "all")
+  !allows(t,m.filter) -> Model(..saved, filter: "all")
   _ -> saved
 
-remove m:domain.Model id =
-  let old = find(m.tasks,id,domain.Task(0,"",1,m.today,2,False,"",False))
+remove m Model id =
+  let old = find(m.tasks,id,Task(id: 0,title: "",project: 1,day: m.today,priority: 2,done: False,notes: "",starred: False))
   old.id == 0 -> m
-  _ -> domain.Model(..m, tasks: without(m.tasks,id), editor: 0-1, notice: "deleted", removed: [old])
+  _ -> Model(..m, tasks: without(m.tasks,id), editor: 0-1, notice: "deleted", removed: [old])
 
-without tasks:List(domain.Task) id = case tasks
+without tasks List(Task) id = case tasks
   [] -> []
   [t, ..rest] if t.id == id -> rest
   [t, ..rest] -> [t, ..without(rest,id)]
 
-undo m:domain.Model = case m.removed
-  [t] -> reveal(domain.Model(..m, tasks: [t, ..m.tasks]),t,"")
+undo m Model = case m.removed
+  [t] -> reveal(Model(..m, tasks: [t, ..m.tasks]),t,"")
   _ -> m
 
-edit m:domain.Model id =
+edit m Model id =
   exists(m.tasks,id) -> open_editor(m,id)
   _ -> m

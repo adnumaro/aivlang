@@ -22,7 +22,7 @@ Without a Kit the script says so and exits 2.
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment, on `3ab4616`, it prints `26 closed, 5 open, 0 groups skipped`, with O5 open. With the program taken out of the dispatcher it prints `27 closed, 4 open, 0 groups skipped`. Each count is for the cases recorded at that moment. With the S and N cases below, a server Kit prints `39 closed, 4 open, 1 groups skipped`. With O11 it prints `40 closed, 4 open`, and `39 closed, 5 open` on `95fbd8b`. The open cases are K7 and T1.
 
-N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `57 closed, 7 open, 1 groups skipped` and the native Kit `64 closed, 7 open, 2 groups skipped`. O5 and O11 need `aivk dispatch`, which the native Kit does not have. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, N22, P3 and T1 three times on both. Older native Kits leave these open, and N13 to N17 and N19 too:
+N1 to N3, N5 to N11 and N13 to N19 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `69 closed, 7 open, 1 groups skipped` and the native Kit `76 closed, 7 open, 2 groups skipped`. O5 and O11 need `aivk dispatch`, which the native Kit does not have. The open cases are K7 on the server Kit, N19 on the native Kit, and N20, N22, P3 and T1 three times on both. E1 to E8 need a Kit with the one syntax. The counts of older Kits on this page were taken without them. Older native Kits leave these open, and N13 to N17 and N19 too:
 
 | Kit | Open among N1 to N11 |
 |---|---|
@@ -89,7 +89,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | S1 | `samples/length.toml`, `samples/headers.toml`, `samples/framing.toml` over `outcome/base` | `aivk check` | `fa408c2` | `OK` and `1 outbound sample` | N104, `the host decodes Unknown` |
 | S2 | `samples/good.toml` approved, then `samples/empty.toml`, `samples/commented.toml`, `samples/nocall.toml`, no file, or a file named `samples` | `aivk check` | `fa408c2` | `OK`. `63342c1` refused, and its message gave the digest that clears it | N104 naming the file or the directory, without that digest |
 | S3 | `samples/dotted.toml` with `sku` at `item.sku`, `samples/nobody.toml`, `samples/nothing.toml`, `samples/null.toml` with `sku` at `item` | `aivk check` | `fa408c2` | `OK` and `1 outbound sample` | N104, `request`. For `nothing.toml`, `compares nothing` |
-| S4 | `samples/state.toml` over `outcome/base` | `aivk repair`, `aivk suggest`, `aivk evidence`, `aivk inspect --json` | `fa408c2` | `"ok":true` for a tree that `aivk check` refuses | N104 |
+| S4 | `samples/state.toml` over `outcome/base` | `aivk repair`, `aivk suggest` (no longer a command, so not replayed), `aivk evidence`, `aivk inspect --json` | `fa408c2` | `"ok":true` for a tree that `aivk check` refuses | N104 |
 | S5 | `samples/optional.toml` with `units:Int?@unit` | `aivk check` | `fa408c2` | `OK` and `1 outbound sample` | N104, `No recorded reply has a value at "unit"` |
 | S6 | `samples/forged.toml` | `aivk inspect --samples` | `e861402` | Three replies for a file that has one | N104 without the name |
 | S7 | `samples/good.toml`, and `samples/renamed.toml` with `state:Status` in the manifest | `aivk inspect --samples` | `e861402` | The same listing for both | Two listings |
@@ -99,6 +99,12 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | S11 | `samples/request_key.toml` | `aivk check` | `fa408c2` | N104 with a line that the file wrote, and with the value `secret-value` | N104 naming the field |
 | S12 | `samples/length_text.toml` | `aivk check` | `63342c1` | N104 repeating the recorded `content-length` | N104 without it |
 | S13 | `samples/unseen.toml`, whose text ends with U+3164 | `aivk inspect --samples` | `b430877` | The listing of `samples/good.toml` | A listing that shows `\u3164` |
+| S14 | `samples/shop.toml` with a reply of 100,000 nested lists, over `outcome/base` | `aivk check` | `a00c04da`, and released in dev.3, dev.4 and dev.5 | More than 512 MB in the script that compares it, where the replay stops it. Without a limit it took 43 GB and filled the disk | `OK`, because the sample expects `Unknown` |
+| S15 | Six replies of 40,000 numbers over `outcome/base`, and the Kit killed with signal 9 | `aivk check` | `fa408c2`, and released in dev.3, dev.4 and dev.5 | The script goes on without the Kit | It ends and leaves no result |
+| S16 | A named pipe as `samples/shop.toml` | `aivk check` | `fa408c2`, and released in dev.3, dev.4 and dev.5 | No answer. The replay waits ten seconds | N104, `Expected a regular file` |
+| S17 | Fifteen refusals of `place` over `outcome/base`, each an object of 60,000 keys beside `hint:Int?`, which no reply has | `aivk check` | `6cbac9a6` | `N104 · samples · … Record a smaller reply`, and no reply is too large | The same without that advice, or the field without a value |
+| S18 | none, `docs/research/outbound.md` at that commit | The book | `6cbac9a6` | "A long reply is compared in any form" and "a flat reply of 1 MiB is listed" | The replies for which that is not true, with numbers |
+| S19 | none, a sparse file of 10 GB as `samples/shop.toml` | `aivk check` | `fa408c2`, still open | The Kit takes 3 GB in three seconds and goes on | A refusal by the size, before the file is read |
 | N1 | `targets/alike.json` | `aivk check-targets` | `3c9445d`, declared by its author as a limit | `ok: true` for one tag `a","b` on OTP and two tags on ARM64 | N006 naming the case |
 | N2 | `targets/mark.json` | `aivk check-targets` | `3c9445d`. A comment in the code said that this input ends as incomplete | `ok: true` for four cases, the third with different answers | N006 naming `differs` |
 | N3 | `targets/plain.json` with a program named `docker` that exits 255 | `aivk check-targets` | `3c9445d` | N006 with the rule stopped on every case | N007 |
@@ -142,10 +148,21 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | U8b | `ui/panels.aivl` | `bash bench/escapes/ui.sh` | `887b0657`, still open | Status 139, no frame and no line | A frame, or a line that says why |
 | U8c | none, see below | `just ui-chromium`, `just ui-pixels` | `887b0657`, still open | The checks pass without `slip`, `isPrimary`, `point = null`, `button.focus`, the `ratio` in `half` or the key comparison of `agrees` in `browser.mjs`, and without `thin` in `pack.mjs` | Each removal fails a check by name, or the line is gone |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
+| E1 | `syntax/constant` | `aivk check`, `aivk run` | `f23b6ecc`, unreleased | `OK`, then `admin` for the guest | P012 with a row that compares and a row that binds |
+| E2 | `syntax/side_by_side` | `aivk check` | `f23b6ecc`, unreleased | P007 with `Write Shape = Round \| Paid \| Flat`, which makes `Paid` an alternative of `Shape` | P003 with both readings |
+| E2 | `syntax/twice` | `aivk check` | `f23b6ecc`, unreleased | `OK`. The `Paid` of this module hides the one of `domain` | P008 naming both |
+| E3 | `syntax/deadlock` | `aivk check` | `f23b6ecc`, unreleased | P010 with the annotation and H005 without it, so no program passes | `OK` |
+| E4 | `syntax/swapped` | `aivk check`, `aivk repair` | `83a3b5aa`, unreleased | P008 with `Write Move(to, ..) -> to`, which reads the other field | P009 with a row for the names and one for the places, and no repair |
+| E5 | `syntax/guarded` | `aivk check` | `83a3b5aa`, unreleased | `OK` | T008 |
+| E6 | `syntax/piped` | `aivk check` | `83a3b5aa`, unreleased | `OK`, and the program never ends | T006 |
+| E7 | `syntax/label`, with the row that P012 printed | `aivk check` | `83a3b5aa`, unreleased | T001, because a label counted as a name | `OK` |
+| E8 | `syntax/dollar` | `aivk check` | `83a3b5aa`, unreleased | P007 with `f"total $n"` for an Int | P007 with `f"total $n:d"` |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
 
 S4 to S13 came later and are not in those numbers. On `e861402`, without S6 to S10, the server Kit prints `44 closed, 4 open, 1 groups skipped`. With them it prints `44 closed, 9 open, 1 groups skipped` there and `49 closed, 4 open, 1 groups skipped` with the fixes. With S11 to S13 it prints `49 closed, 8 open, 1 groups skipped` on `b430877` and `53 closed, 4 open, 1 groups skipped` with their fixes. The four are K7 and T1 three times. P1 to P3 came after that. With them the server Kit prints `53 closed, 7 open, 1 groups skipped` on `ce0328c` and `55 closed, 5 open, 1 groups skipped` with the fixes for P1 and P2. S4 replays four commands. The test `tools/cli/tests/verdicts.rs` covers every command of the Kit.
+
+S14 to S16 came with their fix. On dev.5 the server Kit prints `55 closed, 10 open, 1 groups skipped` with them, and `58 closed, 7 open, 1 groups skipped` with the fix. The native Kit prints `67 closed, 7 open, 1 groups skipped`. S17 came with the review of that fix. With it the server Kit prints `58 closed, 8 open, 1 groups skipped` on `6cbac9a6` and `59 closed, 7 open, 1 groups skipped` with the corrected sentence, and the native Kit `68 closed, 7 open, 1 groups skipped`. For S14 and S15 a program named `escript` stands before the real one and ends it at 512 MB, so that an older Kit does not fill the machine. The other open cases are older than this: K7 or N19, N20, N22, P3 and T1 three times.
 
 Cases K1 to K7 use the base and approved projects under `rule/`. The case files hold data only. K6 and K7 carry a wanted change with its own case, except `rule/negated`, so the input isolates the part that no case decides.
 

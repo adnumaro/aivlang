@@ -21,17 +21,11 @@ mod ownership;
 mod recovery;
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const VOTER: &str = r#"
-import aiv/tx
-pub type State { Draft Published }
-pub type Chapter { Chapter(status: State, text: String) }
-pub pure main(key: String, next: Chapter, prior: Result(Chapter, Nil)) -> tx.Decision {
-  case next.text == "" {
-    True -> tx.Reject("empty")
-    False -> tx.Commit
-  }
-}
-"#;
+const CHAPTER: &str = "State = Draft | Published\nChapter(status State, text String)\n";
+const VOTER: &str = "main _key next Chapter _prior =
+  next.text == \"\" -> Reject(\"empty\")
+  _ -> Commit
+";
 const MARK: &str = "private-synthetic-chapter";
 fn random() -> String {
     let mut bytes = [0; 32];
@@ -93,8 +87,9 @@ impl Fixture {
         let project = tempdir().unwrap();
         fs::create_dir(project.path().join("src")).unwrap();
         fs::write(project.path().join("src/main.aivl"), VOTER).unwrap();
+        fs::write(project.path().join("src/domain.aivl"), CHAPTER).unwrap();
         fs::write(project.path().join("aiv.toml"),format!(
-            "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/tx']\n[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{service}'\n{access}"
+            "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/tx','domain']\n[modules.domain]\n[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{service}'\n{access}"
         )).unwrap();
         let f = Self {
             project,

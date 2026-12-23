@@ -3,40 +3,38 @@
     "id": "results",
     "title": "Return and match a failure",
     "intro": "A Result carries success or failure as data. The empty name returns an error code. Both paths lead to a print.",
-    "source": "main!Print = ~p(render(\"\") <> \" / \" <> render(\"Ada\"))\n\nrender input = case check(input)\n  Ok(name) -> f\"Hello $name\"\n  Error(code) -> f\"Error $code\"\n\ncheck name =\n  name == \"\" -> ~e\"missing\"\n  _ -> Ok(name)",
+    "source": "main!Print = print(render(\"\") <> \" / \" <> render(\"Ada\"))\n\nrender input = case check(input)\n  Ok(name) -> f\"Hello $name\"\n  Error(code) -> f\"Error $code\"\n\ncheck name =\n  name == \"\" -> Error(\"missing\")\n  _ -> Ok(name)",
     "output": "Error missing / Hello Ada",
     "operations": [
       {
         "id": "new-error",
         "title": "Construct a failure",
-        "canonical": "~e\"missing\"",
-        "note": "Use the literal form for a simple error code. The Kit rejects the explicit Error constructor in expression position.",
+        "canonical": "Error(\"missing\")",
+        "note": "Error is a constructor with one field. The field can be a code or any other value.",
         "variants": [
           {
-            "code": "~e(\"missing\")",
-            "kind": "historical",
-            "error": "P007"
-          },
-          {
-            "code": "Error(\"missing\")",
-            "kind": "historical",
-            "error": "P007"
-          },
-          {
-            "code": "~error\"missing\"",
+            "code": "~e\"missing\"",
             "kind": "rejected",
-            "error": "P005"
+            "error": "P005",
+            "note": "The sigil of older releases."
           },
           {
-            "code": "~e \"missing\"",
+            "code": "Error \"missing\"",
             "kind": "rejected",
-            "error": "P005"
+            "error": "P003",
+            "note": "A constructor holds its field in parentheses."
+          },
+          {
+            "code": "Err(\"missing\")",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "The name of other languages."
           },
           {
             "code": "Ok(\"missing\")",
             "kind": "different",
-            "note": "Wrap the same string in a success value.",
-            "output": "Hello missing / Hello Ada"
+            "output": "Hello missing / Hello Ada",
+            "note": "Wrap the same string in a success value."
           }
         ]
       },
@@ -44,21 +42,27 @@
         "id": "match-error",
         "title": "Match a failure",
         "canonical": "Error(code)",
-        "note": "The pattern binds the payload. Edition 4 recommends Error here. The shorter sigil also passes in this position.",
+        "note": "The pattern has the same form as the value. It binds the payload.",
         "variants": [
-          {
-            "code": "~e(code)",
-            "kind": "sugar",
-            "note": "The front end expands the sigil to Error before checking the pattern."
-          },
           {
             "code": "Error( code )",
             "kind": "spacing"
           },
           {
-            "code": "~e (code)",
+            "code": "~e(code)",
             "kind": "rejected",
-            "error": "P005"
+            "error": "P005",
+            "note": "A sigil is refused in a pattern too."
+          },
+          {
+            "code": "Err(code)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "Error(code, _)",
+            "kind": "rejected",
+            "error": "T001"
           }
         ]
       },
@@ -74,13 +78,14 @@
           },
           {
             "code": "_ -> Ok(name,)",
-            "kind": "historical",
+            "kind": "rejected",
             "error": "P007"
           },
           {
             "code": "_ -> name",
             "kind": "rejected",
-            "error": "T001"
+            "error": "T001",
+            "note": "The first row gives a Result, so this row does too."
           }
         ]
       }

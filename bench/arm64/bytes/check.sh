@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compare the same Edition 4 program with independent UTF-8 byte and scalar counts.
+# Compare the same program with independent UTF-8 byte and scalar counts.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 source bench/arm64/strings/common.sh
@@ -8,7 +8,6 @@ trap 'rm -r "$dir"' EXIT
 mkdir -p "$dir/src"
 cp bench/arm64/bytes/main.aivl "$dir/src/"
 cat > "$dir/aiv.toml" <<'END'
-edition = 4
 entry = "main"
 [modules.main]
 imports = ["aiv/console","aiv/text"]
@@ -59,7 +58,6 @@ echo 'OTP and ARM64 passed 27 UTF-8 byte and scalar checks including 4095, 4096 
 # Check the public spelling and type on both targets with no grants.
 mkdir -p "$dir/rejected/src"
 cat > "$dir/rejected/aiv.toml" <<'END'
-edition = 4
 entry = "main"
 [modules.main]
 imports = ["aiv/json","aiv/text"]

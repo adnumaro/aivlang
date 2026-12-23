@@ -3,19 +3,19 @@ main row =
   let want = row@want("")
   #{starts:starts_x(s),rotated:rotated(s,want),framed:framed(s,want),suffix:suffix_tag(s,want)}
 
-starts_x s:String = case s
+starts_x s = case s
   "X" as p <> t if p <> t == s -> True
   _ -> False
 
-rotated s:String want:String = case s
+rotated s want = case s
   "\u{e9}" as p <> t if t <> p == want -> True
   _ -> False
 
-framed s:String want:String = case s
+framed s want = case s
   "\u{ffff}" as p <> t if p <> t <> p == want -> True
   "B" as p <> t if p <> t <> p == want -> True
   _ -> False
 
-suffix_tag s:String want:String = case s
+suffix_tag s want = case s
   "Z" as p <> t if p == "Z" && t <> "!" == want -> True
   _ -> False

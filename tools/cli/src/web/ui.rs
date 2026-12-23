@@ -274,13 +274,13 @@ view = "screen.view"
 update = "screen.update"
 "#;
     const SCREEN: &str =
-        "view item:domain.Projection = ui.Text(\"heading\", helper.label(item.title))
-update item:domain.Projection form:domain.Form = domain.Projection(form.caption)";
-    const TYPES: &str = "pub type Projection { Projection(title: String) }
-pub type Alternate { Alternate(title: String) }
-pub type Form { Form(caption: String) }
-pub type Node { Text(String, String) }";
-    const HELPER: &str = "label title:String = title";
+        "view item Projection = Text(style: \"heading\", value: helper.label(item.title))
+update item Projection form Form = Projection(form.caption)";
+    const TYPES: &str = "Projection(title String)
+Alternate(title String)
+Form(caption String)
+Plain(style String, value String)";
+    const HELPER: &str = "label title String = title";
 
     fn compile(
         config: &str,
@@ -323,7 +323,6 @@ pub type Node { Text(String, String) }";
     fn only_a_guarded_single_resource_can_reserve_the_ui_routes() {
         let config = format!("{TASKS}{HANDLERS}");
         for invalid in [
-            config.replace("edition = 4", "edition = 3"),
             config.replace("[postgres]\nrole = \"aiv_tasks\"", ""),
             config.replace("[access]", "[access]\npublish = 'status'\nminimum = 2"),
             config.replace("[web.post]", "[web.post]\nui = 'task.estimate'"),
@@ -364,15 +363,9 @@ pub type Node { Text(String, String) }";
     fn page_requires_exact_nominal_types_and_member_visibility() {
         let config = format!("{TASKS}{HANDLERS}");
         for screen in [
-            SCREEN.replace("ui.Text", "domain.Text"),
-            SCREEN.replace(
-                "update item:domain.Projection",
-                "update item:domain.Alternate",
-            ),
-            SCREEN.replace(
-                "domain.Projection(form.caption)",
-                "domain.Alternate(form.caption)",
-            ),
+            SCREEN.replace("Text", "Plain"),
+            SCREEN.replace("update item Projection", "update item Alternate"),
+            SCREEN.replace("Projection(form.caption)", "Alternate(form.caption)"),
         ] {
             reject(&config, TYPES, &screen, "H001");
         }
@@ -383,21 +376,21 @@ pub type Node { Text(String, String) }";
             &impure,
             TYPES,
             &SCREEN.replace(
-                "domain.Form = ",
-                "domain.Form!Print =\n  let _ = ~p\"unexpected\"\n  ",
+                "form Form = ",
+                "form Form!Print =\n  let _ = print(\"unexpected\")\n  ",
             ),
             "P420",
         );
-        let fixed = "view item:domain.Projection = ui.Text(\"heading\", \"page\")\nupdate item:domain.Projection form:domain.Form = item";
+        let fixed = "view item Projection = Text(style: \"heading\", value: \"page\")\nupdate item Projection form Form = item";
         for field in [
-            "notes: String",
-            "absent: String",
-            "effort: String",
-            "status: String",
+            "notes String",
+            "absent String",
+            "effort String",
+            "status String",
         ] {
             reject(
                 &config,
-                &TYPES.replace("Projection(title: String)", &format!("Projection({field})")),
+                &TYPES.replace("Projection(title String)", &format!("Projection({field})")),
                 fixed,
                 "H002",
             );
@@ -413,24 +406,24 @@ pub type Node { Text(String, String) }";
     #[test]
     fn form_is_closed_bounded_and_excludes_browser_and_host_controls() {
         let config = format!("{TASKS}{HANDLERS}");
-        let fixed = SCREEN.replace("domain.Projection(form.caption)", "item");
-        let fields = |s: &str| TYPES.replace("caption: String", s);
+        let fixed = SCREEN.replace("Projection(form.caption)", "item");
+        let fields = |s: &str| TYPES.replace("caption String", s);
         for name in [
             "csrf", "version", "token", "id", "key", "action", "submit", "method", "target",
             "enctype", "reset",
         ] {
-            reject(&config, &fields(&format!("{name}: String")), &fixed, "H001");
+            reject(&config, &fields(&format!("{name} String")), &fixed, "H001");
         }
         for field in [
-            "caption: Int",
-            "caption: Result(String, Nil)",
-            "caption: Projection",
+            "caption Int",
+            "caption Result(String, Nil)",
+            "caption Projection",
         ] {
             reject(&config, &fields(field), &fixed, "H001");
         }
         let inputs = |n: usize| {
             (0..n)
-                .map(|i| format!("n_{i}: String"))
+                .map(|i| format!("n_{i} String"))
                 .collect::<Vec<_>>()
                 .join(", ")
         };
@@ -438,20 +431,20 @@ pub type Node { Text(String, String) }";
         reject(&config, &fields(&inputs(17)), &fixed, "H001");
         compile(
             &config,
-            &fields(&format!("{}: String", "a".repeat(48))),
+            &fields(&format!("{} String", "a".repeat(48))),
             &fixed,
             HELPER,
         )
         .unwrap();
         reject(
             &config,
-            &fields(&format!("{}: String", "a".repeat(49))),
+            &fields(&format!("{} String", "a".repeat(49))),
             &fixed,
             "H001",
         );
         reject(
             &config,
-            &TYPES.replace("Form(caption: String)", "Form"),
+            &TYPES.replace("Form(caption String)", "Form = Form"),
             &fixed,
             "D004",
         );
@@ -467,7 +460,7 @@ pub type Node { Text(String, String) }";
         for bad in ["['notes']", "['caption','caption']", "['csrf']"] {
             reject(&format!("{config}multiline={bad}"), TYPES, SCREEN, "H001");
         }
-        let types = TYPES.replace("caption: String", "title: String");
+        let types = TYPES.replace("caption String", "title String");
         let view = SCREEN.replace("form.caption", "form.title");
         let check =
             |extra: &str| compile(&format!("{config}{extra}"), &types, &view, HELPER).unwrap();
@@ -518,11 +511,11 @@ pub type Node { Text(String, String) }";
             policy(&compile(&config, TYPES, SCREEN, HELPER).unwrap())
         );
         for other in [
-            compile(&config, TYPES, SCREEN, "label title:String = \"new\"").unwrap(),
+            compile(&config, TYPES, SCREEN, "label title String = \"new\"").unwrap(),
             compile(
                 &config,
                 TYPES,
-                &SCREEN.replace("domain.Projection(form.caption)", "item"),
+                &SCREEN.replace("Projection(form.caption)", "item"),
                 HELPER,
             )
             .unwrap(),
@@ -544,7 +537,7 @@ pub type Node { Text(String, String) }";
         let config = format!("{TASKS}{HANDLERS}")
             .replace("[\"view\", \"update\"]", "[\"view\", \"update\", \"row\"]");
         let screen =
-            format!("{SCREEN}\nrow item:domain.Alternate = ui.Text(\"heading\", item.title)");
+            format!("{SCREEN}\nrow item Alternate = Text(style: \"heading\", value: item.title)");
         let listed = format!("{config}row = 'screen.row'");
         let app = compile(&listed, TYPES, &screen, HELPER).unwrap();
         let page = &app.web.as_ref().unwrap().report["ui"];
@@ -576,10 +569,10 @@ pub type Node { Text(String, String) }";
             let bad = config.clone() + &format!("row = \"{operation}\"");
             reject(&bad, TYPES, &screen, "H001");
         }
-        let text = screen.replace("ui.Text(\"heading\", item.title)", "item.title");
+        let text = screen.replace("Text(style: \"heading\", value: item.title)", "item.title");
         reject(&listed, TYPES, &text, "H001");
-        for field in ["notes: String", "absent: String"] {
-            let types = TYPES.replace("Alternate(title: String)", &format!("Alternate({field})"));
+        for field in ["notes String", "absent String"] {
+            let types = TYPES.replace("Alternate(title String)", &format!("Alternate({field})"));
             let fixed = screen.replace("item.title)", "\"fixed\")");
             let fixed = fixed.replace("helper.label(\"fixed\")", "helper.label(item.title)");
             reject(&listed, &types, &fixed, "H002");
@@ -606,17 +599,17 @@ pub type Node { Text(String, String) }";
         let root = std::path::Path::new("../../examples/catalog");
         let mut sources = project::load(root).unwrap();
         let screen = sources.get_mut("screen").unwrap();
-        *screen = screen.replace("row entry:", "plain entry:")
+        *screen = screen.replace("row entry ", "plain entry ")
             + r#"
-spin n:Int = case n < 0
-  True -> ui.Empty
-  False -> spin(n + 1)
+spin n =
+  n < 0 -> Empty
+  _ -> spin(n + 1)
 
-grow items:List(Int) = case items
-  [] -> ui.Empty
+grow items = case items
+  [] -> Empty
   _ -> grow([1, ..items])
 
-row entry:domain.Summary = case entry.title
+row entry Summary = case entry.title
   "slow" -> spin(0)
   "large" -> grow([1])
   _ -> plain(entry)

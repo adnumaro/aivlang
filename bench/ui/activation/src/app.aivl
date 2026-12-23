@@ -1,11 +1,11 @@
 main = start(0)
 
-start initial:Int = domain.Model("Ready",initial)
+start initial = Model(value: "Ready",step: initial)
 
-receive m:domain.Model name:String key:Int value:String =
-  m.step > 0 -> domain.Model(expected(probes(),m.step),m.step+1)
-  name == "pick" && value == "Ask" && m.value == "Ask" -> domain.Model("Twice",0)
-  name == "pick" -> domain.Model(value,0)
+receive m Model name key Int value =
+  m.step > 0 -> Model(value: expected(probes,m.step),step: m.step+1)
+  name == "pick" && value == "Ask" && m.value == "Ask" -> Model(value: "Twice",step: 0)
+  name == "pick" -> Model(value,step: 0)
   _ -> m
 
 expected taps step = case taps
@@ -15,7 +15,7 @@ expected taps step = case taps
 
 action token label key = compose.button(token,label,"pick",key,label,False,[])
 
-view m:domain.Model width:Int =
+view m Model width Int =
   let slot = compose.group("slot",[action("flex","Flex",1)])
   let empty = compose.group("empty",[action("flex","Empty",2)])
   let thin = compose.group("thin",[action("flex","Thin",7)])
@@ -47,44 +47,44 @@ asked current =
   let status = compose.text("status",current)
   let veil = case current == "Ask"
     True -> compose.group("veil",[])
-    False -> ui.Empty
+    False -> Empty
   [action("ask","Ask",20),veil,status]
 
 box token x y w h =
   let base = compose.rule(token)
-  design.Rule(..base,dx: x,dy: y,width: w,height: h,fill: 14540253,align: design.Center)
+  Rule(..base,dx: x,dy: y,width: w,height: h,fill: 14540253,align: Center)
 
-draw m:domain.Model w:Int h:Int =
+draw m w h =
   let base = compose.rule("page")
-  let page = design.Rule(..base,axis: design.Layer,fill: 16777215)
+  let page = Rule(..base,axis: Layer,fill: 16777215)
   let slot = box("slot",20,10,100,60)
   let empty = box("empty",150,10,12,14)
   let thin = box("thin",190,10,20,60)
-  let rules = [page,design.Rule(..slot,pad: padding(w)),design.Rule(..empty,pad: 10),design.Rule(..thin,pad: 10),compose.rule("flex"), ..positions(w,h)]
-  layout.project(view(m,w),rules,w,h)
+  let rules = [page,Rule(..slot,pad: padding(w)),Rule(..empty,pad: 10),Rule(..thin,pad: 10),compose.rule("flex"), ..positions(w,h)]
+  m,w |> view layout.project(rules,w,h)
 
 positions w h =
   let front = box("front",40,100,120,40)
-  let layers = [box("stack",230,90,80,40),box("mask",230,230,80,40),box("status",20,220,180,40), ..covers()]
+  let layers = [box("stack",230,90,80,40),box("mask",230,230,80,40),box("status",20,220,180,40), ..covers]
   let clipped = [box("edge",w-40,170,80,40),box("left",0-79,170,80,40),box("top",220,0-39,80,40),box("bottom",80,h-1,80,40), ..layers]
-  let fixed = [box("back",20,80,200,80),design.Rule(..front,radius: 20), ..clipped]
+  let fixed = [box("back",20,80,200,80),Rule(..front,radius: 20), ..clipped]
   [box("outside",w,0,80,40),box("west",0-80,170,80,40),box("north",220,0-40,80,40),box("south",80,h,80,40), ..fixed]
 
 covers =
   let glass = box("glass",320,230,80,40)
   let bare = box("bare",230,20,80,40)
   let hollow = box("void",230,275,80,40)
-  let empty = [design.Rule(..hollow,fill: 0-1,pad: 20),box("dot",0,0,0,0),box("real",230,275,80,40)]
-  let ghost = [box("under",230,20,80,40),design.Rule(..bare,fill: 0-1),design.Rule(..glass,fill: 0-1), ..secret(empty)]
+  let empty = [Rule(..hollow,fill: 0-1,pad: 20),box("dot",0,0,0,0),box("real",230,275,80,40)]
+  let ghost = [box("under",230,20,80,40),Rule(..bare,fill: 0-1),Rule(..glass,fill: 0-1), ..secret(empty)]
   let half = [box("half",320,90,80,40),box("lid",360,90,40,40),box("rim",372,10,80,40),box("flap",372,10,40,40)]
   let own = [box("clear",320,230,80,40),box("ask",120,270,80,40),box("veil",110,265,100,50), ..half]
   join(ghost,own)
 
 secret rest =
-  let shy = design.Rule(..box("shy",10,170,80,40),align: design.Start,fill: 0-1)
-  let gone = design.Rule(..shy,token: "gone",dx: 0-50,dy: 270,width: 150)
-  let tall = design.Rule(..shy,token: "tall",dx: 100,pad: 20,align: design.Center)
-  let wide = design.Rule(..shy,token: "wide",dx: 190,width: 38,size: 64)
+  let shy = Rule(..box("shy",10,170,80,40),align: Start,fill: 0-1)
+  let gone = Rule(..shy,token: "gone",dx: 0-50,dy: 270,width: 150)
+  let tall = Rule(..shy,token: "tall",dx: 100,pad: 20,align: Center)
+  let wide = Rule(..shy,token: "wide",dx: 190,width: 38,size: 64)
   let below = [box("low",10,170,80,40),box("hood",10,170,30,40),box("far",20,270,80,40),box("flat",100,170,80,40),box("slim",190,170,80,40)]
   join(below,[shy,gone,tall,wide, ..rest])
 
@@ -96,7 +96,7 @@ padding width =
   width < 412 -> 30
   _ -> 10
 
-keyboard step:Int focus:String value:String =
+keyboard step focus value =
   step == 0 -> focus == "Flex" && value == "Ready"
   step == 1 -> focus == "" && value == "Ready"
   step == 2 -> focus == "Back" && value == "Back"

@@ -1,18 +1,18 @@
-main = machine.store(machine.base(),machine.base()+16)
+main = machine.store(machine.base,machine.base+16)
 
-mark = machine.load(machine.base())
+mark = machine.load(machine.base)
 
 reset p =
-  p < machine.base()+16 || p > mark() || p % 8 != 0 -> halt(119)
-  _ -> machine.store(machine.base(),p)
+  p < machine.base+16 || p > mark || p % 8 != 0 -> halt(119)
+  _ -> machine.store(machine.base,p)
 
 alloc n =
-  let p = mark()
-  n < 0 || n > machine.base()+134217728-p -> full()
+  let p = mark
+  n < 0 || n > machine.base+134217728-p -> full
   _ -> reserve(p,(n+7)/8*8)
 
 reserve p n =
-  let _ = machine.store(machine.base(),p+n)
+  let _ = machine.store(machine.base,p+n)
   p
 
 full =
@@ -49,7 +49,7 @@ previous dst src n =
   let _ = machine.put(dst+n,machine.byte(src+n))
   backwards(dst,src,n)
 
-join left:String right:String =
+join left right =
   let a = machine.ptr(left)
   let b = machine.ptr(right)
   let x = machine.load(a)
@@ -70,7 +70,7 @@ count p n =
   p == 0 -> n
   _ -> count(machine.load(p+8),n+1)
 
-println s:String =
+println s =
   let p = machine.ptr(s)
   let _ = write(p+8,machine.load(p))
   let _ = write(machine.ptr("\n")+8,1)

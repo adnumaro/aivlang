@@ -16,18 +16,18 @@ decimal n =
   _ -> "0"
 
 palette id =
-  id == 1 -> domain.Palette("Bauhaus",compose.rgb(255,244,218),compose.rgb(252,74,38),compose.rgb(255,180,28),compose.rgb(247,126,168),compose.rgb(31,46,124))
-  id == 2 -> domain.Palette("Laguna",compose.rgb(225,243,235),compose.rgb(15,57,79),compose.rgb(3,148,142),compose.rgb(111,222,193),compose.rgb(231,233,90))
-  id == 3 -> domain.Palette("Duna",compose.rgb(251,227,201),compose.rgb(120,39,39),compose.rgb(214,87,53),compose.rgb(253,149,91),compose.rgb(249,194,133))
-  _ -> domain.Palette("Neón",compose.rgb(239,234,255),compose.rgb(46,27,84),compose.rgb(108,75,252),compose.rgb(189,156,255),compose.rgb(216,247,83))
+  id == 1 -> Palette(name: "Bauhaus",base: compose.rgb(255,244,218),a: compose.rgb(252,74,38),b: compose.rgb(255,180,28),c: compose.rgb(247,126,168),d: compose.rgb(31,46,124))
+  id == 2 -> Palette(name: "Laguna",base: compose.rgb(225,243,235),a: compose.rgb(15,57,79),b: compose.rgb(3,148,142),c: compose.rgb(111,222,193),d: compose.rgb(231,233,90))
+  id == 3 -> Palette(name: "Duna",base: compose.rgb(251,227,201),a: compose.rgb(120,39,39),b: compose.rgb(214,87,53),c: compose.rgb(253,149,91),d: compose.rgb(249,194,133))
+  _ -> Palette(name: "Neón",base: compose.rgb(239,234,255),a: compose.rgb(46,27,84),b: compose.rgb(108,75,252),c: compose.rgb(189,156,255),d: compose.rgb(216,247,83))
 
-color p:domain.Palette i =
+color p Palette i =
   i%4 == 0 -> p.a
   i%4 == 1 -> p.b
   i%4 == 2 -> p.c
   _ -> p.d
 
-art m:domain.Model =
+art m Model =
   let token = case m.night
     True -> "sculpture"
     False -> "art"
@@ -37,7 +37,7 @@ discs i n =
   i == n -> []
   _ -> [compose.group("disc" <> number(i),[]), ..discs(i+1,n)]
 
-layers m:domain.Model w h tail =
+layers m Model w h tail =
   let size = case w < h
     True -> w
     False -> h
@@ -45,19 +45,19 @@ layers m:domain.Model w h tail =
     True -> "sculpture"
     False -> "art"
   let base = compose.rule(token)
-  [design.Rule(..base,axis: design.Layer), ..stack(m,palette(m.palette),size,w,h,0,tail)]
+  [Rule(..base,axis: Layer), ..stack(m,palette(m.palette),size,w,h,0,tail)]
 
-stack m:domain.Model p size w h i tail =
+stack m Model p size w h i tail =
   i == m.layers -> tail
   _ -> [disc(m,p,size,w,h,i), ..stack(m,p,size,w,h,i+1,tail)]
 
-disc m:domain.Model p size w h i =
+disc m Model p size w h i =
   let t = i*100/(m.layers-1)
   let d = diameter(m.form,size,t)
   let x = (w-d)/2 + horizontal(m.form,size,t)
   let y = (h-d)/2 + vertical(m.form,size,t)
   let base = compose.rule("disc" <> number(i))
-  design.Rule(..base,width: d,height: d,dx: x,dy: y,radius: d/2,fill: color(p,i+m.edition-1))
+  Rule(..base,width: d,height: d,dx: x,dy: y,radius: d/2,fill: color(p,i+m.edition-1))
 
 diameter form s t =
   form == 2 -> s*(100-86*t/100)/100

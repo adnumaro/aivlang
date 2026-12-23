@@ -26,26 +26,15 @@ fn run(args: &[&str], body: &str, imports: &str, success: bool) -> String {
 fn immutable_maps_preserve_nested_values_and_old_versions() {
     let output = run(
         &["run"],
-        r#"import aiv/dict
-import aiv/console
-
-fn checks() {
+        r#"main!Print = case checks
+  True -> print("ok")
+  False -> print("invalid")
+checks =
   let key = #(1, 2)
-  let d = dict.insert(dict.new(), key, Error(Nil))
+  let d = dict.insert(dict.new, key, Error(Nil))
   let updated = dict.insert(d, key, Ok(9))
   let deleted = dict.delete(updated, key)
-  dict.size(d) == 1 && dict.size(updated) == 1 && dict.size(deleted) == 0
-  && dict.get(d, key) == Ok(Error(Nil)) && dict.get(updated, key) == Ok(Ok(9))
-  && dict.get(deleted, key) == Error(Nil)
-  && dict.delete(updated, #(2, 1)) == updated
-}
-
-pub command main() -> Nil ! {Print} {
-  case checks() {
-    True -> console.println("ok")
-    False -> console.println("invalid")
-  }
-}"#,
+  dict.size(d) == 1 && dict.size(updated) == 1 && dict.size(deleted) == 0 && dict.get(d, key) == Ok(Error(Nil)) && dict.get(updated, key) == Ok(Ok(9)) && dict.get(deleted, key) == Error(Nil) && dict.delete(updated, #(2, 1)) == updated"#,
         "'aiv/dict','aiv/console'",
         true,
     );
@@ -56,7 +45,7 @@ pub command main() -> Nil ! {Print} {
 fn dictionary_import_does_not_grant_effects_or_expose_raw_entries() {
     let report: Value = serde_json::from_str(&run(
         &["context", "main", "--json", "--types"],
-        "import aiv/dict\npub pure main() -> dict.Dict(Int, String) { dict.new() }",
+        "main = dict.new, 1, \"a\" |> dict.insert dict.delete(1)",
         "'aiv/dict'",
         true,
     ))
@@ -74,21 +63,18 @@ fn dictionary_import_does_not_grant_effects_or_expose_raw_entries() {
 #[test]
 fn wrong_key_or_value_private_constructor_and_missing_permission_fail() {
     for expr in [
-        r#"dict.get(dict.insert(dict.new(), 1, 2), "bad")"#,
-        r#"dict.insert(dict.insert(dict.new(), 1, 2), 1, "bad")"#,
-        "dict.put(1, Error(Nil), dict.new())",
-        "dict.Dict()",
+        r#"dict.new, 1, 2 |> dict.insert dict.get("bad")"#,
+        r#"dict.new, 1, 2 |> dict.insert dict.insert(1, "bad")"#,
+        "dict.put(1, Error(Nil), dict.new)",
+        "Dict",
     ] {
-        let src = format!("import aiv/dict\npub pure main() {{ {expr} }}");
-        assert!(run(&["check"], &src, "'aiv/dict'", false).contains("T001"));
+        let src = format!("main = {expr}");
+        let refusal = run(&["check"], &src, "'aiv/dict'", false);
+        assert!(refusal.starts_with("T001"), "{refusal}");
     }
+    let refusal = run(&["check"], "main = dict.size(dict.new)", "", false);
     assert!(
-        run(
-            &["check"],
-            "import aiv/dict\npub pure main() { dict.size(dict.new()) }",
-            "",
-            false
-        )
-        .contains("A002")
+        refusal.starts_with("T001 · main has no module dict."),
+        "{refusal}"
     );
 }

@@ -1,5 +1,5 @@
 {
-  "manifest": "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\",\"board\"]\nimports = [\n  \"aiv/console\",\"aiv/text\",\"aiv/json\",\"aiv/observe\",\n  \"aiv/list\",\"aiv/dict\",\"aiv/flow\",\"aiv/ui\",\"aiv/tx\",\n  \"aiv/protocol\",\"aiv/clock\",\"aiv/store\"\n]\ngrants = [\"Print\", \"Trace\", \"Clock\", \"Read\", \"Write\"]",
+  "manifest": "entry = \"main\"\n[modules.main]\nexports = [\"main\",\"board\"]\nimports = [\n  \"aiv/console\",\"aiv/text\",\"aiv/json\",\"aiv/observe\",\n  \"aiv/list\",\"aiv/dict\",\"aiv/flow\",\"aiv/ui\",\"aiv/tx\",\n  \"aiv/protocol\",\"aiv/clock\",\"aiv/store\"\n]\ngrants = [\"Print\", \"Trace\", \"Clock\", \"Read\", \"Write\"]",
   "replacement": "town <> \" / \" <> gate",
   "prelude": [
     [
@@ -24,8 +24,8 @@
     ],
     [
       "Nil",
-      "The single value Nil. A print returns it. Nil also marks absence in Result(T,Nil).",
-      "effectful-helper"
+      "The single value Nil. It marks absence in Result(T, Nil).",
+      "typed-result"
     ],
     [
       "List(a)",
@@ -33,8 +33,8 @@
       "type-variables"
     ],
     [
-      "Result(a,b)",
-      "A success carries a and a failure carries b. Construct with Ok and ~e, then match both cases.",
+      "Result(a, b)",
+      "A success carries a and a failure carries b. Build it with Ok or Error, then match both cases.",
       "typed-result"
     ],
     [
@@ -50,8 +50,8 @@
   ],
   "shapes": [
     [
-      "#(String,Int)",
-      "Tuple with fixed arity. Use .0 and .1 to access positions.",
+      "#(String, Int)",
+      "A tuple with a fixed number of positions. Use .0 and .1 to read them.",
       "typed-pair"
     ],
     [
@@ -61,27 +61,27 @@
     ],
     [
       "Seat",
-      "A local sum type names alternatives. Each constructor can carry its own payload.",
+      "A type of this module lists its alternatives. Each constructor can carry its own values.",
       "local-variants"
     ],
     [
       "domain.Seat",
-      "A public record has a module-qualified identity. A matching field list alone does not make two types interchangeable.",
+      "A type of another module. Write its module only when two modules declare a Seat. The same list of fields does not make two types interchangeable.",
       "domain-records"
     ],
     [
-      "dict.Dict(String,List(String))",
-      "A parameterized dictionary from an imported module. Lookups return Result.",
+      "Dict(String, List(String))",
+      "A dictionary from an imported module, with the type of its keys and values. A lookup returns a Result.",
       "typed-dictionary"
     ],
     [
       "fn(a) -> b",
-      "Function shape shown by the Kit. Ordinary higher-order parameters are restricted. Specific built-ins accept named pure callbacks.",
+      "The shape of a function, as the Kit prints it. Source never writes it. Some built-ins accept named pure callbacks.",
       "pure-flow"
     ],
     [
-      "Result(domain.Page,Nil)",
-      "A transaction receives Ok(old) or Error(Nil). The wire schema accepts only a subset of language types.",
+      "Result(Page, Nil)",
+      "A transaction receives Ok(old) or Error(Nil). The wire schema accepts only some of the types of the language.",
       "server-setup"
     ]
   ]

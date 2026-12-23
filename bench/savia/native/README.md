@@ -1,6 +1,6 @@
 # Savia on Linux ARM64
 
-The terminal is a second renderer for the [Savia screen](../../../examples/savia/src/screen.aivl). It runs the same Edition 4 view, model and event handling as the browser. The [build script](run.sh) copies the original sources and manifest into a temporary directory, changes the entry and grants only [terminal.aivl](terminal.aivl) access to the console and machine. Aiv emits a statically linked Linux AArch64 executable. It runs without a browser, Swift, JavaScript, BEAM or an application server.
+The terminal is a second renderer for the [Savia screen](../../../examples/savia/src/screen.aivl). It runs the same view, model and event handling as the browser. The [build script](run.sh) copies the original sources and manifest into a temporary directory, changes the entry and grants only [terminal.aivl](terminal.aivl) access to the console and machine. Aiv emits a statically linked Linux AArch64 executable. It runs without a browser, Swift, JavaScript, BEAM or an application server.
 
 ## Try it
 

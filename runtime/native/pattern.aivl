@@ -1,4 +1,4 @@
-matches text:String regex:String =
+matches text regex =
   let input = machine.ptr(text)
   let source = machine.ptr(regex)
   let size = machine.load(source)
@@ -10,7 +10,7 @@ check_input length =
   length > 4096 -> unsupported("ARM64 R118 · matches() supports at most 4096 input bytes.\n")
   _ -> 0
 
-unsupported message:String =
+unsupported message =
   let p = machine.ptr(message)
   report(p+8,machine.load(p))
 
@@ -26,7 +26,7 @@ fold c enabled =
   !enabled -> c
   c >= 65 && c <= 90 -> c+32
   c < 128 -> c
-  _ -> unicode_fold(c,machine.ptr(casefold.ranges()))
+  _ -> unicode_fold(c,machine.ptr(casefold.ranges))
 
 unicode_fold c table = search_fold(c,table+8,0,machine.load(table)/12)
 
@@ -91,9 +91,9 @@ choice builder a b =
 expression builder stop base chain alternatives depth ignore =
   let p = machine.load(builder)
   let b = machine.byte(p)
-  p == stop && depth != 0 -> unsupported_form()
+  p == stop && depth != 0 -> unsupported_form
   p == stop -> choice(builder,alternatives,chain)
-  b == 41 && depth == 0 -> unsupported_form()
+  b == 41 && depth == 0 -> unsupported_form
   b == 41 -> move(builder,p+1,choice(builder,alternatives,chain))
   b == 124 -> expression(builder,stop,base,move(builder,p+1,base),choice(builder,alternatives,chain),depth,ignore)
   _ -> expression(builder,stop,base,term(builder,p,stop,chain,depth,ignore),alternatives,depth,ignore)
@@ -104,7 +104,7 @@ term builder p stop chain depth ignore =
   b == 40 -> group(builder,group_start(p,stop),stop,chain,depth,ignore)
   b == 91 -> bracket(builder,p+1,stop,chain,ignore)
   b == 92 -> escaped(builder,p+1,chain)
-  b == 63 || b == 42 || b == 43 || b == 123 || b == 125 || b == 93 -> unsupported_form()
+  b == 63 || b == 42 || b == 43 || b == 123 || b == 125 || b == 93 -> unsupported_form
   b == 94 -> assertion(builder,p,chain,3)
   b == 36 -> assertion(builder,p,chain,4)
   b == 46 -> single(builder,p+1,chain,7,0)
@@ -113,7 +113,7 @@ term builder p stop chain depth ignore =
 assertion builder p chain op = move(builder,p+1,emit(builder,op,chain,0))
 
 literal builder p chain c ignore =
-  c < 0 -> unsupported_form()
+  c < 0 -> unsupported_form
   _ -> single(builder,p+codec.width(c),chain,16+fold(c,ignore),0)
 
 escape c =
@@ -135,7 +135,7 @@ escaped builder p chain =
   b == 98 -> assertion(builder,p,chain,6)
   b == 100 -> single(builder,p+1,chain,8,digits(0))
   b == 122 -> assertion(builder,p,chain,5)
-  escape(b) < 0 -> unsupported_escape()
+  escape(b) < 0 -> unsupported_escape
   _ -> single(builder,p+1,chain,16+escape(b),0)
 
 group_start p stop =
@@ -157,10 +157,10 @@ bracket builder p stop chain ignore =
 members builder p stop chain ignore op items =
   let b = machine.byte(p)
   let c = scalar_at(p,stop)
-  c < 0 || b == 91 -> unsupported_form()
-  b == 93 && (items == 0 || named(machine.load(builder+16),p-1)) -> unsupported_form()
+  c < 0 || b == 91 -> unsupported_form
+  b == 93 && (items == 0 || named(machine.load(builder+16),p-1)) -> unsupported_form
   b == 93 -> single(builder,p+1,chain,op,items)
-  b == 92 && machine.byte(p+1) == 100 && range_follows(p+2,stop) -> unsupported_form()
+  b == 92 && machine.byte(p+1) == 100 && range_follows(p+2,stop) -> unsupported_form
   b == 92 && machine.byte(p+1) == 100 -> members(builder,p+2,stop,chain,ignore,op,digits(items))
   b == 92 -> member(builder,p+2,stop,chain,ignore,op,items,escaped_scalar(p+1))
   _ -> member(builder,p+codec.width(c),stop,chain,ignore,op,items,c)
@@ -170,8 +170,8 @@ named first last =
   first < last && b == machine.byte(last) && (b == 58 || b == 46 || b == 61)
 
 escaped_scalar p =
-  escape(machine.byte(p)) < 0 -> unsupported_escape()
-  _ -> escape(machine.byte(p))
+  escape(machine.byte(p)) < 0 -> unsupported_escape
+  _ -> p |> machine.byte escape
 
 range_follows p stop = p+1 < stop && machine.byte(p) == 45 && machine.byte(p+1) != 93
 
@@ -181,12 +181,12 @@ member builder p stop chain ignore op items c =
 
 range builder p stop chain ignore op items first =
   let last = scalar_at(p,stop)
-  machine.byte(p) == 91 -> unsupported_form()
+  machine.byte(p) == 91 -> unsupported_form
   machine.byte(p) == 92 -> finish_range(builder,p+2,stop,chain,ignore,op,items,first,escaped_scalar(p+1))
   _ -> finish_range(builder,p+codec.width(last),stop,chain,ignore,op,items,first,last)
 
 finish_range builder p stop chain ignore op items first last =
-  last < first -> unsupported_form()
+  last < first -> unsupported_form
   last >= 128 -> unsupported("ARM64 R118 · matches() supports only ASCII ranges.\n")
   _ -> members(builder,p,stop,chain,ignore,op,expand(first,last,items,ignore))
 
@@ -233,15 +233,15 @@ number builder p value =
 bounds builder p chain op arg =
   let minimum = number(builder,p,0)
   let comma = machine.load(builder)
-  !digit(machine.byte(p)) -> unsupported_form()
+  !digit(machine.byte(p)) -> unsupported_form
   machine.byte(comma) == 125 -> move(builder,comma+1,copies(builder,chain,op,arg,minimum,minimum))
-  machine.byte(comma) != 44 -> unsupported_form()
+  machine.byte(comma) != 44 -> unsupported_form
   _ -> upper(builder,comma+1,chain,op,arg,minimum)
 
 upper builder p chain op arg minimum =
   let maximum = number(builder,p,0)
   let close = machine.load(builder)
-  maximum < minimum || !digit(machine.byte(p)) || machine.byte(close) != 125 -> unsupported_form()
+  maximum < minimum || !digit(machine.byte(p)) || machine.byte(close) != 125 -> unsupported_form
   _ -> move(builder,close+1,copies(builder,chain,op,arg,minimum,maximum))
 
 copies builder chain op arg minimum maximum =
@@ -255,7 +255,7 @@ word c = digit(c) || c == 95 || c >= 65 && c <= 90 || c >= 97 && c <= 122
 contains items c =
   items == 0 -> False
   machine.load(items) == c -> True
-  _ -> contains(machine.load(items+8),c)
+  _ -> items+8 |> machine.load contains(c)
 
 consumes op arg c =
   c < 0 -> False
@@ -310,7 +310,7 @@ drain top out p start finish left right folded =
   op == 0 -> out
   op == 1 -> 0
   visited == p -> drain(top-8,out,p,start,finish,left,right,folded)
-  op == 2 && arg != 0 -> drain(push(push(top-8,dest),arg),out,p,start,finish,left,right,folded)
-  op == 2 || op <= 6 && asserted(op,p,start,finish,left,right) -> drain(push(top-8,dest),out,p,start,finish,left,right,folded)
+  op == 2 && arg != 0 -> top-8,dest |> push push(arg) drain(out,p,start,finish,left,right,folded)
+  op == 2 || op <= 6 && asserted(op,p,start,finish,left,right) -> top-8,dest |> push drain(out,p,start,finish,left,right,folded)
   op >= 7 && consumes(op,arg,folded) -> drain(top-8,push(out,dest),p,start,finish,left,right,folded)
   _ -> drain(top-8,out,p,start,finish,left,right,folded)
