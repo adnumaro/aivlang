@@ -2,7 +2,7 @@
   {
     "version": "0.3.0-dev.8",
     "id": "one-syntax-against-the-old-meaning",
-    "title": "Does a program mean the same in the one syntax?",
+    "title": "Did the move to a single syntax change what programs mean?",
     "topic": "Language",
     "method": "28 examples were compared with the Kit of 0.3.0-dev.5: function by function where both Kits compile the program, and by its answers where it was written again. Three tests try 2,232 orders of field names, 600 programs of the earlier editions and 244 readings, and their answers never come from the Kit. One independent review read the tree before the corrections.",
     "result": "19 examples compile to the same BEAM instructions. Nine were written again and eight of them answer the same. The worker now refuses a page given as text. The review found six cases after the authors' tests had passed. In one, two repairs that the Kit offered turned \"alice pays bob\" into \"bob pays alice\". Five are fixed and the worker's answer is kept on purpose.",
