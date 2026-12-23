@@ -91,6 +91,8 @@ td:first-child { min-width: 128px }
 .copy { position: absolute; top: 9px; right: 10px; font-size: 13px; line-height: 1; color: #d7eae3; background: var(--deep); padding: 7px 8px; border-radius: 5px; opacity: 0 }
 .example:hover .copy, .copy:focus-visible { opacity: 1 }
 @media (hover: none) { .copy { opacity: 1 } }
+.types code { display: grid; grid-template-columns: max-content 1fr; column-gap: 44px }
+.types i { font-style: normal; color: #a9c4bc }
 .near { display: flex; justify-content: space-between; gap: 20px; border-top: 1px solid var(--line); margin-top: 56px; padding-top: 20px }
 .near a { font-weight: 560; text-decoration: none }
 .near a:last-child { text-align: right }

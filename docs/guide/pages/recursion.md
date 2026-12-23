@@ -1,17 +1,6 @@
-# Lists and recursion
+# Recursion
 
-In this guide we build lists and go through them. Aiv has no loops, so a function that needs to repeat something calls itself.
-
-## Building a list
-
-A list goes between square brackets, and all its elements have the same type. Two dots add elements in front of another list:
-
-```values
-["Ada", ..["Bo", "Cy"]] == ["Ada", "Bo", "Cy"]
-[1, 2] != [2, 1]
-```
-
-The dots work only at the end. To add an element after the others, we have to go through the list.
+In this guide we go through lists. Aiv has no loops, so a function that needs to repeat something calls itself. That is called *recursion*.
 
 ## Going through a list
 
@@ -118,4 +107,4 @@ T006 · sum(xs, total) never ends. It gets the same xs and takes this row again.
 
 It only refuses a call that repeats exactly the same values. If a value changes each time and still never reaches the end, the program compiles and does not stop.
 
-A list has any number of elements of one type. For a fixed number of values with different types, we use a tuple.
+In the next guide we fill a dictionary from a list in this way.

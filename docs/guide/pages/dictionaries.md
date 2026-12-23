@@ -1,37 +1,6 @@
-# Tuples and dictionaries
+# Dictionaries
 
-In this guide we keep a few values together in a tuple. Then we create our first project, because dictionaries live in a module and a program has to ask for it.
-
-## Tuples
-
-A tuple starts with `#(`. It has a fixed number of values, and each one can have its own type:
-
-```aiv
-main!Print = 26, 8 |> divide label print
-divide people size = #(people / size, people % size)
-label result = case result
-  #(tables, 0) -> f"$tables:d full tables"
-  #(tables, left) -> f"$tables:d full tables, $left:d people left"
-```
-
-```output
-3 full tables, 2 people left
-```
-
-This is how a function returns two results. The one that receives them takes them apart with a pattern.
-
-We can also read one position with a dot. Positions start at zero. The function has to say what the tuple holds:
-
-```aiv
-main!Print = #("Lima", 4) |> town print
-town flight #(String, Int) = flight.0
-```
-
-```output
-Lima
-```
-
-Use a tuple for a result that lives for a moment. If the values travel through the program, declare a type with fields, so that each one has a name.
+In this guide we find values by a key. A dictionary lives in a module, and a program has to ask for it, so we also create our first project.
 
 ## A project
 
@@ -58,7 +27,7 @@ grants = ["Print"]
 
 From here on, when a guide shows an `aiv.toml`, it applies to the programs below it. Run a project with `bin/aivk run shop`.
 
-## Dictionaries
+## Finding a value by its key
 
 A dictionary finds a value by its key. `dict.new` is an empty one, `dict.insert` adds a value and `dict.get` looks for it:
 

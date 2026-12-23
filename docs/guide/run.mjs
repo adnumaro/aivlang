@@ -6,7 +6,7 @@ import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const kit = fileURLToPath(new URL('../../bin/aivk', import.meta.url));
-const kinds = ['aiv', 'output', 'values', 'sh', 'toml', 'input'];
+const kinds = ['aiv', 'output', 'values', 'types', 'sh', 'toml', 'input'];
 export const refused = output => /^[A-Z]+\d+ · /.test(output);
 
 /** The page with @@N@@ in place of block N, the blocks, and what is wrong with them. */
@@ -41,7 +41,8 @@ export function programs(id, blocks, problems = []) {
       const output = blocks[i + (input === undefined ? 1 : 2)];
       list.push({at, output, manifest, input, modules: {...modules, [entry]: code}, expected: output?.code});
       idle = null;
-    } else if (kind === 'values') {
+    } else if (kind === 'types') list.push({at, types: code.split('\n').map(line => line.split(/ {2,}/))});
+    else if (kind === 'values') {
       const rows = code.split('\n').map((line, n) => `  !(${line}) -> print("line ${n + 1} is not True")`);
       list.push({at, manifest, modules: {...modules, main: ['main!Print =', ...rows, '  _ -> print("ok")'].join('\n')}, expected: 'ok'});
       idle = null;
@@ -89,8 +90,19 @@ export async function each(items, work) {
   }));
 }
 
+/** Each line of a types block has a value and its type, which the Kit works out again. */
+async function mistyped({at, types}) {
+  const main = ['main = 0', ...types.map(([value], i) => `v${i} = ${value}`)].join('\n');
+  const {out, err} = await execute({manifest: 'entry = "main"\n[modules.main]\nexports = ["main"]', modules: {main}}, ['context', 'main', '--json']);
+  const local = out ? JSON.parse(out).local : null;
+  if (!local) return `${at} has a value that Aiv refuses\n${err}`;
+  const bad = types.filter(([, type], i) => local[`main.v${i}`].signature !== `fn() -> ${type}`);
+  return bad.length ? `${at} shows another type for ${bad.map(([value]) => value).join(' and ')}` : null;
+}
+
 /** A refusal shows the first lines of the message, or the start of the first one. */
 export async function wrong(program) {
+  if (program.types) return mistyped(program);
   // A service needs its database to run, so the page shows what aivk check says.
   const {status, out, err} = await execute(program, program.expected.startsWith('OK · ') ? ['check'] : ['run']);
   const fine = refused(program.expected) ? status !== 0 && err.startsWith(program.expected)

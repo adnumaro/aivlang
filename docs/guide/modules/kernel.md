@@ -151,7 +151,7 @@ first items = case items
 T001 · Expected Int and found String.
 ```
 
-Read a list with [a pattern](pattern-matching.md#lists-and-tuples). Aiv has no loops, so a function [goes through a list](lists-and-recursion.md) by calling itself.
+Read a list with [a pattern](pattern-matching.md#lists-and-tuples). Aiv has no loops, so a function [goes through a list](recursion.md) by calling itself.
 
 ### Tuple
 

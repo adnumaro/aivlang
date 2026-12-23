@@ -39,20 +39,21 @@ The sidebar has two tabs, as in Elixir. An entry opens to show the sections of i
 
 - Changelog for Aiv 0.3, taken from `CHANGELOG.md`, with one entry per version
 
-**Getting started** · 14 pages, read in order. The tour already has a checked program for every page.
+**Getting started** · 15 pages, read in order. The tour already has a checked program for every page.
 
 | Page | Checked lessons to start from |
 |---|---|
 | Introduction | `hello`, `expressions` |
 | Basic types | `truth`, `integers`, `division`, `floats`, `logic`, `precedence` |
+| Lists and tuples | `typed-pair`, `tuple-fields`, `list-head` |
 | Functions | `ordered-arguments`, `no-arguments`, `local-bindings`, `explicit-parameters` |
 | Strings and templates | `print-text`, `string-templates`, `unicode-length`, `text-module` |
 | Chains | `linear-chain`, `chain-arguments`, `nested-calls` |
 | Decision rows and case | `decision-rows`, `boolean-choice` |
 | Pattern matching | `case-guards`, `string-prefix` |
 | Declaring types | `local-types`, `local-variants`, `domain-records`, `type-variables` |
-| Lists and recursion | `list-head`, `list-recursion`, `list-module` |
-| Tuples and dictionaries | `typed-pair`, `tuple-fields`, `dictionary`, `typed-dictionary` |
+| Recursion | `list-recursion`, `list-module` |
+| Dictionaries | `dictionary`, `typed-dictionary` |
 | Results and errors | `typed-result`, `results` |
 | Effects | `effectful-helper`, `trace-values`, `scoped-resource` |
 | Modules and permissions | `module-boundaries`, `required-call`, `contract-inputs`, `policy-module` |
@@ -202,6 +203,7 @@ A page has these kinds of block.
 | `aiv` | A whole program. It needs an `output` block after it |
 | `output` | What the program prints. A code such as `T001 ·` at the start means that Aiv has to refuse the program, and `OK ·` that `aivk check` has to accept it |
 | `input` | What a worker reads. It stands between the program and its output |
+| `types` | A value and its type on each line. The Kit works out the type again |
 | `values` | Expressions, one on each line. All of them have to be `True` |
 | `toml` | The `aiv.toml` for the programs below it. Without one, a program runs with `aivk single` |
 | `aiv NAME` | The module `NAME` of that project |
@@ -228,7 +230,7 @@ The site build already searches everything it publishes for private terms. The n
 | Phase | Work | Finished when |
 |---|---|---|
 | 1. Sample, done | The builder, both tabs and four real pages: Introduction, Pattern matching, Kernel and What counts as an assumption | The owner of the project has read them in a browser and approved the tone and the look |
-| 2. Language, done | The other 12 pages of Getting started, Kernel forms, the module pages for data, effects, streams and protocols, the changelog page and the references for syntax, operators and patterns | Every program and signature passes `just guide-check` |
+| 2. Language, done | The other 13 pages of Getting started, Kernel forms, the module pages for data, effects, streams and protocols, the changelog page and the references for syntax, operators and patterns | Every program and signature passes `just guide-check` |
 | 3. Kit | The seven Kit pages, `aiv.toml`, commands and diagnostics | The three references match the Kit |
 | 4. Services and targets | The 14 pages on services and targets, the seven module pages that go with them, the known limits and the three remaining pages of assumptions | Each page names a check, and that check has passed on this branch |
 | 5. Change over | New header with Home, Docs and Research, a new home page, a shorter README and updated project instructions | The site builds, the old links work and this file is gone |

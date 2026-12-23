@@ -114,6 +114,17 @@ label order Order = "Order " <> order.id
 Order a7
 ```
 
+The same happens when a function reads a position of a tuple:
+
+```aiv
+main!Print = #("Lima", 4) |> town print
+town flight #(String, Int) = flight.0
+```
+
+```output
+Lima
+```
+
 There is no place for the type of the result. Aiv always works it out.
 
 ## A function is not a value

@@ -122,6 +122,8 @@ function example(blocks, i) {
   if (kind === 'toml') return `<div class="example">${caption('aiv.toml')}${pre(escape(code))}</div>`;
   if (name) return `<div class="example">${caption(`src/${name}.aivl`)}${pre(highlight(code))}</div>`;
   if (kind === 'values') return `<div class="example">${pre(highlight(code))}${result('All true')}</div>`;
+  if (kind === 'types') return `<div class="example types"><pre tabindex="0"><code>${code.split('\n').map(line => line.split(/ {2,}/))
+    .map(([value, type]) => `<span>${highlight(value)}</span><i>${escape(type)}</i>`).join('\n')}</code></pre></div>`;
   if (kind === 'sh') return `<div class="example">${pre(escape(code))}</div>`;
   const input = blocks[i + 1]?.kind === 'input' ? blocks[i + 1].code : undefined;
   const output = blocks[i + (input === undefined ? 1 : 2)]?.code ?? '';

@@ -151,6 +151,20 @@ seat place = case place
 C7
 ```
 
+This is also how a function gives back two results. It returns a tuple, and the function that receives it takes it apart:
+
+```aiv
+main!Print = 26, 8 |> divide label print
+divide people size = #(people / size, people % size)
+label result = case result
+  #(tables, 0) -> f"$tables:d full tables"
+  #(tables, left) -> f"$tables:d full tables, $left:d people left"
+```
+
+```output
+3 full tables, 2 people left
+```
+
 Patterns can sit inside other patterns. This one looks for a held seat in the second place of a list, and `_` stands for a first element that we do not need:
 
 ```aiv

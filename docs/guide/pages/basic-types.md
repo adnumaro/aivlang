@@ -1,28 +1,21 @@
 # Basic types
 
-In this guide we meet the types that belong to the language. We begin with a look at all of them, and then go through integers, floats, Booleans and strings.
+In this guide we learn about the basic types of Aiv: integers, floats, Booleans, strings and `Nil`. Other types, such as lists and tuples, come in [the next guide](lists-and-tuples.md).
 
-## The types of the language
+Each line shows a value and its type:
 
-| Type | Examples | Holds |
-|---|---|---|
-| `Int` | `7`, `-2`, `1_000` | an integer |
-| `Float` | `2.5`, `-0.1` | a number with a fraction |
-| `Bool` | `True`, `False` | one of these two values |
-| `String` | `"Ada"` | text |
-| `Nil` | `Nil` | always the same value, when there is nothing to tell |
-| `List(a)` | `[1, 2, 3]` | any number of values of one type |
-| tuple | `#("Lima", 4)` | a fixed number of values, each with its own type |
-| `Result(a, b)` | `Ok(7)`, `Error("empty")` | a success or a failure |
+```types
+7               Int
+0x1f            Int
+2.5             Float
+True            Bool
+"Ada"           String
+Nil             Nil
+[1, 2, 3]       List(Int)
+#("Lima", 4)    #(String, Int)
+```
 
-The last three hold other values, and each has a guide of its own: [lists](lists-and-recursion.md), [tuples](tuples-and-dictionaries.md) and [results](results-and-errors.md). There are two more types for binary data, which you will rarely need. They are in [Kernel](kernel.md#bitarray).
-
-If you come from another language, you may miss two types:
-
-- A *dictionary* finds a value by its key. It is not part of the language but of the module [aiv/dict](aiv-dict.md), and we use it in the guide on [tuples and dictionaries](tuples-and-dictionaries.md#dictionaries).
-- Aiv has no *objects*. When you want to keep several values together under a name, you [declare a type with fields](declaring-types.md). For objects in JSON there is the module [aiv/json](aiv-json.md).
-
-## Integers
+## Basic arithmetic
 
 An integer has the type `Int`. Let's try to print one:
 
@@ -65,8 +58,6 @@ To save space, some examples list expressions instead of a whole program. In a b
 1_000_000 == 1000000
 ```
 
-## Floats
-
 A number with a point has the type `Float`. The operators for floats have a point too:
 
 ```values
@@ -92,7 +83,7 @@ Use `Int` for anything you count and for money in cents. A `Float` is not exact,
 0.1 +. 0.2 != 0.3
 ```
 
-## Booleans
+## Booleans and Nil
 
 The type `Bool` has two values, `True` and `False`. Every condition is a `Bool`. Join conditions with `&&`, which means "and", or with `||`, which means "or". A `!` in front of a condition gives its opposite.
 
@@ -122,6 +113,8 @@ sign seats =
 T001 · Expected Bool and found Int.
 ```
 
+`Nil` is a type with a single value, which is also written `Nil`. It says that there is nothing to tell, as when a search finds nothing. It is not a condition, and a value of another type is never `Nil`. We use it in the guide on [results and errors](results-and-errors.md).
+
 ## Strings
 
 A string goes between double quotes and has the type `String`. The operator `<>` joins two of them:
@@ -139,15 +132,13 @@ Seat 7
 
 ## Comparing values
 
-`==` asks whether two values are equal, and `!=` whether they differ. They work with every type, also lists and tuples, as long as both sides have the same one:
+`==` asks whether two values are equal, and `!=` whether they differ. They work with every type, as long as both sides have the same one:
 
 ```values
 "ada" == "ada"
 "Ada" != "ada"
 7 == 3 + 4
 True != False
-[1, 2] == [1, 2]
-#("Lima", 4) != #("Lima", 5)
 ```
 
 `<`, `<=`, `>` and `>=` put integers in order, and `<.`, `<=.`, `>.` and `>=.` do the same with floats. There is no such operator for strings:
@@ -162,4 +153,4 @@ main!Print =
 T001 · Expected Int and found String.
 ```
 
-The page on [Kernel](kernel.md) describes each of these types and every operator. In the next guide we put values to work in functions.
+The page on [Kernel](kernel.md) describes each of these types and every operator. Next we look at two types that hold other values.

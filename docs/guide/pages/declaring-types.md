@@ -133,6 +133,6 @@ count box = case box
 Ada and nothing
 ```
 
-Lists work like this. The type `List(a)` is the same for strings, numbers and orders, and the next guide is about them.
+Lists work like this. The type `List(a)` is the same for strings, numbers and orders, and the next guide is about going through them.
 
 When a program has several files, there is one more thing to decide: who may build a value and look inside it. We come back to it in [Modules and permissions](modules-and-permissions.md#types-that-belong-to-a-module).

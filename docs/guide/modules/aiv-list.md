@@ -2,7 +2,7 @@
 
 Count the elements of a list.
 
-This module has one function. Everything else about a list is done with [patterns and recursion](lists-and-recursion.md). There is no `map` or `filter`, because a function in Aiv [cannot receive another one](functions.md#a-function-is-not-a-value).
+This module has one function. Everything else about a list is done with [patterns and recursion](recursion.md). There is no `map` or `filter`, because a function in Aiv [cannot receive another one](functions.md#a-function-is-not-a-value).
 
 ## Functions
 

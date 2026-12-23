@@ -99,6 +99,6 @@ main!Print = print("\"Caf\u{e9}\"\n\\o/")
 
 ## Measuring and checking a string
 
-Aiv keeps these functions in a module of its own, [aiv/text](aiv-text.md). It counts characters or bytes, removes spaces at both ends and compares a string with a pattern. A program has to ask for a module before it can use it, and [a later guide](tuples-and-dictionaries.md#a-project) shows how.
+Aiv keeps these functions in a module of its own, [aiv/text](aiv-text.md). It counts characters or bytes, removes spaces at both ends and compares a string with a pattern. A program has to ask for a module before it can use it, and [a later guide](dictionaries.md#a-project) shows how.
 
 So far we have called functions one inside the other. When there are several in a row, there is a better way to write them, and it is the topic of the next guide.
