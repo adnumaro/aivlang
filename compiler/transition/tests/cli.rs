@@ -22,11 +22,15 @@ fn fixture() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path();
     fs::create_dir(p.join("src")).unwrap();
-    fs::write(
-        p.join("aiv.toml"),
-        include_str!("../../../examples/transfer/aiv.toml"),
-    )
-    .unwrap();
+    fs::create_dir_all(p.join("contracts/transitions")).unwrap();
+    for file in [
+        "aiv.toml",
+        "contracts/transitions/inventory.aivf",
+        "contracts/transitions/inventory.aivl",
+    ] {
+        let from = Path::new("../../examples/transfer").join(file);
+        fs::copy(from, p.join(file)).unwrap();
+    }
     dir
 }
 
@@ -69,6 +73,26 @@ fn separate_compilation_checks_the_selected_contract_without_loading_an_applicat
         assert!(String::from_utf8_lossy(&out.stdout).contains("aiv_step("));
     }
     assert!(!p.join("build").exists());
+}
+
+/// This program reads the same form as the Kit, and refuses what is none.
+#[test]
+fn a_damaged_or_open_form_stops_every_command() {
+    let dir = fixture();
+    let p = dir.path();
+    let form = p.join("contracts/transitions/inventory.aivf");
+    let filled = fs::read(&form).unwrap();
+    fs::write(&form, String::from_utf8_lossy(&filled).as_bytes()).unwrap();
+    for command in ["teach", "check", "cpp"] {
+        fail(kit(p, command, "inventory.step", &[]), "U000");
+    }
+    fs::write(&form, &filled).unwrap();
+    fs::remove_file(p.join("contracts/transitions/inventory.aivl")).unwrap();
+    fail(kit(p, "teach", "inventory.step", &[]), "U001");
+    let table = "\n[transitions.\"inventory.step\"]\nbalances = [\"free\"]\ninputs = [\"qty\"]\n";
+    let own = fs::read_to_string(p.join("aiv.toml")).unwrap();
+    fs::write(p.join("aiv.toml"), own + table).unwrap();
+    fail(kit(p, "teach", "inventory.step", &[]), "A000");
 }
 
 #[test]

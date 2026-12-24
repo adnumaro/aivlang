@@ -259,11 +259,11 @@ fn a_transition_and_an_ordinary_operation_share_one_checked_base() {
 [modules.app]
 exports=['main','add']
 [modules.other]
-exports=['step']
-[transitions.\"other.step\"]
-balances=['free','held']
-inputs=['qty']";
+exports=['step']";
     fs::write(root.join("aiv.toml"), policy).unwrap();
+    projects::fill(root, "transitions/other", &["balances=free, held"]);
+    let types = "State(free Int, held Int)\nStepInput(qty Int)\n";
+    fs::write(root.join("contracts/transitions/other.aivl"), types).unwrap();
     let file = root.join("src/other.aivl");
     fs::write(&file, "").unwrap();
     rejected(run(root, &["ticket", "other.step"], ""), "R009");

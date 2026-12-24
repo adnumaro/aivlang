@@ -210,6 +210,66 @@ pub static RECORDS: Kind = Kind {
     ..PLAIN
 };
 
+/// A name as src/ has it, with its folders.
+pub fn module(name: &str) -> bool {
+    name.len() <= 200 && name.split('/').all(service_name)
+}
+
+/// A function that moves amounts between balances. The types beside the form say
+/// which numbers it knows, so the form only says what they are.
+pub static TRANSITIONS: Kind = Kind {
+    folder: "transitions",
+    about: "which numbers a function may move between balances, for the module of that name",
+    fields: &[
+        field(
+            "balances",
+            "field, .. | none",
+            "?",
+            Take::Each(service_name),
+            "Name fields of State. A balance is never below zero, and what leaves one goes into another.",
+        )
+        .told(
+            "The balances among the fields of State. The function sets every other field of State itself.",
+            "free, held",
+        ),
+        field("amount", "input | none", NONE, Take::One(service_name), "Name an input. It goes with by and routes.").told(
+            "The input with the amount that moves. With it the contract fixes the move, and the function only refuses one or sets the other fields.",
+            "qty",
+        ),
+        field("by", "input | none", NONE, Take::One(service_name), "Name an input. It goes with amount and routes.").told(
+            "The input that chooses the route.",
+            "action",
+        ),
+        field(
+            "routes",
+            "number balance->balance, .. | none",
+            NONE,
+            Take::Pairs(whole_number, route),
+            "Write the value of the input in `by` and the two balances. It goes with amount and by.",
+        )
+        .told("From which balance to which other one the amount moves.", "1 free->held, 2 held->free"),
+    ],
+    beside: &["aivl"],
+    fits: |sheet| {
+        let own = ["amount", "by", "routes"];
+        let given = |name: &&str| sheet.get(name) != Some(NONE);
+        let missing = own.iter().find(|name| !given(name));
+        match missing.filter(|_| own.iter().any(|name| given(&name))) {
+            Some(name) => vec![problem("U003", 0, name, "Give amount, by and routes together, or none of them.")],
+            None => Vec::new(),
+        }
+    },
+    ..PLAIN
+};
+
+fn whole_number(text: &str) -> bool {
+    text.parse::<u32>().is_ok_and(|n| n.to_string() == text)
+}
+
+fn route(text: &str) -> bool {
+    text.split_once("->").is_some_and(|(from, to)| service_name(from) && service_name(to) && from != to)
+}
+
 /// The page that the server renders for a web service of the same name.
 pub static PAGES: Kind = Kind {
     folder: "pages",

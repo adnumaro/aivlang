@@ -1,10 +1,10 @@
 // The native transition target has its own compiler.
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {join, resolve} from 'node:path';
+import {dirname, join, resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
-import {directory, withLF} from './model.mjs';
+import {directory, forms, withLF} from './model.mjs';
 import {transition} from './native-model.mjs';
 
 const read = file=>readFileSync(file,'utf8');
@@ -24,9 +24,11 @@ try {
   const version = read('Cargo.toml').match(/\[workspace\.package\]\s+version\s*=\s*"([^"]+)"/)[1];
   assert.equal(run(kit,['--version']).stdout.trim(),'aivk '+version);
   assert.equal(run(compiler,['--version']).stdout.trim(),'aivc '+version);
-  mkdirSync(join(cwd,'src'));
-  for (const file of ['aiv.toml','src/main.aivl','src/stock.aivl'])
-    writeFileSync(join(cwd,file),withLF(input.files[file]));
+  for (const [file,text] of Object.entries(input.files)) {
+    mkdirSync(dirname(join(cwd,file)),{recursive:true});
+    if (file !== forms) writeFileSync(join(cwd,file),withLF(text));
+  }
+  for (const line of input.files[forms].split('\n')) run(kit,line.split(' ').slice(1));
   run(kit,['check','--json']);
   const check = JSON.parse(run(compiler,['check',input.operation]).stdout);
   assert.deepEqual(check,{ok:true,operation:input.operation,target:'checked-i64'});

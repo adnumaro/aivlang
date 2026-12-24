@@ -3,7 +3,7 @@
 
 //! A standalone compiler for one manifest-bound transition.
 //! It has no access to the application runtime, FFI or a project's build scripts.
-use aiv_transition::{Diagnostic, manifest, show};
+use aiv_transition::{Diagnostic, configuration, form::lower::Forms, manifest, show};
 use clap::{Args, Parser, Subcommand};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -103,7 +103,12 @@ fn execute(cmd: Action) -> Result<(), Diagnostic> {
         | Action::Build { target: t, .. } => t,
     };
     let root = &target.project;
-    let config = manifest(&file(&root.join("aiv.toml"))?)?;
+    let own = file(&root.join("aiv.toml"))?;
+    configuration(&own)?;
+    // A service outside the program is nothing that a transition can reach.
+    let tables = Forms::read(root)?.tables();
+    let tables = tables.map_err(|wrong| wrong.into_iter().next().expect("something is wrong"))?;
+    let config = manifest(&format!("{own}\n{tables}"))?;
     let op = &target.operation;
     let schema = config.transitions.get(op).ok_or_else(|| {
         Diagnostic::project("R010", "Select a declared transition as module.function.")

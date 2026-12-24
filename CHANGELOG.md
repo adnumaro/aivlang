@@ -27,6 +27,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
   - The short entry `web.service` is gone, so every project names `entry` and `[modules]`. The servers of a service with several of them are `shards` and `rebalance` under `[postgres]`, and `compatibility` stands under `[ui]`.
   - `aivk check-rule` names a changed setting by its form, as in `records/tasks.write`.
 
+- A function that moves amounts between balances has a form in place of the table `[transitions]`. `aivk form transitions/inventory balances=free,held,sent` says which numbers are balances, and `contracts/transitions/inventory.aivl` has all of them, as `State(free Int, held Int, sent Int, revision Int)` and `StepInput(action Int, qty Int)`. A contract that fixes the move adds `amount=qty by=action routes='1 free->held'`. `aivc` reads the same files.
+
 - If a form is still open, the message has the command that fills it, as in `Fill it with aivk form collections/books limit=..`
 
 ## 0.3.0-dev.28

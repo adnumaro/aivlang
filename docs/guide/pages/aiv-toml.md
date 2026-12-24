@@ -199,7 +199,6 @@ P401 · Transactions and protected replies require [encryption] cipher, key_id, 
 | Table | Says |
 |---|---|
 | `external` | with `policy`, how strictly to check the published warnings about the Gleam and Elixir packages that Aiv can use: `strict`, `warn` or `skip` |
-| `transitions` | for a function that moves amounts between balances, the names of its balances, of its other numbers and of its inputs. The command `aivc` compiles such a function to a native program. The repository has one in `examples/transfer` |
 
 ## Forms in contracts
 
@@ -216,3 +215,4 @@ Who sees what, what a program offers and what it calls outside are contracts. Ea
 | [`outbound/NAME`](contracts.md) | a service outside the program, with its address and its calls |
 | [`queue/RECORD`](delivery-and-recovery.md) | which call a record asks for in each state |
 | `visible/TABLE` | the columns of a table that SQL can show |
+| `transitions/MODULE` | the balances of a function that moves amounts between them. Its other numbers and its inputs are types in a file beside the form. The command `aivc` compiles such a function to a native program. The repository has one in `examples/transfer` |

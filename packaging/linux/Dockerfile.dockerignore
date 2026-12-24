@@ -57,3 +57,4 @@ tools/cli/src/javascript.rs
 !examples/transfer/aiv.toml
 !examples/transfer/src/main.aivl
 !examples/transfer/src/inventory.aivl
+!examples/transfer/contracts

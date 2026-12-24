@@ -1,7 +1,9 @@
 {
   "operation": "stock.step",
   "files": {
-    "aiv.toml": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\n\n[modules.stock]\nexports = [\"step\"]\n\n[transitions.\"stock.step\"]\nbalances = [\"free\", \"held\"]\nmetadata = [\"revision\"]\ninputs = [\"action\", \"qty\"]",
+    "aiv.toml": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\n\n[modules.stock]\nexports = [\"step\"]",
+    "contracts.sh": "aivk form transitions/stock balances=free,held",
+    "contracts/transitions/stock.aivl": "State(free Int, held Int, revision Int)\nStepInput(action Int, qty Int)",
     "src/main.aivl": "main = Nil",
     "src/stock.aivl": "stop 10 if qty <= 0\nmove qty by action invalid 11 short 12\n1: free -> held\n2: held -> free\nset revision = revision + 1"
   },

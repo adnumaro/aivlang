@@ -144,6 +144,7 @@ pub static KINDS: &[&Kind] = &[
     &QUEUE,
     &OUTBOUND,
     &VISIBLE,
+    &TRANSITIONS,
 ];
 
 /// The kind of a form and its own name, from the name that a command takes, as

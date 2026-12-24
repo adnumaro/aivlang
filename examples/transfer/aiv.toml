@@ -8,8 +8,3 @@ grants = ["Print"]
 
 [modules.inventory]
 exports = ["step"]
-
-[transitions."inventory.step"]
-balances = ["free", "held", "sent"]
-metadata = ["revision", "previous"]
-inputs = ["action", "qty", "expected"]

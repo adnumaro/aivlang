@@ -1,4 +1,4 @@
-import {directory,labels,main} from '../tour/model.mjs';
+import {directory,forms,labels,main} from '../tour/model.mjs';
 import {transition} from '../tour/native-model.mjs';
 import {adapterProjects} from '../tour/adapters.mjs';
 import {deployment} from './tour-deploy.mjs';
@@ -85,6 +85,8 @@ export function guides({read, h, text, source, lessons, ev}) {
       <p>Here the input columns are free, held, revision, action and qty. Action 1 holds units and action 2 releases them. Each line starts from its own balances.</p>
       ${source('src/stock.aivl',input.files['src/stock.aivl'])}
       ${source('aiv.toml',input.files['aiv.toml'])}
+      ${source(forms,input.files[forms])}
+      ${source('contracts/transitions/stock.aivl',input.files['contracts/transitions/stock.aivl'])}
       ${source(main,input.files[main])}
       <p>The Kit checks the project entry. The separate ${text('aivc')} compiler checks ${text(input.operation)} as ${text(native.check.target)}.</p>
       <div class="example">${source('rows.txt',input.rows)}<div class="outcome-line"><span>Output</span>${text(native.stdout.trimEnd())}</div></div>

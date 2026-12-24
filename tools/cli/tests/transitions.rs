@@ -7,14 +7,17 @@ use std::process::{Command, Output, Stdio};
 
 const POLICY: &str = include_str!("../../../examples/transfer/aiv.toml");
 const SOURCE: &str = include_str!("../../../examples/transfer/src/inventory.aivl");
-const MAIN: &str = include_str!("../../../examples/transfer/src/main.aivl");
 const OP: &str = "inventory.step";
-const FIXED: &str = r#"
-[transitions."inventory.step".transfer]
-amount = "qty"
-by = "action"
-routes = {1 = ["free", "held"], 2 = ["held", "free"], 3 = ["held", "sent"]}
-"#;
+const TYPES: &str = include_str!("../../../examples/transfer/contracts/transitions/inventory.aivl");
+const FORM: &str = "transitions/inventory";
+/// The contract that fixes the move, so the function only refuses one.
+const FIXED: [&str; 3] = [
+    "amount=qty",
+    "by=action",
+    "routes=1 free->held, 2 held->free, 3 held->sent",
+];
+
+mod projects;
 
 /// The same project with a shorter console module.
 const MAIN5: &str = r#"main!Print =
@@ -26,13 +29,12 @@ const MAIN5: &str = r#"main!Print =
 "#;
 
 fn fixture(policy: &str, body: Option<&str>) -> tempfile::TempDir {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = projects::example("transfer");
     let p = dir.path();
-    fs::create_dir(p.join("src")).unwrap();
     fs::write(p.join("aiv.toml"), policy).unwrap();
-    fs::write(p.join("src/main.aivl"), MAIN).unwrap();
-    if let Some(text) = body {
-        fs::write(p.join("src/inventory.aivl"), text).unwrap();
+    match body {
+        Some(text) => fs::write(p.join("src/inventory.aivl"), text).unwrap(),
+        None => fs::remove_file(p.join("src/inventory.aivl")).unwrap(),
     }
     dir
 }
@@ -141,24 +143,65 @@ fn schema_requires_a_single_closed_module_and_portable_identifiers() {
         ),
         POLICY.replace("[\"step\"]", "[\"step\", \"extra\"]"),
         POLICY.replace("entry = \"main\"", "entry = \"inventory\""),
-        POLICY.replace("previous", &"x".repeat(256)),
-        POLICY.replace("step", &"x".repeat(256)),
-        POLICY.replace("inventory", "aiv_rt"),
-        POLICY.replace("inventory", "if"),
-        POLICY
-            .replace("[modules.inventory]", "[modules.'inventory']")
-            .replace("inventory", &format!("abc/{}", "z".repeat(247))),
     ] {
         let dir = fixture(&policy, Some(SOURCE));
         err(cli(dir.path(), &["check", "--json"], None), "R010");
     }
-    for (metadata, expected) in [("[]", "Metadata: (none)"), ("[\"none\"]", "Metadata: none")] {
-        let dir = fixture(
-            &POLICY.replace("[\"revision\", \"previous\"]", metadata),
-            None,
-        );
+    // The module has the name of the form, and only a name of a module is one.
+    for name in ["if", "Inventory", "a.b", "../inventory"] {
+        let dir = fixture(POLICY, None);
+        let form = format!("transitions/{name}");
+        let out = cli(dir.path(), &["form", &form, "balances=free", "--project"], None);
+        assert!(!out.status.success(), "{name}");
+    }
+    for (metadata, expected) in [
+        ("", "Metadata: (none)"),
+        (", extra Int", "Metadata: extra"),
+    ] {
+        let dir = fixture(POLICY, None);
+        types(dir.path(), ", revision Int, previous Int", metadata);
         assert!(ok(cli(dir.path(), &["teach", OP], None)).contains(expected));
     }
+}
+
+fn types(root: &Path, from: &str, to: &str) {
+    projects::edit(root, "contracts/transitions/inventory.aivl", from, to);
+}
+
+/// The types beside the form say every number, and nothing that nobody reads.
+#[test]
+fn the_types_of_a_transition_are_the_state_and_one_request() {
+    let long = "x".repeat(65);
+    for (from, to, why) in [
+        ("held Int", "held String", "and Int fields alone"),
+        ("held Int", "held Int, held Int", "State has two fields with the name held."),
+        ("previous", long.as_str(), "and Int fields alone"),
+        ("free Int, ", "", "State has no field free. It has held, sent"),
+        ("free Int, held Int, sent Int, revision", "free Int, held Int, revision", "State has no field sent."),
+        ("sent Int, revision Int", "revision Int, sent Int", "The balances come first in State"),
+        ("StepInput", "Step", "Step is neither State nor the inputs"),
+        ("StepInput", "Other(qty Int)\nStepInput", "line 2 · Other is neither"),
+        ("StepInput", "MoveInput(qty Int)\nStepInput", "StepInput is neither"),
+        ("StepInput(action Int, qty Int, expected Int)", "", "It needs both State(..) and the inputs"),
+    ] {
+        let dir = fixture(POLICY, Some(SOURCE));
+        types(dir.path(), from, to);
+        let out = cli(dir.path(), &["check"], None);
+        let said = String::from_utf8(out.stderr).unwrap();
+        assert!(!out.status.success() && said.contains(why), "{to} · {said}");
+    }
+    let dir = fixture(POLICY, Some(SOURCE));
+    fs::remove_file(dir.path().join("contracts/transitions/inventory.aivl")).unwrap();
+    let out = cli(dir.path(), &["check"], None);
+    let said = String::from_utf8(out.stderr).unwrap();
+    let start = "U001 · contracts/transitions/inventory.aivl · This file is missing. Write";
+    assert!(said.starts_with(start), "{said}");
+    // Types without a form would say something that nobody reads.
+    fs::write(dir.path().join("contracts/transitions/inventory.aivl"), TYPES).unwrap();
+    fs::remove_file(dir.path().join("contracts/transitions/inventory.aivf")).unwrap();
+    let out = cli(dir.path(), &["check"], None);
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(said.contains("Fill it with aivk form transitions/inventory"), "{said}");
 }
 
 #[test]
@@ -169,8 +212,9 @@ fn trusted_policy_can_own_the_exact_movement() {
         .filter(|l| !l.contains("->"))
         .collect::<Vec<_>>()
         .join("\n");
-    let dir = fixture(&format!("{POLICY}{FIXED}"), Some(&fixed));
+    let dir = fixture(POLICY, Some(&fixed));
     let p = dir.path();
+    projects::fill(p, FORM, &FIXED);
     assert!(ok(cli(p, &["run"], None)).contains("checks passed"));
     let card = ok(cli(p, &["teach", OP], None));
     let missing = err(cli(p, &["fill", OP], Some("stop 1 if qty <= 0")), "R009");
@@ -198,15 +242,21 @@ fn trusted_policy_can_own_the_exact_movement() {
 
 #[test]
 fn policy_routes_use_real_balances_and_unambiguous_keys() {
-    for bad in [
-        FIXED.replace("1 =", "01 ="),
-        FIXED.replace("\"qty\"", "\"revision\""),
-        FIXED.replace("\"action\"", "\"qty\""),
-        FIXED.replace("\"free\"", "\"held\""),
-        FIXED.replace("\"sent\"", "\"missing\""),
+    // The form refuses what is no route, and what goes with two others.
+    for bad in ["routes=01 free->held", "routes=1 held->held", "routes=1 free", "amount=qty"] {
+        let dir = fixture(POLICY, None);
+        let out = cli(dir.path(), &["form", FORM, bad, "--project"], None);
+        assert!(!out.status.success(), "{bad}");
+    }
+    for (bad, code) in [
+        ("amount=revision", "U003"),
+        ("by=qty", "R010"),
+        ("routes=1 free->missing", "R010"),
     ] {
-        let dir = fixture(&format!("{POLICY}{bad}"), None);
-        err(cli(dir.path(), &["teach", OP, "--json"], None), "R010");
+        let dir = fixture(POLICY, None);
+        projects::fill(dir.path(), FORM, &FIXED);
+        projects::fill(dir.path(), FORM, &[bad]);
+        err(cli(dir.path(), &["teach", OP, "--json"], None), code);
     }
 }
 

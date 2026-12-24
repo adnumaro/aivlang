@@ -9,6 +9,8 @@ use tempfile::{TempDir, tempdir};
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const BASIC: &str = "entry=\"main\"\n[modules.main]\nexports=[\"main\"]\n";
 
+mod projects;
+
 fn project(manifest: &str, modules: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
@@ -158,16 +160,9 @@ message = "Missing sample""#;
 fn generated_transition_positions_never_select_a_subset() {
     let inventory = include_str!("../../../examples/transfer/src/inventory.aivl");
     let make = |body: &str| {
-        project(
-            include_str!("../../../examples/transfer/aiv.toml"),
-            &[
-                (
-                    "main",
-                    include_str!("../../../examples/transfer/src/main.aivl"),
-                ),
-                ("inventory", body),
-            ],
-        )
+        let dir = projects::example("transfer");
+        fs::write(dir.path().join("src/inventory.aivl"), body).unwrap();
+        dir
     };
     let report = checked(
         &make(inventory),
