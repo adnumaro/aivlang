@@ -1,5 +1,7 @@
 # Private collections per owner
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Access and roles](../guide/pages/access-and-roles.md).
+
 Use a fresh PostgreSQL namespace. Set both options in the existing web section, in either manifest form. The integer is the maximum number of records per owner.
 
 ```toml

@@ -1,5 +1,7 @@
 # Design a shared interface with Aiv UI
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Aiv UI](../guide/pages/aiv-ui-library.md).
+
 Aiv UI 0.1.0 is a source library for Aiv. A product supplies ordinary functions that return a tree of controls and a list of style rules. The same Aiv code can then place controls, draw a picture and decide what a press means on a web page or a Linux ARM64 display. A host that already owns its layout can consume the tree alone.
 
 ## Try Prisma

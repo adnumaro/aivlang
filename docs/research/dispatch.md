@@ -1,5 +1,7 @@
 # Supervised delivery to a local inbox
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Delivery and recovery](../guide/pages/delivery-and-recovery.md).
+
 A publication has one durable cause. The encrypted transaction frame is both the accepted change and the source of pending work. A separate Kit operation reads a consistent snapshot and derives one opaque notification per qualifying commit. No application write, callback, extra application grant or second commit is needed to make the event recoverable. This is an experiment for the 0.2 and 0.5 milestones.
 
 For recipient-visible delivery use [follower inboxes](followers.md). The commands in this chapter run the separate local marker queue. A sent marker alone gives no information about any follower.

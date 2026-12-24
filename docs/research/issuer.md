@@ -1,5 +1,7 @@
 # Current publication approvals
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Access and roles](../guide/pages/access-and-roles.md).
+
 The optional [issuer](../../packages/postgres/src/bin/aiv-issuer/main.rs) owns the current decision for one protected publication namespace on one writable PostgreSQL 19 primary. The issuer runs outside the host. A deployment operator separately enables an exact directory. Both decisions must hold for every draft, read, publication and receipt replay. The existing [local directory](access.md#activate-a-directory) remains the default.
 
 ## Enroll a new namespace

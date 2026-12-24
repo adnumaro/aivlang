@@ -1,6 +1,6 @@
 # How to write the documentation
 
-This folder is the documentation of Aiv. It says what the current version does. Evidence, trials, ideas and the roadmap stay in [docs/research](../research/README.md).
+This folder is the documentation of Aiv. It says what the current version does. Evidence, trials, ideas and the roadmap stay in [docs/research](../research/README.md). The chapters there that describe how to build and run something are frozen.
 
 ```text
 docs/guide/pages/PAGE.md      guides, assumptions and references

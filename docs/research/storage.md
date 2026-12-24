@@ -1,5 +1,7 @@
 # Storage and audit
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Storage, keys and audit](../guide/pages/storage-keys-and-audit.md).
+
 The standalone entity projection, protected contact reader and typed ledger have different boundaries. Use [identity and access](access.md) for role-filtered document transactions. The delivery worker has [its own credentials and limits](dispatch.md).
 
 ## Entity projections

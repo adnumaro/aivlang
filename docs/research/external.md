@@ -1,5 +1,7 @@
 # Use a Gleam or Elixir package
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Gleam and Elixir packages](../guide/pages/gleam-and-elixir-packages.md).
+
 See the [offline adapter example](Aiv-tour.html#tour-adapters) for the full program, its three signatures and the captured console output.
 
 An Aiv program can call selected functions from two Hex packages on BEAM. The compiler knows their Aiv signatures, requires an explicit effect and checks the published advisory status of the pinned releases by default. Application code never supplies a foreign symbol, a download URL or a BEAM file. This preview supports console entries. A protected vote must remain pure.

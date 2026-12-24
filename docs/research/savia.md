@@ -1,5 +1,7 @@
 # Savia on the web and Linux ARM64
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Browser clients](../guide/pages/browser-clients.md).
+
 Can the same Aiv program decide which tasks to show and what happens when someone completes one, even when the host has no DOM? Savia is a local task manager built to answer that question. The [pilot contract](../../bench/savia/contract.md) fixes the application, the data each host may see and the behavior to check.
 
 ## Try the browser

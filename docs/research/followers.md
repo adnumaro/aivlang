@@ -1,5 +1,7 @@
 # Recoverable follower notifications
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Delivery and recovery](../guide/pages/delivery-and-recovery.md).
+
 An operator can enable a private, durable in-app inbox for a [protected publication](access.md). The reader gets a notice for one chapter and one authenticated publication, including the reviewed revision and the committed revision. The application never sends to a third party. The [local dispatch marker](dispatch.md) remains a separate facility. A marker or a delivery count gives no reader access to this inbox.
 
 ## Enable the channel

@@ -1,5 +1,7 @@
 # Outbound calls and unknown outcomes
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. Only the table [What is beyond each number](#what-is-beyond-each-number) stays current, because a test compares it with the code. For the current version read [Calling an outside service](../guide/pages/outside-services.md) and [Delivery and recovery](../guide/pages/delivery-and-recovery.md).
+
 An external service can time out, answer with an unexpected body or fail with a status that nobody foresaw. The request may still have worked. Aiv gives that situation a type. Every outbound call returns one of four outcomes, and the compiler accepts it only where `Unknown` stays visible.
 
 This work covers two items of the [parallel service research](roadmap.md#parallel-service-research). Every trial uses synthetic data and a local provider. No real provider was contacted.

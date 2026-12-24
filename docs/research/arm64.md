@@ -1,5 +1,7 @@
 # Freestanding Linux ARM64
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Linux ARM64](../guide/pages/linux-arm64.md).
+
 This experiment adds an independent output path to `aivk build`. It compiles standalone programs to static little-endian Linux AArch64 ELF executables. The existing Kit commands still target OTP by default. The [independent transition compiler](native.md) is a separate tool for one integer transition.
 
 ## Build a program

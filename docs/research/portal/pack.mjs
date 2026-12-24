@@ -230,6 +230,9 @@ function link(href, origin) {
   if (path === docs + '/Aiv-tour.html') return '#' + (fragment || 'tour');
   const chapter = byFile.get(path);
   if (chapter) return '#' + chapter.id + (fragment ? '-' + fragment : '');
+  // The documentation has pages of its own. The archive holds only their Markdown.
+  const page = path.match(/^docs\/guide\/(?:pages|modules)\/([a-z0-9-]+)\.md$/)?.[1];
+  if (page && files.has(path)) return `https://adnumaro.github.io/aivlang/docs/${page}.html` + (fragment ? '#' + fragment : '');
   if (path.endsWith('/') || folders.has(path)) {
     const folder = path.endsWith('/') ? path : path + '/';
     const [group] = groups.find(([, , prefix]) => prefix === folder) ?? [];
@@ -332,7 +335,8 @@ if (releases[0] !== version || new Set(releases).size !== releases.length)
   throw Error('Sync changelog with Cargo.toml before publication.');
 // The first version identifies the current build. A preview or an older
 // guide link elsewhere in the chapter cannot stand in for the final release.
-for (const id of ['roadmap', 'status', 'language', 'access', 'setup']) {
+// The chapters under Build and Run stay at the version that their first lines name.
+for (const id of ['roadmap', 'status', 'setup']) {
   const declared = read(byId.get(id).file).match(/\b\d+\.\d+\.\d+(?:-[\w-]+(?:\.[\w-]+)*)?\b/)?.[0];
   if (declared !== version) throw Error('Review the version in ' + id);
 }

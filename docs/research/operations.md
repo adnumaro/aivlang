@@ -1,5 +1,7 @@
 # Writing a typed operation
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Editing one operation](../guide/pages/editing-one-operation.md).
+
 Use this page for signatures, calls, failure paths and result handling. See the [complete language reference](reference.md) for the other forms and [guarded operations](access.md) for authority checks.
 
 Choose [record handlers](records.md) when the operation constructs a child value from typed input. The rule sees only the declared context. The following vote form accepts or rejects an already constructed proposal.

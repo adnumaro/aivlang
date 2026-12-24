@@ -1,5 +1,7 @@
 # Typed HTTP services
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Your first web service](../guide/pages/first-web-service.md) and [Transactions and votes](../guide/pages/transactions-and-votes.md).
+
 Use the [web starter](starter.md) to create a new application. Add [collection access](collection.md) only if readers may discover the keys of existing records. The server Kit embeds the [Aiv PostgreSQL client](../../packages/postgres/README.md) in each generated service. Build a [single executable](bundle.md) to run the application on another OTP host.
 
 The optional [web UI](ssr.md) renders HTML on this same listener. A supplied `Origin` must match the configured scheme and authority. The host rejects cross-site and same-site cross-origin Fetch Metadata. Browser forms additionally require an explicit origin and a CSRF token. A session cookie never authorizes a JSON operation.

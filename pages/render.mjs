@@ -263,8 +263,8 @@ ${isHome ? home(version, data.versions[version], data.pilot, data.example) : res
 </main>
 <footer><div class="wrap">
   <a href="index.html" class="brand" aria-label="Aiv home">Aiv</a>
-  <a href="Aiv.html">Product book</a>
-  <a href="Aiv-tour.html">Language tour</a>
+  <a href="Aiv.html#current">Product book</a>
+  <a href="Aiv-tour.html#tour-hello">Language tour</a>
   <a href="Aiv.html#archive">Source archive</a>
   <a href="SHA256SUMS" download>SHA-256 checksums</a>
   <a href="#top">Back to top ↑</a>

@@ -1,5 +1,7 @@
 # Run a PostgreSQL service outside the checkout
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Deployment](../guide/pages/deployment.md).
+
 Build the [task tracker](web.md#run-the-task-tracker) once, then copy one executable to a host with compatible Erlang/OTP. The service runs from any working directory. It needs no Aiv Kit, project sources, Rust, external `ERL_LIBS` or wrapper script.
 
 ## Bundle the editor

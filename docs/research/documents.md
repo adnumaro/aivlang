@@ -1,5 +1,7 @@
 # Independent documents in a shared project
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Related lists and documents](../guide/pages/lists-and-documents.md).
+
 A flow can own its nodes and connections while a scene owns its layers and pins. Both can reference the same character sheet. A text change in the flow writes one encrypted frame, leaves the scene and sheet revisions alone and refreshes the flow's own [collaboration room](collaboration.md).
 
 Use [related collections](related.md) for a single transaction over the entire project. Choose documents when the application can validate each document independently and express cross-document integrity through references. The example uses [one manifest](../../examples/documents/aiv.toml), [one record model](../../examples/documents/src/domain.aivl) and [one Aiv vote](../../examples/documents/src/project.aivl).

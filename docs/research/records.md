@@ -1,5 +1,7 @@
 # Create and change records under a project
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Records under a project](../guide/pages/records.md).
+
 Use this profile when an operation needs the current project, one child record and trusted facts about the caller or time. The client submits an intention such as a new title. A pure Aiv function constructs the task. The host chooses its key, time and position and writes an encrypted receipt in the same PostgreSQL transaction.
 
 ## Try the service

@@ -223,4 +223,6 @@ The service has no address for approving. The operator collects the approvals an
 
 Then they activate the directory with `aivk grants`, as after any change of roles. If the text changes, there is a new version, and the approvals of the old one do not count.
 
+The repository also has an optional program, the *issuer*, for a second person in charge of that file. The service then answers only while both agree on it, the operator who activates it and the person who issues it. A [chapter of the product book](https://github.com/adnumaro/aivlang/blob/v{{version}}/docs/research/issuer.md) describes it.
+
 @checks tools/cli/tests/access_offline.rs, tools/cli/tests/access_roles.rs, just publication-check

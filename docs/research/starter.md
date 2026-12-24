@@ -1,5 +1,7 @@
 # Start a web application
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Your first web service](../guide/pages/first-web-service.md).
+
 For a complete three-file project, open [Configure a server](Aiv-tour.html#tour-server-setup) in the offline tour. Follow the [deployment guide](Aiv-tour.html#tour-deployment) for the operator inputs and the first write and read.
 
 ## A server-rendered page

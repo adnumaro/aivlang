@@ -1,5 +1,7 @@
 # Observability in Aiv
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [aiv/observe](../guide/modules/aiv-observe.md) and [Effects](../guide/pages/effects.md).
+
 A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
 
 ## What each signal establishes

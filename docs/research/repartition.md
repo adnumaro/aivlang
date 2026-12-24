@@ -1,5 +1,7 @@
 # Move a project to independent documents
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Related lists and documents](../guide/pages/lists-and-documents.md).
+
 Use `aivk repartition` to split an existing [related aggregate](related.md) into [independent documents](documents.md) on the same PostgreSQL primary. Keep the original encrypted ledger. **A verified return to that ledger is possible until the first new ledger write on the destination, including project creation.** Even an edit followed by an undo creates receipts and closes this rollback path.
 
 This is an offline operation over **every project in the namespace**. It needs a maintenance window, one deployment operator, both application snapshots and both keys. The command leaves both services disabled. A PostgreSQL check constraint on the retired service requires its grant digest to stay empty. Even an operator with the current epoch cannot activate that directory through `grants`. The deployment owner can change the database schema. Restrict that login and never remove the constraint by hand.

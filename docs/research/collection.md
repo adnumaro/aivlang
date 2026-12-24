@@ -1,5 +1,7 @@
 # List accessible records
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Access and roles](../guide/pages/access-and-roles.md).
+
 This chapter covers listing with operator-assigned keys. [Private collections](owned.md) add POST and scope listing to one authenticated owner when `owned` is set.
 
 To render readable records as linked HTML pages, declare [`web.ui.row`](ssr.md#list-records-across-pages). It uses the same grants and key order in a separate service profile and leaves this JSON route closed.

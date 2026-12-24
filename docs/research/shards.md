@@ -1,5 +1,7 @@
 # Distribute projects across PostgreSQL servers
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Deployment](../guide/pages/deployment.md).
+
 Use `web.shards` when independent projects can live on different servers. The generated host selects a primary for each project. An edit, its vote, reference checks, receipt and room notification all use one PostgreSQL transaction there. Adding servers does not split a busy project.
 
 ## Declare the primaries

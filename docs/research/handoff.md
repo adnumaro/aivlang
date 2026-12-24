@@ -75,4 +75,4 @@ Calibrate the [observer](../../bench/observer/README.md) with `just observe` and
 
 ## Keep the guide current
 
-Edit the affected chapters and their examples beside the code. Update the live summary, roadmap and version entry with the change, evidence, remaining risks and next falsifiable test. Use [the admission questions](principles.md) for a new mechanism. Keep older results attached to their original versions. Keep private applications, real identities and credentials outside the public tree. Only release the generated HTML with its matching checksum.
+Edit the affected pages of the [documentation](../guide/README.md) and their examples beside the code. The chapters of this book that say how to build and run something are frozen, and their first lines name the guide to change. Update the live summary, roadmap and version entry with the change, evidence, remaining risks and next falsifiable test. Use [the admission questions](principles.md) for a new mechanism. Keep older results attached to their original versions. Keep private applications, real identities and credentials outside the public tree. Only release the generated HTML with its matching checksum.

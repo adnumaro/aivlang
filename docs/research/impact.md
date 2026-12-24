@@ -1,5 +1,7 @@
 # Which calls deserve review after this change?
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Editing one operation](../guide/pages/editing-one-operation.md).
+
 **Kit experiment.** `aivk impact PROJECT --baseline PATH` checks both snapshots and lists application functions whose bodies changed plus the functions that may call them. Use it to decide what an agent should read first. **Always verify the full application.** The command cannot establish behavioral equivalence or authorize a change.
 
 ## Try a change through a callback

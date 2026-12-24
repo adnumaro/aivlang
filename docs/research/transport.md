@@ -1,5 +1,7 @@
 # Network deployment with HTTPS and PostgreSQL TLS
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Deployment](../guide/pages/deployment.md).
+
 Aiv can terminate TLS in the same BEAM process tree that runs the [task service](web.md). By default `serve` selects HTTP on `127.0.0.1`. Only a checked `[web]` service with its access contract and PostgreSQL host can select HTTPS. The file ledger, other transaction entries, generated read plans and the authenticated pipe gain no network authority.
 
 With [server-rendered Aiv UI](ssr.md), the listener requires `--https` even on loopback. Reserve the entire hostname for that service. All BEAM database services use the [embedded PostgreSQL client](../../packages/postgres/README.md) and a bounded connection pool.

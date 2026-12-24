@@ -1,5 +1,7 @@
 # Run Aiv on Linux
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Deployment](../guide/pages/deployment.md).
+
 The full image includes native `aivk` and `aivc` executables, Erlang/OTP 29, Clang 19 and the optional console adapters. Build it from a clean checkout with a local Docker Engine, Buildx and a POSIX shell. The first build downloads dependencies. The host needs no Rust toolchain.
 
 The [experimental ARM64 target](arm64.md) uses a separate `just native-kit` build. The `kit`, `kit-files`, `server` and full `aiv` images omit the ARM64 emitter, the native backend and its runtime. Cargo reads the backend manifest during workspace resolution. The optional inference program, its tokenizer and its weights stay outside the image build context.

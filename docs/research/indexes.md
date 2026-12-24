@@ -1,5 +1,7 @@
 # Authenticated document pages
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Related lists and documents](../guide/pages/lists-and-documents.md).
+
 Use `GET /projects/a/flows?limit=20` to discover the first twenty flow IDs and their individual revisions. Fetch a document when its revision differs from the one you have. The same optimization applies to `GET /projects` for the [independent document profile](documents.md). The response, grants, sort order and cursor are unchanged.
 
 The [host](../../packages/http/web.hrl) asks PostgreSQL for the latest row of each candidate, then authenticates a short prefix of its encrypted frame. A page of 100 indexed documents plus one lookahead transfers 6,868 bytes of frame prefixes. The two keyed indexes, ordinals, revisions, lengths, project check, ID catalog and protocol overhead add to that figure. Actual disk reads depend on PostgreSQL storage and caching. See the [page measurements](evidence.md#document-pages-and-placement) and [reproduction script](../../bench/postgres/pages.sh).

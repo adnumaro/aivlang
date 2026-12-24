@@ -1,5 +1,7 @@
 # Local lifetimes and single-use votes
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [aiv/protocol](../guide/modules/aiv-protocol.md).
+
 The 0.4 experiment runs on the resolved Aiv syntax tree. Opt in by granting `aiv/protocol` in the protected manifest. It applies to ordinary checking, scoped edits, building and execution. Keep that grant and the acceptance cases outside the author's patch. A grant change can remove the additional obligation.
 
 ## A transaction that must finish once

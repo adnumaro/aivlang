@@ -1,5 +1,7 @@
 # Related collections in one transaction
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Related lists and documents](../guide/pages/lists-and-documents.md).
+
 A project can own flows, nodes, connections, character sheets, scenes, layers, pins and private notes. Each project has one key, access grant and revision. Each collection has its own local item IDs. One change can create a connection, both endpoint nodes and their flow. Readers see the complete result at the next revision or the previous revision if any part fails.
 
 Use this for small graphs that fit in a single encrypted record and benefit from one conflict boundary. The [example contract](../../examples/narrative/aiv.toml) publishes eight collections under one base. The [record definitions](../../examples/narrative/src/domain.aivl) supply the item types. The [Aiv application](../../examples/narrative/src/project.aivl) checks business rules and renders dialogue.

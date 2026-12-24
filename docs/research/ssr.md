@@ -1,5 +1,7 @@
 # Serve Aiv UI from Aiv
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Server-rendered pages](../guide/pages/server-rendered-pages.md).
+
 The [frontend lessons](Aiv-tour.html#tour-ui-projection) show complete projects for member projections, controls and edits. The [autosave example](Aiv-tour.html#tour-ui-autosave) runs a decision from the shared UI code.
 
 A checked service can render a page, deliver its stylesheet and accept an edit on the same HTTPS listener as its JSON API. The [example](../../examples/editor/aiv.toml) uses ordinary forms even with browser scripting disabled. Shared pages also receive a live module from the service. The application author writes Aiv. No frontend server, framework or optional library is required. The generated service runs on OTP 29 and uses an [embedded PostgreSQL client](../../packages/postgres/README.md).

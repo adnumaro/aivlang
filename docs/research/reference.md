@@ -1,5 +1,7 @@
 # Aiv language reference
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Syntax reference](../guide/pages/syntax-reference.md) and [aivk commands](../guide/pages/aivk-commands.md).
+
 **0.3.0-dev.15.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 Start with the [language tour](tour.md) for executable examples, or compare the [spellings and diagnostics](tour.md#inventory) for one operation. Run `just tour-check` to reproduce them with the current Kit.

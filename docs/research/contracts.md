@@ -1,5 +1,7 @@
 # Contracts for outside services
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. Only the list of types that the host cannot send stays current, because a test compares it with the code. For the current version read [Contracts](../guide/pages/contracts.md).
+
 **Experiment.** A program that calls an outside service, such as a payment provider, needs a description of it: the address, the credential to use, what each call sends and what comes back. In Aiv an agent writes the program. If the same agent also writes that description, nobody has agreed to where the data goes.
 
 A contract is that description in files of its own, under `contracts/`. Somebody else reads it and signs it with a key that the author of the program does not have. Until then the program can talk to a test server on the same machine and to no real service.

@@ -1,5 +1,7 @@
 # PUB-02 · One publication across HTTP processes
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Access and roles](../guide/pages/access-and-roles.md).
+
 The [publication requirement](specification.md#publication-and-acceptance-controls) uses one
 PostgreSQL namespace per project. Chapter `42` is terminal once published.
 The [public tests](../../tools/cli/tests/access_postgres/publication.rs) check
