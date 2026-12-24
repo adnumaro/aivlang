@@ -1,0 +1,19 @@
+tools/cli/tests/corrected.rs
+  s_1c5bb7c3711c20::t_078c87e04284da 583-584
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a9a09754bf27e34994d0363c818ef2db4d2e2dfe",
+  "prompts": {},
+  "sessions": {
+    "s_1c5bb7c3711c20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_1c5bb7c3711c20",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
