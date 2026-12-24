@@ -1,0 +1,40 @@
+tools/cli/src/effects.rs
+  s_6078c3192aa5e3::t_09c9804a16158c 388-389
+  s_6078c3192aa5e3::t_50c97c1dfab138 354,356-366,370,373-385,387,391-395,400-401,736,739-745,750,754-755
+tools/cli/src/teach.rs
+  s_6078c3192aa5e3::t_09c9804a16158c 1229
+CHANGELOG.md
+  s_6078c3192aa5e3::t_09c9804a16158c 11
+docs/research/tour/functions.json
+  s_6078c3192aa5e3::t_09c9804a16158c 584
+tools/cli/tests/corrected.rs
+  s_6078c3192aa5e3::t_09c9804a16158c 1162,1174,1233,1239-1250,1258-1259,1274,1341
+tools/cli/tests/teaching.rs
+  s_6078c3192aa5e3::t_09c9804a16158c 101-102
+docs/research/tour/evidence.json
+  s_6078c3192aa5e3::t_09c9804a16158c 3
+docs/guide/pages/repairing-a-project.md
+  s_6078c3192aa5e3::t_09c9804a16158c 67
+docs/guide/pages/effects.md
+  s_6078c3192aa5e3::t_09c9804a16158c 143,147,156
+docs/research/status.md
+  s_6078c3192aa5e3::t_09c9804a16158c 11
+docs/research/tour/adapter-evidence.json
+  s_6078c3192aa5e3::t_09c9804a16158c 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d3c5acc8a8ed878d58a3cc5f4fec4902f936f06b",
+  "prompts": {},
+  "sessions": {
+    "s_6078c3192aa5e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03d07baa-62a8-44d6-b6ae-fdc57a35bafc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
