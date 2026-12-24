@@ -151,18 +151,35 @@ moon = "moon of " <> tide
 ```
 
 ```output
-T006 · tide always uses moon, and moon always uses tide, so neither ever gives a value. Remove one of these uses, or put one behind a condition.
+T006 · tide always uses moon, and moon always uses tide, so neither ever gives a value. Remove one of these uses.
 ```
 
-It refuses only what always happens. A use in a row of a decision, in an arm of a `case` or on the right of `&&` and `||` may never run, so the check accepts it. A condition helps only if it keeps the use away when the other value needs it. Here `moon` needs `tide` only in its first row, and that row applies:
+A condition does not help here. A definition without parameters takes the same rows each time, because nothing that it decides on can change. So `aivk check` also refuses a use in a row of a decision, in an arm of a `case` or on the right of `&&` and `||`:
 
-```aiv main
+```aiv
 main!Print = print(tide)
 tide = "tide of " <> moon
 moon =
   north -> "moon of " <> tide
   _ -> "moon"
 north = True
+```
+
+```output
+T006 · tide always uses moon, and moon uses tide behind a condition. A definition without parameters takes the same rows each time. So either moon never uses tide, or neither ever gives a value. Remove one of these uses.
+```
+
+With `north = False` this program would print `tide of moon`, and the check refuses it all the same. The first row of `moon` would never run, and we can leave it out.
+
+A function can take another row in its next call. So the check accepts a function that uses one of the values behind a condition, and it does not work out which row applies. Here `pick` decides with its parameter whether it uses `moon`. For `pick(3)` the program prints `x`, and for `pick(9)` the values need each other:
+
+```aiv main
+main!Print = print(tide)
+tide = pick(9)
+pick n =
+  n > 5 -> moon
+  _ -> "x"
+moon = tide <> "!"
 ```
 
 ```run

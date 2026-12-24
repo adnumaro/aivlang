@@ -648,57 +648,100 @@ fn a_function_that_waits_for_the_clock_is_accepted_without_its_effect_in_the_hea
 /// Equations without effects that always use each other never give a value.
 #[test]
 fn equations_that_always_use_each_other_are_refused() {
-    let says = " Remove one of these uses, or put one behind a condition.";
-    for (rows, line, circle) in [
+    let remove = "Remove one of these uses.";
+    for (rows, line, circle, says) in [
         (
             "tide = \"tide of \" <> moon\nmoon = \"moon of \" <> tide\n",
             2,
             "tide always uses moon, and moon always uses tide, so neither ever gives a value.",
+            remove,
         ),
         (
             "moon = \"m\" <> sun\nsun = \"s\" <> tide\ntide = \"t\" <> moon\n",
             2,
             "moon always uses sun, sun always uses tide, and tide always uses moon, so none of them ever gives a value.",
+            remove,
         ),
+        // Only a function can take another row the next time.
         (
             "tide = label(\"tide\")\nlabel s = s <> moon\nmoon = \"moon of \" <> tide\n",
             2,
             "tide always uses label, label always uses moon, and moon always uses tide, so none of them ever gives a value.",
+            "Remove one of these uses, or let a parameter of label decide whether label uses moon.",
         ),
         // What a case asks and the first condition of an equation always run.
         (
             "tide = case moon\n  \"x\" -> \"y\"\n  _ -> \"z\"\nmoon = tide <> \"!\"\n",
             2,
             "tide always uses moon, and moon always uses tide, so neither ever gives a value.",
+            remove,
         ),
         (
             "tide =\n  moon == \"x\" -> \"y\"\n  _ -> \"z\"\nmoon = tide <> \"!\"\n",
             3,
             "tide always uses moon, and moon always uses tide, so neither ever gives a value.",
+            remove,
         ),
         // Nobody uses these two, like an unused equation that calls itself.
         (
             "tide = \"a\"\na = \"a\" <> b\nb = \"b\" <> a\n",
             3,
             "a always uses b, and b always uses a, so neither ever gives a value.",
+            remove,
+        ),
+        // A definition without parameters takes the same rows each time, so a use counts in
+        // an arm, in a later row and on the right side of || too.
+        (
+            "tide = \"tide of \" <> moon\nmoon = case north\n  True -> \"moon\"\n  False -> \"moon of \" <> tide\nnorth = True\n",
+            2,
+            "tide always uses moon, and moon uses tide behind a condition. A definition without parameters takes the same rows each time. So either moon never uses tide, or neither ever gives a value.",
+            remove,
+        ),
+        (
+            "tide =\n  north -> \"high\"\n  moon == \"x\" -> \"y\"\n  _ -> \"z\"\nmoon = tide <> \"!\"\nnorth = True\n",
+            4,
+            "tide uses moon behind a condition, and moon always uses tide. A definition without parameters takes the same rows each time. So either tide never uses moon, or neither ever gives a value.",
+            remove,
+        ),
+        (
+            "tide =\n  north || moon == \"x\" -> \"high\"\n  _ -> \"low\"\nmoon = tide <> \"!\"\nnorth = True\n",
+            3,
+            "tide uses moon behind a condition, and moon always uses tide. A definition without parameters takes the same rows each time. So either tide never uses moon, or neither ever gives a value.",
+            remove,
+        ),
+        (
+            "tide =\n  north -> \"high\"\n  _ -> moon\nmoon =\n  north -> \"full\"\n  _ -> tide\nnorth = True\n",
+            4,
+            "tide uses moon behind a condition, and moon uses tide behind a condition. A definition without parameters takes the same rows each time. So either one of these uses never runs, or neither ever gives a value.",
+            remove,
+        ),
+        (
+            "tide =\n  north -> \"high\"\n  _ -> label(\"t\")\nlabel s = s <> moon\nmoon = tide <> \"!\"\nnorth = True\n",
+            4,
+            "tide uses label behind a condition, label always uses moon, and moon always uses tide. A definition without parameters takes the same rows each time. So either tide never uses label, or none of them ever gives a value.",
+            "Remove one of these uses, or let a parameter of label decide whether label uses moon.",
+        ),
+        // Of two circles, the one without a condition comes first.
+        (
+            "tide =\n  north -> \"high\"\n  _ -> moon\nmoon = tide <> \"!\"\nnorth = True\na = \"a\" <> b\nb = \"b\" <> a\n",
+            7,
+            "a always uses b, and b always uses a, so neither ever gives a value.",
+            "Remove one of these uses.\nAlso T006 in row 4: tide uses moon behind a condition, and moon always uses tide. A definition without parameters takes the same rows each time. So either tide never uses moon, or neither ever gives a value. Remove one of these uses.",
         ),
     ] {
         let (code, at, message) = refused(USER, &format!("main!Print = print(tide)\n{rows}"));
         assert_eq!((code.as_str(), at), ("T006", line), "{rows}{message}");
-        assert_eq!(message, format!("{circle}{says}"));
+        assert_eq!(message, format!("{circle} {says}"));
     }
-    // An arm, a later condition and the right side of || can stay out.
     for (rows, printed) in [
+        // A parameter decides whether the circle goes on.
         (
-            "tide = \"tide of \" <> moon\nmoon = case north\n  True -> \"moon\"\n  False -> \"moon of \" <> tide\nnorth = True\n",
-            "tide of moon\n",
+            "tide = pick(3)\npick n =\n  n > 5 -> moon\n  _ -> \"x\"\nmoon = tide <> \"!\"\n",
+            "x\n",
         ),
+        // A use behind a condition is no circle by itself.
         (
-            "tide =\n  north -> \"high\"\n  moon == \"x\" -> \"y\"\n  _ -> \"z\"\nmoon = tide <> \"!\"\nnorth = True\n",
-            "high\n",
-        ),
-        (
-            "tide =\n  north || moon == \"x\" -> \"high\"\n  _ -> \"low\"\nmoon = tide <> \"!\"\nnorth = True\n",
+            "tide =\n  north -> \"high\"\n  _ -> moon\nmoon = \"moon\"\nnorth = True\n",
             "high\n",
         ),
         // An equation with effects can go on without an end on purpose. Its header can leave

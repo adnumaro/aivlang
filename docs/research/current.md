@@ -4,6 +4,8 @@
 
 **New in this build** · Messages about a wrong type in a chain, about an `if` that the Kit cannot rewrite and about a second mistake in the same program say what is wrong and what to write. `aivk check` refuses definitions without effects that always use each other. A [measurement](evidence.md#counting-the-uses-of-a-function) in `bench/uses` gives what it would cost to count the calls of a function while a program runs. With one process, the cheapest way made the rules of three examples take 1.3 to 2.3 times as long, and with all 10 cores busy 4 to 6 times. In four examples no function spent 5 % of the time in repeated calls. So Aiv does not count them. The [changelog](../../CHANGELOG.md) lists each change.
 
+**Unreleased work** · `aivk check` refuses definitions without parameters that need each other through a condition too, and `T006` says what to write in each case. The page [What is computed and when](../guide/pages/what-is-computed-and-when.md#when-a-value-fails) has examples.
+
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
 **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).

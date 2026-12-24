@@ -1,7 +1,9 @@
 //! A call to itself that cannot stop. An equation without effects gives the same answer
 //! for the same values. If a call to itself keeps every value that led to it, it takes the
 //! same way again and never ends. Equations that always use each other never end either.
-//! Anything else is left alone, so this never refuses a program that could end.
+//! A definition without parameters takes the same rows each time. So a use in
+//! one of its rows either never runs or leads into the same circle again. Anything else is
+//! left alone.
 use super::{Diagnostic, canonical::ungroup};
 use crate::Effects;
 use aiv_core::{
@@ -460,14 +462,30 @@ pub(crate) fn check(
     Err(Diagnostic::at("T006", module, call.at.start, message))
 }
 
-/// What an equation uses each time that it runs, with the place. An arm of a case and the
-/// right side of && and || can stay out, and a function that is only named does not run.
-struct Always<'a> {
-    module: &'a str,
-    found: Vec<(&'a str, u32)>,
+/// Another equation of the module that this one uses, and the place.
+struct Use<'a> {
+    name: &'a str,
+    at: u32,
+    /// In an arm of a case or on the right side of && or ||, which can stay out.
+    behind: bool,
 }
 
-impl<'ast> Visit<'ast> for Always<'ast> {
+/// The uses in an equation. A function that is only named does not run.
+struct Used<'a> {
+    module: &'a str,
+    behind: bool,
+    found: Vec<Use<'a>>,
+}
+
+impl<'a> Used<'a> {
+    fn behind(&mut self, visit: impl FnOnce(&mut Self)) {
+        let outer = std::mem::replace(&mut self.behind, true);
+        visit(self);
+        self.behind = outer;
+    }
+}
+
+impl<'ast> Visit<'ast> for Used<'ast> {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
         if !matches!(expr, TypedExpr::Fn { .. }) {
             visit::visit_typed_expr(self, expr);
@@ -486,7 +504,11 @@ impl<'ast> Visit<'ast> for Always<'ast> {
             && let ValueConstructorVariant::ModuleFn { name, module, .. } = &constructor.variant
             && module == self.module
         {
-            self.found.push((name, fun.location().start));
+            self.found.push(Use {
+                name,
+                at: fun.location().start,
+                behind: self.behind,
+            });
         }
         visit::visit_typed_expr_call(self, at, ty, fun, arguments, open);
     }
@@ -501,8 +523,9 @@ impl<'ast> Visit<'ast> for Always<'ast> {
         right: &'ast TypedExpr,
     ) {
         self.visit_typed_expr(left);
-        if !matches!(operator, BinOp::And | BinOp::Or) {
-            self.visit_typed_expr(right);
+        match operator {
+            BinOp::And | BinOp::Or => self.behind(|used| used.visit_typed_expr(right)),
+            _ => self.visit_typed_expr(right),
         }
     }
 
@@ -511,11 +534,14 @@ impl<'ast> Visit<'ast> for Always<'ast> {
         _: &'ast SrcSpan,
         _: &'ast Arc<Type>,
         subjects: &'ast [TypedExpr],
-        _: &'ast [TypedClause],
+        clauses: &'ast [TypedClause],
         _: &'ast CompiledCase,
     ) {
         for subject in subjects {
             self.visit_typed_expr(subject);
+        }
+        for clause in clauses {
+            self.behind(|used| used.visit_typed_expr(&clause.then));
         }
     }
 }
@@ -551,14 +577,22 @@ fn circle<'a>(uses: &BTreeMap<&'a str, Vec<(&'a str, u32)>>) -> Option<Vec<(&'a 
     None
 }
 
-/// Refuse equations without effects that always use each other. No module can import one
-/// that imports it, so a circle stays in its module.
+/// An equation and what it uses. Without parameters it takes the same rows each time.
+struct Equation<'a> {
+    fixed: bool,
+    uses: Vec<Use<'a>>,
+}
+
+/// Refuse equations without effects that use each other and never give a value. In one with
+/// parameters only a use that always runs counts. In one without parameters each use counts:
+/// if it runs once it runs each time, and if it never runs nobody needs it. No module can
+/// import one that imports it, so a circle stays in its module.
 pub(crate) fn circles(
     modules: &BTreeMap<String, TypedModule>,
     effects: &Effects,
 ) -> Result<(), Diagnostic> {
     for (module, ast) in modules {
-        let mut uses = BTreeMap::new();
+        let mut equations = BTreeMap::new();
         for fun in &ast.definitions.functions {
             let Some((_, name)) = &fun.name else { continue };
             let own = effects.get(&format!("{module}.{name}"));
@@ -566,39 +600,85 @@ pub(crate) fn circles(
             if own.is_none_or(|own| !own.is_empty()) {
                 continue;
             }
-            let mut always = Always {
+            let mut used = Used {
                 module: &ast.name,
+                behind: false,
                 found: vec![],
             };
             for statement in &fun.body {
-                always.visit_typed_statement(statement);
+                used.visit_typed_statement(statement);
             }
-            uses.insert(name.as_str(), always.found);
+            let equation = Equation {
+                fixed: fun.arguments.is_empty(),
+                uses: used.found,
+            };
+            equations.insert(name.as_str(), equation);
         }
-        let Some(mut circle) = circle(&uses) else {
+        // A circle without a condition is the plainer one, so look for it first.
+        let found = |rows: bool| {
+            let counts = |equation: &Equation, used: &Use| !used.behind || rows && equation.fixed;
+            let uses = equations.iter().map(|(name, equation)| {
+                let uses = equation.uses.iter().filter(|used| counts(equation, used));
+                (*name, uses.map(|used| (used.name, used.at)).collect())
+            });
+            circle(&uses.collect())
+        };
+        let Some(mut circle) = found(false).or_else(|| found(true)) else {
             continue;
         };
         // Start with the use that comes first in the source.
         let first = (0..circle.len()).min_by_key(|i| circle[*i].1);
         circle.rotate_left(first.unwrap_or_default());
-        let names = circle.iter().map(|(name, _)| *name);
-        let next = names.clone().cycle().skip(1);
-        let mut each: Vec<_> = names
-            .zip(next)
-            .map(|(name, used)| format!("{name} always uses {used}"))
-            .collect();
-        let last = each.pop().unwrap_or_default();
-        let none = match circle.len() {
-            2 => "neither",
-            _ => "none of them",
-        };
-        let message = format!(
-            "{}, and {last}, so {none} ever gives a value. Remove one of these uses, or put one behind a condition.",
-            each.join(", ")
-        );
+        let message = never(&circle, &equations);
         return Err(Diagnostic::at("T006", module, circle[0].1, message));
     }
     Ok(())
+}
+
+/// What each equation of a circle uses, why no value comes of it and what to write.
+fn never(circle: &[(&str, u32)], equations: &BTreeMap<&str, Equation>) -> String {
+    let behind = |name: &str, at: u32| {
+        let mut uses = equations[name].uses.iter();
+        uses.any(|used| used.at == at && used.behind)
+    };
+    let next = circle.iter().cycle().skip(1).map(|(name, _)| *name);
+    let uses: Vec<_> = circle
+        .iter()
+        .zip(next)
+        .map(|((name, at), used)| (*name, used, behind(name, *at)))
+        .collect();
+    let mut each: Vec<_> = uses
+        .iter()
+        .map(|(name, used, behind)| match behind {
+            true => format!("{name} uses {used} behind a condition"),
+            false => format!("{name} always uses {used}"),
+        })
+        .collect();
+    let last = each.pop().unwrap_or_default();
+    let each = format!("{}, and {last}", each.join(", "));
+    let none = match circle.len() {
+        2 => "neither",
+        _ => "none of them",
+    };
+    let rows: Vec<_> = uses.iter().filter(|(.., behind)| *behind).collect();
+    let why = match rows[..] {
+        [] => format!(", so {none} ever gives a value."),
+        [(name, used, _)] => format!(
+            ". A definition without parameters takes the same rows each time. So either {name} never uses {used}, or {none} ever gives a value."
+        ),
+        _ => format!(
+            ". A definition without parameters takes the same rows each time. So either one of these uses never runs, or {none} ever gives a value."
+        ),
+    };
+    // Only what a caller passes can keep a use away the next time.
+    let function = uses.iter().find(|(name, ..)| !equations[name].fixed);
+    let write = match function {
+        Some((name, used, _)) => format!(
+            "Remove one of these uses, or let a parameter of {name} decide whether {name} uses {used}."
+        ),
+        None => "Remove one of these uses.".to_owned(),
+    };
+    format!("{each}{why} {write}")
 }
 
 #[cfg(all(test, feature = "native"))]

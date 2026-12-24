@@ -105,6 +105,6 @@ label n = f"$n:d"
 T006 · sum(xs, total) never ends. It gets the same xs and takes this row again. Pass rest.
 ```
 
-It also refuses functions without effects that always use each other, as in [two values that need each other](what-is-computed-and-when.md#when-a-value-fails). If a function calls itself, the check refuses only a call with exactly the same values. If a value changes each time and still never reaches the end, the program compiles and does not stop.
+It also refuses functions without effects that always use each other, as in [two values that need each other](what-is-computed-and-when.md#when-a-value-fails). If a function calls itself, the check refuses only a call with exactly the same values. It does not refuse two functions that pass the same value to each other behind a condition, and such a program does not stop either. If a value changes each time and still never reaches the end, the program compiles and does not stop.
 
 In the next guide we fill a dictionary from a list in this way.
