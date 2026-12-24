@@ -2,7 +2,7 @@
 
 Compare [field visibility](Aiv-tour.html#tour-postgres-reads), [owner-scoped creation](Aiv-tour.html#tour-postgres-private) and [publication](Aiv-tour.html#tour-publication) in the offline tour. Each lesson includes the full manifest and a checked service route.
 
-In the 0.3.0-dev.13 review application, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted storage. See [network deployment](transport.md) before connecting to a remote database.
+In the 0.3.0-dev.14 review application, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted storage. See [network deployment](transport.md) before connecting to a remote database.
 
 In a [shared browser form](ssr.md#edit-together), an editor can also submit changes to checked member fields. This permission does not apply to a full-record PUT. Cursor positions expire and are isolated by record, active grant epoch and revision.
 

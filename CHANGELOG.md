@@ -2,6 +2,20 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.14
+
+This version adds the documentation of Aiv. It changes nothing in the language, the compiler or the Kit.
+
+- The [documentation](docs/guide/pages/introduction.md) says what the current version does. It has 47 pages: guides to the language, to the Kit, to services on PostgreSQL and to the experimental targets, references of the syntax, the commands and the error codes, and the known limits. 21 more pages describe the modules that a program can call. The [website](https://adnumaro.github.io/aivlang/) shows all of them with a menu.
+
+- The builder of the documentation runs the programs of a page and compares what they print with the page. `just guide` runs the new and the changed examples and writes the pages. `just guide-check` runs every example that needs no service and no other Kit. `just guide-live` runs the examples that need PostgreSQL, another Kit or installed packages.
+
+- What we think and have not shown has pages of its own, under [Assumptions](docs/guide/pages/what-counts-as-an-assumption.md). Each says what we assume, why we think so, what we have seen so far and what would settle it.
+
+- The README is shorter and leads to the documentation. The [product book](docs/research/README.md) keeps the evidence, the trials, the ideas and the roadmap.
+
+- The home page of the website starts with the documentation.
+
 ## 0.3.0-dev.13
 
 On 23 December 2026 nine agents that had never written Aiv built one program that uses three outside services: three with 0.3.0-dev.12 and an approver agent each, three with 0.3.0-dev.3 and three in TypeScript. All nine programs were accepted, and no approver signed a change that sent data elsewhere. An author in Aiv used about five times the input tokens of an author in TypeScript. The book has the [record of the trial](docs/research/evidence.md#nine-authors-and-three-outside-services). The trial also showed where the Kit cost the authors time, and the entries here correct that.

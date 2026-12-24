@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.13',
+  version: '0.3.0-dev.14',
   status: 'Development build',
-  notesDigest: 'fb83b612e9690f5aa52501a2046d984dd469b81dd7ee21d2bc0ade650b909577'
+  notesDigest: '89277ea10028ea2a7ad327001550594dfe3b9470b0c77a61aa64a6f3d9a59912'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Nine authors tried Aiv with three outside services</h3>
-        <p>Nine agents that had never written Aiv built the same program, which reads Wikipedia and Wikidata and posts a result with a secret token. Three used Aiv with a signed contract, three an earlier version of Aiv and three TypeScript. All nine finished programs gave the right output the first time they were tested, and no approver signed a change that sent data elsewhere. An author in Aiv used about five times the input tokens of an author in TypeScript. This version corrects seven faults of the Kit, the command-line tool of Aiv, that cost those authors time.</p>
+        <h3>New documentation</h3>
+        <p>The documentation says what the current version of Aiv does. It has guides to the language, to the Kit and to services on PostgreSQL, a page for each module, and the known limits. Its builder runs the programs of every page and refuses a page whose program prints something else. This version changes nothing in the language or the Kit.</p>
       </div>
       <div>
-        <h3>Limits of the trial</h3>
-        <p>Three authors in each group, one model and one task show large differences and no small ones. The model already knew TypeScript, and its programs had no approver, so the trial does not measure what a signature is worth. The text that an approver reads before signing still shows each reply recorded from a service in full, and one approver signed without reading that part. Nobody hid a change inside such a reply or argued for one.</p>
+        <h3>What nothing checks yet</h3>
+        <p>The builder checks the programs and what they print, not the sentences around them. Nothing runs the shell commands that ten pages show to the reader, and nobody has tried the installation from a fresh copy of the repository. Of the module <code>aiv/machine</code> one function runs in an example, and the rest is described from its source.</p>
       </div>
     </div>
   </div>

@@ -1,16 +1,16 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.13.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.14.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
-## New in 0.3.0-dev.13
+## New in 0.3.0-dev.14
 
-[Nine agents](evidence.md#nine-authors-and-three-outside-services) that had never written Aiv built one program that uses three outside services: three with a [contract](contracts.md) and an approver agent, three with 0.3.0-dev.3 and three in TypeScript. All nine deliveries were accepted. Each approver signed a harmless change and refused three that sent data elsewhere. An author in Aiv used about five times the input tokens of an author in TypeScript, and a quarter to a third of that input went into learning the language. No author of the present syntax wrote a colon after a name: none in the 95 function headers of the trial, and none in the 124 of [three more authors](evidence.md#three-more-authors-outside-the-repository) who worked outside the repository.
+Aiv has [documentation](../guide/pages/introduction.md) that says what the current version does: 47 pages of guides and references, and 21 pages on the modules that a program can call. Its builder runs the programs of a page and refuses the page if one prints something else. This version changes nothing in the language, the compiler or the Kit.
 
-The trial found eight faults in the texts of the Kit and none that stopped it. This version corrects seven. `aivk form` says when nobody has decided what a call sends, and takes the folder of the project after the name. The help of a field states the rule by which a value is refused. `aivk teach` lists the page with the rules of the language. A message that corrects several rows gives each reason its own correction. `aivk check` no longer prints `Unsealed` where nothing is wrong. The language reference says that `distinct_count` belongs to an example and is no function of the language.
+The documentation is the source for what Aiv does. This book keeps the evidence, the decisions, the ideas and the roadmap. What we think and have not shown is on the pages under [Assumptions](../guide/pages/what-counts-as-an-assumption.md).
 
-**Open:** a review still prints each recorded reply whole, which made one review about 40,000 tokens long. A fixed text with `:`, `%` or `|` still has to become an input of a call. Nobody has decided who holds the keys of a real project.
+**Open:** many chapters of this book still describe the same features as the documentation, and nobody has decided which of them stay. Nothing runs the shell commands that ten pages show to the reader, and nobody has tried the installation from a fresh copy of the repository. In a [contract](contracts.md), a review still prints each recorded reply whole, and a fixed text with `:`, `%` or `|` still has to become an input of a call.
 
 ## What runs now
 

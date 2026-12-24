@@ -50,7 +50,7 @@ An agent that changes who may edit a document needs the rule about its owner. It
 
 The menu has two tabs. **Pages** holds the guides, in the order in which we suggest you read them. **Modules** describes everything that a program can call, starting with [Kernel](kernel.md).
 
-Under each program you see what it really prints. We run them all with Aiv {{version}} every time we build these pages. When Aiv refuses a program, you see the first lines of its message.
+Under each program you see what it really prints. We ran them all with Aiv {{version}}. When Aiv refuses a program, you see the first lines of its message.
 
 These pages say what Aiv does. How we found out, with every trial and its failures, is in the [research archive](../research.html).
 
