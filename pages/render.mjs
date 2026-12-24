@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.26',
+  version: '0.3.0-dev.27',
   status: 'Development build',
-  notesDigest: '3504e37eecacd2637af3ffb71b630f755dd25f9f01320dde9bce36c485cf939c'
+  notesDigest: '1e0cf15f5c77c2c542b9e58471e1da1f49e0f3ca22990e7924ee1b85f95c3e89'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>One process computes a value</h3>
-        <p>In Aiv a definition without parameters and without effects is a value, and a built program computes it once, at its first use. On the Erlang virtual machine this now also holds when many processes reach that first use at the same moment. One process computes the value, the others wait, and all of them go on with it. Until now each of them computed it, so a thousand requests that arrived together when a service started built the same table a thousand times. The Kit is <code>aivk</code>, the command-line tool of Aiv. It no longer ends with a panic message when the program that reads its output stops early, as in <code>aivk build shop | head -1</code>. Now the command finishes its work and then ends with the status 141. If it has a question that it could not print, it stops before it changes a file.</p>
+        <h3>Messages that say what to write</h3>
+        <p>The Kit is <code>aivk</code>, the command-line tool of Aiv. Several of its messages now say what is wrong and what to write. If a value of the wrong type goes into a function in a chain, the message names both types and what can change. If the Kit cannot rewrite an <code>if</code>, the message says why. <code>aivk check</code> now refuses definitions without effects that always use each other, such as <code>tide = &quot;tide of &quot; &lt;&gt; moon</code> beside <code>moon = &quot;moon of &quot; &lt;&gt; tide</code>. We also measured what it would cost to count the calls of a function while a program runs. With one process, the cheapest way made the rules of three examples take 1.3 to 2.3 times as long, so Aiv does not count them.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>A value whose computation never ends keeps one processor core busy until the program ends, and every use waits for it. The first use of a value starts a process. In our measurement the first uses of 10,000 small values took 40 milliseconds together, and they took 10 before. If the code of a value fails, every process that waits gets the failure, and its list of calls no longer shows who used the value. A built program that prints after its reader has closed the output still fails with a stack trace of Erlang.</p>
+        <p>The check does not follow a use that stands behind a condition. Two values that need each other through one are accepted, and the program fails with <code>needs_itself</code> when it runs. Nothing reports a function with parameters that computes the same result many times. A built program that prints after its reader has closed the output, as under <code>| head -1</code>, still fails with a stack trace of Erlang.</p>
       </div>
     </div>
   </div>
