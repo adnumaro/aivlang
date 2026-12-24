@@ -8,13 +8,14 @@ use super::{
 };
 use crate::{
     Diagnostic, contract,
+    effects::Unnamed,
     operation::Sources,
     position,
     repair::{self, Edit, Known},
 };
 use aiv_core::build::Target;
 use aiv_transition::{
-    show::{self, Name},
+    show::{self, Name, Shown},
     shown,
 };
 use std::{ops::Range, path::Path};
@@ -32,6 +33,10 @@ pub struct Corrections {
     pub(crate) text: Sources,
     /// In the order in which they were applied.
     edits: Vec<Edit>,
+    /// Each module and private function whose effects the Kit wrote in the header.
+    headers: Vec<(String, String)>,
+    /// What the headers did not name before that.
+    pub(crate) unnamed: Vec<Unnamed>,
 }
 
 type Likely = (String, usize, Option<String>);
@@ -80,7 +85,7 @@ fn rounds(
     let written = Corrections {
         written: sources.clone(),
         text: sources.clone(),
-        edits: Vec::new(),
+        ..Corrections::default()
     };
     let mut done = written.clone();
     let mut first = None;
@@ -96,6 +101,15 @@ fn rounds(
                     return Err(None);
                 }
                 break;
+            }
+            // Nothing depends on a private header, so the next check has none left.
+            Ok(app) if !app.headers.is_empty() => {
+                done.unnamed = app.unnamed;
+                for (name, edit) in app.headers {
+                    done.headers.push((edit.module.clone(), name));
+                    done.apply(edit);
+                }
+                continue;
             }
             Ok(app) => {
                 *sources = next;
@@ -451,7 +465,15 @@ impl Corrections {
             let rows = changes(written, text).into_iter();
             let count: usize = rows.map(|(rows, text)| rows.len().max(text.len())).sum();
             let lines = if count == 1 { "line" } else { "lines" };
-            show::whole(shown!["Corrected ", Name(&file), " · ", count, " ", lines]);
+            let mut line = vec![shown!["Corrected ", Name(&file), " · ", count, " ", lines]];
+            // The last one comes first.
+            let own = self.headers.iter().rev().filter(|(own, _)| own == module);
+            let own: Vec<_> = own.map(|(_, name)| Name(name).into()).collect();
+            if !own.is_empty() {
+                let word = if own.len() == 1 { "header" } else { "headers" };
+                line.push(shown![" · ", word, " of ", Shown::list(own, ", ")]);
+            }
+            show::whole(Shown::join(line));
         }
         Ok(())
     }

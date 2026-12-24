@@ -41,8 +41,8 @@ The [one-spelling principle](principles.md) asks how many ways an author can wri
 | Spacing or layout only | 66 | No |
 | Redundant grouping | 11 | No |
 | Accepted with a different meaning | 70 | No |
-| Accepted and corrected by `aivk build` | 176 | No |
-| Rejected | 237 | No |
+| Accepted and corrected by `aivk build` | 178 | No |
+| Rejected | 235 | No |
 
 **142 rows have one counted spelling and 30 have several.** Of those 30, 17 have an equivalent beyond syntactic sugar. The other 13 have only a shorthand or its expansion. There are 214 counted fragments, including alternative number literals. These counts cover only the selected operations, not all possible programs. Formatting and literal spellings can vary further. A spelling in a pattern need not work as a constructor. A matching output alone cannot establish equivalence. Interpret the notes under the exact types, bindings, effects and evaluation order shown. Review the [language reference](reference.md) before generalizing.
 
@@ -54,7 +54,7 @@ Open [multiple forms](Aiv-tour.html#tour-multiple) for all 30 rows. The count fi
 
 ## Evidence and limits
 
-There are **678 inputs**. Each of the 76 base programs is checked once. Each of the 602 variants, which replace one part of a base program, is checked on its own. The Kit runs 366 accepted programs and workers on BEAM and compares their full standard output, including the final newline. The Kit corrects 159 of them. Their output must match the output of the same program in Aiv syntax. Another 71 inputs pass static service checks and route inspection. The verifier checks eight SQL fragments against deployment dry runs. Four infrastructure inputs generate SQL or route plans. The remaining 237 return the expected first diagnostic. The service lessons never start a listener, render a page or contact PostgreSQL.
+There are **678 inputs**. Each of the 76 base programs is checked once. Each of the 602 variants, which replace one part of a base program, is checked on its own. The Kit runs 368 accepted programs and workers on BEAM and compares their full standard output, including the final newline. The Kit corrects 161 of them. Their output must match the output of the same program in Aiv syntax. Another 71 inputs pass static service checks and route inspection. The verifier checks eight SQL fragments against deployment dry runs. Four infrastructure inputs generate SQL or route plans. The remaining 235 return the expected first diagnostic. The service lessons never start a listener, render a page or contact PostgreSQL.
 
 Nine field guides sit outside that denominator. The [example context](tour/reference.json) lists 15 imported types and 51 available calls under a specific module policy. This is a snapshot of `context main --types --json`. The [effect checker](../../tools/cli/src/effects.rs) restricts indirect calls. A named pure callback in `flow.run` has a designated position. Passing a function to an arbitrary helper can produce E203. An effectful flow callback produces E207. A field-compatible record from another type can still produce T001. Changing a rule behind an identical nominal signature can change the answer.
 

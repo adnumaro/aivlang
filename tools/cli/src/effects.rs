@@ -1,12 +1,16 @@
 //! First-order effect checking on Gleam's typed syntax tree.
 //! Grants authorize local use of primitives. A function's effects
 //! also include the effects of the operations it calls.
-use crate::equations::words::{Change, respelled};
+use crate::equations::{
+    explain,
+    patterns::GUARD,
+    words::{Change, respelled},
+};
 use crate::{Diagnostic, Policy, once, outbound, project::Held, resources};
 use aiv_core::{
     ast::{
-        AssignmentKind, Constant, Statement, TypedAssert, TypedAssignment, TypedClauseGuard,
-        TypedConstant, TypedExpr, TypedModule, TypedStatement,
+        AssignmentKind, Constant, Pattern, Statement, TypedAssert, TypedAssignment,
+        TypedClauseGuard, TypedConstant, TypedExpr, TypedModule, TypedStatement,
         visit::{self, Visit},
     },
     type_::{ModuleValueConstructor, ValueConstructorVariant},
@@ -341,6 +345,46 @@ impl<'ast> Visit<'ast> for Body {
     }
 }
 
+/// An effect that enters a private function whose header does not name it.
+#[derive(Clone, Debug)]
+pub(crate) struct Unnamed {
+    effect: String,
+    /// From the function to the operation.
+    path: Vec<String>,
+    /// The private functions that get it from this one and do not name it either.
+    heirs: Vec<String>,
+}
+
+impl Unnamed {
+    /// `written` tells whether a build can write the headers.
+    pub(crate) fn message(&self, written: bool) -> String {
+        let (name, path) = (&self.path[0], self.path.join(" → "));
+        let effect = &self.effect;
+        let mut text =
+            format!("{name} has the effect {effect} ({path}), and its header does not name it.");
+        let heirs = self.heirs.join(", ");
+        text += &match self.heirs.len() {
+            0 => String::new(),
+            1 => format!(" {heirs} inherits it."),
+            _ => format!(" {heirs} inherit it."),
+        };
+        text += match (written, self.heirs.is_empty()) {
+            (false, _) => "",
+            (_, true) => " aivk build writes it in the header.",
+            (_, false) => " aivk build writes it in each header.",
+        };
+        text
+    }
+
+    pub(crate) fn report(&self, written: bool) -> serde_json::Value {
+        serde_json::json!({"code":UNNAMED,"function":self.path[0],"effect":self.effect,
+            "path":self.path,"inherited_by":self.heirs,"message":self.message(written)})
+    }
+}
+
+/// The code of a notice. The program is accepted.
+pub(crate) const UNNAMED: &str = "E208";
+
 struct Function<'a> {
     module: &'a str,
     public: bool,
@@ -362,7 +406,7 @@ pub fn analyze(
     policies: &BTreeMap<String, Policy>,
     annotations: &Summary,
     stores: &BTreeSet<String>,
-) -> Result<(Summary, Summary), Diagnostic> {
+) -> Result<(Summary, Summary, Vec<Unnamed>), Diagnostic> {
     let mut functions = BTreeMap::new();
     // The compiler owns these library modules. Their public contracts propagate
     // to callers through the same edges and allow lists as application calls.
@@ -527,7 +571,7 @@ pub fn analyze(
             .expects(serde_json::json!({"definition":format!("{module}.{name}")})));
         }
     }
-    let (summary, reachable) = infer(&functions, annotations)?;
+    let (summary, reachable, unnamed) = infer(&functions, annotations)?;
     for function in functions.values() {
         for (callee, at) in &function.body.callbacks {
             let effects = &summary[callee];
@@ -561,15 +605,16 @@ pub fn analyze(
             ));
         }
     }
-    Ok((summary, reachable))
+    Ok((summary, reachable, unnamed))
 }
 
 // Each effect travels along each reverse edge at most once, even in a cycle.
 // One predecessor per function and effect lets us reconstruct the error path.
+// Only a public contract limits its function. A private one inherits what reaches it.
 fn infer(
     functions: &BTreeMap<String, Function<'_>>,
     annotations: &Summary,
-) -> Result<(Summary, Summary), Diagnostic> {
+) -> Result<(Summary, Summary, Vec<Unnamed>), Diagnostic> {
     let mut callers = BTreeMap::<&str, Vec<(&str, u32)>>::new();
     let mut work = VecDeque::new();
     let mut contracts = VecDeque::new();
@@ -603,6 +648,7 @@ fn infer(
         }
     }
     let mut causes = BTreeMap::new();
+    let mut lacking = Vec::new();
     // Process primitives first so a diagnostic can point to the source.
     // Then propagate public contracts even when a body uses fewer effects.
     let mut reachable = Summary::new();
@@ -614,30 +660,24 @@ fn infer(
             if !known.insert(effect.to_string()) {
                 continue;
             }
-            if annotations
-                .get(name)
-                .is_some_and(|budget| !budget.contains(effect))
-            {
-                let mut path = vec![name, source];
-                let mut cursor = source;
-                while let Some(&next) = causes.get(&(cursor, effect)) {
-                    path.push(next);
-                    cursor = next;
-                }
+            if functions[name].public && !annotations[name].contains(effect) {
                 return Err(Diagnostic::at(
                     "E201",
                     functions[name].module,
                     at,
                     format!(
                         "{effect} exceeds the contract of {name} ({}).",
-                        path.into_iter()
-                            .map(|name| public_name(name))
-                            .collect::<Vec<_>>()
-                            .join(" → ")
+                        path(name, source, effect, &causes).join(" → ")
                     ),
                 ));
             }
             causes.insert((name, effect), source);
+            if annotations
+                .get(name)
+                .is_some_and(|header| !header.contains(effect))
+            {
+                lacking.push((name, effect));
+            }
             if let Some(sites) = callers.get(name) {
                 for &(caller, site) in sites {
                     work.push_back((caller, effect, name, site));
@@ -654,7 +694,64 @@ fn infer(
             }
         }
     }
-    Ok((effects, reachable))
+    let lacks = |name: &str, effect: &str| {
+        let header = annotations.get(name);
+        effects[name].contains(effect) && header.is_some_and(|header| !header.contains(effect))
+    };
+    let mut unnamed = Vec::new();
+    for (name, effect) in lacking {
+        // It enters here if an operation has it, or a function that names it and that does
+        // not get it from this one.
+        let body = &functions[name].body;
+        let own = body.direct.iter().find(|(own, ..)| own == effect);
+        let named = |(callee, _): &&(String, u32)| {
+            effects[callee].contains(effect)
+                && !lacks(callee, effect)
+                && !way(callee, effect, &causes).contains(&name)
+        };
+        let named = || body.calls.iter().find(named).map(|(callee, _)| callee);
+        let Some(source) = own.map(|(_, origin, _)| origin).or_else(named) else {
+            continue;
+        };
+        let mut heirs = vec![name];
+        let mut next = 0;
+        while let Some(&heir) = heirs.get(next) {
+            for (caller, _) in callers.get(heir).into_iter().flatten() {
+                if lacks(caller, effect) && !heirs.contains(caller) {
+                    heirs.push(caller);
+                }
+            }
+            next += 1;
+        }
+        unnamed.push(Unnamed {
+            effect: effect.into(),
+            path: path(name, source, effect, &causes),
+            heirs: heirs[1..].iter().map(|heir| heir.to_string()).collect(),
+        });
+    }
+    Ok((effects, reachable, unnamed))
+}
+
+/// A function or an operation that has the effect, and the calls that lead from it to the
+/// operation.
+fn way<'a>(
+    source: &'a str,
+    effect: &'a str,
+    causes: &BTreeMap<(&'a str, &'a str), &'a str>,
+) -> Vec<&'a str> {
+    let next = |source: &&'a str| causes.get(&(*source, effect)).copied();
+    std::iter::successors(Some(source), next).collect()
+}
+
+/// The same from a function that calls it, as a message names each part.
+fn path<'a>(
+    name: &'a str,
+    source: &'a str,
+    effect: &'a str,
+    causes: &BTreeMap<(&'a str, &'a str), &'a str>,
+) -> Vec<String> {
+    let all = std::iter::once(name).chain(way(source, effect, causes));
+    all.map(|name| public_name(name).to_owned()).collect()
 }
 
 /// Rules that need the checked effects of each call.
@@ -665,6 +762,7 @@ fn infer(
 /// A declaration without parameters is a value while it has no effects, so its name
 /// is its only spelling. With effects each use acts again, and `()` says so.
 struct Uses<'a> {
+    source: &'a str,
     effects: &'a Summary,
     issue: Option<(&'static str, u32, String)>,
     /// Parentheses to drop or to add. Each one repairs itself.
@@ -696,6 +794,23 @@ impl<'ast> Visit<'ast> for Performs<'_> {
 }
 
 impl<'ast> Visit<'ast> for Uses<'_> {
+    fn visit_typed_assignment(&mut self, assignment: &'ast TypedAssignment) {
+        // The compiler binds what a guard names, so no () fits there.
+        if let Pattern::Variable { name, location, .. } = &assignment.pattern
+            && name.starts_with(GUARD)
+        {
+            let mut performs = Performs(self.effects, false);
+            performs.visit_typed_expr(&assignment.value);
+            if performs.1 {
+                let own = &self.source[location.start as usize..location.end as usize];
+                self.issue
+                    .get_or_insert(("T001", location.start, explain::guard(own)));
+                return;
+            }
+        }
+        visit::visit_typed_assignment(self, assignment);
+    }
+
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
         let mut arguments: &[_] = &[];
         match expr {
@@ -719,6 +834,17 @@ impl<'ast> Visit<'ast> for Uses<'_> {
                             let why = "A declaration without effects is a value.";
                             let cut = (end..whole.end as usize, String::new());
                             self.calls.push((*open, why, cut));
+                        }
+                        // A template holds names and no calls.
+                        (None, true)
+                            if self.source[..fun.location().start as usize].ends_with('$') =>
+                        {
+                            let name = name.rsplit('.').next().unwrap_or(&name);
+                            let why = format!(
+                                "{name} has effects, so each use needs (), and a template holds only names. Name the result in a row above, as in value = {name}(), and write $value here."
+                            );
+                            self.issue
+                                .get_or_insert(("P007", fun.location().start, why));
                         }
                         (None, true) => {
                             let why = "Each use of a declaration with effects runs them again.";
@@ -780,6 +906,7 @@ fn uses_in(
     effects: &Summary,
 ) -> Result<(), Diagnostic> {
     let mut uses = Uses {
+        source,
         effects,
         issue: None,
         calls: Vec::new(),
@@ -833,6 +960,7 @@ mod tests {
             &annotations,
             &BTreeSet::new(),
         )
+        .map(|(effects, reachable, _)| (effects, reachable))
     }
 
     #[test]

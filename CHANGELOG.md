@@ -4,9 +4,17 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- A function that `aiv.toml` does not export now names exactly the effects that it has. If its header names another effect, the Kit accepts the program as before and `aivk build` takes that effect out of the header. So `label town!Clock = "To " <> town` becomes `label town = "To " <> town`. Until now the header stayed as it was, although `aivk context` showed a function without effects. The header of an exported function does not change, because other modules rely on it. An effect that is missing in a header is refused with `E201` as before. The page [Effects](docs/guide/pages/effects.md#naming-more-than-a-function-does) has an example.
+This version works out the effects of private functions. A private function is one that `aiv.toml` does not export.
 
-- `aivk single` accepts such a program too. Until now it refused it with `E301` if the effect was another one than `Print`.
+- A private function no longer has to name an effect. If one is missing in its header, the function has the effect all the same, and so do the functions that call it. Until now the Kit refused the program with `E201`, one function at a time. An exported function still has to name every effect. `E201` now appears only there, with the whole path of calls.
+
+- The Kit tells the author about such an effect, because it may be there by mistake. `aivk check`, `aivk run` and `aivk build` print a notice with the new code `E208`. It names the function, the effect, the path to the operation and the private functions that inherit the effect. The notice does not stop the command. `aivk check --json` has it in `notices`. `aivk teach --error E208` says what to do.
+
+- `aivk build` writes the exact effects into the header of every private function. It adds what is missing, and it takes out an effect that the function does not have. So `label town!Clock = "To " <> town` becomes `label town = "To " <> town`. For an effect that it takes out there is no notice. The line `Corrected …` names the functions whose headers it wrote. The page [Effects](docs/guide/pages/effects.md#when-a-private-function-does-not-say-it) has examples.
+
+- `aivk single` follows the same rules. Until now it refused a private function that named an effect other than `Print` and did not have it.
+
+- A name without parameters that has an effect needs `()` at each use, and the Kit adds it. Inside a template, as in `f"at $stamp"`, it used to print a line with many `()` that no program accepts. In the condition of a `case` row, it could report the wrong place. Now both messages say to give the result a name first.
 
 - `aivk teach --error E201` now says when to name the effect in the header and when to use another operation. `aivk teach --error E204` has its own text.
 

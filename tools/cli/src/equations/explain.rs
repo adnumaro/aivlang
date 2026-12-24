@@ -322,6 +322,13 @@ fn joined(module: &str, source: &str, plus: &Spanned) -> Diagnostic {
     .likely()
 }
 
+/// Why a guard cannot name this declaration.
+pub(crate) fn guard(name: &str) -> Text {
+    format!(
+        "A guard compares local names and values. {name} has parameters or effects, or it calls this equation. Bind its result to a name above the case."
+    )
+}
+
 pub(crate) const TEMPLATE: &str = " A template writes an Int, as in f\"$n:d\".";
 
 pub(crate) const NUMBERS: &str = "<> joins two Strings, and these are two Int values. Compare them with !=, or join them in a template, as in f\"$a:d$b:d\".";
@@ -406,9 +413,7 @@ pub(crate) fn explain(
         let name = name
             .filter(|name| !name.is_empty())
             .unwrap_or_else(|| "It".into());
-        error.message = format!(
-            "A guard compares local names and values. {name} has parameters or effects, or it calls this equation. Bind its result to a name above the case."
-        ).into();
+        error.message = guard(&name).into();
         return error;
     }
     if error.message.contains("To join two strings together")

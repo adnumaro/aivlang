@@ -34,7 +34,7 @@ fn checked(source: &str) -> Result<TypedModule, Diagnostic> {
         aiv_core::build::Target::Erlang,
         None,
     )?;
-    let (rows, _) = effects::analyze(
+    let (rows, ..) = effects::analyze(
         &modules,
         &BTreeMap::from([(MODULE.into(), policy)]),
         &contracts,

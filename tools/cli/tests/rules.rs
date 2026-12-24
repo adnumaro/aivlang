@@ -112,7 +112,7 @@ fn an_effect_needs_its_module_a_grant_and_a_declaration() {
     }
     // A branch that never runs still needs its effect.
     let source = "main = rows(1)\nrows n = case n\n  1 -> \"\"\n  _ -> print(\"λ\")";
-    assert_eq!(place(&reject(&project(source, PRINT, &[]), "E201")), (4, 8));
+    assert_eq!(place(&reject(&project(source, PRINT, &[]), "E201")), (1, 8));
     let cards = project(
         "main!Read<cards> = \"id\" |> cards.key cards.get",
         "grants=['Read<cards>']",

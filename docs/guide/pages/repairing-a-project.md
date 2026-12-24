@@ -6,7 +6,7 @@ In this guide we correct a program with the help of the Kit. It corrects some mi
 
 Aiv aims to have one way to write each thing. If a program has another one, the Kit accepts it when three things are true. It knows the complete correction, no other one is possible, and the correction does not decide what the program does.
 
-`aivk check` and `aivk run` then go on with the corrected program and say nothing about it. They do not touch your files. `aivk build` writes the corrections into them before it generates the program, and prints one line for each file:
+`aivk check` and `aivk run` then go on with the corrected program and, with one exception below, say nothing about it. They do not touch your files. `aivk build` writes the corrections into them before it generates the program, and prints one line for each file:
 
 ```toml
 entry = "main"
@@ -47,6 +47,7 @@ A few more examples:
 | You write | `aivk build` leaves |
 |---|---|
 | `ready()` for a value | `ready` |
+| `say town = print(town)` for a function that is not exported | `say town!Print = print(town)` |
 | `label town!Clock = "To " <> town` for a function that is not exported | `label town = "To " <> town` |
 | `print(label("Lima"))` | a [chain](chains.md) |
 | `"To " + town` with two strings | `"To " <> town` |
@@ -62,6 +63,8 @@ A few more examples:
 | `Order(id: id, total: 3)` | `Order(id, total: 3)` |
 
 [Forms of other languages](syntax-reference.md#forms-of-other-languages) has more of them.
+
+There is one correction that the Kit tells you about. If a private function has an [effect](effects.md#when-a-private-function-does-not-say-it) that its first line does not name, `aivk check`, `aivk run` and `aivk build` print a notice with the code `E208`, because the effect may be there by mistake. The notice does not stop them. If a build writes the first line of a private function because of its effects, it names that function after the number of lines.
 
 When any of the three things is not true, the program is refused as always. So the Kit never invents a name, never chooses between two types that fit and never fills in a row that nobody wrote. If the program has another mistake, `aivk check` reports only that one, at its place in your file, and `aivk build` writes nothing.
 

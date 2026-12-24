@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.21",
-  "fingerprint": "c1175b988ae0a51c7a2921b67311a407b25979ef501e9b802183e996bd5967c4",
+  "fingerprint": "c3450ca1126daaf9ef5aae0756bd1f1050ea20f2f4bdd7117091fb30751e571e",
   "reference": {
     "api": {
       "available": {
@@ -983,14 +983,7 @@
       "stdout": "Board now\nDoors closing\n"
     },
     "effect-declaration/0": {
-      "diagnostic": {
-        "code": "E201",
-        "column": 17,
-        "file": "<stdin>",
-        "line": 5,
-        "message": "Print exceeds the contract of main.announce (main.announce → print).",
-        "ok": false
-      }
+      "stdout": "Board now\nDoors closing\n"
     },
     "effect-declaration/1": {
       "stdout": "Board now\nDoors closing\n"

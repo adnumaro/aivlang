@@ -8,7 +8,7 @@ This page collects what Aiv does not check for you. Read it before you depend on
 
 | Aiv makes sure that | More about it |
 |---|---|
-| a function has only the effects that it names | [Effects](effects.md) |
+| a function that other modules can call has only the effects that it names | [Effects](effects.md) |
 | a module uses only what `aiv.toml` gives it | [Modules and permissions](modules-and-permissions.md) |
 | a `case` handles every alternative of a type | [Decision rows and case](decision-rows-and-case.md) |
 | a record is stored only as the rule accepted it, and encrypted | [Transactions and votes](transactions-and-votes.md) |

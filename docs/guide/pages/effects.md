@@ -6,7 +6,7 @@ In this guide we look at functions that do something besides computing a value, 
 
 In [our first program](introduction.md#your-first-program), `greeting` only computes a string. If we call it twice with the same name, we get the same string, and nothing else happens. We call such a function *pure*.
 
-Printing is different, because it changes something outside the function. In Aiv that is an *effect*, and a function has to name its effects after a `!`:
+Printing is different, because it changes something outside the function. In Aiv that is an *effect*, and a function names its effects after a `!`:
 
 ```aiv
 main!Print =
@@ -123,9 +123,54 @@ Map
 
 This store lives in memory and is empty again the next time the program runs. A service keeps its data in PostgreSQL.
 
+## When a private function does not say it
+
+The list `exports` in `aiv.toml` names the functions that other modules can call. All the others are *private*. An exported function has to name every effect, as `main` did above. The Kit can work out the effects of a private one, so it accepts a program in which they are missing. In this program two private functions name nothing:
+
+```aiv main
+main!Print,Write =
+  _ = remember("Map")
+  print("Done")
+remember title = keep("title", title)
+keep key text = store.put(key, text)
+```
+
+```run
+aivk check shop
+```
+
+```output
+E208 · main.keep has the effect Write (main.keep → aiv/store.put), and its header does not name it. main.remember inherits it. aivk build writes it in each header.
+OK · 1 module · 3 functions · types, architecture, and effects
+```
+
+The first line is a notice and not an error. It tells us where the effect comes from and which functions have it because of that. If we did not want `keep` to write, this is the moment to remove the call. If we did, `aivk build` completes both first lines:
+
+```run
+aivk build shop
+cat shop/src/main.aivl
+aivk check shop
+```
+
+```output
+E208 · main.keep has the effect Write (main.keep → aiv/store.put), and its header does not name it. main.remember inherits it. aivk build writes it in each header.
+Corrected src/main.aivl · 2 lines · headers of remember, keep
+Built · …
+main!Print,Write =
+  _ = remember("Map")
+  print("Done")
+remember title!Write = keep("title", title)
+keep key text!Write = store.put(key, text)
+OK · 1 module · 3 functions · types, architecture, and effects
+```
+
+Now the notice is gone. If you name the effects of every function yourself, you never see it, and a notice always means that a function does something that nobody wrote down.
+
+A name without parameters needs `()` once it has an effect, and the build adds it to each use. It cannot do so inside a string such as `f"at $stamp"` or in the condition of a `case` row. There the Kit refuses the program and asks you to give the result a name first.
+
 ## Naming more than a function does
 
-Here `label` names `Read`, but it reads nothing:
+A first line can also name too much. Here `label` names `Read`, but it reads nothing:
 
 ```aiv
 main!Print = "Lima" |> label print
@@ -141,9 +186,9 @@ main!Print = "Lima" |> label print
 label town = "To " <> town
 ```
 
-The program runs, and the second program is what `aivk build` leaves in the file. `label` is not in the `exports` of `aiv.toml`, so only its own module can call it. The Kit knows which effects such a function has, and its first line names exactly those.
+The program runs without a notice, and `aivk build` takes the effect out. So after a build, the first line of a private function names exactly its effects.
 
-The first line of an exported function is a promise to the other modules, so the Kit does not shorten it. `main` is exported, and a build leaves this program as it is:
+The first line of an exported function is a promise to the other modules, so the Kit never changes it. A build leaves this program as it is:
 
 ```aiv
 main!Print,Read = print("Lima")
@@ -153,7 +198,7 @@ main!Print,Read = print("Lima")
 Lima
 ```
 
-A function that calls an exported one needs every effect that the exported one names, also one that it does not use yet.
+A function that calls an exported one gets every effect that the exported one names, also one that it does not use yet.
 
 ## One store for each kind of data
 

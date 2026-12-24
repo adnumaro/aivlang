@@ -356,7 +356,7 @@ fn callbacks_cannot_import_authority_from_the_caller() {
         "key _x!Print = ready()\nready!Print =\n  _ = print(\"effect\")\n  \"a\"",
     );
     App::new(&proxy, &policy).reject("E207", 2);
-    App::new(&proxy.replace("key _x!Print", "key _x"), &policy).reject("E201", 4);
+    App::new(&proxy.replace("key _x!Print", "key _x"), &policy).reject("E207", 2);
     let missing = CONSOLE.replace("grants=['Print']", "grants=[]");
     App::new("main!Print = print(ready)\nready = \"ok\"", &missing).reject("E301", 1);
     console("main = print(ready)\nready = \"ok\"").reject("E201", 1);

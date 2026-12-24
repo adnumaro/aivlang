@@ -142,6 +142,9 @@ fn local(header: &[Spanned], body: &[Spanned]) -> Vec<bool> {
     found
 }
 
+/// How the names of the bindings below start.
+pub(crate) const GUARD: &str = "_aiv_guard_";
+
 /// The core compares a guard with local names only. Bind each value that a guard names
 /// before the equation starts. It has no effects and never waits for this equation.
 pub(super) fn guards(
@@ -201,7 +204,7 @@ pub(super) fn guards(
         let token = hidden.entry(path.clone()).or_insert_with(|| {
             // No source can write a name that starts with an underscore as a value.
             let token = Name {
-                name: format!("_aiv_guard_{next}").into(),
+                name: format!("{GUARD}{next}").into(),
             };
             // The emitters tell two bindings apart by their place, so each needs its own.
             prefix.extend([(at, Let, at), (*start, token.clone(), end), (at, Equal, at)]);

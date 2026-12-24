@@ -9,14 +9,14 @@ Aiv is an experimental programming language for software that an AI agent writes
 ## A program that Aiv refuses
 
 ```aiv
-main!Print = greeting("Ada")
+main = greeting("Ada")
 greeting name = print(f"Hello, $name!")
 ```
 
-`greeting` prints, and its first line does not say so. Aiv refuses the program before it runs.
+`main` calls a function that prints, and its first line does not say so. Aiv refuses the program before it runs.
 
 ```text
-E201 · Print exceeds the contract of main.greeting (main.greeting → print).
+E201 · Print exceeds the contract of main.main (main.main → main.greeting → print).
 ```
 
 ## Documentation

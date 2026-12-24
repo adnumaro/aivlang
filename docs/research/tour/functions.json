@@ -580,9 +580,9 @@
         "variants": [
           {
             "code": "announce text =",
-            "kind": "rejected",
-            "error": "E201",
-            "note": "The helper prints without saying so."
+            "kind": "corrected",
+            "notice": "E208 · main.announce has the effect Print (main.announce → print), and its header does not name it.",
+            "note": "The helper prints without saying so. The Kit prints a notice, and a build writes the effect."
           },
           {
             "code": "announce text ! Print =",

@@ -1,5 +1,5 @@
 //! A bounded, stdin-only equation module under a fixed console policy.
-use crate::{Diagnostic, equations, project, runtime};
+use crate::{Diagnostic, effects::UNNAMED, equations, project, runtime};
 use aiv_core::ast::Definition;
 use aiv_transition::show;
 use serde_json::json;
@@ -87,10 +87,22 @@ pub fn run(
         });
     }
     let app = checked?;
+    // No build writes the headers of a program from stdin.
+    let unnamed = &app.corrections.unnamed;
+    if !(check && json) {
+        for own in unnamed {
+            show::refusal(UNNAMED, &own.message(false).into(), None);
+        }
+    }
     if check {
         if json {
-            show::json(&json!({"ok":true,"profile":"single","entry":app.entry,
-                                 "modules":app.modules.len(),"effects":app.effects}));
+            let mut info = json!({"ok":true,"profile":"single","entry":app.entry,
+                                 "modules":app.modules.len(),"effects":app.effects});
+            if !unnamed.is_empty() {
+                let notices: Vec<_> = unnamed.iter().map(|own| own.report(false)).collect();
+                info["notices"] = json!(notices);
+            }
+            show::json(&info);
         } else {
             show::say("OK · single · main · Print ceiling".into());
         }

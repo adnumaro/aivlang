@@ -10,7 +10,7 @@ mod fit;
 mod foreign;
 pub(crate) mod names;
 pub(crate) mod owned;
-mod patterns;
+pub(crate) mod patterns;
 mod pipes;
 mod reserved;
 mod rows;

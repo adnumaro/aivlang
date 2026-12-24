@@ -260,37 +260,41 @@ pub(crate) fn refuse(source: &str, needless: &[Needless]) -> Option<Diagnostic> 
     Some(refused.known())
 }
 
-/// The private headers of a checked module that name an effect which their equation does
-/// not have. A public header is an upper bound, so it can name more.
-pub(crate) fn unused_effects(
+/// Each private function of a checked module whose header does not name exactly the effects
+/// that the function has, with the edit that corrects it, the last one first. A public
+/// header is an upper bound that its author writes.
+pub(crate) fn headers(
     module: &str,
     source: &str,
     ast: &TypedModule,
     effects: &Effects,
-) -> Option<Diagnostic> {
+) -> Vec<(String, Edit)> {
     let functions = ast.definitions.functions.iter();
     let private = functions.filter(|fun| !fun.publicity.is_importable());
-    let changes: Vec<_> = private
-        .filter_map(|fun| {
-            let (span, name) = fun.name.as_ref()?;
-            let start = span.start as usize;
-            let (header, _) = source.get(start..)?.split_once('=')?;
-            let bang = header.find('!')?;
-            let own = effects.get(&format!("{module}.{name}"))?;
-            let own: Vec<_> = own.iter().map(String::as_str).collect();
-            let written: String = header[bang + 1..].split_whitespace().collect();
-            if written == own.join(",") {
-                return None;
-            }
-            // Without effects, the space before the sign goes too.
-            let (from, to) = match own.is_empty() {
-                true => (header[..bang].trim_end().len(), String::new()),
-                false => (bang, format!("!{}", own.join(","))),
-            };
-            Some((start + from..start + header.trim_end().len(), to))
-        })
-        .collect();
-    let at = changes.first()?.0.start;
-    let why = "The header of a private function names only the effects that the function has.";
-    Some(respelled("P007", module, source, at, why, changes).known())
+    let edit = |fun: &TypedFunction| {
+        let (span, name) = fun.name.as_ref()?;
+        let start = span.start as usize;
+        let (header, _) = source.get(start..)?.split_once('=')?;
+        let header = header.trim_end();
+        let own = effects.get(&format!("{module}.{name}"))?;
+        let own: Vec<_> = own.iter().map(String::as_str).collect();
+        let own = match own.is_empty() {
+            true => String::new(),
+            false => format!("!{}", own.join(",")),
+        };
+        let row = header.find('!').unwrap_or(header.len());
+        let written: String = header[row..].split_whitespace().collect();
+        // The space before the sign goes too.
+        let row = header[..row].trim_end().len();
+        let edit = Edit {
+            module: module.into(),
+            start: start + row,
+            from: header[row..].into(),
+            to: own,
+        };
+        (written != edit.to).then(|| (name.to_string(), edit))
+    };
+    let mut found: Vec<_> = private.filter_map(edit).collect();
+    found.sort_by_key(|(_, edit)| std::cmp::Reverse(edit.start));
+    found
 }

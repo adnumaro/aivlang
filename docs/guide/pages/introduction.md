@@ -106,23 +106,23 @@ Hello, Ada!
 
 ## A program that Aiv refuses
 
-`greeting` returns a string and leaves the printing to `main`. What happens if it starts to print by itself?
+`greeting` returns a string and leaves the printing to `main`. What happens if it starts to print by itself, and `main` does not say so?
 
 ```aiv
-main!Print = greeting("Ada")
+main = greeting("Ada")
 greeting name = print(f"Hello, $name!")
 ```
 
 ```output
-E201 · Print exceeds the contract of main.greeting (main.greeting → print).
-  <stdin>:2:17
-  | greeting name = print(f"Hello, $name!")
-  |                 ^
+E201 · Print exceeds the contract of main.main (main.main → main.greeting → print).
+  <stdin>:1:8
+  | main = greeting("Ada")
+  |        ^
 ```
 
-This program never runs. Printing is an *effect*: something that a function does besides returning a value. A function has to name its effects after a `!`, and `greeting` names none. The message begins with a code, and `bin/aivk teach --error E201` explains it.
+This program never runs. Printing is an *effect*: something that a function does besides returning a value. A function names its effects after a `!`, and `main` names none, although the function that it calls prints. The message begins with a code, and `bin/aivk teach --error E201` explains it.
 
-If the function is meant to print, it has to say so:
+If the program is meant to print, both functions say so:
 
 ```aiv
 main!Print = greeting("Ada")
@@ -133,6 +133,6 @@ greeting name!Print = print(f"Hello, $name!")
 Hello, Ada!
 ```
 
-The same rule covers reading and writing data. It also follows the calls: `main` calls `greeting`, so `main` has to name `Print` too.
+The same rule covers reading and writing data. It follows the calls through as many functions as there are, and the message shows the way.
 
 We have used strings so far. The next guide introduces the other [basic types](basic-types.md).

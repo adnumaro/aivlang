@@ -70,6 +70,10 @@ pub struct Checked {
     pub(crate) corrections: Corrections,
     /// The annotations that the equations do without.
     pub(crate) needless: Vec<Needless>,
+    /// The private functions whose header names other effects than they have, with the edit.
+    pub(crate) headers: Vec<(String, Edit)>,
+    /// The effects that private functions have and do not name.
+    pub(crate) unnamed: Vec<effects::Unnamed>,
     /// Where an equation still lacks an expression.
     pub holes: Vec<Hole>,
     /// The names that a source writes without their module.
@@ -408,9 +412,9 @@ fn check_target(
     corrected::check(config, sources, target, check_rules)
 }
 
-/// Refuse the annotations that the project does without under every rule, and the effects
-/// that a private header names in vain. This is the last rule, so an unfinished or refused
-/// program never hears of them.
+/// Refuse the annotations that the project does without under every rule, and find the
+/// private headers that name other effects than their functions have. This is the last rule,
+/// so an unfinished or refused program never hears of them.
 fn check_rules(
     config: &str,
     sources: &mut BTreeMap<String, String>,
@@ -442,9 +446,8 @@ fn check_rules(
         for (name, ast) in &app.modules {
             // The Kit writes the headers of a generated module.
             let source = written.get(name).filter(|_| !app.policies[name].generated);
-            let refused = source
-                .and_then(|source| annotations::unused_effects(name, source, ast, &app.effects));
-            refused.into_iter().for_each(|error| held.hold(error));
+            let own = source.map(|source| annotations::headers(name, source, ast, &app.effects));
+            app.headers.extend(own.into_iter().flatten());
         }
         Ok(app)
     })
@@ -1656,7 +1659,7 @@ fn infer_modules(
             Ok(())
         })?;
     }
-    let (effects, reachable) = effects::analyze(&modules, &policies, &contracts, &stores)?;
+    let (effects, reachable, unnamed) = effects::analyze(&modules, &policies, &contracts, &stores)?;
     if !is_gleam {
         effects::uses(&modules, sources, &effects)?;
         *holes = crate::holes::find(&modules);
@@ -1746,6 +1749,8 @@ fn infer_modules(
     Ok(Checked {
         corrections: Default::default(),
         needless,
+        headers: vec![],
+        unnamed,
         holes: vec![],
         bundle: Default::default(),
         replies: Default::default(),

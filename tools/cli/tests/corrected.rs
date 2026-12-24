@@ -588,6 +588,8 @@ fn check_and_run_go_on_with_the_corrected_program_and_build_leaves_it() {
         let said = line.strip_prefix(&format!("Corrected {} · ", file(i)));
         let (count, unit) = said.and_then(|said| said.split_once(' ')).unwrap();
         let count: usize = count.parse().unwrap();
+        // The names of the headers can follow.
+        let unit = unit.split(" · ").next().unwrap();
         assert_eq!(unit, if count == 1 { "line" } else { "lines" });
         // A row in the middle that stays does not count, and this only sees both ends.
         let most = changed(wrong, right);
@@ -1096,12 +1098,11 @@ fn only_a_finished_private_header_loses_an_effect() {
     let dir = project(&[("main", "\"main\"", main), ("signs", "\"board\"", signs)]);
     assert_eq!(prints(&dir, &["run"]), "To Lima\n");
     assert_eq!(text(&dir, "src/main.aivl"), main);
+    // Nothing is missing, so `prints` finds no notice.
     let built = prints(&dir, &["build"]);
-    for file in ["src/main.aivl", "src/signs.aivl"] {
-        assert!(
-            built.contains(&format!("Corrected {file} · 1 line\n")),
-            "{built}"
-        );
+    for (file, name) in [("src/main.aivl", "both"), ("src/signs.aivl", "label")] {
+        let line = format!("Corrected {file} · 1 line · header of {name}\n");
+        assert!(built.contains(&line), "{built}");
     }
     let left = main.replace("both town!Clock,Print", "both town!Clock");
     assert_eq!(text(&dir, "src/main.aivl"), left);
@@ -1112,28 +1113,174 @@ fn only_a_finished_private_header_loses_an_effect() {
     // A store has its own name in an effect.
     let source = "main!Read<pages> = \"7\" |> pages.key find show\nfind key!Read<pages>,Write<pages> = pages.get(key)\nshow found!Read<pages> = case found\n  Ok(text) -> text\n  Error(Nil) -> \"nothing\"\n";
     let dir = alone(source);
-    write(
-        &dir,
-        "aiv.toml",
-        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/store/pages\"]\ngrants = [\"Read<pages>\"]\n",
+    grant(&dir, "\"aiv/store/pages\"", "\"Read<pages>\"");
+    let built = prints(&dir, &["build"]);
+    assert!(
+        built.contains("· 2 lines · headers of find, show\n"),
+        "{built}"
     );
-    assert!(prints(&dir, &["build"]).contains("Corrected src/main.aivl · 2 lines\n"));
     let left = source
         .replace("find key!Read<pages>,Write<pages>", "find key!Read<pages>")
         .replace("show found!Read<pages>", "show found");
     assert_eq!(text(&dir, "src/main.aivl"), left);
 
-    // An effect that the header lacks stays the only thing that the author hears of.
-    let extra = "\"To \" <> town\nsay text!Clock = print(text)\n";
-    for (body, code) in [("?\n", "P011 · "), (extra, "E201 · Print exceeds")] {
-        let source = format!("main!Print = \"Lima\" |> label print\nlabel town!Trace = {body}");
-        let dir = alone(&source);
-        for command in ["check", "build"] {
-            let refused = refusal(&dir, command);
-            assert!(refused.starts_with(code), "{refused}");
-            assert!(!refused.contains("P007"), "{refused}");
-        }
-        assert_eq!(text(&dir, "src/main.aivl"), source);
+    let source = "main!Print = \"Lima\" |> label print\nlabel town!Trace = ?\n";
+    let dir = alone(source);
+    for command in ["check", "build"] {
+        assert!(refusal(&dir, command).starts_with("P011 · One hole is left."));
+    }
+    assert_eq!(text(&dir, "src/main.aivl"), source);
+}
+
+/// Other imports and grants for the module main.
+fn grant(dir: &TempDir, imports: &str, grants: &str) {
+    let manifest = format!(
+        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", {imports}]\ngrants = [\"Print\", {grants}]\n"
+    );
+    write(dir, "aiv.toml", &manifest);
+}
+
+fn traced(main: &str) -> TempDir {
+    let dir = alone(main);
+    grant(&dir, "\"aiv/observe\"", "\"Trace\"");
+    dir
+}
+
+/// What an accepted program prints on each output.
+fn noticed(dir: &TempDir, args: &[&str]) -> [String; 2] {
+    let out = kit(dir.path(), args);
+    assert!(out.status.success(), "{args:?} {out:?}");
+    [out.stdout, out.stderr].map(|text| String::from_utf8(text).unwrap())
+}
+
+const CHAIN: &str = "a t = b(t)\nb t = c(t)\nc t = d(t)\nd t = trace(t)\n";
+
+#[test]
+fn a_private_function_inherits_an_effect_and_the_kit_says_so_until_the_header_names_it() {
+    let source = format!("main!Print,Trace = \"x\" |> a print\n{CHAIN}");
+    let dir = traced(&source);
+    let notice = "E208 · main.d has the effect Trace (main.d → trace), and its header does not name it. main.c, main.b, main.a inherit it. aivk build writes it in each header.\n";
+    let [out, err] = noticed(&dir, &["check"]);
+    assert!(out.starts_with("OK · 1 module · 5 functions"), "{out}");
+    assert_eq!(err, notice);
+    assert_eq!(noticed(&dir, &["run"]), ["x\n", notice]);
+    let [out, err] = noticed(&dir, &["check", "--json"]);
+    let report: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!((&report["ok"], err.as_str()), (&json!(true), ""));
+    let message = notice.trim_end().trim_start_matches("E208 · ");
+    assert_eq!(
+        report["notices"],
+        json!([{"code":"E208","function":"main.d","effect":"Trace","path":["main.d","trace"],
+            "inherited_by":["main.c","main.b","main.a"],"message":message}])
+    );
+    assert_eq!(text(&dir, "src/main.aivl"), source);
+
+    let [out, err] = noticed(&dir, &["build"]);
+    assert!(
+        out.starts_with("Corrected src/main.aivl · 4 lines · headers of a, b, c, d\n"),
+        "{out}"
+    );
+    assert_eq!(err, notice);
+    let exact = source.replace(" t = ", " t!Trace = ");
+    assert_eq!(text(&dir, "src/main.aivl"), exact);
+    // The headers name it now, so nothing is left to say or to write.
+    assert!(!prints(&dir, &["build"]).contains("Corrected"));
+    assert_eq!(prints(&dir, &["run"]), "x\n");
+    let report: Value = serde_json::from_str(&prints(&dir, &["check", "--json"])).unwrap();
+    assert_eq!(report.get("notices"), None);
+}
+
+#[test]
+fn an_inherited_effect_stops_once_at_the_exported_function_that_does_not_name_it() {
+    let dir = traced(&format!("main!Print = \"x\" |> a print\n{CHAIN}"));
+    for command in ["check", "run", "build"] {
+        let refused = refusal(&dir, command);
+        let whole = "E201 · Trace exceeds the contract of main.main (main.main → main.a → main.b → main.c → main.d → trace).\n";
+        assert!(refused.starts_with(whole), "{refused}");
+        assert_eq!(refused.matches("E2").count(), 1, "{refused}");
+    }
+    // A module without the grant, and an exported name without parameters.
+    let source = format!("main!Print,Trace = \"x\" |> a print\n{CHAIN}");
+    let dir = traced(&source);
+    let manifest = text(&dir, "aiv.toml");
+    write(&dir, "aiv.toml", &manifest.replace(", \"Trace\"", ""));
+    assert!(refusal(&dir, "check").starts_with("E301 · main needs the Trace capability"));
+    let sign = |title: &str| {
+        let main = "main!Print = print(sign.title)\n";
+        project(&[("main", "\"main\"", main), ("sign", "\"title\"", title)])
+    };
+    assert_eq!(prints(&sign("title = \"Board\"\n"), &["run"]), "Board\n");
+    let refused = refusal(&sign("title = say(\"Board\")\nsay t = print(t)\n"), "check");
+    let path = "E201 · Print exceeds the contract of sign.title (sign.title → sign.say → print).";
+    assert!(refused.starts_with(path), "{refused}");
+    let dir = sign("title!Print = \"Board\"\n");
+    assert!(prints(&dir, &["build"]).starts_with("Corrected src/main.aivl · 1 line\n"));
+    assert_eq!(
+        text(&dir, "src/main.aivl"),
+        "main!Print = print(sign.title())\n"
+    );
+}
+
+#[test]
+fn a_notice_stands_where_the_effect_enters() {
+    let says = |rows: &str| {
+        let dir = traced(&format!("main!Print,Trace = \"x\" |> b print\n{rows}"));
+        noticed(&dir, &["check"])[1].clone()
+    };
+    // It enters at the first function that does not name it.
+    assert_eq!(
+        says("b t = c(t)\nc t!Print = d(t)\nd t!Trace = trace(t)\n"),
+        "E208 · main.c has the effect Trace (main.c → main.d → trace), and its header does not name it. main.b inherits it. aivk build writes it in each header.\n"
+    );
+    // A function that names it does not count if it only gets it back from there.
+    let err = says("b t =\n  t == \"\" -> c(t)\n  _ -> d(t)\nc t!Trace = b(t)\nd t = trace(t)\n");
+    assert_eq!(
+        err,
+        "E208 · main.d has the effect Trace (main.d → trace), and its header does not name it. main.b inherits it. aivk build writes it in each header.\n"
+    );
+    // One for each effect, also around a cycle, and one function can have both parts.
+    let err = says(
+        "b t =\n  t == \"\" -> print(t)\n  _ -> c(t)\nc t =\n  t == \"x\" -> trace(t)\n  _ -> b(t)\n",
+    );
+    let all: Vec<_> = err.lines().collect();
+    assert_eq!(all.len(), 2, "{err}");
+    let print = "E208 · main.b has the effect Print (main.b → print), and its header does not name it. main.c inherits it.";
+    let trace = "E208 · main.c has the effect Trace (main.c → trace), and its header does not name it. main.b inherits it.";
+    assert!(all.iter().any(|line| line.starts_with(print)), "{err}");
+    assert!(all.iter().any(|line| line.starts_with(trace)), "{err}");
+}
+
+#[test]
+fn a_name_without_parameters_that_gets_an_effect_gets_parentheses_too() {
+    let mark = "mark = trace(\"x\")\n";
+    let dir = traced(&format!("main!Print,Trace = print(mark)\n{mark}"));
+    let [out, err] = noticed(&dir, &["build"]);
+    assert!(
+        out.starts_with("Corrected src/main.aivl · 2 lines · header of mark\n"),
+        "{out}"
+    );
+    assert!(
+        err.ends_with(" aivk build writes it in the header.\n"),
+        "{err}"
+    );
+    assert_eq!(
+        text(&dir, "src/main.aivl"),
+        "main!Print,Trace = print(mark())\nmark!Trace = trace(\"x\")\n"
+    );
+    assert_eq!(prints(&dir, &["run"]), "x\n");
+    // No call fits in a template or in a guard, so the author names the result.
+    let guard = "main!Print,Trace = pick(\"x\")\npick s!Print,Trace = case s\n  y if y == mark -> print(\"same\")\n  _ -> print(\"other\")\n";
+    let template = "main!Print,Trace = print(f\"at $mark\")\n";
+    for mark in [mark, "mark!Trace = trace(\"x\")\n"] {
+        let refused = refusal(&traced(&format!("{template}{mark}")), "check");
+        let why = "P007 · mark has effects, so each use needs (), and a template holds only names. Name the result in a row above, as in value = mark(), and write $value here.\n";
+        assert!(refused.starts_with(why), "{refused}");
+        assert!(refused.contains("src/main.aivl:1:32\n"), "{refused}");
+        let refused = refusal(&traced(&format!("{guard}{mark}")), "check");
+        let why = "Bind its result to a name above the case.";
+        assert!(refused.starts_with("T001 · A guard compares"), "{refused}");
+        assert!(refused.contains(why), "{refused}");
+        assert!(refused.contains("src/main.aivl:3:13\n"), "{refused}");
     }
 }
 
@@ -1178,6 +1325,17 @@ fn a_program_from_stdin_is_corrected_too() {
     );
     assert!(err.starts_with("T001 · zz does not exist."), "{err}");
     assert!(err.contains("<stdin>:3:9"), "{err}");
+    // No build writes these headers, so the notice does not speak of one.
+    let helper = "main!Print = say(\"x\")\nsay t = print(t)\n";
+    let said = "main.say has the effect Print (main.say → print), and its header does not name it.";
+    let [out, err] = single(&["single"], helper);
+    assert_eq!((out, err), ("x\n".into(), format!("E208 · {said}\n")));
+    let [out, err] = single(&["single", "--check", "--json"], helper);
+    let report: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        (&report["notices"][0]["message"], err.as_str()),
+        (&json!(said), "")
+    );
     let traced = source.replace("!Print", "!Trace,Print");
     let [_, err] = single(&["single", "--check"], &traced);
     assert!(

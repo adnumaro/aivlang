@@ -684,6 +684,23 @@ fn a_build_leaves_a_signed_file_as_it_is() {
         assert_eq!(desk.read("src/main.aivl"), source);
     }
 
+    // The same for a header that does not name an effect, so its notice stays too.
+    let helper = "main!Print = say(\"x\")\nsay text = print(text)\n";
+    desk.write("src/main.aivl", helper);
+    desk.sign();
+    for _ in 0..2 {
+        let (ok, said) = desk.kit(&["build"]);
+        assert!(
+            ok && said.contains("Kept src/main.aivl as signed"),
+            "{said}"
+        );
+        assert!(
+            said.contains("E208 · main.say has the effect Print"),
+            "{said}"
+        );
+        assert_eq!(desk.read("src/main.aivl"), helper);
+    }
+
     // Another text has no approval. The build leaves the corrected one for the operator.
     desk.write("src/main.aivl", &source.replace("\"x\"", "\"y\""));
     let (ok, said) = desk.kit(&["build"]);

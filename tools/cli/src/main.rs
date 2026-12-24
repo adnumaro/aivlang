@@ -917,6 +917,9 @@ fn execute(
         for note in app.contracts.notes() {
             show::warn(note);
         }
+        for unnamed in &app.corrections.unnamed {
+            show::refusal(effects::UNNAMED, &unnamed.message(true).into(), None);
+        }
     }
     #[cfg(feature = "server")]
     if matches!(
@@ -1014,6 +1017,11 @@ fn execute(
             external::report(&app, &mut info);
             app.replies.report(&app, &mut info);
             app.contracts.report(&mut info);
+            let unnamed = &app.corrections.unnamed;
+            if !unnamed.is_empty() {
+                let notices: Vec<_> = unnamed.iter().map(|own| own.report(true)).collect();
+                info["notices"] = json!(notices);
+            }
             show::json(&info)
         }
         Check { .. } => {
