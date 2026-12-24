@@ -122,7 +122,7 @@ E201 · Print exceeds the contract of main.main (main.main → main.greeting →
 
 This program never runs. Printing is an *effect*: something that a function does besides returning a value. A function names its effects after a `!`, and `main` names none, although the function that it calls prints. The message begins with a code, and `bin/aivk teach --error E201` explains it.
 
-If the program is meant to print, both functions say so:
+If the program is meant to print, `main` has to say so. Here `greeting` says it too:
 
 ```aiv
 main!Print = greeting("Ada")

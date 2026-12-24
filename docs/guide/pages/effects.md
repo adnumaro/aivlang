@@ -144,7 +144,7 @@ E208 · main.keep has the effect Write (main.keep → aiv/store.put), and its he
 OK · 1 module · 3 functions · types, architecture, and effects
 ```
 
-The first line is a notice and not an error. It tells us what the program does because of that one call: not only `keep` writes, but also `remember` and in the end `main`. Then it asks whether we want that, because a change in a small function can reach further than we think. If we did not want `keep` to write, this is the moment to remove the call. If we did, there is nothing to do, and `aivk build` completes both first lines:
+The first line of the output is a notice and not an error. It calls the first line of a function its *header*. It tells us what the program does because of that one call: not only `keep` writes, but also `remember` and in the end `main`. Then it asks whether we want that, because a change in a small function can reach further than we think. If we did not want `keep` to write, this is the moment to remove the call. If we did, there is nothing to do, and `aivk build` completes the first lines of `remember` and `keep`:
 
 ```run
 aivk build shop
@@ -186,7 +186,7 @@ main!Print = "Lima" |> label print
 label town = "To " <> town
 ```
 
-The program runs without a notice, and `aivk build` takes the effect out. So after a build, the first line of a private function names exactly its effects.
+The program runs without a notice, and `aivk build` takes the effect out. So after a build, the first line of a private function names exactly its effects. The one exception is a program that somebody [signed for](contracts.md): a build does not change its files, so there the notice stays.
 
 The first line of an exported function is a promise to the other modules, so the Kit never changes it. A build leaves this program as it is:
 
@@ -198,7 +198,7 @@ main!Print,Read = print("Lima")
 Lima
 ```
 
-A function that calls an exported one gets every effect that the exported one names, also one that it does not use yet.
+A function that calls an exported function gets every effect that the exported function names, even one that the exported function does not have.
 
 ## One store for each kind of data
 

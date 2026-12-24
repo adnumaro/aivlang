@@ -2,11 +2,11 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.22
 
 This version works out the effects of private functions. A private function is one that `aiv.toml` does not export.
 
-- A private function no longer has to name an effect. If one is missing in its header, the function has the effect all the same, and so do the functions that call it. Until now the Kit refused the program with `E201`, one function at a time. An exported function still has to name every effect. `E201` now appears only there, with the whole path of calls.
+- A private function no longer has to name an effect. If the function has an effect that its header does not name, the Kit accepts the program, and the functions that call it have the effect too. Until now the Kit refused the program with `E201`, one function at a time. An exported function still has to name every effect. `E201` now appears only there, with the whole path of calls.
 
 - The Kit tells the author about such an effect, because it may be there by mistake. `aivk check`, `aivk run` and `aivk build` print a notice with the new code `E208`. It names the function, the effect and the path to the operation. It says which other private functions have the effect too and which exported function performs it. Then it asks whether that is intended and says what to do in each case. The notice does not stop the command. `aivk check --json` has it in `notices`. `aivk teach --error E208` says what to do.
 
@@ -14,7 +14,7 @@ This version works out the effects of private functions. A private function is o
 
 - `aivk single` follows the same rules. Until now it refused a private function that named an effect other than `Print` and did not have it.
 
-- A name without parameters that has an effect needs `()` at each use, and the Kit adds it. Inside a template, as in `f"at $stamp"`, it used to print a line with many `()` that no program accepts. In the condition of a `case` row, it could report the wrong place. Now both messages say to give the result a name first.
+- A name without parameters that has an effect needs `()` at each use, and the Kit adds it. It cannot add it inside a template, as in `f"at $stamp"`, or in the condition of a `case` row. The Kit refuses both, and its message now says to give the result a name first. Until now the first message printed a line that no program accepts, and the second could point at the wrong place.
 
 - `aivk teach --error E201` now says when to name the effect in the header and when to use another operation. `aivk teach --error E204` has its own text.
 

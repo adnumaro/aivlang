@@ -1,10 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.21 · 24 December 2026**
+**0.3.0-dev.22 · 24 December 2026**
 
-**New in this build** · The Kit now accepts most of the programs that it used to refuse with their complete correction in the message, such as an `if` with a `return` in each branch, and `aivk build` rewrites them in Aiv syntax. The [changelog](../../CHANGELOG.md) lists each change.
-
-**Unreleased work** · A function that `aiv.toml` does not export no longer has to name its effects. The Kit works them out, prints the notice `E208` where a header does not name one, and `aivk build` writes the exact effects into the header. An exported function still has to name every effect. The page [Effects](../guide/pages/effects.md#when-a-private-function-does-not-say-it) has examples.
+**New in this build** · A function that `aiv.toml` does not export no longer has to name its effects. The Kit works them out. Where a header does not name one, the Kit asks the author with the notice `E208` whether the effect is intended, and `aivk build` writes the exact effects into the header. An exported function still has to name every effect. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
