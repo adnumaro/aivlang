@@ -314,13 +314,13 @@ fn one_answer_points_at_every_mistake() {
         "secret_env=gateway-key",
         "fixed=Gateway-Version \"2026-11-01\"",
     ];
-    let more = ["charge.path=/v1/charges:pay", "charge.refuse=400, 4xx"];
+    let more = ["charge.path=/v1/charges#pay", "charge.refuse=400, 4xx"];
     let said = wrong(&[&given[..], &more].concat());
     for part in [
         "host · Character 6 is ':'. Write the name alone",
         "secret_env · Character 1 is no uppercase letter",
         "fixed · Item 1, character 1 is 'G'. ",
-        "path · Character 12 is ':'. A path holds letters",
+        "path · Character 12 is '#'. A path holds letters",
         "refuse · Item 2 is no whole number in 400..599.",
     ] {
         assert!(said.contains(part), "{part} · {said}");
@@ -1225,10 +1225,32 @@ fn no_row_answers_for_a_form_that_the_provider_adds() {
             "{to}\n{said}"
         );
     }
+    // A row that is written for something else beside the form is wanted once for each
+    // form, and one with nothing left to take is wanted for none.
+    let head = "datum value = case value\n";
+    let two = "datum value = pair(value,1)\n\npair value n = case value, n\n  Quantity(_), 1 -> \"a\"\n  Note(_), 1 -> \"b\"\n  gateway.Unknown, _ -> \"c\"\n";
+    let last = format!("{two}  _, _ -> \"d\"\n");
+    let whole = format!("{head}{old}  _ -> \"d\"\n");
+    for (to, what) in [
+        (
+            &last,
+            "Write this row once for each of these: Quantity(_), Note(_).",
+        ),
+        (
+            &whole,
+            "Each one that exists has a row of its own, so take this row out.",
+        ),
+    ] {
+        let (code, said) = try_(&format!("{head}{old}"), to);
+        assert_eq!(code, "T007", "{to}\n{said}");
+        assert!(said.contains(what), "{to}\n{said}");
+    }
+    let each = format!("{two}  Quantity(_), _ -> \"d\"\n  Note(_), _ -> \"d\"\n");
+    let (code, told) = try_(&format!("{head}{old}"), &each);
+    assert_eq!(code, "", "{told}");
     // To a comparison a new form is one of the others.
     let every =
         "Match the value with case and a row for each one: Quantity(_), Note(_), gateway.Unknown.";
-    let head = "datum value = case value\n";
     let rows = format!("{head}{old}");
     for to in [
         "datum value =\n  value == gateway.Unknown -> \"?\"\n  _ -> \"known\"\n",
@@ -1558,7 +1580,7 @@ fn a_sample_says_where_it_came_from() {
     ] {
         let dir = project();
         edit(dir.path(), SAMPLES, "\"written\"", &format!("{origin:?}"));
-        assert!(said(dir.path(), "U009").contains("Only the Kit writes an origin"));
+        assert!(said(dir.path(), "U009").contains("Only the Kit writes the origin of a recording"));
         let out = kit(&["contract", "fill", "gateway"], dir.path());
         assert!(String::from_utf8_lossy(&out.stderr).starts_with("U009"));
     }
@@ -1807,27 +1829,45 @@ fn the_project_stands_after_the_name_as_in_the_other_commands() {
     }
 }
 
-/// What a refusal says about a field, whoever asks can read before.
+/// What a refusal says about a field, whoever asks can read before. A fixed text keeps
+/// the signs that an address has, and no path leads to another place.
 #[test]
-fn the_help_of_a_path_says_what_it_refuses() {
+fn a_path_keeps_its_signs_and_its_place() {
     let dir = project();
     let form = |given: &str| environment(dir.path(), &["form", "gateway", given], None);
-    let rule = "A path holds letters, digits and / - . _ ~, and its query ? & = too. A text with any other character, such as : % or |, goes in as an input.";
+    let rule = "A path holds letters, digits and / - . _ ~ : , @ |, and its query ? & = too. A text with any other character goes in as an input, as {id}.";
+    let percent =
+        "The host encodes what needs it, so with % one path could be written in two ways.";
     let (ok, told) = form("charge.path");
-    assert!(ok && told.contains(rule), "{told}");
-    for (path, at) in [("/a:b", 3), ("/a%3Ab", 3), ("/a?b=c|d", 7)] {
-        let (ok, told) = form(&format!("charge.path={path}"));
-        assert!(
-            !ok && told.contains(&format!("Character {at} is ")),
-            "{told}"
-        );
-        assert!(told.contains(rule), "{told}");
-    }
-    let lesson = environment(dir.path(), &["teach", "--contract"], None).1;
     assert!(
-        lesson.contains("A path holds no : % or |. "),
-        "{lesson}"
+        ok && told.contains(rule) && told.contains(percent),
+        "{told}"
     );
+    let slash = "Character 1. Start with one /. The host has its own field.";
+    for (path, why) in [
+        ("v1/charges", slash),
+        ("//pay.example.test/v1", slash),
+        ("@pay.example.test/v1", slash),
+        (":443/v1", slash),
+        ("\\\\pay.example.test", slash),
+        ("/\\pay.example.test", "Character 2 is '\\\\'. A path holds"),
+        ("/a%2F..", "Character 3 is '%'. The host encodes"),
+        ("/a/../b", "A segment is not . or .."),
+        ("/a b", "Character 3 is ' '."),
+        ("/a#b", "Character 3 is '#'."),
+    ] {
+        let (ok, told) = form(&format!("charge.path={path}"));
+        assert!(!ok && told.contains(why), "{path} {told}");
+    }
+    let path = "/v1/Special:Charges@2,x|y?at=2026-01-01T00:00:00Z&of=a|b";
+    let (ok, told) = form(&format!("charge.path={path}"));
+    assert!(ok, "{told}");
+    let sealed = seal(dir.path());
+    let now = format!("charge.path · Sealed as /v1/charges, now {path}.");
+    assert!(sealed.contains(&now), "{sealed}");
+    let lesson = environment(dir.path(), &["teach", "--contract"], None).1;
+    let short = "A path takes : , @ and | as they are and never %.";
+    assert!(lesson.contains(short), "{lesson}");
 }
 
 #[test]

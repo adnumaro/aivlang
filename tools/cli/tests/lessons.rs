@@ -68,6 +68,19 @@ fn lessons_and_discovery_use_the_checked_program() {
     }
     kit(root, &["new", "app"]);
     let app = root.join("app");
+    // The last rows of this lesson are a program.
+    let dict = kit(root, &["teach", "--dict"]);
+    let (_, program) = dict.split_once("beside it.\n").unwrap();
+    let grants = "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/dict']\n";
+    let own = root.join("counted");
+    fs::create_dir_all(own.join("src")).unwrap();
+    fs::write(own.join("aiv.toml"), grants).unwrap();
+    fs::write(
+        own.join("src/main.aivl"),
+        program.trim_end().to_owned() + "\n",
+    )
+    .unwrap();
+    assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 2 functions"));
     fs::write(
         app.join("src/main.aivl"),
         "main!Print = print(ready)\nready = greet(\"Ana\")\ngreet name String = name\n",

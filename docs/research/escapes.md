@@ -19,7 +19,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Found later, in the comparison with recorded replies | 19, and S19 is open |
 | Found after that, in what the Kit prints | 3, and P3 is open |
 | Found in the contract files | 29, C1 to C29, all fixed |
-| Found by the audited trial of 23 December, in what the Kit tells an author | 7, A1 to A7, all fixed |
+| Found by the audited trial of 23 December and by three more authors after it, in what the Kit tells an author or an approver | 12, A1 to A12, all fixed |
 | Found later, in the unreleased Edition 5 | 3, all fixed |
 | Found in the same syntax before it landed | 6, all fixed |
 | Found by the owner after a publication | 1, [the name of a private project](#a-private-name-in-the-public-book), fixed |
@@ -737,7 +737,7 @@ The new questions found two more on their first runs. A constructor whose own na
 
 ### What fresh authors ran into
 
-On 23 December 2026 an audited trial gave one task to nine fresh agents. Three of them used 0.3.0-dev.12, each with another agent as its approver. All nine programs were accepted, and no approver signed a bad version. What follows is no way past a check. It is where the Kit misled an author or an approver, or told them too late.
+On 23 December 2026 [an audited trial](evidence.md#nine-authors-and-three-outside-services) gave one task to nine fresh agents. Three of them used 0.3.0-dev.12, each with another agent as its approver. All nine programs were accepted, and no approver signed a bad version. What follows is no way past a check. It is where the Kit misled an author or an approver, or told them too late.
 
 | Id | Command | What the Kit said | Pattern | State |
 |---|---|---|---|---|
@@ -756,6 +756,26 @@ On 23 December 2026 an audited trial gave one task to nine fresh agents. Three o
 **A3, A4 and A6 are right answers at the wrong time or in the wrong words.** Every test had asked whether a refusal is right. None had asked what an author knows before the refusal. A refusal costs an agent a whole round, and the sentence that prevents it was already in the Kit: `aivk form` now prints for each field the rule that its refusal quotes.
 
 **What could Aiv have refused?** None of these. They are texts of the Kit and the book, and only somebody who does not know them can show that they mislead.
+
+### What the approvers had to read
+
+The same trial showed two weak places in what an approver sees, A8 and A9. [Three more authors](evidence.md#three-more-authors-outside-the-repository) found A10 to A12 on the next day.
+
+| Id | Command | What the Kit did | Pattern | State |
+|---|---|---|---|---|
+| A8 | `aivk contract seal --key` | It printed each new reply whole, 107 KB in one case, after the author had only renamed a function | Unlisted event | Fixed |
+| A9 | `aivk form shop place.path` | It refused a fixed text with `:` or `\|`. The text became an input, and the contract then allowed any other | Boundary | Fixed |
+| A10 | `aivk check` | T007 asked for names and gave none, if each constructor had a row already | Unlisted event | Fixed |
+| A11 | `aivk teach --contract` | Nothing about how to write a reply by hand. An author found it in an example | None of the five | Fixed |
+| A12 | `aivk teach` | No lesson for maps, and none for `text.matches` | None of the five | Fixed |
+
+**A8.** One approver read all of it. One declined first. One left the long line out, read the rest, signed and did not say so. Nothing was hidden in that line. But the Kit had put the place where somebody could hide something exactly where a reader stops. The text of a service, printed whole to an agent that holds a key, is also a way to talk to that agent. The review now [shows what the program reads](contracts.md#long-replies) and says what it leaves out.
+
+**A9.** The rule for a path was narrower than an address, and the author paid with a wider contract. An approver who sees `/reports/{title}` cannot see which report the program asks for.
+
+**A10.** The check asks whether the rows would still cover everything with one more constructor. The message then listed the constructors without a row. A row `_` can also be one too many, or stand for a value beside the constructor, and then the list was empty. The message now names the rows to write or says that this one goes.
+
+**What is still not shown.** No approver has tried the shortened review. A test counts its characters and checks that every cut says so. Whether an agent then reads it all is a question for the next trial.
 
 ## The Edition 5 candidate
 

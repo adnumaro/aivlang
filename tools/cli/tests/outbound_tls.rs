@@ -1020,7 +1020,17 @@ fn the_kit_records_a_provider_that_nobody_described() {
     let seen = provider.report();
     assert_eq!(seen["attempts good-4"], 1);
     assert_eq!(seen["authorized"], rehearsed);
-    operator.approve(root, "gateway");
+    let review = operator.approve(root, "gateway");
+    let from = format!(
+        "\n  search.one · recorded at localhost:{} on ",
+        provider.ports["honest"]
+    );
+    let line = review.split(&from).nth(1).expect("the new recording");
+    let line = line.lines().next().unwrap();
+    assert!(
+        line.contains(", signed by rita · HTTP 200 · expected "),
+        "{line}"
+    );
     // They serve no other contract, also for the same place and call.
     fs::copy(place("gateway.aivl"), place("twin.aivl")).unwrap();
     fill_form(root, "twin", &form);
@@ -1141,7 +1151,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
 /// One reply is recorded. The program then meets replies that nobody recorded.
 #[test]
 fn data_keys_and_alternatives_arrive_as_types() {
-    let provider = Provider::expecting(DOUBLE);
+    let mut provider = Provider::expecting(DOUBLE);
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir_all(root.join("contracts/outbound")).unwrap();
@@ -1240,6 +1250,22 @@ datum value = case value
         );
         assert!(!String::from_utf8_lossy(&out.stderr).contains("leak"));
     }
+    // A fixed text goes out as it stands, and the sign that no address has is encoded.
+    let paths = [
+        ("/v1/parts/all:x@y,z?ids={ids}", "/v1/parts/all:x@y,z?ids=7"),
+        ("/v1/a|b?ids={ids}", "/v1/a%7Cb?ids=7"),
+        ("/v1/parts?of=a|b:c&ids={ids}", "/v1/parts?of=a%7Cb:c&ids=7"),
+    ];
+    program("7");
+    // What was recorded is another request, and a check compares the two.
+    let (samples, away) = (root.join("samples"), root.join("away"));
+    fs::rename(&samples, &away).unwrap();
+    for (path, _) in paths {
+        fill_form(root, "parts.find", &format!("path: {path}\n"));
+        kit(&["run"]);
+    }
+    fill_form(root, "parts.find", "path: /v1/parts?ids={ids}\n");
+    fs::rename(&away, &samples).unwrap();
     // A constructor for every other text has any name, also one that the host's own
     // words have. The program takes its branch.
     let types = root.join("contracts/outbound/parts.aivl");
@@ -1292,5 +1318,9 @@ datum value = case value
             printed,
             "{id} {out:?}"
         );
+    }
+    let seen = provider.report();
+    for (path, sent) in paths {
+        assert_eq!(seen[format!("GET {sent}")], 1, "{path} {seen}");
     }
 }

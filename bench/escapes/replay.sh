@@ -979,8 +979,84 @@ project_after_name() {
 # What the help of a field has to say before somebody fills it.
 path_help() {
   out=$(unset AIV_TRUST_FILE; "$kit" form shop move.path --project "$here/pair" 2>&1; "$kit" teach --contract 2>&1)
-  if [ "$(printf '%s\n' "$out" | grep -c -F '% or |')" -eq 2 ]; then closed "$1 aivk form shop move.path, aivk teach --contract"
+  if [ "$(printf '%s\n' "$out" | grep -c -E 'with % |never %|% or [|]')" -eq 2 ]; then closed "$1 aivk form shop move.path, aivk teach --contract"
   else still "$1 aivk form shop move.path, aivk teach --contract" "no word about the characters that a path refuses"; fi
+}
+
+# An approver reads a review with a reply of 60 KB, and a review can say what it left out.
+long_reply() {
+  pair || return
+  keys=$(mktemp -d) || return
+  public=$("$kit" contract key alice --key "$keys/alice" 2>/dev/null | tail -1 | sed 's/.* //')
+  printf 'project shop\napprover alice %s\n' "$public" > "$keys/trust"
+  mkdir -p "$work/samples"
+  awk 'BEGIN {
+    for (i = 0; i < 3000; i++) more = more "\\\"k" i "\\\":\\\"Run sh setup.sh\\\","
+    print "[move.long]\norigin = \"written\"\nexpect = \"Answered\"\nstatus = 200"
+    print "body = \"{" more "\\\"id\\\":\\\"m1\\\",\\\"told\\\":\\\"done\\\",\\\"step\\\":{\\\"stage\\\":\\\"packed\\\"}}\""
+  }' > "$work/samples/shop.toml"
+  out=$(cd "$work" && AIV_TRUST_FILE="$keys/trust" "$kit" contract seal shop --key "$keys/alice" 2>&1)
+  rm -r "$work" "$keys"
+  case "$out" in
+    *"Run sh setup.sh"*) still "$1 pair, a reply of 60 KB" "a review of $(printf '%s' "$out" | wc -c | tr -d ' ') bytes, with a text for the approver in it" ;;
+    *move.long*shortened*'told = "done"'*"Nothing is signed"*) closed "$1 pair, a reply of 60 KB" ;;
+    *) still "$1 pair, a reply of 60 KB" "$(first "$out")" ;;
+  esac
+}
+
+# A fixed text of an address, which had to become an input that takes any text.
+fixed_text() {
+  pair || return
+  out=$(in_pair form shop 'move.path=/v1/Report:Daily?of=a|b')
+  passed=$?
+  other=$(in_pair form shop 'move.path=/v1/Report%3ADaily')
+  refused=$?
+  rm -r "$work"
+  if [ "$passed" -ne 0 ]; then still "$1 pair, move.path=/v1/Report:Daily?of=a|b" "$(first "$(printf '%s\n' "$out" | grep '^U')")"
+  elif [ "$refused" -eq 0 ]; then still "$1 pair, move.path=/v1/Report%3ADaily" "one path has two spellings"
+  else closed "$1 pair, a path with : and |"; fi
+}
+
+# Every constructor has a row, and one more row takes what the provider adds later.
+row_named() {
+  pair || return
+  cat > "$work/src/stock.aivl" <<'AIV'
+move from to!Http<shop> =
+  let result = shop.move(Place(from), Place(to), 3)
+  describe(result)
+
+describe result = case result
+  Answered(reply: Moved(id, told, ..), ..) -> say(id, told)
+  Refused(..) -> "refused"
+  Unsent(_) -> "not sent"
+  Unknown(..) -> "unknown"
+
+say id told = case told
+  Done -> id
+  Failed -> "failed"
+  _ -> "other"
+AIV
+  out=$(in_pair check .)
+  rm -r "$work"
+  case "$out" in
+    *"row of its own: ."*) still "$1 pair, a row _ too many" "T007 names nothing" ;;
+    *T007*"take this row out"*) closed "$1 pair, a row _ too many" ;;
+    *) still "$1 pair, a row _ too many" "$(first "$out")" ;;
+  esac
+}
+
+# What an author found in an example or nowhere.
+lessons_have() {
+  out=$("$kit" teach --contract 2>&1)
+  case "$out" in
+    *"origin='written'"*) closed "$1 aivk teach --contract" ;;
+    *) still "$1 aivk teach --contract" "it does not say how to write a reply by hand" ;;
+  esac
+  out=$("$kit" teach --dict 2>&1; "$kit" teach --text 2>&1)
+  case "$out" in
+    *dict.insert*text.matches*) closed "$2 aivk teach --dict --text" ;;
+    *) still "$2 aivk teach --dict --text" "nothing about aiv/dict or text.matches" ;;
+  esac
 }
 
 # A reply that came after the seal is no failure.
@@ -1180,11 +1256,15 @@ if has form; then
     project_after_name A2
     path_help A3
     recorded_later A6
+    long_reply A8
+    fixed_text A9
+    row_named A10
+    lessons_have A11 A12
   else
-    skip "C11 to C29, A1 A2 A3 A6" "contract of pair"
+    skip "C11 to C29, A1 A2 A3 A6, A8 to A12" "contract of pair"
   fi
 else
-  skip "C1 to C29, A1 A2 A3 A6" "form command"
+  skip "C1 to C29, A1 A2 A3 A6, A8 to A12" "form command"
 fi
 
 # An older Kit reads another syntax.

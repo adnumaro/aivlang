@@ -57,7 +57,7 @@ The operator describes the answers that the product understands. Everything else
 | `fixed = { api-version = "2026-11-01" }` | Request headers with a constant value. |
 | `body = "form"` | Form encoding for request bodies. `metadata.order` becomes `metadata[order]`. JSON is the default. |
 
-Each input has exactly one place: a segment or query value in the path, a header or the body. The compiler rejects unresolved types, cycles, repeated constructors and two inputs for one place with N101.
+Each input has exactly one place: a segment or query value in the path, a header or the body. The fixed text of a path follows [the same rule as in a contract](contracts.md#fill-in-the-form). The compiler rejects unresolved types, cycles, repeated constructors and two inputs for one place with N101.
 
 ## Read the outcome
 

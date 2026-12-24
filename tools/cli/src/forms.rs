@@ -281,29 +281,44 @@ impl<'a> Check<'a> {
                 Head::Node { .. } => None,
             });
             let at = hidden.expect("a row that names none");
-            // What no row names as a whole, for whoever writes the others.
+            // What no row names as a whole, for whoever writes the others. A row can
+            // also name one only together with a value beside it.
             let mut quiet = Check {
                 found: None,
                 ..*self
             };
-            let mut whole = |form: &str| {
+            let mut whole = |form: &str, beside: bool| {
                 let named = rows
                     .iter()
                     .zip(&heads)
                     .filter_map(|(row, head)| match head {
                         Head::Node { key, inner, .. } if key == form => Some(Row {
-                            cells: inner.clone(),
+                            cells: match beside {
+                                true => [&inner[..], &row.cells[1..]].concat(),
+                                false => inner.clone(),
+                            },
                             guarded: row.guarded,
                         }),
                         _ => None,
                     });
                 quiet.covers(&named.collect::<Vec<_>>())
             };
-            let open: Vec<_> = forms.iter().filter(|(form, _)| !whole(form)).collect();
+            let mut open = |beside: bool| -> Vec<_> {
+                let open = forms.iter().filter(|(form, _)| !whole(form, beside));
+                open.collect()
+            };
+            let (alone, beside) = (open(false), open(true));
             let (module, _) = ty.as_ref().expect("a type with forms");
-            let open = self.listed(module, open.into_iter());
+            let list = |open: Vec<_>| self.listed(module, open.into_iter());
+            let what = if !alone.is_empty() {
+                format!("Name each one that has no row of its own: {}.", list(alone))
+            } else if !beside.is_empty() {
+                format!("Write this row once for each of these: {}.", list(beside))
+            } else {
+                "Each one that exists has a row of its own, so take this row out.".into()
+            };
             self.note(at, format!(
-                "This row would also take a form that the provider adds later, and nobody would decide about it. Name each one that has no row of its own: {open}."
+                "This row would also take a form that the provider adds later, and nobody would decide about it. {what}"
             ));
         }
         match ty.as_ref().and_then(|ty| self.keys(ty)) {

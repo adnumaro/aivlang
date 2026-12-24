@@ -11,25 +11,21 @@ use super::{
     types::{self, Decl},
 };
 use crate::{Diagnostic, infra::identifier, runtime::shape_id};
-use aiv_transition::{
-    Destination, Field, Kind, Shape, body_place, dns_name,
-    show::{Foreign, Message, Shown},
-    shown,
-};
+use aiv_transition::{Destination, Field, Kind, Shape, body_place, dns_name};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// One entry of samples/DESTINATION.toml. `samples` refuses any other key.
 #[derive(Deserialize)]
-struct Entry {
-    expect: String,
-    status: u16,
+pub struct Entry {
+    pub expect: String,
+    pub status: u16,
     #[serde(default)]
-    headers: BTreeMap<String, String>,
+    pub headers: BTreeMap<String, String>,
     #[serde(default)]
-    body: String,
-    origin: Option<String>,
+    pub body: String,
+    pub origin: Option<String>,
 }
 
 pub struct Sample {
@@ -44,48 +40,10 @@ pub struct Sample {
     pub signed: Option<(String, String)>,
     /// The Kit recorded it at the place that the contract names.
     pub proves: bool,
-    call: String,
-    entry: Entry,
+    pub call: String,
+    pub entry: Entry,
     /// What a documentation says about the request that leads to it.
-    request: Option<Value>,
-}
-
-impl Sample {
-    /// Every part of it, for whoever approves. A reply is nobody's words but the
-    /// provider's, so it is quoted, and whole.
-    pub fn whole(&self) -> Vec<Shown> {
-        let Entry {
-            expect,
-            status,
-            headers,
-            body,
-            origin,
-            ..
-        } = &self.entry;
-        let origin = origin.as_deref().unwrap_or("written");
-        let mut words = origin.split(' ');
-        let from = match (words.next(), words.next(), words.next()) {
-            (Some("recorded"), Some(at), Some(time)) => format!("recorded at {at} on {time}"),
-            _ => "written by somebody".into(),
-        };
-        let from = match &self.signed {
-            Some((by, _)) => format!("{from}, signed by {by}"),
-            None => from,
-        };
-        let from = Message::from(format!(
-            "  {} · {from} · HTTP {status} · expected ",
-            self.name
-        ));
-        let mut lines = vec![shown![&from, Foreign(expect)]];
-        for (name, value) in headers {
-            lines.push(shown!["    header ", Foreign(name), " = ", Foreign(value)]);
-        }
-        if let Some(request) = &self.request {
-            lines.push(shown!["    request ", Shown::json(request)]);
-        }
-        lines.push(shown!["    body ", Foreign(body)]);
-        lines
-    }
+    pub request: Option<Value>,
 }
 
 /// A statement of a form about the provider: a status or a kept header.
@@ -162,7 +120,7 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
                     (true, at == here)
                 }
                 _ => {
-                    let why = "Only the Kit writes an origin, and it did not write this one. Restore the sample.";
+                    let why = "Only the Kit writes the origin of a recording, and it did not write this one. Restore the sample. For a reply that somebody wrote by hand see aivk teach --error U009.";
                     issues.push((file.clone(), problem("U009", 0, &name, why)));
                     continue;
                 }

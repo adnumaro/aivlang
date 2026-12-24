@@ -30,6 +30,8 @@ fn text_bytes_counts_utf8_without_normalizing_or_counting_scalars() {
     for (topic, include, exclude) in [
         ("--text=bytes", "text.bytes", "text.length"),
         ("--text=length", "text.length", "text.bytes"),
+        ("--text=trim", "text.nonblank", "text.bytes"),
+        ("--text=matches", "text.matches", "text.bytes"),
     ] {
         let lesson = kit().args(["teach", topic]).output().unwrap();
         assert!(lesson.status.success(), "{lesson:?}");

@@ -46,7 +46,7 @@ impl Field {
     /// What a refusal of this field says, for whoever asks before filling it.
     pub fn whole_rule(&self) -> String {
         match self.name {
-            "path" => format!("{} {}", self.rule, rule::PATH),
+            "path" => format!("{} {} {}", self.rule, rule::PATH, rule::PERCENT),
             _ => self.rule.into(),
         }
     }

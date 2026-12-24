@@ -274,7 +274,9 @@ pub mod rule {
     pub const ALIKE: &str = "Another call has inputs of the same name. Choose another name.";
     pub const UNKNOWN: &str = "It is no input of this call.";
     pub const CARRIES: &str = "A header and the path carry a String.";
-    pub const PATH: &str = "A path holds letters, digits and / - . _ ~, and its query ? & = too. A text with any other character, such as : % or |, goes in as an input.";
+    pub const PATH: &str = "A path holds letters, digits and / - . _ ~ : , @ |, and its query ? & = too. A text with any other character goes in as an input, as {id}.";
+    pub const PERCENT: &str =
+        "The host encodes what needs it, so with % one path could be written in two ways.";
     pub const HEADER: &str = "Use a lowercase header name that is not in fixed and that no other input uses. The host owns framing, cookies and authorization.";
     pub const KEYED: &str = "{key} and {value} read an object that the provider sends. An input has a place of its own.";
     pub const TWICE: &str = "The path of the call takes this value, and a value goes to one place. For the other, declare a second input of the same type.";
@@ -514,9 +516,12 @@ pub fn path_fault(path: &str) -> Option<(usize, String)> {
             Some((text, input)) => (text, Some(input)),
             None => (rest, None),
         };
-        let odd = |c: char| !c.is_ascii_alphanumeric() && !"/-._~?&=".contains(c);
+        let odd = |c: char| !c.is_ascii_alphanumeric() && !"/-._~?&=:,@|".contains(c);
         if let Some((i, c)) = text.char_indices().find(|(_, c)| odd(*c)) {
-            let why = format!(" is {c:?}. {}", rule::PATH);
+            let why = match c {
+                '%' => format!(" is '%'. {} {}", rule::PERCENT, rule::PATH),
+                c => format!(" is {c:?}. {}", rule::PATH),
+            };
             return Some((at(start + i), why));
         }
         let Some(input) = input else { break };

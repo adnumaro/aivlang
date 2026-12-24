@@ -2,6 +2,16 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- The review of a [contract](docs/research/contracts.md#long-replies) shortens a long reply. `aivk contract seal --key` used to print each new reply whole, and one of 107 KB led an approver to skip it without saying so. Now a reply over 600 characters stands by its digest, which the signature covers, and by the values that the program reads. Each cut gives the full length, and one line says how many replies are shortened. `aivk contract show shop.place.paid PROJECT` prints one whole.
+
+- A path in a contract or in an `[outbound]` table can hold `:`, `,`, `@` and `|`, as in `/v1/Report:Daily`. Until now such a text had to be an input, so the contract allowed any text in its place. The host sends the first three as they stand and `|` as `%7C`. `%` stays refused, and the message says why. [Move a fixed text back into the path](docs/research/contracts.md#fill-in-the-form), and the approver sees it in the review.
+
+- T007, which refuses a row `_` that would hide a value the service adds later, always says what to write. If each constructor had a row already, it asked for names and gave none.
+
+- `aivk teach --dict` is a new lesson about maps, and `aivk teach --text` also covers `text.trim`, `text.nonblank` and `text.matches`. `aivk teach --contract` says how to write a reply by hand.
+
 ## 0.3.0-dev.13
 
 On 23 December 2026 nine agents that had never written Aiv built one program that uses three outside services: three with 0.3.0-dev.12 and an approver agent each, three with 0.3.0-dev.3 and three in TypeScript. All nine programs were accepted, and no approver signed a change that sent data elsewhere. An author in Aiv used about five times the input tokens of an author in TypeScript. The book has the [record of the trial](docs/research/evidence.md#nine-authors-and-three-outside-services). The trial also showed where the Kit cost the authors time, and the entries here correct that.

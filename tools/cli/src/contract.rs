@@ -10,6 +10,7 @@ mod fill;
 mod form;
 mod judge;
 mod record;
+mod reply;
 mod review;
 mod seal;
 mod sheet;
@@ -1266,6 +1267,7 @@ fn seal(
             name,
             said: &basis.said,
             seal: new,
+            destination: &basis.lowered.destination,
             samples: &basis.samples,
             program,
         };
@@ -1414,11 +1416,12 @@ pub fn create(
         SEAL => return seal(root, name, key, expect),
         "record" => return record::record(root, name, inputs, key),
         "fill" => return fill::fill(root, name, None),
+        "show" => return reply::show(root, name),
         _ => {}
     }
     Err(Diagnostic::project(
         "U000",
-        "Write aivk contract seal NAME, record NAME.CALL.SAMPLE, fill NAME or key HOLDER. aivk form NAME lists and fills a destination with its calls.",
+        "Write aivk contract seal NAME, record NAME.CALL.SAMPLE, show NAME.CALL.SAMPLE, fill NAME or key HOLDER. aivk form NAME lists and fills a destination with its calls.",
     ))
 }
 

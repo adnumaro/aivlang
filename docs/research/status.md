@@ -10,7 +10,9 @@ The Kit generates [finite decision functions](reference.md#generate-a-finite-dec
 
 The trial found eight faults in the texts of the Kit and none that stopped it. This version corrects seven. `aivk form` says when nobody has decided what a call sends, and takes the folder of the project after the name. The help of a field states the rule by which a value is refused. `aivk teach` lists the page with the rules of the language. A message that corrects several rows gives each reason its own correction. `aivk check` no longer prints `Unsealed` where nothing is wrong. The language reference says that `distinct_count` belongs to an example and is no function of the language.
 
-**Open:** a review still prints each recorded reply whole, which made one review about 40,000 tokens long. A fixed text with `:`, `%` or `|` still has to become an input of a call. Nobody has decided who holds the keys of a real project.
+**Not released yet:** a review [shortens long replies](contracts.md#long-replies), and a fixed text with `:` or `|` can stand in the path of a call.
+
+**Open:** no approver has tried the shortened review. A refusal needs a JSON body, so a 404 with an HTML page arrives as `Unknown`. Nobody has decided who holds the keys of a real project.
 
 ## What runs now
 

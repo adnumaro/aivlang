@@ -6,8 +6,8 @@
 //! the seal as they are from the project. What the Kit did not write and nobody
 //! judged, such as a line of a program or a reply, is quoted and never cut.
 use super::{
-    DIR, Lowered, OUTBOUND, Program, Read, TYPES, evidence::Sample, place, reads, seal::Row,
-    seal::Seal, seal::listed, store::Kept, types, types::Written,
+    DIR, Lowered, OUTBOUND, Program, Read, TYPES, evidence::Sample, place, reads, reply::Replies,
+    seal::Row, seal::Seal, seal::listed, store::Kept, types, types::Written,
 };
 use crate::MANIFEST;
 use aiv_transition::{
@@ -217,6 +217,7 @@ pub struct Now<'a> {
     pub name: &'a str,
     pub said: &'a Said,
     pub seal: &'a Seal,
+    pub destination: &'a Destination,
     pub samples: &'a [Sample],
     /// The files as they are. Whoever seals without a key can lack a whole program.
     pub program: Option<&'a Program>,
@@ -224,7 +225,7 @@ pub struct Now<'a> {
 
 /// All of it, or what differs from `old`. `kept` has the files as this key signed
 /// them last. Without it the reader is no approver, and a file is only `changed`.
-pub fn review(now: &Now, old: Option<&Seal>, kept: Option<&Kept>) -> Vec<Shown> {
+pub fn review<'a>(now: &Now<'a>, old: Option<&Seal>, kept: Option<&Kept>) -> Vec<Shown> {
     let mut out = Vec::new();
     let mut part = |title: &'static str, lines: Vec<Shown>| {
         if !lines.is_empty() {
@@ -271,11 +272,12 @@ pub fn review(now: &Now, old: Option<&Seal>, kept: Option<&Kept>) -> Vec<Shown> 
         sealed != Some(&listed(sample))
     });
     let (recorded, written): (Vec<_>, Vec<_>) = fresh.partition(|sample| sample.recorded);
-    let replies = |samples: Vec<&Sample>| -> Vec<Shown> {
+    let mut shown = Replies::of(now.name, now.destination);
+    let mut replies = |samples: Vec<&'a Sample>| -> Vec<Shown> {
         samples
             .into_iter()
             .flat_map(|sample| match kept.is_some() {
-                true => sample.whole(),
+                true => shown.put(sample),
                 false => vec![line(format!("  {}", sample.name))],
             })
             .collect()
@@ -313,6 +315,7 @@ pub fn review(now: &Now, old: Option<&Seal>, kept: Option<&Kept>) -> Vec<Shown> 
         let names = line(format!("  {}", open.join(", ")));
         part("Still open, so nothing builds yet:", vec![names]);
     }
+    out.extend(shown.end());
     out
 }
 

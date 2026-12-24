@@ -291,7 +291,8 @@ fn plan(destination: &Destination, spec: &Call) -> String {
     let template = spec.template(&shapes).expect("validated template");
     let list = |items: Vec<String>| items.join(",");
     let path = template.path.iter().map(|piece| match piece {
-        Piece::Text(text) => format!("\"{text}\""),
+        // The other signs of a fixed text can stand in a request as they are.
+        Piece::Text(text) => format!("\"{}\"", text.replace('|', "%7C")),
         Piece::Input(i) => (i + 1).to_string(),
     });
     let headers = template

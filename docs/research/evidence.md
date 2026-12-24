@@ -109,7 +109,7 @@ Nothing crashed in either Kit. The trial found these faults in 0.3.0-dev.12:
 7. The reference chapter showed `distinct_count` without saying that it belongs to an example, and one author called it. The chapter on the language named an edition for a new project, and dev.12 refuses any edition line.
 8. `aivk check` printed `Unsealed` beside `Approved` after a recording, and one author read it as a failure.
 
-0.3.0-dev.13 corrects all of these but the second.
+0.3.0-dev.13 corrects all of these but the second. The Kit now also [shortens long replies](contracts.md#long-replies) in a review and takes a fixed text with `:` or `|` in a path. No trial has used that yet.
 
 In 0.3.0-dev.3, N101 for a call named `echo` did not say that the word is reserved, and T001 for a number inside a text blamed an operator that nobody had written. The Kit of dev.12 names the cause in both cases.
 
