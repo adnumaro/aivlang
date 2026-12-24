@@ -336,7 +336,7 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
         <a href="#tour-inventory" data-view="inventory" aria-label="Syntax inventory">Syntax<span> inventory</span></a>
         <a href="#tour-rejected" data-view="rejected">Diagnostics</a>
       </div>
-      <span class="tour-version">Aiv 0.3.0-dev.19</span>
+      <span class="tour-version">Aiv 0.3.0-dev.20</span>
       <button type="button" class="open-index" aria-controls="tour-index" aria-expanded="false">Index ☰</button>
     </div></header>
     <div id="tour-lessons">
@@ -344,7 +344,7 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
         <label><span>Find a lesson</span><input type="search" placeholder="Find a lesson…" autocomplete="off"></label>
         <select aria-label="Jump to topic"><option value="">Jump to topic…</option><option value="hello">First expressions</option><option value="linear-chain">Functions &amp; flow</option><option value="explicit-parameters">Types &amp; inference</option><option value="results">Results</option><option value="string-templates">Data &amp; collections</option><option value="json-worker">Workers &amp; streams</option><option value="module-boundaries">Modules &amp; authority</option><option value="policy-module">Policy modules</option><option value="contract-inputs">Contracts &amp; services</option><option value="server-setup">Server setup</option><option value="postgres-ledger">PostgreSQL &amp; policies</option><option value="linked-lists">Documents &amp; collaboration</option><option value="ui-projection">Frontend &amp; live UI</option><option value="entity-schema">Infrastructure &amp; SQL</option><optgroup label="Field guides"><option value="reference">Types at a glance</option><option value="api">Imported types and calls</option><option value="syntax-review">When can parentheses go?</option><option value="deployment">Activate a PostgreSQL service</option><option value="privacy">Keep a reply opaque</option><option value="adapters">Call Gleam and Elixir packages</option><option value="native">Compile a native transition</option><option value="tooling">Ask the Kit about a function</option><option value="decisions">Check a finite decision</option></optgroup></select>
         <div class="rail-list"><div><h3>First expressions</h3><a href="#tour-hello"><span>01</span>Print a line</a><a href="#tour-expressions"><span>02</span>Print an expression</a><a href="#tour-print-text"><span>03</span>Print a string variable</a><a href="#tour-print-price"><span>04</span>Print a literal dollar</a><a href="#tour-truth"><span>05</span>Choose a Boolean</a><a href="#tour-precedence"><span>06</span>Group arithmetic</a><a href="#tour-integers"><span>07</span>Write the same integer</a><a href="#tour-division"><span>08</span>Split into whole groups</a><a href="#tour-floats"><span>09</span>Calculate with floats</a><a href="#tour-logic"><span>10</span>Combine conditions</a></div><div><h3>Functions &amp; flow</h3><a href="#tour-linear-chain"><span>11</span>Send a result forward</a><a href="#tour-chain-arguments"><span>12</span>Supply extra inputs</a><a href="#tour-no-arguments"><span>13</span>Name a value</a><a href="#tour-ordered-arguments"><span>14</span>Pass arguments in order</a><a href="#tour-local-types"><span>15</span>Leave out a parameter type</a><a href="#tour-local-bindings"><span>16</span>Name an intermediate value</a><a href="#tour-decision-rows"><span>17</span>Choose the first true row</a><a href="#tour-boolean-choice"><span>18</span>Express a two-way choice</a><a href="#tour-effectful-helper"><span>19</span>Sequence two effects</a><a href="#tour-nested-calls"><span>20</span>Call helpers inside a branch</a></div><div><h3>Types &amp; inference</h3><a href="#tour-explicit-parameters"><span>21</span>Take two typed inputs</a><a href="#tour-mixed-parameters"><span>22</span>Combine different types</a><a href="#tour-typed-pair"><span>23</span>Give a tuple its shape</a><a href="#tour-type-variables"><span>24</span>Reuse one helper for several types</a><a href="#tour-typed-result"><span>25</span>Type success and failure</a><a href="#tour-typed-dictionary"><span>26</span>Type keys and stored values</a><a href="#tour-named-parameters"><span>27</span>Keep two record types distinct</a><a href="#tour-codepoint-types"><span>28</span>Decode a single UTF-8 code point</a><a href="#tour-select-policy"><span>29</span>Switch a policy by value</a></div><div><h3>Results</h3><a href="#tour-results"><span>30</span>Return and match a failure</a></div><div><h3>Data &amp; collections</h3><a href="#tour-string-templates"><span>31</span>Write a ticket label</a><a href="#tour-unicode-length"><span>32</span>Measure a name</a><a href="#tour-tuple-fields"><span>33</span>Read a pair by position</a><a href="#tour-list-head"><span>34</span>Add someone to a queue</a><a href="#tour-list-recursion"><span>35</span>Visit each item once</a><a href="#tour-case-guards"><span>36</span>Refine a match</a><a href="#tour-string-prefix"><span>37</span>Split a ticket code</a><a href="#tour-local-variants"><span>38</span>Represent two states</a><a href="#tour-domain-records"><span>39</span>Share a record across modules</a><a href="#tour-dictionary"><span>40</span>Look up a booking</a><a href="#tour-json-objects"><span>41</span>Build a JSON object</a><a href="#tour-json-paths"><span>42</span>Follow a nested JSON path</a><a href="#tour-json-numbers"><span>43</span>Keep numeric input strict</a></div><div><h3>Workers &amp; streams</h3><a href="#tour-json-worker"><span>44</span>Read one JSON line at a time</a><a href="#tour-list-module"><span>45</span>Count items in a JSON array</a><a href="#tour-text-module"><span>46</span>Clean a gate code</a><a href="#tour-pure-flow"><span>47</span>Replay an event in memory</a></div><div><h3>Modules &amp; authority</h3><a href="#tour-module-boundaries"><span>48</span>Call an exported function</a><a href="#tour-required-call"><span>49</span>Require a direct call</a><a href="#tour-scoped-resource"><span>50</span>Scope an effect to a store</a><a href="#tour-view-generation"><span>51</span>Reject a late reply</a></div><div><h3>Policy modules</h3><a href="#tour-policy-module"><span>52</span>Swap the policy behind a call</a></div><div><h3>Contracts &amp; services</h3><a href="#tour-contract-inputs"><span>53</span>Bind a project contract</a><a href="#tour-trace-values"><span>54</span>Trace a value</a><a href="#tour-transaction-vote"><span>55</span>Vote on a write</a><a href="#tour-projected-query"><span>56</span>Limit an HTTP query</a><a href="#tour-server-form"><span>57</span>Render a form and apply an edit</a></div><div><h3>Server setup</h3><a href="#tour-server-setup"><span>58</span>Configure a server in aiv.toml</a><a href="#tour-publication"><span>59</span>Require independent approval</a></div><div><h3>PostgreSQL &amp; policies</h3><a href="#tour-postgres-ledger"><span>60</span>Append a revision</a><a href="#tour-postgres-reads"><span>61</span>Choose what each reader sees</a><a href="#tour-postgres-private"><span>62</span>Scope creation to an owner</a><a href="#tour-postgres-capacity"><span>63</span>Reserve units under a parent</a><a href="#tour-postgres-actor"><span>64</span>Restrict an edit to its author</a></div><div><h3>Documents &amp; collaboration</h3><a href="#tour-linked-lists"><span>65</span>Connect two lists in a single change</a><a href="#tour-document-roots"><span>66</span>Give each track its own revision</a><a href="#tour-track-rooms"><span>67</span>Share a live editing room</a></div><div><h3>Frontend &amp; live UI</h3><a href="#tour-ui-projection"><span>68</span>Keep a private note off the page</a><a href="#tour-ui-multiline"><span>69</span>Edit a paragraph</a><a href="#tour-ui-options"><span>70</span>Offer two editorial stages</a><a href="#tour-ui-feedback"><span>71</span>Show progress and optional help</a><a href="#tour-ui-partial-update"><span>72</span>Keep an unedited field</a><a href="#tour-ui-sharing"><span>73</span>Enable shared editing</a><a href="#tour-ui-autosave"><span>74</span>Try the autosave decision</a></div><div><h3>Infrastructure &amp; SQL</h3><a href="#tour-entity-schema"><span>75</span>Generate a SQL projection</a><a href="#tour-native-reads"><span>76</span>Compile a native read plan</a></div><div><h3>Field guides</h3><a href="#tour-reference"><span>↳</span>Types at a glance</a><a href="#tour-api"><span>↳</span>Imported types and calls</a><a href="#tour-syntax-review"><span>↳</span>When can parentheses go?</a><a href="#tour-deployment"><span>↳</span>Activate a PostgreSQL service</a><a href="#tour-privacy"><span>↳</span>Keep a reply opaque</a><a href="#tour-adapters"><span>↳</span>Call Gleam and Elixir packages</a><a href="#tour-native"><span>↳</span>Compile a native transition</a><a href="#tour-tooling"><span>↳</span>Ask the Kit about a function</a><a href="#tour-decisions"><span>↳</span>Check a finite decision</a></div><p hidden>No lessons found.</p></div>
-        <div class="rail-end">76 lessons · 9 guides<span>0.3.0-dev.19</span></div>
+        <div class="rail-end">76 lessons · 9 guides<span>0.3.0-dev.20</span></div>
       </div>
       <div class="reading">
         <h1 class="sr">Aiv language tour</h1>
@@ -3820,15 +3820,15 @@ must_allow <span class="lit-keyword">=</span> [{role<span class="lit-keyword">=<
     </div>
     <div id="tour-inventory" tabindex="-1">
       <div id="tour-rejected" tabindex="-1"></div><div id="tour-multiple" tabindex="-1"></div>
-      <div class="overline">Aiv 0.3.0-dev.19</div>
+      <div class="overline">Aiv 0.3.0-dev.20</div>
       <h1>Syntax inventory</h1>
       <p class="intro-line"><a href="#tour-multiple">30 of 172 operations</a> have multiple accepted forms in this sample.
         17 have an equivalent spelling beyond sugar. The other 13 have only sugar or its expansion as an alternative.</p>
       <div class="surface-counts"><span>Aiv source <strong>26 / 147</strong></span><span>Manifest <strong>4 / 21</strong></span><span>Infrastructure <strong>0 / 4</strong></span><a href="#tour-syntax-review">Review parentheses ↗</a></div>
       <details class="scope"><summary>How the counts work</summary>
         <p>One row covers one operation in one fixed example. Count the recommended spelling once, then add 24 equivalent spellings and 18 cases of sugar or its expansion across all rows. Sugar is a shorthand for a longer form. This gives 214 counted spellings. A canonical spelling is the teaching choice when the Kit permits several. Literal forms count as written.</p>
-        <p>Exclude 66 spacing changes, 11 redundant groups, 70 programs with different meaning and 125 spellings that the Kit accepts and corrects, so aivk build leaves the canonical one. Equivalent means the same operation in the stated context. Running a sample alone cannot prove equivalence for every input.</p>
-        <p>76 base programs plus 602 single replacements give 678 checks. 319 ran on BEAM, 67 passed service inspection, 4 generated infrastructure and 288 failed.</p>
+        <p>Exclude 66 spacing changes, 11 redundant groups, 70 programs with different meaning and 176 spellings that the Kit accepts and corrects, so aivk build leaves the canonical one. Equivalent means the same operation in the stated context. Running a sample alone cannot prove equivalence for every input.</p>
+        <p>76 base programs plus 602 single replacements give 678 checks. 366 ran on BEAM, 71 passed service inspection, 4 generated infrastructure and 237 failed.</p>
         <p>Replace the exact canonical fragment once in the linked lesson. Diagnostics show the first Kit error and separate project results. Single input has extra restrictions. Use the canonical column for the repair, even when a lower-level message suggests another language’s syntax.</p>
         <p>The breakdown shows rows with multiple forms over all rows for that file family. Manifest means aiv.toml. Infrastructure means files under infra/. Source covers program modules. The 9 field guides, arbitrary rewrites, combinations, other profiles and live service behavior are outside the counts. Replay with <code>just tour-check</code>.</p>
       </details>
@@ -3845,7 +3845,7 @@ must_allow <span class="lit-keyword">=</span> [{role<span class="lit-keyword">=<
       </div>
       <div class="match-line"><span role="status"></span><button type="button">Expand details</button></div>
       <div class="op-grid columns"><span>Operation / lesson</span><span>Forms</span><span>Canonical</span><span>Other accepted forms</span></div>
-      <section class="operation" id="tour-op-print-literal" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="corrected corrected corrected corrected corrected rejected corrected">
+      <section class="operation" id="tour-op-print-literal" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="corrected corrected corrected corrected corrected corrected corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-print-literal" class="op-title">Print a literal</a>
       <a class="to-lesson" href="#tour-hello">Print a line ↗</a></div>
@@ -3853,7 +3853,7 @@ must_allow <span class="lit-keyword">=</span> [{role<span class="lit-keyword">=<
       <div class="canonical"><span>Canonical</span><code>print(&quot;ok&quot;)</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 7 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 7 alternatives tested</summary>
       <p><b>main.aivl</b> · print is called like every function. The parentheses are part of the call.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>print &quot;ok&quot;</code></div>
@@ -3880,11 +3880,10 @@ must_allow <span class="lit-keyword">=</span> [{role<span class="lit-keyword">=<
       <div><p>A pipe needs at least two calls.</p>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>print(f&quot;ok&quot;)</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>print(f&quot;ok&quot;)</code></div>
       <div><p>A template needs a value.</p>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:1:20</p><p class="message">Omit f on a plain string.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>print('ok')</code></div>
@@ -4059,7 +4058,7 @@ Expected 1 argument, got 2</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-true-value" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="grouping rejected rejected different">
+  </section><section class="operation" id="tour-op-true-value" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="grouping corrected corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-true-value" class="op-title">Write a Boolean value</a>
       <a class="to-lesson" href="#tour-truth">Choose a Boolean ↗</a></div>
@@ -4067,26 +4066,22 @@ Expected 1 argument, got 2</p>
       <div class="canonical"><span>Canonical</span><code>True</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · Capitalize the first letter. The parentheses around True only group a value.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Grouping</span><code>(True)</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>true</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>true</code></div>
       <div><p>Many languages write it in lowercase.</p>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:1:19</p><p class="message">Write Boolean values and patterns as True or False.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>TRUE</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>TRUE</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:1:19</p><p class="message">Unknown variable
-Did you mean `True`?
-The custom type variant constructor `TRUE` is not in scope here.</p>
-        
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>False</code></div>
@@ -4123,15 +4118,16 @@ The custom type variant constructor `TRUE` is not in scope here.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>2 + 3 *. 4</code></div>
       <div><p>The dotted operator multiplies Floats.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:5</p><p class="message">+ takes two Int values, and +. two Float values. Write 2.0 +. 3 *. 4 == 14.0 -&gt; print(&quot;fourteen&quot;)
-Then T001 at 2: Type mismatch
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:5</p><p class="message">+ takes two Int values, and +. two Float values.
+Then T001 in this row
+  Type mismatch
   Use * instead
   The *. operator can only be used on Floats.</p>
         
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-equality" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="spacing rejected rejected different">
+  </section><section class="operation" id="tour-op-equality" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="spacing corrected corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-equality" class="op-title">Test equality</a>
       <a class="to-lesson" href="#tour-precedence">Group arithmetic ↗</a></div>
@@ -4139,24 +4135,22 @@ Then T001 at 2: Type mismatch
       <div class="canonical"><span>Canonical</span><code>2 + 3 * 4 == 14</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · The left operand is the whole arithmetic expression. Use == for comparison.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>2 + 3 * 4==14</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>2 + 3 * 4 = 14</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>2 + 3 * 4 = 14</code></div>
       <div><p>A single = declares an equation or a binding.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:13</p><p class="message">= cannot stand here. Write 2 + 3 * 4 == 14 -&gt; print(&quot;fourteen&quot;)</p>
-        
+      
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>2 + 3 * 4 === 14</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>2 + 3 * 4 === 14</code></div>
       <div><p>Equality has two signs.</p>
-      <p class="location"><strong>P001</strong> · &lt;stdin&gt;:2:13</p><p class="message">= means nothing in an equation.</p>
-        
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>2 + 3 * 4 != 14</code></div>
@@ -4165,7 +4159,7 @@ Then T001 at 2: Type mismatch
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-integer-literal" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="7" data-errors="1" data-kinds="equivalent equivalent equivalent equivalent equivalent equivalent rejected different">
+  </section><section class="operation" id="tour-op-integer-literal" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="7" data-errors="0" data-kinds="equivalent equivalent equivalent equivalent equivalent equivalent corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-integer-literal" class="op-title">Write one thousand</a>
       <a class="to-lesson" href="#tour-integers">Write the same integer ↗</a></div>
@@ -4173,13 +4167,12 @@ Then T001 at 2: Type mismatch
       <div class="canonical"><span>Canonical</span><code>1000</code></div>
       <div class="others"><div><code>1_000</code><small>Equivalent · Decimal with a digit separator.</small></div><div><code>01000</code><small>Equivalent · Decimal with a leading zero.</small></div><div><code>0b1111101000</code><small>Equivalent · Binary.</small></div><div><code>0o1750</code><small>Equivalent · Octal.</small></div><div><code>0x3e8</code><small>Equivalent · Hexadecimal.</small></div><div><code>0X3E8</code><small>Equivalent · Uppercase hexadecimal.</small></div></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 8 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 8 alternatives tested</summary>
       <p><b>main.aivl</b> · Digit separators, leading zeroes and base prefixes change the text of a literal, not its value. Other combinations exist.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>+1000</code></div>
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>+1000</code></div>
       <div><p>A positive number has no sign.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:3</p><p class="message">+ cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>1000.0</code></div>
@@ -4224,7 +4217,7 @@ The /. operator can only be used on Floats.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-remainder" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="spacing rejected rejected">
+  </section><section class="operation" id="tour-op-remainder" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-remainder" class="op-title">Take the remainder</a>
       <a class="to-lesson" href="#tour-division">Split into whole groups ↗</a></div>
@@ -4232,18 +4225,17 @@ The /. operator can only be used on Floats.</p>
       <div class="canonical"><span>Canonical</span><code>7 % 3</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · Use % to find what remains after division.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>7%3</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>7 rem 3</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>7 rem 3</code></div>
       <div><p>The word of Erlang.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:3:12</p><p class="message">rem cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>7 mod 3</code></div>
@@ -4253,7 +4245,7 @@ The /. operator can only be used on Floats.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-float-literal" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="4" data-errors="1" data-kinds="equivalent equivalent equivalent rejected different">
+  </section><section class="operation" id="tour-op-float-literal" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="4" data-errors="0" data-kinds="equivalent equivalent equivalent corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-float-literal" class="op-title">Write a floating point value</a>
       <a class="to-lesson" href="#tour-floats">Calculate with floats ↗</a></div>
@@ -4261,13 +4253,12 @@ The /. operator can only be used on Floats.</p>
       <div class="canonical"><span>Canonical</span><code>2.5</code></div>
       <div class="others"><div><code>2.50</code><small>Equivalent</small></div><div><code>2.5e0</code><small>Equivalent</small></div><div><code>25.0e-1</code><small>Equivalent</small></div></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 5 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 5 alternatives tested</summary>
       <p><b>main.aivl</b> · Keep the decimal point. The accepted forms below represent exactly two and a half.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>25e-1</code></div>
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>25e-1</code></div>
       <div><p>An exponent needs a decimal point before it.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:5</p><p class="message">e cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>2</code></div>
@@ -4320,7 +4311,7 @@ The /. operator can only be used on Floats.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-negation" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="spacing rejected rejected">
+  </section><section class="operation" id="tour-op-negation" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-negation" class="op-title">Negate a test</a>
       <a class="to-lesson" href="#tour-logic">Combine conditions ↗</a></div>
@@ -4328,18 +4319,17 @@ The /. operator can only be used on Floats.</p>
       <div class="canonical"><span>Canonical</span><code>!(2 != 2)</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · Negate the complete comparison.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>! (2 != 2)</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>not 2 != 2</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>not 2 != 2</code></div>
       <div><p>The word of other languages.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:7</p><p class="message">2 cannot stand here. Write !(2 != 2) &amp;&amp; (False || True) -&gt; print(&quot;yes&quot;)</p>
-        
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>!2 != 2</code></div>
@@ -4349,7 +4339,7 @@ The /. operator can only be used on Floats.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-and" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="rejected rejected">
+  </section><section class="operation" id="tour-op-and" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-and" class="op-title">Require both conditions</a>
       <a class="to-lesson" href="#tour-logic">Combine conditions ↗</a></div>
@@ -4357,13 +4347,12 @@ The /. operator can only be used on Floats.</p>
       <div class="canonical"><span>Canonical</span><code>&amp;&amp;</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 2 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
       <p><b>main.aivl</b> · Both sides must be Boolean.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>and</code></div>
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>and</code></div>
       <div><p>The word of other languages.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:13</p><p class="message">and cannot stand here. Write !(2 != 2) &amp;&amp; (False || True) -&gt; print(&quot;yes&quot;)</p>
-        
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>&amp;</code></div>
@@ -4373,7 +4362,7 @@ The /. operator can only be used on Floats.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-or" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing rejected different">
+  </section><section class="operation" id="tour-op-or" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="spacing corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-or" class="op-title">Accept either condition</a>
       <a class="to-lesson" href="#tour-logic">Combine conditions ↗</a></div>
@@ -4381,18 +4370,17 @@ The /. operator can only be used on Floats.</p>
       <div class="canonical"><span>Canonical</span><code>False || True</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · One true operand is enough.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>False||True</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>False or True</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>False or True</code></div>
       <div><p>The word of other languages.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:23</p><p class="message">or cannot stand here. Write !(2 != 2) &amp;&amp; (False || True) -&gt; print(&quot;yes&quot;)</p>
-        
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>False &amp;&amp; True</code></div>
@@ -4448,7 +4436,7 @@ The /. operator can only be used on Floats.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-chain-stage" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="corrected rejected spacing">
+  </section><section class="operation" id="tour-op-chain-stage" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="corrected corrected spacing">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-chain-stage" class="op-title">Name a unary stage</a>
       <a class="to-lesson" href="#tour-linear-chain">Send a result forward ↗</a></div>
@@ -4456,18 +4444,17 @@ The /. operator can only be used on Floats.</p>
       <div class="canonical"><span>Canonical</span><code>frame print</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · Write a plain name for a stage that needs only the previous result.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>frame() print</code></div>
       <div><p>Parentheses hold only extra arguments.</p>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>frame(_) print</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>frame(_) print</code></div>
       <div><p>The previous result needs no mark for its place.</p>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:1:35</p><p class="message">Attach fixed arguments to a later stage, as in x |&gt; first next(2,limit). Use only numbers, strings, Booleans or variables.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>frame  print</code></div>
@@ -4504,7 +4491,7 @@ The /. operator can only be used on Floats.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-fixed-arguments" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="3" data-kinds="rejected rejected rejected spacing">
+  </section><section class="operation" id="tour-op-fixed-arguments" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="corrected corrected rejected spacing">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-fixed-arguments" class="op-title">Add arguments to a later stage</a>
       <a class="to-lesson" href="#tour-chain-arguments">Supply extra inputs ↗</a></div>
@@ -4512,19 +4499,17 @@ The /. operator can only be used on Floats.</p>
       <div class="canonical"><span>Canonical</span><code>wrap(&quot;[&quot;,&quot;]&quot;)</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>3 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · Use variables or simple literals. The opening parenthesis must touch the stage name.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>wrap (&quot;[&quot;,&quot;]&quot;)</code></div>
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>wrap (&quot;[&quot;,&quot;]&quot;)</code></div>
       <div><p>A space makes the parentheses a stage of their own.</p>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:1:35</p><p class="message">Attach fixed arguments to a later stage, as in x |&gt; first next(2,limit). Use only numbers, strings, Booleans or variables.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>wrap(_,&quot;[&quot;,&quot;]&quot;)</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>wrap(_,&quot;[&quot;,&quot;]&quot;)</code></div>
       <div><p>The previous result always comes first and has no mark.</p>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:1:34</p><p class="message">Attach fixed arguments to a later stage, as in x |&gt; first next(2,limit). Use only numbers, strings, Booleans or variables.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>wrap(&quot;[&quot; &lt;&gt; &quot;&quot;,&quot;]&quot;)</code></div>
@@ -4753,8 +4738,7 @@ The /. operator can only be used on Floats.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>sign town Int =</code></div>
       <div><p>&lt;&gt; does not join an Int.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:3:26</p><p class="message">Expected String and found Int. Write sign town Int = &quot;To &quot; &lt;&gt; f&quot;$town:d&quot;
-Then T001 at 1: This stage gets another type than it takes. sign writes it as $town:d, and :d takes an Int.</p>
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:3:26</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
         
       </div>
     </div><div class="probe allowed">
@@ -4825,7 +4809,7 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-return-expression" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="2" data-errors="2" data-kinds="rejected grouping sugar rejected">
+  </section><section class="operation" id="tour-op-return-expression" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="2" data-errors="0" data-kinds="corrected grouping sugar corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-return-expression" class="op-title">Return a value after bindings</a>
       <a class="to-lesson" href="#tour-local-bindings">Name an intermediate value ↗</a></div>
@@ -4833,28 +4817,26 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
       <div class="canonical"><span>Canonical</span><code>line &lt;&gt; &quot; &quot; &lt;&gt; line</code></div>
       <div class="others"><div><code>f&quot;$line $line&quot;</code><small>Sugar / expansion · A template builds the same String.</small></div></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · Finish with the value itself. No return keyword is needed.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>return line &lt;&gt; &quot; &quot; &lt;&gt; line</code></div>
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>return line &lt;&gt; &quot; &quot; &lt;&gt; line</code></div>
       <div>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:6:10</p><p class="message">line cannot stand here. Write line &lt;&gt; &quot; &quot; &lt;&gt; line</p>
-        
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Grouping</span><code>(line &lt;&gt; &quot; &quot; &lt;&gt; line)</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>{ line &lt;&gt; &quot; &quot; &lt;&gt; line }</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>{ line &lt;&gt; &quot; &quot; &lt;&gt; line }</code></div>
       <div>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:6:3</p><p class="message">Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write line &lt;&gt; &quot; &quot; &lt;&gt; line</p>
-        
+      
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-condition-row" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="corrected rejected grouping rejected">
+  </section><section class="operation" id="tour-op-condition-row" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="corrected corrected grouping rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-condition-row" class="op-title">Test a condition</a>
       <a class="to-lesson" href="#tour-decision-rows">Choose the first true row ↗</a></div>
@@ -4862,18 +4844,17 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
       <div class="canonical"><span>Canonical</span><code>minutes &lt; 10 -&gt; &quot;Board&quot;</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · Each row pairs a Boolean expression with a result.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>minutes &lt; 10 =&gt; &quot;Board&quot;</code></div>
       <div><p>The arrow is -&gt;.</p>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>if minutes &lt; 10 -&gt; &quot;Board&quot;</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>if minutes &lt; 10 -&gt; &quot;Board&quot;</code></div>
       <div><p>A row starts with its test.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:4:3</p><p class="message">There is no if. Write one row for each condition, as in x &gt; 1 -&gt; &quot;a&quot;, and end with _ -&gt; for the rest.</p>
-        <p>Use Boolean rows ending in _ -&gt; result. For patterns see aivk teach --matching.</p>
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Grouping</span><code>(minutes &lt; 10) -&gt; &quot;Board&quot;</code></div>
@@ -4888,7 +4869,7 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-final-row" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="rejected corrected different">
+  </section><section class="operation" id="tour-op-final-row" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="corrected corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-final-row" class="op-title">Supply a fallback</a>
       <a class="to-lesson" href="#tour-decision-rows">Choose the first true row ↗</a></div>
@@ -4896,13 +4877,12 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
       <div class="canonical"><span>Canonical</span><code>_ -&gt; &quot;Check back&quot;</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · End the decision with one wildcard after all the conditions.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>True -&gt; &quot;Check back&quot;</code></div>
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>True -&gt; &quot;Check back&quot;</code></div>
       <div><p>The fallback has no test.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:6:3</p><p class="message">A literal Boolean is not a decision condition. Use '_' for the fallback.</p>
-        <p>Use Boolean rows ending in _ -&gt; result. For patterns see aivk teach --matching.</p>
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>else -&gt; &quot;Check back&quot;</code></div>
@@ -4940,7 +4920,7 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-choose-boolean" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="4" data-errors="1" data-kinds="sugar sugar equivalent corrected rejected corrected">
+  </section><section class="operation" id="tour-op-choose-boolean" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="4" data-errors="0" data-kinds="sugar sugar equivalent corrected corrected corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-choose-boolean" class="op-title">Choose between two strings</a>
       <a class="to-lesson" href="#tour-boolean-choice">Express a two-way choice ↗</a></div>
@@ -4956,18 +4936,17 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
   open == True -&gt; &quot;Enter&quot;
   _ -&gt; &quot;Wait&quot;</code><small>Equivalent · The comparison adds nothing to a Boolean.</small></div></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 6 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 6 alternatives tested</summary>
       <p><b>main.aivl</b> · Both forms test open once and return the same string for each Boolean value.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>access open = if open then &quot;Enter&quot; else &quot;Wait&quot;</code></div>
       <div><p>Aiv has no if. The Kit writes the rows.</p>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>access open = open ? &quot;Enter&quot; : &quot;Wait&quot;</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>access open = open ? &quot;Enter&quot; : &quot;Wait&quot;</code></div>
       <div><p>The operator of other languages.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:3:30</p><p class="message">There is no if. Write one row for each condition, as in x &gt; 1 -&gt; &quot;a&quot;, and end with _ -&gt; for the rest.</p>
-        <p>Use Boolean rows ending in _ -&gt; result. For patterns see aivk teach --matching.</p>
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>access open = open -&gt; &quot;Enter&quot;
@@ -5033,7 +5012,7 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-branch-composition" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="corrected rejected rejected spacing">
+  </section><section class="operation" id="tour-op-branch-composition" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="corrected corrected rejected spacing">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-branch-composition" class="op-title">Compose calls in a branch</a>
       <a class="to-lesson" href="#tour-nested-calls">Call helpers inside a branch ↗</a></div>
@@ -5041,18 +5020,17 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
       <div class="canonical"><span>Canonical</span><code>&quot;Lima&quot; |&gt; label frame</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · The row selects this work only when open is True.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>frame(label(&quot;Lima&quot;))</code></div>
       <div><p>Two calls in a row are a pipe in a row too.</p>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>(&quot;Lima&quot; |&gt; label frame)</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>(&quot;Lima&quot; |&gt; label frame)</code></div>
       <div><p>A pipe is a complete result and has no parentheses around it.</p>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:4:19</p><p class="message">Use one complete, single-line equation: result x y = x,y |&gt; first second.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>&quot;Lima&quot; |&gt; (label frame)</code></div>
@@ -5109,7 +5087,7 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-typed-call" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing corrected corrected rejected different">
+  </section><section class="operation" id="tour-op-typed-call" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="spacing corrected corrected corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-typed-call" class="op-title">Pass values to typed parameters</a>
       <a class="to-lesson" href="#tour-explicit-parameters">Take two typed inputs ↗</a></div>
@@ -5117,7 +5095,7 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
       <div class="canonical"><span>Canonical</span><code>board(&quot;Lima&quot;,&quot;B2&quot;)</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 5 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 5 alternatives tested</summary>
       <p><b>main.aivl</b> · Both arguments match the inputs in order.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>board(&quot;Lima&quot;, &quot;B2&quot;)</code></div>
@@ -5134,13 +5112,10 @@ Then T001 at 1: This stage gets another type than it takes. sign writes it as $t
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>board(town: &quot;Lima&quot;,gate: &quot;B2&quot;)</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>board(town: &quot;Lima&quot;,gate: &quot;B2&quot;)</code></div>
       <div><p>Only the fields of a constructor have names.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:1:38</p><p class="message">Unexpected labelled argument
-This argument has been given a label but the function does
-not expect any. Please remove the label `town`.</p>
-        
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>board(&quot;Lima&quot;,2)</code></div>
@@ -5149,7 +5124,7 @@ not expect any. Please remove the label `town`.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-scalar-annotations" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="corrected corrected rejected rejected">
+  </section><section class="operation" id="tour-op-scalar-annotations" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="corrected corrected rejected corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-scalar-annotations" class="op-title">Infer three scalar types</a>
       <a class="to-lesson" href="#tour-mixed-parameters">Combine different types ↗</a></div>
@@ -5157,7 +5132,7 @@ not expect any. Please remove the label `town`.</p>
       <div class="canonical"><span>Canonical</span><code>fare student count price =</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · Each operator fixes one type.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>fare student Bool count Int price Float =</code></div>
@@ -5173,16 +5148,13 @@ not expect any. Please remove the label `town`.</p>
       <div><span class="tag">Rejected</span><code>fare student count price Int =</code></div>
       <div><p>The dotted comparison needs a Float.</p>
       <p class="location"><strong>T001</strong> · &lt;stdin&gt;:1:21</p><p class="message">Expected Int and found Float.
-Then T001 at 4: Expected Float and found Int.</p>
+Then T001 at 4: Expected Float and found Int. Only a number in the source becomes a Float.</p>
         
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>fare student Boolean count price =</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>fare student Boolean count price =</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:3:14</p><p class="message">Unknown type
-Did you mean `Bool`?
-The type `Boolean` is not defined or imported in this module.</p>
-        
+      
       </div>
     </div>
     </details>
@@ -5225,7 +5197,7 @@ The type `Boolean` is not defined or imported in this module.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-pair-annotation" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="4" data-kinds="spacing rejected corrected rejected rejected rejected">
+  </section><section class="operation" id="tour-op-pair-annotation" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="3" data-kinds="spacing rejected corrected corrected rejected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-pair-annotation" class="op-title">Give a parameter a tuple type</a>
       <a class="to-lesson" href="#tour-typed-pair">Give a tuple its shape ↗</a></div>
@@ -5233,7 +5205,7 @@ The type `Boolean` is not defined or imported in this module.</p>
       <div class="canonical"><span>Canonical</span><code>row seat #(String, Int) =</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>4 rejected · 6 alternatives tested</summary>
+    <details class="comparison"><summary>3 rejected · 6 alternatives tested</summary>
       <p><b>main.aivl</b> · The leading # and the number of slots matter.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>row seat #(String,Int) =</code></div>
@@ -5251,11 +5223,10 @@ The type `Boolean` is not defined or imported in this module.</p>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>row seat (String, Int) =</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>row seat (String, Int) =</code></div>
       <div><p>A tuple type starts with #.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:3:11</p><p class="message">A type follows the name of its parameter, as in total n Int.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>row seat Tuple(String, Int) =</code></div>
@@ -5307,7 +5278,7 @@ The type `Tuple` is not defined or imported in this module.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-generic-list" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="2" data-errors="4" data-kinds="equivalent rejected corrected rejected rejected rejected">
+  </section><section class="operation" id="tour-op-generic-list" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="2" data-errors="2" data-kinds="equivalent rejected corrected corrected corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-generic-list" class="op-title">Relate a list to its fallback</a>
       <a class="to-lesson" href="#tour-type-variables">Reuse one helper for several types ↗</a></div>
@@ -5315,7 +5286,7 @@ The type `Tuple` is not defined or imported in this module.</p>
       <div class="canonical"><span>Canonical</span><code>first xs fallback =</code></div>
       <div class="others"><div><code>first xs List(a) fallback =</code><small>Equivalent · A lowercase name in a type stands for any type. The case arms already say this.</small></div></div>
     </div>
-    <details class="comparison"><summary>4 rejected · 6 alternatives tested</summary>
+    <details class="comparison"><summary>2 rejected · 6 alternatives tested</summary>
       <p><b>main.aivl</b> · Both arms return the same type, so the fallback has the type of the elements. The Kit describes the helper as first(xs List(a),fallback a)-&gt;a.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>first xs List(a) fallback a =</code></div>
@@ -5329,17 +5300,15 @@ Expected 3 arguments, got 2</p>
       <div><p>A type follows its name after a space.</p>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>first xs List&lt;a&gt; fallback =</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>first xs List&lt;a&gt; fallback =</code></div>
       <div>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:6:14</p><p class="message">Write the arguments of a type in parentheses, as in List(String).</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>first xs [a] fallback =</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>first xs [a] fallback =</code></div>
       <div>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:6:10</p><p class="message">Write the arguments of a type in parentheses, as in List(String).</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>first xs List(String) fallback =</code></div>
@@ -5787,7 +5756,7 @@ Then T001 at 8: Expected UtfCodepoint and found Int.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-new-error" tabindex="-1" data-part="results" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="corrected rejected rejected different">
+  </section><section class="operation" id="tour-op-new-error" tabindex="-1" data-part="results" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="corrected corrected corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-new-error" class="op-title">Construct a failure</a>
       <a class="to-lesson" href="#tour-results">Return and match a failure ↗</a></div>
@@ -5795,26 +5764,22 @@ Then T001 at 8: Expected UtfCodepoint and found Int.</p>
       <div class="canonical"><span>Canonical</span><code>Error(&quot;missing&quot;)</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · Error is a constructor with one field. The field can be a code or any other value.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>~e&quot;missing&quot;</code></div>
       <div><p>The sigil of older releases.</p>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>Error &quot;missing&quot;</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>Error &quot;missing&quot;</code></div>
       <div><p>A constructor holds its field in parentheses.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:8:23</p><p class="message">&quot;missing&quot; cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>Err(&quot;missing&quot;)</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>Err(&quot;missing&quot;)</code></div>
       <div><p>The name of other languages.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:8:17</p><p class="message">Unknown variable
-Did you mean `Error`?
-The custom type variant constructor `Err` is not in scope here.</p>
-        
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>Ok(&quot;missing&quot;)</code></div>
@@ -5823,7 +5788,7 @@ The custom type variant constructor `Err` is not in scope here.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-match-error" tabindex="-1" data-part="results" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="spacing corrected rejected rejected">
+  </section><section class="operation" id="tour-op-match-error" tabindex="-1" data-part="results" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing corrected corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-match-error" class="op-title">Match a failure</a>
       <a class="to-lesson" href="#tour-results">Return and match a failure ↗</a></div>
@@ -5831,7 +5796,7 @@ The custom type variant constructor `Err` is not in scope here.</p>
       <div class="canonical"><span>Canonical</span><code>Error(code)</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · The pattern has the same form as the value. It binds the payload.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>Error( code )</code></div>
@@ -5843,13 +5808,10 @@ The custom type variant constructor `Err` is not in scope here.</p>
       <div><p>The sigil of older releases, in a pattern.</p>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>Err(code)</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>Err(code)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:5:3</p><p class="message">Unknown variable
-Did you mean `Error`?
-The custom type variant constructor `Err` is not in scope here.</p>
-        
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Error(code, _)</code></div>
@@ -6004,7 +5966,7 @@ Expected 1 argument, got 2</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-unicode-source" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="2" data-errors="1" data-kinds="equivalent different rejected">
+  </section><section class="operation" id="tour-op-unicode-source" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="2" data-errors="0" data-kinds="equivalent different corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-unicode-source" class="op-title">Write a precomposed character</a>
       <a class="to-lesson" href="#tour-unicode-length">Measure a name ↗</a></div>
@@ -6012,22 +5974,21 @@ Expected 1 argument, got 2</p>
       <div class="canonical"><span>Canonical</span><code>&quot;Zoé&quot;</code></div>
       <div class="others"><div><code>&quot;Zo\u{E9}&quot;</code><small>Equivalent · Both contain U+00E9.</small></div></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 3 alternatives tested</summary>
       <p><b>src/main.aivl</b> · A Unicode escape can name a single code point.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>&quot;Zoe\u{301}&quot;</code></div>
       <div><p>The combining accent adds two bytes after e, making five bytes.</p>
       <small>Output</small> <code>shorter or longer</code>
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>f&quot;Zoé&quot;</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>f&quot;Zoé&quot;</code></div>
       <div><p>A template needs a value.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:1:14</p><p class="message">Omit f on a plain string.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-tuple-make" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing corrected rejected">
+  </section><section class="operation" id="tour-op-tuple-make" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="spacing corrected corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-tuple-make" class="op-title">Build a pair</a>
       <a class="to-lesson" href="#tour-tuple-fields">Read a pair by position ↗</a></div>
@@ -6035,7 +5996,7 @@ Expected 1 argument, got 2</p>
       <div class="canonical"><span>Canonical</span><code>#(&quot;B&quot;,&quot;north&quot;)</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · Begin a tuple with #(. The comma separates its elements.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>#(&quot;B&quot;, &quot;north&quot;)</code></div>
@@ -6047,11 +6008,10 @@ Expected 1 argument, got 2</p>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>(&quot;B&quot;,&quot;north&quot;)</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>(&quot;B&quot;,&quot;north&quot;)</code></div>
       <div><p>Parentheses alone only group one value. A tuple starts with #.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:14</p><p class="message">, cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div>
     </details>
@@ -6114,7 +6074,7 @@ so the highest valid index is 1.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-list-prepend" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="3" data-kinds="spacing rejected rejected rejected">
+  </section><section class="operation" id="tour-op-list-prepend" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing corrected rejected corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-list-prepend" class="op-title">Prepend an element</a>
       <a class="to-lesson" href="#tour-list-head">Add someone to a queue ↗</a></div>
@@ -6122,18 +6082,17 @@ so the highest valid index is 1.</p>
       <div class="canonical"><span>Canonical</span><code>[&quot;Ada&quot;, ..queue]</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>3 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · A final spread provides the rest of the list.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>[&quot;Ada&quot;,..queue]</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>[&quot;Ada&quot;, ...queue]</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>[&quot;Ada&quot;, ...queue]</code></div>
       <div><p>The spread has two dots.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:3:13</p><p class="message">. cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>[&quot;Ada&quot;, queue]</code></div>
@@ -6141,15 +6100,14 @@ so the highest valid index is 1.</p>
       <p class="location"><strong>T001</strong> · &lt;stdin&gt;:3:11</p><p class="message">Expected String and found List(String).</p>
         
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>[&quot;Ada&quot;] ++ queue</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>[&quot;Ada&quot;] ++ queue</code></div>
       <div><p>No operator joins two lists.</p>
-      <p class="location"><strong>P001</strong> · &lt;stdin&gt;:3:11</p><p class="message">No sign joins two Lists. [x, ..rest] puts one element before a List.</p>
-        
+      
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-list-first" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="2" data-errors="2" data-kinds="equivalent rejected rejected">
+  </section><section class="operation" id="tour-op-list-first" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="2" data-errors="1" data-kinds="equivalent rejected corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-list-first" class="op-title">Match the head and ignore the tail</a>
       <a class="to-lesson" href="#tour-list-head">Add someone to a queue ↗</a></div>
@@ -6157,7 +6115,7 @@ so the highest valid index is 1.</p>
       <div class="canonical"><span>Canonical</span><code>[name, ..]</code></div>
       <div class="others"><div><code>[name, .._]</code><small>Equivalent · An explicit discard also ignores the tail.</small></div></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · In a pattern, a bare spread matches any remaining elements.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>[name]</code></div>
@@ -6166,15 +6124,14 @@ so the highest valid index is 1.</p>
   [_, _, ..] -&gt; ?</p>
         
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>[name, ...]</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>[name, ...]</code></div>
       <div><p>The spread has two dots.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:7:12</p><p class="message">. cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-list-tail" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="3" data-kinds="spacing rejected rejected rejected">
+  </section><section class="operation" id="tour-op-list-tail" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing corrected corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-list-tail" class="op-title">Bind the rest of a list</a>
       <a class="to-lesson" href="#tour-list-recursion">Visit each item once ↗</a></div>
@@ -6182,24 +6139,22 @@ so the highest valid index is 1.</p>
       <div class="canonical"><span>Canonical</span><code>[x, ..rest]</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>3 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · The head is a String here. The tail is a list of strings.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>[x,..rest]</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>[x, ...rest]</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>[x, ...rest]</code></div>
       <div><p>The spread has two dots.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:5:9</p><p class="message">. cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>[x | rest]</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>[x | rest]</code></div>
       <div><p>The pattern of Erlang and Elixir.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:5:6</p><p class="message">| cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>[x, rest]</code></div>
@@ -6240,7 +6195,7 @@ Expected 2 arguments, got 1</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-pattern-choice" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="2" data-errors="1" data-kinds="spacing equivalent rejected">
+  </section><section class="operation" id="tour-op-pattern-choice" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="2" data-errors="0" data-kinds="spacing equivalent corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-pattern-choice" class="op-title">Share a result between patterns</a>
       <a class="to-lesson" href="#tour-case-guards">Refine a match ↗</a></div>
@@ -6249,22 +6204,21 @@ Expected 2 arguments, got 1</p>
       <div class="others"><div><code>1 -&gt; &quot;front&quot;
   2 -&gt; &quot;front&quot;</code><small>Equivalent · Two adjacent arms repeat the same constant result.</small></div></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · A single bar separates alternatives for one result.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>1|2 -&gt; &quot;front&quot;</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>1 || 2 -&gt; &quot;front&quot;</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>1 || 2 -&gt; &quot;front&quot;</code></div>
       <div><p>Two bars combine conditions, not patterns.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:7:5</p><p class="message">|| cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-pattern-guard" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="spacing grouping rejected rejected">
+  </section><section class="operation" id="tour-op-pattern-guard" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing grouping corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-pattern-guard" class="op-title">Guard a bound value</a>
       <a class="to-lesson" href="#tour-case-guards">Refine a match ↗</a></div>
@@ -6272,7 +6226,7 @@ Expected 2 arguments, got 1</p>
       <div class="canonical"><span>Canonical</span><code>n if n &gt; 2</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · Use if after the pattern to narrow the match.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>n if n&gt;2</code></div>
@@ -6284,11 +6238,10 @@ Expected 2 arguments, got 1</p>
       <div><p>Parentheses group the same comparison.</p>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>n when n &gt; 2</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>n when n &gt; 2</code></div>
       <div><p>The word of Erlang and Elixir.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:8:5</p><p class="message">when cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>n if n + 2</code></div>
@@ -6298,7 +6251,7 @@ Expected 2 arguments, got 1</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-case-layout" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="rejected rejected">
+  </section><section class="operation" id="tour-op-case-layout" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-case-layout" class="op-title">Lay out a case expression</a>
       <a class="to-lesson" href="#tour-case-guards">Refine a match ↗</a></div>
@@ -6309,19 +6262,16 @@ Expected 2 arguments, got 1</p>
   _ -&gt; &quot;unknown&quot;</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 2 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
       <p><b>main.aivl</b> · Indent each arm two spaces under the declaration.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>case row {
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>case row {
   1 | 2 -&gt; &quot;front&quot;
   n if n &gt; 2 -&gt; &quot;back&quot;
   _ -&gt; &quot;unknown&quot;
 }</code></div>
       <div><p>Indentation replaces the braces.</p>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:6:24</p><p class="message">Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write section row = case row
-Also replace
-  10: (remove)</p>
-        
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>case row
@@ -6464,7 +6414,7 @@ unknown size.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-variant-match" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="3" data-kinds="spacing rejected rejected rejected">
+  </section><section class="operation" id="tour-op-variant-match" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="spacing rejected rejected corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-variant-match" class="op-title">Unpack a constructor</a>
       <a class="to-lesson" href="#tour-local-variants">Represent two states ↗</a></div>
@@ -6472,7 +6422,7 @@ unknown size.</p>
       <div class="canonical"><span>Canonical</span><code>Held(name) -&gt; name</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>3 rejected · 4 alternatives tested</summary>
+    <details class="comparison"><summary>2 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · Match a constructor and bind its payload to a local name.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>Held(name)-&gt;name</code></div>
@@ -6493,11 +6443,10 @@ Expected 1 argument, got 0</p>
 Expected 1 argument, got 2</p>
         
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>Held name -&gt; name</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>Held name -&gt; name</code></div>
       <div><p>A pattern has the parentheses of the constructor.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:7:8</p><p class="message">name cannot stand here.</p>
-        <p>Run aivk teach --error P003 for equation syntax.</p>
+      
       </div>
     </div>
     </details>
@@ -6576,7 +6525,7 @@ Expected 1 argument, got 2</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-record-construct" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="2" data-errors="4" data-kinds="equivalent spacing rejected corrected rejected rejected rejected">
+  </section><section class="operation" id="tour-op-record-construct" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="2" data-errors="3" data-kinds="equivalent spacing rejected corrected rejected rejected corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-record-construct" class="op-title">Construct a shared record</a>
       <a class="to-lesson" href="#tour-domain-records">Share a record across modules ↗</a></div>
@@ -6584,7 +6533,7 @@ Expected 1 argument, got 2</p>
       <div class="canonical"><span>Canonical</span><code>Seat(row: &quot;B&quot;, number: 7)</code></div>
       <div class="others"><div><code>Seat(number: 7, row: &quot;B&quot;)</code><small>Equivalent · The names decide, not the order.</small></div></div>
     </div>
-    <details class="comparison"><summary>4 rejected · 7 alternatives tested</summary>
+    <details class="comparison"><summary>3 rejected · 7 alternatives tested</summary>
       <p><b>src/main.aivl</b> · Two or more fields take their names, so a swap of two values cannot go unnoticed.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>Seat(row:&quot;B&quot;,number:7)</code></div>
@@ -6614,11 +6563,10 @@ Expected 1 argument, got 2</p>
       <p class="location"><strong>T001</strong> · src/main.aivl:1:35</p><p class="message">Expected Int and found String.</p>
         
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>Seat{row: &quot;B&quot;, number: 7}</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>Seat{row: &quot;B&quot;, number: 7}</code></div>
       <div><p>The literal of other languages.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:1:18</p><p class="message">Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write main!Print = Seat(row: &quot;B&quot;, number: 7) |&gt; row print</p>
-        
+      
       </div>
     </div>
     </details>
@@ -6736,7 +6684,7 @@ The module `aiv/dict` does not have a `set` value.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-json-build" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="3" data-errors="4" data-kinds="spacing equivalent sugar rejected rejected rejected rejected">
+  </section><section class="operation" id="tour-op-json-build" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="3" data-errors="2" data-kinds="spacing equivalent sugar corrected rejected rejected corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-json-build" class="op-title">Construct a JSON object</a>
       <a class="to-lesson" href="#tour-json-objects">Build a JSON object ↗</a></div>
@@ -6744,18 +6692,17 @@ The module `aiv/dict` does not have a `set` value.</p>
       <div class="canonical"><span>Canonical</span><code>#{row: &quot;B&quot;, &quot;seat-no&quot;: 7}</code></div>
       <div class="others"><div><code>json.obj([#(&quot;row&quot;,json.str(&quot;B&quot;)),#(&quot;seat-no&quot;,json.num(7))])</code><small>Equivalent · This explicitly builds the same object from a list of key-value tuples.</small></div><div><code>json.obj([#(&quot;row&quot;,json.value(&quot;B&quot;)),#(&quot;seat-no&quot;,json.value(7))])</code><small>Sugar / expansion · This expansion calls json.value on each literal, just as the compiler does.</small></div></div>
     </div>
-    <details class="comparison"><summary>4 rejected · 7 alternatives tested</summary>
+    <details class="comparison"><summary>2 rejected · 7 alternatives tested</summary>
       <p><b>src/main.aivl</b> · Put a colon between each key and its value.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>#{row:&quot;B&quot;,&quot;seat-no&quot;:7}</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>#{&quot;row&quot;: &quot;B&quot;, &quot;seat-no&quot;: 7}</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>#{&quot;row&quot;: &quot;B&quot;, &quot;seat-no&quot;: 7}</code></div>
       <div><p>A simple key has no quotes.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:2:12</p><p class="message">Use a bare identifier for this object key.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>#{row: &quot;B&quot;, seat-no: 7}</code></div>
@@ -6769,11 +6716,10 @@ The module `aiv/dict` does not have a `set` value.</p>
       <p class="location"><strong>P004</strong> · src/main.aivl:2:22</p><p class="message">Duplicate object key.</p>
         
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>{row: &quot;B&quot;, &quot;seat-no&quot;: 7}</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>{row: &quot;B&quot;, &quot;seat-no&quot;: 7}</code></div>
       <div><p>An object starts with #.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:2:10</p><p class="message">Use indented case arms or leading bindings. Braces in equations are for #{...} only.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
     </div>
     </details>
@@ -6812,7 +6758,7 @@ It does not have any fields.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-json-nested" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="2" data-errors="4" data-kinds="sugar rejected different rejected rejected rejected">
+  </section><section class="operation" id="tour-op-json-nested" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="2" data-errors="1" data-kinds="sugar corrected different corrected rejected corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-json-nested" class="op-title">Read a nested field</a>
       <a class="to-lesson" href="#tour-json-paths">Follow a nested JSON path ↗</a></div>
@@ -6820,24 +6766,22 @@ It does not have any fields.</p>
       <div class="canonical"><span>Canonical</span><code>data@seat@row</code></div>
       <div class="others"><div><code>json.get(data@seat,&quot;row&quot;)</code><small>Sugar / expansion · The outer call reads the second key from a computed value.</small></div></div>
     </div>
-    <details class="comparison"><summary>4 rejected · 6 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 6 alternatives tested</summary>
       <p><b>src/main.aivl</b> · Start a path with a variable and keep its keys adjacent.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>json.get(json.get(data,&quot;seat&quot;),&quot;row&quot;)</code></div>
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>json.get(json.get(data,&quot;seat&quot;),&quot;row&quot;)</code></div>
       <div><p>A literal key on a variable has the short form.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:3:20</p><p class="message">Read a literal JSON field with row@field. Use json.get for dynamic keys.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>data@seat@number</code></div>
       <div><p>An absent key produces a JSON null.</p>
       <small>Output</small> <code>null</code>
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>data @seat@row</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>data @seat@row</code></div>
       <div>
-      <p class="location"><strong>P004</strong> · src/main.aivl:3:16</p><p class="message">Write the field without spaces, as in req@id.</p>
-        
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>data@seat(&quot;?&quot;)@row</code></div>
@@ -6845,11 +6789,10 @@ It does not have any fields.</p>
       <p class="location"><strong>P004</strong> · src/main.aivl:3:25</p><p class="message">Use a field path with at most one final fallback.</p>
         
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>data@seat@&quot;row&quot;</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>data@seat@&quot;row&quot;</code></div>
       <div><p>A key in a path has no quotes.</p>
-      <p class="location"><strong>P004</strong> · src/main.aivl:3:20</p><p class="message">Expected a field name after '@'.</p>
-        
+      
       </div>
     </div>
     </details>
@@ -7011,8 +6954,9 @@ Expected 2 arguments, got 1</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>json.items(row@names([]))</code></div>
       <div><p>An empty list is no default for a read. json.items already gives an empty list.</p>
-      <p class="location"><strong>P004</strong> · src/main.aivl:2:22</p><p class="message">A field without a fallback gives its value, or null if it is absent. Write names = json.items(json.items(row@names))
-Then T001 at 2: Expected Value and found List(Value).</p>
+      <p class="location"><strong>P004</strong> · src/main.aivl:2:22</p><p class="message">A field without a fallback gives its value, or null if it is absent.
+Then T001 in this row
+  Expected Value and found List(Value).</p>
         
       </div>
     </div><div class="probe denied">
@@ -7145,11 +7089,7 @@ The value being accessed has this type:
     String
 
 It does not have any fields.
-
-Gleam is not object oriented, so if you are trying to call a method on this
-value you may want to use the function syntax instead.
-
-    matches(value)</p>
+A value has no methods. Give it to a function, as in f(x).</p>
         
       </div>
     </div>
@@ -7595,7 +7535,7 @@ decide actor =
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-contract-header" tabindex="-1" data-part="server" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="rejected rejected">
+  </section><section class="operation" id="tour-op-contract-header" tabindex="-1" data-part="server" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-contract-header" class="op-title">Use contract parameters</a>
       <a class="to-lesson" href="#tour-contract-inputs">Bind a project contract ↗</a></div>
@@ -7603,13 +7543,12 @@ decide actor =
       <div class="canonical"><span>Canonical</span><code>fits item cap =</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 2 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
       <p><b>src/main.aivl</b> · In a contracted header, list names in manifest order. The Kit supplies the types.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>fits item Item cap =</code></div>
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>fits item Item cap =</code></div>
       <div><p>The type is already in [inputs]. Do not repeat it.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:6:6</p><p class="message">This parameter already has a type in [inputs]. Write its name only.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>fits cap item =</code></div>
@@ -7731,7 +7670,7 @@ decide actor =
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-commit-write" tabindex="-1" data-part="server" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="rejected rejected">
+  </section><section class="operation" id="tour-op-commit-write" tabindex="-1" data-part="server" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-commit-write" class="op-title">Accept the proposal</a>
       <a class="to-lesson" href="#tour-transaction-vote">Vote on a write ↗</a></div>
@@ -7739,16 +7678,12 @@ decide actor =
       <div class="canonical"><span>Canonical</span><code>_ -&gt; Commit</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 2 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
       <p><b>src/main.aivl</b> · The constructor carries nothing. The host already has the proposed record.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>_ -&gt; Commit()</code></div>
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>_ -&gt; Commit()</code></div>
       <div><p>A constructor without fields takes no parentheses.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:3:8</p><p class="message">Type mismatch
-This value is being called as a function but its type is:
-
-    Decision</p>
-        
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>_ -&gt; Commit(next)</code></div>
@@ -8749,7 +8684,7 @@ It has these accessible fields:
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-primary-action" tabindex="-1" data-part="frontend" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="rejected rejected different">
+  </section><section class="operation" id="tour-op-primary-action" tabindex="-1" data-part="frontend" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="rejected corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-primary-action" class="op-title">Submit the form</a>
       <a class="to-lesson" href="#tour-ui-multiline">Edit a paragraph ↗</a></div>
@@ -8757,7 +8692,7 @@ It has these accessible fields:
       <div class="canonical"><span>Canonical</span><code>Action(style: &quot;primary&quot;, label: &quot;Save&quot;, name: &quot;save&quot;, key: 0, value: &quot;&quot;, pressed: False, children: [])</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
       <p><b>src/main.aivl</b> · Keep the action name save and the default payload. The visible button label may change.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>Action(style: &quot;primary&quot;, label: &quot;Save&quot;, name: &quot;save&quot;)</code></div>
@@ -8765,11 +8700,10 @@ It has these accessible fields:
       <p class="location"><strong>P009</strong> · src/main.aivl:3:10</p><p class="message">Write each field of Action(style String, label String, name String, key Int, value String, pressed Bool, children List(Node)) by name. Missing key, value, pressed, children. Only a pattern can end with .. to skip fields.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>Action(style: &quot;primary&quot;, label: &quot;Save&quot;, name: &quot;save&quot;, key: 0, value: &quot;&quot;, pressed: false, children: [])</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>Action(style: &quot;primary&quot;, label: &quot;Save&quot;, name: &quot;save&quot;, key: 0, value: &quot;&quot;, pressed: false, children: [])</code></div>
       <div><p>A Boolean has a capital letter.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:3:92</p><p class="message">Write Boolean values and patterns as True or False.</p>
-        <p>See aivk teach --error P007 for the layout of a source.</p>
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>Action(style: &quot;primary&quot;, label: &quot;Save story&quot;, name: &quot;save&quot;, key: 0, value: &quot;&quot;, pressed: False, children: [])</code></div>
@@ -8841,7 +8775,7 @@ It has these accessible fields:
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-menu-vote" tabindex="-1" data-part="frontend" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="different rejected">
+  </section><section class="operation" id="tour-op-menu-vote" tabindex="-1" data-part="frontend" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="different corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-menu-vote" class="op-title">Reject unknown choices</a>
       <a class="to-lesson" href="#tour-ui-options">Offer two editorial stages ↗</a></div>
@@ -8849,18 +8783,17 @@ It has these accessible fields:
       <div class="canonical"><span>Canonical</span><code>next.stage != &quot;draft&quot; &amp;&amp; next.stage != &quot;ready&quot;</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 2 alternatives tested</summary>
       <p><b>src/page.aivl</b> · Reject values outside both permitted choices. The host applies this rule to the entire proposal.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>next.stage != &quot;draft&quot; || next.stage != &quot;ready&quot;</code></div>
       <div><p>At least one comparison always succeeds. This version refuses every value.</p>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>next.stage != &quot;draft&quot; and next.stage != &quot;ready&quot;</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>next.stage != &quot;draft&quot; and next.stage != &quot;ready&quot;</code></div>
       <div><p>Conditions join with &amp;&amp; and ||.</p>
-      <p class="location"><strong>P003</strong> · src/page.aivl:2:25</p><p class="message">and cannot stand here. Write next.stage != &quot;draft&quot; &amp;&amp; next.stage != &quot;ready&quot; -&gt; Reject(&quot;unknown_stage&quot;)</p>
-        
+      
       </div>
     </div>
     </details>
@@ -8888,7 +8821,7 @@ It has these accessible fields:
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-empty-node" tabindex="-1" data-part="frontend" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="rejected rejected different">
+  </section><section class="operation" id="tour-op-empty-node" tabindex="-1" data-part="frontend" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="corrected rejected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-empty-node" class="op-title">Omit finished guidance</a>
       <a class="to-lesson" href="#tour-ui-feedback">Show progress and optional help ↗</a></div>
@@ -8896,16 +8829,12 @@ It has these accessible fields:
       <div class="canonical"><span>Canonical</span><code>step == 2 -&gt; Empty</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
       <p><b>src/main.aivl</b> · The empty node carries nothing and keeps the return type Node.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>step == 2 -&gt; Empty()</code></div>
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>step == 2 -&gt; Empty()</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:11:16</p><p class="message">Type mismatch
-This value is being called as a function but its type is:
-
-    Node</p>
-        
+      
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>step == 2 -&gt; Nil</code></div>
@@ -9108,7 +9037,7 @@ update = &quot;main.missing&quot;</code></div>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-autosave-conditions" tabindex="-1" data-part="frontend" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="different grouping rejected">
+  </section><section class="operation" id="tour-op-autosave-conditions" tabindex="-1" data-part="frontend" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="different grouping corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-autosave-conditions" class="op-title">Gate a delayed save</a>
       <a class="to-lesson" href="#tour-ui-autosave">Try the autosave decision ↗</a></div>
@@ -9116,7 +9045,7 @@ update = &quot;main.missing&quot;</code></div>
       <div class="canonical"><span>Canonical</span><code>enabled &amp;&amp; connected &amp;&amp; dirty &amp;&amp; !review &amp;&amp; !busy</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · All five checks must pass. The second call differs only in the busy flag.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>enabled &amp;&amp; connected &amp;&amp; dirty &amp;&amp; !review &amp;&amp; busy</code></div>
@@ -9128,11 +9057,10 @@ update = &quot;main.missing&quot;</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>enabled &amp;&amp; connected &amp;&amp; dirty &amp;&amp; not review &amp;&amp; not busy</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>enabled &amp;&amp; connected &amp;&amp; dirty &amp;&amp; not review &amp;&amp; not busy</code></div>
       <div>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:7:40</p><p class="message">review cannot stand here. Write enabled &amp;&amp; connected &amp;&amp; dirty &amp;&amp; !review &amp;&amp; !busy -&gt; 850</p>
-        
+      
       </div>
     </div>
     </details>
@@ -9256,7 +9184,7 @@ Expected 5 arguments, got 4</p>
     </details>
   </section>
     </div>
-    <div class="tour-end">Aiv 0.3.0-dev.19 · Offline reference  <a href="#tour">Back to lessons ↑</a></div></main><script>;(() => {
+    <div class="tour-end">Aiv 0.3.0-dev.20 · Offline reference  <a href="#tour">Back to lessons ↑</a></div></main><script>;(() => {
   const root = document.getElementById('tour');
   const get = selector => root.querySelector(selector);
   const items = selector => Array.from(root.querySelectorAll(selector));
