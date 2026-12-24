@@ -1,0 +1,29 @@
+docs/research/escapes.md
+  s_9fe5af6fc45430::t_d66716b29c9a93 772
+CHANGELOG.md
+  s_9fe5af6fc45430::t_f41101fd9814a1 7,9
+docs/guide/pages/contracts.md
+  s_9fe5af6fc45430::t_f41101fd9814a1 87,229
+docs/research/evidence.md
+  s_9fe5af6fc45430::t_f41101fd9814a1 112
+docs/research/status.md
+  s_9fe5af6fc45430::t_f41101fd9814a1 13
+docs/research/current.md
+  s_9fe5af6fc45430::t_f41101fd9814a1 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "616105d43d5e073c40d4886c5f2b5c93d8f07055",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
