@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.25
 
 This version changes what a built program does with a definition without parameters. No source has to change.
 
@@ -12,17 +12,17 @@ This version changes what a built program does with a definition without paramet
 
 - A JavaScript client computes such a definition once too, and also a list or a record that is written out. Every use gives the same object, so JavaScript code that calls the client has to leave that object as it is. Until now each use built a new one.
 
-- A program for Linux ARM64 computes such a definition once as well. It has 128 MiB of memory and gives none of it back, so a loop over a large value could stop it. A program with the grant `Machine` still computes the value at each use, because it can reset the memory where the value would be.
+- A program for Linux ARM64 computes such a definition once as well. Such a program has 128 MiB of memory, and without the grant `Machine` it gives none of it back, so a loop over a large value could stop it. A program with that grant still computes the value at each use, because it can reset the memory where the value would be.
 
-- **After the upgrade, the owner of a service with `[web.ui]` has to activate its directory again** with `aivk grants` if the program has a value that it computes once. The grants of such a service are bound to its compiled code, and that code is now different. `policy` in the output of `aivk inspect PROJECT --json` changes with it. Until the owner activates the directory, the new program refuses every request.
+- **After the upgrade, the owner of a service with `[web.ui]` may have to activate its directory of people again** with `aivk grants`, as after a [change of roles](docs/guide/pages/access-and-roles.md). That is needed if the program has a value that it computes once. The grants of such a service are bound to its compiled code, and that code is now different. `policy` in the output of `aivk inspect PROJECT --json` changes with it. Until the owner activates the directory, the new program refuses every request.
 
-- A definition with an effect is never kept, also when it is private and its header does not name the effect. `aivk run`, `aivk build` and `aivk bundle` use the effects that the Kit works out.
+- A definition with an effect is never kept, even when it is private and its header does not name the effect. `aivk run`, `aivk build` and `aivk bundle` use the effects that the Kit works out.
 
-- A list can name about a thousand of these values. The Erlang compiler refuses a longer one, and the Kit reports `B002`. Until now that happened only with values that the Erlang compiler could not work out.
+- One list in the source can name about a thousand of these values. The Erlang compiler refuses a longer one, and the Kit reports `B002`. Until now that happened only with values that the Erlang compiler could not work out.
 
-- `aiv_value` is a new module of the runtime, and it is the only one that reads and stores these values. A project cannot have a module with that name. The check of a program's compiled modules lets them call this module, and it still refuses a direct call of `persistent_term`, where a host keeps its own data.
+- `aiv_value` is a new module of the runtime, and it is the only one that reads and stores these values. A project cannot have a module with that name. The check of a program's compiled modules allows a call of `aiv_value`. It still refuses a direct call of `persistent_term`, where a host keeps its own data.
 
-- `aivk check-rule` runs several versions of a rule in one virtual machine. It forgets the kept values between two versions, so no version answers with a value of another one.
+- `aivk check-rule` compares several versions of a rule and runs them in one virtual machine. It forgets the kept values between two versions, so one version never answers with a value that another one computed.
 
 - `tools/cli/tests/fixtures/definitions.escript` has the new answer `is computed once`, and it can let many processes use a name at the same moment. `bench/values/check.sh` measures a use of a value and the first uses of 10,000 values.
 

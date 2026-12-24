@@ -83,7 +83,7 @@ You can see in the source which definitions are constants. Their value is writte
 
 ## A value that is computed once
 
-The other two values of `price` need something else:
+The other two values that `price` exports, `label` and `fares`, are not written out:
 
 ```run
 escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escript price.label price.fares price.fares=aiv/dict.insert/3
@@ -99,7 +99,7 @@ The first use computes the value and keeps it, and every later use finds it. `fa
 
 A definition with an effect is not one of these values, and that is also true while its header does not say the effect. We look at one [below](#a-name-that-changes).
 
-The last question has a `=`. It counts how often the first use of the name before the `=` calls the function after it. The `/3` is the number of parameters of `dict.insert`, and not a number of calls. A second use calls it 0 times.
+The last question has a `=`. It counts how often the first use of the name before the `=` calls the function after it. The `/3` is the number of parameters of `dict.insert`, and not a number of calls. The answer `is computed once` above says that a second use called nothing and gave the same value.
 
 The rule does not depend on the module. `heading` in `main` names the title of `price`, and it is computed once too:
 
@@ -121,6 +121,8 @@ escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escrip
 ```output
 price.fares is one value in 100 of 100 processes
 ```
+
+The answer says that all of them ended with the one value. It does not say how many of them computed it.
 
 If the computation does not finish, for example because its process runs out of memory, the program keeps nothing. The next use starts again.
 
@@ -202,7 +204,7 @@ Built · …
 price.sum calls aiv/dict.insert 1000 times
 ```
 
-If the price does change, we build the dictionary once and hand it on. The value of a parameter is computed once, before the call, and so is the value of a [name inside a function](functions.md#names-inside-a-function) in each call of that function. In the first program, `sum` would build the dictionary and pass it to `add`, and `add` to `fare`.
+If the price does change, we build the dictionary once and hand it on. The value of a parameter is computed once, before the call, and so is the value of a [name inside a function](functions.md#names-inside-a-function) in each call of that function. In the version of `price` with the parameter `each`, `sum` would build the dictionary and pass it to `add`, and `add` would pass it to `fare`.
 
 ## A name that changes
 
@@ -281,10 +283,10 @@ left!Read = case store.get("seats")
 - The first use pays for the whole computation. In a service, that is the first request that needs the value.
 - The value stays in memory until the program ends. Nothing removes it, and a value that is used once stays too.
 - A kept value that holds another one has a copy of it. If `pair` is `#(fares, 1)`, the program keeps the dictionary twice.
-- A later use looks the value up. On a Mac with OTP 29 that took between 23 and 30 nanoseconds, and a constant took 1. A loop that uses the name millions of times can give it a name of its own before it starts.
+- A later use looks the value up. On a Mac with OTP 29 that took between 23 and 30 nanoseconds, and a constant took 1. If a loop uses the value millions of times, take it once before the loop and pass it to the loop as a parameter.
 - The first uses of 10,000 small values took about 10 milliseconds together. The last one took 1 microsecond, as the first did, and the longest took less than half a millisecond.
 - OTP reserves 1 GB for the constants of all modules and the kept values together. A program that needs more stops. The option `+MIscs` of Erlang reserves more.
-- A list can name about a thousand kept values. The Erlang compiler refuses a longer one, and the Kit reports `B002`. It does the same with a list of more than a thousand calls.
+- One list in the source can name about a thousand kept values. The Erlang compiler refuses a longer one, and the Kit reports `B002`. It does the same with a list of more than a thousand calls.
 
 `sh bench/values/check.sh` in the repository measures the times and the copy again.
 

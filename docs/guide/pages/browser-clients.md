@@ -69,7 +69,7 @@ node try.mjs
 
 The second line is still 3, because nine seats are too many and `add` gives back the cart as it was. The same rule runs on the server and in the browser, and nobody had to write it twice.
 
-The client [computes a value once](what-is-computed-and-when.md#on-the-other-targets), so each call of `empty()` gives the same object. JavaScript could change that object, and then every later use would see the change. Copy it first if you need another one.
+The client [computes a value once](what-is-computed-and-when.md#on-the-other-targets), so each call of `empty()` gives the same object. JavaScript could change that object, and then every later use would see the change. If you want to change the object, copy it and change the copy.
 
 ## What is different
 

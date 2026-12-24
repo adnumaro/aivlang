@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.24',
+  version: '0.3.0-dev.25',
   status: 'Development build',
-  notesDigest: '323b1e54a68e5f724900a2093659881a20d284fcc8fdf260b358884318cc92ab'
+  notesDigest: '1ef8e8604c4f1984508ff86ea35e847b8c1204d7ddf482402ce346616a91b2fa'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>A question about a new effect</h3>
-        <p>An effect is something that a function does besides returning a result, such as writing data. <code>aivk</code>, the command-line tool of Aiv, asks whether an effect is intended when a private function does not name it. A private function is one that other modules cannot call. From this version on it asks only when a change gave the effect to a function that was already there, and it asks once. For that it keeps in the <code>build</code> folder of the project which effects each function had when it last accepted the project. A function that somebody just wrote gets no question. A function that got several effects gets one question that names all of them. The page <a href="docs/effects.html#when-a-private-function-does-not-say-it">Effects</a> has an example.</p>
+        <h3>A value is computed once</h3>
+        <p>In Aiv a definition without parameters is a value, such as <code>fares = fill(1000, dict.new)</code>. From this version on a built program computes such a value once, at its first use, and every later use finds it. That holds for a definition without effects, on the Erlang virtual machine, in a JavaScript client and on Linux ARM64. Until now a program computed many of these values again at each use. In an example of the repository, a loop over a thousand orders uses a table of a thousand fares by its name. The program made 1,000,000 insertions there, and now it makes 1,000. No source has to change. The page <a href="docs/what-is-computed-and-when.html">What is computed and when</a> has the rule and the costs.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>Only the first <code>aivk check</code>, <code>aivk run</code>, <code>aivk build</code> or <code>aivk bundle</code> that accepts the changed program asks. So the question is lost if a script runs that command and drops what it prints. An effect that somebody added by mistake before the first accepted check never leads to a question. After somebody deletes the <code>build</code> folder or installs another version of <code>aivk</code>, the next check does not ask. If a program of yours reads <code>aivk check --json</code>, change it: each entry of <code>notices</code> now has a list <code>effects</code> in place of the fields <code>effect</code> and <code>path</code>.</p>
+        <p>A program keeps such a value until it ends, and nothing removes it. A later use looks the value up. That took between 23 and 30 nanoseconds in our measurement, and a constant took 1. Processes that reach the first use at the same moment each compute the value. If JavaScript code changes an object that a client returned, it changes the kept value, and every later use sees the change. After the upgrade, the owner of a service with <code>[web.ui]</code> has to activate its directory of people again with <code>aivk grants</code> if the program has such a value. Until then the service refuses every request.</p>
       </div>
     </div>
   </div>
