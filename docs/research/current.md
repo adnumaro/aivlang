@@ -2,7 +2,7 @@
 
 **0.3.0-dev.18 · 24 December 2026**
 
-**Unreleased work** · The Kit also accepts an `Int` where a `Float` or a `String` is expected, and `aivk build` writes it in that type.
+**Unreleased work** · The Kit accepts forms of other languages that can mean only one thing, as a complete `if` over several lines. It also accepts an `Int` where a `Float` or a `String` is expected, and `aivk build` writes it in that type.
 
 **New in this build** · The Kit accepts a program with a mistake if it knows the complete correction, no other one is possible and the correction does not decide what the program does. `aivk check` and `aivk run` say nothing about it, and `aivk build` writes the correction into the source files. A line that starts with `let` is corrected in this way. The [changelog](../../CHANGELOG.md) lists each change.
 
