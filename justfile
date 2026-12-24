@@ -43,9 +43,10 @@ targets project cases: native-kit
 match-check part="time":
     bash bench/match/check.sh {{quote(part)}}
 
-# Replay the target comparison. Needs OTP, jq and the cached Linux ARM64 image.
+# Run the unit tests of the native Kit and replay the target comparison. Needs OTP, jq and
+# the cached Linux ARM64 image.
 targets-check: native-kit
-    {{ CARGO }} test --locked --offline -p aivlang --no-default-features --features native --bin aivk check_rule::targets
+    {{ CARGO }} test --locked --offline -p aivlang --no-default-features --features native --bin aivk
     {{ CARGO }} test --locked --offline -p aivlang --no-default-features --features native --test check_targets --test kit_sources
     bash bench/arm64/targets/check.sh
 

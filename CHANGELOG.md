@@ -21,6 +21,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
   - A program for Linux ARM64 prints the sentence and ends with the status 117, where it crashed with 139. With the `Machine` grant it keeps no values, so it still crashes.
 
 - Three messages are clearer. `Also T001 in row 3:` is now `Also T001 on line 3:`, because the number is a line of the file and not a row of a decision. The question `E208` ends with `If it is not intended, remove the call`, where it said `If it is not`. The help text of `E208` says that the message shows the calls that lead to the effect, and the other functions that now have it.
+- `just targets-check` runs every unit test of the native Kit. Until now no recipe ran them, and one of them failed unseen: six private headers in `bench/arm64/pattern/sweep` named an effect that their functions do not have, so a build rewrote them. The headers are corrected, and the program that the bench builds is the same, byte for byte.
+- `just cold-check` also runs in a working copy that lies inside another checkout of this repository. Cargo took the outer checkout for the workspace of the comparison and stopped.
 
 ## 0.3.0-dev.27
 
