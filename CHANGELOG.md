@@ -10,6 +10,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
   - `Then T001 in this row` is now `With that corrected, this row still has T001:`, and `Then T001 at 3:` is `Also T001 in row 3:`.
   - `type is a reserved word and cannot be used as a name.` and `string is not a type.` replace two sentences that were hard to read.
 
+- `aivk check` refuses functions and definitions without effects that always use each other, with the code `T006`. For `tide = "tide of " <> moon` and `moon = "moon of " <> tide` it says `tide always uses moon, and moon always uses tide, so neither ever gives a value. Remove one of these uses, or put one behind a condition.` Until now the check accepted such a program and the first run failed with `needs_itself`. A circle that depends on a condition still shows only when the program runs. The check also refuses a circle that nobody uses.
+
 - The question `E208` and its help text say in two sentences that `aivk build` writes the effect in the headers, and that the author can also write it there. The help text for `E201` puts the words that it quotes from the message in quotation marks. It also says why `aivk fill` needs another operation: it changes only the body.
 
 ## 0.3.0-dev.26

@@ -1,8 +1,9 @@
 //! A call to itself that cannot stop. An equation without effects gives the same answer
 //! for the same values. If a call to itself keeps every value that led to it, it takes the
-//! same way again and never ends. Anything else is left alone, so this never refuses a
-//! program that could end.
+//! same way again and never ends. Equations that always use each other never end either.
+//! Anything else is left alone, so this never refuses a program that could end.
 use super::{Diagnostic, Token, canonical::ungroup, declarations, scan};
+use crate::Effects;
 use aiv_core::{
     ast::{
         BinOp, CallArg, ClauseGuard, Pattern, PipelineAssignmentKind, TypedAssignment, TypedClause,
@@ -465,6 +466,147 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
         ),
     };
     Err(Diagnostic::at("T006", module, call.at.start, message))
+}
+
+/// What an equation uses each time that it runs, with the place. An arm of a case and the
+/// right side of && and || can stay out, and a function that is only named does not run.
+struct Always<'a> {
+    module: &'a str,
+    found: Vec<(&'a str, u32)>,
+}
+
+impl<'ast> Visit<'ast> for Always<'ast> {
+    fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+        if !matches!(expr, TypedExpr::Fn { .. }) {
+            visit::visit_typed_expr(self, expr);
+        }
+    }
+
+    fn visit_typed_expr_call(
+        &mut self,
+        at: &'ast SrcSpan,
+        ty: &'ast Arc<Type>,
+        fun: &'ast TypedExpr,
+        arguments: &'ast [TypedCallArg],
+        open: &'ast Option<u32>,
+    ) {
+        if let TypedExpr::Var { constructor, .. } = ungroup(fun)
+            && let ValueConstructorVariant::ModuleFn { name, module, .. } = &constructor.variant
+            && module == self.module
+        {
+            self.found.push((name, fun.location().start));
+        }
+        visit::visit_typed_expr_call(self, at, ty, fun, arguments, open);
+    }
+
+    fn visit_typed_expr_bin_op(
+        &mut self,
+        _: &'ast SrcSpan,
+        _: &'ast Arc<Type>,
+        operator: &'ast BinOp,
+        _: &'ast u32,
+        left: &'ast TypedExpr,
+        right: &'ast TypedExpr,
+    ) {
+        self.visit_typed_expr(left);
+        if !matches!(operator, BinOp::And | BinOp::Or) {
+            self.visit_typed_expr(right);
+        }
+    }
+
+    fn visit_typed_expr_case(
+        &mut self,
+        _: &'ast SrcSpan,
+        _: &'ast Arc<Type>,
+        subjects: &'ast [TypedExpr],
+        _: &'ast [TypedClause],
+        _: &'ast CompiledCase,
+    ) {
+        for subject in subjects {
+            self.visit_typed_expr(subject);
+        }
+    }
+}
+
+/// The first circle of these uses, in the order of the calls, with the place of each one.
+fn circle<'a>(uses: &BTreeMap<&'a str, Vec<(&'a str, u32)>>) -> Option<Vec<(&'a str, u32)>> {
+    let mut done = BTreeSet::new();
+    for start in uses.keys() {
+        // Each equation on the way, and how many of its uses are behind us.
+        let mut way = vec![(*start, 0)];
+        while let Some((name, next)) = way.last_mut() {
+            let name = *name;
+            let used = uses.get(name).and_then(|uses| uses.get(*next));
+            *next += 1;
+            match used {
+                None => {
+                    done.insert(name);
+                    way.pop();
+                }
+                // A call to itself is the business of the check above.
+                Some((used, _)) if *used == name || done.contains(used) => {}
+                Some((used, _)) => match way.iter().position(|(name, _)| name == used) {
+                    Some(first) => {
+                        let place =
+                            |(name, next): &(&'a str, usize)| (*name, uses[name][next - 1].1);
+                        return Some(way[first..].iter().map(place).collect());
+                    }
+                    None => way.push((used, 0)),
+                },
+            }
+        }
+    }
+    None
+}
+
+/// Refuse equations without effects that always use each other. No module can import one
+/// that imports it, so a circle stays in its module.
+pub(crate) fn circles(
+    modules: &BTreeMap<String, TypedModule>,
+    effects: &Effects,
+) -> Result<(), Diagnostic> {
+    for (module, ast) in modules {
+        let mut uses = BTreeMap::new();
+        for fun in &ast.definitions.functions {
+            let Some((_, name)) = &fun.name else { continue };
+            let own = effects.get(&format!("{module}.{name}"));
+            // What the world answers can end a circle, and one without an end can be wanted.
+            if own.is_none_or(|own| !own.is_empty()) {
+                continue;
+            }
+            let mut always = Always {
+                module: &ast.name,
+                found: vec![],
+            };
+            for statement in &fun.body {
+                always.visit_typed_statement(statement);
+            }
+            uses.insert(name.as_str(), always.found);
+        }
+        let Some(mut circle) = circle(&uses) else {
+            continue;
+        };
+        // Start with the use that comes first in the source.
+        let first = (0..circle.len()).min_by_key(|i| circle[*i].1);
+        circle.rotate_left(first.unwrap_or_default());
+        let names = circle.iter().map(|(name, _)| *name);
+        let next = names.clone().cycle().skip(1);
+        let mut each: Vec<_> = names
+            .zip(next)
+            .map(|(name, used)| format!("{name} always uses {used}"))
+            .collect();
+        let last = each.pop().unwrap_or_default();
+        let none = match circle.len() {
+            2 => "neither",
+            _ => "none of them",
+        };
+        let message = format!(
+            "{}, and {last}, so {none} ever gives a value. Remove one of these uses, or put one behind a condition.",
+            each.join(", ")
+        );
+        return Err(Diagnostic::at("T006", module, circle[0].1, message));
+    }
+    Ok(())
 }
 
 #[cfg(all(test, feature = "native"))]

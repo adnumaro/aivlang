@@ -4,7 +4,7 @@ pub(crate) mod annotations;
 mod blocks;
 pub(crate) mod canonical;
 mod chain;
-mod endless;
+pub(crate) mod endless;
 pub(crate) mod explain;
 mod fit;
 mod foreign;

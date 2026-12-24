@@ -624,6 +624,77 @@ fn a_call_to_itself_that_ends_is_accepted() {
     }
 }
 
+/// Equations without effects that always use each other never give a value.
+#[test]
+fn equations_that_always_use_each_other_are_refused() {
+    let says = " Remove one of these uses, or put one behind a condition.";
+    for (rows, line, circle) in [
+        (
+            "tide = \"tide of \" <> moon\nmoon = \"moon of \" <> tide\n",
+            2,
+            "tide always uses moon, and moon always uses tide, so neither ever gives a value.",
+        ),
+        (
+            "moon = \"m\" <> sun\nsun = \"s\" <> tide\ntide = \"t\" <> moon\n",
+            2,
+            "moon always uses sun, sun always uses tide, and tide always uses moon, so none of them ever gives a value.",
+        ),
+        (
+            "tide = label(\"tide\")\nlabel s = s <> moon\nmoon = \"moon of \" <> tide\n",
+            2,
+            "tide always uses label, label always uses moon, and moon always uses tide, so none of them ever gives a value.",
+        ),
+        // What a case asks and the first condition of an equation always run.
+        (
+            "tide = case moon\n  \"x\" -> \"y\"\n  _ -> \"z\"\nmoon = tide <> \"!\"\n",
+            2,
+            "tide always uses moon, and moon always uses tide, so neither ever gives a value.",
+        ),
+        (
+            "tide =\n  moon == \"x\" -> \"y\"\n  _ -> \"z\"\nmoon = tide <> \"!\"\n",
+            3,
+            "tide always uses moon, and moon always uses tide, so neither ever gives a value.",
+        ),
+        // Nobody uses these two, like an unused equation that calls itself.
+        (
+            "tide = \"a\"\na = \"a\" <> b\nb = \"b\" <> a\n",
+            3,
+            "a always uses b, and b always uses a, so neither ever gives a value.",
+        ),
+    ] {
+        let (code, at, message) = refused(USER, &format!("main!Print = print(tide)\n{rows}"));
+        assert_eq!((code.as_str(), at), ("T006", line), "{rows}{message}");
+        assert_eq!(message, format!("{circle}{says}"));
+    }
+    // An arm, a later condition and the right side of || can stay out.
+    for (rows, printed) in [
+        (
+            "tide = \"tide of \" <> moon\nmoon = case north\n  True -> \"moon\"\n  False -> \"moon of \" <> tide\nnorth = True\n",
+            "tide of moon\n",
+        ),
+        (
+            "tide =\n  north -> \"high\"\n  moon == \"x\" -> \"y\"\n  _ -> \"z\"\nmoon = tide <> \"!\"\nnorth = True\n",
+            "high\n",
+        ),
+        (
+            "tide =\n  north || moon == \"x\" -> \"high\"\n  _ -> \"low\"\nmoon = tide <> \"!\"\nnorth = True\n",
+            "high\n",
+        ),
+        // An equation with effects can go on without an end on purpose. Its header can leave
+        // the effects out.
+        (
+            "tide = \"high\"\nwait!Print =\n  _ = print(\"tick\")\n  wait()\n",
+            "high\n",
+        ),
+        (
+            "tide = \"high\"\ntick =\n  _ = print(\"tick\")\n  tock()\ntock =\n  _ = print(\"tock\")\n  tick()\n",
+            "high\n",
+        ),
+    ] {
+        runs(&format!("main!Print = print(tide)\n{rows}"), printed);
+    }
+}
+
 /// The types meet at a call, and the template that decides them stands in another row.
 #[test]
 fn a_value_of_the_wrong_kind_names_the_slot_that_refuses_it() {

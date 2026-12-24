@@ -46,4 +46,6 @@ huge x = quad(x) *. quad(x) *. quad(x) *. quad(x)
 
 never n = again(0 - n)
 
-again n = never(n)
+again n =
+  n == 5 -> 0
+  _ -> never(n)

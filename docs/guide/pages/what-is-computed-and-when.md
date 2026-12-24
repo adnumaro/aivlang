@@ -133,7 +133,7 @@ If the code of a value fails, every process that waits for the value gets the sa
 
 The process that computes can also be ended from outside, for example because it needs more memory than it may use. That is no failure of the code. Each process that waits then has the value computed once more, and it fails if that computation is ended too.
 
-Two values that need each other can never be ready:
+Two values that need each other can never be ready, and `aivk check` refuses them:
 
 ```toml
 entry = "main"
@@ -144,10 +144,25 @@ imports = ["aiv/console"]
 grants = ["Print"]
 ```
 
-```aiv main
+```aiv
 main!Print = print(tide)
 tide = "tide of " <> moon
 moon = "moon of " <> tide
+```
+
+```output
+T006 · tide always uses moon, and moon always uses tide, so neither ever gives a value. Remove one of these uses, or put one behind a condition.
+```
+
+It refuses only what always happens. A use in a row of a decision, in an arm of a `case` or on the right of `&&` and `||` can stay out, so the check accepts it. Here `moon` needs `tide` only in its first row, and that row applies:
+
+```aiv main
+main!Print = print(tide)
+tide = "tide of " <> moon
+moon =
+  north -> "moon of " <> tide
+  _ -> "moon"
+north = True
 ```
 
 ```run
@@ -160,7 +175,7 @@ escript: exception error: {needs_itself,aivapp@@main,tide}
 R001 · The program exited with exit status: 127.
 ```
 
-`aivapp@@main` is the name that the module `main` has in Erlang. `aivk check` accepts this program, and the first run shows the mistake.
+Such a circle shows only when the program runs. `aivapp@@main` is the name that the module `main` has in Erlang.
 
 ## Where it counts
 

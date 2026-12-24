@@ -407,11 +407,12 @@ fn a_value_that_is_computed_once_is_computed_again_for_the_approved_text() {
     check(app.path(), &between, Some(base.path()), None);
 }
 
+/// The compiler cannot know that the condition never holds.
 #[test]
 fn a_rule_that_never_ends_stops_the_check() {
     let rule = sensible(
         "who.name == expense.author && turn(expense.amount)",
-        "\nturn n = back(n + 1)\n\nback n = turn(n)\n",
+        "\nturn n = back(n + 1)\n\nback n =\n  n < 0 -> False\n  _ -> turn(n)\n",
     );
     let error = check(decision(&rule).path(), EXPENSES, None, Some("K006"));
     assert!(error["message"].as_str().unwrap().contains("terminates"));
@@ -421,7 +422,7 @@ fn a_rule_that_never_ends_stops_the_check() {
 #[test]
 fn a_value_that_never_ends_or_does_not_fit_stops_the_check() {
     for helpers in [
-        "\nlimit = turn(1)\n\nturn n = back(n + 1)\n\nback n = turn(n)\n",
+        "\nlimit = turn(1)\n\nturn n = back(n + 1)\n\nback n =\n  n < 0 -> 0\n  _ -> turn(n)\n",
         "\nlimit = list.length(count(5000000, []))\n\ncount n all = case n\n  0 -> all\n  _ -> count(n - 1, [n, ..all])\n",
     ] {
         let rule = sensible("who.name == expense.author && expense.amount < limit", helpers);
