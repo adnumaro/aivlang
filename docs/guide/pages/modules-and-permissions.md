@@ -284,4 +284,4 @@ D001 · main.main · Expected a direct call to "main.sign".
 
 The string is the same as the one that `sign` would build, and Aiv refuses it all the same. It checks the call, not the result.
 
-So a person who approves `aiv.toml` knows the limits of the program, however its code changes. In the last guide of this group we use what we know to write a program that answers requests.
+So a person who approves `aiv.toml` knows the limits of the program, however its code changes. The next guide looks at what a built program does with each definition.

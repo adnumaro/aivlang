@@ -36,6 +36,7 @@ None of this says that a program does what you wanted. A rule can have the right
 ### The language
 
 - A function cannot be passed to another one or stored in a variable.
+- A value that needs a function of another module, or one that calls itself, is computed again at each use. Nothing reports a costly one that a program computes many times. [What is computed and when](what-is-computed-and-when.md#where-it-counts) shows it.
 - The check for ignored results has a gap. We show it in [Results and errors](results-and-errors.md).
 - A string is a string. Aiv does not know that one of them holds a password or a name, unless the type of a field in a service [says so](aiv-privacy.md).
 

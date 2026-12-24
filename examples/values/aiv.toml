@@ -1,0 +1,19 @@
+entry = "main"
+
+[modules.main]
+imports = ["aiv/console", "shop/catalog", "shop/prices", "shop/visits"]
+exports = ["main", "cover"]
+grants = ["Print", "Read", "Write"]
+
+[modules."shop/catalog"]
+imports = ["aiv/dict", "aiv/list", "aiv/text"]
+exports = ["title", "tax", "rate", "open", "pair", "label", "greeting", "level", "seat", "seats", "banner", "size", "letters", "owners", "ladder", "price", "total"]
+
+[modules."shop/prices"]
+imports = ["aiv/dict"]
+exports = ["table", "inside", "named", "passed"]
+
+[modules."shop/visits"]
+imports = ["aiv/store"]
+exports = ["limit", "count", "visit", "full"]
+grants = ["Read", "Write"]

@@ -16,6 +16,7 @@
       ["results-and-errors", "Results and errors"],
       ["effects", "Effects"],
       ["modules-and-permissions", "Modules and permissions"],
+      ["what-is-computed-and-when", "What is computed and when"],
       ["json-and-workers", "JSON and workers"]
     ]],
     ["The Kit", [
