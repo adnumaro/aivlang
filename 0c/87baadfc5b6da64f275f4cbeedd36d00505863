@@ -1,0 +1,86 @@
+tools/cli/src/contract/reply.rs
+  s_9fe5af6fc45430::t_0267b74d73f5cb 248-249,251-253,256-258
+  s_9fe5af6fc45430::t_843799d1cbd1cc 1-7,10-11,14-23,25-29,31-34,36-50,70-77,79,81,83-90,95-98,100,103-104,107,110-118,121-125,127-131,134-136,143,147-148,162-164,166,168-172,174-175,177-181,211,220-221,225-226,372-373,429,435,443,460
+  s_9fe5af6fc45430::t_5fdfa365293509 9,150-155,203-209,320-324,332-335,378-383,430-433,456-457
+  s_9fe5af6fc45430::t_79fcbd601b5755 223-224,230-233,415,417,419,421
+  s_9fe5af6fc45430::t_c5495c8454fd22 8,12-13,24,30,35,51-69,78,80,82,91-94,99,101-102,105-106,108-109,119-120,126,132-133,137-142,144-146,149,156-161,165,167,173,176,182-202,210,212-219,222,227-229,234-247,250,254-255,259-319,325-331,336-371,374-377,384-414,416,418,420,422-428,434,436-442,444-455,459
+  s_9fe5af6fc45430::t_9f4487072ce322 458
+tools/cli/src/forms.rs
+  s_9fe5af6fc45430::t_fff1c9b3c12e5c 284-285,290,296-299,306-310,312-319,321
+tools/cli/src/contract/review.rs
+  s_9fe5af6fc45430::t_9f4487072ce322 228
+  s_9fe5af6fc45430::t_5fdfa365293509 318
+  s_9fe5af6fc45430::t_c5495c8454fd22 9-10,220,275-276,280
+tools/cli/src/contract/evidence.rs
+  s_9fe5af6fc45430::t_58608e78956f98 123
+  s_9fe5af6fc45430::t_9f4487072ce322 14
+  s_9fe5af6fc45430::t_c5495c8454fd22 21-23,25,27-28,43-44,46
+tools/cli/src/contract.rs
+  s_9fe5af6fc45430::t_c5495c8454fd22 13,1270,1419,1424
+tools/cli/src/outbound.rs
+  s_9fe5af6fc45430::t_10c9cd2fbadd81 294-295
+tools/cli/tests/contract_review.rs
+  s_9fe5af6fc45430::t_a347b903f33e44 140-143,804-833,835-844,849-864,868-873,878-890,894,899-914,918,926-928,934-935
+  s_9fe5af6fc45430::t_0267b74d73f5cb 915-917,919-920,929,931
+  s_9fe5af6fc45430::t_c7d9534b5909e6 834,845-848,865-867,874-877,891-893,895-898,921-925,930,932-933
+  s_9fe5af6fc45430::t_e1c8a401f81f59 936
+tools/cli/tests/text_bytes.rs
+  s_9fe5af6fc45430::t_d5e40b2c15f8b7 33-34
+tools/cli/tests/outbound_tls.rs
+  s_9fe5af6fc45430::t_ba145227739bd7 1027,1030-1033
+  s_9fe5af6fc45430::t_58608e78956f98 1260-1268
+  s_9fe5af6fc45430::t_ca0e0867d5c2ce 1023-1026,1028-1029,1154,1253-1259,1322-1325
+bench/escapes/replay.sh
+  s_9fe5af6fc45430::t_de82111a7b1d99 986-1061,1259-1262,1264,1267
+  s_9fe5af6fc45430::t_a3c08f0f198ae5 982
+docs/research/escapes.md
+  s_9fe5af6fc45430::t_a3c08f0f198ae5 22,760-761,763-778
+  s_9fe5af6fc45430::t_ef794e61bc91c0 762
+  s_9fe5af6fc45430::t_2c2ec9e37480b5 779
+docs/research/outbound.md
+  s_9fe5af6fc45430::t_de82111a7b1d99 60
+tools/cli/src/main.rs
+  s_9fe5af6fc45430::t_c5495c8454fd22 400
+tools/cli/src/teach.rs
+  s_9fe5af6fc45430::t_10c9cd2fbadd81 216,226,816
+  s_9fe5af6fc45430::t_d5e40b2c15f8b7 250,322,343-344
+docs/research/current.md
+  s_9fe5af6fc45430::t_83f09197c22718 5-6
+tools/cli/tests/contracts.rs
+  s_9fe5af6fc45430::t_58608e78956f98 317,323,1228-1250,1583,1832-1833,1835,1838-1840,1842-1845
+  s_9fe5af6fc45430::t_217d4567104481 1846-1858,1860,1862-1867,1869-1870
+tools/cli/tests/lessons.rs
+  s_9fe5af6fc45430::t_7d64b7e95b1c4f 83
+  s_9fe5af6fc45430::t_c7d9534b5909e6 71-82
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_093919c0b567b1 292,300
+  s_9fe5af6fc45430::t_0a64c51cfb5123 86-88,186,239-240,254-261,263-278,296,298-299,304,312,315-317
+  s_9fe5af6fc45430::t_791a14f0170813 262
+  s_9fe5af6fc45430::t_39f61b9d38dc6c 279
+compiler/transition/src/outbound.rs
+  s_9fe5af6fc45430::t_5fdfa365293509 278-279
+  s_9fe5af6fc45430::t_10c9cd2fbadd81 277,519,521-524
+CHANGELOG.md
+  s_9fe5af6fc45430::t_83f09197c22718 7-14
+tools/cli/src/contract/form.rs
+  s_9fe5af6fc45430::t_10c9cd2fbadd81 49
+bench/escapes/README.md
+  s_9fe5af6fc45430::t_a3c08f0f198ae5 155-159,222
+  s_9fe5af6fc45430::t_a97e4761f409ab 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0c87baadfc5b6da64f275f4cbeedd36d00505863",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
