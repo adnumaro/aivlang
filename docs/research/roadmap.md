@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.20.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.21.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -275,6 +275,8 @@ The [dispatcher](dispatch.md) runs in batches and scans the entire source histor
 ## Later 0.x work
 
 Version the language specification, format compatibility rules, dependency resolution, diagnostics and reproducible packages. A new request and an update to an existing application must each survive independent review, authorized deployment, observation and recovery. An incompatible request should surface the product decision it requires before any write. Stable distribution remains a future decision.
+
+**No deprecation after 1.0.0.** This is an intention, and nothing of it is built. A model that learned one version of Aiv keeps writing that version after the language has changed. So a version after 1.0.0 does not deprecate a form of an earlier one. The compiler accepts the older form when it is clear what it means, and `aivk build` rewrites it in the syntax of the newest version, as it [corrects a mistake](../guide/pages/repairing-a-project.md#what-the-kit-corrects-itself) today. For a form that the Kit cannot rewrite, its message teaches the new one. A source file keeps one syntax, the newest. Each correction is a separate rule outside the core of the compiler, and the compiler does not keep every old form for ever. Before 1.0.0 a project of an earlier version is refused until somebody rewrites it.
 
 ## What would change the investment
 

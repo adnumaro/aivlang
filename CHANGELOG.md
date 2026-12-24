@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.21
 
 This version accepts what the Kit already knew how to correct. Until now it refused many of these programs and printed the complete correction in the message, so the author only had to copy it.
 
@@ -16,13 +16,13 @@ This version accepts what the Kit already knew how to correct. Until now it refu
   - `import store.{find}`, which a build takes away like any other import line.
   - `req@rows([])` for a list in JSON, and `f"$town:d"` for a string.
 
-- A message no longer prints a complete line to write if the author still has to decide something. For a parameter called `type`, it now says `Choose another one, such as type_.` and no longer prints the line with that name. `aivk repair` still writes it.
+- A message no longer prints a complete line to write if the author still has to decide something. For a parameter called `type`, it now says `Choose another one, such as type_.` and no longer prints the line with that name. The command `aivk repair` still makes that change, with the name `type_`.
 
 - `"a" + 1` no longer prints a line that turns the number into text, because the author may have wanted to add. The message says that a string is expected there and how a template writes an `Int`.
 
-- Five messages are clearer. An `if` that stays refused now gets the real reason, for example `This if has no else.` The messages for adding to a list, for a stage of a chain with the wrong type and for a copy of a record in a pattern say what to write instead.
+- Five messages are clearer. An `if` that stays refused now gets the real reason, for example `This if has no else.` The messages for adding to a list and for a copy of a record in a pattern say what to write instead. The message for a stage of a chain that gets the wrong type has plainer words.
 
-- These forms stay refused. In `f"/orders/{id}"` the braces can be text or the value of `id`. In `n: Int = 1` inside a function, the type can contradict the value. A `return` inside the value of a name would leave out the lines below it.
+- These forms stay refused. In `f"/orders/{id}"` the braces can be text or the value of `id`. In `n: Int = 1` inside a function, the type can contradict the value. A `return` inside the value of a name, as in `total = if n > 1 { return 0 } else { n }`, would skip the lines below it.
 
 ## 0.3.0-dev.20
 
