@@ -135,7 +135,7 @@ fn rounds(
             joined
                 && edits
                     .iter()
-                    .any(|edit| done.meets((module, *at), (&edit.module, edit.start)))
+                    .any(|edit| meets(&done.text, (module, *at), (&edit.module, edit.start)))
         };
         if error.code == "T001" && likely.iter().any(joins) {
             return Err(None);
@@ -155,6 +155,31 @@ fn rounds(
     }
     let first = first.expect("a correction that did not help");
     Err(Some((written, first)))
+}
+
+/// The row of a place in one of these sources.
+fn row_at(sources: &Sources, module: &str, at: usize) -> usize {
+    let text = sources.get(module);
+    text.map_or(0, |text| position(text, at).0)
+}
+
+/// Whether the types of two places depend on each other: both are in one row, or the
+/// row of the second one names the equation of the first.
+pub(super) fn meets(sources: &Sources, one: (&str, usize), other: (&str, usize)) -> bool {
+    let part = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let (first, second) = (
+        row_at(sources, one.0, one.1),
+        row_at(sources, other.0, other.1),
+    );
+    let name = sources.get(one.0).and_then(|text| {
+        let rows = text.lines().take(first);
+        let header = rows.filter(|row| row.starts_with(part)).last()?;
+        header.split(|c| !part(c)).next()
+    });
+    let text = sources.get(other.0);
+    let row = text.and_then(|text| text.lines().nth(second.checked_sub(1)?));
+    one.0 == other.0 && first == second
+        || row.is_some_and(|row| row.split(|c| !part(c)).any(|word| Some(word) == name))
 }
 
 /// Refusals with a known correction. A pass goes on after each one, so that one round
@@ -241,33 +266,12 @@ impl Corrections {
         let other = (error.module.as_str(), error.offset as usize);
         match error.code.as_str() {
             "P001" | "P003" | "P006" | "P007" => {
-                module == other.0 && self.row_at(module, *at) == self.row_at(other.0, other.1)
+                module == other.0
+                    && row_at(&self.text, module, *at) == row_at(&self.text, other.0, other.1)
             }
-            "T001" => from.is_some() && self.meets((module, *at), other),
+            "T001" => from.is_some() && meets(&self.text, (module, *at), other),
             _ => false,
         }
-    }
-
-    /// The row of a place in the corrected text.
-    fn row_at(&self, module: &str, at: usize) -> usize {
-        let text = self.text.get(module);
-        text.map_or(0, |text| position(text, at).0)
-    }
-
-    /// Whether the types of two places depend on each other: both are in one row, or the
-    /// row of the second one names the equation of the first.
-    fn meets(&self, one: (&str, usize), other: (&str, usize)) -> bool {
-        let part = |c: char| c.is_ascii_alphanumeric() || c == '_';
-        let name = self.text.get(one.0).and_then(|text| {
-            let rows = text.lines().take(self.row_at(one.0, one.1));
-            let header = rows.filter(|row| row.starts_with(part)).last()?;
-            header.split(|c| !part(c)).next()
-        });
-        let row = self.row_at(other.0, other.1);
-        let text = self.text.get(other.0);
-        let row = text.and_then(|text| text.lines().nth(row.checked_sub(1)?));
-        one.0 == other.0 && self.row_at(one.0, one.1) == self.row_at(other.0, other.1)
-            || row.is_some_and(|row| row.split(|c| !part(c)).any(|word| Some(word) == name))
     }
 
     /// Whether each edit still finds its text, in a module that the author wrote.

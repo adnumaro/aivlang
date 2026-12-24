@@ -281,7 +281,9 @@ fn labelled(module: &str, source: &str, tokens: &[Spanned], at: usize) -> Option
     let called = &tokens[open.checked_sub(1)?];
     let qualified = open > 1 && tokens[open - 2].1 == Dot;
     let lines = declarations(source, tokens);
-    let line = lines.iter().find(|line| line[0].1 == called.1 && !qualified)?;
+    let line = lines
+        .iter()
+        .find(|line| line[0].1 == called.1 && !qualified)?;
     let equal = line.iter().position(|t| matches!(t.1, Equal | Bang))?;
     let header = &line[1..equal];
     // The module of a type is no parameter, and neither is a type variable.
@@ -302,8 +304,7 @@ fn labelled(module: &str, source: &str, tokens: &[Spanned], at: usize) -> Option
         .collect();
     let (labels, changes): (Vec<_>, Vec<_>) = labels?.into_iter().unzip();
     let why = "Only the fields of a constructor have names.";
-    (labels == parameters)
-        .then(|| respelled("T001", module, source, at, why, changes).known())
+    (labels == parameters).then(|| respelled("T001", module, source, at, why, changes).known())
 }
 
 /// `"a" + "b"`, as other languages join text.
@@ -320,6 +321,8 @@ fn joined(module: &str, source: &str, plus: &Spanned) -> Diagnostic {
     )
     .likely()
 }
+
+pub(crate) const TEMPLATE: &str = " A template writes an Int, as in f\"$n:d\".";
 
 pub(crate) const NUMBERS: &str = "<> joins two Strings, and these are two Int values. Compare them with !=, or join them in a template, as in f\"$a:d$b:d\".";
 
@@ -447,8 +450,12 @@ pub(crate) fn explain(
     // `Paid()` for a value without fields.
     if error.message.contains("being called as a function")
         && let Some(i) = tokens.iter().position(|t| t.0 as usize == at)
-        && let [(_, Token::UpName { name }, end), (_, Token::LeftParen, _), (_, Token::RightParen, close), ..] =
-            &tokens[i..]
+        && let [
+            (_, Token::UpName { name }, end),
+            (_, Token::LeftParen, _),
+            (_, Token::RightParen, close),
+            ..,
+        ] = &tokens[i..]
     {
         let why = format!("{name} has no fields, so it has no parentheses.");
         let change = vec![(*end as usize..*close as usize, Text::new())];
@@ -510,7 +517,7 @@ pub(crate) fn explain(
             false => format!("It has {}", known.join(", ")),
         };
         let instead = match name.as_str() {
-            "int" | "string" | "float" => " A template writes an Int, as in f\"$n:d\".",
+            "int" | "string" | "float" => TEMPLATE,
             "list" => " An equation goes through a list with case xs, [] and [x, ..rest].",
             _ => "",
         };
@@ -645,8 +652,16 @@ pub(crate) fn explain(
             return error;
         }
         if wanted == "String" && given == "Int" {
-            error.message =
-                "Expected String and found Int. A template writes an Int, as in f\"$n:d\".".into();
+            error.message = format!("Expected String and found Int.{TEMPLATE}").into();
+            return error;
+        }
+        if wanted == "Float" && given == "Int" {
+            let text = span.and_then(|span| source.get(span.start as usize..span.end as usize));
+            let why = match text.and_then(fit::literal) {
+                Some(_) => "No Float holds this number.",
+                None => "Only a number in the source becomes a Float.",
+            };
+            error.message = format!("Expected Float and found Int. {why}").into();
             return error;
         }
         // The excerpt shows the place, so two types say the rest.

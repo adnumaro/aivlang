@@ -821,10 +821,8 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
     let source = &after[&module];
     let row = crate::position(source, at).0;
     let row_of = |fault: &Fault| crate::position(&after[&fault.module], fault.at).0;
-    // A row with another fault that no rewrite settles. Do not suggest it.
-    let same = |fault: &&Fault| {
-        fault.code.starts_with("P0") && fault.module == module && row_of(fault) == row
-    };
+    // A row with another fault that no rewrite settles. The Kit refuses it, so do not suggest it.
+    let same = |fault: &&Fault| fault.module == module && row_of(fault) == row;
     if certain && let Some(i) = faults.iter().position(|fault| same(&fault)) {
         let fault = faults.remove(i);
         first.cause = None;
@@ -838,9 +836,23 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
         };
         return with_faults(first, done, &after, &faults);
     }
+    // A type that this row asks for can also fail where another row uses its equation.
+    let follows = |fault: &Fault| {
+        let other = (fault.module.as_str(), fault.at);
+        fault.code == "T001" && corrected::meets(&after, (&module, at), other)
+    };
+    if certain && first.code == "T001" && faults.iter().any(follows) {
+        let edits = mechanical(&first).unwrap_or_default();
+        // What fails is the text that the Kit tried, and its author never sees that one.
+        if edits.iter().any(|edit| edit.to.contains(":d")) {
+            faults.retain(|fault| !follows(fault));
+            first.message = first.message.more(crate::equations::explain::TEMPLATE);
+        }
+        first.cause = None;
+        return with_faults(first, done, &after, &faults);
+    }
     let faulty: Vec<_> = faults
         .iter()
-        .filter(|fault| fault.code.starts_with("P0"))
         .map(|fault| (fault.module.clone(), row_of(fault)))
         .collect();
     let mut start = 1isize;

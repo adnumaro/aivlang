@@ -10,7 +10,7 @@ use crate::Diagnostic;
 use std::ops::Range;
 
 /// The value of an integer literal.
-fn literal(text: &str) -> Option<i128> {
+pub(super) fn literal(text: &str) -> Option<i128> {
     let (sign, digits) = match text.strip_prefix('-') {
         Some(digits) => ("-", digits),
         None => ("", text),

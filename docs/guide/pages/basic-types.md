@@ -99,8 +99,9 @@ seats = 2 + 1
 ```
 
 ```output
-T001 · * takes two Int values, and *. two Float values. Write seats *. 1.5 == 4.5 -> print("yes")
-  Then T001 at 2: Expected Float and found Int.
+T001 · * takes two Int values, and *. two Float values.
+  Then T001 in this row
+    Expected Float and found Int. Only a number in the source becomes a Float.
 ```
 
 A float never becomes an integer by itself, because its fraction could get lost. It never becomes a string by itself either.

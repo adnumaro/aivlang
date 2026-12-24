@@ -16,6 +16,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - These forms stay refused because they can mean two things: `div` and `mod`, which round a negative number in two ways, `&`, which can join conditions or bits, an `if` without `else`, and a `return` before the last line or in a branch.
 
+- A message prints a line to write only if the Kit accepts that line. For `gate * 1.5` with an `Int` called `gate`, 0.3.0-dev.19 printed `gate *. 1.5`, which it refused too. Now the message says that only a number in the source becomes a `Float`.
+
 - No message of the parser speaks in the first person any more. `[..names, "Cy"]` now says `A list ends with ..rest. Elements go before it, as in [x, ..rest].` and how to add one at the end.
 
 ## 0.3.0-dev.19

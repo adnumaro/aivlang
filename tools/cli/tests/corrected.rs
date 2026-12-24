@@ -564,6 +564,35 @@ fn a_name_needs_no_module_that_only_one_declares() {
     assert_eq!(text(&dir, "src/main.aivl"), main);
 }
 
+/// A message prints a line only if the Kit accepts it in the place of the refused one.
+fn prints_a_line_that_fits(main: &str) {
+    let refused = |text: &str| -> Option<(u64, String)> {
+        let out = kit(alone(text).path(), &["check", "--json"]);
+        if out.status.success() {
+            return None;
+        }
+        let d: Value = serde_json::from_slice(&out.stderr).unwrap();
+        let first = d["message"].as_str().unwrap().lines().next();
+        Some((d["line"].as_u64().unwrap(), first.unwrap().to_owned()))
+    };
+    let (at, message) = refused(main).unwrap();
+    // The words before it can say what to write too, and those name no line.
+    let Some((_, line)) = message.rsplit_once(". Write ") else {
+        return;
+    };
+    // A hole waits for its author, so its row never passes.
+    if line.contains('?') {
+        return;
+    }
+    let own = |(i, row): (usize, &str)| match i as u64 + 1 == at {
+        true => format!("{}{line}\n", &row[..row.len() - row.trim_start().len()]),
+        false => format!("{row}\n"),
+    };
+    let next: String = main.lines().enumerate().map(own).collect();
+    let again = refused(&next).filter(|(row, _)| *row == at);
+    assert!(again.is_none(), "{main}\n{message}\n{again:?}");
+}
+
 #[test]
 fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
     for (main, first) in [
@@ -583,24 +612,24 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
         // Only a literal can become a Float, and no Float can be printed.
         (
             "main!Print = print(f(1))\nf n Int =\n  n * 1.5 > 2.0 -> \"a\"\n  _ -> \"b\"\n",
-            "T001 · * takes two Int values, and *. two Float values. Write n *. 1.5 >. 2.0 -> \"a\"\n  Then T001 at 3: Expected Float and found Int.",
+            "T001 · * takes two Int values, and *. two Float values.\n  Then T001 in this row\n    Expected Float and found Int. Only a number in the source becomes a Float.",
         ),
         (
             "main!Print = print(2 * 1.5)\n",
-            "T001 · * takes two Int values, and *. two Float values. Write main!Print = print(2.0 *. 1.5)\n  Then T001 at 1: Expected String and found Float.",
+            "T001 · * takes two Int values, and *. two Float values.\n  Then T001 in this row\n    Expected String and found Float.",
         ),
         // The name is an Int only because of the row above.
         (
             "main!Print = print(f(\"1\"))\nf s = case s\n  1 -> \"a\"\n  _ -> s\n",
-            "T001 · Expected String and found Int. Write _ -> f\"$s:d\"\n  Then T001 at 1: Expected Int and found String.",
+            "T001 · Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
         ),
         (
             "main!Print = print(\"a\" ++ f(1))\nf n = n + 1\n",
-            "P001 · <> joins two Strings. Write main!Print = print(\"a\" <> f(1))",
+            "P001 · <> joins two Strings.\n  Then T001 in this row\n    Expected String and found Int.",
         ),
         (
             "main!Print = println(1.5)\n",
-            "T001 · print writes a String. Write main!Print = print(1.5)",
+            "T001 · print writes a String.\n  Then T001 in this row\n    Expected String and found Float.",
         ),
         // The row is no Aiv after it.
         (
@@ -610,6 +639,11 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
         (
             "main!Print = print(\"a\")\nf n =\n  n => 3 -> 1\n  _ -> 2\n",
             "P003 · A row has -> before its result.",
+        ),
+        // The call has an Int that is no number in the source, so no line helps.
+        (
+            "main!Print = print(\"a\")\nf n = n * 1.5\ng k Int = f(k)\n",
+            "T001 · * takes two Int values, and *. two Float values.\n  Then T001 at 3: Expected Float and found Int.",
         ),
         // The header says another type than the body gives.
         (
@@ -621,6 +655,7 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
         let said = refusal(&dir, "build");
         assert!(said.starts_with(first), "{main}\n{said}");
         assert_eq!(text(&dir, "src/main.aivl"), main);
+        prints_a_line_that_fits(main);
     }
 }
 
@@ -678,7 +713,7 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
         ),
         (
             "main!Print = print(\"a\")\nf = 1.0 +. 9007199254740993\n",
-            "T001 · Expected Float and found Int.",
+            "T001 · Expected Float and found Int. No Float holds this number.",
         ),
         // The numbers can be wrong, or the sign.
         (
@@ -781,6 +816,7 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
         let said = refusal(&dir, "build");
         assert!(said.starts_with(first), "{main}\n{said}");
         assert_eq!(text(&dir, "src/main.aivl"), main);
+        prints_a_line_that_fits(main);
     }
 }
 
