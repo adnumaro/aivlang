@@ -124,3 +124,18 @@ fn an_argument_is_repeated_as_every_other_text() {
     assert_eq!(out.status.code(), Some(2), "{err}");
     assert!(err.contains(r"--x\u202e\u000aOK"), "{err}");
 }
+
+#[test]
+fn a_reader_that_has_gone_is_no_panic() {
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let out = Command::new(env!("CARGO_BIN_EXE_aivc"))
+        .args(["teach", "inventory.step"])
+        .arg(fixture().path())
+        .stdout(writer)
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(141), "{out:?}");
+    assert!(out.stderr.is_empty(), "{out:?}");
+}

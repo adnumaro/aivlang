@@ -298,7 +298,7 @@ impl Plans {
         let schema = namespace(name)?;
         let listener = TcpListener::bind(("127.0.0.1", port))?;
         let base = format!("http://{}", listener.local_addr()?);
-        println!("{base}");
+        writeln!(std::io::stdout(), "{base}")?;
         std::io::stdout().flush()?;
         let server = Host {
             plans: self,

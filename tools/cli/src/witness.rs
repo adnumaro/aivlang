@@ -524,6 +524,6 @@ pub(crate) fn run(
     if let Some(review) = review {
         report["expectation"] = json!({"status":"match","sha256":review.sha256});
     }
-    show::try_json(&report)?;
+    show::json(&report);
     Ok(())
 }

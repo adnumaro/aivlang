@@ -169,7 +169,11 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
             Ok(address) => {
                 info["disposable"] = json!(true);
                 info["url"] = json!(format!("{address}{route}"));
-                show::try_json(&info)?;
+                show::json(&info);
+                // Nobody knows the address, so nobody can use the service.
+                if !show::intact() {
+                    break;
+                }
                 listening = true;
             }
             Err(mpsc::RecvTimeoutError::Timeout) if started.elapsed() < Duration::from_secs(30) => {

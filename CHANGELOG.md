@@ -20,6 +20,12 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `tools/cli/tests/fixtures/definitions.escript` can count how often many uses at the same moment call a function.
 
+- The Kit no longer ends with a panic message of Rust when the program that reads its output stops early, as in `aivk build shop | head -1`. The command finishes its work and then ends with the status 141, as other command-line tools do. Until now `aivk build` could stop after it had corrected one of several files, and it left the old program in the `build` folder. A refused command keeps the status 1. If the output cannot be written for another reason, such as a full disk, the Kit says so and ends with 1. The same holds for `aivc`.
+
+- A question with the code `E208` that could not be printed is asked again by the next command. Until now it was lost. After such a question, `aivk build`, `aivk bundle` and `aivk run` stop before they change a file or start the program.
+
+- Two limits remain. The Kit cannot tell whether anybody read a line that the pipe had already taken. And a program that prints after its reader has closed the output still fails with a stack trace of Erlang. After it, `aivk run` prints `R001 · The program exited with exit status: 127.` and ends with 1.
+
 ## 0.3.0-dev.25
 
 This version changes what a built program does with a definition without parameters. No source has to change.

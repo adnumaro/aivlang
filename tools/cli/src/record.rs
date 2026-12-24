@@ -68,14 +68,12 @@ impl Record {
         let _ = write();
     }
 
-    /// The questions that the edits since the last record ask for. This record takes its
-    /// place, so no command asks them again.
-    pub(crate) fn renew(root: &Path, app: &Checked) -> Vec<Notice> {
-        let (old, new) = (Self::read(root), Self::new(&app.effects));
-        if old.as_ref() != Some(&new) {
-            new.write(root);
-        }
-        old.map_or_else(Vec::new, |old| app.corrections.unnamed.gained(&old))
+    /// The questions that the edits since the last record ask for, and the record that takes
+    /// its place. Write that one only after the questions, or nobody hears them.
+    pub(crate) fn compare(root: &Path, app: &Checked) -> (Vec<Notice>, Self) {
+        let old = Self::read(root);
+        let notices = old.map_or_else(Vec::new, |old| app.corrections.unnamed.gained(&old));
+        (notices, Self::new(&app.effects))
     }
 
     /// Whether the function was there without this effect.

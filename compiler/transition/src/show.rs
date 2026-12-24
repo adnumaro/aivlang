@@ -10,7 +10,9 @@
 //! starts from the characters that may appear as themselves. A list of the
 //! ones that may not would always miss one.
 use serde_json::Value;
-use std::{ffi::OsString, fmt, io, io::IsTerminal, io::Write, ops::Deref};
+use std::{
+    ffi::OsString, fmt, io, io::IsTerminal, io::Write, ops::Deref, process::ExitCode, sync::OnceLock,
+};
 
 /// Marks that the Kit itself writes between words.
 const MARKS: &str = "·→…–±×";
@@ -469,48 +471,87 @@ fn laid_out(line: &Shown, to: &impl IsTerminal) -> String {
     }
 }
 
+/// The first write that failed. The reader of a pipe can stop at any line, as in
+/// `aivk build | head -1`, and the command still has to finish what it does to files.
+static FAILED: OnceLock<io::Error> = OnceLock::new();
+
+/// Every output of the Kit goes through here, so a closed one is never a panic.
+fn put(mut to: impl Write, text: &str) {
+    if let Err(error) = to.write_all(text.as_bytes()).and_then(|()| to.flush()) {
+        let _ = FAILED.set(error);
+    }
+}
+
+/// Whether everything so far was written. Nobody can tell whether it was read.
+pub fn intact() -> bool {
+    FAILED.get().is_none()
+}
+
+/// How the process ends. A failure of the command itself always counts first. A tool that
+/// its closed output stops has the status 141, which is 128 and the number of SIGPIPE.
+pub fn ended(succeeded: bool) -> ExitCode {
+    match FAILED.get().filter(|_| succeeded) {
+        _ if !succeeded => ExitCode::FAILURE,
+        None => ExitCode::SUCCESS,
+        Some(error) if error.kind() == io::ErrorKind::BrokenPipe => ExitCode::from(141),
+        Some(error) => {
+            let why = format!("The output could not be written. {error}");
+            refusal("IO01", &why.into(), None);
+            ExitCode::FAILURE
+        }
+    }
+}
+
 pub fn say(line: Shown) {
-    println!("{}", laid_out(&line, &io::stdout()));
+    put(
+        io::stdout(),
+        &format!("{}\n", laid_out(&line, &io::stdout())),
+    );
 }
 
 /// The place of a file that the caller named, to copy.
 pub fn whole(line: Shown) {
-    println!("{line}");
+    put(io::stdout(), &format!("{line}\n"));
 }
 
 pub fn warn(line: Shown) {
-    eprintln!("{}", laid_out(&line, &io::stderr()));
+    put(
+        io::stderr(),
+        &format!("{}\n", laid_out(&line, &io::stderr())),
+    );
 }
 
 pub fn list(lines: &Listing) {
-    print!("{}", lines.0);
+    put(io::stdout(), &lines.0);
 }
 
 /// JSON reads each escaped character as the same character. A program reads
 /// it, so it keeps its blanks and is not folded.
 pub fn json(report: &Value) {
-    println!("{}", escaped(&report.to_string()));
+    put(
+        io::stdout(),
+        &format!("{}\n", escaped(&report.to_string())),
+    );
 }
 
 pub fn json_error(report: &Value) {
-    eprintln!("{}", escaped(&report.to_string()));
-}
-
-pub fn try_json(report: &Value) -> io::Result<()> {
-    writeln!(io::stdout().lock(), "{}", escaped(&report.to_string()))
+    put(
+        io::stderr(),
+        &format!("{}\n", escaped(&report.to_string())),
+    );
 }
 
 /// A document that the Kit writes, with its own lines, such as a task card. It
 /// can hold source text, whose lines and blanks stay.
 pub fn page(text: &str) {
     let lines: Vec<_> = text.split('\n').map(escaped).collect();
-    print!("{}", lines.join("\n"));
+    put(io::stdout(), &lines.join("\n"));
 }
 
 /// A source file that the caller asked for, byte for byte. It is no report,
 /// and changing a character would change the program.
 pub fn exact(source: &str) {
-    print!("{source}");
+    put(io::stdout(), source);
 }
 
 /// The further lines of a message are indented. Only the Kit starts a line at
@@ -712,7 +753,10 @@ mod tests {
                 "eprintln!(\"Issuer operation unconfirmed. Check the private authority, directory and serial.\");",
             ),
             ("aiv-issuer/socket.rs", "println!(\"ready\");"),
-            ("postgres/src/http.rs", "println!(\"{base}\");"),
+            (
+                "postgres/src/http.rs",
+                "writeln!(std::io::stdout(), \"{base}\")?;",
+            ),
             ("postgres/src/http.rs", "std::io::stdout().flush()?;"),
         ]);
         fn files(dir: &Path, found: &mut Vec<PathBuf>) {

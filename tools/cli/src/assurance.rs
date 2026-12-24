@@ -437,11 +437,8 @@ fn output(args: &Args) -> Value {
 
 pub(crate) fn run(args: &Args) -> ExitCode {
     let result = output(args);
-    if show::try_json(&result).is_ok() && result["ok"] == true {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    }
+    show::json(&result);
+    show::ended(result["ok"] == true)
 }
 
 #[cfg(test)]

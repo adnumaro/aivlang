@@ -629,11 +629,18 @@ fn create(path: &Path) -> Result<(), Diagnostic> {
     Ok(())
 }
 
-/// The questions of an accepted program.
-fn ask(notices: &[effects::Notice]) {
-    for notice in notices {
+/// Ask the questions of an accepted program and keep its record. If one of them could not be
+/// written, the old record stays, so that the next command asks it.
+fn ask(root: &Path, app: &project::Checked) -> bool {
+    let (notices, record) = record::Record::compare(root, app);
+    for notice in &notices {
         show::refusal(effects::GAINED, &notice.message().into(), None);
     }
+    let asked = notices.is_empty() || show::intact();
+    if asked {
+        record.write(root);
+    }
+    asked
 }
 
 fn execute(
@@ -916,17 +923,12 @@ fn execute(
         };
         if fits.is_ok() && app.contracts.signable() {
             // The headers name each effect after this, so it is the last chance to ask.
-            ask(&record::Record::renew(root, &app));
-            app.corrections.write(root)?;
+            if ask(root, &app) {
+                app.corrections.write(root)?;
+            }
         }
         return Err(unsigned);
     }
-    let notices = match cmd {
-        Check { .. } | Build { .. } | Bundle { .. } | Run { .. } => {
-            record::Record::renew(root, &app)
-        }
-        _ => Vec::new(),
-    };
     if matches!(
         cmd,
         Check { json: false, .. } | Build { .. } | Bundle { .. } | Run { .. }
@@ -934,7 +936,11 @@ fn execute(
         for note in app.contracts.notes() {
             show::warn(note);
         }
-        ask(&notices);
+        // A build names the effect in the header, and a program performs it. So neither goes
+        // on after a question that nobody could hear.
+        if !ask(root, &app) && !matches!(cmd, Check { .. }) {
+            return Ok(());
+        }
     }
     #[cfg(feature = "server")]
     if matches!(
@@ -1032,11 +1038,15 @@ fn execute(
             external::report(&app, &mut info);
             app.replies.report(&app, &mut info);
             app.contracts.report(&mut info);
+            let (notices, record) = record::Record::compare(root, &app);
             if !notices.is_empty() {
                 let notices: Vec<_> = notices.iter().map(effects::Notice::report).collect();
                 info["notices"] = json!(notices);
             }
-            show::json(&info)
+            show::json(&info);
+            if notices.is_empty() || show::intact() {
+                record.write(root);
+            }
         }
         Check { .. } => {
             let modules = if n == 1 { "module" } else { "modules" };
@@ -1237,7 +1247,7 @@ fn main() -> ExitCode {
             if is_gleam { gleam::EXT } else { EXT },
             matches!(args.cmd, Action::Single { .. }),
         );
-        return ExitCode::FAILURE;
+        return show::ended(false);
     }
-    ExitCode::SUCCESS
+    show::ended(true)
 }

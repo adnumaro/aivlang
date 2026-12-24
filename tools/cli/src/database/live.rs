@@ -435,8 +435,11 @@ impl Target {
                 ));
             }
             match interval {
-                Some(seconds) => std::thread::sleep(Duration::from_secs(seconds)),
-                None => return Ok(()),
+                // A watch that nobody can follow ends after the round that it finished.
+                Some(seconds) if show::intact() => {
+                    std::thread::sleep(Duration::from_secs(seconds))
+                }
+                _ => return Ok(()),
             }
         }
     }

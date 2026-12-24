@@ -156,7 +156,7 @@ fn main() -> ExitCode {
         show::json_error(
             &serde_json::json!({"ok":false,"code":d.code,"message":d.message,"module":d.module,"byte":d.offset}),
         );
-        return ExitCode::FAILURE;
+        return show::ended(false);
     }
-    ExitCode::SUCCESS
+    show::ended(true)
 }

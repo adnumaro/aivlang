@@ -104,6 +104,8 @@ The Kit prints JSON on a single line. In these guides we break it into several, 
 
 When a command fails it ends with a status other than zero, so a script notices too.
 
+You can pass the output to a tool that reads only a part of it, as in `aivk build shop | head -1`. If that tool closes the output before the command has printed everything, the command still finishes its work, so your files are whole. It then ends with the status 141, as other command-line tools do.
+
 ## In the other guides
 
 - [Learning the language on demand](learning-on-demand.md): ask for one topic, one function or the meaning of a message.
