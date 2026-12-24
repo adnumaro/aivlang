@@ -155,8 +155,8 @@ footer{padding:1.7rem 0 3rem}
   letter-spacing: -.075em; margin-right: 1.6vw;
 }
 .aiv-site-nav > .aiv-site-github { margin-left: auto }
-.aiv-site-nav > a[aria-current] { color: #006554; background: transparent; box-shadow: none }
-.aiv-site-nav > a[aria-current]:not(.aiv-site-brand) {
+.aiv-site-nav > a[aria-current] {
+  color: #006554; background: transparent; box-shadow: none;
   text-decoration: underline 2px; text-underline-offset: 7px;
 }
 .aiv-site-nav > a:hover { background: transparent; color: #006554 }
@@ -168,18 +168,10 @@ footer{padding:1.7rem 0 3rem}
   .aiv-site-nav > .aiv-site-brand { font-size: 37px; margin-right: auto }
   .aiv-site-nav > .aiv-site-github { margin-left: 0 }
 }
-@media (max-width: 565px) {
-  .aiv-site-nav { gap: clamp(10px, 3vw, 17px); font-size: 14px }
-  .aiv-site-nav > .aiv-site-github { display: none }
-}
 @media (max-width: 400px) {
-  .aiv-site-nav { width: calc(100% - 30px); gap: 10px; font-size: 13px }
+  .aiv-site-nav { width: calc(100% - 30px); gap: 14px; font-size: 14px }
   .aiv-site-nav > .aiv-site-brand { font-size: 32px }
-}
-@media (max-width: 359px) {
-  :root { --aiv-site-height: 87px }
-  .aiv-site-nav { flex-wrap: wrap; justify-content: space-between; gap: 0 }
-  .aiv-site-nav > .aiv-site-brand { flex-basis: 100%; min-height: 42px; justify-content: center }
+  .aiv-site-nav > .aiv-site-github { display: none }
 }
 @media print {
   :root { --aiv-site-height: 0px }
@@ -230,8 +222,8 @@ footer{padding:1.7rem 0 3rem}
 <header class="aiv-site-header">
   <nav class="aiv-site-nav" aria-label="Main">
     <a class="aiv-site-brand" href="../index.html" aria-label="Aiv home">Aiv</a>
-    <a href="../Aiv-tour.html#tour-syntax-review">Language tour</a>
-    <a href="../Aiv.html">Product book</a>
+    <a href="../index.html">Home</a>
+    <a href="../docs/introduction.html">Docs</a>
     <a href="../research.html" aria-current="location">Research</a>
     <a class="aiv-site-github" href="https://github.com/adnumaro/aivlang" aria-label="Aiv on GitHub">GitHub
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>

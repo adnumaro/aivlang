@@ -1,6 +1,8 @@
 // Package only reviewed public files. Never invoke the book generator or a trial.
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
@@ -14,7 +16,7 @@ const args = new Set(process.argv.slice(2))
 for (const flag of args) assert(['--check', '--preview'].includes(flag), 'Usage: node pages/build.mjs [--preview] [--check]')
 const preview = args.has('--preview')
 // Also with --check, which is the last look at a site before somebody copies it.
-const searched = refusePrivate(join(root, '..'), readdirSync(root).filter(name => name !== 'build').map(name => 'pages/' + name))
+const searched = refusePrivate(join(root, '..'), ['docs/guide', ...readdirSync(root).filter(name => name !== 'build').map(name => 'pages/' + name)])
 assert(searched, 'The site is public. It needs a search, so AIV_PRIVATE_TERMS cannot be none. Ask the operator for the list.')
 const target = join(root, 'build', preview ? 'preview/aivlang' : 'aivlang')
 const pilot = 'branching-stories'
@@ -84,11 +86,22 @@ if (!preview) {
     assert(site.get(pilot + '/index.html').includes('href="' + href + '"'), 'Missing pilot link: ' + href)
   }
 }
+// The documentation runs its own examples. It writes to a directory of its own, so --check changes no page.
+const guide = join(root, '..', 'docs', 'guide')
+const stage = realpathSync(mkdtempSync(join(tmpdir(), 'aiv-guide-')))
+process.on('exit', () => rmSync(stage, { recursive: true, force: true }))
+const { status } = spawnSync(process.execPath, [join(guide, 'build.mjs'), '--to', stage], { stdio: ['ignore', 'ignore', 'inherit'] })
+assert.equal(status, 0, 'The documentation did not pass. Run just guide.')
+const chapters = Object.values(JSON.parse(read(join(guide, 'menu.json')))).flat().flatMap(([, items]) => items.map(([id]) => id + '.html'))
+for (const name of [...chapters, 'guide.css', 'guide.js']) site.set('docs/' + name, read(join(stage, name)))
+// The home page shows the program that the introduction explains, with the refusal that the Kit gave.
+const example = site.get('docs/introduction.html').match(/<div class="example">(?:(?!<div class="example">)[\s\S])*?<div class="result refused">[\s\S]*?<\/div><\/div>/)?.[0]
+assert(example?.includes('E201'), 'The home page explains the refused program of the introduction. Review both.')
 site.set('.nojekyll', '')
 site.set('site.css', read(join(root, 'site.css')))
 site.set('archive.js', read(join(root, 'archive.js')))
 for (const page of ['home', 'research']) {
-  site.set(page === 'home' ? 'index.html' : 'research.html', render(page, { versions, topics, entries, pilot: !preview }))
+  site.set(page === 'home' ? 'index.html' : 'research.html', render(page, { versions, topics, entries, pilot: !preview, example }))
 }
 site.set('SHA256SUMS', [...site.keys()].sort().map(file => digest(site.get(file)) + '  ' + file + '\n').join(''))
 
@@ -171,9 +184,9 @@ for (const dir of [join(root,'build'), ...(preview ? [dirname(target)] : []), ta
 }
 if (!args.has('--check')) {
   verifyDirectory(target)
-  if (!preview && !stat(join(target, pilot))) mkdirSync(join(target, pilot))
   for (const [name, text] of site) {
     const destination = join(target, name)
+    mkdirSync(dirname(destination), { recursive: true })
     const temp = destination + '.tmp'
     writeFileSync(temp, text, { flag: 'wx' })
     renameSync(temp, destination)

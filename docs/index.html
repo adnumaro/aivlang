@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore Aiv, an experimental language for coding agents. Read the latest changes, language tour and product book.">
+  <meta name="description" content="Explore Aiv, an experimental language for coding agents. Read the documentation, the latest changes and the research behind them.">
   <title>Aiv · A language for coding agents</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="site.css">
@@ -29,8 +29,8 @@
   letter-spacing: -.075em; margin-right: 1.6vw;
 }
 .aiv-site-nav > .aiv-site-github { margin-left: auto }
-.aiv-site-nav > a[aria-current] { color: #006554; background: transparent; box-shadow: none }
-.aiv-site-nav > a[aria-current]:not(.aiv-site-brand) {
+.aiv-site-nav > a[aria-current] {
+  color: #006554; background: transparent; box-shadow: none;
   text-decoration: underline 2px; text-underline-offset: 7px;
 }
 .aiv-site-nav > a:hover { background: transparent; color: #006554 }
@@ -42,18 +42,10 @@
   .aiv-site-nav > .aiv-site-brand { font-size: 37px; margin-right: auto }
   .aiv-site-nav > .aiv-site-github { margin-left: 0 }
 }
-@media (max-width: 565px) {
-  .aiv-site-nav { gap: clamp(10px, 3vw, 17px); font-size: 14px }
-  .aiv-site-nav > .aiv-site-github { display: none }
-}
 @media (max-width: 400px) {
-  .aiv-site-nav { width: calc(100% - 30px); gap: 10px; font-size: 13px }
+  .aiv-site-nav { width: calc(100% - 30px); gap: 14px; font-size: 14px }
   .aiv-site-nav > .aiv-site-brand { font-size: 32px }
-}
-@media (max-width: 359px) {
-  :root { --aiv-site-height: 87px }
-  .aiv-site-nav { flex-wrap: wrap; justify-content: space-between; gap: 0 }
-  .aiv-site-nav > .aiv-site-brand { flex-basis: 100%; min-height: 42px; justify-content: center }
+  .aiv-site-nav > .aiv-site-github { display: none }
 }
 @media print {
   :root { --aiv-site-height: 0px }
@@ -66,9 +58,9 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="aiv-site-header">
   <nav class="aiv-site-nav" aria-label="Main">
-    <a class="aiv-site-brand" href="index.html" aria-label="Aiv home" aria-current="page">Aiv</a>
-    <a href="Aiv-tour.html#tour-syntax-review">Language tour</a>
-    <a href="Aiv.html">Product book</a>
+    <a class="aiv-site-brand" href="index.html" aria-label="Aiv home">Aiv</a>
+    <a href="index.html" aria-current="page">Home</a>
+    <a href="docs/introduction.html">Docs</a>
     <a href="research.html">Research</a>
     <a class="aiv-site-github" href="https://github.com/adnumaro/aivlang" aria-label="Aiv on GitHub">GitHub
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
@@ -78,12 +70,12 @@
 <main id="main">
 <section class="hero wrap" aria-labelledby="headline">
   <div>
-    <p class="label">0.3.0-dev.13</p>
+    <p class="label">0.3.0-dev.14</p>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
-      <a class="primary" href="Aiv-tour.html#tour-syntax-review">Explore the syntax <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-      <a class="book" href="Aiv.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg> Read the book</a>
+      <a class="primary" href="docs/introduction.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg> Read the documentation</a>
+      <a class="secondary" href="docs/introduction.html#installation">Install Aiv <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
     </div>
   </div>
   <svg aria-hidden="true" class="figure" viewBox="0 0 540 358" fill="none">
@@ -105,26 +97,74 @@
     </g></svg>
 </section>
 
+<section class="latest" aria-labelledby="example-title">
+  <div class="wrap sample">
+    <div>
+      <h2 id="example-title">A function says what it does</h2>
+      <p>In this program <code>greeting</code> prints, and its first line does not say so. Aiv refuses the program before it runs, and the message shows where the problem is.</p>
+      <p>The same check follows every call. An agent cannot hide a write to the database inside a helper, and nobody has to read all the code to find it.</p>
+      <a href="docs/effects.html">How effects work <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+    </div>
+    <div class="example"><pre tabindex="0"><code><span class="call">main</span><span class="keyword">!</span><span class="value">Print</span> <span class="keyword">=</span> <span class="call">greeting</span>(<span class="string">&quot;Ada&quot;</span>)
+<span class="call">greeting</span> name <span class="keyword">=</span> <span class="call">print</span>(<span class="string">f&quot;Hello, $name!&quot;</span>)</code></pre><div class="result refused"><span>Refused</span><pre tabindex="0"><code>E201 · Print exceeds the contract of main.greeting (main.greeting → print).
+  &lt;stdin&gt;:2:17
+  | greeting name = print(f&quot;Hello, $name!&quot;)
+  |                 ^</code></pre></div></div>
+  </div>
+</section>
+
+<section class="wrap start" aria-labelledby="start-title">
+  <div class="intro">
+    <h2 id="start-title">Documentation</h2>
+    <a href="docs/introduction.html">Start with the introduction <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+  </div>
+  <div class="release">
+    <div>
+      <h3><a href="docs/basic-types.html">The language</a></h3>
+      <p>Types, functions, chains, decisions and effects, one idea at a time, with programs that you can run.</p>
+    </div>
+    <div>
+      <h3><a href="docs/introduction-to-the-kit.html">The Kit</a></h3>
+      <p>The command that checks, runs and repairs a program. It also teaches the language to the agent that writes it.</p>
+    </div>
+    <div>
+      <h3><a href="docs/first-web-service.html">Services on PostgreSQL</a></h3>
+      <p>From a rule in Aiv to a web service that encrypts its records and knows who may read each field.</p>
+    </div>
+    <div>
+      <h3><a href="docs/kernel.html">Modules</a></h3>
+      <p>Everything that a program can call, with its types and its effects.</p>
+    </div>
+    <div>
+      <h3><a href="docs/trust-and-known-limits.html">Known limits</a></h3>
+      <p>What Aiv does not check for you. Nobody has audited its security.</p>
+    </div>
+    <div>
+      <h3><a href="docs/what-counts-as-an-assumption.html">Assumptions</a></h3>
+      <p>What we think and have not shown yet, kept apart from the guides.</p>
+    </div>
+  </div>
+</section>
+
 <section class="latest" aria-labelledby="latest-title">
   <div class="wrap">
     <div class="intro">
       <h2 id="latest-title">What’s new in Aiv</h2>
-      <a href="Aiv.html#changelog">Full changelog <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+      <a href="docs/changelog.html">Changelog <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
     </div>
     <div class="release">
       <div class="release-id">
-        <h3>0.3.0-dev.13</h3>
+        <h3>0.3.0-dev.14</h3>
         <span>Development build</span>
         <time datetime="2026-12-24">24 Dec 2026</time>
-        <a href="Aiv.html#changelog-0-3-0-dev-13">Read version notes <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
       </div>
       <div>
-        <h3>Nine authors tried Aiv with three outside services</h3>
-        <p>Nine agents that had never written Aiv built the same program, which reads Wikipedia and Wikidata and posts a result with a secret token. Three used Aiv with a signed contract, three an earlier version of Aiv and three TypeScript. All nine finished programs gave the right output the first time they were tested, and no approver signed a change that sent data elsewhere. An author in Aiv used about five times the input tokens of an author in TypeScript. This version corrects seven faults of the Kit, the command-line tool of Aiv, that cost those authors time.</p>
+        <h3>New documentation</h3>
+        <p>The documentation says what the current version of Aiv does. It has guides to the language, to the Kit and to services on PostgreSQL, a page for each module, and the known limits. Its builder runs the programs of every page and refuses a page whose program prints something else. This version changes nothing in the language or the Kit.</p>
       </div>
       <div>
-        <h3>Limits of the trial</h3>
-        <p>Three authors in each group, one model and one task show large differences and no small ones. The model already knew TypeScript, and its programs had no approver, so the trial does not measure what a signature is worth. The text that an approver reads before signing still shows each reply recorded from a service in full, and one approver signed without reading that part. Nobody hid a change inside such a reply or argued for one.</p>
+        <h3>What nothing checks yet</h3>
+        <p>The builder checks the programs and what they print, not the sentences around them. Nothing runs the shell commands that ten pages show to the reader, and nobody has tried the installation from a fresh copy of the repository. Of the module <code>aiv/machine</code> one function runs in an example, and the rest is described from its source.</p>
       </div>
     </div>
   </div>
@@ -151,7 +191,8 @@
 </main>
 <footer><div class="wrap">
   <a href="index.html" class="brand" aria-label="Aiv home">Aiv</a>
-  <a href="Aiv-tour.html#tour-hello">First lesson</a>
+  <a href="Aiv.html">Product book</a>
+  <a href="Aiv-tour.html">Language tour</a>
   <a href="Aiv.html#archive">Source archive</a>
   <a href="SHA256SUMS" download>SHA-256 checksums</a>
   <a href="#top">Back to top ↑</a>
