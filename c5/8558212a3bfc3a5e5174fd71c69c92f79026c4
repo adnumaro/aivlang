@@ -1,0 +1,89 @@
+compiler/transition/src/form/lower.rs
+  s_8556525fa5ece8::t_0e94e82086d68f 29-34
+  s_8556525fa5ece8::t_b3ef3dab66e660 1-28,35-148,153-204
+  s_8556525fa5ece8::t_c17354090ddc9c 149-152
+tools/cli/tests/delivery_postgres/promises.rs
+  s_8556525fa5ece8::t_afc77755899975 70,72
+tools/cli/tests/delivery_postgres.rs
+  s_8556525fa5ece8::t_2b29efe85b2a80 8
+  s_8556525fa5ece8::t_afc77755899975 75,79-103,381,570,836,1182,1216,1556,1770,1772-1775,1936
+compiler/transition/src/manifest.rs
+  s_8556525fa5ece8::t_b3ef3dab66e660 664
+tools/cli/tests/delivery.rs
+  s_8556525fa5ece8::t_d27ef92bce0335 33-36,275-279,550,554,855
+  s_8556525fa5ece8::t_afc77755899975 243-256,258-262,264-266,268-273,280-308,328-330,383,399-408,417-420,426-429,431-436,438-439,441-442,444-461,463-464,469,492-496
+tools/cli/tests/delivery_postgres/routes.rs
+  s_8556525fa5ece8::t_afc77755899975 4-11,19,123-134,136-137,144
+  s_8556525fa5ece8::t_38b2e0ee09d760 148,151,153
+CHANGELOG.md
+  s_8556525fa5ece8::t_7e11a4ce6a5161 28-32
+tools/cli/src/contract.rs
+  s_8556525fa5ece8::t_97af620c9abfed 254,1755,1761
+  s_8556525fa5ece8::t_0e94e82086d68f 26,272,470,478,486,499-505,507,516-522,524,526,539,541,777-787,792,799-801,955,970,974-975,982,1000-1001,1004,1034-1041,1046-1049,1179
+  s_8556525fa5ece8::t_0459ff5db1f295 28,271
+docs/research/tour/evidence.json
+  s_8556525fa5ece8::t_66d628a38b25ab 3
+compiler/transition/src/form.rs
+  s_8556525fa5ece8::t_b3ef3dab66e660 12,14,20,102-105,119-126,135,380-544,819-824,844
+tools/cli/tests/delivery_postgres/review.rs
+  s_8556525fa5ece8::t_afc77755899975 827,1066,1087-1089,1116
+tools/cli/src/contract/sheet.rs
+  s_8556525fa5ece8::t_a427460674c1c3 14,151-153,164-167,222-331,389,419,423-433,438,456,459-475
+tools/cli/src/contract/review.rs
+  s_8556525fa5ece8::t_0e94e82086d68f 375-377,395-398
+  s_8556525fa5ece8::t_a427460674c1c3 9
+tools/cli/tests/contracts.rs
+  s_8556525fa5ece8::t_80b6e295714210 211,2066-2067,2624-2628,3282,3872
+  s_8556525fa5ece8::t_afc77755899975 22,52,56,63,70-75,89-92,2592-2594,2596,2599-2601,2603,3032,3042,3338,3341
+tools/cli/src/delivery.rs
+  s_8556525fa5ece8::t_a427460674c1c3 173,270,275,280,288,299,317,339
+  s_8556525fa5ece8::t_2b6ad346fb9f14 4-8,177-181,184,191-192,217-218,234-235,243,249-258,261,307-315
+docs/guide/pages/delivery-and-recovery.md
+  s_8556525fa5ece8::t_7e11a4ce6a5161 58-72,116,138
+compiler/transition/src/delivery.rs
+  s_8556525fa5ece8::t_b3ef3dab66e660 12-13
+tools/cli/src/contract/seal.rs
+  s_8556525fa5ece8::t_0e94e82086d68f 17,19-20,28,52,63,69,73-77,94-99,102-107,109-119,121-125,133-136,141-151,153,159,161,403,432,510-511,528-529,532,536,540-542,544-545,574-588,593-597,600-603,617
+docs/research/tour/native-evidence.json
+  s_d592aee6f8e30d::t_bf7a93287eebf0 3
+compiler/transition/src/form/store.rs
+  s_8556525fa5ece8::t_b3ef3dab66e660 1-187
+tools/cli/tests/contracts/outbound/gateway.seal
+  s_8556525fa5ece8::t_bf1b91183a987a 1,51-55
+tools/cli/tests/delivery_postgres/served.rs
+  s_8556525fa5ece8::t_afc77755899975 465,509,529,985-986,988-989,993-994
+tools/cli/src/teach.rs
+  s_8556525fa5ece8::t_2b6ad346fb9f14 256,786
+compiler/transition/src/form/file.rs
+  s_8556525fa5ece8::t_0e94e82086d68f 252-259
+examples/gateway/contracts/outbound/gateway.seal
+  s_8556525fa5ece8::t_b789f7c2c80bf1 1,51-55
+tools/cli/src/dispatch.rs
+  s_8556525fa5ece8::t_2b6ad346fb9f14 97,122
+tools/cli/tests/form_merge.rs
+  s_8556525fa5ece8::t_2bbe85d71cd9ad 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c58558212a3bfc3a5e5174fd71c69c92f79026c4",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
