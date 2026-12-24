@@ -1,0 +1,31 @@
+tools/cli/src/project.rs
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 1667-1669
+docs/research/status.md
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 13
+tools/cli/src/web/ui/live.rs
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 47
+tools/cli/tests/meaning.rs
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 627-647
+tools/cli/src/equations/endless.rs
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 5,392-398,428-430
+CHANGELOG.md
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 15-16
+docs/research/tour/evidence.json
+  s_6078c3192aa5e3::t_53dfac4853ba63 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "27763ce0567c14aad1fee55099ca563803018f41",
+  "prompts": {},
+  "sessions": {
+    "s_6078c3192aa5e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03d07baa-62a8-44d6-b6ae-fdc57a35bafc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
