@@ -1,0 +1,51 @@
+CHANGELOG.md
+  s_8f3ff5ff401ebc::t_3a709c0244b101 19-23
+tools/cli/tests/dict.rs
+  s_8f3ff5ff401ebc::t_f5a2dc2837e6f5 77
+tools/cli/tests/flow.rs
+  s_8f3ff5ff401ebc::t_f5a2dc2837e6f5 67
+tools/cli/src/equations/names.rs
+  s_8f3ff5ff401ebc::t_0613b9dfbab2c5 11
+  s_8f3ff5ff401ebc::t_15e4d2a134f740 122-123
+tools/cli/src/repair.rs
+  s_8f3ff5ff401ebc::t_15e4d2a134f740 566-567,932
+tools/cli/tests/discovery_types.rs
+  s_8f3ff5ff401ebc::t_0613b9dfbab2c5 304-309,311-361
+  s_8f3ff5ff401ebc::t_6f7a0501a5d8af 310
+tools/cli/src/equations/explain.rs
+  s_8f3ff5ff401ebc::t_15e4d2a134f740 436-439,442-445,452-454,459-461,468,479-480,486,489,615-616,642-646,648,663
+  s_8f3ff5ff401ebc::t_0613b9dfbab2c5 447-451,470-473
+  s_8f3ff5ff401ebc::t_736346ff0cea59 4,6
+  s_8f3ff5ff401ebc::t_f5a2dc2837e6f5 440-441,446,455-458,462-467,469,474-478,647,658-662
+docs/guide/pages/modules-and-permissions.md
+  s_8f3ff5ff401ebc::t_3a709c0244b101 56-84
+tools/cli/tests/refusals.rs
+  s_8f3ff5ff401ebc::t_0613b9dfbab2c5 235-304,678-682
+  s_8f3ff5ff401ebc::t_f5a2dc2837e6f5 628-629
+tools/cli/src/project.rs
+  s_8f3ff5ff401ebc::t_15e4d2a134f740 1558-1559,1567-1569,1648,1659
+  s_8f3ff5ff401ebc::t_6e9808d03876ad 136-168
+docs/guide/pages/learning-on-demand.md
+  s_8f3ff5ff401ebc::t_3a709c0244b101 5,17-19,29-32,124-137
+tools/cli/src/discover.rs
+  s_8f3ff5ff401ebc::t_aa32c712da02a4 4-8,276-292,334-335,360-379,381-384,390-401
+  s_8f3ff5ff401ebc::t_f5a2dc2837e6f5 380
+  s_8f3ff5ff401ebc::t_736346ff0cea59 402-403
+  s_8f3ff5ff401ebc::t_6d21062068cc6f 404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb776f319532e8f0ce91811859e917eeb48c8b4b",
+  "prompts": {},
+  "sessions": {
+    "s_8f3ff5ff401ebc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d037ae46-ac74-4be1-8b72-733ce5f0ae79",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
