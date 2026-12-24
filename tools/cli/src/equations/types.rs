@@ -4,7 +4,7 @@
 //! every older spelling too. It refuses each one with the line that replaces it, and
 //! turns the accepted form into the tokens of the core.
 use super::{
-    Diagnostic, Spanned, Token, declarations,
+    Diagnostic, Spanned, Token, declarations, foreign,
     names::{self, Module},
     words::{Change, reading, respelled},
 };
@@ -147,7 +147,13 @@ impl<'a> Reader<'a> {
         }
         if let [(at, Less | LeftSquare, _), ..] = self.rest() {
             let message = "Write the arguments of a type in parentheses, as in List(String).";
-            return Err(self.error("P003", *at, message));
+            return Err(match foreign::arguments(self.source, *at as usize) {
+                Some(changes) => {
+                    let at = *at as usize;
+                    respelled("P003", self.module, self.source, at, message, changes).known()
+                }
+                None => self.error("P003", *at, message),
+            });
         }
         if arguments {
             self.i += 1;
@@ -584,7 +590,17 @@ impl<'a> Reader<'a> {
                 }
                 UpName { .. } | Hash | Fn | LeftSquare => {
                     let message = "A type follows the name of its parameter, as in total n Int.";
-                    return Err(self.error("P003", token.0, message));
+                    // `seat (String, Int)` is a tuple without its sign.
+                    let open = self.i.checked_sub(1).map(|i| self.tokens[i]);
+                    let pair = open.filter(|t| t.1 == LeftParen && !fields.is_empty());
+                    return Err(match pair.map(|t| t.0 as usize) {
+                        Some(at) => {
+                            let why = "A tuple starts with #, as in #(String, Int).";
+                            let change = vec![(at..at, "#".into())];
+                            respelled("P003", self.module, self.source, at, why, change).known()
+                        }
+                        None => self.error("P003", token.0, message),
+                    });
                 }
                 _ => {
                     let message = "Expected the name of a parameter.";

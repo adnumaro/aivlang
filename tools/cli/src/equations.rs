@@ -7,6 +7,7 @@ mod chain;
 mod endless;
 pub(crate) mod explain;
 mod fit;
+mod foreign;
 pub(crate) mod names;
 pub(crate) mod owned;
 mod patterns;
@@ -224,14 +225,19 @@ fn binding_end(rest: &[Spanned]) -> usize {
 // Keep the entire sequence inside one block expression. Group each value
 // separately so a second statement cannot hide on the same line, and keep
 // real newlines so the final group cannot become a call on the last value.
-fn equation_body(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<(), Diagnostic> {
+fn equation_body(
+    module: &str,
+    source: &str,
+    body: &[Spanned],
+    out: &mut Vec<Spanned>,
+) -> Result<(), Diagnostic> {
     use Token::*;
     let Some(first) = body.iter().position(|t| t.1 != NewLine) else {
         return Err(error(module, body[0].0, "Expected an expression."));
     };
     let mut rest = &body[first..];
     if rest[0].1 != Let {
-        return expression(module, body, out);
+        return expression(module, source, body, out);
     }
     let start = rest[0].0;
     let end = body.last().unwrap().2;
@@ -265,14 +271,19 @@ fn equation_body(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Resu
         false => (LeftParen, RightParen),
     };
     out.push((rest[0].0, open, rest[0].0));
-    expression(module, rest, out)?;
+    expression(module, source, rest, out)?;
     out.extend([(end, close, end), (end, RightBrace, end)]);
     Ok(())
 }
 
 // A decision is one ordinary case per condition. Later conditions appear
 // only in the preceding False branch, preserving short-circuit evaluation.
-fn expression(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<(), Diagnostic> {
+fn expression(
+    module: &str,
+    source: &str,
+    body: &[Spanned],
+    out: &mut Vec<Spanned>,
+) -> Result<(), Diagnostic> {
     use Token::*;
     let first = body.iter().find(|t| t.1 != NewLine);
     if arrows(module, body)?.is_empty() || matches!(first, Some((_, Fn, _))) {
@@ -342,12 +353,19 @@ fn expression(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<
         while let [(_, LeftParen, _), inner @ .., (_, RightParen, _)] = atom {
             atom = inner;
         }
-        if matches!(atom, [(_, UpName { name }, _)] if name == "True" || name == "False") {
-            return Err(error(
-                module,
-                start,
-                "A literal Boolean is not a decision condition. Use '_' for the fallback.",
-            ));
+        if let [(_, UpName { name }, _)] = atom
+            && matches!(name.as_str(), "True" | "False")
+        {
+            let why = "A literal Boolean is not a decision condition. Use '_' for the fallback.";
+            let last = !guards.is_empty() && rows.peek().is_none() && name == "True";
+            let range = start as usize..guard[guard.len() - 1].2 as usize;
+            return Err(match last {
+                true => {
+                    let change = vec![(range, "_".into())];
+                    words::respelled("P003", module, source, start as usize, why, change).known()
+                }
+                false => error(module, start, why),
+            });
         }
         if guards
             .iter()
@@ -378,6 +396,7 @@ fn expression(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<
 
 fn lower<'a>(
     module: &str,
+    source: &str,
     line: &'a [Spanned],
     policy: &Policy,
     out: &mut Vec<Spanned>,
@@ -477,7 +496,7 @@ fn lower<'a>(
     out.extend([(equal, RightParen, equal), (equal, LeftBrace, after)]);
     let guarded = patterns::guards(name, header, body, scope);
     let body = guarded.as_deref().unwrap_or(body);
-    equation_body(module, body, out)?;
+    equation_body(module, source, body, out)?;
     out.push((end, RightBrace, end));
     Ok(Equation {
         name,
@@ -651,10 +670,14 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
                     .trim_start()
                     .starts_with('[') =>
         {
-            (
-                "No sign joins two Lists. [x, ..rest] puts one element before a List.",
-                None,
-            )
+            let why = "No sign joins two Lists. [x, ..rest] puts one element before a List.";
+            if let Some(changes) = foreign::joined(source, at) {
+                return words::respelled("P001", &error.module, source, at, why, changes).known();
+            }
+            (why, None)
+        }
+        Some('=') if let Some((why, changes)) = foreign::strict(source, at) => {
+            return words::respelled("P001", &error.module, source, at, why, changes).known();
         }
         Some('+') if rest.starts_with("++") => ("<> joins two Strings.", Some((2, "<>".into()))),
         Some('+') if source[..at].ends_with('+') => ("<> joins two Strings.", None),
@@ -905,7 +928,7 @@ pub(crate) fn laid_out(
     source: &str,
     parses: impl Fn(&str) -> Option<Diagnostic>,
 ) -> Diagnostic {
-    let first = finished_rows(error, source, &parses);
+    let first = finished_rows(error, source, &parses, FAULTS);
     if !matches!(first.code.as_str(), "P003" | "P004" | "P006" | "P007") || !first.is_known() {
         return first;
     }
@@ -915,7 +938,7 @@ pub(crate) fn laid_out(
     // One layout for each equation, and no module has more of them than rows.
     for _ in 0..source.lines().count() {
         let Some(error) = parses(&text) else { break };
-        let error = finished_rows(error, &text, &parses);
+        let error = finished_rows(error, &text, &parses, FAULTS);
         if error.how_known() != first.how_known() {
             break;
         }
@@ -926,11 +949,27 @@ pub(crate) fn laid_out(
     first.with_edits(edits)
 }
 
+// Spellings of other languages come together in a row, as in `[x | rest] when x > 1`.
+const FAULTS: usize = 8;
+
+/// `faults` bounds how many corrections one row can need.
 fn finished_rows(
     error: Diagnostic,
     source: &str,
-    parses: impl Fn(&str) -> Option<Diagnostic>,
+    parses: &dyn Fn(&str) -> Option<Diagnostic>,
+    faults: usize,
 ) -> Diagnostic {
+    // Whether something else is wrong in the same rows after a correction, and the Kit does
+    // not know what to write. A rule that rewrites itself can follow.
+    let fails = |next: &str, rows: std::ops::RangeInclusive<usize>| {
+        parses(next).is_some_and(|error| {
+            let inside = rows.contains(&(error.offset as usize));
+            let layout = matches!(error.code.as_str(), "P001" | "P003" | "P006" | "P007");
+            let open = |error: &Diagnostic| crate::project::mechanical(error).is_none();
+            let settled = || faults > 0 && !open(&finished_rows(error.copy(), next, parses, faults - 1));
+            inside && layout && open(&error) && !settled()
+        })
+    };
     if error.code == "P004"
         && let Some(change) = rows::fallback(source, error.offset as usize)
     {
@@ -944,29 +983,43 @@ fn finished_rows(
         return if same { refused.known() } else { refused };
     }
     if crate::project::mechanical(&error).is_some()
-        || !matches!(error.code.as_str(), "P003" | "P006" | "P007")
+        || !matches!(error.code.as_str(), "P003" | "P004" | "P006" | "P007")
     {
+        return error;
+    }
+    let found = match error.code.as_str() {
+        "P003" => foreign::spelled(source, error.offset as usize),
+        "P004" => foreign::field(source, error.offset as usize),
+        _ => None,
+    };
+    if let Some((why, changes)) = found {
+        let (code, at) = (error.code.clone(), error.offset as usize);
+        let refused = words::respelled(&code, &error.module, source, at, why, changes);
+        let mut next = source.to_owned();
+        let edits = known_edits(&refused);
+        edits.iter().for_each(|edit| edit.apply(&mut next));
+        // The place of the refusal can move, but it stays in its row.
+        let start = source[..at].rfind('\n').map_or(0, |i| i + 1);
+        let end = start + next[start..].find('\n').unwrap_or(next.len() - start);
+        if !fails(&next, start..=end) {
+            return refused.known();
+        }
+    }
+    if error.code == "P004" {
         return error;
     }
     let error = said(error, source);
     let at = error.offset as usize;
-    let Some((range, text)) = rows::rewrite(source, at) else {
+    let Some((range, text, sure)) = rows::rewrite(source, at) else {
         return error;
     };
     let (start, end) = (range.start, range.start + text.len());
     let mut next = source.to_owned();
     next.replace_range(range.clone(), &text);
-    // A rule that rewrites itself can follow. Another fault in the same rows cannot.
-    let fails = parses(&next).is_some_and(|next| {
-        let inside = (start..=end).contains(&(next.offset as usize));
-        let settled = crate::project::mechanical(&next).is_some();
-        inside && !settled && matches!(next.code.as_str(), "P001" | "P003" | "P006" | "P007")
-    });
-    if fails {
+    if fails(&next, start..=end) {
         return error;
     }
     let (code, why) = (error.code.clone(), error.message.clone());
-    let sure = rows::same(&source[range.clone()], &text);
     let refused = words::respelled(&code, &error.module, source, at, why, vec![(range, text)]);
     if sure { refused.known() } else { refused }
 }
@@ -974,6 +1027,43 @@ fn finished_rows(
 const NO_LAMBDA: &str = "A function is no value. Give it a name as an equation of its own.";
 
 const PATHS: &str = "There is no ::. A module takes a point, as in store.find(x). A constructor stands alone, as in Paid.";
+
+/// What the parser of the core says in the first person, in the words of the Kit.
+const PLAIN: &[(&str, &str)] = &[
+    (
+        "Pattern\nmatch on the start",
+        "A pattern for a list ends with ..rest. It reads the start of the list, as in [x, ..rest].",
+    ),
+    (
+        "expecting elements after",
+        "A list ends with ..rest. Elements go before it, as in [x, ..rest]. An equation that calls itself puts one at the end.",
+    ),
+    (
+        "expecting a second list",
+        "A list has one ..rest, at its end. An equation that calls itself joins two lists.",
+    ),
+    ("after this spread", "A list is missing after the dots, as in [x, ..rest]."),
+    ("a '=' after", "A name is missing its =."),
+    ("an expression after", "An expression is missing after this."),
+    ("a pattern after", "A pattern is missing after this."),
+    ("a pattern here", "A pattern is a value, a name or a constructor."),
+    ("a type after", "A type is missing after this."),
+    ("a value after", "A value is missing after this."),
+    ("a type name here", "The name of a type is missing here. It starts with a capital letter."),
+    ("a lowercase name", "A name starts with a small letter."),
+    ("a name here", "A name is missing here."),
+    ("generic parameters", "The arguments of a type are missing here."),
+    ("`(` here", "( is missing here."),
+    ("a record update", "A pattern copies no record. Name the fields, as in Order(id, ..)."),
+];
+
+fn plain(text: &str) -> Option<&'static str> {
+    let first = ["I was", "I'm", "I don't", "I can't"];
+    first.iter().any(|start| text.contains(start)).then(|| {
+        let known = PLAIN.iter().find(|(said, _)| text.contains(said));
+        known.map_or("This cannot stand here.", |(_, ours)| ours)
+    })
+}
 
 /// The parser of the core lists the signs that it could read next. They belong to the
 /// lowered text, so name only the one that the author wrote.
@@ -994,6 +1084,9 @@ fn said(mut error: Diagnostic, source: &str) -> Diagnostic {
     } else if let Some(rest) = error.message.strip_prefix("Syntax error\n") {
         error.message = match written.filter(|text| !text.contains('\n')) {
             // The core explains it, in part for the language that it comes from.
+            _ if !rest.starts_with("I was not expecting this") && plain(rest).is_some() => {
+                plain(rest).unwrap_or_default().into()
+            }
             _ if !rest.starts_with("I was not expecting this") => {
                 let ours = |line: &&str| !line.to_lowercase().contains("gleam");
                 Message::compiler(&rest.lines().filter(ours).collect::<Vec<_>>().join("\n"))
@@ -1014,8 +1107,8 @@ pub fn parse(
     names: &names::Index,
 ) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
     let mut tokens = scan(module, source)?;
+    foreign::unneeded(module, source, &tokens)?;
     reserved::free(source, &mut tokens);
-    names::no_imports(module, &tokens)?;
     let types::Lowered {
         tokens: typed,
         data,
@@ -1026,7 +1119,13 @@ pub fn parse(
     if let Some(at) = tokens.windows(2).position(joined) {
         return Err(error(module, tokens[at].0, PATHS));
     }
-    canonical::surface(module, source, &tokens, data)?;
+    canonical::surface(
+        module,
+        source,
+        &tokens,
+        data,
+        policy.imports.contains("aiv/json"),
+    )?;
     if data {
         if inputs.is_some() {
             return Err(Diagnostic::project(
@@ -1036,25 +1135,13 @@ pub fn parse(
         }
         return Ok(None);
     }
-    for (at, token, end) in &tokens {
-        let slashes = match token {
-            Token::CommentNormal => 2,
-            Token::CommentDoc { .. } => 3,
-            Token::CommentModule => 4,
-            Token::String { .. } if source[*at as usize..*end as usize].contains(['\n', '\r']) => {
-                return Err(error(
-                    module,
-                    *at,
-                    "Keep strings on one physical line in equations.",
-                ));
-            }
-            _ => continue,
-        };
-        return Err(error(
-            module,
-            at.saturating_sub(slashes),
-            "Comments are forbidden in equation modules.",
-        ));
+    let long = |(at, token, end): &&Spanned| {
+        let string = matches!(token, Token::String { .. });
+        string && source[*at as usize..*end as usize].contains(['\n', '\r'])
+    };
+    if let Some((at, ..)) = tokens.iter().find(long) {
+        let why = "Keep strings on one physical line in equations.";
+        return Err(error(module, *at, why));
     }
     let names::Lowered { tokens, aliases } =
         names::lower(module, source, &typed, names, policy, false)?;
@@ -1103,7 +1190,15 @@ pub fn parse(
     let lines = declarations(source, &tokens);
     let scope = patterns::Scope::new(&lines, &policy.imports);
     for line in lines {
-        let equation = lower(module, line, policy, &mut out, &mut effects, &scope)?;
+        let equation = lower(
+            module,
+            source,
+            line,
+            policy,
+            &mut out,
+            &mut effects,
+            &scope,
+        )?;
         expected.push(Expected::Function(equation));
     }
     let mut ast =
@@ -1208,8 +1303,32 @@ pub fn parse(
         }
     }
     if let Some(inputs) = inputs {
-        canonical::contract_parameters(module, &ast, inputs)?;
+        canonical::contract_parameters(module, source, &ast, inputs)?;
         crate::inputs::bind(module, &mut ast, inputs)?;
     }
     Ok(Some((ast, effects)))
+}
+
+#[cfg(test)]
+mod tests {
+    /// The parser of the core has these texts, and an author of Aiv never reads one.
+    #[test]
+    fn no_text_of_the_parser_speaks_in_the_first_person() {
+        let parser = include_str!("../../../compiler/core/src/parse/error.rs");
+        let speaks = |text: &str| ["I was", "I'm", "I don't", "I can't"].iter().any(|i| text.contains(i));
+        let texts = parser.split('"').filter(|text| speaks(text) && !text.contains('\n'));
+        // Attributes, targets and imports are no part of Aiv.
+        let other = [
+            "definition", "target", "attribute", "either `/`", "constant expression",
+            "escape code", "this character", "I was not expecting this",
+        ];
+        let mut found = 0;
+        for text in texts.filter(|text| !other.iter().any(|other| text.contains(other))) {
+            let ours = super::plain(text).expect("a text in the first person");
+            assert_ne!(ours, "This cannot stand here.", "{text}");
+            assert!(!speaks(ours), "{ours}");
+            found += 1;
+        }
+        assert!(found > 15, "{found}");
+    }
 }

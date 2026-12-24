@@ -18,9 +18,8 @@
         "variants": [
           {
             "code": "fits item Item cap =",
-            "kind": "rejected",
-            "note": "The type is already in [inputs]. Do not repeat it.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "The type is already in [inputs]. Do not repeat it."
           },
           {
             "code": "fits cap item =",
@@ -152,9 +151,8 @@
         "variants": [
           {
             "code": "_ -> Commit()",
-            "kind": "rejected",
-            "note": "A constructor without fields takes no parentheses.",
-            "error": "T001"
+            "kind": "corrected",
+            "note": "A constructor without fields takes no parentheses."
           },
           {
             "code": "_ -> Commit(next)",

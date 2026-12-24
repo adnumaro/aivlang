@@ -74,13 +74,10 @@ fn contract_supplies_the_same_signature_as_full_annotations() {
     for source in [READ, UNUSED] {
         assert_eq!(describe(source, &config), baseline, "{source}");
     }
-    // The contract already says the types, so the header does not repeat them.
-    reject(&explicit, &config, "P007");
-    reject(
-        &explicit.replace("policy Policy", "policy"),
-        &config,
-        "P007",
-    );
+    // The contract already says the types, so a header that repeats them says nothing new.
+    assert_eq!(describe(&explicit, &config), baseline);
+    let one = explicit.replace("policy Policy", "policy");
+    assert_eq!(describe(&one, &config), baseline);
     // Neither field labels nor the existence of an authorized import choose a receiver.
     reject(READ, POLICY, "T001");
 }

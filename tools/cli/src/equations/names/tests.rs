@@ -39,7 +39,7 @@ fn faithful(module: &str, source: &str, read: &mut [usize; 3]) {
                 continue;
             }
             match super::super::rows::rewrite(&format!("{header}{mangled}\n"), 0) {
-                Some((_, text)) => {
+                Some((_, text, _)) => {
                     assert_eq!(text, body, "{module}\n{header}{mangled}");
                     read[1] += 1;
                 }

@@ -164,7 +164,8 @@ fn keys_are_static_and_unique_within_each_object_after_decoding() {
     ] {
         reject(source, "P004");
     }
-    reject(r#"main = #{k:1, "k":2}"#, "P007");
+    // The quotes around a name say nothing.
+    reject(r#"main = #{k:1, "k":2}"#, "P004");
     let d = reject("main =\n  k = 1\n  #{k:k, k:2}", "P004");
     assert_eq!(d["line"], 3);
     assert_eq!(d["column"], 10);

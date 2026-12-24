@@ -157,8 +157,7 @@
           },
           {
             "code": "f\"Zoé\"",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A template needs a value."
           }
         ]
@@ -188,8 +187,7 @@
           },
           {
             "code": "(\"B\",\"north\")",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "Parentheses alone only group one value. A tuple starts with #."
           }
         ]
@@ -263,8 +261,7 @@
           },
           {
             "code": "[\"Ada\", ...queue]",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The spread has two dots."
           },
           {
@@ -275,8 +272,7 @@
           },
           {
             "code": "[\"Ada\"] ++ queue",
-            "kind": "rejected",
-            "error": "P001",
+            "kind": "corrected",
             "note": "No operator joins two lists."
           }
         ]
@@ -300,8 +296,7 @@
           },
           {
             "code": "[name, ...]",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The spread has two dots."
           }
         ]
@@ -327,14 +322,12 @@
           },
           {
             "code": "[x, ...rest]",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The spread has two dots."
           },
           {
             "code": "[x | rest]",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The pattern of Erlang and Elixir."
           },
           {
@@ -394,8 +387,7 @@
           },
           {
             "code": "1 || 2 -> \"front\"",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "Two bars combine conditions, not patterns."
           }
         ]
@@ -417,8 +409,7 @@
           },
           {
             "code": "n when n > 2",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The word of Erlang and Elixir."
           },
           {
@@ -437,8 +428,7 @@
         "variants": [
           {
             "code": "case row {\n  1 | 2 -> \"front\"\n  n if n > 2 -> \"back\"\n  _ -> \"unknown\"\n}",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Indentation replaces the braces."
           },
           {
@@ -596,8 +586,7 @@
           },
           {
             "code": "Held name -> name",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "A pattern has the parentheses of the constructor."
           }
         ]
@@ -718,8 +707,7 @@
           },
           {
             "code": "Seat{row: \"B\", number: 7}",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The literal of other languages."
           }
         ]
@@ -855,8 +843,7 @@
           },
           {
             "code": "#{\"row\": \"B\", \"seat-no\": 7}",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A simple key has no quotes."
           },
           {
@@ -872,8 +859,7 @@
           },
           {
             "code": "{row: \"B\", \"seat-no\": 7}",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "An object starts with #."
           }
         ]
@@ -930,8 +916,7 @@
           },
           {
             "code": "json.get(json.get(data,\"seat\"),\"row\")",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A literal key on a variable has the short form."
           },
           {
@@ -942,8 +927,7 @@
           },
           {
             "code": "data @seat@row",
-            "kind": "rejected",
-            "error": "P004"
+            "kind": "corrected"
           },
           {
             "code": "data@seat(\"?\")@row",
@@ -953,8 +937,7 @@
           },
           {
             "code": "data@seat@\"row\"",
-            "kind": "rejected",
-            "error": "P004",
+            "kind": "corrected",
             "note": "A key in a path has no quotes."
           }
         ]

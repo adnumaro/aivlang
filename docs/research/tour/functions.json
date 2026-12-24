@@ -61,8 +61,7 @@
           },
           {
             "code": "frame(_) print",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The previous result needs no mark for its place."
           },
           {
@@ -111,14 +110,12 @@
         "variants": [
           {
             "code": "wrap (\"[\",\"]\")",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A space makes the parentheses a stage of their own."
           },
           {
             "code": "wrap(_,\"[\",\"]\")",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The previous result always comes first and has no mark."
           },
           {
@@ -422,8 +419,7 @@
         "variants": [
           {
             "code": "return line <> \" \" <> line",
-            "kind": "rejected",
-            "error": "P003"
+            "kind": "corrected"
           },
           {
             "code": "(line <> \" \" <> line)",
@@ -436,8 +432,7 @@
           },
           {
             "code": "{ line <> \" \" <> line }",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           }
         ]
       }
@@ -463,8 +458,7 @@
           },
           {
             "code": "if minutes < 10 -> \"Board\"",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "A row starts with its test."
           },
           {
@@ -487,8 +481,7 @@
         "variants": [
           {
             "code": "True -> \"Check back\"",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The fallback has no test."
           },
           {
@@ -560,8 +553,7 @@
           },
           {
             "code": "access open = open ? \"Enter\" : \"Wait\"",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The operator of other languages."
           },
           {
@@ -648,8 +640,7 @@
           },
           {
             "code": "(\"Lima\" |> label frame)",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A pipe is a complete result and has no parentheses around it."
           },
           {

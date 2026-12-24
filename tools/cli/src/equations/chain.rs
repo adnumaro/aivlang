@@ -26,6 +26,11 @@ pub(super) fn simple_arguments(args: &[Spanned], grouped: bool) -> bool {
     })
 }
 
+/// `_` stands for the value that a stage receives, in the first place.
+fn marks(argument: &[Spanned]) -> bool {
+    matches!(argument, [(_, Token::DiscardName { name }, _)] if name == "_")
+}
+
 fn stage_name(token: &Token) -> bool {
     matches!(token, Token::Name { .. } | Token::UpName { .. })
 }
@@ -77,7 +82,21 @@ pub(super) fn expand(
             || t.guard_precedence().is_some()
     })?;
     if !top.contains(&split) {
-        return Err(error(module, marker, FORM));
+        // The parentheses hold the whole row, so they say nothing.
+        let mut depth = 0i32;
+        let close = body.iter().position(|t| {
+            depth += i32::from(t.1 == LeftParen) - i32::from(t.1 == RightParen);
+            depth == 0
+        });
+        let whole = body[0].1 == LeftParen && close == Some(body.len() - 1);
+        let range = |t: &Spanned| (t.0 as usize..t.2 as usize, "".into());
+        return Err(match whole && body[0].0 < body[0].2 {
+            true => {
+                let changes = vec![range(&body[0]), range(&body[body.len() - 1])];
+                respelled("P007", module, source, marker as usize, FORM, changes).known()
+            }
+            false => error(module, marker, FORM),
+        });
     }
     let mut start = 0;
     let mut first_end = split;
@@ -155,10 +174,15 @@ pub(super) fn expand(
                 && body[split].0 < body[split].2
             {
                 let close = rest[last.end].2 as usize;
-                let text = &source[rest[first.start].0 as usize..rest[last.end - 1].2 as usize];
+                // `f(_, y)` marks the place of the value, which is the first one here.
+                let first = first.start + 2 * usize::from(marks(&rest[first.clone()]));
+                let text = match first < last.end {
+                    true => format!(",{}", &source[rest[first].0 as usize..rest[last.end - 1].2 as usize]),
+                    false => "".into(),
+                };
                 let input = inputs.last().expect("an input").2 as usize;
                 let changes = vec![
-                    (input..input, format!(",{text}")),
+                    (input..input, text),
                     (rest[n - 1].2 as usize..close, "".into()),
                 ];
                 let why = "The first stage takes all its inputs before the pipe.";
@@ -176,7 +200,20 @@ pub(super) fn expand(
             // fail the literal/variable check before its closing parenthesis.
             let args = &rest[n + 1..];
             let end = args.iter().position(|t| t.1 == RightParen).unwrap();
-            if *at != rest[n - 1].2 || !simple_arguments(&args[..end], false) {
+            let marked = end > 0 && marks(&args[..args[..end].iter().position(|t| t.1 == Comma).unwrap_or(end)]);
+            let plain = &args[(2 * usize::from(marked)).min(end)..end];
+            let spaced = *at != rest[n - 1].2;
+            if (spaced || marked) && (plain.is_empty() || simple_arguments(plain, false)) {
+                let from = rest[n - 1].2 as usize;
+                let (to, open) = match plain.first() {
+                    Some(first) => (first.0 as usize, "("),
+                    None => (args[end].2 as usize, ""),
+                };
+                let changes = vec![(from..to, open.into())];
+                let refused = respelled("P007", module, source, *at as usize, EXTRA, changes);
+                return Err(refused.known());
+            }
+            if !simple_arguments(&args[..end], false) {
                 return Err(error(module, *at, EXTRA));
             }
             n += end + 2;

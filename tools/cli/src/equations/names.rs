@@ -2,7 +2,7 @@
 //! exactly one authorised module declares it. A value with two or more fields is
 //! built and matched by field name. Both rules insert zero-width tokens only, so
 //! every later pass sees the tree of a program with every module written out.
-use super::{Diagnostic, Policy, Spanned, Token, canonical, declarations, reserved, scan, types};
+use super::{Diagnostic, Policy, Spanned, Token, canonical, declarations, foreign, reserved, scan, types};
 use crate::{
     inputs, once,
     outbound::{self, Destinations},
@@ -141,17 +141,6 @@ fn library(path: &str, destinations: &Destinations) -> Option<Cow<'static, str>>
 }
 
 /// aiv.toml authorises modules, and each name selects one of them.
-pub(super) fn no_imports(module: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
-    match tokens.iter().find(|t| t.1 == Token::Import) {
-        Some((at, _, _)) => Err(canonical::error(
-            module,
-            *at,
-            "Omit import lines. Each name selects its authorised module.",
-        )),
-        None => Ok(()),
-    }
-}
-
 impl Index {
     /// Read declarations only. A type module that does not parse fails here, before
     /// another module could report its names as unknown.
@@ -196,15 +185,15 @@ impl Index {
         policy: Option<&Policy>,
     ) -> Result<(), Diagnostic> {
         let mut tokens = scan(name, source)?;
+        foreign::unneeded(name, source, &tokens)?;
         reserved::free(source, &mut tokens);
-        no_imports(name, &tokens)?;
         let lowered = types::lower(name, source, &tokens)?;
         let lines = declarations(source, &lowered.tokens);
         let own = variants(source, &lines);
         self.2
             .extend(records(&lines).map(|record| (name.to_owned(), record)));
         if lowered.data {
-            canonical::surface(name, source, &tokens, true)?;
+            canonical::surface(name, source, &tokens, true, false)?;
             self.0.insert(name.to_owned(), own);
         } else {
             let equations = lines.iter().filter_map(|line| match &line[0].1 {

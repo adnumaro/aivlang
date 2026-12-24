@@ -73,8 +73,7 @@
           },
           {
             "code": "board(town: \"Lima\",gate: \"B2\")",
-            "kind": "rejected",
-            "error": "T001",
+            "kind": "corrected",
             "note": "Only the fields of a constructor have names."
           },
           {
@@ -131,8 +130,7 @@
           },
           {
             "code": "fare student Boolean count price =",
-            "kind": "rejected",
-            "error": "T001"
+            "kind": "corrected"
           }
         ]
       },
@@ -215,8 +213,7 @@
           },
           {
             "code": "row seat (String, Int) =",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "A tuple type starts with #."
           },
           {
@@ -306,13 +303,11 @@
           },
           {
             "code": "first xs List<a> fallback =",
-            "kind": "rejected",
-            "error": "P003"
+            "kind": "corrected"
           },
           {
             "code": "first xs [a] fallback =",
-            "kind": "rejected",
-            "error": "P003"
+            "kind": "corrected"
           },
           {
             "code": "first xs List(String) fallback =",

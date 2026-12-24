@@ -150,7 +150,8 @@ fn errors_point_into_the_source_as_it_was_written() {
         let dir = project(&format!("main = case 1\r\n{arms}"), "", &[]);
         assert_eq!(place(&reject(&dir, code)), at, "{arms}");
     }
-    let import = project("import aiv/console\nmain!Print = print(\"ok\")", PRINT, &[]);
+    let import = "import aiv/console.{print}\nmain!Print = print(\"ok\")";
+    let import = project(import, PRINT, &[]);
     assert_eq!(place(&reject(&import, "P007")), (1, 1));
 }
 
@@ -360,7 +361,9 @@ fn an_input_contract_and_an_annotation_do_not_repeat_each_other() {
     let bare = source.replace(" Problem =", " =");
     let policy = DOMAIN.to_owned() + "\n[inputs]\n'main.explain'=['problem:domain.Problem']";
     accept(&project(source, DOMAIN, &types));
-    reject(&project(source, &policy, &types), "P007");
+    accept(&project(source, &policy, &types));
+    let other = source.replace("problem Problem", "problem Fault");
+    reject(&project(&other, &policy, &types), "P007");
     accept(&project(&bare, &policy, &types));
     let fault = bare.replace("Problem(", "Fault(");
     reject(&project(&fault, &policy, &types), "T001");
@@ -409,8 +412,8 @@ fn an_edit_is_checked_with_the_project_and_never_written() {
         assert!(!out.status.success(), "{out:?}");
         serde_json::from_slice::<Value>(&out.stderr).unwrap()
     };
-    refused(kit(dir.path(), &["fill", "main.main"], "false"));
-    let batch = json!([{"operation":"main.main","base":ticket["base"],"body":"case 0 { 0 -> False _ -> True }"}]);
+    refused(kit(dir.path(), &["fill", "main.main"], "falsey"));
+    let batch = json!([{"operation":"main.main","base":ticket["base"],"body":"case 0 { 0 -> }"}]);
     let args = ["compose", "--allow", "main.main"];
     let d = refused(kit(dir.path(), &args, &batch.to_string()));
     assert!(d["code"].as_str().unwrap().starts_with("P0"), "{d}");

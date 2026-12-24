@@ -312,7 +312,9 @@ fn annotations_resolve_records_without_weakening_nominal_types() {
     app(":Gate", policy).reject("T001", 3);
     let inputs = format!("{policy}\n[inputs]\n\"main.label\"=['seat:domain.Seat']");
     app("", &inputs).run("A");
-    app(" Seat", &inputs).reject("P007", 4);
+    // The contract says it already.
+    app(" Seat", &inputs).run("A");
+    app(" Gate", &inputs).reject("P007", 4);
     let explicit = BOARD.replace("town gate", "town String gate String");
     // <> already says that both are String.
     console(&format!(

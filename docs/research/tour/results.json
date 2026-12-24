@@ -19,14 +19,12 @@
           },
           {
             "code": "Error \"missing\"",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "A constructor holds its field in parentheses."
           },
           {
             "code": "Err(\"missing\")",
-            "kind": "rejected",
-            "error": "T001",
+            "kind": "corrected",
             "note": "The name of other languages."
           },
           {
@@ -54,8 +52,7 @@
           },
           {
             "code": "Err(code)",
-            "kind": "rejected",
-            "error": "T001"
+            "kind": "corrected"
           },
           {
             "code": "Error(code, _)",

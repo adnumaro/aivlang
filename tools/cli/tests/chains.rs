@@ -133,8 +133,6 @@ fn fixed_arguments_have_one_spelling_and_a_complete_source_span() {
         "(inc(1)),2 |> add inc",
         "add(inc(1),(2))",
         "inc(1),((2)) |> add inc",
-        "1 |> inc add (2)",
-        "1 |> inc add(_)",
         "1 |> inc add(1+1)",
         "1 |> inc add(inc(1))",
         "1 |> inc add((2))",
@@ -151,6 +149,11 @@ fn fixed_arguments_have_one_spelling_and_a_complete_source_span() {
         ("add(inc(1),2)", "1 |> inc add(2)"),
         ("add(inc(1),-2)", "1 |> inc add(-2)"),
         ("1 |> inc add(2,)", "1 |> inc add(2)"),
+        ("1 |> inc add (2)", "1 |> inc add(2)"),
+        // `_` stands for the value that the stage receives anyway.
+        ("1 |> inc add(_,2)", "1 |> inc add(2)"),
+        ("1 |> inc(_) inc", "1 |> inc inc"),
+        ("(1 |> inc inc)", "1 |> inc inc"),
     ] {
         assert_eq!(corrected(&project(&program(body), "")), program(chain));
     }
@@ -299,10 +302,9 @@ fn reject_ambiguous_chains_and_point_to_the_malformed_stage() {
         "1,,2 |> add inc",
         "1,_ |> add inc",
         "a:1,2 |> add inc",
-        "1 |> inc add(_,2)",
+        "1 |> inc add(2,_)",
         "(inc)(1) |> inc inc",
         "inc(1 |> inc inc)",
-        "(1 |> inc inc)",
         "[1 |> inc inc]",
         "True -> 1 |> inc inc\n  _ -> 0",
         "1 |> inc inc + 2",

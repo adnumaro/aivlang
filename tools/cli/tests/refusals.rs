@@ -726,6 +726,10 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
             "main = f(1)\nf n =\n  n > 9 -> 0\n  _ ->\n    y = n + 1\n    case y > 3\n      True -> 1\n      False -> case y > 2\n        True -> 2\n        False -> 3\n",
         ),
         (
+            "main = f(1)\nf n = n > 2 ? \"a\" : \"b\"\n",
+            "main = f(1)\nf n =\n  n > 2 -> \"a\"\n  _ -> \"b\"\n",
+        ),
+        (
             "main!Print = println(\"a\")\n",
             "main!Print = print(\"a\")\n",
         ),
@@ -746,10 +750,6 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
     }
     for (main, says) in [
         ("main = Order::new(1)", "There is no ::."),
-        (
-            "main = f(1)\nf n = n > 2 ? \"a\" : \"b\"",
-            "There is no if.",
-        ),
         ("main = f(1)\nf n = n + ", "no value on its right side"),
         (
             "main = f(1)\nf n = case n\n  1 ->\n  _ -> 2",

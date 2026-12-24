@@ -3,7 +3,7 @@
 //! and drops it if anything is still wrong.
 use super::{Spanned, Token, declarations, scan};
 use aiv_core::parse::lexer::string_to_keyword;
-use std::ops::Range;
+use std::{collections::BTreeSet, ops::Range};
 
 type Text = std::string::String;
 
@@ -34,7 +34,7 @@ fn word<'a>(token: &'a Spanned) -> &'a str {
     }
 }
 
-fn ends(token: &Token) -> bool {
+pub(super) fn ends(token: &Token) -> bool {
     use Token::*;
     matches!(
         token,
@@ -51,7 +51,7 @@ fn ends(token: &Token) -> bool {
     )
 }
 
-fn starts(token: &Token) -> bool {
+pub(super) fn starts(token: &Token) -> bool {
     use Token::*;
     matches!(
         token,
@@ -337,6 +337,8 @@ impl<'a> Reader<'a> {
             {
                 self.bindings(range)
             }
+            // `if x > 1 -> "a"` is a row with a word too much.
+            If if self.row_arrow(range.clone()) => self.rows(range),
             If => self.choice(range),
             Case => self.case(range),
             Name { name }
@@ -351,8 +353,36 @@ impl<'a> Reader<'a> {
             {
                 self.rows(range)
             }
-            _ => self.expression(range).map(Body::Expression),
+            _ => match self.ternary(range.clone()) {
+                Some(body) => Some(body),
+                None => self.expression(range).map(Body::Expression),
+            },
         }
+    }
+
+    /// Whether the first row has an arrow after its `if`, and no `then`.
+    fn row_arrow(&self, range: Range<usize>) -> bool {
+        use Token::*;
+        let end = self.find(range, |i| {
+            matches!(self.tokens[i].1, RArrow | NewLine | LeftBrace) || word(&self.tokens[i]) == "then"
+        });
+        end.is_some_and(|i| self.tokens[i].1 == RArrow)
+    }
+
+    /// `a ? b : c`. A `?` after a value is no hole.
+    fn ternary(&self, range: Range<usize>) -> Option<Body> {
+        use Token::*;
+        let sign = self.find(range.clone(), |i| self.tokens[i].1 == Todo)?;
+        let value = sign > range.start && ends(&self.tokens[sign - 1].1);
+        let other = self.find(sign + 1..range.end, |i| self.tokens[i].1 == Colon)?;
+        let condition = self.expression(range.start..sign).filter(|_| value)?;
+        let first = self.expression(sign + 1..other)?;
+        let mut rows = vec![(Some(condition), Body::Expression(first))];
+        match self.body(other + 1..range.end)? {
+            Body::Conditions(more) => rows.extend(more),
+            last => rows.push((None, last)),
+        }
+        Some(Body::Conditions(rows))
     }
 
     /// Whether this brace opens the fields of a constructor.
@@ -477,7 +507,8 @@ impl<'a> Reader<'a> {
         if !range.is_empty() && self.tokens[range.start].1 == Token::Vbar {
             range = self.trim(range.start + 1..range.end);
         }
-        match self.find(range.clone(), |i| self.tokens[i].1 == Token::If) {
+        let guard = |i: usize| self.tokens[i].1 == Token::If || word(&self.tokens[i]) == "when";
+        match self.find(range.clone(), guard) {
             Some(guard) => Some(format!(
                 "{} if {}",
                 self.expression(range.start..guard)?,
@@ -573,6 +604,16 @@ impl<'a> Reader<'a> {
         use Token::*;
         let whole = range.clone();
         let mut items = self.items(range)?;
+        for (head, _) in &mut items {
+            let Some(head) = head else { continue };
+            // `if x > 1 -> "a"`, or `else if`.
+            let starts = |i: usize| self.tokens[head.start..head.end].get(i).map(|t| &t.1);
+            head.start += match (starts(0), starts(1)) {
+                (Some(Else), Some(If)) => 2,
+                (Some(If), _) => 1,
+                _ => 0,
+            };
+        }
         // A binding between two conditions serves the rows below it only.
         let binding = |i: usize| {
             let (head, row) = &items[i];
@@ -756,121 +797,326 @@ pub(super) fn fallback(source: &str, at: usize) -> Option<(Range<usize>, Text)> 
     Some((tokens[start].0 as usize..close as usize, text))
 }
 
-/// Whether the rows of an equation say what its author wrote, only in another layout. The
-/// words and signs are the same and every row that stood apart still does. With one level of
-/// rows nothing but the layout decides where a row belongs.
-pub(super) fn same(from: &str, to: &str) -> bool {
+/// Whether the rows of an equation say what its author wrote, in another layout or with the
+/// words of another language. Both have the same normal form, and every row that stood apart
+/// still does. A name in `own` is a name of this module and no such word.
+fn same(from: &str, to: &str, own: &BTreeSet<&str>) -> bool {
     use Token::*;
-    let (Ok(mut from), Ok(to)) = (scan("", from), scan("", to)) else {
+    let (Ok(from), Ok(to)) = (scan("", from), scan("", to)) else {
         return false;
     };
-    let start = from.iter().position(|t| t.1 != NewLine);
-    from.drain(..start.unwrap_or(0));
-    let count = |select: fn(&Token) -> bool| to.iter().filter(|t| select(&t.1)).count();
+    let start = from.iter().position(|t| t.1 != NewLine).unwrap_or(0);
+    let from = &from[start..];
+    let choices = Plain::new(from, own, false).choices();
+    let (from, closed) = Plain::new(from, own, choices).read();
+    let (to, _) = Plain::new(&to, own, choices).read();
+    let count = |select: fn(&Token) -> bool| to.iter().filter(|t| select(t)).count();
+    // Without braces only the indentation says which case a row belongs to, or whether it
+    // follows a name for a value.
     let cases = count(|t| *t == Case);
-    if cases > 1 || cases == 1 && count(|t| *t == Equal) > 0 {
+    if closed < cases && (cases > 1 || count(|t| *t == Equal) > 0) {
         return false;
     }
-    if cases == 0 && from.iter().any(|t| t.1 == If) {
-        let one_row = !from.iter().any(|t| t.1 == NewLine);
-        return one_row && choice(&from) == choice(&to);
-    }
-    // Braces around the whole body say nothing.
-    while let [(_, LeftBrace, _), .., (_, RightBrace, _)] = from.as_slice() {
-        let mut depth = 0;
-        let close = from.iter().position(|t| {
-            depth += i32::from(t.1 == LeftBrace) - i32::from(t.1 == RightBrace);
-            depth == 0
-        });
-        if close != Some(from.len() - 1) {
-            break;
-        }
-        from = from[1..from.len() - 1].to_vec();
-    }
-    let (from, to) = (plain(&from), plain(&to));
     let mut from = from.iter().peekable();
-    for token in to {
-        match from.next_if(|next| **next == token) {
+    for token in &to {
+        match from.next_if(|next| *next == token) {
             Some(_) => {}
-            None if token == NewLine => {}
+            None if *token == NewLine => {}
             None => return false,
         }
     }
     from.next().is_none()
 }
 
-/// The conditions and results of `if a then b else c`, or of the rows that say the same.
-fn choice(tokens: &[Spanned]) -> Vec<Token> {
-    use Token::*;
-    let mut objects = Vec::new();
-    let mut found: Vec<Token> = Vec::new();
-    for (i, token) in tokens.iter().enumerate() {
-        let kept = match &token.1 {
-            LeftBrace => {
-                objects.push(i > 0 && tokens[i - 1].1 == Hash);
-                objects.last() == Some(&true)
-            }
-            RightBrace => objects.pop() == Some(true),
-            NewLine | If | Else | RArrow => false,
-            DiscardName { .. } => !matches!(tokens.get(i + 1), Some((_, RArrow, _))),
-            _ => word(token) != "then",
-        };
-        if kept {
-            found.push(token.1.clone());
-        }
-    }
-    found
+/// The words and signs that decide what an equation does, as Aiv writes them, and a
+/// `NewLine` where one row ends and another starts.
+struct Plain<'a> {
+    tokens: &'a [Spanned],
+    own: &'a BTreeSet<&'a str>,
+    /// The author chooses with `if`, so every `case` on a condition says the same.
+    choices: bool,
+    found: Vec<Token>,
+    /// What closes each open delimiter. Braces that only hold rows close with nothing.
+    open: Vec<Close>,
+    /// An `if` before its result.
+    asks: bool,
 }
 
-/// The words and signs that decide what an equation does, and a `NewLine` where one row ends
-/// and another starts.
-fn plain(tokens: &[Spanned]) -> Vec<Token> {
-    use Token::*;
-    let next = |i: usize| tokens[i + 1..].iter().find(|t| t.1 != NewLine);
-    let mut found: Vec<Token> = Vec::new();
-    let mut depth = 0usize;
-    // A chain writes its pipe once, and its stages take no empty parentheses.
-    let mut piped = false;
-    let mut skip = 0;
-    for (i, token) in tokens.iter().enumerate() {
-        if i < skip {
-            continue;
-        }
-        let closes = |t: &Token| matches!(t, RightParen | RightSquare | RightBrace);
-        match &token.1 {
-            LeftParen if piped && depth == 0 && next(i).is_some_and(|t| t.1 == RightParen) => {
-                skip = i + 2;
-                continue;
-            }
-            LeftParen | LeftSquare | LeftBrace => depth += 1,
-            token if closes(token) => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-        let kept = match &token.1 {
-            NewLine => {
-                let apart = depth == 0 && next(i).is_some_and(|t| !continues(t));
-                let apart = apart && found.last().is_some_and(ends);
-                piped &= !apart;
-                apart
-            }
-            Let => false,
-            Comma => next(i).is_some_and(|t| !closes(&t.1)) || !found.last().is_some_and(ends),
-            Pipe if depth == 0 => !std::mem::replace(&mut piped, true),
-            Equal | RArrow if depth == 0 => {
-                piped = false;
-                true
-            }
-            _ => true,
-        };
-        if kept {
-            found.push(token.1.clone());
+#[derive(PartialEq)]
+enum Close {
+    With(Token),
+    /// The parentheses of `!(x == 1)`.
+    Group,
+    Rows,
+}
+
+impl<'a> Plain<'a> {
+    fn new(tokens: &'a [Spanned], own: &'a BTreeSet<&'a str>, choices: bool) -> Self {
+        let (found, open) = (Vec::new(), Vec::new());
+        Self {
+            tokens,
+            own,
+            choices,
+            found,
+            open,
+            asks: false,
         }
     }
-    found
+
+    /// The next token on this row or a later one.
+    fn next(&self, i: usize) -> Option<usize> {
+        let rest = self.tokens.get(i + 1..)?;
+        Some(i + 1 + rest.iter().position(|t| t.1 != Token::NewLine)?)
+    }
+
+    fn is(&self, i: Option<usize>, token: &Token) -> bool {
+        i.is_some_and(|i| self.tokens[i].1 == *token)
+    }
+
+    /// The word of another language here, unless it is a name of this module.
+    fn word(&self, i: usize) -> &'a str {
+        let word = word(&self.tokens[i]);
+        if self.own.contains(word) { "" } else { word }
+    }
+
+    fn top(&self) -> bool {
+        self.open.iter().all(|close| *close == Close::Rows)
+    }
+
+    /// Whether an expression starts here.
+    fn fresh(&self) -> bool {
+        use Token::*;
+        matches!(self.found.last(), None | Some(NewLine | Equal | RArrow))
+    }
+
+    fn operand(&self) -> bool {
+        self.found.last().is_some_and(ends)
+    }
+
+    /// Whether this row goes on to a sign that ends a condition.
+    fn condition(&self, i: usize) -> bool {
+        use Token::*;
+        let mut depth = 0usize;
+        for (i, token) in self.tokens.iter().enumerate().skip(i) {
+            match &token.1 {
+                LeftParen | LeftSquare | LeftBrace => depth += 1,
+                RightParen | RightSquare | RightBrace if depth == 0 => return false,
+                RightParen | RightSquare | RightBrace => depth -= 1,
+                NewLine if depth == 0 => return false,
+                RArrow | Todo if depth == 0 => return true,
+                Name { .. } if depth == 0 && self.word(i) == "then" => return true,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// Whether the author chooses with `if` or with `a ? b : c`.
+    fn choices(mut self) -> bool {
+        use Token::*;
+        let start = |i: usize| {
+            let before = self.tokens[..i].iter().rfind(|t| t.1 != NewLine);
+            let row = i > 0 && self.tokens[i - 1].1 == NewLine;
+            row || before.is_none_or(|t| matches!(t.1, Equal | RArrow | Else | LeftBrace))
+                || before.is_some_and(|t| word(t) == "then")
+        };
+        let ternary = |i: usize| i > 0 && ends(&self.tokens[i - 1].1) && self.condition(i);
+        let mut all = self.tokens.iter().enumerate();
+        let found = all.any(|(i, t)| t.1 == If && start(i) || t.1 == Todo && ternary(i));
+        self.found.clear();
+        found
+    }
+
+    /// The normal form, and how many cases hold their rows in braces.
+    fn read(mut self) -> (Vec<Token>, usize) {
+        use Token::*;
+        let fallback = || DiscardName { name: "_".into() };
+        let mut closed = 0;
+        let mut skip = 0;
+        // A chain writes its pipe once, and its stages take no empty parentheses.
+        let mut piped = false;
+        // A `case` before its rows, and an `else` before its `if`.
+        let (mut subject, mut again) = (false, false);
+        for i in 0..self.tokens.len() {
+            if i < skip {
+                continue;
+            }
+            let next = self.next(i);
+            let top = self.top();
+            let closes = |i: usize| matches!(self.tokens[i].1, RightParen | RightSquare | RightBrace);
+            // A condition of the author stands in a case that the Kit wrote.
+            let answer = |i: usize| {
+                let yes = match &self.tokens[i].1 {
+                    UpName { name } if name == "True" => true,
+                    UpName { name } if name == "False" => false,
+                    _ => return None,
+                };
+                (self.choices && self.is(Some(i + 1), &RArrow)).then_some(yes)
+            };
+            let kept = match &self.tokens[i].1 {
+                NewLine => {
+                    let apart = top
+                        && next.is_some_and(|i| !continues(&self.tokens[i]) && answer(i).is_none())
+                        && self.operand();
+                    piped &= !apart;
+                    apart.then_some(NewLine)
+                }
+                Let => None,
+                LeftBrace => {
+                    let before = i.checked_sub(1).map(|i| &self.tokens[i].1);
+                    let inside = self.tokens.get(i + 1..i + 3);
+                    let field = matches!(
+                        inside,
+                        Some([(_, Name { .. }, _), (_, Colon | Comma | RightBrace, _)])
+                    );
+                    match before {
+                        Some(Hash) => {
+                            self.open.push(Close::With(RightBrace));
+                            Some(LeftBrace)
+                        }
+                        Some(UpName { .. }) if field => {
+                            self.open.push(Close::With(RightParen));
+                            Some(LeftParen)
+                        }
+                        _ if self.asks && top => {
+                            self.asks = false;
+                            self.open.push(Close::Rows);
+                            Some(RArrow)
+                        }
+                        _ if top && (subject || self.fresh()) => {
+                            closed += usize::from(subject);
+                            subject = false;
+                            self.open.push(Close::Rows);
+                            None
+                        }
+                        _ => {
+                            self.open.push(Close::With(RightBrace));
+                            Some(LeftBrace)
+                        }
+                    }
+                }
+                LeftParen if piped && top && self.is(next, &RightParen) => {
+                    skip = i + 2;
+                    continue;
+                }
+                LeftParen if self.found.last() == Some(&Bang) => {
+                    self.open.push(Close::Group);
+                    None
+                }
+                LeftParen => {
+                    self.open.push(Close::With(RightParen));
+                    Some(LeftParen)
+                }
+                LeftSquare => {
+                    self.open.push(Close::With(RightSquare));
+                    Some(LeftSquare)
+                }
+                RightParen | RightSquare | RightBrace => match self.open.pop() {
+                    Some(Close::With(token)) => Some(token),
+                    _ => None,
+                },
+                Comma => {
+                    // A comma can also end a row, as in the match of another language.
+                    let row = self.found.iter().rev().take_while(|t| **t != NewLine);
+                    let result = top && row.into_iter().any(|t| *t == RArrow);
+                    let ends_row = next.is_none_or(|i| self.condition(i));
+                    let last = next.is_none_or(closes) && self.operand();
+                    (!last && !(result && ends_row)).then_some(Comma)
+                }
+                Pipe if top => (!std::mem::replace(&mut piped, true)).then_some(Pipe),
+                Equal if top => {
+                    piped = false;
+                    let bound = i.checked_sub(2).is_some_and(|i| self.tokens[i].1 == Let);
+                    let compares = !bound && (self.asks || self.condition(i));
+                    Some(if compares { EqualEqual } else { Equal })
+                }
+                RArrow if top => {
+                    (piped, subject, self.asks) = (false, false, false);
+                    Some(RArrow)
+                }
+                // `a ? b : c`
+                Todo if self.choices && top && self.operand() => Some(RArrow),
+                Colon if self.choices && top => match self.condition(i) {
+                    true => None,
+                    false => {
+                        self.found.push(fallback());
+                        Some(RArrow)
+                    }
+                },
+                If if self.fresh() || again => {
+                    (self.asks, again) = (true, false);
+                    None
+                }
+                Else => {
+                    let block = next.filter(|i| self.tokens[*i].1 == LeftBrace);
+                    let inner = block.and_then(|block| self.next(block));
+                    if self.is(next, &If) {
+                        again = true;
+                    } else if self.is(inner, &If) {
+                        again = true;
+                        self.open.push(Close::Rows);
+                        skip = inner.unwrap_or(skip);
+                    } else {
+                        self.found.push(fallback());
+                        if !self.is(next, &RArrow) {
+                            self.found.push(RArrow);
+                        }
+                    }
+                    None
+                }
+                Case => {
+                    subject = true;
+                    (!self.choices).then_some(Case)
+                }
+                UpName { .. } if answer(i).is_some() => {
+                    (answer(i) == Some(false)).then(fallback)
+                }
+                token @ Name { .. } => match self.word(i) {
+                    "and" if self.operand() => Some(AmperAmper),
+                    "or" if self.operand() => Some(VbarVbar),
+                    "rem" if self.operand() => Some(Percent),
+                    "not" if !self.operand() => Some(Bang),
+                    "then" if self.asks => {
+                        self.asks = false;
+                        Some(RArrow)
+                    }
+                    "when" if top && self.operand() && self.condition(i) => Some(If),
+                    "match" | "switch" if self.fresh() && self.seam(i) => {
+                        subject = true;
+                        Some(Case)
+                    }
+                    "return" if self.fresh() && self.seam(i) && self.last(i) => None,
+                    _ => Some(token.clone()),
+                },
+                token => Some(token.clone()),
+            };
+            self.found.extend(kept);
+        }
+        (self.found, closed)
+    }
+
+    /// Whether a word stands before a value and calls nothing.
+    fn seam(&self, i: usize) -> bool {
+        let next = self.tokens.get(i + 1);
+        next.is_some_and(|t| starts(&t.1) && (t.1 != Token::LeftParen || t.0 > self.tokens[i].2))
+    }
+
+    /// Whether this row is the last one of the body and no result of a condition.
+    fn last(&self, i: usize) -> bool {
+        use Token::*;
+        let rest = &self.tokens[i..];
+        let apart = |(k, t): (usize, &Spanned)| match t.1 {
+            RArrow | Else | If | Case | Equal => true,
+            NewLine => self.next(i + k).is_some_and(|i| !continues(&self.tokens[i])),
+            _ => false,
+        };
+        self.found.last() != Some(&RArrow) && !rest.iter().enumerate().any(apart)
+    }
 }
 
 /// The equation that holds this offset, in the rows of Aiv.
-pub(super) fn rewrite(source: &str, at: usize) -> Option<(Range<usize>, Text)> {
+/// It also tells whether they say the same for certain.
+pub(super) fn rewrite(source: &str, at: usize) -> Option<(Range<usize>, Text, bool)> {
     use Token::*;
     let tokens = scan("", source).ok()?;
     let lines = declarations(source, &tokens);
@@ -896,14 +1142,25 @@ pub(super) fn rewrite(source: &str, at: usize) -> Option<(Range<usize>, Text)> {
         Name { name } => Some(name.as_str()),
         _ => None,
     });
+    let parameters: Vec<&str> = parameters.collect();
+    let reader_parameters = parameters.clone();
     let reader = Reader {
         source,
         tokens: line,
         partner,
-        parameters: parameters.collect(),
+        parameters,
     };
     let body = reader.body(equal + 1..line.len())?;
     let range = line[equal].2 as usize..line[line.len() - 1].2 as usize;
     let text = equation(body)?;
-    (source[range.clone()] != *text).then_some((range, text))
+    let names = lines.iter().filter_map(|line| match &line[0].1 {
+        Name { name } => Some(name.as_str()),
+        _ => None,
+    });
+    let mut own: BTreeSet<&str> = names.collect();
+    own.extend(&reader_parameters);
+    let bound = line.windows(2).filter(|pair| pair[0].1 == Let);
+    own.extend(bound.map(|pair| word(&pair[1])));
+    let sure = same(&source[range.clone()], &text, &own);
+    (source[range.clone()] != *text).then_some((range, text, sure))
 }

@@ -105,9 +105,9 @@ test_value x =
   _ -> "bad""#,
         "ok\n",
     );
-    for plain in [r#"f"ok""#, r#"f"""#] {
-        reject(&format!("main = {plain}"), "P007");
-    }
+    run("main!Print = print(f\"ok\" <> f\"\")", "ok\n");
+    // In another language the braces hold a value.
+    reject("main n = f\"{n + 1}\"", "P007");
     run(
         "main!Print =\n  name = \"there\"\n  print(f\"Hi $name\")",
         "Hi there\n",
@@ -154,7 +154,7 @@ fn malformed_placeholders_report_the_dollar_in_original_columns() {
         assert_eq!(d["column"], prefix.chars().count() + 1);
     }
     reject("main = two(\"a\")\ntwo x = f\"$x\nline\"", "P003");
-    reject("main = two(\"a\")\ntwo x = f\"$x\" // comment", "P007");
+    reject("main = two(\"a\")\ntwo x = f\"$x\" /* comment */", "P003");
 }
 
 #[test]

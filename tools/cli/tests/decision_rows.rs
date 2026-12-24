@@ -126,7 +126,7 @@ fn bindings_require_simple_single_line_values_and_one_tail() {
         ("n = 1 2\n  n", "P003"),
         ("n = 1", "P007"),
         ("n = 1\n  m = n", "P007"),
-        ("n = 1 -> 2\n  _ -> 3", "P003"),
+        ("n = 1 -> 2\n  _ -> 3", "T001"),
         ("n = 1\n  n n", "P003"),
         ("n = 1\n  n\n  2", "P007"),
         ("n = 1\n  n > 0 -> 1\n  m = n\n  _ -> m", "P003"),
@@ -213,7 +213,7 @@ fn invalid_rows_cannot_escape_or_introduce_declarations() {
             "P007",
         ),
         ("x > 0 -> (1\n  _ -> 0)", "P003"),
-        ("x > 0 -> 1\n  _ -> 0 // hidden", "P007"),
+        ("x > 0 -> 1\n  _ -> 0 /* hidden */", "P003"),
     ] {
         reject(&format!("main = choose(0)\nchoose x =\n  {rows}"), code);
     }

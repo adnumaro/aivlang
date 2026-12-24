@@ -168,9 +168,8 @@
           },
           {
             "code": "Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: false, children: [])",
-            "kind": "rejected",
-            "note": "A Boolean has a capital letter.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "A Boolean has a capital letter."
           },
           {
             "code": "Action(style: \"primary\", label: \"Save story\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])",
@@ -271,9 +270,8 @@
           },
           {
             "code": "next.stage != \"draft\" and next.stage != \"ready\"",
-            "kind": "rejected",
-            "note": "Conditions join with && and ||.",
-            "error": "P003"
+            "kind": "corrected",
+            "note": "Conditions join with && and ||."
           }
         ]
       }
@@ -336,8 +334,7 @@
         "variants": [
           {
             "code": "step == 2 -> Empty()",
-            "kind": "rejected",
-            "error": "T001"
+            "kind": "corrected"
           },
           {
             "code": "step == 2 -> Nil",
@@ -605,8 +602,7 @@
           },
           {
             "code": "enabled && connected && dirty && not review && not busy",
-            "kind": "rejected",
-            "error": "P003"
+            "kind": "corrected"
           }
         ]
       },

@@ -335,16 +335,15 @@ fn a_finished_row_keeps_what_the_author_wrote() {
         ),
         ("x = 2 -> \"a\"", "x == 2 -> \"a\""),
     ] {
-        let (_, _, message) = refused(USER, &f(row));
-        let line = message.lines().find_map(|l| l.split_once(" Write "));
-        assert_eq!(line.map(|(_, line)| line), Some(finished), "{message}");
-        runs(&f(finished), "a\n");
+        for row in [row, finished] {
+            runs(&f(row), "a\n");
+        }
     }
     // Printing all of it and printing its start are two programs.
     let (_, _, message) = refused(USER, "main!Print =\n  s = \"a\"\n  print (s) <> \"!\"\n");
     assert!(message.contains("write print(s) <> \"!\"\n"), "{message}");
     assert!(message.ends_with("write print(s <> \"!\")"), "{message}");
-    let (_, _, message) = refused(USER, "main = [1] ++ [2]\n");
+    let (_, _, message) = refused(USER, "main = [1] ++ f(2)\nf x = [x]\n");
     assert!(!message.contains("Write "), "{message}");
 }
 
@@ -625,14 +624,6 @@ fn a_value_of_the_wrong_kind_names_the_slot_that_refuses_it() {
         (
             "main!Print = print(show(1, \"a\") <> \"b\")\nshow n s = f\"$s:d of $n:d\"\n",
             "show writes it as $s:d, and :d takes an Int.",
-        ),
-        (
-            "main!Print =\n  a = show(1)\n  print(a)\nshow s = f\"$s\"\n",
-            "show writes it as $s, and an Int needs $s:d.",
-        ),
-        (
-            "main!Print = 1 |> show print\nshow s = f\"$s\"\n",
-            "show writes it as $s, and an Int needs $s:d.",
         ),
     ] {
         let (code, line, message) = refused(USER, main);

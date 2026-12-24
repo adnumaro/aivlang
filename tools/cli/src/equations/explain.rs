@@ -264,6 +264,48 @@ fn slotted(source: &str, tokens: &[Spanned], at: usize, wanted: &str, given: &st
     None
 }
 
+/// `board(town: "Lima", gate: "B2")` with every parameter by its name and in its place.
+fn labelled(module: &str, source: &str, tokens: &[Spanned], at: usize) -> Option<Diagnostic> {
+    use Token::*;
+    let place = tokens.iter().position(|t| t.0 as usize == at)?;
+    let mut depth = 0usize;
+    let open = tokens[..place].iter().rposition(|t| {
+        match t.1 {
+            RightParen | RightSquare | RightBrace => depth += 1,
+            LeftParen | LeftSquare | LeftBrace if depth > 0 => depth -= 1,
+            LeftParen => return true,
+            _ => {}
+        }
+        false
+    })?;
+    let called = &tokens[open.checked_sub(1)?];
+    let qualified = open > 1 && tokens[open - 2].1 == Dot;
+    let lines = declarations(source, tokens);
+    let line = lines.iter().find(|line| line[0].1 == called.1 && !qualified)?;
+    let equal = line.iter().position(|t| matches!(t.1, Equal | Bang))?;
+    let header = &line[1..equal];
+    // The module of a type is no parameter, and neither is a type variable.
+    let names = header.iter().enumerate().filter_map(|(i, t)| match &t.1 {
+        Name { name } if !matches!(header.get(i + 1), Some((_, Dot, _))) => Some(name),
+        _ => None,
+    });
+    let parameters: Vec<_> = names.collect();
+    let arguments = super::names::arguments(tokens, open)?;
+    let labels: Option<Vec<_>> = arguments
+        .iter()
+        .map(|range| match &tokens[range.clone()] {
+            [(start, Name { name }, _), (_, Colon, _), (value, ..), ..] => {
+                Some((name, (*start as usize..*value as usize, Text::new())))
+            }
+            _ => None,
+        })
+        .collect();
+    let (labels, changes): (Vec<_>, Vec<_>) = labels?.into_iter().unzip();
+    let why = "Only the fields of a constructor have names.";
+    (labels == parameters)
+        .then(|| respelled("T001", module, source, at, why, changes).known())
+}
+
 /// `"a" + "b"`, as other languages join text.
 fn joined(module: &str, source: &str, plus: &Spanned) -> Diagnostic {
     let range = plus.0 as usize..plus.2 as usize;
@@ -314,7 +356,21 @@ pub(crate) fn explain(
     super::reserved::free(source, &mut tokens);
     let at = error.offset as usize;
     if error.message.starts_with("Unknown type for record access") {
-        return owner(&error.module, source, &tokens, at, index, policy).unwrap_or(error);
+        if let Some(better) = owner(&error.module, source, &tokens, at, index, policy) {
+            return better;
+        }
+        error.message = "Reading a field needs the type of the value. Give it to an equation whose parameter names the type.".into();
+        return error;
+    }
+    if error.message.starts_with("Recursive type") {
+        error.message = "This value would be a part of itself, so it has no type.".into();
+        return error;
+    }
+    if let Some(end) = error.message.find("Gleam is not object oriented") {
+        let start = error.message[..end].trim_end().to_owned();
+        let ours = "A value has no methods. Give it to a function, as in f(x).";
+        error.message = Message::compiler(&format!("{start}\n{ours}"));
+        return error;
     }
     if error
         .message
@@ -367,6 +423,41 @@ pub(crate) fn explain(
         )
         .into();
         return error;
+    }
+    // Names of other languages for what every module has.
+    if error.message.starts_with("Unknown variable") || error.message.starts_with("Unknown type") {
+        let names = [
+            ("Err", "Error"),
+            ("TRUE", "True"),
+            ("FALSE", "False"),
+            ("Boolean", "Bool"),
+            ("Integer", "Int"),
+        ];
+        let written = |name: &str| {
+            let rest = source[at..].strip_prefix(name);
+            rest.is_some_and(|rest| !rest.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+        };
+        let found = names.iter().find(|(name, _)| written(name));
+        if let Some((name, right)) = found.filter(|(name, _)| index.elsewhere(name).is_none()) {
+            let why = format!("There is no {name}. Aiv has {right}.");
+            let change = vec![(at..at + name.len(), (*right).to_owned())];
+            return respelled("T001", &error.module, source, at, why, change).known();
+        }
+    }
+    // `Paid()` for a value without fields.
+    if error.message.contains("being called as a function")
+        && let Some(i) = tokens.iter().position(|t| t.0 as usize == at)
+        && let [(_, Token::UpName { name }, end), (_, Token::LeftParen, _), (_, Token::RightParen, close), ..] =
+            &tokens[i..]
+    {
+        let why = format!("{name} has no fields, so it has no parentheses.");
+        let change = vec![(*end as usize..*close as usize, Text::new())];
+        return respelled("T001", &error.module, source, at, why, change).known();
+    }
+    if error.message.starts_with("Unexpected labelled argument")
+        && let Some(better) = labelled(&error.module, source, &tokens, at)
+    {
+        return better;
     }
     let absent = [
         "Unknown variable\nThe custom type variant constructor",
@@ -532,14 +623,6 @@ pub(crate) fn explain(
         {
             return joined(&error.module, source, &tokens[i]);
         }
-        if let Some(why) = slotted(source, &tokens, at, &wanted, &given) {
-            let first = match wanted.starts_with("fn(") {
-                true => "This stage gets another type than it takes.".to_owned(),
-                false => format!("Expected {wanted} and found {given}."),
-            };
-            error.message = format!("{first} {why}").into();
-            return error;
-        }
         let better = match own {
             Some(own) if wanted.starts_with("fn(String)") && given.starts_with("fn(Int)") => {
                 fit::stage(&error.module, source, &tokens, own.start)
@@ -552,6 +635,14 @@ pub(crate) fn explain(
         };
         if let Some(better) = better {
             return better;
+        }
+        if let Some(why) = slotted(source, &tokens, at, &wanted, &given) {
+            let first = match wanted.starts_with("fn(") {
+                true => "This stage gets another type than it takes.".to_owned(),
+                false => format!("Expected {wanted} and found {given}."),
+            };
+            error.message = format!("{first} {why}").into();
+            return error;
         }
         if wanted == "String" && given == "Int" {
             error.message =

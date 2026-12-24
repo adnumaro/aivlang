@@ -262,6 +262,102 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "shown =\n  half(4.0) == 2.0 -> \"yes\"\n  _ -> \"no\"\nhalf x = x *. 0.5\n",
         "yes",
     ),
+    // Words and signs of other languages.
+    (
+        "shown = say(True, false)\nsay a b =\n  a and not b or b = TRUE -> \"x\"\n  _ -> \"y\"\n",
+        "shown = say(True, False)\nsay a b =\n  a && !b || b == True -> \"x\"\n  _ -> \"y\"\n",
+        "x",
+    ),
+    (
+        "shown = say(2)\nsay n =\n  not n === 1 && n !== 3 -> \"x\"\n  True -> \"y\"\n",
+        "shown = say(2)\nsay n =\n  !(n == 1) && n != 3 -> \"x\"\n  _ -> \"y\"\n",
+        "x",
+    ),
+    (
+        "shown = say(7)\nsay n =\n  m = n rem +4\n  return f\"$m:d\"\n",
+        "shown = say(7)\nsay n =\n  m = n % 4\n  f\"$m:d\"\n",
+        "3",
+    ),
+    (
+        "shown =\n  25e-1 == 2.5 -> f\"yes\"\n  _ -> \"no\"\n",
+        "shown =\n  25.0e-1 == 2.5 -> \"yes\"\n  _ -> \"no\"\n",
+        "yes",
+    ),
+    (
+        "// What it shows.\nimport aiv/console\n\nshown = \"// a\" // one\n\n/// Two\n// rows.\n\nother = 1\n",
+        "shown = \"// a\"\n\nother = 1\n",
+        "// a",
+    ),
+    (
+        "shown = say(2)\nsay n =\n  if n > 3 {\n    m = n + 1\n    f\"$m:d\"\n  } else if n > 1 {\n    \"some\"\n  } else {\n    \"few\"\n  }\n",
+        "shown = say(2)\nsay n =\n  n > 3 ->\n    m = n + 1\n    f\"$m:d\"\n  n > 1 -> \"some\"\n  _ -> \"few\"\n",
+        "some",
+    ),
+    (
+        "shown = say(2)\nsay n =\n  m = if n > 1 then \"a\" else \"b\"\n  if n > 3 then m\n  else\n    if n > 2 then \"c\" else \"d\"\n",
+        "shown = say(2)\nsay n =\n  m = case n > 1\n    True -> \"a\"\n    False -> \"b\"\n  n > 3 -> m\n  n > 2 -> \"c\"\n  _ -> \"d\"\n",
+        "d",
+    ),
+    (
+        "shown = say(2)\nsay n = n > 3 ? \"a\" : n > 1 ? \"b\" : \"c\"\n",
+        "shown = say(2)\nsay n =\n  n > 3 -> \"a\"\n  n > 1 -> \"b\"\n  _ -> \"c\"\n",
+        "b",
+    ),
+    (
+        "shown = say(2)\nsay n =\n  if n > 3 -> \"a\"\n  _ -> \"b\"\n",
+        "shown = say(2)\nsay n =\n  n > 3 -> \"a\"\n  _ -> \"b\"\n",
+        "b",
+    ),
+    (
+        "shown = say(2)\nsay n = match n {\n  1 || 2 => \"a\",\n  m when m > 4 => \"b\",\n  _ => \"c\",\n}\n",
+        "shown = say(2)\nsay n = case n\n  1 | 2 -> \"a\"\n  m if m > 4 -> \"b\"\n  _ -> \"c\"\n",
+        "a",
+    ),
+    (
+        "shown = say(1, 2)\nsay a b = switch a { 1 -> switch b { 1 -> \"x\" _ -> \"y\" } _ -> \"z\" }\n",
+        "shown = say(1, 2)\nsay a b = case a\n  1 -> case b\n    1 -> \"x\"\n    _ -> \"y\"\n  _ -> \"z\"\n",
+        "y",
+    ),
+    (
+        "people = [..[\"Ada\", \"Bo\"], \"Cy\"]\nshown = last([\"Di\"] ++ people)\nlast xs = case xs\n  [] -> \"\"\n  [x] -> x\n  [_ | rest] -> last(rest)\n",
+        "people = [\"Ada\", \"Bo\", \"Cy\"]\nshown = last([\"Di\", ..people])\nlast xs = case xs\n  [] -> \"\"\n  [x] -> x\n  [_, ..rest] -> last(rest)\n",
+        "Cy",
+    ),
+    (
+        "Item(id String, size Int)\nshown = id(Item { id: \"a\", size: 1 })\nid i Item = i.id\n",
+        "Item(id String, size Int)\nshown = id(Item(id: \"a\", size: 1))\nid i Item = i.id\n",
+        "a",
+    ),
+    (
+        "shown = {\"a\": {b: \"x\"}} |> find json.kind\nfind r = json.get(json.get(r,\"a\"),\"b\")\n",
+        "shown = #{a: #{b: \"x\"}} |> find json.kind\nfind r = r@a@b\n",
+        "string",
+    ),
+    (
+        "shown = say(find(\"b\"))\nfind s =\n  s == \"a\" -> Ok s\n  _ -> Err(\"none\")\nsay r = case r\n  Ok(s) -> s\n  Error code -> code\n",
+        "shown = say(find(\"b\"))\nfind s =\n  s == \"a\" -> Ok(s)\n  _ -> Error(\"none\")\nsay r = case r\n  Ok(s) -> s\n  Error(code) -> code\n",
+        "none",
+    ),
+    (
+        "Stage = Paid | Held\nshown = say(stage: Paid(), pair: (\"a\", 1))\nsay stage pair (String, Int) =\n  stage == Held -> \"held\"\n  _ -> pair.0\n",
+        "Stage = Paid | Held\nshown = say(Paid, #(\"a\", 1))\nsay stage pair #(String, Int) =\n  stage == Held -> \"held\"\n  _ -> pair.0\n",
+        "a",
+    ),
+    (
+        "shown = say([\"a\"], [[\"b\"]])\nsay xs [a] ys List<List<String>> = case ys\n  [[y]] -> y\n  _ -> \"none\"\n",
+        "shown = say([\"a\"], [[\"b\"]])\nsay xs ys = case ys\n  [[y]] -> y\n  _ -> \"none\"\n",
+        "b",
+    ),
+    (
+        "shown = (\"a\" |> twice wrap(_,\"<\") wrap (\"[\"))\ntwice s = s <> s\nwrap s a = a <> s\n",
+        "shown = \"a\" |> twice wrap(\"<\") wrap(\"[\")\ntwice s = s <> s\nwrap s a = a <> s\n",
+        "[<aa",
+    ),
+    (
+        "shown = say(5)\nsay s = other(s) <> f\"<$s>\"\nother s String = s\n",
+        "shown = say(\"5\")\nsay s = other(s) <> f\"<$s>\"\nother s = s\n",
+        "5<5>",
+    ),
     // Fields.
     (
         "Item(id String, size Int)\nBox(item Item)\nshown = say(\"a\")\nsay id = open(Box(item: Item(id: id, size: 1)))\nopen b = case b\n  Box(item: Item(id, _)) -> id\n",
@@ -580,11 +676,7 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
             "main!Print = print(\"a\")\nf = 1.0 +. 9007199254740993\n",
             "T001 · Expected Float and found Int.",
         ),
-        // Two corrections are possible: the number or the template, the numbers or the sign.
-        (
-            "main!Print = print(f(1))\nf n = f\"<$n>\"\n",
-            "T001 · Expected String and found Int. f writes it as $n, and an Int needs $n:d.",
-        ),
+        // The numbers can be wrong, or the sign.
         (
             "main!Print = print(\"a\")\nf = 2 *. 3\n",
             "T001 · Type mismatch\n  Use * instead",
@@ -603,18 +695,62 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
             "main!Print = print(\"a\")\nf n default =\n  n > 1 -> 1\n  default -> 2\n",
             "P003 · Finish the decision with '_ -> result'.",
         ),
-        // Rows that need a word that is not there, and an `if` over several rows.
+        // A choice without its other branch, and a `return` that leaves the rest of the body.
         (
-            "main!Print = print(\"a\")\nf n = match n { 1 -> 2, _ -> 3 }\n",
-            "P0",
-        ),
-        (
-            "main!Print = print(\"a\")\nf a b =\n  a or b -> 1\n  _ -> 2\n",
-            "P003 · or cannot stand here.",
-        ),
-        (
-            "main!Print = print(\"a\")\nf n =\n  if n > 1 then 2\n  else 3\n",
+            "main!Print = print(\"a\")\nf n =\n  if n > 1 then\n    2\n",
             "P007 · There is no if.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf n =\n  if n > 1 then\n    if n > 2 then 3\n  else\n    2\n",
+            "P007 · There is no if.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf n =\n  n > 1 -> return 2\n  _ -> 3\n",
+            "P003 · ",
+        ),
+        (
+            "main!Print = print(\"a\")\nf n =\n  if n > 1 { return 2 }\n  return 3\n",
+            "P007 · There is no if.",
+        ),
+        // These words have the name of an equation or of a parameter.
+        (
+            "main!Print = print(\"a\")\nreturn n = n + 1\nf n = return 2\n",
+            "P003 · Expected exactly one expression",
+        ),
+        (
+            "main!Print = print(\"a\")\nf a and b =\n  a and b -> 1\n  _ -> 2\n",
+            "P003 · and cannot stand here.",
+        ),
+        // `div` and `mod` round a negative number in two ways, and `&` can join bits.
+        (
+            "main!Print = print(\"a\")\nf n = n mod 3\n",
+            "P003 · ",
+        ),
+        (
+            "main!Print = print(\"a\")\nf a b = a & b\n",
+            "P001 · & means nothing in an equation.",
+        ),
+        // Two inputs or one tuple, and a list that only an equation can join.
+        (
+            "main!Print = (\"a\", \"b\") |> f print\nf a b = a <> b\n",
+            "P003 · ",
+        ),
+        (
+            "main!Print = print(\"a\")\nf xs = [..xs, 1]\n",
+            "P003 · A list ends with ..rest.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf name = f\"{name}\"\n",
+            "P003 · A template names a value as $name.",
+        ),
+        (
+            "import aiv/console.{print}\nmain!Print = print(\"a\")\n",
+            "P007 · Omit import lines.",
+        ),
+        // The names are not in their places.
+        (
+            "main!Print = print(f(b: \"a\", a: \"b\"))\nf a b = a <> b\n",
+            "T001 · ",
         ),
         // Only the indentation says which case the last row belongs to.
         (

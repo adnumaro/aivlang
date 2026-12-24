@@ -1,7 +1,10 @@
 //! Aiv has one spelling for each form. Check spellings before lowering,
 //! and resolve overloaded names (notably Result.Error) after inference.
-use super::names;
-use crate::{Diagnostic, Policy, backend, inputs};
+use super::{
+    names,
+    words::{Change, respelled},
+};
+use crate::{Diagnostic, Policy, backend, inputs, project::Held};
 use aiv_core::{
     ast::{
         AssignmentKind, Definition, Statement, TypedAssignment, TypedExpr, TypedModule,
@@ -18,6 +21,8 @@ use aiv_core::{
 pub(super) fn error(module: &str, at: u32, message: &'static str) -> Diagnostic {
     Diagnostic::at("P007", module, at, message)
 }
+
+const FIELD: &str = "Read a literal JSON field with row@field. Use json.get for dynamic keys.";
 
 /// A body, or the rows below an arrow, that end with a binding.
 pub(super) const NO_RESULT: &str = "A body ends with its result, and this row only names a value. Write the result below it, or == to compare.";
@@ -144,19 +149,11 @@ pub(crate) fn surface(
     source: &str,
     tokens: &[Spanned],
     data: bool,
+    // Whether this module can have objects.
+    json: bool,
 ) -> Result<(), Diagnostic> {
     use Token::*;
     let code: Vec<_> = tokens.iter().filter(|t| t.1 != NewLine).collect();
-    if let Some((at, _, _)) = code
-        .iter()
-        .find(|t| matches!(t.1, CommentNormal | CommentModule | CommentDoc { .. }))
-    {
-        return Err(error(
-            module,
-            *at,
-            "Keep source free of comments. Use the operation contract for intent.",
-        ));
-    }
     if data {
         // An import line hides the equations below it from the module check.
         let mut depth = 0;
@@ -189,44 +186,71 @@ pub(crate) fn surface(
     let (_, tokens) = super::types::split(source, tokens);
     let code: Vec<_> = tokens.iter().filter(|t| t.1 != NewLine).collect();
     layout(module, source, &tokens)?;
-    for (i, &(at, ref token, _)) in code.iter().copied().enumerate() {
-        let prev = i.checked_sub(1).map(|p| &code[p].1);
-        let rest = &code[i + 1..];
-        let message = match token {
-            Comma if matches!(rest, [(_, RightParen | RightSquare | RightBrace, _), ..]) => {
-                "Omit the trailing comma."
+    Held::all(|held| {
+        for (i, &(at, ref token, end)) in code.iter().copied().enumerate() {
+            let prev = i.checked_sub(1).map(|p| &code[p].1);
+            let rest = &code[i + 1..];
+            let own = at as usize..end as usize;
+            let (message, change) = match token {
+                Comma if matches!(rest, [(_, RightParen | RightSquare | RightBrace, _), ..]) => {
+                    ("Omit the trailing comma.", None)
+                }
+                String { value }
+                    if field(value)
+                        && matches!(prev, Some(LeftBrace | Comma))
+                        && matches!(rest, [(_, Colon, _), ..]) =>
+                {
+                    let why = "Use a bare identifier for this object key.";
+                    (why, Some((own, value.to_string())))
+                }
+                // An object of another language, if this module can have one.
+                LeftBrace
+                    if json
+                        && !matches!(prev, Some(Hash | UpName { .. }))
+                        && matches!(rest, [(_, Name { .. } | String { .. }, _), (_, Colon, _), ..]) =>
+                {
+                    let why = "An object starts with #, as in #{id: x}.";
+                    (why, Some((own.start..own.start, "#".into())))
+                }
+                LeftBrace if prev != Some(&Hash) => (
+                    "Use indented case arms or leading bindings. Braces in equations are for #{...} only.",
+                    None,
+                ),
+                Name { name }
+                    if matches!(name.as_str(), "true" | "false")
+                        && !matches!(prev, Some(At | Dot))
+                        && !matches!(rest, [(_, Colon, _), ..]) =>
+                {
+                    let right = if name == "true" { "True" } else { "False" };
+                    let why = "Write Boolean values and patterns as True or False.";
+                    (why, Some((own, right.into())))
+                }
+                Name { name } if name == "f" => match rest {
+                    [(start, String { value }, _), ..] if *start == end && !value.contains('$') => {
+                        // In another language {name} is the value of a name.
+                        let plain = !value.contains('{');
+                        let change = plain.then(|| (own, std::string::String::new()));
+                        ("Omit f on a plain string.", change)
+                    }
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            match change {
+                Some(change) => {
+                    let changes = vec![change];
+                    let refused =
+                        respelled("P007", module, source, at as usize, message, changes);
+                    held.hold(refused.known());
+                }
+                None => return Err(error(module, at, message)),
             }
-            String { value }
-                if field(value)
-                    && matches!(prev, Some(LeftBrace | Comma))
-                    && matches!(rest, [(_, Colon, _), ..]) =>
-            {
-                "Use a bare identifier for this object key."
-            }
-            LeftBrace if prev != Some(&Hash) => {
-                "Use indented case arms or leading bindings. Braces in equations are for #{...} only."
-            }
-            Name { name }
-                if matches!(name.as_str(), "true" | "false")
-                    && !matches!(prev, Some(At | Dot))
-                    && !matches!(rest, [(_, Colon, _), ..]) =>
-            {
-                "Write Boolean values and patterns as True or False."
-            }
-            Name { name }
-                if name == "f"
-                    && matches!(rest, [(start,String{value},_),..] if *start == code[i].2 && !value.contains('$')) =>
-            {
-                "Omit f on a plain string."
-            }
-            _ => continue,
-        };
-        return Err(error(module, at, message));
-    }
-    Ok(())
+        }
+        Ok(())
+    })
 }
 
-fn field(key: &str) -> bool {
+pub(super) fn field(key: &str) -> bool {
     aiv_transition::valid_name(key) && !key.contains('/') && string_to_keyword(key).is_none()
 }
 
@@ -267,27 +291,66 @@ pub(crate) fn declared_types(
 
 pub(crate) fn contract_parameters(
     module: &str,
+    source: &str,
     ast: &UntypedModule,
     inputs: &inputs::ModuleInputs,
 ) -> Result<(), Diagnostic> {
-    for item in &ast.definitions {
-        if let Definition::Function(fun) = &item.definition
-            && let Some((_, name)) = &fun.name
-            && inputs.contains_key(name.as_str())
-            && let Some(arg) = fun.arguments.iter().find(|a| a.annotation.is_some())
-        {
-            return Err(error(
-                module,
-                arg.location.start,
-                "This parameter already has a type in [inputs]. Write its name only.",
-            ));
+    let why = "This parameter already has a type in [inputs]. Write its name only.";
+    Held::all(|held| {
+        for item in &ast.definitions {
+            let Definition::Function(fun) = &item.definition else {
+                continue;
+            };
+            let name = fun.name.as_ref().map(|(_, name)| name.as_str());
+            let Some(inputs) = name.and_then(|name| inputs.get(name)) else {
+                continue;
+            };
+            for (arg, input) in fun.arguments.iter().zip(inputs) {
+                let (Some(ty), at) = (&arg.annotation, arg.location.start) else {
+                    continue;
+                };
+                // The same type twice says nothing new. Another one is a question.
+                let start = at as usize + arg.get_variable_name().map_or(0, |name| name.len());
+                let end = ty.location().end as usize;
+                if source[start..end].trim() != input.ty {
+                    return Err(error(module, at, why));
+                }
+                let change = vec![(start..end, "".into())];
+                held.hold(respelled("P007", module, source, at as usize, why, change).known());
+            }
         }
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
-struct Forms {
+struct Forms<'a> {
+    source: &'a str,
     issue: Option<(u32, &'static str)>,
+    /// Reads of fields whose names stand in the source.
+    fields: Vec<Change>,
+}
+
+/// `json.get(json.get(data,"seat"),"row")` is `data@seat@row`.
+fn path(source: &str, expr: &TypedExpr) -> Option<std::string::String> {
+    let TypedExpr::Call { fun, arguments, .. } = ungroup(expr) else {
+        return None;
+    };
+    let [row, key] = arguments.as_slice() else {
+        return None;
+    };
+    let TypedExpr::String { value, .. } = ungroup(&key.value) else {
+        return None;
+    };
+    if crate::effects::function_name(fun).as_deref() != Some("aiv/json.get") || !field(value) {
+        return None;
+    }
+    let row = match ungroup(&row.value) {
+        TypedExpr::Var {
+            constructor, name, ..
+        } if constructor.variant.is_local_variable() => name.to_string(),
+        inner => path(source, inner)?,
+    };
+    Some(format!("{row}@{value}"))
 }
 
 // Explicit grouping is represented by single-expression blocks.
@@ -311,7 +374,7 @@ pub(super) fn stage_argument(source: &str, arg: &aiv_core::type_::TypedCallArg) 
 
 // Only a complete, linear RHS has a chain spelling. Constructors, branches
 // and calls with independently computed side inputs retain their own syntax.
-impl<'ast> Visit<'ast> for Forms {
+impl<'ast> Visit<'ast> for Forms<'_> {
     fn visit_typed_pattern(&mut self, pattern: &'ast TypedPattern) {
         if let TypedPattern::Constructor { arguments, .. } = pattern
             && arguments.len() == 1
@@ -344,9 +407,14 @@ impl<'ast> Visit<'ast> for Forms {
                         Some("aiv/console.println") => {
                             self.issue.get_or_insert((at.start, "Write print(text)."));
                         }
-                        Some("aiv/json.get") if matches!(arguments.as_slice(), [row,key] if matches!(ungroup(&row.value),TypedExpr::Var{constructor,..} if constructor.variant.is_local_variable()) && matches!(ungroup(&key.value),TypedExpr::String{value,..} if field(value))) =>
-                        {
-                            self.issue.get_or_insert((at.start, "Read a literal JSON field with row@field. Use json.get for dynamic keys."));
+                        Some("aiv/json.get") if let Some(path) = path(self.source, expr) => {
+                            let span = expr.location();
+                            let range = span.start as usize..span.end as usize;
+                            // As a stage of a chain it has no call of its own.
+                            if self.source[range.clone()].starts_with("json.get(") {
+                                return self.fields.push((range, path));
+                            }
+                            self.issue.get_or_insert((at.start, FIELD));
                         }
                         Some("aiv/observe.tap") => {
                             self.issue.get_or_insert((
@@ -381,12 +449,20 @@ impl<'ast> Visit<'ast> for Forms {
 }
 
 pub(crate) fn typed(module: &str, source: &str, ast: &TypedModule) -> Result<(), Diagnostic> {
-    let mut forms = Forms { issue: None };
+    let mut forms = Forms {
+        source,
+        issue: None,
+        fields: Vec::new(),
+    };
     for fun in &ast.definitions.functions {
         forms.visit_typed_function(fun);
         if let Some((at, message)) = forms.issue {
             return Err(error(module, at, message));
         }
+    }
+    if let Some((first, _)) = forms.fields.first() {
+        let at = first.start;
+        return Err(respelled("P007", module, source, at, FIELD, forms.fields).known());
     }
     super::patterns::check(module, source, ast)?;
     super::endless::check(module, source, ast)?;

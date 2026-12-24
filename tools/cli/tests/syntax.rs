@@ -222,7 +222,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "Name each one",
         "R = A | Range(low Int, Int)\nmain = 1",
     ),
-    ("P007", "Omit import lines", "import domain\nmain = 1"),
+    (
+        "P007",
+        "Omit import lines",
+        "import domain.{Point}\nmain = 1",
+    ),
 ];
 
 /// A program and the row that the build leaves instead of its own.
@@ -339,6 +343,8 @@ const CORRECTED: &[(&str, &str)] = &[
         "main!Print = far\nfar!Print = act()\nact!Print = print(\"a\")",
         "main!Print = far()",
     ),
+    // A row that only imports a module does nothing.
+    ("import domain\nmain = domain.Named(\"a\")", "main = Named(\"a\")"),
     // One field stays positional.
     ("main = Named(label: \"a\")", "main = Named(\"a\")"),
     (
@@ -745,14 +751,12 @@ imports = ['orders/types']
     ];
     let dir = files(policy, &sources);
     prints(&dir, "a\n");
-    for line in [
-        "import orders/types\n",
-        "import orders/types.{type Order}\n",
-    ] {
-        let path = dir.path().join("src/billing/types.aivl");
-        fs::write(path, format!("{line}{billing}")).unwrap();
-        refused(&dir, "P007", "Omit import lines");
-    }
+    let path = dir.path().join("src/billing/types.aivl");
+    fs::write(&path, format!("import orders/types\n{billing}")).unwrap();
+    prints(&dir, "a\n");
+    let selected = "import orders/types.{type Order}\n";
+    fs::write(path, format!("{selected}{billing}")).unwrap();
+    refused(&dir, "P007", "Omit import lines");
     fs::write(
         dir.path().join("src/billing/types.aivl"),
         "Invoice(Order, Int)\n",

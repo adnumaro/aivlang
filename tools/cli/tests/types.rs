@@ -139,8 +139,7 @@ fn a_declaration_that_needs_a_decision_says_which() {
         ),
         ("Order(id string)", "P003", "string is no type"),
         ("Order(id)", "P003", "id is no type"),
-        ("Order(lines List<String>)", "P003", "in parentheses"),
-        ("Order(lines [String])", "P003", "in parentheses"),
+        ("Order(lines [String, Int])", "P003", "in parentheses"),
         (
             "Order(id String) | Other",
             "P003",
@@ -157,11 +156,6 @@ fn a_declaration_that_needs_a_decision_says_which() {
             "pub opaque type Ticket { Ticket(String) }",
             "P007",
             "no opaque type",
-        ),
-        (
-            "Order(id String, // note\n  total Int)",
-            "P007",
-            "free of comments",
         ),
     ] {
         let message = refused(&project(&format!("{POINT}{written}\n"), MAIN), code);
@@ -185,6 +179,7 @@ fn a_type_follows_the_name_of_its_parameter() {
             "f p Point q Point = p.x + q.x",
         ),
         ("f t#(Int, String) = t.0", "f t #(Int, String) = t.0"),
+        ("f t (Int, String) = t.0", "f t #(Int, String) = t.0"),
         ("f x::a y::a = x == y", "f x y = x == y"),
         ("f() = 1", "f = 1"),
         ("pub f p Point = p.x", "f p Point = p.x"),
@@ -199,7 +194,7 @@ fn a_type_follows_the_name_of_its_parameter() {
     }
     for (written, says) in [
         ("f Point = 1", "follows the name of its parameter"),
-        ("f ps List<Point> = 1", "in parentheses"),
+        ("f ps [Point, Int] = 1", "in parentheses"),
         ("f p: = 1", "Expected a type"),
     ] {
         let message = refused(&project(POINT, &format!("{MAIN}{written}\n")), "P003");

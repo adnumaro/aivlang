@@ -39,8 +39,7 @@
           },
           {
             "code": "print(f\"ok\")",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A template needs a value."
           },
           {
@@ -251,14 +250,12 @@
           },
           {
             "code": "true",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Many languages write it in lowercase."
           },
           {
             "code": "TRUE",
-            "kind": "rejected",
-            "error": "T001"
+            "kind": "corrected"
           },
           {
             "code": "False",
@@ -317,14 +314,12 @@
           },
           {
             "code": "2 + 3 * 4 = 14",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "A single = declares an equation or a binding."
           },
           {
             "code": "2 + 3 * 4 === 14",
-            "kind": "rejected",
-            "error": "P001",
+            "kind": "corrected",
             "note": "Equality has two signs."
           },
           {
@@ -382,8 +377,7 @@
           },
           {
             "code": "+1000",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "A positive number has no sign."
           },
           {
@@ -445,8 +439,7 @@
           },
           {
             "code": "7 rem 3",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The word of Erlang."
           },
           {
@@ -486,8 +479,7 @@
           },
           {
             "code": "25e-1",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "An exponent needs a decimal point before it."
           },
           {
@@ -555,8 +547,7 @@
           },
           {
             "code": "not 2 != 2",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The word of other languages."
           },
           {
@@ -575,8 +566,7 @@
         "variants": [
           {
             "code": "and",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The word of other languages."
           },
           {
@@ -599,8 +589,7 @@
           },
           {
             "code": "False or True",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The word of other languages."
           },
           {
