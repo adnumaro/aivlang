@@ -91,6 +91,11 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert!(success(dir.path(), &["teach", "--error", "P006"]).contains("align"));
     let style = success(dir.path(), &["teach", "--error", "P007"]);
     assert!(style.contains("f(x)") && !style.contains("dition"));
+    let effect = success(dir.path(), &["teach", "--error", "E201"]);
+    assert!(effect.contains("name it in the header, as in announce text!Print = print(text)"));
+    assert!(effect.contains("as with aivk fill, use an operation without that effect"));
+    let unknown = success(dir.path(), &["teach", "--error", "E204"]);
+    assert!(unknown.contains("does not know the effects"));
     assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("[inputs]"));
     assert!(fs::read_dir(dir.path()).unwrap().next().is_none());
 }

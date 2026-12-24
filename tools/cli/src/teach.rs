@@ -1222,8 +1222,11 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "T001" | "T002" => {
             "Compare argument order and result types with the checked interface. Verify every case branch returns the same type. Preview fixes with aivk repair PROJECT."
         }
-        "E201" | "E204" => {
-            "Follow the diagnostic call path to the disallowed effect. Keep the contract fixed and choose an approved operation."
+        "E201" => {
+            "The function has an effect that its header does not name. The message shows the calls that lead to it. If the function is meant to have the effect, name it in the header, as in announce text!Print = print(text), and in the header of every function that calls it. If the header has to stay as it is, as with aivk fill, use an operation without that effect."
+        }
+        "E204" => {
+            "The Kit does not know the effects of the function that the message names, so it refuses every call to it. Call another operation. aivk context MODULE lists the operations that a module can call, with their effects."
         }
         "E203" | "E207" => {
             "Prefer direct calls. Keep callbacks within the checked flow.run or protocol.inspect forms and verify purity."

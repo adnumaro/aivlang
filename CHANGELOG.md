@@ -8,6 +8,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk single` accepts such a program too. Until now it refused it with `E301` if the effect was another one than `Print`.
 
+- `aivk teach --error E201` now says when to name the effect in the header and when to use another operation. `aivk teach --error E204` has its own text.
+
 ## 0.3.0-dev.21
 
 This version accepts what the Kit already knew how to correct. Until now it refused many of these programs and printed the complete correction in the message, so the author only had to copy it.
