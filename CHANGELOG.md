@@ -40,6 +40,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `tools/cli/tests/needs.rs` keeps 26 needs, each with the command of the Kit that answers it and the words that the answer must hold. Most of them come from the authors of a trial, who looked for the answer in the documentation. The Kit of 0.3.0-dev.26 answers 18 of the 26. The test also limits how many tokens the lessons for each kind of program may cost.
 
+- The product book says [why nine authors read the documents of the repository and not only the lessons of the Kit](docs/research/evidence.md#why-the-authors-read-documents-and-not-lessons), with counts, and what the Kit answers today to each of their needs. The [roadmap](docs/research/roadmap.md#what-an-author-needs-from-the-kit) ranks the changes that follow. No lesson and no command has changed.
+
 ## 0.3.0-dev.27
 
 - Several messages of the Kit say more clearly what is wrong and what to write.

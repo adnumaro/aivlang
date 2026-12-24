@@ -99,7 +99,7 @@ Use one application for these trials. Freeze the manifest, projections, trusted 
 
 **Two writers and a picture.** `just live-check` covers live updates, an offline draft and explicit resolution of one field. Still open: one writer replaces a picture while the other edits text offline, and both changes survive in both browsers. Repeat with optional local CSS and verify the same behavior without it.
 
-**State.** `aivk repair`, `aivk check-rule`, `[web.ui] row` and `aivk reading` were checked by replay and by reviewers in separate sessions. None was tried with a fresh author, so their cost per accepted delivery is not measured. Outbound calls and contracts were tried: [nine authors](evidence.md#nine-authors-and-three-outside-services) delivered one program with three outside services, and an accepted delivery in Aiv cost about five times the input tokens of one in TypeScript. A quarter to a third of an Aiv author's input went into learning, most of it into documents of the repository and not into the lessons of the Kit. Next: make the lessons enough, so that an author does not read the chapters. `aivk check-rule` still needs a trial where one author writes the rule and another writes the cases. A project without an approved copy gets variants for the actor comparison only. The [review record](escapes.md) keeps the cases found on the way and proposes what could prevent each pattern.
+**State.** `aivk repair`, `aivk check-rule`, `[web.ui] row` and `aivk reading` were checked by replay and by reviewers in separate sessions. None was tried with a fresh author, so their cost per accepted delivery is not measured. Outbound calls and contracts were tried: [nine authors](evidence.md#nine-authors-and-three-outside-services) delivered one program with three outside services, and an accepted delivery in Aiv cost about five times the input tokens of one in TypeScript. A quarter to a third of an Aiv author's input went into learning, most of it into documents of the repository and not into the lessons of the Kit. [Five causes](evidence.md#why-the-authors-read-documents-and-not-lessons) are counted. Next: [what an author needs from the Kit](#what-an-author-needs-from-the-kit), so that it does not read the chapters. `aivk check-rule` still needs a trial where one author writes the rule and another writes the cases. A project without an approved copy gets variants for the actor comparison only. The [review record](escapes.md) keeps the cases found on the way and proposes what could prevent each pattern.
 
 **Later.** Share control definitions with a native client only after the same inputs produce equivalent actions, validation and accessible labels on both targets.
 
@@ -234,6 +234,25 @@ Keep every deterministic check in the Kit. Use an agent only for the remainder. 
 **Limit.** An attack compares the service with its contract. It cannot show that the contract is the right one. The report exists so that the operator can see a wrong grant. A person still decides what the product should do. An attacker that shares code with the generator can share its blind spots. Let the attacker read only the published contract and use the public interface.
 
 **Test.** Use one small application. Before the run, plant known defects in the host and in the contract: a skipped permission check, a disclosed field, an accepted client key and a grant to the wrong role. Count the planted defects that the Kit finds and the ones that the agent finds, separately. Give the report to a reader who is not an engineer and count the wrong grants that the reader identifies. Run a control in which the same agent follows only its own instructions on the same host. Include the attack and report sessions in the cost per accepted delivery. If the control finds as many planted defects for less, keep these steps outside the Kit.
+
+#### What an author needs from the Kit
+
+An author should get what it needs from the Kit and leave the documents closed. [Nine authors](evidence.md#why-the-authors-read-documents-and-not-lessons) did not: documents were 23.1 % of their input. The table gives the most that each change could remove, as a share of that reading. The shares overlap, and no change has been tried.
+
+| Change | Belongs to | At most | Counted reason |
+|---|---|---|---|
+| The rules of an author name the Kit alone, and no document lies in its folder | Conditions of a trial | 100 % | All nine opened the README that their rules named, and the rest followed from it |
+| The lesson on contracts goes from the entry in `aiv.toml` to the finished call, and it comes before the one for a local test server | Lessons | 48.1 % | The two chapters on services. All authors had read the lessons first, so expect much less than this |
+| `aivk teach` names the lessons for each kind of program, in order, and says that they are enough. `aivk new` and the `AGENTS.md` of a new project point there | Output of the Kit | 24.6 % | README and index. Eight of nine opened the README before a lesson had answered |
+| `aivk teach` prints the rules of the syntax itself | Lessons | 20.9 % | The reference chapter. Three authors asked for `--syntax` only after it |
+| A lesson lists the modules of the library with their functions. T001 names the import that is missing, also for a module of the project, and A005 lists every module | Lessons and diagnostics | 5.1 % | Eight of nine looked for a function in the documents. Four called one that does not exist |
+| `aivk teach` answers the names that it knows and says which one it does not | Output of the Kit | Not measured | 8 of 132 requests were refused as a whole |
+
+**Order.** This is our judgement and not a count. Build the library lesson with its two messages first, because the Kit has no answer there today and the need grows with an application. Then let `aivk teach` lead. Every call of every author carries the `AGENTS.md` of a project, so keep what it gains to one sentence. More text in other diagnostics comes last: only 2.1 % of the input for documents was read after an author's first attempt.
+
+**Check without a trial.** Keep the needs of that section as a list of commands, each with the words that its answer must hold, and run it with the tests of the Kit. Set a limit in tokens for the lessons of each kind of program. The list of lessons and seven lessons that fit the task of the nine authors have 1,908 tokens together today: `--syntax`, `--contract`, `--alternatives`, `--approval`, `--dict`, `--loops` and `--print`.
+
+**Check with a trial.** Give two groups the same task and Kit, one with the documents and one without. Compare accepted deliveries, failed attempts and all input. Record each question that the Kit refused or answered with `none`. If authors without the documents deliver less often, the lessons lack something, and that record says what.
 
 ### A destination is a reader
 
