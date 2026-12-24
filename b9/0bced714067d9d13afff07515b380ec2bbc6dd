@@ -35,6 +35,10 @@ packages/server/ledger.hrl
   s_6078c3192aa5e3::t_da2321e81d17ff 319-323
 runtime/beam/console.hrl
   s_6078c3192aa5e3::t_4594ae64f35364 1-14
+docs/research/status.md
+  s_6078c3192aa5e3::t_e4f94923adc21d 13
+docs/research/current.md
+  s_6078c3192aa5e3::t_e4f94923adc21d 5
 ---
 {
   "schema_version": "authorship/3.0.0",
