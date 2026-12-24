@@ -1,0 +1,91 @@
+tools/cli/tests/contract_review.rs
+  s_6078c3192aa5e3::t_e99fd752060661 687-692,701-703
+  s_6078c3192aa5e3::t_2718993cdbcaaf 693-700
+tools/cli/tests/resources.rs
+  s_6078c3192aa5e3::t_16904cdc729bd4 321,330-337
+docs/research/tour/functions.json
+  s_6078c3192aa5e3::t_48df3cf638b580 584
+  s_6078c3192aa5e3::t_bbe1e84a3dc12c 583,585
+pages/render.mjs
+  s_6078c3192aa5e3::t_b655bbfab9da9a 112
+tools/cli/src/equations/patterns.rs
+  s_6078c3192aa5e3::t_f39e8957f691c7 145-147,207
+docs/research/tour/verify.mjs
+  s_6078c3192aa5e3::t_48df3cf638b580 87
+docs/guide/pages/trust-and-known-limits.md
+  s_6078c3192aa5e3::t_b655bbfab9da9a 11
+docs/research/tour/adapter-evidence.json
+  s_6078c3192aa5e3::t_99175f7231255a 3
+tools/cli/src/project.rs
+  s_6078c3192aa5e3::t_ce9e5f7481578c 73-76,415-417,449-450,1662,1752-1753
+tools/cli/tests/corrected.rs
+  s_6078c3192aa5e3::t_a28e23a3c41d71 1235-1240
+  s_6078c3192aa5e3::t_2718993cdbcaaf 1262-1265,1335-1338
+  s_6078c3192aa5e3::t_b655bbfab9da9a 1101,1103-1105,1116-1120,1127-1234,1241-1261,1266-1283,1328-1334
+  s_6078c3192aa5e3::t_16904cdc729bd4 591-592
+docs/guide/pages/repairing-a-project.md
+  s_6078c3192aa5e3::t_b655bbfab9da9a 9,50,67
+  s_6078c3192aa5e3::t_3a1166b985c397 68
+tools/cli/src/corrected.rs
+  s_6078c3192aa5e3::t_ce9e5f7481578c 11,18,36-39,88,105-113,468-476
+tools/cli/tests/teaching.rs
+  s_6078c3192aa5e3::t_b655bbfab9da9a 95,99-101
+CHANGELOG.md
+  s_6078c3192aa5e3::t_b655bbfab9da9a 7,9-17
+tools/cli/src/main.rs
+  s_6078c3192aa5e3::t_1809c4306eddde 921
+  s_6078c3192aa5e3::t_ce9e5f7481578c 920,922,1020-1024
+tools/cli/src/equations.rs
+  s_6078c3192aa5e3::t_5ffd1a062c2508 13
+tools/cli/tests/rules.rs
+  s_6078c3192aa5e3::t_e44a5b542632f3 115
+docs/research/current.md
+  s_6078c3192aa5e3::t_b655bbfab9da9a 7
+tools/cli/tests/syntax_acceptance.rs
+  s_6078c3192aa5e3::t_16904cdc729bd4 359
+tools/cli/src/single.rs
+  s_6078c3192aa5e3::t_1809c4306eddde 94
+  s_6078c3192aa5e3::t_ce9e5f7481578c 2,90-93,95-96,99-105
+docs/research/tour.md
+  s_6078c3192aa5e3::t_99175f7231255a 44-45,57
+docs/research/tour/evidence.json
+  s_6078c3192aa5e3::t_48df3cf638b580 3,986
+docs/guide/pages/introduction.md
+  s_6078c3192aa5e3::t_b655bbfab9da9a 109,112,117-120,123,125,136
+tools/cli/src/teach.rs
+  s_6078c3192aa5e3::t_1809c4306eddde 1226-1229
+tools/cli/src/web/ui/live.rs
+  s_6078c3192aa5e3::t_ce9e5f7481578c 37
+tools/cli/src/equations/annotations.rs
+  s_6078c3192aa5e3::t_ce9e5f7481578c 263-266,271,274-299
+docs/guide/pages/effects.md
+  s_6078c3192aa5e3::t_b655bbfab9da9a 9,126-170,173,189,191,201
+docs/research/status.md
+  s_6078c3192aa5e3::t_b655bbfab9da9a 11
+README.md
+  s_6078c3192aa5e3::t_a1829e0b11fbe2 12,16,19
+tools/cli/src/equations/explain.rs
+  s_6078c3192aa5e3::t_f39e8957f691c7 325-331,416
+tools/cli/src/effects.rs
+  s_6078c3192aa5e3::t_3758a839f18dba 802-809
+  s_6078c3192aa5e3::t_f39e8957f691c7 4-8,797-801,810-813
+  s_6078c3192aa5e3::t_ce9e5f7481578c 348-362,365-387,409,574,608,613,617,651,663,675-680,697-702,705-707,711-727,729-732,737,748-752,765,838-848,909,963
+  s_6078c3192aa5e3::t_a28e23a3c41d71 12-13,363-364,670,703-704,708-710,728,733,735-736,738-747,753-754
+  s_6078c3192aa5e3::t_b864686d918df2 734
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a78818511692790ea5cfacb3d8fa9e9863385751",
+  "prompts": {},
+  "sessions": {
+    "s_6078c3192aa5e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03d07baa-62a8-44d6-b6ae-fdc57a35bafc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
