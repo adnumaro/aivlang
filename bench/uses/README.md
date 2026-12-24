@@ -1,0 +1,83 @@
+# What it costs to count the uses of a function
+
+This measurement asks whether Aiv should count the calls of a program's functions while it runs, and look for functions that compute the same result many times. It changes nothing in the compiler, the Kit or the runtime.
+
+`sh bench/uses/run.sh` runs all parts, and `sh bench/uses/run.sh cost` one of them. It needs `just build` and Erlang, and it downloads nothing. Set `AIVK` to use another Kit. All parts together take about four minutes.
+
+A small `erlc` on the `PATH` keeps the Erlang that `aivk build` generates. [measure.escript](measure.escript) adds something at the start of each function of that Erlang, compiles it with the options of the Kit and loads it. So the numbers come from the code that the Kit really generates.
+
+The results below are from 24 December 2026, with the Kit 0.3.0-dev.26 and OTP 29.0.6 on an Apple computer with 10 cores. Another agent was working on it, and the load was between 5 and 15. Each time is the best one. The script goes through all variants three times and also prints the worst of the three passes.
+
+## The cost of one call: `cost`
+
+| Way of counting | 1 process, small call | 10 processes, the same function | 1 process, table of 200 fares |
+|---|---|---|---|
+| None | 1.4 ns | 1.1 ns | 34.8 µs |
+| `call_count` of OTP | 6.7 ns | 693 ns | 36.9 µs |
+| `call_time` of OTP | 81.7 ns | 193 ns | 44.7 µs |
+| `atomics` in the generated code | 15.8 ns | 771 ns | 39.4 µs |
+| `counters` with `write_concurrency` in the generated code | 20.0 ns | 38.7 ns | 41.0 µs |
+
+`call_count` and `atomics` have one number for all cores, and the cores wait for each other. The generated code finds its counters with `persistent_term`, which is a part of the last two rows. Without the option `inline` the program ran as fast as with it.
+
+`call_time` keeps a row for each process and function. After 100,000 short processes had ended, OTP still held 100,000 rows for one function and about 20 MB more memory, and reading one function took 12 to 56 ms. This is the part `memory`.
+
+## The share of a request: `request`
+
+The script calls the pure rules of three examples and one slow program directly. There is no HTTP, no JSON and no database, so the share of a real request is lower.
+
+| Rules | Calls | Time | Cheapest way, 1 process | Cheapest way, 10 processes |
+|---|---|---|---|---|
+| `narrative`, `project.main`, 64 items in each list | 10,596 | 81 µs | `call_count`, 43 % | `counters`, 78 % |
+| `savia`, `app.restore`, `app.update` and `app.view`, 300 tasks | 67,898 | 857 µs | `call_count`, 25 % | `counters`, 75 % |
+| `prisma`, `app.draw`, one picture | 83,664 | 365 µs | `call_count`, 56 % | `counters`, 83 % |
+| [slow](slow/src/price.aivl), `price.sum` | 10,402 | 767 µs | `call_count`, 8 % | `counters`, 27 % |
+
+The share is the part of the longer time that counting adds. An Aiv function is short, because a loop is a function that calls itself. A step takes 4 to 13 ns in the three examples, and the count costs as much or more.
+
+`examples/values` is not in this table. It has to forget the values that it keeps before each run, and that stops every process of the virtual machine.
+
+## Repeated arguments: `hash` and `repeats`
+
+| Arguments | One `erlang:phash2` |
+|---|---|
+| Two integers | 17 ns |
+| A record of 9 fields | 98 ns |
+| A dictionary of 100 entries | 1.8 µs |
+| A dictionary of 1,000 entries | 17 µs |
+| 300 tasks of `savia` | 28 µs |
+
+A function that goes through a list passes the rest of the list in each call. A hash of the arguments goes through that rest again, so the cost grows with the square of the length.
+
+| Way | What it keeps | `narrative` | `savia` | `prisma` | `values` | slow |
+|---|---|---|---|---|---|---|
+| Every call | all hashes | 676 times as slow | 4,141 | 1,446 | 919 | 45 |
+| `zeros` | hashes that end in seven zero bits | 327 | 2,038 | 696 | 456 | 22 |
+| `nth` | one call in 101 | 6.4 | 27 | 13 | 8.3 | 1.6 |
+| `burst` | 64 calls in a row of every 6,400 | 3.5 | 22 | 11 | 4.5 | 1.4 |
+| Trace messages of OTP | every call, sent to a process | 259 | not run | not run | 43 | 22 |
+
+The first way knows the answer, and the others are compared with it. The table shows how many of the functions that repeat arguments in one request each way finds.
+
+| | `narrative` | `savia` | `prisma` | `values` | slow |
+|---|---|---|---|---|---|
+| Functions that repeat | 1 | 17 | 63 | 2 | 2 |
+| `zeros` finds | 1 | 6 | 14 | 2 | 0 |
+| `nth` finds, in one request and after 100 equal ones | 0 and 1 | 0 and 17 | 6 and 61 | 0 and 2 | 1 and 2 |
+| `burst` finds, in one request and after 100 equal ones | 1 and 1 | 10 and 17 | 60 and 63 | 0 and 2 | 2 and 2 |
+| Calls that repeat | 20 % | 6 % | 36 % | 37 % | 97 % |
+| Time in repeated calls | 4.9 % | 2.8 % | 12.2 % | 8.7 % | 94.9 % |
+| The function with the most of it | 4.9 % | 0.6 % | 1.8 % | 4.5 % | 94.9 % |
+
+- `zeros` keeps both calls of a pair, but it needs the hash of every call. It misses a function with few different arguments if none of their hashes ends in zeros. In the slow program it finds neither function.
+- After many requests, a sample also sees calls that repeat because two requests are equal. That says nothing about one request.
+- A repeated call is mostly cheap. In `prisma` more than a third of the calls repeat, and no function has 2 % of the time in them.
+- Only the slow program, which was written to waste work, has a function worth a change: `fares` builds the same table 99 times more than it has to.
+
+The time in repeated calls counts the outermost repeated call once. It leaves out the time of the hashes, and it still includes a few nanoseconds of the measurement in each call, so it is a little too high for short functions.
+
+## Not measured
+
+- A program under HTTP with its database.
+- A JavaScript client and a program for Linux ARM64.
+- Trace messages for `savia` and `prisma`. Each message would copy the arguments of its call, and in `savia` these are lists of hundreds of tasks.
