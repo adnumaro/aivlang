@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.16',
+  version: '0.3.0-dev.17',
   status: 'Development build',
-  notesDigest: 'fbfe08ec3aed34ad07ccfc552ba8e1700d2201654e64ca331158f8767c66e790'
+  notesDigest: '0f4c20f51389bd983c88b6126a3146cb1a0f89cd5e397dfcb89c9d425ea22aa3'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>One text says what Aiv does</h3>
-        <p>Until now two texts, the documentation and the product book, both described every feature. 33 chapters of the book are now frozen at 0.3.0-dev.15. Each says so under its title and names the page of the documentation that describes the current version. The other parts of the book, on evidence, decisions and the roadmap, are still updated. Nothing changed in the language, the compiler or the Kit, which is the command-line tool <code>aivk</code>.</p>
+        <h3>A name needs no let</h3>
+        <p>Inside a function a name for a value is now written <code>total = price + 2</code>, exactly as at the top of a file. The word <code>let</code> is gone from the language. Without the word, the 319 Aiv files of this repository have 1.3 % fewer tokens. A line that still starts with it is refused, and the message prints the line without it.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>A frozen chapter falls behind the code with each version. Only the lines under its title say so, and a reader who follows a link to one of its sections does not see them. The addresses <code>Aiv.html</code> and <code>Aiv-tour.html</code> without an anchor now open the documentation. The limits of 0.3.0-dev.15 still hold. One of them: whoever approves that a program may call an outside service now gets a shorter review, and nobody in that role has tried it yet.</p>
+        <p>No AI agent has written a program in a trial with this version. So nobody knows yet whether a name without <code>let</code> looks to an agent like a variable that can change later. Some chapters of the product book are frozen at an older version. Their examples still use <code>let</code>, and this version refuses those examples. Since 0.3.0-dev.15 the review of a contract shows only a part of a long reply, and no approver has tried it yet.</p>
       </div>
     </div>
   </div>

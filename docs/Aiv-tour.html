@@ -336,7 +336,7 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
         <a href="#tour-inventory" data-view="inventory" aria-label="Syntax inventory">Syntax<span> inventory</span></a>
         <a href="#tour-rejected" data-view="rejected">Diagnostics</a>
       </div>
-      <span class="tour-version">Aiv 0.3.0-dev.16</span>
+      <span class="tour-version">Aiv 0.3.0-dev.17</span>
       <button type="button" class="open-index" aria-controls="tour-index" aria-expanded="false">Index ☰</button>
     </div></header>
     <div id="tour-lessons">
@@ -344,7 +344,7 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
         <label><span>Find a lesson</span><input type="search" placeholder="Find a lesson…" autocomplete="off"></label>
         <select aria-label="Jump to topic"><option value="">Jump to topic…</option><option value="hello">First expressions</option><option value="linear-chain">Functions &amp; flow</option><option value="explicit-parameters">Types &amp; inference</option><option value="results">Results</option><option value="string-templates">Data &amp; collections</option><option value="json-worker">Workers &amp; streams</option><option value="module-boundaries">Modules &amp; authority</option><option value="policy-module">Policy modules</option><option value="contract-inputs">Contracts &amp; services</option><option value="server-setup">Server setup</option><option value="postgres-ledger">PostgreSQL &amp; policies</option><option value="linked-lists">Documents &amp; collaboration</option><option value="ui-projection">Frontend &amp; live UI</option><option value="entity-schema">Infrastructure &amp; SQL</option><optgroup label="Field guides"><option value="reference">Types at a glance</option><option value="api">Imported types and calls</option><option value="syntax-review">When can parentheses go?</option><option value="deployment">Activate a PostgreSQL service</option><option value="privacy">Keep a reply opaque</option><option value="adapters">Call Gleam and Elixir packages</option><option value="native">Compile a native transition</option><option value="tooling">Ask the Kit about a function</option><option value="decisions">Check a finite decision</option></optgroup></select>
         <div class="rail-list"><div><h3>First expressions</h3><a href="#tour-hello"><span>01</span>Print a line</a><a href="#tour-expressions"><span>02</span>Print an expression</a><a href="#tour-print-text"><span>03</span>Print a string variable</a><a href="#tour-print-price"><span>04</span>Print a literal dollar</a><a href="#tour-truth"><span>05</span>Choose a Boolean</a><a href="#tour-precedence"><span>06</span>Group arithmetic</a><a href="#tour-integers"><span>07</span>Write the same integer</a><a href="#tour-division"><span>08</span>Split into whole groups</a><a href="#tour-floats"><span>09</span>Calculate with floats</a><a href="#tour-logic"><span>10</span>Combine conditions</a></div><div><h3>Functions &amp; flow</h3><a href="#tour-linear-chain"><span>11</span>Send a result forward</a><a href="#tour-chain-arguments"><span>12</span>Supply extra inputs</a><a href="#tour-no-arguments"><span>13</span>Name a value</a><a href="#tour-ordered-arguments"><span>14</span>Pass arguments in order</a><a href="#tour-local-types"><span>15</span>Leave out a parameter type</a><a href="#tour-local-bindings"><span>16</span>Name an intermediate value</a><a href="#tour-decision-rows"><span>17</span>Choose the first true row</a><a href="#tour-boolean-choice"><span>18</span>Express a two-way choice</a><a href="#tour-effectful-helper"><span>19</span>Sequence two effects</a><a href="#tour-nested-calls"><span>20</span>Call helpers inside a branch</a></div><div><h3>Types &amp; inference</h3><a href="#tour-explicit-parameters"><span>21</span>Take two typed inputs</a><a href="#tour-mixed-parameters"><span>22</span>Combine different types</a><a href="#tour-typed-pair"><span>23</span>Give a tuple its shape</a><a href="#tour-type-variables"><span>24</span>Reuse one helper for several types</a><a href="#tour-typed-result"><span>25</span>Type success and failure</a><a href="#tour-typed-dictionary"><span>26</span>Type keys and stored values</a><a href="#tour-named-parameters"><span>27</span>Keep two record types distinct</a><a href="#tour-codepoint-types"><span>28</span>Decode a single UTF-8 code point</a><a href="#tour-select-policy"><span>29</span>Switch a policy by value</a></div><div><h3>Results</h3><a href="#tour-results"><span>30</span>Return and match a failure</a></div><div><h3>Data &amp; collections</h3><a href="#tour-string-templates"><span>31</span>Write a ticket label</a><a href="#tour-unicode-length"><span>32</span>Measure a name</a><a href="#tour-tuple-fields"><span>33</span>Read a pair by position</a><a href="#tour-list-head"><span>34</span>Add someone to a queue</a><a href="#tour-list-recursion"><span>35</span>Visit each item once</a><a href="#tour-case-guards"><span>36</span>Refine a match</a><a href="#tour-string-prefix"><span>37</span>Split a ticket code</a><a href="#tour-local-variants"><span>38</span>Represent two states</a><a href="#tour-domain-records"><span>39</span>Share a record across modules</a><a href="#tour-dictionary"><span>40</span>Look up a booking</a><a href="#tour-json-objects"><span>41</span>Build a JSON object</a><a href="#tour-json-paths"><span>42</span>Follow a nested JSON path</a><a href="#tour-json-numbers"><span>43</span>Keep numeric input strict</a></div><div><h3>Workers &amp; streams</h3><a href="#tour-json-worker"><span>44</span>Read one JSON line at a time</a><a href="#tour-list-module"><span>45</span>Count items in a JSON array</a><a href="#tour-text-module"><span>46</span>Clean a gate code</a><a href="#tour-pure-flow"><span>47</span>Replay an event in memory</a></div><div><h3>Modules &amp; authority</h3><a href="#tour-module-boundaries"><span>48</span>Call an exported function</a><a href="#tour-required-call"><span>49</span>Require a direct call</a><a href="#tour-scoped-resource"><span>50</span>Scope an effect to a store</a><a href="#tour-view-generation"><span>51</span>Reject a late reply</a></div><div><h3>Policy modules</h3><a href="#tour-policy-module"><span>52</span>Swap the policy behind a call</a></div><div><h3>Contracts &amp; services</h3><a href="#tour-contract-inputs"><span>53</span>Bind a project contract</a><a href="#tour-trace-values"><span>54</span>Trace a value</a><a href="#tour-transaction-vote"><span>55</span>Vote on a write</a><a href="#tour-projected-query"><span>56</span>Limit an HTTP query</a><a href="#tour-server-form"><span>57</span>Render a form and apply an edit</a></div><div><h3>Server setup</h3><a href="#tour-server-setup"><span>58</span>Configure a server in aiv.toml</a><a href="#tour-publication"><span>59</span>Require independent approval</a></div><div><h3>PostgreSQL &amp; policies</h3><a href="#tour-postgres-ledger"><span>60</span>Append a revision</a><a href="#tour-postgres-reads"><span>61</span>Choose what each reader sees</a><a href="#tour-postgres-private"><span>62</span>Scope creation to an owner</a><a href="#tour-postgres-capacity"><span>63</span>Reserve units under a parent</a><a href="#tour-postgres-actor"><span>64</span>Restrict an edit to its author</a></div><div><h3>Documents &amp; collaboration</h3><a href="#tour-linked-lists"><span>65</span>Connect two lists in a single change</a><a href="#tour-document-roots"><span>66</span>Give each track its own revision</a><a href="#tour-track-rooms"><span>67</span>Share a live editing room</a></div><div><h3>Frontend &amp; live UI</h3><a href="#tour-ui-projection"><span>68</span>Keep a private note off the page</a><a href="#tour-ui-multiline"><span>69</span>Edit a paragraph</a><a href="#tour-ui-options"><span>70</span>Offer two editorial stages</a><a href="#tour-ui-feedback"><span>71</span>Show progress and optional help</a><a href="#tour-ui-partial-update"><span>72</span>Keep an unedited field</a><a href="#tour-ui-sharing"><span>73</span>Enable shared editing</a><a href="#tour-ui-autosave"><span>74</span>Try the autosave decision</a></div><div><h3>Infrastructure &amp; SQL</h3><a href="#tour-entity-schema"><span>75</span>Generate a SQL projection</a><a href="#tour-native-reads"><span>76</span>Compile a native read plan</a></div><div><h3>Field guides</h3><a href="#tour-reference"><span>↳</span>Types at a glance</a><a href="#tour-api"><span>↳</span>Imported types and calls</a><a href="#tour-syntax-review"><span>↳</span>When can parentheses go?</a><a href="#tour-deployment"><span>↳</span>Activate a PostgreSQL service</a><a href="#tour-privacy"><span>↳</span>Keep a reply opaque</a><a href="#tour-adapters"><span>↳</span>Call Gleam and Elixir packages</a><a href="#tour-native"><span>↳</span>Compile a native transition</a><a href="#tour-tooling"><span>↳</span>Ask the Kit about a function</a><a href="#tour-decisions"><span>↳</span>Check a finite decision</a></div><p hidden>No lessons found.</p></div>
-        <div class="rail-end">76 lessons · 9 guides<span>0.3.0-dev.16</span></div>
+        <div class="rail-end">76 lessons · 9 guides<span>0.3.0-dev.17</span></div>
       </div>
       <div class="reading">
         <h1 class="sr">Aiv language tour</h1>
@@ -397,12 +397,12 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
   </section><section class="lesson" id="tour-print-text" tabindex="-1">
     <div class="overline">03 &nbsp; / &nbsp; First expressions</div>
     <h2><a href="#tour-print-text">Print a string variable <span aria-hidden="true">#</span></a></h2>
-    <p>Bind a name with let and use it on the following lines. print takes the variable directly.</p>
+    <p>Give a value a name with = and use it on the following lines. print takes the variable directly.</p>
     <div class="example">
       <div class="program"><div class="file-line"><span>main.aivl</span>
     <button type="button" class="clip" aria-label="Copy main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> s <span class="lit-keyword">=</span> <span class="lit-string">&quot;Aiv&quot;</span>
+  s <span class="lit-keyword">=</span> <span class="lit-string">&quot;Aiv&quot;</span>
   <span class="lit-call">print</span>(s)</code></pre></div>
       
       
@@ -525,8 +525,8 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
       <div class="program"><div class="file-line"><span>main.aivl</span>
     <button type="button" class="clip" aria-label="Copy main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> full <span class="lit-keyword">=</span> <span class="lit-value">7</span> / <span class="lit-value">3</span>
-  <span class="lit-keyword">let</span> left <span class="lit-keyword">=</span> <span class="lit-value">7</span> % <span class="lit-value">3</span>
+  full <span class="lit-keyword">=</span> <span class="lit-value">7</span> / <span class="lit-value">3</span>
+  left <span class="lit-keyword">=</span> <span class="lit-value">7</span> % <span class="lit-value">3</span>
   full,left <span class="lit-keyword">|&gt;</span> <span class="lit-string">f&quot;$0:d full, $1:d left&quot;</span> print</code></pre></div>
       
       
@@ -724,15 +724,15 @@ sign town <span class="lit-keyword">=</span> <span class="lit-string">&quot;To &
   </section><section class="lesson" id="tour-local-bindings" tabindex="-1">
     <div class="overline">16 &nbsp; / &nbsp; Functions &amp; flow</div>
     <h2><a href="#tour-local-bindings">Name an intermediate value <span aria-hidden="true">#</span></a></h2>
-    <p>Start the first let on the next line, indented by two spaces. Each new name is available to the following lines. The final expression supplies the result.</p>
+    <p>Start the first binding on the next line, indented by two spaces. Each new name is available to the following lines. The final expression supplies the result.</p>
     <div class="example">
       <div class="program"><div class="file-line"><span>main.aivl</span>
     <button type="button" class="clip" aria-label="Copy main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span> <span class="lit-string">&quot;B2&quot;</span> <span class="lit-keyword">|&gt;</span> ticket print
 
 ticket gate <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> label <span class="lit-keyword">=</span> <span class="lit-string">&quot;Gate &quot;</span> <span class="lit-keyword">&lt;&gt;</span> gate
-  <span class="lit-keyword">let</span> line <span class="lit-keyword">=</span> <span class="lit-string">&quot;[&quot;</span> <span class="lit-keyword">&lt;&gt;</span> label <span class="lit-keyword">&lt;&gt;</span> <span class="lit-string">&quot;]&quot;</span>
+  label <span class="lit-keyword">=</span> <span class="lit-string">&quot;Gate &quot;</span> <span class="lit-keyword">&lt;&gt;</span> gate
+  line <span class="lit-keyword">=</span> <span class="lit-string">&quot;[&quot;</span> <span class="lit-keyword">&lt;&gt;</span> label <span class="lit-keyword">&lt;&gt;</span> <span class="lit-string">&quot;]&quot;</span>
   line <span class="lit-keyword">&lt;&gt;</span> <span class="lit-string">&quot; &quot;</span> <span class="lit-keyword">&lt;&gt;</span> line</code></pre></div>
       
       
@@ -812,7 +812,7 @@ access open <span class="lit-keyword">=</span>
       <div class="program"><div class="file-line"><span>main.aivl</span>
     <button type="button" class="clip" aria-label="Copy main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> _ <span class="lit-keyword">=</span> <span class="lit-call">announce</span>(<span class="lit-string">&quot;Board now&quot;</span>)
+  _ <span class="lit-keyword">=</span> <span class="lit-call">announce</span>(<span class="lit-string">&quot;Board now&quot;</span>)
   <span class="lit-call">announce</span>(<span class="lit-string">&quot;Doors closing&quot;</span>)
 
 announce <span class="lit-call">text</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span> <span class="lit-call">print</span>(text)</code></pre></div>
@@ -946,8 +946,8 @@ row seat <span class="lit-keyword">#</span>(<span class="lit-value">String</span
       <div class="program"><div class="file-line"><span>main.aivl</span>
     <button type="button" class="clip" aria-label="Copy main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> town <span class="lit-keyword">=</span> <span class="lit-call">first</span>([<span class="lit-string">&quot;Lima&quot;</span>],<span class="lit-string">&quot;?&quot;</span>)
-  <span class="lit-keyword">let</span> n <span class="lit-keyword">=</span> <span class="lit-call">first</span>([],<span class="lit-value">2</span>)
+  town <span class="lit-keyword">=</span> <span class="lit-call">first</span>([<span class="lit-string">&quot;Lima&quot;</span>],<span class="lit-string">&quot;?&quot;</span>)
+  n <span class="lit-keyword">=</span> <span class="lit-call">first</span>([],<span class="lit-value">2</span>)
   town,n <span class="lit-keyword">|&gt;</span> label print
 
 first xs fallback <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> xs
@@ -982,8 +982,8 @@ label town n <span class="lit-keyword">=</span>
     <pre tabindex="0"><code><span class="lit-value">Seat</span>(row <span class="lit-value">String</span>, number <span class="lit-value">Int</span>)
 
 <span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> ticket <span class="lit-keyword">=</span> <span class="lit-value">Ok</span>(<span class="lit-value">Seat</span>(row: <span class="lit-string">&quot;C&quot;</span>, number: <span class="lit-value">7</span>))
-  <span class="lit-keyword">let</span> missing <span class="lit-keyword">=</span> <span class="lit-value">Error</span>(<span class="lit-value">Nil</span>)
+  ticket <span class="lit-keyword">=</span> <span class="lit-value">Ok</span>(<span class="lit-value">Seat</span>(row: <span class="lit-string">&quot;C&quot;</span>, number: <span class="lit-value">7</span>))
+  missing <span class="lit-keyword">=</span> <span class="lit-value">Error</span>(<span class="lit-value">Nil</span>)
   <span class="lit-call">print</span>(<span class="lit-call">show</span>(ticket) <span class="lit-keyword">&lt;&gt;</span> <span class="lit-string">&quot; / &quot;</span> <span class="lit-keyword">&lt;&gt;</span> <span class="lit-call">show</span>(missing))
 
 show item <span class="lit-value">Result</span>(<span class="lit-value">Seat</span>, <span class="lit-value">Nil</span>) <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> item
@@ -1014,7 +1014,7 @@ show item <span class="lit-value">Result</span>(<span class="lit-value">Seat</sp
     <pre tabindex="0"><code><span class="lit-value">Passenger</span>(name <span class="lit-value">String</span>, seat <span class="lit-value">Int</span>)
 
 <span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> d <span class="lit-keyword">=</span> dict.<span class="lit-call">insert</span>(dict.new,<span class="lit-string">&quot;A&quot;</span>,[<span class="lit-value">Passenger</span>(name: <span class="lit-string">&quot;Bo&quot;</span>, seat: <span class="lit-value">7</span>)])
+  d <span class="lit-keyword">=</span> dict.<span class="lit-call">insert</span>(dict.new,<span class="lit-string">&quot;A&quot;</span>,[<span class="lit-value">Passenger</span>(name: <span class="lit-string">&quot;Bo&quot;</span>, seat: <span class="lit-value">7</span>)])
   d <span class="lit-keyword">|&gt;</span> next print
 
 next d <span class="lit-value">Dict</span>(<span class="lit-value">String</span>, <span class="lit-value">List</span>(<span class="lit-value">Passenger</span>)) <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> dict.<span class="lit-call">get</span>(d,<span class="lit-string">&quot;A&quot;</span>)
@@ -1187,8 +1187,8 @@ check name <span class="lit-keyword">=</span>
       <div class="program"><div class="file-line"><span>main.aivl</span>
     <button type="button" class="clip" aria-label="Copy main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> seat <span class="lit-keyword">=</span> <span class="lit-string">&quot;B7&quot;</span>
-  <span class="lit-keyword">let</span> gate <span class="lit-keyword">=</span> <span class="lit-value">4</span>
+  seat <span class="lit-keyword">=</span> <span class="lit-string">&quot;B7&quot;</span>
+  gate <span class="lit-keyword">=</span> <span class="lit-value">4</span>
   <span class="lit-call">print</span>(<span class="lit-string">f&quot;Seat $seat, gate $gate:d&quot;</span> <span class="lit-keyword">&lt;&gt;</span> <span class="lit-string">&quot; · $5&quot;</span>)</code></pre></div>
       
       
@@ -1247,7 +1247,7 @@ grants <span class="lit-keyword">=</span> [<span class="lit-string">&quot;Print&
       <div class="program"><div class="file-line"><span>main.aivl</span>
     <button type="button" class="clip" aria-label="Copy main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> seat <span class="lit-keyword">=</span> <span class="lit-keyword">#</span>(<span class="lit-string">&quot;B&quot;</span>,<span class="lit-string">&quot;north&quot;</span>)
+  seat <span class="lit-keyword">=</span> <span class="lit-keyword">#</span>(<span class="lit-string">&quot;B&quot;</span>,<span class="lit-string">&quot;north&quot;</span>)
   <span class="lit-call">print</span>(seat.<span class="lit-value">0</span>)</code></pre></div>
       
       
@@ -1272,7 +1272,7 @@ grants <span class="lit-keyword">=</span> [<span class="lit-string">&quot;Print&
       <div class="program"><div class="file-line"><span>main.aivl</span>
     <button type="button" class="clip" aria-label="Copy main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> queue <span class="lit-keyword">=</span> [<span class="lit-string">&quot;Bo&quot;</span>,<span class="lit-string">&quot;Cy&quot;</span>]
+  queue <span class="lit-keyword">=</span> [<span class="lit-string">&quot;Bo&quot;</span>,<span class="lit-string">&quot;Cy&quot;</span>]
   [<span class="lit-string">&quot;Ada&quot;</span>, ..queue] <span class="lit-keyword">|&gt;</span> first print
 
 first names <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> names
@@ -1452,7 +1452,7 @@ exports <span class="lit-keyword">=</span> []</code></pre></div></details>
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> seats <span class="lit-keyword">=</span> dict.<span class="lit-call">insert</span>(dict.new,<span class="lit-string">&quot;B7&quot;</span>,<span class="lit-string">&quot;Ada&quot;</span>)
+  seats <span class="lit-keyword">=</span> dict.<span class="lit-call">insert</span>(dict.new,<span class="lit-string">&quot;B7&quot;</span>,<span class="lit-string">&quot;Ada&quot;</span>)
   seats <span class="lit-keyword">|&gt;</span> lookup print
 
 lookup seats <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> dict.<span class="lit-call">get</span>(seats,<span class="lit-string">&quot;B7&quot;</span>)
@@ -1488,8 +1488,8 @@ grants <span class="lit-keyword">=</span> [<span class="lit-string">&quot;Print&
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> seat <span class="lit-keyword">=</span> <span class="lit-keyword">#</span>{row: <span class="lit-string">&quot;B&quot;</span>, <span class="lit-string">&quot;seat-no&quot;</span>: <span class="lit-value">7</span>}
-  <span class="lit-keyword">let</span> label <span class="lit-keyword">=</span> seat<span class="lit-keyword">@</span><span class="lit-call">row</span>(<span class="lit-string">&quot;?&quot;</span>)
+  seat <span class="lit-keyword">=</span> <span class="lit-keyword">#</span>{row: <span class="lit-string">&quot;B&quot;</span>, <span class="lit-string">&quot;seat-no&quot;</span>: <span class="lit-value">7</span>}
+  label <span class="lit-keyword">=</span> seat<span class="lit-keyword">@</span><span class="lit-call">row</span>(<span class="lit-string">&quot;?&quot;</span>)
   <span class="lit-call">print</span>(label)</code></pre></div>
       <details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
@@ -1521,8 +1521,8 @@ grants <span class="lit-keyword">=</span> [<span class="lit-string">&quot;Print&
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> data <span class="lit-keyword">=</span> <span class="lit-keyword">#</span>{seat: <span class="lit-keyword">#</span>{row: <span class="lit-string">&quot;B&quot;</span>}}
-  <span class="lit-keyword">let</span> value <span class="lit-keyword">=</span> data<span class="lit-keyword">@</span>seat<span class="lit-keyword">@</span>row
+  data <span class="lit-keyword">=</span> <span class="lit-keyword">#</span>{seat: <span class="lit-keyword">#</span>{row: <span class="lit-string">&quot;B&quot;</span>}}
+  value <span class="lit-keyword">=</span> data<span class="lit-keyword">@</span>seat<span class="lit-keyword">@</span>row
   value <span class="lit-keyword">|&gt;</span> json.kind print</code></pre></div>
       <details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
@@ -1554,8 +1554,8 @@ grants <span class="lit-keyword">=</span> [<span class="lit-string">&quot;Print&
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> data <span class="lit-keyword">=</span> <span class="lit-keyword">#</span>{count: <span class="lit-string">&quot;7&quot;</span>}
-  <span class="lit-keyword">let</span> n <span class="lit-keyword">=</span> data<span class="lit-keyword">@</span><span class="lit-call">count</span>(<span class="lit-value">0</span>)
+  data <span class="lit-keyword">=</span> <span class="lit-keyword">#</span>{count: <span class="lit-string">&quot;7&quot;</span>}
+  n <span class="lit-keyword">=</span> data<span class="lit-keyword">@</span><span class="lit-call">count</span>(<span class="lit-value">0</span>)
   n <span class="lit-keyword">|&gt;</span> label print
 
 label n <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> n
@@ -1592,7 +1592,7 @@ grants <span class="lit-keyword">=</span> [<span class="lit-string">&quot;Print&
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main request <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> key <span class="lit-keyword">=</span> request<span class="lit-keyword">@</span><span class="lit-call">field</span>(<span class="lit-string">&quot;gate&quot;</span>)
+  key <span class="lit-keyword">=</span> request<span class="lit-keyword">@</span><span class="lit-call">field</span>(<span class="lit-string">&quot;gate&quot;</span>)
   <span class="lit-keyword">#</span>{found:json.<span class="lit-call">has</span>(request,key)}</code></pre></div>
       <details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
@@ -1629,7 +1629,7 @@ imports <span class="lit-keyword">=</span> [<span class="lit-string">&quot;aiv/j
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main row <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> names <span class="lit-keyword">=</span> json.<span class="lit-call">items</span>(row<span class="lit-keyword">@</span>names)
+  names <span class="lit-keyword">=</span> json.<span class="lit-call">items</span>(row<span class="lit-keyword">@</span>names)
   <span class="lit-keyword">#</span>{count:list.<span class="lit-call">length</span>(names)}</code></pre></div>
       <details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
@@ -1668,7 +1668,7 @@ imports <span class="lit-keyword">=</span> [<span class="lit-string">&quot;aiv/j
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span> <span class="lit-string">&quot;  B12  &quot;</span> <span class="lit-keyword">|&gt;</span> gate print
 
 gate raw <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> code <span class="lit-keyword">=</span> text.<span class="lit-call">trim</span>(raw)
+  code <span class="lit-keyword">=</span> text.<span class="lit-call">trim</span>(raw)
   <span class="lit-keyword">!</span>text.<span class="lit-call">nonblank</span>(raw) <span class="lit-keyword">-&gt;</span> <span class="lit-string">&quot;missing&quot;</span>
   text.<span class="lit-call">matches</span>(code,<span class="lit-string">&quot;^[A-Z][0-9]+$&quot;</span>) <span class="lit-keyword">-&gt;</span> code
   _ <span class="lit-keyword">-&gt;</span> <span class="lit-string">&quot;invalid&quot;</span></code></pre></div>
@@ -1704,10 +1704,10 @@ grants <span class="lit-keyword">=</span> [<span class="lit-string">&quot;Print&
     <pre tabindex="0"><code><span class="lit-value">Event</span> <span class="lit-keyword">=</span> <span class="lit-value">Add</span>(id <span class="lit-value">Int</span>, rev <span class="lit-value">Int</span>, by <span class="lit-value">Int</span>)
 
 <span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> a <span class="lit-keyword">=</span> <span class="lit-value">Add</span>(id: <span class="lit-value">1</span>, rev: <span class="lit-value">0</span>, by: <span class="lit-value">2</span>)
-  <span class="lit-keyword">let</span> b <span class="lit-keyword">=</span> <span class="lit-value">Add</span>(id: <span class="lit-value">2</span>, rev: <span class="lit-value">1</span>, by: <span class="lit-value">3</span>)
-  <span class="lit-keyword">let</span> events <span class="lit-keyword">=</span> [a,b,a]
-  <span class="lit-keyword">let</span> codes <span class="lit-keyword">=</span> <span class="lit-value">Codes</span>(success: <span class="lit-string">&quot;ok&quot;</span>, conflict: <span class="lit-string">&quot;conflict&quot;</span>, stale: <span class="lit-string">&quot;stale&quot;</span>)
+  a <span class="lit-keyword">=</span> <span class="lit-value">Add</span>(id: <span class="lit-value">1</span>, rev: <span class="lit-value">0</span>, by: <span class="lit-value">2</span>)
+  b <span class="lit-keyword">=</span> <span class="lit-value">Add</span>(id: <span class="lit-value">2</span>, rev: <span class="lit-value">1</span>, by: <span class="lit-value">3</span>)
+  events <span class="lit-keyword">=</span> [a,b,a]
+  codes <span class="lit-keyword">=</span> <span class="lit-value">Codes</span>(success: <span class="lit-string">&quot;ok&quot;</span>, conflict: <span class="lit-string">&quot;conflict&quot;</span>, stale: <span class="lit-string">&quot;stale&quot;</span>)
   events,<span class="lit-value">0</span>,key,gate,add,show,codes <span class="lit-keyword">|&gt;</span> flow.run join print
 
 key _event <span class="lit-keyword">=</span> <span class="lit-string">&quot;A&quot;</span>
@@ -1831,8 +1831,8 @@ via <span class="lit-keyword">=</span> <span class="lit-string">&quot;main.sign&
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span>,<span class="lit-value">Read</span>&lt;pages&gt;,<span class="lit-value">Write</span>&lt;pages&gt; <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> key <span class="lit-keyword">=</span> pages.<span class="lit-call">key</span>(<span class="lit-string">&quot;7&quot;</span>)
-  <span class="lit-keyword">let</span> _ <span class="lit-keyword">=</span> pages.<span class="lit-call">put</span>(key,<span class="lit-string">&quot;Map&quot;</span>)
+  key <span class="lit-keyword">=</span> pages.<span class="lit-call">key</span>(<span class="lit-string">&quot;7&quot;</span>)
+  _ <span class="lit-keyword">=</span> pages.<span class="lit-call">put</span>(key,<span class="lit-string">&quot;Map&quot;</span>)
   key <span class="lit-keyword">|&gt;</span> pages.get title print
 
 title result <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> result
@@ -1874,11 +1874,11 @@ show current <span class="lit-keyword">=</span> <span class="lit-keyword">case</
   <span class="lit-value">Error</span>(<span class="lit-value">Expired</span>) <span class="lit-keyword">-&gt;</span> <span class="lit-string">&quot;expired&quot;</span>
 
 answer generation current <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> old <span class="lit-keyword">=</span> protocol.<span class="lit-call">open</span>(<span class="lit-string">&quot;screen&quot;</span>,generation)
-  <span class="lit-keyword">let</span> fresh <span class="lit-keyword">=</span> protocol.<span class="lit-call">reopen</span>(old)
-  <span class="lit-keyword">let</span> ticket <span class="lit-keyword">=</span> protocol.<span class="lit-call">ask</span>(fresh)
-  <span class="lit-keyword">let</span> result <span class="lit-keyword">=</span> protocol.<span class="lit-call">reply</span>(fresh,ticket,current,<span class="lit-string">&quot;applied&quot;</span>)
-  <span class="lit-keyword">let</span> _ <span class="lit-keyword">=</span> protocol.<span class="lit-call">close</span>(fresh)
+  old <span class="lit-keyword">=</span> protocol.<span class="lit-call">open</span>(<span class="lit-string">&quot;screen&quot;</span>,generation)
+  fresh <span class="lit-keyword">=</span> protocol.<span class="lit-call">reopen</span>(old)
+  ticket <span class="lit-keyword">=</span> protocol.<span class="lit-call">ask</span>(fresh)
+  result <span class="lit-keyword">=</span> protocol.<span class="lit-call">reply</span>(fresh,ticket,current,<span class="lit-string">&quot;applied&quot;</span>)
+  _ <span class="lit-keyword">=</span> protocol.<span class="lit-call">close</span>(fresh)
   result</code></pre></div>
       <details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
@@ -1910,7 +1910,7 @@ grants <span class="lit-keyword">=</span> [<span class="lit-string">&quot;Print&
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> actor <span class="lit-keyword">=</span> <span class="lit-value">Writer</span>(verified: <span class="lit-value">True</span>, editor: <span class="lit-value">False</span>)
+  actor <span class="lit-keyword">=</span> <span class="lit-value">Writer</span>(verified: <span class="lit-value">True</span>, editor: <span class="lit-value">False</span>)
   actor <span class="lit-keyword">|&gt;</span> decide print
 
 decide actor <span class="lit-keyword">=</span>
@@ -1961,8 +1961,8 @@ exports <span class="lit-keyword">=</span> []</code></pre></div></details>
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> item <span class="lit-keyword">=</span> <span class="lit-value">Item</span>(<span class="lit-value">3</span>)
-  <span class="lit-keyword">let</span> cap <span class="lit-keyword">=</span> <span class="lit-value">Limit</span>(<span class="lit-value">4</span>)
+  item <span class="lit-keyword">=</span> <span class="lit-value">Item</span>(<span class="lit-value">3</span>)
+  cap <span class="lit-keyword">=</span> <span class="lit-value">Limit</span>(<span class="lit-value">4</span>)
   item,cap <span class="lit-keyword">|&gt;</span> fits print
 
 fits item cap <span class="lit-keyword">=</span>
@@ -2134,9 +2134,9 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>view page <span class="lit-value">Summary</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> name <span class="lit-keyword">=</span> page.title
-  <span class="lit-keyword">let</span> title <span class="lit-keyword">=</span> <span class="lit-value">Field</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;title&quot;</span>, label: <span class="lit-string">&quot;Title&quot;</span>, value: name, hint: <span class="lit-string">&quot;&quot;</span>)
-  <span class="lit-keyword">let</span> save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
+  name <span class="lit-keyword">=</span> page.title
+  title <span class="lit-keyword">=</span> <span class="lit-value">Field</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;title&quot;</span>, label: <span class="lit-string">&quot;Title&quot;</span>, value: name, hint: <span class="lit-string">&quot;&quot;</span>)
+  save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
   <span class="lit-value">Box</span>(style: <span class="lit-string">&quot;panel&quot;</span>, children: [title, save])
 
 update page edit <span class="lit-keyword">=</span> <span class="lit-value">Summary</span>(edit.title)</code></pre></div>
@@ -2258,7 +2258,7 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main key next <span class="lit-value">Page</span> prior <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> t <span class="lit-keyword">=</span> protocol.<span class="lit-call">begin</span>(next)
+  t <span class="lit-keyword">=</span> protocol.<span class="lit-call">begin</span>(next)
   next.title <span class="lit-keyword">==</span> <span class="lit-string">&quot;&quot;</span> <span class="lit-keyword">-&gt;</span> protocol.<span class="lit-call">cancel</span>(t,<span class="lit-string">&quot;empty&quot;</span>)
   _ <span class="lit-keyword">-&gt;</span> protocol.<span class="lit-call">commit</span>(t)</code></pre></div>
       <details class="project"><summary>src/domain.aivl</summary><div class="program"><div class="file-line"><span>src/domain.aivl</span>
@@ -2316,7 +2316,7 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main key next <span class="lit-value">Meter</span> prior <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> floor <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> prior
+  floor <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> prior
     <span class="lit-value">Error</span>(<span class="lit-value">Nil</span>) <span class="lit-keyword">-&gt;</span> <span class="lit-value">0</span>
     <span class="lit-value">Ok</span>(old) <span class="lit-keyword">-&gt;</span> old.reading
   next.reading &lt; floor <span class="lit-keyword">-&gt;</span> <span class="lit-value">Reject</span>(<span class="lit-string">&quot;decrease&quot;</span>)
@@ -2829,9 +2829,9 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>view page <span class="lit-value">Summary</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> heading <span class="lit-keyword">=</span> <span class="lit-value">Text</span>(style: <span class="lit-string">&quot;heading&quot;</span>, value: page.title)
-  <span class="lit-keyword">let</span> name <span class="lit-keyword">=</span> <span class="lit-value">Field</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;title&quot;</span>, label: <span class="lit-string">&quot;Title&quot;</span>, value: page.title, hint: <span class="lit-string">&quot;&quot;</span>)
-  <span class="lit-keyword">let</span> save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
+  heading <span class="lit-keyword">=</span> <span class="lit-value">Text</span>(style: <span class="lit-string">&quot;heading&quot;</span>, value: page.title)
+  name <span class="lit-keyword">=</span> <span class="lit-value">Field</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;title&quot;</span>, label: <span class="lit-string">&quot;Title&quot;</span>, value: page.title, hint: <span class="lit-string">&quot;&quot;</span>)
+  save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
   <span class="lit-value">Box</span>(style: <span class="lit-string">&quot;panel&quot;</span>, children: [heading,name,save])
 
 update page edit <span class="lit-value">Edit</span> <span class="lit-keyword">=</span> <span class="lit-value">Summary</span>(..page, title: edit.title)</code></pre></div>
@@ -2903,8 +2903,8 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>view page <span class="lit-value">Summary</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> body <span class="lit-keyword">=</span> <span class="lit-value">Area</span>(style: <span class="lit-string">&quot;area&quot;</span>, name: <span class="lit-string">&quot;body&quot;</span>, label: <span class="lit-string">&quot;Story&quot;</span>, value: page.body, hint: <span class="lit-string">&quot;&quot;</span>)
-  <span class="lit-keyword">let</span> save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
+  body <span class="lit-keyword">=</span> <span class="lit-value">Area</span>(style: <span class="lit-string">&quot;area&quot;</span>, name: <span class="lit-string">&quot;body&quot;</span>, label: <span class="lit-string">&quot;Story&quot;</span>, value: page.body, hint: <span class="lit-string">&quot;&quot;</span>)
+  save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
   <span class="lit-value">Box</span>(style: <span class="lit-string">&quot;panel&quot;</span>, children: [body,save])
 
 update _page <span class="lit-value">Summary</span> edit <span class="lit-value">Edit</span> <span class="lit-keyword">=</span> <span class="lit-value">Summary</span>(edit.body)</code></pre></div>
@@ -2977,11 +2977,11 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>view page <span class="lit-value">Summary</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> draft <span class="lit-keyword">=</span> <span class="lit-value">Option</span>(value: <span class="lit-string">&quot;draft&quot;</span>, label: <span class="lit-string">&quot;Draft&quot;</span>)
-  <span class="lit-keyword">let</span> ready <span class="lit-keyword">=</span> <span class="lit-value">Option</span>(value: <span class="lit-string">&quot;ready&quot;</span>, label: <span class="lit-string">&quot;Ready&quot;</span>)
-  <span class="lit-keyword">let</span> options <span class="lit-keyword">=</span> [draft,ready]
-  <span class="lit-keyword">let</span> pick <span class="lit-keyword">=</span> <span class="lit-value">Select</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;stage&quot;</span>, label: <span class="lit-string">&quot;Stage&quot;</span>, value: page.stage, options)
-  <span class="lit-keyword">let</span> save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
+  draft <span class="lit-keyword">=</span> <span class="lit-value">Option</span>(value: <span class="lit-string">&quot;draft&quot;</span>, label: <span class="lit-string">&quot;Draft&quot;</span>)
+  ready <span class="lit-keyword">=</span> <span class="lit-value">Option</span>(value: <span class="lit-string">&quot;ready&quot;</span>, label: <span class="lit-string">&quot;Ready&quot;</span>)
+  options <span class="lit-keyword">=</span> [draft,ready]
+  pick <span class="lit-keyword">=</span> <span class="lit-value">Select</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;stage&quot;</span>, label: <span class="lit-string">&quot;Stage&quot;</span>, value: page.stage, options)
+  save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
   <span class="lit-value">Box</span>(style: <span class="lit-string">&quot;panel&quot;</span>, children: [pick,save])
 
 update _page <span class="lit-value">Summary</span> edit <span class="lit-value">Edit</span> <span class="lit-keyword">=</span> <span class="lit-value">Summary</span>(edit.stage)</code></pre></div>
@@ -3053,12 +3053,12 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>view page <span class="lit-value">Summary</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> step <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> page.stage
+  step <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> page.stage
     <span class="lit-string">&quot;ready&quot;</span> <span class="lit-keyword">-&gt;</span> <span class="lit-value">2</span>
     _ <span class="lit-keyword">-&gt;</span> <span class="lit-value">1</span>
-  <span class="lit-keyword">let</span> meter <span class="lit-keyword">=</span> <span class="lit-value">Meter</span>(completed: step, total: <span class="lit-value">2</span>)
-  <span class="lit-keyword">let</span> stage <span class="lit-keyword">=</span> <span class="lit-value">Field</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;stage&quot;</span>, label: <span class="lit-string">&quot;Stage&quot;</span>, value: page.stage, hint: <span class="lit-string">&quot;&quot;</span>)
-  <span class="lit-keyword">let</span> save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
+  meter <span class="lit-keyword">=</span> <span class="lit-value">Meter</span>(completed: step, total: <span class="lit-value">2</span>)
+  stage <span class="lit-keyword">=</span> <span class="lit-value">Field</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;stage&quot;</span>, label: <span class="lit-string">&quot;Stage&quot;</span>, value: page.stage, hint: <span class="lit-string">&quot;&quot;</span>)
+  save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
   <span class="lit-value">Box</span>(style: <span class="lit-string">&quot;panel&quot;</span>, children: [meter,<span class="lit-call">help</span>(step),stage,save])
 
 help step <span class="lit-keyword">=</span>
@@ -3134,9 +3134,9 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>view page <span class="lit-value">Summary</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> group <span class="lit-keyword">=</span> <span class="lit-value">Text</span>(style: <span class="lit-string">&quot;eyebrow&quot;</span>, value: page.section)
-  <span class="lit-keyword">let</span> name <span class="lit-keyword">=</span> <span class="lit-value">Field</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;title&quot;</span>, label: <span class="lit-string">&quot;Title&quot;</span>, value: page.title, hint: <span class="lit-string">&quot;&quot;</span>)
-  <span class="lit-keyword">let</span> save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
+  group <span class="lit-keyword">=</span> <span class="lit-value">Text</span>(style: <span class="lit-string">&quot;eyebrow&quot;</span>, value: page.section)
+  name <span class="lit-keyword">=</span> <span class="lit-value">Field</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;title&quot;</span>, label: <span class="lit-string">&quot;Title&quot;</span>, value: page.title, hint: <span class="lit-string">&quot;&quot;</span>)
+  save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
   <span class="lit-value">Box</span>(style: <span class="lit-string">&quot;panel&quot;</span>, children: [group,name,save])
 
 update page edit <span class="lit-value">Edit</span> <span class="lit-keyword">=</span> <span class="lit-value">Summary</span>(..page, title: edit.title)</code></pre></div>
@@ -3209,9 +3209,9 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>view page <span class="lit-value">Summary</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> name <span class="lit-keyword">=</span> <span class="lit-value">Field</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;title&quot;</span>, label: <span class="lit-string">&quot;Title&quot;</span>, value: page.title, hint: <span class="lit-string">&quot;&quot;</span>)
-  <span class="lit-keyword">let</span> body <span class="lit-keyword">=</span> <span class="lit-value">Area</span>(style: <span class="lit-string">&quot;area&quot;</span>, name: <span class="lit-string">&quot;body&quot;</span>, label: <span class="lit-string">&quot;Body&quot;</span>, value: page.body, hint: <span class="lit-string">&quot;&quot;</span>)
-  <span class="lit-keyword">let</span> save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
+  name <span class="lit-keyword">=</span> <span class="lit-value">Field</span>(style: <span class="lit-string">&quot;field&quot;</span>, name: <span class="lit-string">&quot;title&quot;</span>, label: <span class="lit-string">&quot;Title&quot;</span>, value: page.title, hint: <span class="lit-string">&quot;&quot;</span>)
+  body <span class="lit-keyword">=</span> <span class="lit-value">Area</span>(style: <span class="lit-string">&quot;area&quot;</span>, name: <span class="lit-string">&quot;body&quot;</span>, label: <span class="lit-string">&quot;Body&quot;</span>, value: page.body, hint: <span class="lit-string">&quot;&quot;</span>)
+  save <span class="lit-keyword">=</span> <span class="lit-value">Action</span>(style: <span class="lit-string">&quot;primary&quot;</span>, label: <span class="lit-string">&quot;Save&quot;</span>, name: <span class="lit-string">&quot;save&quot;</span>, key: <span class="lit-value">0</span>, value: <span class="lit-string">&quot;&quot;</span>, pressed: <span class="lit-value">False</span>, children: [])
   <span class="lit-value">Box</span>(style: <span class="lit-string">&quot;panel&quot;</span>, children: [name,body,save])
 
 update _page <span class="lit-value">Summary</span> edit <span class="lit-value">Edit</span> <span class="lit-keyword">=</span> <span class="lit-value">Summary</span>(title: edit.title, body: edit.body)</code></pre></div>
@@ -3288,8 +3288,8 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
       <div class="program"><div class="file-line"><span>main.aivl</span>
     <button type="button" class="clip" aria-label="Copy main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> idle <span class="lit-keyword">=</span> <span class="lit-call">autosave</span>(<span class="lit-value">True</span>,<span class="lit-value">True</span>,<span class="lit-value">True</span>,<span class="lit-value">False</span>,<span class="lit-value">False</span>)
-  <span class="lit-keyword">let</span> busy <span class="lit-keyword">=</span> <span class="lit-call">autosave</span>(<span class="lit-value">True</span>,<span class="lit-value">True</span>,<span class="lit-value">True</span>,<span class="lit-value">False</span>,<span class="lit-value">True</span>)
+  idle <span class="lit-keyword">=</span> <span class="lit-call">autosave</span>(<span class="lit-value">True</span>,<span class="lit-value">True</span>,<span class="lit-value">True</span>,<span class="lit-value">False</span>,<span class="lit-value">False</span>)
+  busy <span class="lit-keyword">=</span> <span class="lit-call">autosave</span>(<span class="lit-value">True</span>,<span class="lit-value">True</span>,<span class="lit-value">True</span>,<span class="lit-value">False</span>,<span class="lit-value">True</span>)
   <span class="lit-call">print</span>(<span class="lit-call">label</span>(idle) <span class="lit-keyword">&lt;&gt;</span> <span class="lit-string">&quot; / &quot;</span> <span class="lit-keyword">&lt;&gt;</span> <span class="lit-call">label</span>(busy))
 
 autosave enabled connected dirty review busy <span class="lit-keyword">=</span>
@@ -3496,9 +3496,9 @@ Patches(steps List(Node))</code></div></div>
       <div><span class="tag">Rejected · P007</span><code>&quot;Hello, &quot; &lt;&gt; &quot;Aiv!&quot; |&gt; print</code></div>
       <p>One call keeps its parentheses. A pipe on its own needs at least two calls. <a href="#tour-op-print-expression">Inspect ↗</a></p></div><div class="syntax-pair"><div><span class="tag">Accepted</span><code>print(s)</code></div>
       <div><span class="tag">Rejected · P007</span><code>print s</code></div>
-      <p>A call always has parentheses, also with one variable. <a href="#tour-op-print-variable">Inspect ↗</a></p></div><div class="syntax-pair"><div><span class="tag">Accepted</span><code>let s = &quot;Aiv&quot;
+      <p>A call always has parentheses, also with one variable. <a href="#tour-op-print-variable">Inspect ↗</a></p></div><div class="syntax-pair"><div><span class="tag">Accepted</span><code>s = &quot;Aiv&quot;
   print(s)</code></div>
-      <div><span class="tag">Rejected · P003</span><code>let s = print(&quot;Aiv&quot;)</code></div>
+      <div><span class="tag">Rejected · P007</span><code>s = print(&quot;Aiv&quot;)</code></div>
       <p>To print the value of a last binding, end it with a pipe. <a href="#tour-op-terminal-print">Inspect ↗</a></p></div><div class="syntax-pair"><div><span class="tag">Accepted</span><code>&quot;Lima&quot;,&quot;B2&quot; |&gt; board print</code></div>
       <div><span class="tag">Rejected · P007</span><code>print(board(&quot;Lima&quot;,&quot;B2&quot;))</code></div>
       <p>Two calls in a row are one pipe. The inputs stand before the marker. <a href="#tour-op-print-call">Inspect ↗</a></p></div><div class="syntax-pair"><div><span class="tag">Accepted</span><code>&quot;Ada&quot; |&gt; Held owner print</code></div>
@@ -3675,9 +3675,9 @@ accessed by other modules.</code></details><details class="routes"><summary><cod
       <div class="program"><div class="file-line"><span>src/main.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-call">main</span><span class="lit-keyword">!</span><span class="lit-value">External</span>,<span class="lit-value">Print</span> <span class="lit-keyword">=</span>
-  <span class="lit-keyword">let</span> total <span class="lit-keyword">=</span> <span class="lit-string">&quot;0.1&quot;</span>,<span class="lit-string">&quot;0.2&quot;</span> <span class="lit-keyword">|&gt;</span> decimal.add display
-  <span class="lit-keyword">let</span> label <span class="lit-keyword">=</span> <span class="lit-string">&quot;straße&quot;</span> <span class="lit-keyword">|&gt;</span> gleam_string.uppercase display
-  <span class="lit-keyword">let</span> sample <span class="lit-keyword">=</span> <span class="lit-string">&quot;abc&quot;</span> <span class="lit-keyword">|&gt;</span> gleam_string.reverse display
+  total <span class="lit-keyword">=</span> <span class="lit-string">&quot;0.1&quot;</span>,<span class="lit-string">&quot;0.2&quot;</span> <span class="lit-keyword">|&gt;</span> decimal.add display
+  label <span class="lit-keyword">=</span> <span class="lit-string">&quot;straße&quot;</span> <span class="lit-keyword">|&gt;</span> gleam_string.uppercase display
+  sample <span class="lit-keyword">=</span> <span class="lit-string">&quot;abc&quot;</span> <span class="lit-keyword">|&gt;</span> gleam_string.reverse display
   <span class="lit-call">print</span>(<span class="lit-string">f&quot;$label $total $sample&quot;</span>)
 
 display result <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> result
@@ -3820,7 +3820,7 @@ must_allow <span class="lit-keyword">=</span> [{role<span class="lit-keyword">=<
     </div>
     <div id="tour-inventory" tabindex="-1">
       <div id="tour-rejected" tabindex="-1"></div><div id="tour-multiple" tabindex="-1"></div>
-      <div class="overline">Aiv 0.3.0-dev.16</div>
+      <div class="overline">Aiv 0.3.0-dev.17</div>
       <h1>Syntax inventory</h1>
       <p class="intro-line"><a href="#tour-multiple">30 of 172 operations</a> have multiple accepted forms in this sample.
         17 have an equivalent spelling beyond sugar. The other 13 have only sugar or its expansion as an alternative.</p>
@@ -4024,30 +4024,30 @@ Expected 1 argument, got 2</p>
       <div><small>Aiv source</small><a href="#tour-op-terminal-print" class="op-title">Print after a binding</a>
       <a class="to-lesson" href="#tour-print-text">Print a string variable ↗</a></div>
       <div class="quantity"><b>2</b><span> accepted</span></div>
-      <div class="canonical"><span>Canonical</span><code>let s = &quot;Aiv&quot;
+      <div class="canonical"><span>Canonical</span><code>s = &quot;Aiv&quot;
   print(s)</code></div>
-      <div class="others"><div><code>let s = &quot;Aiv&quot; |&gt; print</code><small>Sugar / expansion · The binding prints its value and keeps it. A let is the only place where print can be the single call of a pipe.</small></div></div>
+      <div class="others"><div><code>s = &quot;Aiv&quot; |&gt; print</code><small>Sugar / expansion · The binding prints its value and keeps it. A binding is the only place where print can be the single call of a pipe.</small></div></div>
     </div>
     <details class="comparison"><summary>3 rejected · 4 alternatives tested</summary>
-      <p><b>main.aivl</b> · A body can also end with a let that prints. The value of the binding is then the result.</p>
+      <p><b>main.aivl</b> · A body can also end with a binding that prints. The value of the binding is then the result.</p>
       <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>let s = &quot;Aiv&quot;
+      <div><span class="tag">Rejected</span><code>s = &quot;Aiv&quot;
   s |&gt; print</code></div>
       <div><p>A pipe on its own needs at least two calls.</p>
       <p class="location"><strong>P007</strong> · &lt;stdin&gt;:3:5</p><p class="message">One stage is an ordinary call. Write print(s)</p>
         
       </div>
     </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>let s = print(&quot;Aiv&quot;)</code></div>
-      <div><p>A let with a plain call needs a result after it.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:23</p><p class="message">Follow the bindings with an expression or decision rows.</p>
-        <p>Use Boolean rows ending in _ -&gt; result. For patterns see aivk teach --matching.</p>
+      <div><span class="tag">Rejected</span><code>s = print(&quot;Aiv&quot;)</code></div>
+      <div><p>A binding with a plain call needs a result after it.</p>
+      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:2:3</p><p class="message">A body ends with its result, and this row only names a value. Write the result below it, or == to compare.</p>
+        <p>See aivk teach --error P007 for the layout of a source.</p>
       </div>
     </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>s = &quot;Aiv&quot;
+      <div><span class="tag">Rejected</span><code>let s = &quot;Aiv&quot;
   print(s)</code></div>
-      <div><p>A binding starts with let.</p>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:2:3</p><p class="message">Put the expression or case header on the same line as '='. Write let s = &quot;Aiv&quot;</p>
+      <div><p>A name needs no word before it.</p>
+      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:2:3</p><p class="message">A name needs no let. Write s = &quot;Aiv&quot;</p>
         
       </div>
     </div>
@@ -4220,13 +4220,13 @@ The custom type variant constructor `TRUE` is not in scope here.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>7 div 3</code></div>
       <div><p>The word of Erlang.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:16</p><p class="message">div cannot stand here.</p>
+      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:12</p><p class="message">div cannot stand here.</p>
         <p>Run aivk teach --error P003 for equation syntax.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>7 /. 3</code></div>
       <div><p>The dotted operator divides Floats.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:16</p><p class="message">Type mismatch
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:12</p><p class="message">Type mismatch
 Use / instead
 The /. operator can only be used on Floats.</p>
         
@@ -4256,13 +4256,13 @@ The /. operator can only be used on Floats.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>7 rem 3</code></div>
       <div><p>The word of Erlang.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:3:16</p><p class="message">rem cannot stand here.</p>
+      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:3:12</p><p class="message">rem cannot stand here.</p>
         <p>Run aivk teach --error P003 for equation syntax.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>7 mod 3</code></div>
       <div><p>The word of other languages.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:3:16</p><p class="message">mod cannot stand here.</p>
+      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:3:12</p><p class="message">mod cannot stand here.</p>
         <p>Run aivk teach --error P003 for equation syntax.</p>
       </div>
     </div>
@@ -4553,7 +4553,7 @@ The &gt;= operator can only be used on Ints.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>wrap(&quot;[&quot; &lt;&gt; &quot;&quot;,&quot;]&quot;)</code></div>
-      <div><p>An argument of a later stage is a literal or a variable. Bind a computed value with let.</p>
+      <div><p>An argument of a later stage is a literal or a variable. Give a computed value a name first.</p>
       <p class="location"><strong>P007</strong> · &lt;stdin&gt;:1:34</p><p class="message">Attach fixed arguments to a later stage, as in x |&gt; first next(2,limit). Use only numbers, strings, Booleans or variables.</p>
         <p>See aivk teach --error P007 for the layout of a source.</p>
       </div>
@@ -4582,7 +4582,7 @@ The &gt;= operator can only be used on Ints.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>let group = &quot;aboard&quot;</code></div>
-      <div><p>let binds a name inside an equation.</p>
+      <div><p>An equation starts with its name.</p>
       <p class="location"><strong>P007</strong> · &lt;stdin&gt;:4:1</p><p class="message">An equation starts with its name. Write group = &quot;aboard&quot;</p>
         
       </div>
@@ -4840,32 +4840,32 @@ Then T001 at 3: Expected String and found Int. A template writes an Int, as in f
       <div><small>Aiv source</small><a href="#tour-op-let-name" class="op-title">Bind a local name</a>
       <a class="to-lesson" href="#tour-local-bindings">Name an intermediate value ↗</a></div>
       <div class="quantity"><b>1</b><span> accepted</span></div>
-      <div class="canonical"><span>Canonical</span><code>let label = &quot;Gate &quot; &lt;&gt; gate</code></div>
+      <div class="canonical"><span>Canonical</span><code>label = &quot;Gate &quot; &lt;&gt; gate</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>3 rejected · 4 alternatives tested</summary>
       <p><b>main.aivl</b> · Write one binding per line.</p>
       <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>let label String = &quot;Gate &quot; &lt;&gt; gate</code></div>
+      <div><span class="tag">Rejected</span><code>label String = &quot;Gate &quot; &lt;&gt; gate</code></div>
       <div><p>A binding never holds a type.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:4:3</p><p class="message">Write one 'let name = expression' per line. Write let label = &quot;Gate &quot; &lt;&gt; gate</p>
+      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:4:3</p><p class="message">A row names one value, as in total = n + 1. A function is an equation of its own, from column one. Write label = &quot;Gate &quot; &lt;&gt; gate</p>
         
       </div>
     </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>label = &quot;Gate &quot; &lt;&gt; gate</code></div>
-      <div><p>A binding starts with let.</p>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:4:3</p><p class="message">Put the expression or case header on the same line as '='. Write let label = &quot;Gate &quot; &lt;&gt; gate</p>
+      <div><span class="tag">Rejected</span><code>let label = &quot;Gate &quot; &lt;&gt; gate</code></div>
+      <div><p>A name needs no word before it.</p>
+      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:4:3</p><p class="message">A name needs no let. Write label = &quot;Gate &quot; &lt;&gt; gate</p>
         
       </div>
     </div><div class="probe allowed">
-      <div><span class="tag">Accepted · Spacing</span><code>let label=&quot;Gate &quot; &lt;&gt; gate</code></div>
+      <div><span class="tag">Accepted · Spacing</span><code>label=&quot;Gate &quot; &lt;&gt; gate</code></div>
       <div>
       
       </div>
     </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>let (label) = &quot;Gate &quot; &lt;&gt; gate</code></div>
+      <div><span class="tag">Rejected</span><code>(label) = &quot;Gate &quot; &lt;&gt; gate</code></div>
       <div><p>The name stands without parentheses.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:4:3</p><p class="message">Write one 'let name = expression' per line.</p>
+      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:4:3</p><p class="message">A row names one value, as in total = n + 1. A function is an equation of its own, from column one.</p>
         <p>Run aivk teach --error P003 for equation syntax.</p>
       </div>
     </div>
@@ -4894,7 +4894,7 @@ Then T001 at 3: Expected String and found Int. A template writes an Int, as in f
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>{ line &lt;&gt; &quot; &quot; &lt;&gt; line }</code></div>
       <div>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:6:3</p><p class="message">Use indented case arms or leading let bindings. Braces in equations are for #{...} only. Write line &lt;&gt; &quot; &quot; &lt;&gt; line</p>
+      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:6:3</p><p class="message">Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write line &lt;&gt; &quot; &quot; &lt;&gt; line</p>
         
       </div>
     </div>
@@ -5078,19 +5078,19 @@ instead of 3</p>
       <div><small>Aiv source</small><a href="#tour-op-discard-nil" class="op-title">Sequence a print</a>
       <a class="to-lesson" href="#tour-effectful-helper">Sequence two effects ↗</a></div>
       <div class="quantity"><b>1</b><span> accepted</span></div>
-      <div class="canonical"><span>Canonical</span><code>let _ = announce(&quot;Board now&quot;)</code></div>
+      <div class="canonical"><span>Canonical</span><code>_ = announce(&quot;Board now&quot;)</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
-      <p><b>main.aivl</b> · Every line before the last one is a let. The name _ discards the text.</p>
+      <p><b>main.aivl</b> · Every line before the last one is a binding. The name _ discards the text.</p>
       <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>let _ = Error(&quot;closed&quot;)</code></div>
+      <div><span class="tag">Rejected</span><code>_ = Error(&quot;closed&quot;)</code></div>
       <div><p>A Result can hold a failure, so it cannot be discarded.</p>
       <p class="location"><strong>T004</strong> · &lt;stdin&gt;:2:3</p><p class="message">main.main discards a Result. Return it, match Ok and Error, or pass it to a handler.</p>
         <p>Return or handle the Result. See aivk teach --error T004.</p>
       </div>
     </div><div class="probe allowed">
-      <div><span class="tag">Accepted · Spacing</span><code>let _=announce(&quot;Board now&quot;)</code></div>
+      <div><span class="tag">Accepted · Spacing</span><code>_=announce(&quot;Board now&quot;)</code></div>
       <div>
       
       </div>
@@ -5397,7 +5397,7 @@ The type `Tuple` is not defined or imported in this module.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>first xs List(a) fallback a =</code></div>
       <div><p>After a parameter, a lowercase name is one more parameter. The two calls then lack an argument.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:14</p><p class="message">Incorrect arity
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:10</p><p class="message">Incorrect arity
 Expected 3 arguments, got 2</p>
         
       </div>
@@ -5422,7 +5422,7 @@ Expected 3 arguments, got 2</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>first xs List(String) fallback =</code></div>
       <div><p>The second call passes an Int.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:3:20</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:3:16</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
         
       </div>
     </div>
@@ -5445,14 +5445,14 @@ Expected 3 arguments, got 2</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>first(String,[&quot;Lima&quot;],&quot;?&quot;)</code></div>
       <div><p>A type is never an argument.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:14</p><p class="message">Incorrect arity
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:10</p><p class="message">Incorrect arity
 Expected 2 arguments, got 3</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>first([&quot;Lima&quot;],0)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:29</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:25</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
         
       </div>
     </div>
@@ -5519,35 +5519,35 @@ The type `Option` is not defined or imported in this module.</p>
       <div><small>Aiv source</small><a href="#tour-op-result-argument" class="op-title">Supply a failure with no detail</a>
       <a class="to-lesson" href="#tour-typed-result">Type success and failure ↗</a></div>
       <div class="quantity"><b>1</b><span> accepted</span></div>
-      <div class="canonical"><span>Canonical</span><code>let missing = Error(Nil)</code></div>
+      <div class="canonical"><span>Canonical</span><code>missing = Error(Nil)</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>3 rejected · 5 alternatives tested</summary>
       <p><b>main.aivl</b> · The payload here must have type Nil.</p>
       <div class="probe allowed">
-      <div><span class="tag">Accepted · Spacing</span><code>let missing = Error( Nil )</code></div>
+      <div><span class="tag">Accepted · Spacing</span><code>missing = Error( Nil )</code></div>
       <div>
       
       </div>
     </div><div class="probe allowed">
-      <div><span class="tag">Accepted · Different meaning</span><code>let missing = Ok(Seat(row: &quot;D&quot;, number: 2))</code></div>
+      <div><span class="tag">Accepted · Different meaning</span><code>missing = Ok(Seat(row: &quot;D&quot;, number: 2))</code></div>
       <div><p>The second call now matches the success arm.</p>
       <small>Output</small> <code>C / D</code>
       </div>
     </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>let missing = ~e(Nil)</code></div>
+      <div><span class="tag">Rejected</span><code>missing = ~e(Nil)</code></div>
       <div><p>The sigil of older releases.</p>
-      <p class="location"><strong>P005</strong> · &lt;stdin&gt;:5:17</p><p class="message">Aiv has no sigils. Write let missing = Error(Nil)</p>
+      <p class="location"><strong>P005</strong> · &lt;stdin&gt;:5:13</p><p class="message">Aiv has no sigils. Write missing = Error(Nil)</p>
         
       </div>
     </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>let missing = Error(&quot;missing&quot;)</code></div>
+      <div><span class="tag">Rejected</span><code>missing = Error(&quot;missing&quot;)</code></div>
       <div>
       <p class="location"><strong>T001</strong> · &lt;stdin&gt;:6:39</p><p class="message">Expected Result(Seat, Nil) and found Result(Seat, String).</p>
         
       </div>
     </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>let missing = Nil</code></div>
+      <div><span class="tag">Rejected</span><code>missing = Nil</code></div>
       <div>
       <p class="location"><strong>T001</strong> · &lt;stdin&gt;:6:39</p><p class="message">Expected Result(Seat, Nil) and found Nil.</p>
         
@@ -6146,13 +6146,13 @@ Expected 1 argument, got 2</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>#(&quot;B&quot;,&quot;north&quot;,)</code></div>
       <div>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:2:27</p><p class="message">Omit the trailing comma. Write let seat = #(&quot;B&quot;,&quot;north&quot;)</p>
+      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:2:23</p><p class="message">Omit the trailing comma. Write seat = #(&quot;B&quot;,&quot;north&quot;)</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>(&quot;B&quot;,&quot;north&quot;)</code></div>
       <div><p>Parentheses alone only group one value. A tuple starts with #.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:18</p><p class="message">, cannot stand here.</p>
+      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:14</p><p class="message">, cannot stand here.</p>
         <p>Run aivk teach --error P003 for equation syntax.</p>
       </div>
     </div>
@@ -6207,13 +6207,13 @@ so the highest valid index is 1.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>[&quot;Bo&quot;,&quot;Cy&quot;,]</code></div>
       <div>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:2:25</p><p class="message">Omit the trailing comma. Write let queue = [&quot;Bo&quot;,&quot;Cy&quot;]</p>
+      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:2:21</p><p class="message">Omit the trailing comma. Write queue = [&quot;Bo&quot;,&quot;Cy&quot;]</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>[&quot;Bo&quot;,2]</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:21</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:17</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
         
       </div>
     </div>
@@ -6422,7 +6422,7 @@ Expected 2 arguments, got 1</p>
   _ -&gt; &quot;unknown&quot;
 }</code></div>
       <div><p>Indentation replaces the braces.</p>
-      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:6:24</p><p class="message">Use indented case arms or leading let bindings. Braces in equations are for #{...} only. Write section row = case row
+      <p class="location"><strong>P007</strong> · &lt;stdin&gt;:6:24</p><p class="message">Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write section row = case row
 Also replace
   10: (remove)</p>
         
@@ -6738,7 +6738,7 @@ Expected 1 argument, got 2</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Seat{row: &quot;B&quot;, number: 7}</code></div>
       <div><p>The literal of other languages.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:1:18</p><p class="message">Use indented case arms or leading let bindings. Braces in equations are for #{...} only. Write main!Print = Seat(row: &quot;B&quot;, number: 7) |&gt; row print</p>
+      <p class="location"><strong>P007</strong> · src/main.aivl:1:18</p><p class="message">Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write main!Print = Seat(row: &quot;B&quot;, number: 7) |&gt; row print</p>
         
       </div>
     </div>
@@ -6812,13 +6812,13 @@ It has these accessible fields:
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>dict.insert(dict.new(),&quot;B7&quot;,&quot;Ada&quot;)</code></div>
       <div><p>dict.new has no parameters and no effects, so it is a value.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:2:35</p><p class="message">A declaration without effects is a value. Write let seats = dict.insert(dict.new,&quot;B7&quot;,&quot;Ada&quot;)</p>
+      <p class="location"><strong>P007</strong> · src/main.aivl:2:31</p><p class="message">A declaration without effects is a value. Write seats = dict.insert(dict.new,&quot;B7&quot;,&quot;Ada&quot;)</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>dict.set(dict.new,&quot;B7&quot;,&quot;Ada&quot;)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:2:20</p><p class="message">Unknown module value
+      <p class="location"><strong>T001</strong> · src/main.aivl:2:16</p><p class="message">Unknown module value
 Did you mean `get`?
 The module `aiv/dict` does not have a `set` value.</p>
         
@@ -6826,7 +6826,7 @@ The module `aiv/dict` does not have a `set` value.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>dict.insert(&quot;B7&quot;,&quot;Ada&quot;,dict.new)</code></div>
       <div><p>The dictionary comes first.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:2:27</p><p class="message">Expected Dict(String, Dict(a, b)) and found String.</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:2:23</p><p class="message">Expected Dict(String, Dict(a, b)) and found String.</p>
         
       </div>
     </div>
@@ -6877,25 +6877,25 @@ The module `aiv/dict` does not have a `set` value.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>#{&quot;row&quot;: &quot;B&quot;, &quot;seat-no&quot;: 7}</code></div>
       <div><p>A simple key has no quotes.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:2:16</p><p class="message">Use a bare identifier for this object key.</p>
+      <p class="location"><strong>P007</strong> · src/main.aivl:2:12</p><p class="message">Use a bare identifier for this object key.</p>
         <p>See aivk teach --error P007 for the layout of a source.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>#{row: &quot;B&quot;, seat-no: 7}</code></div>
       <div><p>A key with a hyphen needs quotes.</p>
-      <p class="location"><strong>P004</strong> · src/main.aivl:2:30</p><p class="message">Expected ':' after the object key.</p>
+      <p class="location"><strong>P004</strong> · src/main.aivl:2:26</p><p class="message">Expected ':' after the object key.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>#{row: &quot;B&quot;, row: &quot;C&quot;}</code></div>
       <div>
-      <p class="location"><strong>P004</strong> · src/main.aivl:2:26</p><p class="message">Duplicate object key.</p>
+      <p class="location"><strong>P004</strong> · src/main.aivl:2:22</p><p class="message">Duplicate object key.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>{row: &quot;B&quot;, &quot;seat-no&quot;: 7}</code></div>
       <div><p>An object starts with #.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:2:14</p><p class="message">Use indented case arms or leading let bindings. Braces in equations are for #{...} only.</p>
+      <p class="location"><strong>P007</strong> · src/main.aivl:2:10</p><p class="message">Use indented case arms or leading bindings. Braces in equations are for #{...} only.</p>
         <p>See aivk teach --error P007 for the layout of a source.</p>
       </div>
     </div>
@@ -6913,13 +6913,13 @@ The module `aiv/dict` does not have a `set` value.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>seat@row (&quot;?&quot;)</code></div>
       <div><p>The fallback touches the path.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:3:20</p><p class="message">A call has no space before (, as in row(x). Write let label = seat@row(&quot;?&quot;)</p>
+      <p class="location"><strong>P007</strong> · src/main.aivl:3:16</p><p class="message">A call has no space before (, as in row(x). Write label = seat@row(&quot;?&quot;)</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>seat.row</code></div>
       <div><p>A dot reads a record. A JSON value has no known fields.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:3:20</p><p class="message">Unknown record field
+      <p class="location"><strong>T001</strong> · src/main.aivl:3:16</p><p class="message">Unknown record field
 This field does not exist
 The value being accessed has this type:
 
@@ -6931,7 +6931,7 @@ It does not have any fields.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>seat@row()</code></div>
       <div>
-      <p class="location"><strong>P004</strong> · src/main.aivl:3:23</p><p class="message">Use one literal Int, String or Bool fallback.</p>
+      <p class="location"><strong>P004</strong> · src/main.aivl:3:19</p><p class="message">Use one literal Int, String or Bool fallback.</p>
         
       </div>
     </div>
@@ -6949,7 +6949,7 @@ It does not have any fields.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>json.get(json.get(data,&quot;seat&quot;),&quot;row&quot;)</code></div>
       <div><p>A literal key on a variable has the short form.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:3:24</p><p class="message">Read a literal JSON field with row@field. Use json.get for dynamic keys.</p>
+      <p class="location"><strong>P007</strong> · src/main.aivl:3:20</p><p class="message">Read a literal JSON field with row@field. Use json.get for dynamic keys.</p>
         <p>See aivk teach --error P007 for the layout of a source.</p>
       </div>
     </div><div class="probe allowed">
@@ -6960,19 +6960,19 @@ It does not have any fields.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>data @seat@row</code></div>
       <div>
-      <p class="location"><strong>P004</strong> · src/main.aivl:3:20</p><p class="message">Write the field without spaces, as in req@id.</p>
+      <p class="location"><strong>P004</strong> · src/main.aivl:3:16</p><p class="message">Write the field without spaces, as in req@id.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>data@seat(&quot;?&quot;)@row</code></div>
       <div><p>A fallback ends the path.</p>
-      <p class="location"><strong>P004</strong> · src/main.aivl:3:29</p><p class="message">Use a field path with at most one final fallback.</p>
+      <p class="location"><strong>P004</strong> · src/main.aivl:3:25</p><p class="message">Use a field path with at most one final fallback.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>data@seat@&quot;row&quot;</code></div>
       <div><p>A key in a path has no quotes.</p>
-      <p class="location"><strong>P004</strong> · src/main.aivl:3:24</p><p class="message">Expected a field name after '@'.</p>
+      <p class="location"><strong>P004</strong> · src/main.aivl:3:20</p><p class="message">Expected a field name after '@'.</p>
         
       </div>
     </div>
@@ -7030,19 +7030,19 @@ It does not have any fields.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>data@count(0.0)</code></div>
       <div>
-      <p class="location"><strong>P004</strong> · src/main.aivl:3:21</p><p class="message">Use one literal Int, String or Bool fallback.</p>
+      <p class="location"><strong>P004</strong> · src/main.aivl:3:17</p><p class="message">Use one literal Int, String or Bool fallback.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>data@count(1-1)</code></div>
       <div>
-      <p class="location"><strong>P004</strong> · src/main.aivl:3:21</p><p class="message">Use one literal Int, String or Bool fallback.</p>
+      <p class="location"><strong>P004</strong> · src/main.aivl:3:17</p><p class="message">Use one literal Int, String or Bool fallback.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>data@count((0))</code></div>
       <div>
-      <p class="location"><strong>P004</strong> · src/main.aivl:3:21</p><p class="message">Use one literal Int, String or Bool fallback.</p>
+      <p class="location"><strong>P004</strong> · src/main.aivl:3:17</p><p class="message">Use one literal Int, String or Bool fallback.</p>
         
       </div>
     </div>
@@ -7072,7 +7072,7 @@ It does not have any fields.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>main request String =</code></div>
       <div><p>A String has no JSON fields.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:2:13</p><p class="message">Expected Value and found String.</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:2:9</p><p class="message">Expected Value and found String.</p>
         
       </div>
     </div>
@@ -7138,14 +7138,14 @@ Expected 2 arguments, got 1</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>json.items(row@names([]))</code></div>
       <div><p>An empty list is no default for a read. json.items already gives an empty list.</p>
-      <p class="location"><strong>P004</strong> · src/main.aivl:2:26</p><p class="message">A field without a fallback gives its value, or null if it is absent. Write let names = json.items(json.items(row@names))
+      <p class="location"><strong>P004</strong> · src/main.aivl:2:22</p><p class="message">A field without a fallback gives its value, or null if it is absent. Write names = json.items(json.items(row@names))
 Then T001 at 2: Expected Value and found List(Value).</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>json.items(row@names(&quot;&quot;))</code></div>
       <div><p>A default of &quot;&quot; turns the read into a String.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:2:26</p><p class="message">Expected Value and found String.</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:2:22</p><p class="message">Expected Value and found String.</p>
         
       </div>
     </div>
@@ -7223,13 +7223,13 @@ The module `aiv/list` does not have a `size` value.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>raw.trim()</code></div>
       <div><p>A String has no methods. Call the function of the module.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:4:14</p><p class="message">Reading raw.trim needs the type of raw. No type in scope has trim.</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:4:10</p><p class="message">Reading raw.trim needs the type of raw. No type in scope has trim.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>text.strip(raw)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:4:19</p><p class="message">Unknown module value
+      <p class="location"><strong>T001</strong> · src/main.aivl:4:15</p><p class="message">Unknown module value
 The module `aiv/text` does not have a `strip` value.</p>
         
       </div>
@@ -7346,7 +7346,7 @@ Expected 1 argument, got 0</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>[a,b,Add(1,0,2)]</code></div>
       <div><p>Two integers could swap in silence. Three fields take their names.</p>
-      <p class="location"><strong>P009</strong> · src/main.aivl:6:25</p><p class="message">Write each field of Add(id Int, rev Int, by Int) by name. Use field: value, or only a variable that has the field's name.</p>
+      <p class="location"><strong>P009</strong> · src/main.aivl:6:21</p><p class="message">Write each field of Add(id Int, rev Int, by Int) by name. Use field: value, or only a variable that has the field's name.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
     </div>
@@ -7368,7 +7368,7 @@ Expected 1 argument, got 0</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>key _event!Print =
-  let _ = print(&quot;seen&quot;)
+  _ = print(&quot;seen&quot;)
   &quot;A&quot;</code></div>
       <div>
       <p class="location"><strong>E207</strong> · src/main.aivl:8:12</p><p class="message">Callback main.key must be pure. Its effects are {&quot;Print&quot;}.</p>
@@ -7524,19 +7524,19 @@ other modules.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>main!Print,Read&lt;pages&gt;</code></div>
       <div>
-      <p class="location"><strong>E201</strong> · src/main.aivl:3:11</p><p class="message">Write&lt;pages&gt; exceeds the contract of main.main (main.main → aiv/store/pages.put).</p>
+      <p class="location"><strong>E201</strong> · src/main.aivl:3:7</p><p class="message">Write&lt;pages&gt; exceeds the contract of main.main (main.main → aiv/store/pages.put).</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>main!Print,Read&lt;pages&gt;,Write</code></div>
       <div><p>An effect without a resource does not cover this store.</p>
-      <p class="location"><strong>E201</strong> · src/main.aivl:3:11</p><p class="message">Write&lt;pages&gt; exceeds the contract of main.main (main.main → aiv/store/pages.put).</p>
+      <p class="location"><strong>E201</strong> · src/main.aivl:3:7</p><p class="message">Write&lt;pages&gt; exceeds the contract of main.main (main.main → aiv/store/pages.put).</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>main!Print,Read&lt;pages&gt;,Write&lt;users&gt;</code></div>
       <div>
-      <p class="location"><strong>E201</strong> · src/main.aivl:3:11</p><p class="message">Write&lt;pages&gt; exceeds the contract of main.main (main.main → aiv/store/pages.put).</p>
+      <p class="location"><strong>E201</strong> · src/main.aivl:3:7</p><p class="message">Write&lt;pages&gt; exceeds the contract of main.main (main.main → aiv/store/pages.put).</p>
         
       </div>
     </div><div class="probe allowed">
@@ -7565,13 +7565,13 @@ other modules.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>pages.put(&quot;7&quot;,&quot;Map&quot;)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:3:21</p><p class="message">Expected pages.Key and found String.</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:3:17</p><p class="message">Expected pages.Key and found String.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>&quot;7&quot; |&gt; users.key pages.put(&quot;Map&quot;)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:3:18</p><p class="message">Expected pages.Key and found users.Key.</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:3:14</p><p class="message">Expected pages.Key and found users.Key.</p>
         
       </div>
     </div><div class="probe allowed">
@@ -7594,13 +7594,13 @@ other modules.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>protocol.ask(old)</code></div>
       <div>
-      <p class="location"><strong>L003</strong> · src/main.aivl:10:29</p><p class="message">main.answer · The handle was moved, consumed or invalidated. Use its live binding.</p>
+      <p class="location"><strong>L003</strong> · src/main.aivl:10:25</p><p class="message">main.answer · The handle was moved, consumed or invalidated. Use its live binding.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>protocol.ask(&quot;screen&quot;)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:10:29</p><p class="message">Expected View and found String.</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:10:25</p><p class="message">Expected View and found String.</p>
         
       </div>
     </div><div class="probe allowed">
@@ -7623,16 +7623,16 @@ other modules.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>protocol.reply(old,ticket,current,&quot;applied&quot;)</code></div>
       <div>
-      <p class="location"><strong>L003</strong> · src/main.aivl:11:31</p><p class="message">main.answer · The handle was moved, consumed or invalidated. Use its live binding.</p>
+      <p class="location"><strong>L003</strong> · src/main.aivl:11:27</p><p class="message">main.answer · The handle was moved, consumed or invalidated. Use its live binding.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>protocol.reply(fresh,ticket,current,&quot;applied&quot;)
-  let _ = case protocol.reply(fresh,ticket,current,&quot;again&quot;)
+  _ = case protocol.reply(fresh,ticket,current,&quot;again&quot;)
     Ok(_) -&gt; Nil
     Error(_) -&gt; Nil</code></div>
       <div><p>The first reply consumed the request. The second use fails even though both outcomes are matched.</p>
-      <p class="location"><strong>L003</strong> · src/main.aivl:12:37</p><p class="message">main.answer · The handle was moved, consumed or invalidated. Use its live binding.</p>
+      <p class="location"><strong>L003</strong> · src/main.aivl:12:33</p><p class="message">main.answer · The handle was moved, consumed or invalidated. Use its live binding.</p>
         
       </div>
     </div><div class="probe allowed">
@@ -7642,7 +7642,7 @@ other modules.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>protocol.reply(fresh,ticket,current,&quot;applied&quot;)
-  let other = protocol.reply(fresh,ticket,current,&quot;again&quot;)</code></div>
+  other = protocol.reply(fresh,ticket,current,&quot;again&quot;)</code></div>
       <div><p>An unused Result fails checking before the lifetime check can report the repeated request.</p>
       <p class="location"><strong>T004</strong> · src/main.aivl:12:3</p><p class="message">main.answer discards a Result. Return it, match Ok and Error, or pass it to a handler.</p>
         <p>Return or handle the Result. See aivk teach --error T004.</p>
@@ -7690,7 +7690,7 @@ other modules.</p>
       <a class="to-lesson" href="#tour-policy-module">Swap the policy behind a call ↗</a></div>
       <div class="quantity"><b>1</b><span> accepted</span></div>
       <div class="canonical"><span>Canonical</span><code>main!Print =
-  let actor = Writer(verified: True, editor: False)
+  actor = Writer(verified: True, editor: False)
   actor |&gt; decide print
 
 decide actor =
@@ -7702,7 +7702,7 @@ decide actor =
       <p><b>src/main.aivl</b> · Call the named operation directly. Ordinary helpers cannot accept and invoke an arbitrary function under this effect checker.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>main!Print =
-  let actor = Writer(verified: True, editor: False)
+  actor = Writer(verified: True, editor: False)
   actor,policy.allow |&gt; decide print
 
 decide actor rule =
@@ -7714,7 +7714,7 @@ decide actor rule =
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>main!Print =
-  let actor = Writer(verified: True, editor: False)
+  actor = Writer(verified: True, editor: False)
   actor |&gt; decide print
 
 decide actor =
@@ -7971,19 +7971,19 @@ This value is being called as a function but its type is:
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>Field(style: &quot;field&quot;, name: &quot;title&quot;, label: &quot;Title&quot;, value: name)</code></div>
       <div><p>An empty hint is still a field.</p>
-      <p class="location"><strong>P009</strong> · src/main.aivl:3:15</p><p class="message">Write each field of Field(style String, name String, label String, value String, hint String) by name. Missing hint. Only a pattern can end with .. to skip fields.</p>
+      <p class="location"><strong>P009</strong> · src/main.aivl:3:11</p><p class="message">Write each field of Field(style String, name String, label String, value String, hint String) by name. Missing hint. Only a pattern can end with .. to skip fields.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Field(&quot;field&quot;,&quot;title&quot;,&quot;Title&quot;,name,&quot;&quot;)</code></div>
       <div>
-      <p class="location"><strong>P009</strong> · src/main.aivl:3:21</p><p class="message">Write each field of Field(style String, name String, label String, value String, hint String) by name. Use field: value, or only a variable that has the field's name.</p>
+      <p class="location"><strong>P009</strong> · src/main.aivl:3:17</p><p class="message">Write each field of Field(style String, name String, label String, value String, hint String) by name. Use field: value, or only a variable that has the field's name.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>ui.Field(style: &quot;field&quot;, name: &quot;title&quot;, label: &quot;Title&quot;, value: name, hint: &quot;&quot;)</code></div>
       <div><p>Field is unique here, so it needs no module.</p>
-      <p class="location"><strong>P008</strong> · src/main.aivl:3:15</p><p class="message">aiv/ui is the only authorised module that declares Field, so Field needs no module. Write let title = Field(style: &quot;field&quot;, name: &quot;title&quot;, label: &quot;Title&quot;, value: name, hint: &quot;&quot;)</p>
+      <p class="location"><strong>P008</strong> · src/main.aivl:3:11</p><p class="message">aiv/ui is the only authorised module that declares Field, so Field needs no module. Write title = Field(style: &quot;field&quot;, name: &quot;title&quot;, label: &quot;Title&quot;, value: name, hint: &quot;&quot;)</p>
         
       </div>
     </div>
@@ -8144,8 +8144,8 @@ To derive the key and previous value types, annotate only the second parameter o
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>next |&gt; protocol.begin protocol.commit</code></div>
-      <div><p>The handle needs a name in a let before a step can use it.</p>
-      <p class="location"><strong>L002</strong> · src/main.aivl:4:16</p><p class="message">main.main · Sequence protocol steps in let bindings, case subjects or direct expressions.</p>
+      <div><p>The handle needs a name of its own before a step can use it.</p>
+      <p class="location"><strong>L002</strong> · src/main.aivl:4:16</p><p class="message">main.main · Sequence protocol steps in bindings, case subjects or direct expressions.</p>
         
       </div>
     </div>
@@ -8808,19 +8808,19 @@ It does not have any fields.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>Text(&quot;heading&quot;,page.title)</code></div>
       <div><p>Two strings could swap in silence. Name them.</p>
-      <p class="location"><strong>P009</strong> · src/main.aivl:2:22</p><p class="message">Write each field of Text(style String, value String) by name. Use field: value, or only a variable that has the field's name.</p>
+      <p class="location"><strong>P009</strong> · src/main.aivl:2:18</p><p class="message">Write each field of Text(style String, value String) by name. Use field: value, or only a variable that has the field's name.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Text(value: page.title)</code></div>
       <div>
-      <p class="location"><strong>P009</strong> · src/main.aivl:2:17</p><p class="message">Write each field of Text(style String, value String) by name. Missing style. Only a pattern can end with .. to skip fields.</p>
+      <p class="location"><strong>P009</strong> · src/main.aivl:2:13</p><p class="message">Write each field of Text(style String, value String) by name. Missing style. Only a pattern can end with .. to skip fields.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Text(style: &quot;heading&quot;, value: page.note)</code></div>
       <div><p>The view never receives the note.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:2:52</p><p class="message">Unknown record field
+      <p class="location"><strong>T001</strong> · src/main.aivl:2:48</p><p class="message">Unknown record field
 Did you mean `title`?
 The value being accessed has this type:
 
@@ -8851,13 +8851,13 @@ It has these accessible fields:
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>Area(style: &quot;area&quot;, name: &quot;body&quot;, label: &quot;Story&quot;, value: page.body)</code></div>
       <div>
-      <p class="location"><strong>P009</strong> · src/main.aivl:2:14</p><p class="message">Write each field of Area(style String, name String, label String, value String, hint String) by name. Missing hint. Only a pattern can end with .. to skip fields.</p>
+      <p class="location"><strong>P009</strong> · src/main.aivl:2:10</p><p class="message">Write each field of Area(style String, name String, label String, value String, hint String) by name. Missing hint. Only a pattern can end with .. to skip fields.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Area(style: &quot;area&quot;, name: &quot;body&quot;, label: &quot;Story&quot;, value: page.body, hint: Nil)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:2:88</p><p class="message">Expected String and found Nil.</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:2:84</p><p class="message">Expected String and found Nil.</p>
         
       </div>
     </div><div class="probe allowed">
@@ -8909,13 +8909,13 @@ It has these accessible fields:
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>Action(style: &quot;primary&quot;, label: &quot;Save&quot;, name: &quot;save&quot;)</code></div>
       <div>
-      <p class="location"><strong>P009</strong> · src/main.aivl:3:14</p><p class="message">Write each field of Action(style String, label String, name String, key Int, value String, pressed Bool, children List(Node)) by name. Missing key, value, pressed, children. Only a pattern can end with .. to skip fields.</p>
+      <p class="location"><strong>P009</strong> · src/main.aivl:3:10</p><p class="message">Write each field of Action(style String, label String, name String, key Int, value String, pressed Bool, children List(Node)) by name. Missing key, value, pressed, children. Only a pattern can end with .. to skip fields.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Action(style: &quot;primary&quot;, label: &quot;Save&quot;, name: &quot;save&quot;, key: 0, value: &quot;&quot;, pressed: false, children: [])</code></div>
       <div><p>A Boolean has a capital letter.</p>
-      <p class="location"><strong>P007</strong> · src/main.aivl:3:96</p><p class="message">Write Boolean values and patterns as True or False.</p>
+      <p class="location"><strong>P007</strong> · src/main.aivl:3:92</p><p class="message">Write Boolean values and patterns as True or False.</p>
         <p>See aivk teach --error P007 for the layout of a source.</p>
       </div>
     </div><div class="probe allowed">
@@ -8938,13 +8938,13 @@ It has these accessible fields:
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>Option(&quot;draft&quot;,&quot;Draft&quot;)</code></div>
       <div>
-      <p class="location"><strong>P009</strong> · src/main.aivl:2:22</p><p class="message">Write each field of Option(value String, label String) by name. Use field: value, or only a variable that has the field's name.</p>
+      <p class="location"><strong>P009</strong> · src/main.aivl:2:18</p><p class="message">Write each field of Option(value String, label String) by name. Use field: value, or only a variable that has the field's name.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Option(value: &quot;draft&quot;)</code></div>
       <div>
-      <p class="location"><strong>P009</strong> · src/main.aivl:2:15</p><p class="message">Write each field of Option(value String, label String) by name. Missing label. Only a pattern can end with .. to skip fields.</p>
+      <p class="location"><strong>P009</strong> · src/main.aivl:2:11</p><p class="message">Write each field of Option(value String, label String) by name. Missing label. Only a pattern can end with .. to skip fields.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
     </div><div class="probe allowed">
@@ -8967,19 +8967,19 @@ It has these accessible fields:
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>Select(style: &quot;field&quot;, name: &quot;stage&quot;, label: &quot;Stage&quot;, value: page.stage, options: options)</code></div>
       <div>
-      <p class="location"><strong>P009</strong> · src/main.aivl:5:87</p><p class="message">A variable with the name of its field needs no label. Write options once. Write let pick = Select(style: &quot;field&quot;, name: &quot;stage&quot;, label: &quot;Stage&quot;, value: page.stage, options)</p>
+      <p class="location"><strong>P009</strong> · src/main.aivl:5:83</p><p class="message">A variable with the name of its field needs no label. Write options once. Write pick = Select(style: &quot;field&quot;, name: &quot;stage&quot;, label: &quot;Stage&quot;, value: page.stage, options)</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Select(style: &quot;field&quot;, name: &quot;stage&quot;, label: &quot;Stage&quot;, value: page.stage, options: draft)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:5:96</p><p class="message">Expected List(Option) and found Option.</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:5:92</p><p class="message">Expected List(Option) and found Option.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Select(style: &quot;field&quot;, name: &quot;stage&quot;, label: &quot;Stage&quot;, value: page.stage, options: [&quot;draft&quot;,&quot;ready&quot;])</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:5:96</p><p class="message">Expected List(Option) and found List(String).</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:5:92</p><p class="message">Expected List(Option) and found List(String).</p>
         
       </div>
     </div><div class="probe allowed">
@@ -9025,13 +9025,13 @@ It has these accessible fields:
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>Meter(step,2)</code></div>
       <div>
-      <p class="location"><strong>P009</strong> · src/main.aivl:5:21</p><p class="message">Write each field of Meter(completed Int, total Int) by name. Use field: value, or only a variable that has the field's name.</p>
+      <p class="location"><strong>P009</strong> · src/main.aivl:5:17</p><p class="message">Write each field of Meter(completed Int, total Int) by name. Use field: value, or only a variable that has the field's name.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Meter(completed: step, total: &quot;2&quot;)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:5:45</p><p class="message">Expected Int and found String.</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:5:41</p><p class="message">Expected Int and found String.</p>
         
       </div>
     </div>
@@ -9298,7 +9298,7 @@ update = &quot;main.missing&quot;</code></div>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>autosave(True,True,True,False)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:14</p><p class="message">Incorrect arity
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:10</p><p class="message">Incorrect arity
 Expected 5 arguments, got 4</p>
         
       </div>
@@ -9405,7 +9405,7 @@ Expected 5 arguments, got 4</p>
     </details>
   </section>
     </div>
-    <div class="tour-end">Aiv 0.3.0-dev.16 · Offline reference  <a href="#tour">Back to lessons ↑</a></div></main><script>;(() => {
+    <div class="tour-end">Aiv 0.3.0-dev.17 · Offline reference  <a href="#tour">Back to lessons ↑</a></div></main><script>;(() => {
   const root = document.getElementById('tour');
   const get = selector => root.querySelector(selector);
   const items = selector => Array.from(root.querySelectorAll(selector));
