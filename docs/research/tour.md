@@ -1,6 +1,6 @@
 # Aiv language tour
 
-**0.3.0-dev.23.** Run `just docs` and open `docs/research/Aiv-tour.html`, or choose **Language tour** in `Aiv.html`. Both copies contain the same programs, output and comparisons. The browser does no compilation. Use `#tour-hello` for the first lesson, `#tour-op-print-dollar` for a comparison and `#tour-rejected` for diagnostics. Keep lesson and operation IDs stable when rearranging topics.
+**0.3.0-dev.24.** Run `just docs` and open `docs/research/Aiv-tour.html`, or choose **Language tour** in `Aiv.html`. Both copies contain the same programs, output and comparisons. The browser does no compilation. Use `#tour-hello` for the first lesson, `#tour-op-print-dollar` for a comparison and `#tour-rejected` for diagnostics. Keep lesson and operation IDs stable when rearranging topics.
 
 The continuous reading order and topic index take inspiration from the [Gleam language tour](https://tour.gleam.run/everything/#standard-library-option-module). All examples target Aiv. The [compiler attribution](../../compiler/README.md) applies to the upstream parser and its messages.
 

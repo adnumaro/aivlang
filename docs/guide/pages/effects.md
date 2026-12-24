@@ -166,7 +166,7 @@ E208 · main.label has the effect Write (main.label → aiv/store.put), and at t
 OK · 1 module · 3 functions · types, architecture, and effects
 ```
 
-The first line of the output is a question and not an error. It tells us what the program does because of that one call: not only `label` writes, but also `board`. A change in a small function can reach further than we think. If we did not want `label` to write, this is the moment to remove the call. If we did, there is nothing to do, and `aivk build` completes the first lines of `board` and `label`. The Kit calls such a line a *header*:
+The first line of the output is a question and not an error. It tells us what the program does because of that one call: `label` writes now, and so does `board`. A change in a small function can reach further than we think. If we did not want `label` to write, this is the moment to remove the call. If we did, there is nothing to do, and `aivk build` completes the first lines of `board` and `label`. The Kit calls such a line a *header*:
 
 ```run
 aivk build shop
@@ -190,14 +190,14 @@ The build did not ask again. The Kit asks once, in the first `aivk check`, `aivk
 The Kit asks only about a function that was there at the last check that it accepted, and only if the header does not name the effect. It does not ask in these cases:
 
 - The function is new or has a new name.
-- The effect was already there when the Kit first accepted the project.
+- The function already had the effect when the Kit accepted the project for the first time. The Kit had nothing to compare it with then.
 - Somebody deleted the `build` folder of the project.
 - Another version of the Kit made the last check.
 - You run the program with `aivk single`, which has no project.
 
 The question is a help for the author and protects nothing. What a program may do is decided by the headers of the exported functions and by `aiv.toml`.
 
-A name without parameters needs `()` once it has an effect, and the build adds it to each use. It cannot do so inside a string such as `f"at $stamp"` or in the condition of a `case` row. There the Kit refuses the program and asks you to give the result a name first.
+A name without parameters needs `()` once it has an effect, and the build adds it to each use. It cannot do so inside a string such as `f"at $stamp"`, where `stamp` is such a name, or in the condition of a `case` row. There the Kit refuses the program, and you have to give the result a name first.
 
 ## Naming more than a function does
 

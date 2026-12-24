@@ -64,7 +64,7 @@ A few more examples:
 
 [Forms of other languages](syntax-reference.md#forms-of-other-languages) has more of them.
 
-There is one correction that the Kit tells you about. If a change gives a private function an [effect](effects.md#when-a-private-function-does-not-say-it) that its first line does not name, the next `aivk check`, `aivk run` or `aivk build` asks about it once, with the code `E208`. It says which other functions have the effect because of that and asks whether you intended it. The question does not stop the command. If a build writes the first line of a private function because of its effects, it names that function after the number of lines.
+The Kit asks you about one kind of correction. If a change gives a private function an [effect](effects.md#when-a-private-function-does-not-say-it) that its first line does not name, the next `aivk check`, `aivk run`, `aivk build` or `aivk bundle` that accepts the project asks about it once, with the code `E208`. It says which other functions have the effect because of that and asks whether you intended it. The question does not stop the command. When a build writes the first line of a private function because of its effects, its report names the function after the number of lines, as in `2 lines · headers of board, label`.
 
 When any of the three things is not true, the program is refused as always. So the Kit never invents a name, never chooses between two types that fit and never fills in a row that nobody wrote. If the program has another mistake, `aivk check` reports only that one, at its place in your file, and `aivk build` writes nothing.
 

@@ -1,10 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.23 · 24 December 2026**
+**0.3.0-dev.24 · 24 December 2026**
 
-**New in this build** · The documentation says what a built program does with each definition, on the page [What is computed and when](../guide/pages/what-is-computed-and-when.md). A value that the build can work out is a constant of its module. A value that needs a function that calls itself, a long function of its own module or a function of another module is computed again at each use, with one exception that the page names. No command and no rule of the language changes. The [changelog](../../CHANGELOG.md) lists each change.
-
-**Unreleased work** · The Kit asks with `E208` only about an effect that a change gave to a private function, and it asks once. For that it keeps in the `build` folder which effects each function had when it last accepted the project. The page [Effects](../guide/pages/effects.md#when-a-private-function-does-not-say-it) has an example.
+**New in this build** · The Kit asks with `E208` only about an effect that a change gave to a private function that was already there and does not name it, and it asks once. For that it keeps in the `build` folder which effects each function had when it last accepted the project. The page [Effects](../guide/pages/effects.md#when-a-private-function-does-not-say-it) has an example. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
