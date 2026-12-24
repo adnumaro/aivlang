@@ -1,0 +1,39 @@
+docs/research/current.md
+  s_144dbe176fc872::t_1014d5ba0305b2 7-8
+tools/cli/src/teach.rs
+  s_144dbe176fc872::t_bae8c96b805243 768
+CHANGELOG.md
+  s_144dbe176fc872::t_1014d5ba0305b2 5-10
+docs/guide/pages/recursion.md
+  s_144dbe176fc872::t_1014d5ba0305b2 108
+tools/cli/src/equations/endless.rs
+  s_144dbe176fc872::t_240cec72925914 4-6,667
+  s_144dbe176fc872::t_bae8c96b805243 465-474,476-477,480-488,507-511,526-528,537,543-545,580-589,595,603,605,609,611-615,617-626,632,638-666,668-682
+  s_144dbe176fc872::t_f2e5cf8a0e95a7 683
+docs/guide/pages/learning-on-demand.md
+  s_144dbe176fc872::t_1014d5ba0305b2 63
+docs/guide/pages/what-is-computed-and-when.md
+  s_144dbe176fc872::t_1014d5ba0305b2 154,157,159,168-183
+  s_144dbe176fc872::t_8c33b96d56be26 184
+docs/research/status.md
+  s_144dbe176fc872::t_1014d5ba0305b2 13-15
+tools/cli/tests/meaning.rs
+  s_144dbe176fc872::t_1c8b032f4e5f5d 724,729
+  s_144dbe176fc872::t_240cec72925914 651-652,657,663,665,670,677,683,690,692-693,696-698,702-704,708-723,725-728,730-744
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7541c008a06a7ce163dd17f297217672cc113651",
+  "prompts": {},
+  "sessions": {
+    "s_144dbe176fc872": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "52d0b359-2a01-421f-9400-ce4d6916543b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
