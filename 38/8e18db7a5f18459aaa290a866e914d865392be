@@ -1,0 +1,14 @@
+tools/cli/tests/check_rule.rs
+  h_24ea677fe7e1e8 410,415,425
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "388e18db7a5f18459aaa290a866e914d865392be",
+  "prompts": {},
+  "humans": {
+    "h_24ea677fe7e1e8": {
+      "author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
