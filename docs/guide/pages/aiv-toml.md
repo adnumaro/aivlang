@@ -204,6 +204,8 @@ P401 · Transactions and protected replies require [encryption] cipher, key_id, 
 
 Who sees what, what a program offers and what it calls outside are contracts. Each of them has a form in the folder `contracts`, and only the command `aivk form` writes one. `aivk form` without a name lists the forms of a project and what is still open in them.
 
+The file of a form holds the names of its fields and their values. If a later version of the Kit has other fields, it says so with the code `U012`, and `aivk form NAME --update` writes the form with the new fields. It keeps every value that still has a field.
+
 | Form | Says |
 |---|---|
 | [`access/RECORD`](access-and-roles.md) | who may read each field of a record, and how many people approve a publication |

@@ -916,12 +916,12 @@ fn a_reply_that_does_not_fit_names_the_field() {
                 "{said}"
             );
             forge(root, |whole| {
-                let places = whole["places"].as_array_mut().unwrap();
-                let one = places.iter().position(|one| one["name"] == name).unwrap();
+                let values = whole["values"].as_array_mut().unwrap();
+                let one = values.iter().position(|one| one[0] == name).unwrap();
                 // The usual place stands in no form.
                 match name.ends_with(&format!(".{value}")) {
-                    true => drop(places.remove(one)),
-                    false => places[one]["value"] = json!(value),
+                    true => drop(values.remove(one)),
+                    false => values[one][1] = json!(value),
                 }
             });
         }
@@ -1431,10 +1431,7 @@ fn forge(root: &Path, change: impl Fn(&mut Value)) {
 
 /// JSON with the keys of a form in their order, and any other key at the end.
 fn written(value: &Value) -> String {
-    const KEYS: [&str; 11] = [
-        "name", "takes", "approval", "details", "example", "fields", "parts", "about", "places",
-        "value", "from",
-    ];
+    const KEYS: [&str; 2] = ["form", "values"];
     match value {
         Value::Object(all) => {
             let place = |key: &String| KEYS.iter().position(|known| known == key).unwrap_or(99);
@@ -2250,24 +2247,29 @@ fn a_forged_form_gains_nothing() {
         let (list, one, other, kind) = (roll(4), roll(64), roll(64), roll(9));
         let word = words[roll(words.len())];
         forge(root, |whole| {
-            let lists = ["/fields", "/parts/0/fields", "/parts/1/fields", "/places"];
-            let all = whole
-                .pointer_mut(lists[list])
-                .unwrap()
-                .as_array_mut()
-                .unwrap();
-            let (one, other) = (one % all.len(), other % all.len());
+            let all = whole["values"].as_array_mut().unwrap();
+            // The fields of the form, of its two calls and of its types.
+            let part = |one: &Value| match one[0].as_str().unwrap().split_once('.') {
+                None => 0,
+                Some(("charge", _)) => 1,
+                Some(("search", _)) => 2,
+                Some(_) => 3,
+            };
+            let own: Vec<_> = (0..all.len()).filter(|at| part(&all[*at]) == list).collect();
+            let (one, other) = (own[one % own.len()], own[other % own.len()]);
             match kind {
                 0 => all.swap(one, other),
                 1 => all.push(all[one].clone()),
                 2 => all.insert(0, all[one].clone()),
                 3 => drop(all.remove(one)),
-                4 => all[one]["note"] = json!(word),
-                5 => all[one]["details"] = json!(word),
-                6 => all[one]["value"] = json!(word),
+                4 => all[one].as_array_mut().unwrap().push(json!(word)),
+                5 => all[one][0] = json!(word),
+                6 => all[one][1] = json!(word),
                 // One that the field takes.
                 _ => {
-                    let good = match all[one]["name"].as_str().unwrap() {
+                    let name = all[one][0].as_str().unwrap();
+                    let own = name.rsplit('.').next().filter(|_| list < 3);
+                    let good = match own.unwrap_or(name) {
                         "host" => "pay.example.test",
                         "port" | "timeout_ms" | "max_bytes" => "8444",
                         "secret_env" => "OTHER_KEY",
@@ -2281,7 +2283,7 @@ fn a_forged_form_gains_nothing() {
                         name if name.contains('.') => "a.b",
                         _ => "none",
                     };
-                    all[one]["value"] = json!(good);
+                    all[one][1] = json!(good);
                 }
             }
         });
@@ -2294,7 +2296,7 @@ fn a_forged_form_gains_nothing() {
         }
         accepted += 1;
         assert!(
-            kind > 5 || kind == 0 || (kind == 3 && list == 3),
+            kind > 5 || kind == 0 || kind == 3,
             "round {round} {said}"
         );
         // Fill another form with what this one says, and nothing else.
@@ -2310,11 +2312,8 @@ fn a_forged_form_gains_nothing() {
         let ok = ok || said.starts_with("N104") || said.starts_with("N201");
         assert_eq!(ok, out.status.success(), "round {round} {said} {out:?}");
         if ok {
-            assert_eq!(
-                fs::read(again.path().join(FORM)).unwrap(),
-                fs::read(root.join(FORM)).unwrap(),
-                "round {round} {said}"
-            );
+            // A field that the file lacks has the value of a new form.
+            assert_eq!(listed(again.path()), listed(root), "round {round} {said}");
         }
     }
     assert!(accepted > 12 && refused > 40, "{accepted} {refused}");
@@ -3435,15 +3434,13 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
     }
     // The mark of a form has no key, so an author can put it on any words.
     let forged = [
-        "/fields/0/details",
-        "/fields/0/takes",
-        "/fields/0/example",
-        "/fields/0/value",
-        "/parts/0/name",
-        "/places/0/name",
-        "/places/0/value",
-        "/about/0/details",
-        "/name",
+        "/form",
+        "/values/0",
+        "/values/0/0",
+        "/values/0/1",
+        "/values/12/0",
+        "/values/24/0",
+        "/values/24/1",
     ];
     for at in forged {
         for text in [&plants[0], words] {

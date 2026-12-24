@@ -171,14 +171,43 @@ pub fn names(root: &Path, kind: &Kind) -> Result<Vec<(String, String)>, Diagnost
 /// One form of a project. None if there is no such file.
 pub fn sheet(root: &Path, kind: &Kind, name: &str) -> Result<Option<file::Sheet>, Diagnostic> {
     let at = kind.place(name, file::AIVF);
-    match open(root, &at)?.map(|bytes| file::read(&bytes)) {
+    match open(root, &at)?.map(|bytes| file::found(&bytes)) {
         None => Ok(None),
-        Some(Some((own, sheet))) if own == name && sheet.kind() == kind => Ok(Some(sheet)),
+        Some(Some(found)) if found.name == name && found.sheet.kind() == kind => {
+            fitting(kind, found).map(Some)
+        }
         Some(_) => {
             let whole = format!("{}/{name}", kind.folder);
             Err(damaged(kind, name, &approved(root, &whole)))
         }
     }
+}
+
+/// The values of a form if it has the fields of this Kit. The refusal names those that
+/// differ, and the command that writes the form with the fields of now.
+pub fn fitting(kind: &Kind, found: file::Found) -> Result<file::Sheet, Diagnostic> {
+    if found.fits() {
+        return Ok(found.sheet);
+    }
+    let whole = format!("{}/{}", kind.folder, found.name);
+    let gone = found.gone.iter().map(|(name, _)| name.as_str());
+    let (taken, unknown): (Vec<_>, Vec<_>) = gone.partition(|name| kind.about(name).is_some());
+    let said = |start: &str, names: &[&str]| match names {
+        [] => String::new(),
+        names => format!(" {start} {}.", names.join(", ")),
+    };
+    let asked = found.asked.iter().map(String::as_str);
+    let asked: Vec<_> = asked.filter(|name| !taken.contains(name)).collect();
+    Err(Diagnostic::project(
+        "U012",
+        format!(
+            "{} · Another version of the Kit wrote this form, for other fields.{}{}{} This writes it for this Kit and keeps every other value: aivk form {whole} --update",
+            kind.place(&found.name, file::AIVF),
+            said("This one has no field", &unknown),
+            said("It does not take the value of", &taken),
+            said("It asks for", &asked),
+        ),
+    ))
 }
 
 /// The text that says what somebody approved in every form but those of the services

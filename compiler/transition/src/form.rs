@@ -221,9 +221,7 @@ impl Kind {
             field,
             value: Some(value),
         };
-        // The items of a list lose every blank of Unicode, so a list could hide one.
-        let plain = |c: char| c.is_ascii_graphic() || c == ' ';
-        if value.trim() != value || value.is_empty() || !value.chars().all(plain) {
+        if !plain_text(value) {
             return Err(slot.refuse());
         }
         slot.check()?;
@@ -642,6 +640,13 @@ const TYPES: &[Field] = &[
         "type",
     ),
 ];
+
+/// A value as a form can have it, in one line and without a sign that hides. The
+/// items of a list lose every blank of Unicode, so a list could hide one.
+fn plain_text(value: &str) -> bool {
+    let plain = |c: char| c.is_ascii_graphic() || c == ' ';
+    value.trim() == value && !value.is_empty() && value.chars().all(plain)
+}
 
 /// A name of a destination or of a call.
 pub fn plain(name: &str) -> bool {

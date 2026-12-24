@@ -39,7 +39,7 @@ use seal::{Row, Seal};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 pub use merge::merge;
-pub use sheet::{beside, overview, sheet, shown, usage};
+pub use sheet::{beside, overview, sheet, shown, update, usage};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -265,9 +265,11 @@ impl Beside {
 /// The files of one destination, as they are now.
 fn files(root: &Path, name: &str, manifest: &str) -> Result<Parts, Diagnostic> {
     let at = place(name, FORM);
-    let sheet = match open(root, &at)?.map(|bytes| file::read(&bytes)) {
+    let sheet = match open(root, &at)?.map(|bytes| file::found(&bytes)) {
         None => None,
-        Some(Some((inside, sheet))) if inside == name && *sheet.kind() == KIND => Some(sheet),
+        Some(Some(found)) if found.name == name && *found.sheet.kind() == KIND => {
+            Some(form::store::fitting(&KIND, found)?)
+        }
         Some(_) => {
             let seal = text(root, &place(name, SEAL)).ok().flatten();
             let seal = seal.and_then(|text| Seal::read(name, &text));

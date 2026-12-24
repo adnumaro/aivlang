@@ -392,6 +392,9 @@ enum Action {
         /// Show one version of a form that lies anywhere, for git diff.
         #[arg(long, value_name = "PATH", conflicts_with_all = ["name", "values", "remove", "usage"])]
         file: Option<PathBuf>,
+        /// Write a form of another version of the Kit with the fields of this one. It keeps each value that still has a field.
+        #[arg(long, requires = "name", conflicts_with_all = ["values", "remove", "usage", "file", "merge"])]
+        update: bool,
         /// Settle every form that git could not merge. With the three files %O %A %B it is the merge driver of git.
         #[arg(long, num_args = 0..=3, value_names = ["BASE", "OURS", "THEIRS"], conflicts_with_all = ["name", "values", "remove", "usage", "file"])]
         merge: Option<Vec<PathBuf>>,
@@ -817,6 +820,7 @@ fn execute(
             usage,
             file,
             merge,
+            update,
             project,
         } => {
             let (project, values) = contract::beside(project.as_deref(), name.as_deref(), values)?;
@@ -825,6 +829,7 @@ fn execute(
             }
             return match (file, name) {
                 (Some(file), _) => contract::shown(file),
+                (None, Some(name)) if *update => contract::update(&project, name),
                 (None, Some(name)) if *usage => contract::usage(&project, name),
                 // The folder of a project, as for any other command.
                 (None, Some(name)) if !name.is_empty() && Path::new(name).join(MANIFEST).is_file() => {

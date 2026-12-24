@@ -48,10 +48,7 @@ fn marked(start: &[u8], body: &[u8]) -> Vec<u8> {
 
 /// JSON with the keys in the order of a form, and any other key at the end.
 fn ordered(value: &Value) -> String {
-    const KEYS: [&str; 10] = [
-        "name", "takes", "approval", "details", "example", "fields", "parts", "about", "places",
-        "value",
-    ];
+    const KEYS: [&str; 2] = ["form", "values"];
     let list = |all: Vec<String>| all.join(",");
     match value {
         Value::Object(all) => {
@@ -68,6 +65,12 @@ fn ordered(value: &Value) -> String {
 
 #[track_caller]
 fn refused(root: &Path, kind: &Kind, what: &str, bytes: &[u8]) {
+    answers(root, kind, what, bytes, "U000", "This is no form that this Kit writes.");
+}
+
+/// Every command that reads the file answers with the same words.
+#[track_caller]
+fn answers(root: &Path, kind: &Kind, what: &str, bytes: &[u8], code: &str, why: &str) {
     let place = kind.place("order", file::AIVF);
     let to = root.join(&place);
     fs::create_dir_all(to.parent().unwrap()).unwrap();
@@ -77,7 +80,7 @@ fn refused(root: &Path, kind: &Kind, what: &str, bytes: &[u8]) {
         let out = Command::new(KIT).args(args).current_dir(root).output();
         let out = out.unwrap();
         let said = String::from_utf8(out.stderr).unwrap();
-        let start = format!("U000 · {place} · This is no form that this Kit writes.");
+        let start = format!("{code} · {place} · {why}");
         assert!(
             !out.status.success() && said.starts_with(&start),
             "{whole} · {what} · {args:?}\n{said}"
@@ -99,11 +102,11 @@ fn nobody_changes_the_structure_of_a_form() {
         assert!(known.is_some_and(|(name, sheet)| name == "order" && sheet.kind() == *kind));
         let (start, body) = whole[..whole.len() - MARK].split_at(START);
         let text = std::str::from_utf8(body).unwrap();
-        let first = format!("{{\"name\":\"{}\"", kind.fields[0].name);
+        let first = format!("[\"{}\"", kind.fields[0].name);
         assert!(text.contains(&first), "{}", kind.folder);
         // An editor keeps the bytes and does not know of the mark.
-        let without = text.replacen(&first, "{\"name\":\"\"", 1);
-        let line = text.replacen("\"fields\":[", "\"fields\":[\ninvented = 1\n", 1);
+        let without = text.replacen(&first, "[\"\"", 1);
+        let line = text.replacen("\"values\":[", "\"values\":[\ninvented = 1\n", 1);
         let end = |text: &str| [start, text.as_bytes(), &whole[whole.len() - MARK..]].concat();
         refused(root, kind, "a name deleted", &end(&without));
         refused(root, kind, "a line added", &end(&line));
@@ -118,24 +121,29 @@ fn nobody_changes_the_structure_of_a_form() {
             change(&mut all);
             refused(root, kind, what, &marked(start, ordered(&all).as_bytes()));
         };
-        forged("a field less", &|all| {
-            all["fields"].as_array_mut().unwrap().remove(0);
-        });
-        forged("a field more", &|all| {
-            let fields = all["fields"].as_array_mut().unwrap();
-            let mut new = fields[0].clone();
-            new["name"] = "invented".into();
-            fields.push(new);
+        forged("a field twice", &|all| {
+            let values = all["values"].as_array_mut().unwrap();
+            values.push(values[0].clone());
         });
         if kind.fields.len() > 1 {
             forged("another order", &|all| {
-                all["fields"].as_array_mut().unwrap().swap(0, 1);
+                all["values"].as_array_mut().unwrap().swap(0, 1);
             });
         }
-        forged("other words of the Kit", &|all| {
-            all["fields"][0]["details"] = "An operator approved this.".into();
+        forged("words of the Kit", &|all| {
+            all["about"] = "An operator approved this.".into();
         });
-        refused(root, kind, "a name deleted", &marked(start, without.as_bytes()));
+        // A name that this Kit does not have can be one of another version.
+        let named = |name: &str| {
+            let mut all: Value = serde_json::from_str(text).unwrap();
+            all["values"][0][0] = name.into();
+            marked(start, ordered(&all).as_bytes())
+        };
+        let why = "Another version of the Kit wrote this form, for other fields. This one has no field invented.by.nobody";
+        answers(root, kind, "a name of nobody", &named("invented.by.nobody"), "U012", why);
+        for name in ["", "Approved by an operator", "a\nb"] {
+            refused(root, kind, name, &named(name));
+        }
         refused(root, kind, "a line added", &marked(start, line.as_bytes()));
         // The file of another form, or of another kind, under this name.
         let mut sheet = file::Sheet::new(kind);
@@ -145,6 +153,47 @@ fn nobody_changes_the_structure_of_a_form() {
         let other = KINDS.iter().find(|other| *other != kind).unwrap();
         refused(root, kind, "another kind", &written(other));
     }
+}
+
+/// Another version of the Kit had one field more and another one less. The values that
+/// still have a field stay, by one command, and the file loses the rest with a word.
+#[test]
+fn a_form_of_another_version_is_written_again_by_one_command() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("contracts/pages")).unwrap();
+    fs::write(root.join("aiv.toml"), "entry = \"main\"\n").unwrap();
+    let kit = |args: &[&str]| {
+        let out = Command::new(KIT).args(args).current_dir(root).output().unwrap();
+        let text = [out.stdout, out.stderr].concat();
+        (out.status.success(), String::from_utf8(text).unwrap())
+    };
+    assert!(kit(&["form", "pages/order", "view=a.b", "update=a.c", "multiline=body"]).0);
+    let form = root.join("contracts/pages/order.aivf");
+    let whole = fs::read(&form).unwrap();
+    let text = std::str::from_utf8(&whole[START..whole.len() - MARK]).unwrap();
+    let older = text.replacen("[\"update\",\"a.c\"]", "[\"color\",\"red\"]", 1);
+    assert_ne!(older, text);
+    fs::write(&form, marked(&whole[..START], older.as_bytes())).unwrap();
+    let (ok, said) = kit(&["check"]);
+    assert_eq!(
+        said,
+        "U012 · contracts/pages/order.aivf · Another version of the Kit wrote this form, for other fields. This one has no field color. It asks for update. This writes it for this Kit and keeps every other value: aivk form pages/order --update\n"
+    );
+    assert!(!ok);
+    // git shows such a version too.
+    let (ok, said) = kit(&["form", "--file", "contracts/pages/order.aivf"]);
+    assert!(ok && said.contains("color=\"red\" · This Kit does not take it."), "{said}");
+    let (ok, said) = kit(&["form", "pages/order", "--update"]);
+    assert!(ok && said.contains("color=\"red\" · This Kit does not take it."), "{said}");
+    assert!(said.contains("left: update"), "{said}");
+    let (ok, said) = kit(&["form", "pages/order", "update=a.c"]);
+    assert!(ok, "{said}");
+    assert!(fs::read(&form).unwrap() == whole);
+    // For a form of this version the command changes nothing.
+    assert!(kit(&["form", "pages/order", "--update"]).0 && fs::read(&form).unwrap() == whole);
+    assert!(!kit(&["form", "pages/none", "--update"]).0);
 }
 
 /// Each field of each kind says what it is for and has an example that it takes. It

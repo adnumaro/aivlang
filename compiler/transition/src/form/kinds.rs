@@ -3,6 +3,10 @@
 
 //! What each form of a project holds, except that of a service outside. A field
 //! that grants something starts as a hole, or with the value that grants least.
+//!
+//! A file holds the names and the values and nothing about what they mean. So the
+//! meaning of a field never changes under its name: a change of meaning is a new
+//! name. Its words for a reader can change at any time.
 use super::*;
 
 const TRUTH: &str = "false | true";

@@ -884,6 +884,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "U011" => {
             "Only an operator's environment approves. The approval of an outside service covers its contract and every file of the program, and aivk contract seal without a name covers every other form. AIV_TRUST_FILE names an absolute path outside the project's repository with the lines project NAME, approver NAME KEY and recorder NAME KEY, and approvals N if one is not enough. As an author, stop and ask. Never make a key for yourself to pass."
         }
+        "U012" => {
+            "The file has the names and the values of the Kit that wrote it. aivk form NAME --update keeps each value that still has a field and leaves a new one open. Read the values that it says are lost, and give the open ones with aivk form NAME FIELD=VALUE."
+        }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."
         }

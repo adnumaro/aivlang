@@ -1,33 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Aiv contributors
 
-//! `NAME.aivf` holds the values of one form. The file describes itself: for each
-//! field its name, what it takes, its details, an example and its value or
-//! nothing. The Kit is the reader and the only writer.
-//!
-//! A file holds what somebody chose and what the definition says about it. What
-//! can be computed, such as the recording that shows a place, is not in it. So
-//! one set of values has one file.
+//! `NAME.aivf` holds what somebody decided in one form: its whole name, and for
+//! each field the name and the value, or nothing. What a field takes and what it is
+//! for belongs to the Kit and is not in the file, so a sentence of the Kit can change
+//! and no file does. What can be computed, such as the recording that shows a place,
+//! is not in it either. So one set of values has one file.
 //!
 //! The Kit does not believe the file. It takes the values out, gives each one to
 //! `Sheet::set` like a value from the command line, writes the form again and
 //! compares. The writer never sees the list of the file. A difference of one byte
 //! makes it no form, so nothing in a file speaks for the Kit.
 //!
+//! A Kit whose form has other fields still reads the file by its names. It says which
+//! fields differ, and `aivk form NAME --update` writes the form with the fields of now.
+//!
 //! The mark at the end has no key and proves nothing. It tells an accident from
 //! a form, and keeps an editor of text away.
-use super::{Field, Kind, OUTBOUND, Res, Slot, find, problem, split};
+use super::{Field, Kind, OUTBOUND, Res, Slot, find, plain_text, problem, split};
 use crate::input_type;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const AIVF: &str = "aivf";
 
 /// No text starts like this. A copy that converted line ends or dropped the high
 /// bit does not either.
-/// shortcut: whoever opens the raw file can read the JSON behind it. Encode the
-/// body when an author spends tokens on that. None has so far.
 const MAGIC: [u8; 9] = *b"\x89AIVF\r\n\x1a\0";
 const MARK: usize = 32;
 
@@ -303,71 +302,22 @@ fn digest(bytes: &[u8]) -> [u8; MARK] {
     Sha256::digest(bytes).into()
 }
 
-/// The file as it is written. Each struct gives the order of its keys, so every
+/// The file as it is written. The struct gives the order of its keys, so every
 /// profile of the Kit writes the same bytes.
 #[derive(Serialize, Deserialize)]
 struct Whole {
     /// With its folder, so a copy in another one is no form.
-    name: String,
-    fields: Vec<Told>,
-    parts: Vec<OnePart>,
-    /// What a place takes, without a value.
-    about: Vec<Told>,
-    places: Vec<OnePlace>,
+    form: String,
+    /// In the order of the form.
+    values: Vec<(String, Option<String>)>,
 }
 
-#[derive(Serialize, Deserialize)]
-struct Told {
-    name: String,
-    takes: String,
-    approval: bool,
-    details: String,
-    example: String,
-    value: Option<String>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct OnePart {
-    name: String,
-    fields: Vec<Told>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct OnePlace {
-    name: String,
-    value: Option<String>,
-}
-
-/// The one spelling of a form: this Kit's definition, and the value that the
-/// sheet has for each field of it.
+/// The one spelling of a form.
 pub fn write(name: &str, sheet: &Sheet) -> Vec<u8> {
-    let kind = sheet.kind;
-    let told = |field: &Field, value: Option<&str>| Told {
-        name: field.name.into(),
-        takes: field.takes(),
-        approval: field.sealed,
-        details: field.details.into(),
-        example: field.example.into(),
-        value: value.map(str::to_owned),
-    };
-    let fields = |owner: &str| -> Vec<Told> {
-        let slots = sheet.slots(owner);
-        slots.iter().map(|s| told(s.field, s.value)).collect()
-    };
-    let part = |part: &String| OnePart {
-        name: part.clone(),
-        fields: fields(part),
-    };
-    let place = |(name, value): (&String, &Option<String>)| OnePlace {
-        name: name.clone(),
-        value: value.clone(),
-    };
+    let row = |(name, _, value): (String, _, Option<&str>)| (name, value.map(str::to_owned));
     let whole = Whole {
-        name: format!("{}/{name}", kind.folder),
-        fields: fields(""),
-        parts: sheet.parts.iter().map(part).collect(),
-        about: kind.places.iter().map(|field| told(field, None)).collect(),
-        places: sheet.places.iter().map(place).collect(),
+        form: format!("{}/{name}", sheet.kind.folder),
+        values: sheet.rows().into_iter().map(row).collect(),
     };
     let mut out = MAGIC.to_vec();
     out.extend(serde_json::to_vec(&whole).expect("strings"));
@@ -375,28 +325,79 @@ pub fn write(name: &str, sheet: &Sheet) -> Vec<u8> {
     out
 }
 
-/// The name of a form, without its folder, and its values, if these are the bytes
-/// that the Kit writes for them.
-pub fn read(bytes: &[u8]) -> Option<(String, Sheet)> {
-    let body = bytes.get(MAGIC.len()..bytes.len().checked_sub(MARK)?)?;
+/// A form as a Kit wrote it, this one or another.
+pub struct Found {
+    /// Without its folder.
+    pub name: String,
+    pub sheet: Sheet,
+    /// What this Kit has no field for, or takes no more, with the value.
+    pub gone: Vec<(String, Option<String>)>,
+    /// What this Kit asks for and the file does not have.
+    pub asked: Vec<String>,
+}
+
+impl Found {
+    /// Whether the file has every field that needs somebody, and no other.
+    pub fn fits(&self) -> bool {
+        self.gone.is_empty() && self.asked.is_empty()
+    }
+}
+
+/// A name as any form has it. A message repeats it, so it holds no sentence.
+fn worded(name: &str) -> bool {
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let part = |part: &str| !part.is_empty() && part.bytes().all(word);
+    name.len() <= 200 && name.split('.').all(part)
+}
+
+/// What a file says, if a Kit wrote these bytes.
+pub fn found(bytes: &[u8]) -> Option<Found> {
+    let (text, mark) = bytes.split_at(bytes.len().checked_sub(MARK)?);
+    let body = text.strip_prefix(&MAGIC[..])?;
     let file: Whole = serde_json::from_slice(body).ok()?;
-    let (kind, name) = find(&file.name)?;
+    if digest(text) != *mark || serde_json::to_vec(&file).ok()? != body {
+        return None;
+    }
+    let (kind, name) = find(&file.form)?;
+    let names: BTreeSet<_> = file.values.iter().map(|(name, _)| name).collect();
+    if names.len() < file.values.len() {
+        return None;
+    }
     let mut sheet = Sheet::new(kind);
-    let give = |sheet: &mut Sheet, owner: &str, fields: Vec<Told>| {
-        let mut given = fields.into_iter().map(|f| (whole(owner, &f.name), f.value));
-        given.try_for_each(|(name, value)| sheet.accept(&name, value.as_deref()))
-    };
-    give(&mut sheet, "", file.fields)?;
-    for part in file.parts {
-        if (kind.part.named)(&part.name) {
-            sheet.add(&part.name);
+    let (mut gone, mut held) = (Vec::new(), Vec::new());
+    for (name, value) in &file.values {
+        let known = kind.about(name).is_some();
+        match known && sheet.accept(name, value.as_deref()).is_some() {
+            true => held.push((name.clone(), value.as_deref())),
+            // No Kit has ever had such a name or such a value.
+            false if !worded(name) || !value.as_deref().is_none_or(plain_text) => return None,
+            false => gone.push((name.clone(), value.clone())),
         }
-        give(&mut sheet, &part.name, part.fields)?;
     }
-    for place in file.places {
-        sheet.accept(&place.name, place.value.as_deref())?;
+    // The same values in another order or another spelling are the work of nobody.
+    let read: BTreeSet<_> = held.iter().map(|(name, _)| name.as_str()).collect();
+    let rows = sheet.rows();
+    let (same, new): (Vec<_>, Vec<_>) =
+        rows.into_iter().partition(|(name, ..)| read.contains(name.as_str()));
+    let same: Vec<_> = same.into_iter().map(|(name, _, value)| (name, value)).collect();
+    if same != held {
+        return None;
     }
-    (write(name, &sheet) == bytes).then(|| (name.to_owned(), sheet))
+    let open = new.into_iter().filter(|(.., value)| value.is_none());
+    let asked = open.map(|(name, ..)| name).collect();
+    Some(Found {
+        name: name.to_owned(),
+        gone,
+        asked,
+        sheet,
+    })
+}
+
+/// The name of a form, without its folder, and its values, if this Kit reads all of
+/// them.
+pub fn read(bytes: &[u8]) -> Option<(String, Sheet)> {
+    let found = found(bytes).filter(Found::fits)?;
+    Some((found.name, found.sheet))
 }
 
 /// A form with some of its values changed, for the tests.
@@ -526,8 +527,8 @@ mod tests {
         match whole.pointer_mut(&at).unwrap() {
             Value::Object(all) => match dice.roll(3) {
                 0 => drop(all.insert("note".into(), word.into())),
-                1 => drop(all.remove(dice.of(&["name", "takes", "fields", "value"]))),
-                _ => drop(all.insert(dice.of(&["name", "value", "details"]).into(), word.into())),
+                1 => drop(all.remove(dice.of(&["form", "values"]))),
+                _ => drop(all.insert("form".into(), word.into())),
             },
             Value::Array(all) if !all.is_empty() => {
                 let (i, j) = (dice.roll(all.len()), dice.roll(all.len()));
@@ -542,9 +543,8 @@ mod tests {
             }
             Value::Array(all) => {
                 let (name, value) = (dice.of(&NAMES), word);
-                all.push(serde_json::json!({"name":name,"value":value}));
+                all.push(serde_json::json!([name, value]));
             }
-            Value::Bool(sealed) => *sealed = !*sealed,
             text => {
                 *text = if dice.roll(8) == 0 {
                     Value::Null
@@ -590,6 +590,8 @@ mod tests {
                 refused += 1;
                 continue;
             };
+            // A field that the file lacks has the value of a new form.
+            let lacks = sheet.rows().len() > ordered.values.len();
             passed += 1;
             let mut again = Sheet::default();
             for (name, _, value) in sheet.rows() {
@@ -598,7 +600,7 @@ mod tests {
             for call in sheet.parts() {
                 again.add(call);
             }
-            assert_eq!(write(&name, &again), forged, "{round}");
+            assert!(lacks || write(&name, &again) == forged, "{round}");
         }
         assert!(refused > 2_000 && passed > 75, "{refused} {passed}");
     }
@@ -611,37 +613,46 @@ mod tests {
         let body = &bytes[MAGIC.len()..bytes.len() - MARK];
         let text = std::str::from_utf8(body).unwrap();
         assert_eq!(read(&signed(text)), Some(("gateway".into(), sample())));
-        let places = "\"places\":[";
+        let last = "]]}";
         for (from, to) in [
-            ("{\"name\"", "{ \"name\""),
+            ("[\"host\"", "[ \"host\""),
             ("localhost", "\\u006cocalhost"),
-            ("\"value\":null}", "\"value\":null,\"value\":null}"),
-            ("\"parts\":[", "\"note\":1,\"parts\":["),
-            (
-                places,
-                "\"places\":[{\"name\":\"Charge.id\",\"value\":\"id\"},",
-            ),
-            (
-                places,
-                "\"places\":[{\"name\":\"Charge.by\",\"value\":\"header x-a\"},",
-            ),
-            (
-                places,
-                "\"places\":[{\"name\":\"type.id\",\"value\":\"a\"},",
-            ),
+            ("\"values\":[", "\"note\":1,\"values\":["),
+            ("[\"port\",null]", "[\"port\",null],[\"port\",null]"),
+            ("[\"host\",\"localhost\"],[\"port\",null]", "[\"port\",null],[\"host\",\"localhost\"]"),
+            // A place that its name says already.
+            (last, "],[\"Charge.id\",\"id\"]]}"),
         ] {
             let other = text.replacen(from, to, 1);
             assert_ne!(other, text, "{from}");
-            assert_eq!(read(&signed(&other)), None, "{to}");
+            assert!(found(&signed(&other)).is_none(), "{to}");
         }
-        // A list without its last field, or without any.
-        let (before, _) = text.split_once("{\"name\":\"host\"").unwrap();
-        let (_, after) = text.split_once("],\"parts\"").unwrap();
-        for other in [format!("{before}],\"parts\"{after}"), {
-            let (start, last) = text.rsplit_once(",{\"name\":\"refuse\"").unwrap();
-            format!("{start}{}", &last[last.find("]}").unwrap()..])
-        }] {
-            assert_eq!(read(&signed(&other)), None, "{other}");
-        }
+    }
+
+    /// Another Kit had other fields. Its file is read by the names, and what differs
+    /// is said and never guessed.
+    #[test]
+    fn a_form_of_a_kit_with_other_fields_says_what_differs() {
+        let bytes = write("gateway", &sample());
+        let text = std::str::from_utf8(&bytes[MAGIC.len()..bytes.len() - MARK]).unwrap();
+        let other = |from: &str, to: &str| {
+            let other = text.replacen(from, to, 1);
+            assert_ne!(other, text, "{from}");
+            found(&signed(&other)).unwrap()
+        };
+        let more = other("[\"host\"", "[\"color\",\"red\"],[\"host\"");
+        assert_eq!(more.gone, [("color".into(), Some("red".into()))]);
+        assert!(more.asked.is_empty() && !more.fits() && more.sheet == sample());
+        // The author had not filled it, and this Kit cannot know that.
+        let less = other("[\"port\",null],", "");
+        assert_eq!((less.gone.len(), &less.asked[..]), (0, &["port".to_owned()][..]));
+        assert!(less.sheet == sample());
+        // A field with a value of its own is there without a word.
+        let rest = other("[\"keep\",\"none\"],", "");
+        assert!(rest.fits() && rest.sheet == sample());
+        // A value that this Kit does not take is lost with a word.
+        let value = other("\"localhost\"", "\"Not a host\"");
+        assert_eq!(value.gone, [("host".into(), Some("Not a host".into()))]);
+        assert_eq!(value.sheet.get("host"), None);
     }
 }

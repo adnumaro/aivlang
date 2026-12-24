@@ -33,6 +33,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - If a form is still open, the message has the command that fills it, as in `Fill it with aivk form collections/books limit=..`
 
+- A file of a form holds its name, and the name and the value of each field. What a field takes and what it is for is no longer in it, so a Kit with other words changes no form and no signature. The forms of 0.3.0-dev.28 are not read. Take them out of `contracts/outbound` and fill them again, as in `aivk form outbound/gateway host=localhost port=8443`.
+  - If another version of the Kit wrote a form for other fields, the message `U012` names what differs, and `aivk form outbound/gateway --update` writes the form with the fields of now. It keeps each value that still has a field and says which values are lost.
+
 ## 0.3.0-dev.28
 
 - `aivk check` also refuses definitions without parameters that need each other through a condition, with the code `T006`. For `tide = "tide of " <> moon` and a `moon` that uses `tide` in one of its rows it says `tide always uses moon, and moon uses tide behind a condition. A definition without parameters takes the same rows each time. So either moon never uses tide, or neither ever gives a value. Remove one of these uses.` Until now the check accepted such a program. If the row applied, the run failed with `needs_itself`. If it did not apply, the program worked, and now it needs the row taken out.

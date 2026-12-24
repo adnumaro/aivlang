@@ -17,7 +17,7 @@ use super::{
     types::{self, Decl, Item},
 };
 use crate::{Diagnostic, MANIFEST, equations::names::Index, outbound};
-use aiv_transition::{Call, input_type, show::Message, type_name};
+use aiv_transition::{Call, input_type, show::{self, Message, Name}, shown as said, type_name};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
@@ -80,13 +80,47 @@ pub fn shown_by(sample: Option<&String>) -> String {
 /// at all when this fails.
 pub fn shown(path: &Path) -> Result<(), Diagnostic> {
     let bytes = regular(path, "form").ok().flatten().unwrap_or_default();
-    match file::read(&bytes) {
-        Some((_, sheet)) => list(&sheet, |_| true, &BTreeMap::new(), &BTreeMap::new()),
+    match file::found(&bytes) {
+        Some(found) => {
+            list(&found.sheet, |_| true, &BTreeMap::new(), &BTreeMap::new());
+            lost(&found);
+        }
         None => {
             let digest = crate::runtime::shape_id(&format!("{bytes:?}"));
             say(format!("No form that this Kit writes · {}", &digest[..16]));
         }
     }
+    Ok(())
+}
+
+/// The values for which this Kit has no field.
+fn lost(found: &file::Found) {
+    for (name, value) in &found.gone {
+        let value = value.as_deref().unwrap_or("?");
+        show::say(said![Name(name), "=", form::quote(value), " · This Kit does not take it."]);
+    }
+}
+
+/// Write a form of another Kit with the fields of this one. It keeps each value that
+/// has a field, and says which has none.
+pub fn update(root: &Path, whole: &str) -> Result<(), Diagnostic> {
+    let (kind, name, part) = named(whole)?;
+    if part.is_some() {
+        return Err(wrong("Name the whole form, as aivk form outbound/gateway --update."));
+    }
+    let held = hold(root)?;
+    let at = kind.place(name, FORM);
+    let Some(bytes) = super::open(root, &at)? else {
+        return Err(wrong(format!("There is no {at}.")));
+    };
+    let found = file::found(&bytes);
+    let found = found.filter(|own| own.name == name && *own.sheet.kind() == *kind);
+    let Some(found) = found else {
+        return Err(form::store::damaged(kind, name, "").into());
+    };
+    held.put(&at, file::write(name, &found.sheet))?;
+    lost(&found);
+    left(whole, &found.sheet, &[], true, true);
     Ok(())
 }
 

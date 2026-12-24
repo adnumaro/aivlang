@@ -463,10 +463,7 @@ fn forge(root: &Path, change: impl FnOnce(&mut Value)) {
 
 /// The keys in the order that the Kit gives them.
 fn written(value: &Value) -> String {
-    const KEYS: [&str; 10] = [
-        "name", "takes", "approval", "details", "example", "fields", "parts", "about", "places",
-        "value",
-    ];
+    const KEYS: [&str; 2] = ["form", "values"];
     match value {
         Value::Object(all) => {
             let place = |key: &String| KEYS.iter().position(|known| known == key).unwrap_or(99);
@@ -507,11 +504,11 @@ fn any(dice: &mut Dice, whole: &mut Value) {
     match whole.pointer_mut(&at).unwrap() {
         Value::Object(all) => match dice.roll(3) {
             0 => drop(all.insert("note".into(), json!(MARKER))),
-            1 => drop(all.remove(dice.of(&["name", "takes", "fields", "value"]))),
-            _ => drop(all.insert("value".into(), json!(value))),
+            1 => drop(all.remove(dice.of(&["form", "values"]))),
+            _ => drop(all.insert("form".into(), json!(value))),
         },
         Value::Array(all) if all.is_empty() || dice.roll(4) == 0 => {
-            all.push(json!({"name":name,"value":value}));
+            all.push(json!([name, value]));
         }
         Value::Array(all) => {
             let (i, j) = (dice.roll(all.len()), dice.roll(all.len()));
@@ -523,7 +520,6 @@ fn any(dice: &mut Dice, whole: &mut Value) {
                 _ => all[i] = all[j].clone(),
             }
         }
-        Value::Bool(sealed) => *sealed = !*sealed,
         text => {
             *text = if dice.roll(6) == 0 {
                 Value::Null
@@ -607,13 +603,14 @@ fn filled(root: &Path, before: &Option<Vec<u8>>, given: &[&str], told: &str) -> 
     let said = kit(root, &[&["form", "outbound/shop"], given].concat());
     unquoted(&said.all());
     if !said.ok {
+        let unread = said.err.starts_with("U000") || said.err.starts_with("U012");
         assert!(
-            said.err.starts_with("U000") || said.out.starts_with("outbound/shop · Nothing was written. "),
+            unread || said.out.starts_with("outbound/shop · Nothing was written. "),
             "{told} {}",
             said.all()
         );
         let names: BTreeSet<_> = given.iter().map(|text| text.split('=').next()).collect();
-        if !said.err.starts_with("U000") && names.len() == given.len() {
+        if !unread && names.len() == given.len() {
             refused(root, before, given);
         }
         return false;
@@ -766,6 +763,36 @@ fn pasted(root: &Path, told: &str) {
     }
 }
 
+/// Write a value where the Kit has it: the fields of the form, then those of each
+/// call, then the places of the types.
+fn give(values: &mut Vec<Value>, name: &str, value: &str) {
+    let type_ = |name: &str| name.starts_with(|c: char| c.is_ascii_uppercase());
+    let has = |values: &[Value], start: &str| {
+        let own = |one: &Value| one[0].as_str().is_some_and(|name| name.starts_with(start));
+        values.iter().any(own)
+    };
+    if let Some((call, _)) = name.split_once('.').filter(|(owner, _)| !type_(owner))
+        && !has(values, &format!("{call}."))
+    {
+        let fields = [
+            "method", "path", "sequence", "inputs", "reply", "accept", "refuse",
+        ];
+        values.extend(fields.map(|own| json!([format!("{call}.{own}"), null])));
+    }
+    match values.iter_mut().find(|one| one[0] == name) {
+        Some(one) => one[1] = json!(value),
+        None => values.push(json!([name, value])),
+    }
+    values.sort_by_key(|one| {
+        let name = one[0].as_str().unwrap_or("").to_owned();
+        match name.split_once('.') {
+            None => (0, String::new()),
+            Some(_) if type_(&name) => (2, name),
+            Some((call, _)) => (1, call.to_owned()),
+        }
+    });
+}
+
 /// The other half of B: what a fill refuses, a check refuses in the form that
 /// somebody writes with the same values.
 #[track_caller]
@@ -774,41 +801,10 @@ fn refused(root: &Path, before: &Option<Vec<u8>>, given: &[&str]) {
     let after = fs::read(root.join(FORM)).unwrap();
     fs::write(root.join(FORM), before).unwrap();
     forge(root, |whole| {
+        let values = whole["values"].as_array_mut().unwrap();
         for text in given {
             let (name, value) = text.split_once('=').unwrap();
-            let (owner, own) = name.split_once('.').unwrap_or(("", name));
-            if owner.starts_with(|c: char| c.is_ascii_uppercase()) {
-                let places = whole["places"].as_array_mut().unwrap();
-                places.retain(|one| one["name"] != name);
-                places.push(json!({"name":name,"value":value}));
-                places.sort_by_key(|one| one["name"].as_str().unwrap().to_owned());
-                continue;
-            }
-            let fields = match owner {
-                "" => &mut whole["fields"],
-                call => {
-                    let calls = whole["parts"].as_array_mut().unwrap();
-                    if !calls.iter().any(|one| one["name"] == call) {
-                        let blank = |name: &&str| json!({"name":name,"takes":"","approval":false,"details":"","example":"","value":null});
-                        let names = [
-                            "method", "path", "sequence", "inputs", "reply", "accept", "refuse",
-                        ];
-                        let blank: Vec<_> = names.iter().map(blank).collect();
-                        let mut new = calls.first().cloned();
-                        let new = new.get_or_insert(json!({"name":"","fields":blank}));
-                        new["name"] = json!(call);
-                        calls.push(new.clone());
-                        calls.sort_by_key(|one| one["name"].as_str().unwrap().to_owned());
-                    }
-                    let at = calls.iter().position(|one| one["name"] == call).unwrap();
-                    &mut calls[at]["fields"]
-                }
-            };
-            let fields = fields.as_array_mut().unwrap();
-            match fields.iter_mut().find(|one| one["name"] == own) {
-                Some(one) => one["value"] = json!(value),
-                None => fields.push(json!({"name":own,"value":value})),
-            }
+            give(values, name, value);
         }
     });
     let judged = check(root);
@@ -820,7 +816,7 @@ fn refused(root: &Path, before: &Option<Vec<u8>>, given: &[&str]) {
     };
     let stops = !stops(&judged).is_empty() || judged.wrong.iter().any(named);
     assert!(
-        judged.code == "U000" || stops,
+        ["U000", "U012"].contains(&&*judged.code) || stops,
         "{given:?} {:?}",
         judged.lines
     );
@@ -1320,9 +1316,9 @@ fn the_compiler_reads_the_types_of_a_contract() {
         let form = fs::read(root.join(FORM)).unwrap();
         if sends {
             forge(root, |whole| {
-                let fields = whole["parts"][0]["fields"].as_array_mut().unwrap();
-                fields[0]["value"] = json!("POST");
-                fields[3]["value"] = json!("OneInput");
+                let values = whole["values"].as_array_mut().unwrap();
+                give(values, "one.method", "POST");
+                give(values, "one.inputs", "OneInput");
             });
         }
         // Without this module the manifest names one that is not there.
