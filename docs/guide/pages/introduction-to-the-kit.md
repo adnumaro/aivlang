@@ -62,7 +62,7 @@ P003 · type is a reserved word, so it is no name. Write next type_ = type_ + 1
   |      ^
 ```
 
-The first line has a code, what is wrong and, if the Kit can propose one, the finished line. The other mistake is there too, so you do not have to correct one to see the next. The place and an arrow come last. What has only one possible correction is not in the message, because [the Kit corrects that itself](repairing-a-project.md#what-the-kit-corrects-itself).
+The first line has a code, what is wrong and, if the Kit can propose one, the finished line. The other mistake is there too, so you do not have to correct one to see the next. The place and an arrow come last. A mistake that [the Kit corrects itself](repairing-a-project.md#what-the-kit-corrects-itself) is not in the message.
 
 The code leads to an explanation, with `aivk teach --error P003`. The page [Diagnostics](diagnostics.md) has them all.
 

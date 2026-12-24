@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.17',
+  version: '0.3.0-dev.18',
   status: 'Development build',
-  notesDigest: '0f4c20f51389bd983c88b6126a3146cb1a0f89cd5e397dfcb89c9d425ea22aa3'
+  notesDigest: '756e4fd21f1fa743163cfe0552ec7f1c3617fed4bdeef2818997bbab8fe7b4e9'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>A name needs no let</h3>
-        <p>Inside a function a name for a value is now written <code>total = price + 2</code>, exactly as at the top of a file. The word <code>let</code> is gone from the language. Without the word, the 319 Aiv files of this repository have 1.3 % fewer tokens. A line that still starts with it is refused, and the message prints the line without it.</p>
+        <h3>The Kit corrects what it knows</h3>
+        <p>The Kit accepts a program with a mistake if it knows the complete correction, only one correction is possible, and the correction does not decide what the program does. This saves the author from typing a line that the Kit already knows. In the latest trial 12 of 22 messages about the language had such a line. <code>aivk check</code> and <code>aivk run</code> go on and say nothing about it. <code>aivk build</code> writes the corrections into the files and prints one line for each file.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>No AI agent has written a program in a trial with this version. So nobody knows yet whether a name without <code>let</code> looks to an agent like a variable that can change later. Some chapters of the product book are frozen at an older version. Their examples still use <code>let</code>, and this version refuses those examples. Since 0.3.0-dev.15 the review of a contract shows only a part of a long reply, and no approver has tried it yet.</p>
+        <p>No AI agent has tried this version, so nobody has measured how many rounds it saves. A wrong rule would change a program without a refusal. So each correction has a test, and a build names each file that it rewrote. A file under the signature of a contract stays as it was signed. Some programs are still refused although they have one meaning: a form of another language over several lines, and an <code>Int</code> where a <code>Float</code> is expected.</p>
       </div>
     </div>
   </div>

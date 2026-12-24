@@ -2,9 +2,11 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.18
 
-- The Kit accepts a program with a mistake if it knows how to correct it. Until now it refused such a program and printed the finished line, and the author spent a round to type what the Kit had printed. In our latest trial 12 of 22 messages about the language had that line. Now three things have to be true: the Kit knows the complete correction, no other one is possible, and the correction does not decide what the program does. `aivk check` and `aivk run` go on with the corrected program and say nothing about it. They write no file. `aivk build` and `aivk bundle` write the corrections into the source files and print one line for each file, as in `Corrected src/main.aivl · 3 lines`. The guide [Repairing a project](docs/guide/pages/repairing-a-project.md) has the rule and examples.
+In this version the Kit corrects a mistake itself when only one correction is possible.
+
+- The Kit accepts a program with a mistake if it knows how to correct it. Until now it refused such a program and printed the corrected line. The author then had to type that line and check the program again. In our latest trial 12 of 22 messages about the language had that line. Now three things have to be true: the Kit knows the complete correction, no other one is possible, and the correction does not decide what the program does. `aivk check` and `aivk run` go on with the corrected program and say nothing about it. They write no file. `aivk build` and `aivk bundle` write the corrections into the source files and print one line for each file, as in `Corrected src/main.aivl · 3 lines`. The guide [Repairing a project](docs/guide/pages/repairing-a-project.md) has the rule and examples.
 
   This covers, among others, `ready()` for a value, calls inside calls, `x |> f |> g`, a type that the function already gives, a missing type if only one has the fields, `print "x"`, `'x'`, `=>`, `else ->`, `"a" + b` with two strings, an `Int` in a template without `:d`, declarations of types and functions as other languages write them, lines at the wrong depth, and `if a then b else c` on one line.
 
@@ -12,7 +14,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A line that starts with `let` is accepted too, and `aivk build` takes the word away. 0.3.0-dev.17 refused it.
 
-- Two messages no longer name a row, because the name in them is enough: the one about a value that goes into a template of another function, and the one about a type that is declared in another form and used by position.
+- Two messages no longer point to a row, because the name that they give is enough. One is about a value that another function puts into a template. The other is about a type that is declared in another form and used by position.
 
 ## 0.3.0-dev.17
 

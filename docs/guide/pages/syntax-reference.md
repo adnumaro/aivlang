@@ -14,7 +14,7 @@ This page collects the rules about how to write Aiv: lines, names, literals and 
 - A string has to end on the line on which it starts. Write `\n` for a line break.
 - There are no comments and no import lines.
 
-The Kit knows where each line goes, so `aivk build` joins an expression that somebody cut in two:
+The Kit usually knows where a line goes, so `aivk build` joins an expression that somebody cut in two:
 
 ```aiv
 main!Print = print("Hello " <>

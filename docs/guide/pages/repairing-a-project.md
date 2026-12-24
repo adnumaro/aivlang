@@ -4,7 +4,7 @@ In this guide we correct a program with the help of the Kit. It corrects some mi
 
 ## What the Kit corrects itself
 
-There is one way to write each thing in Aiv. If a program has another one, the Kit accepts it when three things are true. It knows the complete correction, no other one is possible, and the correction does not decide what the program does.
+Aiv aims to have one way to write each thing. If a program has another one, the Kit accepts it when three things are true. It knows the complete correction, no other one is possible, and the correction does not decide what the program does.
 
 `aivk check` and `aivk run` then go on with the corrected program and say nothing about it. They do not touch your files. `aivk build` writes the corrections into them before it generates the program, and prints one line for each file:
 

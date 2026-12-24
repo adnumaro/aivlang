@@ -51,7 +51,7 @@ status minutes =
   _ -> "Wait"
 ```
 
-An `if` over several lines is refused, and the message shows the rows that you need:
+An `if` over several lines is refused. The message shows the first row and says how to end:
 
 ```aiv
 main!Print = 6 |> status print

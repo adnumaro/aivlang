@@ -60,7 +60,7 @@ main!Print = print(ready)
 ready = "All aboard"
 ```
 
-This is a good place to notice how Aiv works. There is one way to write each thing, and the Kit knows how to get there from many others. `aivk build` leaves that one in the file. [What the Kit corrects itself](repairing-a-project.md#what-the-kit-corrects-itself) has the rule.
+This is a good place to notice how Aiv works. Aiv aims to have one way to write each thing, and the Kit knows how to get there from many others. `aivk build` leaves that one in the file. [What the Kit corrects itself](repairing-a-project.md#what-the-kit-corrects-itself) has the rule.
 
 ## Names inside a function
 
@@ -97,7 +97,7 @@ One `=` gives a name, and `==` compares two values.
 
 We have not written any type so far. Aiv works them out from what each function does. `board` joins its parameters to a string, so both of them are strings.
 
-A type that adds nothing goes with the next build:
+The next `aivk build` removes a type that adds nothing:
 
 ```aiv
 main!Print = "Ada" |> sign print

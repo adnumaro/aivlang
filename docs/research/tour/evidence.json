@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0-dev.17",
-  "fingerprint": "bceeef756a6e30804bb928c4496e27c1919f18d58e10a013788ce1a2b2b24d2d",
+  "version": "0.3.0-dev.18",
+  "fingerprint": "54dd60f68885853c35cc118164175d12a91e764ab8f1459981a9d8150e3da3b3",
   "reference": {
     "api": {
       "available": {
@@ -346,54 +346,19 @@
       "stdout": "ok\n"
     },
     "print-literal/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "print is called like every function. Write main!Print = print(\"ok\")",
-        "ok": false
-      }
+      "stdout": "ok\n"
     },
     "print-literal/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "print is called like every function. Write main!Print = print(\"ok\")",
-        "ok": false
-      }
+      "stdout": "ok\n"
     },
     "print-literal/2": {
-      "diagnostic": {
-        "code": "P005",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Aiv has no sigils. Write main!Print = print(\"ok\")",
-        "ok": false
-      }
+      "stdout": "ok\n"
     },
     "print-literal/3": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "print needs no module. Write main!Print = print(\"ok\")",
-        "ok": false
-      }
+      "stdout": "ok\n"
     },
     "print-literal/4": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 19,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "One stage is an ordinary call. Write main!Print = print(\"ok\")",
-        "ok": false
-      }
+      "stdout": "ok\n"
     },
     "print-literal/5": {
       "diagnostic": {
@@ -407,14 +372,7 @@
       }
     },
     "print-literal/6": {
-      "diagnostic": {
-        "code": "P001",
-        "column": 20,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "A String stands in double quotes. Write main!Print = print(\"ok\")",
-        "ok": false
-      }
+      "stdout": "ok\n"
     },
     "declare-print/0": {
       "stdout": "ok\n"
@@ -430,24 +388,10 @@
       }
     },
     "declare-print/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 5,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Parameters follow the name, separated by spaces. Write main!Print = print(\"ok\")",
-        "ok": false
-      }
+      "stdout": "ok\n"
     },
     "declare-print/3": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 5,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "List each effect once, in alphabetical order, with commas. Write main!Print = print(\"ok\")",
-        "ok": false
-      }
+      "stdout": "ok\n"
     },
     "expressions": {
       "stdout": "Hello, Aiv!\n"
@@ -456,34 +400,13 @@
       "stdout": "Hello, Aiv!\n"
     },
     "print-expression/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "print is called like every function. Write main!Print = print(\"Hello, \" <> \"Aiv!\")",
-        "ok": false
-      }
+      "stdout": "Hello, Aiv!\n"
     },
     "print-expression/2": {
-      "diagnostic": {
-        "code": "P005",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Aiv has no sigils. Write main!Print = print(\"Hello, \" <> \"Aiv!\")",
-        "ok": false
-      }
+      "stdout": "Hello, Aiv!\n"
     },
     "print-expression/3": {
-      "diagnostic": {
-        "code": "P001",
-        "column": 30,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "<> joins two Strings. Write main!Print = print(\"Hello, \" <> \"Aiv!\")",
-        "ok": false
-      }
+      "stdout": "Hello, Aiv!\n"
     },
     "print-expression/4": {
       "diagnostic": {
@@ -496,14 +419,7 @@
       }
     },
     "print-expression/5": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 34,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "One stage is an ordinary call. Write main!Print = print(\"Hello, \" <> \"Aiv!\")",
-        "ok": false
-      }
+      "stdout": "Hello, Aiv!\n"
     },
     "print-text": {
       "stdout": "Aiv\n"
@@ -522,24 +438,10 @@
       }
     },
     "print-variable/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "print is called like every function. Write print(s)",
-        "ok": false
-      }
+      "stdout": "Aiv\n"
     },
     "print-variable/3": {
-      "diagnostic": {
-        "code": "P005",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "Aiv has no sigils. Write print(f\"$s\")",
-        "ok": false
-      }
+      "stdout": "Aiv\n"
     },
     "print-variable/4": {
       "stdout": "Aiv\n"
@@ -548,14 +450,7 @@
       "stdout": "Aiv\n"
     },
     "terminal-print/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 5,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "One stage is an ordinary call. Write print(s)",
-        "ok": false
-      }
+      "stdout": "Aiv\n"
     },
     "terminal-print/2": {
       "diagnostic": {
@@ -569,14 +464,7 @@
       }
     },
     "terminal-print/3": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "A name needs no let. Write s = \"Aiv\"",
-        "ok": false
-      }
+      "stdout": "Aiv\n"
     },
     "print-price": {
       "stdout": "Ticket $5\n"
@@ -897,44 +785,16 @@
       "stdout": "[To Lima]\n"
     },
     "chain-two/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Two or more calls in a row are a chain. Write main!Print = \"Lima\" |> label frame print",
-        "ok": false
-      }
+      "stdout": "[To Lima]\n"
     },
     "chain-two/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 30,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Write |> only once. Separate stages with spaces. Write main!Print = \"Lima\" |> label frame print",
-        "ok": false
-      }
+      "stdout": "[To Lima]\n"
     },
     "chain-two/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "The first call is a stage too. Write main!Print = \"Lima\" |> label frame print",
-        "ok": false
-      }
+      "stdout": "[To Lima]\n"
     },
     "chain-two/3": {
-      "diagnostic": {
-        "code": "P005",
-        "column": 36,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Aiv has no sigils. Write main!Print = \"Lima\" |> label frame print",
-        "ok": false
-      }
+      "stdout": "[To Lima]\n"
     },
     "chain-two/4": {
       "stdout": "[To Lima]\n"
@@ -946,14 +806,7 @@
       "stdout": "[To Lima]\n"
     },
     "chain-stage/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 35,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables. Write main!Print = \"Lima\" |> label frame print",
-        "ok": false
-      }
+      "stdout": "[To Lima]\n"
     },
     "chain-stage/1": {
       "diagnostic": {
@@ -973,14 +826,7 @@
       "stdout": "[A3]\n"
     },
     "chain-inputs/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 25,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "The first stage takes all its inputs before the pipe. Write main!Print = \"A\",\"3\" |> join wrap(\"[\",\"]\") print",
-        "ok": false
-      }
+      "stdout": "[A3]\n"
     },
     "chain-inputs/1": {
       "diagnostic": {
@@ -1036,47 +882,19 @@
       "stdout": "All aboard\n"
     },
     "zero-parameters/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 6,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "Parameters follow the name, separated by spaces. Write group = \"aboard\"",
-        "ok": false
-      }
+      "stdout": "All aboard\n"
     },
     "zero-parameters/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 1,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "An equation starts with its name. Write group = \"aboard\"",
-        "ok": false
-      }
+      "stdout": "All aboard\n"
     },
     "zero-parameters/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 5,
-        "message": "Put the expression or case header on the same line as '='. Write group = \"aboard\" instead of rows 4-5",
-        "ok": false
-      }
+      "stdout": "All aboard\n"
     },
     "zero-parameters/3": {
       "stdout": "All aboard\n"
     },
     "zero-arguments/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 24,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "A declaration without effects is a value. Write ready = \"All \" <> group",
-        "ok": false
-      }
+      "stdout": "All aboard\n"
     },
     "zero-arguments/1": {
       "stdout": "All aboard\n"
@@ -1085,67 +903,25 @@
       "stdout": "All aboard\n"
     },
     "print-nullary/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 25,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "A declaration without effects is a value. Write main!Print = print(ready)",
-        "ok": false
-      }
+      "stdout": "All aboard\n"
     },
     "print-nullary/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 22,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "One stage is an ordinary call. Write main!Print = print(ready)",
-        "ok": false
-      }
+      "stdout": "All aboard\n"
     },
     "print-nullary/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "print is called like every function. Write main!Print = print(ready)",
-        "ok": false
-      }
+      "stdout": "All aboard\n"
     },
     "ordered-arguments": {
       "stdout": "Lima at B2\n"
     },
     "parameter-list/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 6,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "Parameters follow the name, separated by spaces. Write board town gate = town <> \" at \" <> gate",
-        "ok": false
-      }
+      "stdout": "Lima at B2\n"
     },
     "parameter-list/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 11,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "Parameters follow the name, separated by spaces. Write board town gate = town <> \" at \" <> gate",
-        "ok": false
-      }
+      "stdout": "Lima at B2\n"
     },
     "parameter-list/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 1,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "An equation starts with its name. Write board town gate = town <> \" at \" <> gate",
-        "ok": false
-      }
+      "stdout": "Lima at B2\n"
     },
     "parameter-list/3": {
       "stdout": "Lima at B2\n"
@@ -1190,77 +966,28 @@
       "stdout": "B2 at Lima\n"
     },
     "print-call/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Two or more calls in a row are a chain. Write main!Print = \"Lima\",\"B2\" |> board print",
-        "ok": false
-      }
+      "stdout": "Lima at B2\n"
     },
     "print-call/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "The first call is a stage too. Write main!Print = \"Lima\",\"B2\" |> board print",
-        "ok": false
-      }
+      "stdout": "Lima at B2\n"
     },
     "print-call/2": {
-      "diagnostic": {
-        "code": "P005",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Aiv has no sigils. Write main!Print = \"Lima\",\"B2\" |> board print",
-        "ok": false
-      }
+      "stdout": "Lima at B2\n"
     },
     "local-types": {
       "stdout": "To Lima\n"
     },
     "parameter-type/0": {
-      "diagnostic": {
-        "code": "P010",
-        "column": 11,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "The type of town is inferred without this annotation. Write sign town = \"To \" <> town",
-        "ok": false
-      }
+      "stdout": "To Lima\n"
     },
     "parameter-type/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 10,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "A type follows its name after a space. Write sign town = \"To \" <> town",
-        "ok": false
-      }
+      "stdout": "To Lima\n"
     },
     "parameter-type/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 5,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "Parameters follow the name, separated by spaces. Write sign town = \"To \" <> town",
-        "ok": false
-      }
+      "stdout": "To Lima\n"
     },
     "parameter-type/3": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 11,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "The type of the result is inferred. Write sign town = \"To \" <> town",
-        "ok": false
-      }
+      "stdout": "To Lima\n"
     },
     "parameter-type/4": {
       "diagnostic": {
@@ -1276,24 +1003,10 @@
       "stdout": "To Lima\n"
     },
     "direct-call/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Two or more calls in a row are a chain. Write main!Print = \"Lima\" |> sign print",
-        "ok": false
-      }
+      "stdout": "To Lima\n"
     },
     "direct-call/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 28,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Put all inputs to the first stage before |>. Write main!Print = \"Lima\" |> sign print",
-        "ok": false
-      }
+      "stdout": "To Lima\n"
     },
     "direct-call/2": {
       "stdout": "To Lima\n"
@@ -1312,14 +1025,7 @@
       }
     },
     "let-name/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "A name needs no let. Write label = \"Gate \" <> gate",
-        "ok": false
-      }
+      "stdout": "[Gate B2] [Gate B2]\n"
     },
     "let-name/2": {
       "stdout": "[Gate B2] [Gate B2]\n"
@@ -1365,14 +1071,7 @@
       "stdout": "Board\n"
     },
     "condition-row/0": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 16,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "A row has -> before its result. Write minutes < 10 -> \"Board\"",
-        "ok": false
-      }
+      "stdout": "Board\n"
     },
     "condition-row/1": {
       "diagnostic": {
@@ -1411,14 +1110,7 @@
       }
     },
     "final-row/1": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 6,
-        "message": "The last row starts with _. Write _ -> \"Check back\"",
-        "ok": false
-      }
+      "stdout": "Board\n"
     },
     "final-row/2": {
       "diagnostic": {
@@ -1434,14 +1126,7 @@
       "stdout": "Wait\n"
     },
     "row-order/1": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "Write one condition -> result per line. Write\n  minutes < 10 -> \"Board\"\n  minutes < 30 -> \"Wait\"\ninstead of 4",
-        "ok": false
-      }
+      "stdout": "Board\n"
     },
     "boolean-choice": {
       "stdout": "Enter\n"
@@ -1456,14 +1141,7 @@
       "stdout": "Enter\n"
     },
     "choose-boolean/3": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 15,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "There is no if. Write one row for each condition, as in x > 1 -> \"a\", and end with _ -> for the rest. Write\naccess open =\n  open -> \"Enter\"\n  _ -> \"Wait\"\ninstead of 3",
-        "ok": false
-      }
+      "stdout": "Enter\n"
     },
     "choose-boolean/4": {
       "diagnostic": {
@@ -1477,14 +1155,7 @@
       }
     },
     "choose-boolean/5": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 13,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "Put leading bindings and condition rows below '='. Write\naccess open =\n  open -> \"Enter\"\ninstead of 3",
-        "ok": false
-      }
+      "stdout": "Enter\n"
     },
     "effectful-helper": {
       "stdout": "Board now\nDoors closing\n"
@@ -1503,24 +1174,10 @@
       "stdout": "Board now\nDoors closing\n"
     },
     "effect-declaration/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 5,
-        "message": "List each effect once, in alphabetical order, with commas. Write announce text!Print = print(text)",
-        "ok": false
-      }
+      "stdout": "Board now\nDoors closing\n"
     },
     "effect-declaration/3": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 5,
-        "message": "List each effect once, in alphabetical order, with commas. Write announce text!Print = print(text)",
-        "ok": false
-      }
+      "stdout": "Board now\nDoors closing\n"
     },
     "discard-nil/0": {
       "diagnostic": {
@@ -1540,14 +1197,7 @@
       "stdout": "[To Lima]\n"
     },
     "branch-composition/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 11,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "Two or more calls in a row are a chain. Write open -> \"Lima\" |> label frame",
-        "ok": false
-      }
+      "stdout": "[To Lima]\n"
     },
     "branch-composition/1": {
       "diagnostic": {
@@ -1578,87 +1228,31 @@
       "stdout": "Next: Lima at B2\n"
     },
     "both-strings/0": {
-      "diagnostic": {
-        "code": "P010",
-        "column": 12,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "The type of town is inferred without this annotation. Write board town gate = town <> \" at \" <> gate",
-        "ok": false
-      }
+      "stdout": "Next: Lima at B2\n"
     },
     "both-strings/1": {
-      "diagnostic": {
-        "code": "P010",
-        "column": 12,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "The type of town is inferred without this annotation. Write board town gate = town <> \" at \" <> gate",
-        "ok": false
-      }
+      "stdout": "Next: Lima at B2\n"
     },
     "both-strings/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 11,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "A type follows its name after a space. Write board town gate = town <> \" at \" <> gate",
-        "ok": false
-      }
+      "stdout": "Next: Lima at B2\n"
     },
     "both-strings/3": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 11,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "A type follows its name after a space. Write board town gate = town <> \" at \" <> gate",
-        "ok": false
-      }
+      "stdout": "Next: Lima at B2\n"
     },
     "both-strings/4": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 6,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "Parameters follow the name, separated by spaces. Write board town gate = town <> \" at \" <> gate",
-        "ok": false
-      }
+      "stdout": "Next: Lima at B2\n"
     },
     "both-strings/5": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 17,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "The type of the result is inferred. Write board town gate = town <> \" at \" <> gate",
-        "ok": false
-      }
+      "stdout": "Next: Lima at B2\n"
     },
     "typed-call/0": {
       "stdout": "Next: Lima at B2\n"
     },
     "typed-call/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 32,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "A call has no space before (, as in board(x). Write main!Print = print(\"Next: \" <> board(\"Lima\",\"B2\"))",
-        "ok": false
-      }
+      "stdout": "Next: Lima at B2\n"
     },
     "typed-call/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 49,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Omit the trailing comma. Write main!Print = print(\"Next: \" <> board(\"Lima\",\"B2\"))",
-        "ok": false
-      }
+      "stdout": "Next: Lima at B2\n"
     },
     "typed-call/3": {
       "diagnostic": {
@@ -1684,24 +1278,10 @@
       "stdout": "reduced\n"
     },
     "scalar-annotations/0": {
-      "diagnostic": {
-        "code": "P010",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "The type of student is inferred without this annotation. Write fare student count price =",
-        "ok": false
-      }
+      "stdout": "reduced\n"
     },
     "scalar-annotations/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 13,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "A type follows its name after a space. Write fare student count price =",
-        "ok": false
-      }
+      "stdout": "reduced\n"
     },
     "scalar-annotations/2": {
       "diagnostic": {
@@ -1776,14 +1356,7 @@
       }
     },
     "pair-annotation/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 9,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "A type follows its name after a space. Write row seat #(String, Int) = seat.0",
-        "ok": false
-      }
+      "stdout": "C\n"
     },
     "pair-annotation/3": {
       "diagnostic": {
@@ -1866,14 +1439,7 @@
       }
     },
     "generic-list/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 9,
-        "file": "<stdin>",
-        "line": 6,
-        "message": "A type follows its name after a space. Write first xs List(a) fallback = case xs",
-        "ok": false
-      }
+      "stdout": "Lima\n"
     },
     "generic-list/3": {
       "diagnostic": {
@@ -1947,14 +1513,7 @@
       }
     },
     "result-input/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 10,
-        "file": "<stdin>",
-        "line": 8,
-        "message": "A type follows its name after a space. Write show item Result(Seat, Nil) = case item",
-        "ok": false
-      }
+      "stdout": "C / missing\n"
     },
     "result-input/3": {
       "diagnostic": {
@@ -1993,14 +1552,7 @@
       "stdout": "C / D\n"
     },
     "result-argument/2": {
-      "diagnostic": {
-        "code": "P005",
-        "column": 13,
-        "file": "<stdin>",
-        "line": 5,
-        "message": "Aiv has no sigils. Write missing = Error(Nil)",
-        "ok": false
-      }
+      "stdout": "C / missing\n"
     },
     "result-argument/3": {
       "diagnostic": {
@@ -2039,14 +1591,7 @@
       }
     },
     "dictionary-input/2": {
-      "diagnostic": {
-        "code": "P008",
-        "column": 8,
-        "file": "src/main.aivl",
-        "line": 7,
-        "message": "aiv/dict is the only authorised module that declares Dict, so Dict needs no module. Write next d Dict(String, List(Passenger)) = case dict.get(d,\"A\")",
-        "ok": false
-      }
+      "stdout": "Bo\n"
     },
     "dictionary-input/3": {
       "diagnostic": {
@@ -2125,24 +1670,10 @@
       }
     },
     "nominal-input/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 10,
-        "file": "src/main.aivl",
-        "line": 5,
-        "message": "A type follows its name after a space. Write sign gate Gate mode = case mode",
-        "ok": false
-      }
+      "stdout": "B2\n"
     },
     "nominal-input/2": {
-      "diagnostic": {
-        "code": "P008",
-        "column": 11,
-        "file": "src/main.aivl",
-        "line": 5,
-        "message": "domain is the only authorised module that declares Gate, so Gate needs no module. Write sign gate Gate mode = case mode",
-        "ok": false
-      }
+      "stdout": "B2\n"
     },
     "nominal-input/3": {
       "diagnostic": {
@@ -2189,24 +1720,10 @@
       "stdout": "B2\n"
     },
     "nominal-call/1": {
-      "diagnostic": {
-        "code": "P008",
-        "column": 14,
-        "file": "src/main.aivl",
-        "line": 3,
-        "message": "domain is the only authorised module that declares Gate, so Gate needs no module. Write main!Print = Gate(\"B2\"),Open |> sign print",
-        "ok": false
-      }
+      "stdout": "B2\n"
     },
     "nominal-call/2": {
-      "diagnostic": {
-        "code": "P009",
-        "column": 19,
-        "file": "src/main.aivl",
-        "line": 3,
-        "message": "The only field of Gate needs no name. Write main!Print = Gate(\"B2\"),Open |> sign print",
-        "ok": false
-      }
+      "stdout": "B2\n"
     },
     "nominal-call/3": {
       "diagnostic": {
@@ -2232,14 +1749,7 @@
       "stdout": "letter A\n"
     },
     "bits-input/0": {
-      "diagnostic": {
-        "code": "P010",
-        "column": 12,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "The type of bytes is inferred without this annotation. Write code bytes = case bytes",
-        "ok": false
-      }
+      "stdout": "letter A\n"
     },
     "bits-input/1": {
       "diagnostic": {
@@ -2262,14 +1772,7 @@
       }
     },
     "codepoint-input/0": {
-      "diagnostic": {
-        "code": "P010",
-        "column": 12,
-        "file": "<stdin>",
-        "line": 7,
-        "message": "The type of c is inferred without this annotation. Write describe c =",
-        "ok": false
-      }
+      "stdout": "letter A\n"
     },
     "codepoint-input/1": {
       "diagnostic": {
@@ -2347,14 +1850,7 @@
       "stdout": "Error missing / Hello Ada\n"
     },
     "new-error/0": {
-      "diagnostic": {
-        "code": "P005",
-        "column": 17,
-        "file": "<stdin>",
-        "line": 8,
-        "message": "Aiv has no sigils. Write name == \"\" -> Error(\"missing\")",
-        "ok": false
-      }
+      "stdout": "Error missing / Hello Ada\n"
     },
     "new-error/1": {
       "diagnostic": {
@@ -2384,14 +1880,7 @@
       "stdout": "Error missing / Hello Ada\n"
     },
     "match-error/1": {
-      "diagnostic": {
-        "code": "P005",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 5,
-        "message": "Aiv has no sigils. Write Error(code) -> f\"Error $code\"",
-        "ok": false
-      }
+      "stdout": "Error missing / Hello Ada\n"
     },
     "match-error/2": {
       "diagnostic": {
@@ -2417,14 +1906,7 @@
       "stdout": "Error missing / Hello Ada\n"
     },
     "new-ok/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 15,
-        "file": "<stdin>",
-        "line": 9,
-        "message": "Omit the trailing comma. Write _ -> Ok(name)",
-        "ok": false
-      }
+      "stdout": "Error missing / Hello Ada\n"
     },
     "new-ok/2": {
       "diagnostic": {
@@ -2443,14 +1925,7 @@
       "stdout": "Seat B7, gate 4 · $5\n"
     },
     "embed-name/1": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 28,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "gate is an Int. A template writes it with :d. Write print(f\"Seat $seat, gate $gate:d\" <> \" · $5\")",
-        "ok": false
-      }
+      "stdout": "Seat B7, gate 4 · $5\n"
     },
     "embed-name/2": {
       "diagnostic": {
@@ -2483,14 +1958,7 @@
       }
     },
     "embed-name/5": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 10,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "A template names a value as $seat. Write print(f\"Seat $seat, gate $gate:d\" <> \" · $5\")",
-        "ok": false
-      }
+      "stdout": "Seat B7, gate 4 · $5\n"
     },
     "embed-name/6": {
       "diagnostic": {
@@ -2509,24 +1977,10 @@
       "stdout": "Seat B7, gate 4 · $5\n"
     },
     "text-join/2": {
-      "diagnostic": {
-        "code": "P001",
-        "column": 37,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "<> joins two Strings. Write print(f\"Seat $seat, gate $gate:d\" <> \" · $5\")",
-        "ok": false
-      }
+      "stdout": "Seat B7, gate 4 · $5\n"
     },
     "text-join/3": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 9,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
-        "ok": false
-      }
+      "stdout": "Seat B7, gate 4 · $5\n"
     },
     "currency-literal/0": {
       "stdout": "Seat B7, gate 4 · $5\n"
@@ -2594,14 +2048,7 @@
       "stdout": "B\n"
     },
     "tuple-make/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 23,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "Omit the trailing comma. Write seat = #(\"B\",\"north\")",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "tuple-make/2": {
       "diagnostic": {
@@ -2645,14 +2092,7 @@
       "stdout": "Ada\n"
     },
     "list-literal/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 21,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "Omit the trailing comma. Write queue = [\"Bo\",\"Cy\"]",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "list-literal/2": {
       "diagnostic": {
@@ -2874,14 +2314,7 @@
       }
     },
     "prefix-pattern/4": {
-      "diagnostic": {
-        "code": "P001",
-        "column": 11,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "<> joins two Strings. Write \"seat:\" <> id if id != \"\" -> prefix <> id",
-        "ok": false
-      }
+      "stdout": "Row B7\n"
     },
     "prefix-pattern/5": {
       "diagnostic": {
@@ -2901,57 +2334,22 @@
       "stdout": "Ada\n"
     },
     "variant-declaration/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 12,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Separate alternatives with |. Write Seat = Free | Held(String)",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "variant-declaration/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 8,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Omit the first |. Write Seat = Free | Held(String)",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "variant-declaration/3": {
       "stdout": "Ada\n"
     },
     "variant-declaration/4": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 1,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "A type is declared by its name alone. Write Seat = Free | Held(String)",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "variant-declaration/5": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 1,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "A type is declared by its name alone. Write Seat = Free | Held(String)",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "variant-declaration/6": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 1,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "A type is declared by its name alone. Write Seat = Free | Held(String) instead of rows 1-4",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "variant-build/0": {
       "diagnostic": {
@@ -2964,14 +2362,7 @@
       }
     },
     "variant-build/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 27,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "Put all inputs to the first stage before |>. Write main!Print = \"Ada\" |> Held owner print",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "variant-build/2": {
       "diagnostic": {
@@ -3018,34 +2409,13 @@
       }
     },
     "print-constructor/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "Two or more calls in a row are a chain. Write main!Print = \"Ada\" |> Held owner print",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "print-constructor/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "The first call is a stage too. Write main!Print = \"Ada\" |> Held owner print",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "print-constructor/2": {
-      "diagnostic": {
-        "code": "P005",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "Aiv has no sigils. Write main!Print = \"Ada\" |> Held owner print",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "domain-records": {
       "stdout": "B\n"
@@ -3054,14 +2424,7 @@
       "stdout": "B\n"
     },
     "record-definition/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 9,
-        "file": "src/domain.aivl",
-        "line": 1,
-        "message": "A type follows its name after a space. Write Seat(row String, number Int)",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "record-definition/2": {
       "diagnostic": {
@@ -3075,44 +2438,16 @@
       }
     },
     "record-definition/3": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 8,
-        "file": "src/domain.aivl",
-        "line": 1,
-        "message": "A record writes its name once. Write Seat(row String, number Int)",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "record-definition/4": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 1,
-        "file": "src/domain.aivl",
-        "line": 1,
-        "message": "A type is declared by its name alone. Write Seat(row String, number Int)",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "record-definition/5": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 1,
-        "file": "src/domain.aivl",
-        "line": 1,
-        "message": "A type is declared by its name alone. Write Seat(row String, number Int)",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "record-definition/6": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 28,
-        "file": "src/domain.aivl",
-        "line": 1,
-        "message": "Omit the trailing comma. Write Seat(row String, number Int)",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "record-construct/0": {
       "stdout": "B\n"
@@ -3132,14 +2467,7 @@
       }
     },
     "record-construct/3": {
-      "diagnostic": {
-        "code": "P008",
-        "column": 14,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "domain is the only authorised module that declares Seat, so Seat needs no module. Write main!Print = Seat(row: \"B\", number: 7) |> row print",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "record-construct/4": {
       "diagnostic": {
@@ -3230,14 +2558,7 @@
       "stdout": "Ada\n"
     },
     "dict-add/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 31,
-        "file": "src/main.aivl",
-        "line": 2,
-        "message": "A declaration without effects is a value. Write seats = dict.insert(dict.new,\"B7\",\"Ada\")",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "dict-add/2": {
       "diagnostic": {
@@ -3333,14 +2654,7 @@
       "stdout": "B\n"
     },
     "json-string/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 16,
-        "file": "src/main.aivl",
-        "line": 3,
-        "message": "A call has no space before (, as in row(x). Write label = seat@row(\"?\")",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "json-string/2": {
       "diagnostic": {
@@ -3416,14 +2730,7 @@
       "stdout": "string\n"
     },
     "json-kind/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 3,
-        "file": "src/main.aivl",
-        "line": 4,
-        "message": "Two or more calls in a row are a chain. Write value |> json.kind print",
-        "ok": false
-      }
+      "stdout": "string\n"
     },
     "json-kind/2": {
       "diagnostic": {
@@ -3478,24 +2785,10 @@
       "stdout": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}\n"
     },
     "worker-entry/0": {
-      "diagnostic": {
-        "code": "P010",
-        "column": 14,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "The type of request is inferred without this annotation. Write main request =",
-        "ok": false
-      }
+      "stdout": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}\n"
     },
     "worker-entry/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 13,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "A type follows its name after a space. Write main request =",
-        "ok": false
-      }
+      "stdout": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}\n"
     },
     "worker-entry/2": {
       "diagnostic": {
@@ -3667,14 +2960,7 @@
       "stdout": "two / five / two\n"
     },
     "flow-callbacks/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 3,
-        "file": "src/main.aivl",
-        "line": 8,
-        "message": "Two or more calls in a row are a chain. Write events,0,key,gate,add,show,codes |> flow.run join print",
-        "ok": false
-      }
+      "stdout": "two / five / two\n"
     },
     "flow-callbacks/2": {
       "diagnostic": {
@@ -3774,14 +3060,7 @@
       }
     },
     "public-call/3": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "Two or more calls in a row are a chain. Write main!Print = \"Lima\" |> routes.label print",
-        "ok": false
-      }
+      "stdout": "To Lima\n"
     },
     "public-exports/0": {
       "diagnostic": {
@@ -3906,14 +3185,7 @@
       "stdout": "Map\n"
     },
     "resource-effect/4": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 5,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "List each effect once, in alphabetical order, with commas. Write main!Print,Read<pages>,Write<pages> =",
-        "ok": false
-      }
+      "stdout": "Map\n"
     },
     "resource-key/0": {
       "diagnostic": {
@@ -4025,14 +3297,7 @@
       }
     },
     "policy-implementation/3": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 12,
-        "file": "src/policy.aivl",
-        "line": 1,
-        "message": "A type follows its name after a space. Write allow actor Writer = actor.verified",
-        "ok": false
-      }
+      "stdout": "allow\n"
     },
     "policy-dispatch/0": {
       "diagnostic": {
@@ -4093,14 +3358,7 @@
       }
     },
     "contract-call/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 3,
-        "file": "src/main.aivl",
-        "line": 4,
-        "message": "Two or more calls in a row are a chain. Write item, cap |> fits print",
-        "ok": false
-      }
+      "stdout": "fits\n"
     },
     "trace-values": {
       "stdout": "checkpoint\n"
@@ -4109,14 +3367,7 @@
       "stdout": "checkpoint\n"
     },
     "effect-order/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 5,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "List each effect once, in alphabetical order, with commas. Write main!Print,Trace = \"checkpoint\" |> trace print",
-        "ok": false
-      }
+      "stdout": "checkpoint\n"
     },
     "effect-order/2": {
       "diagnostic": {
@@ -4129,34 +3380,13 @@
       }
     },
     "trace-expression/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 20,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "Two or more calls in a row are a chain. Write main!Print,Trace = \"checkpoint\" |> trace print",
-        "ok": false
-      }
+      "stdout": "checkpoint\n"
     },
     "trace-expression/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 36,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "trace needs no module. Write main!Print,Trace = \"checkpoint\" |> trace print",
-        "ok": false
-      }
+      "stdout": "checkpoint\n"
     },
     "trace-expression/2": {
-      "diagnostic": {
-        "code": "P005",
-        "column": 26,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "Aiv has no sigils. Write main!Print,Trace = \"checkpoint\" |> trace print",
-        "ok": false
-      }
+      "stdout": "checkpoint\n"
     },
     "transaction-vote": {
       "checked": true,
@@ -4186,14 +3416,11 @@
       }
     },
     "reject-write/2": {
-      "diagnostic": {
-        "code": "P008",
-        "column": 23,
-        "file": "src/main.aivl",
-        "line": 2,
-        "message": "aiv/tx is the only authorised module that declares Reject, so Reject needs no module. Write next.title == \"\" -> Reject(\"empty_title\")",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}"
+      ]
     },
     "commit-write/0": {
       "diagnostic": {
@@ -4244,24 +3471,20 @@
       }
     },
     "query-view/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 10,
-        "file": "src/main.aivl",
-        "line": 5,
-        "message": "A type follows its name after a space. Write fits room RoomView ask Request =",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /rooms/{key}",
+        "PUT /rooms/{key}",
+        "POST /rooms/{key}/fits"
+      ]
     },
     "query-error/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 29,
-        "file": "src/main.aivl",
-        "line": 6,
-        "message": "Constructors nest. Write ask.count <= 0 -> Error(Invalid(\"count\"))",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /rooms/{key}",
+        "PUT /rooms/{key}",
+        "POST /rooms/{key}/fits"
+      ]
     },
     "query-error/1": {
       "diagnostic": {
@@ -4275,14 +3498,12 @@
       }
     },
     "query-error/2": {
-      "diagnostic": {
-        "code": "P009",
-        "column": 35,
-        "file": "src/main.aivl",
-        "line": 6,
-        "message": "The only field of Invalid needs no name. Write ask.count <= 0 -> Error(Invalid(\"count\"))",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /rooms/{key}",
+        "PUT /rooms/{key}",
+        "POST /rooms/{key}/fits"
+      ]
     },
     "server-form": {
       "checked": true,
@@ -4318,14 +3539,15 @@
       }
     },
     "ui-field/2": {
-      "diagnostic": {
-        "code": "P008",
-        "column": 11,
-        "file": "src/main.aivl",
-        "line": 3,
-        "message": "aiv/ui is the only authorised module that declares Field, so Field needs no module. Write title = Field(style: \"field\", name: \"title\", label: \"Title\", value: name, hint: \"\")",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
     },
     "ui-box/0": {
       "diagnostic": {
@@ -4418,14 +3640,11 @@
       }
     },
     "vote-prior/0": {
-      "diagnostic": {
-        "code": "P010",
-        "column": 10,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "The type of key is inferred without this annotation. Write main key next Page prior =",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}"
+      ]
     },
     "vote-prior/1": {
       "diagnostic": {
@@ -4722,24 +3941,22 @@
       }
     },
     "postgres-pack/1": {
-      "diagnostic": {
-        "code": "P009",
-        "column": 16,
-        "file": "src/main.aivl",
-        "line": 6,
-        "message": "The only field of Load needs no name. Write _ -> Ok(Load(input.kg))",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /trips/{key}",
+        "PUT /trips/{key}",
+        "POST /trips/{key}/loads",
+        "GET /trips/{key}/loads/{record}"
+      ]
     },
     "postgres-pack/2": {
-      "diagnostic": {
-        "code": "P008",
-        "column": 11,
-        "file": "src/main.aivl",
-        "line": 6,
-        "message": "domain is the only authorised module that declares Load, so Load needs no module. Write _ -> Ok(Load(input.kg))",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /trips/{key}",
+        "PUT /trips/{key}",
+        "POST /trips/{key}/loads",
+        "GET /trips/{key}/loads/{record}"
+      ]
     },
     "postgres-actor": {
       "checked": true,
@@ -4777,14 +3994,15 @@
       }
     },
     "postgres-preserve/0": {
-      "diagnostic": {
-        "code": "P009",
-        "column": 29,
-        "file": "src/main.aivl",
-        "line": 11,
-        "message": "A variable with the name of its field needs no label. Write title once. Write set old title = Task(..old, title)",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ]
     },
     "postgres-preserve/1": {
       "checked": true,
@@ -4798,14 +4016,15 @@
       ]
     },
     "postgres-preserve/2": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 35,
-        "file": "src/main.aivl",
-        "line": 11,
-        "message": "Reading old.rank needs the type of old. Write set old Task title = Task(title, rank: old.rank)",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ]
     },
     "postgres-preserve/3": {
       "diagnostic": {
@@ -5179,14 +4398,15 @@
       }
     },
     "visible-fields/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "src/domain.aivl",
-        "line": 2,
-        "message": "A type follows its name after a space. Write Summary(title String)",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
     },
     "heading-node/0": {
       "diagnostic": {
@@ -5383,14 +4603,15 @@
       ]
     },
     "select-node/0": {
-      "diagnostic": {
-        "code": "P009",
-        "column": 83,
-        "file": "src/main.aivl",
-        "line": 5,
-        "message": "A variable with the name of its field needs no label. Write options once. Write pick = Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options)",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
     },
     "select-node/1": {
       "diagnostic": {
@@ -5561,14 +4782,15 @@
       ]
     },
     "edit-copy/1": {
-      "diagnostic": {
-        "code": "P010",
-        "column": 13,
-        "file": "src/main.aivl",
-        "line": 7,
-        "message": "The type of page is inferred without this annotation. Write update page edit Edit = Summary(..page, title: edit.title)",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
     },
     "edit-copy/2": {
       "diagnostic": {

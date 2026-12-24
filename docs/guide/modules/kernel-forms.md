@@ -72,7 +72,7 @@ See the guide on [effects](effects.md).
 
 ### Annotation
 
-A type after the name of a parameter. Aiv asks for one when it cannot work out the type. When it can, `aivk build` takes the type away.
+A type after the name of a parameter. It is needed when the function alone does not say the type. If only one type fits, `aivk build` adds it. If several fit, Aiv asks you for one. If the function already says the type, `aivk build` takes it away.
 
 ```aiv
 Order(id String, total Int)
