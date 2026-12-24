@@ -57,6 +57,26 @@ abs n =
 
 These lessons are part of `aivk`, so they always describe the version that you are using.
 
+## The functions of Aiv
+
+The functions that come with Aiv are in modules. `aivk teach --library` lists the modules, with what each one is for. With a name it prints the functions of that module, with their types:
+
+```run
+aivk teach --library=dict
+```
+
+```output
+aiv/dict · finds a value by its key, and counts different values. See --dict
+dict.delete(Dict(a,b),a)->Dict(a,b)
+dict.get(Dict(a,b),a)->Result(b,Nil)
+dict.insert(Dict(a,b),a,b)->Dict(a,b)
+dict.new->Dict(a,b)
+dict.size(Dict(a,b))->Int
+An operator adds aiv/dict to imports of MODULE in aiv.toml.
+```
+
+You can name several, as in `--library=dict,text`. For the functions of your own project see [Finding a function](#finding-a-function).
+
 ## The meaning of a message
 
 Every error message of the Kit starts with a code. This command explains it, and it works outside a project too:

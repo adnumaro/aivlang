@@ -23,6 +23,25 @@ pub(crate) struct Signature {
     pub effects: BTreeSet<String>,
 }
 
+impl Signature {
+    /// One line under the name that the caller writes, as in `price.total(Int)->Int`.
+    pub fn line(&self, name: &str, canonical: bool) -> String {
+        let sig = self.signature.strip_prefix("fn").unwrap_or(&self.signature);
+        // A declaration without parameters and effects is a value.
+        let sig = if canonical && self.effects.is_empty() {
+            sig.strip_prefix("()").unwrap_or(sig)
+        } else {
+            sig
+        };
+        let mut text = format!("{name}{sig}").replace(", ", ",").replace(" -> ", "->");
+        if !self.effects.is_empty() {
+            text.push('!');
+            text.push_str(&self.effects.iter().cloned().collect::<Vec<_>>().join(","));
+        }
+        text
+    }
+}
+
 #[derive(Serialize)]
 struct PublicType {
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -37,6 +56,27 @@ enum Definition {
     Opaque(bool),
     Alias(String),
     Constructors(Vec<String>),
+}
+
+impl PublicType {
+    /// The declaration as Aiv writes it. A record stands alone.
+    fn declared(&self, name: &str) -> String {
+        let own = name.rsplit('.').next().unwrap_or(name);
+        let name = match self.parameters.is_empty() {
+            true => name.to_owned(),
+            false => format!("{name}({})", self.parameters.join(", ")),
+        };
+        match &self.definition {
+            Definition::Opaque(_) => format!("opaque {name}"),
+            Definition::Alias(target) => format!("{name} = {target}"),
+            Definition::Constructors(variants) => match variants.as_slice() {
+                [only] if only.strip_prefix(own).is_some_and(|f| f.starts_with('(')) => {
+                    format!("{name}{}", &only[own.len()..])
+                }
+                _ => format!("{name} = {}", variants.join(" | ")),
+            },
+        }
+    }
 }
 
 /// The effects that a module may use directly, each in quotes.
@@ -132,6 +172,23 @@ pub(crate) struct Interface {
     pub local: BTreeMap<String, Signature>,
     pub available: BTreeMap<String, Signature>,
     types: BTreeMap<String, PublicType>,
+}
+
+impl Interface {
+    /// The types of one module whose parts a program can write or match.
+    pub fn types(&self, path: &str) -> impl Iterator<Item = String> {
+        let own = self.types.iter().filter_map(move |(key, ty)| {
+            let name = key.strip_prefix(path)?.strip_prefix('.')?;
+            Some((name, ty))
+        });
+        let open = |ty: &PublicType| match &ty.definition {
+            Definition::Opaque(_) => false,
+            Definition::Alias(_) => true,
+            Definition::Constructors(variants) => !variants.is_empty(),
+        };
+        own.filter(move |(_, ty)| open(ty))
+            .map(|(name, ty)| ty.declared(name))
+    }
 }
 
 pub(crate) fn interface(
@@ -288,39 +345,16 @@ pub fn show(
         if include_types {
             show::say("Public types".into());
             for (mut name, info) in types {
-                if !info.parameters.is_empty() {
-                    name.push_str(&format!("({})", info.parameters.join(", ")));
-                }
-                match info.definition {
-                    Definition::Opaque(_) => show::say(shown!["  opaque ", Name(&name)]),
-                    Definition::Alias(target) => {
-                        show::say(shown!["  ", Name(&name), " = ", Name(&target)])
+                if let Definition::Constructors(variants) = &info.definition
+                    && !app.canonical
+                {
+                    if !info.parameters.is_empty() {
+                        name.push_str(&format!("({})", info.parameters.join(", ")));
                     }
-                    Definition::Constructors(variants) if app.canonical => {
-                        let own = name.rsplit('.').next().unwrap_or(&name);
-                        match variants.as_slice() {
-                            [only]
-                                if only.strip_prefix(own).is_some_and(|f| f.starts_with('(')) =>
-                            {
-                                let record = format!("{name}{}", &only[own.len()..]);
-                                show::say(shown!["  ", Name(&record)]);
-                            }
-                            _ => {
-                                let variants = variants.iter().map(|text| Name(text).into());
-                                let variants = Shown::list(variants, " | ");
-                                show::say(shown!["  ", Name(&name), " = ", variants]);
-                            }
-                        }
-                    }
-                    Definition::Constructors(variants) => {
-                        show::say(shown![
-                            "  ",
-                            Name(&name),
-                            " { ",
-                            Name(&variants.join(" ")),
-                            " }"
-                        ]);
-                    }
+                    let variants = variants.join(" ");
+                    show::say(shown!["  ", Name(&name), " { ", Name(&variants), " }"]);
+                } else {
+                    show::say(shown!["  ", Name(&info.declared(&name))]);
                 }
             }
         }

@@ -274,21 +274,12 @@ pub(crate) fn show(
     let filter = typed::Filter::new(&scope, query)?;
     let interface = context::interface(app, caller, false)?;
     let written = |spelling: &str, ty: &type_::Type, effects: &BTreeSet<String>| {
-        let signature = Printer::new(&app.modules[caller].names).print_type(ty);
-        let sig = signature.strip_prefix("fn").unwrap_or(&signature);
-        let sig = if app.canonical && effects.is_empty() {
-            sig.strip_prefix("()").unwrap_or(sig)
-        } else {
-            sig
+        let mut printer = Printer::new(&app.modules[caller].names);
+        let signature = context::Signature {
+            signature: printer.print_type(ty).to_string(),
+            effects: effects.clone(),
         };
-        let mut text = format!("{spelling}{sig}")
-            .replace(", ", ",")
-            .replace(" -> ", "->");
-        if !effects.is_empty() {
-            text.push('!');
-            text.push_str(&effects.iter().cloned().collect::<Vec<_>>().join(","));
-        }
-        text
+        signature.line(spelling, app.canonical)
     };
     let mut matches = BTreeMap::new();
     for (key, info) in interface.local.into_iter().chain(interface.available) {

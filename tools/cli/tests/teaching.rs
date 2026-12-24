@@ -109,6 +109,55 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert!(fs::read_dir(dir.path()).unwrap().next().is_none());
 }
 
+/// The library is one lesson, asked by module.
+#[test]
+fn the_library_lists_its_modules_and_prints_the_functions_of_those_named() {
+    let dir = tempfile::tempdir().unwrap();
+    let ask = |args: &[&str]| success(dir.path(), args);
+    let list = ask(&["teach", "--library"]);
+    for line in ["dict · finds a value by its key", "store/name · ", "list · counts"] {
+        assert!(list.contains(&format!("\n{line}")), "{list}");
+    }
+    let add = |path: &str| {
+        format!("An operator adds {path} to imports of MODULE in aiv.toml.\n")
+    };
+    let dict = ask(&["teach", "--library=dict"]);
+    let (first, rest) = dict.split_once('\n').unwrap();
+    assert!(first.starts_with("aiv/dict · ") && first.ends_with(" See --dict"), "{dict}");
+    assert_eq!(
+        rest,
+        format!(
+            "dict.delete(Dict(a,b),a)->Dict(a,b)\ndict.get(Dict(a,b),a)->Result(b,Nil)\ndict.insert(Dict(a,b),a,b)->Dict(a,b)\ndict.new->Dict(a,b)\ndict.size(Dict(a,b))->Int\n{}",
+            add("aiv/dict")
+        )
+    );
+    assert_eq!(ask(&["teach", "--library=aiv/dict"]), dict);
+    let two = ask(&["teach", "--library=clock,outbound"]);
+    assert!(two.contains("\nclock.now()->Int!Clock\naiv/outbound · "), "{two}");
+    assert!(two.contains("\nReason = Denied | "), "{two}");
+    assert!(two.ends_with(&add("aiv/clock, aiv/outbound")), "{two}");
+    // A store has the name that its project gives it.
+    let store = ask(&["teach", "--library=store/pages"]);
+    assert!(store.contains("\npages.get(") && store.contains("!Read<pages>\n"), "{store}");
+    let loops = ask(&["teach", "--loops=list"]);
+    assert_eq!(ask(&["teach", "--loops=list", "--library=dict"]), format!("{loops}{dict}"));
+    let unknown = rejected(dir.path(), &["teach", "--library=int", "--json"], "C001");
+    assert_eq!(
+        unknown["message"],
+        "Aiv has no module int. aivk teach --library lists its modules."
+    );
+}
+
+/// The rules of the syntax were left out beside another topic.
+#[test]
+fn the_syntax_combines_with_other_topics() {
+    let dir = tempfile::tempdir().unwrap();
+    let ask = |args: &[&str]| success(dir.path(), args);
+    let (syntax, loops) = (ask(&["teach", "--syntax"]), ask(&["teach", "--loops"]));
+    assert_eq!(ask(&["teach", "--syntax", "--loops"]), format!("{syntax}{loops}"));
+    assert_eq!(ask(&["teach", "--loops", "--syntax"]), format!("{loops}{syntax}"));
+}
+
 #[test]
 fn storage_lessons_stay_separate_and_predict_the_document_owner() {
     let dir = tempfile::tempdir().unwrap();

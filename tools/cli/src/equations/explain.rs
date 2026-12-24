@@ -474,7 +474,10 @@ fn beyond(
         return Some((why, false));
     }
     let lacks = (!lacks.is_empty()).then(|| paths(&lacks))?;
-    let why = format!("{module} does not import {lacks}, and {lacks} exports no {member}.");
+    let mut why = format!("{module} does not import {lacks}, and {lacks} exports no {member}.");
+    if lacks.starts_with("aiv/") {
+        why.push_str(&format!(" aivk teach --library={name} prints its functions."));
+    }
     Some((why, false))
 }
 

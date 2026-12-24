@@ -40,6 +40,7 @@ mod infra;
 mod inputs;
 #[cfg(feature = "javascript")]
 mod javascript;
+mod library;
 mod once;
 mod operation;
 mod outbound;
@@ -736,7 +737,7 @@ fn execute(
                 clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
                     "--branch selects case only. Omit it for Boolean guards or a guarded tail call.\n").exit();
             }
-            let lessons = topic.samples(matches);
+            let lessons = topic.samples(matches)?;
             if error.is_some() && lessons.as_ref().is_some_and(|text| text != teach::SYNTAX) {
                 clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
                     "--error explains one code. Ask for a topic in another call.\n").exit();

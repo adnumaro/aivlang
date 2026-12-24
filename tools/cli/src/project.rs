@@ -142,11 +142,13 @@ pub(crate) fn library() -> impl Iterator<Item = (&'static str, &'static str)> {
         .chain([("aiv/dict", DICT), ("aiv/flow", FLOW)])
 }
 
-/// What to do when `module` needs `path`. Every message that says it takes it from here.
+/// How a module gets an import. Every text of the Kit that says it takes it from here.
+pub(crate) fn approve(path: &str, module: &str) -> String {
+    format!("An operator adds {path} to imports of {module} in {MANIFEST}.")
+}
+
 pub(crate) fn unimported(module: &str, path: &str) -> String {
-    format!(
-        "{module} does not import {path}. An operator adds it to imports of {module} in {MANIFEST}."
-    )
+    format!("{module} does not import {path}. {}", approve("it", module))
 }
 
 /// Whether `from` imports `to`, itself or through other modules.

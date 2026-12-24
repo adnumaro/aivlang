@@ -30,6 +30,10 @@ macro_rules! topics {
             /// Show the rules of the syntax in one page.
             #[arg(long)]
             pub syntax: bool,
+            /// List the modules of Aiv, or print the functions of the ones you name.
+            #[arg(long, num_args = 0..=1, require_equals = true, default_missing_value = "",
+                value_delimiter = ',', value_name = "MODULE")]
+            pub library: Vec<String>,
             $(#[arg(long, num_args = 0, default_missing_value = "true", action = clap::ArgAction::Append)]
               $name: Vec<bool>,)+
             $(#[arg(long, value_parser = [$(stringify!($choice)),+], num_args = 0..=1, require_equals = true,
@@ -37,32 +41,40 @@ macro_rules! topics {
               $group: Vec<String>,)+
         }
         impl Topic {
-            pub fn samples(&self, matches: &clap::ArgMatches) -> Option<String> {
-                let mut selected = Vec::new();
+            pub fn samples(&self, matches: &clap::ArgMatches) -> Result<Option<String>, Diagnostic> {
+                let mut selected = Vec::<(usize, std::borrow::Cow<str>)>::new();
                 let positions = |id| matches.indices_of(id).into_iter().flatten();
                 $(for i in positions(stringify!($name)) {
-                    selected.push((i, $sample));
+                    selected.push((i, $sample.into()));
                 })+
                 $(for (i, choice) in positions(stringify!($group)).zip(&self.$group) {
-                    selected.push((i, match choice.as_str() { $(stringify!($choice) => $example,)+ _ => unreachable!("validated filter") }));
+                    selected.push((i, match choice.as_str() { $(stringify!($choice) => $example,)+ _ => unreachable!("validated filter") }.into()));
                 })+
+                if let Some(i) = positions("library").next() {
+                    let names: Vec<_> = self.library.iter().map(String::as_str).collect();
+                    selected.push((i, crate::library::lesson(&names)?.trim_end().to_owned().into()));
+                }
+                if self.syntax {
+                    let i = positions("syntax").next().unwrap_or_default();
+                    selected.push((i, SYNTAX.trim_end().into()));
+                }
                 if selected.is_empty() {
-                    return self.syntax.then(|| SYNTAX.to_string());
+                    return Ok(None);
                 }
                 selected.sort_by_key(|(i, _)| *i);
                 let mut seen = std::collections::BTreeSet::new();
                 let mut card = String::new();
                 for (_, sample) in selected {
-                    if seen.insert(sample) {
+                    if seen.insert(sample.clone()) {
                         writeln!(card, "{sample}").unwrap();
                     }
                 }
-                Some(card)
+                Ok(Some(card))
             }
         }
         /// The first program, and then the topics.
         pub fn intro() -> String {
-            let topics = concat!("--syntax ", $("--", stringify!($name), " ",)+
+            let topics = concat!("--syntax --library ", $("--", stringify!($name), " ",)+
                 $("--", stringify!($group), "[=", stringify!($($choice),+), "] ",)+
                 "MODULE.FUNCTION --error CODE\n").replace(", ",",");
             // Every author pays for these lines at every start. A program shows what no

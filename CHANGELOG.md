@@ -28,6 +28,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
   - `aivk discover MODULE.FUNCTION --name NAME` also looks in the modules of the project that this one does not import, when nothing else matches. It prints the signature and the missing import. Until now it printed `none`. With `--json` these answers stand under `elsewhere`.
   - `A005` for a wrong module of Aiv lists every module that a project can import. `aiv/dict`, `aiv/flow` and the stores were missing.
 
+- `aivk teach --library` lists the modules of Aiv, each with what it is for. `aivk teach --library=dict` prints the functions of one module with their types, and `--library=dict,text` those of two. Until now no lesson said which functions exist. The lines come from the checked modules, so they are what a program gets.
+
+- `aivk teach --syntax` can stand beside other topics, as in `aivk teach --syntax --loops`. Until now the answer left the rules of the syntax out and did not say so.
+
 ## 0.3.0-dev.27
 
 - Several messages of the Kit say more clearly what is wrong and what to write.

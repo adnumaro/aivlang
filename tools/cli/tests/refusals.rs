@@ -625,7 +625,7 @@ fn a_sign_of_another_language_prints_the_right_one() {
     let d = refused("main = list.map([1],f)\nf x = x");
     let says = d["message"].as_str().unwrap();
     assert!(
-        says.starts_with("main does not import aiv/list, and aiv/list exports no map.")
+        says.starts_with("main does not import aiv/list, and aiv/list exports no map. aivk teach --library=list prints its functions.")
             && says.contains("case xs"),
         "{d}"
     );
