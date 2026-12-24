@@ -100,7 +100,7 @@ seats = 2 + 1
 
 ```output
 T001 · * takes two Int values, and *. two Float values.
-  Then T001 in this row
+  With that corrected, this row still has T001:
     Expected Float and found Int. Only a number in the source becomes a Float.
 ```
 

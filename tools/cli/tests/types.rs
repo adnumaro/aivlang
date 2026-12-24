@@ -137,8 +137,8 @@ fn a_declaration_that_needs_a_decision_says_which() {
             "P003",
             "wrap it as Lines(List(String))",
         ),
-        ("Order(id string)", "P003", "string is no type"),
-        ("Order(id)", "P003", "id is no type"),
+        ("Order(id string)", "P003", "string is not a type"),
+        ("Order(id)", "P003", "id is not a type"),
         ("Order(lines [String, Int])", "P003", "in parentheses"),
         (
             "Order(id String) | Other",
@@ -439,7 +439,7 @@ main!Print =
     let both = "main = 1\nf stage = case stage\n  Closed(_) -> 1\n  _ -> 2\ng n = chapter.count(Open(n))\n";
     let text = refused(&project(both), "T009");
     assert!(
-        text.contains("Then T008 at 5: Only chapter builds Stage."),
+        text.contains("Also T008 in row 5: Only chapter builds Stage."),
         "{text}"
     );
     let shown = kit(project(holds).path(), &["context", "main"], "");

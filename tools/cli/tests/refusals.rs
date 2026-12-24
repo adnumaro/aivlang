@@ -186,7 +186,7 @@ fn a_reserved_word_is_named_and_renamed_everywhere() {
         ),
     ] {
         let d = refused(from);
-        let says = "type is a reserved word, so it is no name. Choose another one, such as type_.";
+        let says = "type is a reserved word and cannot be used as a name. Choose another name, such as type_.";
         assert!(d["message"].as_str().unwrap().starts_with(says), "{d}");
         assert_eq!(rewritten(from), to);
     }
@@ -248,7 +248,7 @@ fn a_reason_and_its_correction_are_of_one_row() {
     let told = message(&dir, "P003");
     assert_eq!(
         told,
-        "use is a reserved word, so it is no name. Choose another one, such as use_."
+        "use is a reserved word and cannot be used as a name. Choose another name, such as use_."
     );
 }
 
@@ -602,16 +602,16 @@ tax n = twice(n) / 10
         let d = refused(&main);
         let message = d["message"].as_str().unwrap();
         let mut rows = vec![d["line"].as_u64().unwrap()];
-        for line in message.lines().filter(|line| line.starts_with("Then ")) {
-            let (_, places) = line.split(':').next().unwrap().split_once(" at ").unwrap();
-            rows.extend(places.split(", ").map(|row| row.parse::<u64>().unwrap()));
+        for line in message.lines().filter(|line| line.starts_with("Also ")) {
+            let (_, places) = line.split(':').next().unwrap().split_once(" in ").unwrap();
+            rows.extend(places.split(", ").map(|row| row[4..].parse::<u64>().unwrap()));
         }
         rows.sort();
         assert_eq!(rows, faults.map(|(.., row)| row), "{main}\n{d}");
     }
     // Everything can depend on a type, so one that does not parse ends the round.
     let d = refused("main = 1 +\nShape = Round Paid | Flat");
-    assert!(!d["message"].as_str().unwrap().contains("Then "), "{d}");
+    assert!(!d["message"].as_str().unwrap().contains("Also "), "{d}");
 }
 
 /// `single` has no project, and its hint leads to the same lesson.
@@ -759,8 +759,8 @@ fn a_refusal_names_the_fault_behind_the_rows_that_it_prints() {
     assert_eq!(d["code"], "P003");
     assert_eq!(
         d["message"],
-        "type is a reserved word, so it is no name. Choose another one, such as type_.
-Then T001 at 3: Expected String and found Bool."
+        "type is a reserved word and cannot be used as a name. Choose another name, such as type_.
+Also T001 in row 3: Expected String and found Bool."
     );
 }
 

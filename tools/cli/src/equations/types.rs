@@ -540,7 +540,7 @@ impl<'a> Reader<'a> {
         }
         if let Some(name) = missing.iter().find(|t| word(t).len() > 1) {
             let message = format!(
-                "{} is no type. A type starts with a capital letter, as in total Int.",
+                "{} is not a type. A type starts with a capital letter, as in total Int.",
                 word(name)
             );
             return Err(self.error("P003", name.0, message));

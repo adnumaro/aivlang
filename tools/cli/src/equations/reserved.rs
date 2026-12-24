@@ -180,7 +180,7 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
             if taken && !head {
                 first.get_or_insert_with(|| {
                     let why = format!(
-                        "{name} is a reserved word, so it is no name. Choose another one, such as {name}_."
+                        "{name} is a reserved word and cannot be used as a name. Choose another name, such as {name}_."
                     );
                     (token.0, why, Asks::Name(format!("{name}_")))
                 });

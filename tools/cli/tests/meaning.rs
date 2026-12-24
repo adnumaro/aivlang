@@ -489,8 +489,8 @@ fn every_spelling_of_a_call_that_keeps_its_value_never_ends() {
         let message = d["message"].as_str().unwrap();
         let others = message
             .lines()
-            .filter_map(|line| line.strip_prefix("Then T006 at "));
-        let others = others.flat_map(|line| line.split(':').next().unwrap().split(", "));
+            .filter_map(|line| line.strip_prefix("Also T006 in row "));
+        let others = others.flat_map(|line| line.split(':').next().unwrap().split(", row "));
         let mut rows: BTreeSet<u64> = others.map(|row| row.parse().unwrap()).collect();
         rows.insert(d["line"].as_u64().unwrap());
         rows
@@ -630,16 +630,30 @@ fn a_value_of_the_wrong_kind_names_the_slot_that_refuses_it() {
     for (main, says) in [
         (
             "main!Print = \"a\" |> show print\nshow s = f\"$s:d\"\n",
-            "show writes it as $s:d, and :d takes an Int.",
+            "show takes an Int, and the chain gives it a String. show writes it as $s:d, and :d takes an Int. Give show an Int, or write $s there.",
         ),
         (
             "main!Print = print(show(1, \"a\") <> \"b\")\nshow n s = f\"$s:d of $n:d\"\n",
-            "show writes it as $s:d, and :d takes an Int.",
+            "Expected Int and found String. show writes it as $s:d, and :d takes an Int. Give show an Int, or write $s there.",
+        ),
+        // Without a template, the two types and both ways out.
+        (
+            "main!Print = \"a\" |> inc show print\ninc n = n + 1\nshow n = f\"$n:d\"\n",
+            "inc takes an Int, and the chain gives it a String. What stands before inc has to give an Int, or inc has to take a String.",
+        ),
+        (
+            "main!Print = \"a\" |> join print\njoin a b = a <> b\n",
+            "join takes 2 values, and the chain gives it one. Write the others in parentheses after join.",
+        ),
+        // Nobody can change what a function of another module takes here.
+        (
+            "main!Print = 1.5 |> print print\n",
+            "print takes a String, and the chain gives it a Float. What stands before print has to give a String.",
         ),
     ] {
         let (code, line, message) = refused(USER, main);
-        assert_eq!(code, "T001", "{message}");
-        assert!(line < 3 && message.ends_with(says), "{message}");
+        assert_eq!((code.as_str(), message.as_str()), ("T001", says));
+        assert!(line < 3, "{line}");
     }
     // Inside a tuple, the compiler takes `u.id` for a value of a module u.
     let (code, line, message) = refused(

@@ -1111,8 +1111,41 @@ fn plain(text: &str) -> Option<&'static str> {
     })
 }
 
+/// The first `if` of these tokens whose other result nobody wrote, as its author wrote it.
+/// An `else` belongs to the `if` whose row starts in the same column.
+fn open_if(source: &str, tokens: &[Spanned]) -> Option<std::string::String> {
+    use Token::*;
+    let indent = |i: usize| {
+        let before = &source[..tokens[i].0 as usize];
+        let row = before.rfind('\n').map_or(0, |at| at + 1);
+        source[row..].len() - source[row..].trim_start_matches(' ').len()
+    };
+    let mut open: Vec<(usize, usize)> = Vec::new();
+    for (i, token) in tokens.iter().enumerate() {
+        let after = i > 0 && tokens[i - 1].1 == Else;
+        if token.1 == If && !after {
+            open.push((i, indent(i)));
+        } else if token.1 == Else {
+            let same = open.iter().rposition(|(_, column)| *column == indent(i));
+            if let Some(own) = same.or(open.len().checked_sub(1)) {
+                let (_, column) = open.remove(own);
+                if tokens.get(i + 1).is_some_and(|t| t.1 == If) {
+                    open.insert(own, (i + 1, column));
+                }
+            }
+        }
+    }
+    let (first, _) = *open.first()?;
+    let branch = |t: &&Spanned| match &t.1 {
+        Name { name } => matches!(name.as_str(), "then" | "return"),
+        token => matches!(token, NewLine | LeftBrace),
+    };
+    let condition = tokens[first..].iter().take_while(|t| !branch(t)).last()?;
+    Some(source[tokens[first].0 as usize..condition.2 as usize].to_owned())
+}
+
 /// Why the Kit cannot write the rows of the `if` at this place.
-fn no_rows(source: &str, at: usize) -> &'static str {
+fn no_rows(source: &str, at: usize) -> std::string::String {
     use Token::*;
     let tokens = scan("", source).unwrap_or_default();
     let lines = declarations(source, &tokens);
@@ -1121,14 +1154,47 @@ fn no_rows(source: &str, at: usize) -> &'static str {
         line.split_at(line.partition_point(|t| (t.0 as usize) < at))
     });
     let value = |t: &Spanned| matches!(t.1, NewLine | Equal | RArrow | Else | LeftBrace);
-    let leaves = |t: &Spanned| matches!(&t.1, Name { name } if name == "return");
-    if before.last().is_some_and(|t| !value(t)) {
+    let named = |t: &Spanned, word: &str| matches!(&t.1, Name { name } if name == word);
+    let leaves = |t: &Spanned| named(t, "return");
+    // Each token with the one after it.
+    let next = |i: usize| rest.get(i + 1).map_or(&NewLine, |t| &t.1);
+    let any = |found: &dyn std::ops::Fn(&Spanned, &Token) -> bool| {
+        let mut all = rest.iter().enumerate();
+        all.any(|(i, t)| found(t, next(i)))
+    };
+    // The next row that starts no further in than this `if` does.
+    let column = |at: usize| at - source[..at].rfind('\n').map_or(0, |i| i + 1);
+    let first = before.last().is_some_and(|t| t.1 == NewLine);
+    let mut rows = rest.windows(2).filter(|pair| pair[0].1 == NewLine);
+    let below = rows.find(|pair| {
+        column(pair[1].0 as usize) <= column(at)
+            && !matches!(pair[1].1, NewLine | Else | LeftBrace | RightBrace)
+            && !named(&pair[1], "then")
+    });
+    let follows = first && below.is_some_and(|pair| column(pair[1].0 as usize) == column(at));
+    let why = if before.last().is_some_and(|t| !value(t)) {
         "An if cannot stand inside another expression."
     } else if !rest.iter().any(|t| t.1 == Else || leaves(t)) {
         "This if has no else."
+    } else if any(&|t, next| t.1 == If && matches!(next, NewLine | LeftBrace)) {
+        "An if here has no condition."
+    } else if any(&|t, next| leaves(t) && matches!(next, NewLine | RightBrace | Else)) {
+        "A return in this if has no value."
+    } else if any(&|t, next| t.1 == LeftBrace && *next == RightBrace) {
+        "A branch of this if is empty, so it has no value."
+    } else if follows {
+        "Lines follow this if, so each of its branches has to end with a return and a value."
+    } else if let Some(open) = open_if(source, rest) {
+        // A text inside the quotes would end them.
+        let own = match open.contains('"') {
+            true => "An if here".to_owned(),
+            false => format!("\"{open}\""),
+        };
+        return format!("{own} has no else, so nothing says what the result is if it is false.");
     } else {
-        "This if does not fit into rows as it stands."
-    }
+        "The Kit rewrites an if that has an else or whose branches all return, and each branch has to end with a value."
+    };
+    why.into()
 }
 
 /// The parser of the core lists the signs that it could read next. They belong to the
@@ -1143,7 +1209,8 @@ fn said(mut error: Diagnostic, source: &str) -> Diagnostic {
     let ternary = source[at..].starts_with(':') && row.contains(" ? ");
     if error.message.contains("if expressions") || source[at..].starts_with("if ") || ternary {
         let why = if ternary {
-            "This ? and its : do not fit into rows as they stand."
+            "The Kit rewrites a ? b : c only if all three parts are there and it is the whole result."
+                .into()
         } else {
             no_rows(source, at)
         };

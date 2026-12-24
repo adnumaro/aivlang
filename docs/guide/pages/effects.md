@@ -162,7 +162,7 @@ aivk check shop
 ```
 
 ```output
-E208 · main.label has the effect Write (main.label → aiv/store.put), and at the last check it did not. So main.board has it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.label → aiv/store.put.
+E208 · main.label has the effect Write (main.label → aiv/store.put), and at the last check it did not. So main.board has it too, and the exported main.main performs it. Is this intended? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself. If it is not, remove the call main.label → aiv/store.put.
 OK · 1 module · 3 functions · types, architecture, and effects
 ```
 

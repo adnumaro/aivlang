@@ -209,14 +209,14 @@ pub(super) fn both_named(config: &str, beside: &project::Beside, sources: &Sourc
         let mut found = vec![(error.module.clone(), error.offset as usize)];
         for line in error.message.lines() {
             let Some((_, place)) = line
-                .strip_prefix("Then ")
-                .and_then(|l| l.split_once(" at "))
+                .strip_prefix("Also ")
+                .and_then(|l| l.split_once(" in row "))
             else {
                 continue;
             };
-            for place in place.split(':').next().unwrap().split(", ") {
-                let (module, row) = match place.split_once(' ') {
-                    Some((file, row)) => {
+            for place in place.split(':').next().unwrap().split(", row ") {
+                let (module, row) = match place.split_once(" of ") {
+                    Some((row, file)) => {
                         let path = file.strip_prefix("src/").unwrap();
                         (path.strip_suffix(".aivl").unwrap().to_owned(), row)
                     }

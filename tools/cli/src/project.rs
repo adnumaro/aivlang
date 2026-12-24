@@ -866,7 +866,8 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
         first.message = match fault.open {
             true => first.message.and(fault.message),
             false => {
-                let next = format!("Then {} in this row", fault.code);
+                // It can be a second mistake or come from the first one.
+                let next = format!("With that corrected, this row still has {}:", fault.code);
                 first.message.and(next).and("  ").nest(&fault.message)
             }
         };
@@ -1039,9 +1040,9 @@ fn with_faults(
         let own = done.row(&fault.module, new, crate::position(new, fault.at).0);
         let file = match fault.module == first.module {
             true => String::new(),
-            false => format!("src/{}.{EXT} ", fault.module),
+            false => format!(" of src/{}.{EXT}", fault.module),
         };
-        let place = format!("{file}{own}");
+        let place = format!("row {own}{file}");
         // Several equations can have the same fault.
         let same = |group: &&mut (&Fault, Vec<String>)| {
             (&group.0.code, &group.0.message) == (&fault.code, &fault.message)
@@ -1053,7 +1054,7 @@ fn with_faults(
     }
     let said = first.message.clone();
     for (fault, places) in groups {
-        let place = format!("Then {} at {}: ", fault.code, places.join(", "));
+        let place = format!("Also {} in {}: ", fault.code, places.join(", "));
         let place = Message::from(place);
         first.message = first.message.and(match fault.message == said {
             true => place.more("the same."),

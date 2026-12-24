@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.26",
-  "fingerprint": "be98e1731d0c0f6fa8a9a956c364171f34f8aa17251e8302893248ab96ab5aef",
+  "fingerprint": "a23d874f95e2295cd8edbaab7d09152126bf78617b66962c2de66aab768c042e",
   "reference": {
     "api": {
       "available": {
@@ -510,7 +510,7 @@
         "column": 5,
         "file": "<stdin>",
         "line": 2,
-        "message": "+ takes two Int values, and +. two Float values.\nThen T001 in this row\n  Type mismatch\n  Use * instead\n  The *. operator can only be used on Floats.",
+        "message": "+ takes two Int values, and +. two Float values.\nWith that corrected, this row still has T001:\n  Type mismatch\n  Use * instead\n  The *. operator can only be used on Floats.",
         "ok": false
       }
     },
@@ -1082,7 +1082,7 @@
         "column": 21,
         "file": "<stdin>",
         "line": 1,
-        "message": "Expected Int and found Float.\nThen T001 at 4: Expected Float and found Int. Only a number in the source becomes a Float.",
+        "message": "Expected Int and found Float.\nAlso T001 in row 4: Expected Float and found Int. Only a number in the source becomes a Float.",
         "ok": false
       }
     },
@@ -1156,7 +1156,7 @@
         "column": 26,
         "file": "<stdin>",
         "line": 1,
-        "message": "Expected fn(#(Int, String)) -> Int and found fn(#(String, Int)) -> String.",
+        "message": "row takes a #(Int, String), and the chain gives it a #(String, Int). What stands before row has to give a #(Int, String), or row has to take a #(String, Int).",
         "ok": false
       }
     },
@@ -1179,7 +1179,7 @@
         "column": 28,
         "file": "<stdin>",
         "line": 1,
-        "message": "Expected fn(#(String, Int)) -> String and found fn(#(String, String)) -> String.",
+        "message": "row takes a #(String, Int), and the chain gives it a #(String, String). What stands before row has to give a #(String, Int), or row has to take a #(String, String).",
         "ok": false
       }
     },
@@ -1189,7 +1189,7 @@
         "column": 31,
         "file": "<stdin>",
         "line": 1,
-        "message": "Expected fn(#(String, Int)) -> String and found fn(#(String, Int, Bool)) -> String.",
+        "message": "row takes a #(String, Int), and the chain gives it a #(String, Int, Bool). What stands before row has to give a #(String, Int), or row has to take a #(String, Int, Bool).",
         "ok": false
       }
     },
@@ -1279,7 +1279,7 @@
         "column": 14,
         "file": "<stdin>",
         "line": 6,
-        "message": "Expected Result(Nil, Seat) and found Result(Seat, a).\nThen T001 at 9: Unknown record field\n  This field does not exist\n  The value being accessed has this type:\n  \n      Nil\n  \n  It does not have any fields.",
+        "message": "Expected Result(Nil, Seat) and found Result(Seat, a).\nAlso T001 in row 9: Unknown record field\n  This field does not exist\n  The value being accessed has this type:\n  \n      Nil\n  \n  It does not have any fields.",
         "ok": false
       }
     },
@@ -1367,7 +1367,7 @@
         "column": 8,
         "file": "src/main.aivl",
         "line": 5,
-        "message": "Expected fn(Dict(String, Passenger)) -> String and found fn(Dict(String, List(Passenger))) -> String.\nThen T001 at 8: Expected Passenger and found List(a).",
+        "message": "next takes a Dict(String, Passenger), and the chain gives it a Dict(String, List(Passenger)). What stands before next has to give a Dict(String, Passenger), or next has to take a Dict(String, List(Passenger)).\nAlso T001 in row 8: Expected Passenger and found List(a).",
         "ok": false
       }
     },
@@ -1377,7 +1377,7 @@
         "column": 8,
         "file": "src/main.aivl",
         "line": 5,
-        "message": "Expected fn(Dict(Int, List(Passenger))) -> String and found fn(Dict(String, List(Passenger))) -> String.\nThen T001 at 7: Expected Int and found String.",
+        "message": "next takes a Dict(Int, List(Passenger)), and the chain gives it a Dict(String, List(Passenger)). What stands before next has to give a Dict(Int, List(Passenger)), or next has to take a Dict(String, List(Passenger)).\nAlso T001 in row 7: Expected Int and found String.",
         "ok": false
       }
     },
@@ -1390,7 +1390,7 @@
         "column": 8,
         "file": "src/main.aivl",
         "line": 5,
-        "message": "Expected fn(Dict(String, List(Passenger))) -> String and found fn(Dict(String, Passenger)) -> String.",
+        "message": "next takes a Dict(String, List(Passenger)), and the chain gives it a Dict(String, Passenger). What stands before next has to give a Dict(String, List(Passenger)), or next has to take a Dict(String, Passenger).",
         "ok": false
       }
     },
@@ -1400,7 +1400,7 @@
         "column": 8,
         "file": "src/main.aivl",
         "line": 5,
-        "message": "Expected fn(Dict(String, List(Passenger))) -> String and found fn(Dict(String, List(String))) -> String.",
+        "message": "next takes a Dict(String, List(Passenger)), and the chain gives it a Dict(String, List(String)). What stands before next has to give a Dict(String, List(Passenger)), or next has to take a Dict(String, List(String)).",
         "ok": false
       }
     },
@@ -1450,7 +1450,7 @@
         "column": 25,
         "file": "src/main.aivl",
         "line": 3,
-        "message": "Expected Bool and found Mode.\nThen T001 at 7: the same.",
+        "message": "Expected Bool and found Mode.\nAlso T001 in row 7: the same.",
         "ok": false
       }
     },
@@ -1460,7 +1460,7 @@
         "column": 25,
         "file": "src/main.aivl",
         "line": 3,
-        "message": "Expected String and found Mode.\nThen T001 at 7: the same.",
+        "message": "Expected String and found Mode.\nAlso T001 in row 7: the same.",
         "ok": false
       }
     },
@@ -1515,7 +1515,7 @@
         "column": 30,
         "file": "<stdin>",
         "line": 1,
-        "message": "Expected fn(String) -> String and found fn(BitArray) -> String.\nThen T001 at 4: Expected String and found BitArray.",
+        "message": "code takes a String, and the chain gives it a BitArray. What stands before code has to give a String, or code has to take a BitArray.\nAlso T001 in row 4: Expected String and found BitArray.",
         "ok": false
       }
     },
@@ -1538,7 +1538,7 @@
         "column": 36,
         "file": "<stdin>",
         "line": 4,
-        "message": "Expected Int and found UtfCodepoint.\nThen T001 at 8: Expected UtfCodepoint and found Int.",
+        "message": "Expected Int and found UtfCodepoint.\nAlso T001 in row 8: Expected UtfCodepoint and found Int.",
         "ok": false
       }
     },
@@ -1554,7 +1554,7 @@
         "column": 21,
         "file": "<stdin>",
         "line": 1,
-        "message": "Expected fn(BitArray) -> String and found fn(String) -> String.",
+        "message": "code takes a BitArray, and the chain gives it a String. What stands before code has to give a BitArray, or code has to take a String.",
         "ok": false
       }
     },
@@ -2409,7 +2409,7 @@
         "column": 22,
         "file": "src/main.aivl",
         "line": 2,
-        "message": "A field without a fallback gives its value, or null if it is absent.\nThen T001 in this row\n  Expected Value and found List(Value).",
+        "message": "A field without a fallback gives its value, or null if it is absent.\nWith that corrected, this row still has T001:\n  Expected Value and found List(Value).",
         "ok": false
       }
     },
@@ -2843,7 +2843,7 @@
         "column": 12,
         "file": "src/main.aivl",
         "line": 3,
-        "message": "Expected fn(Reader) -> String and found fn(Writer) -> String.",
+        "message": "decide takes a Reader, and the chain gives it a Writer. What stands before decide has to give a Reader, or decide has to take a Writer.",
         "ok": false
       }
     },
@@ -4276,7 +4276,7 @@
         "column": 40,
         "file": "src/main.aivl",
         "line": 8,
-        "message": "Expected Node and found Nil.\nThen T001 at 12: Expected Nil and found Node.",
+        "message": "Expected Node and found Nil.\nAlso T001 in row 12: Expected Nil and found Node.",
         "ok": false
       }
     },

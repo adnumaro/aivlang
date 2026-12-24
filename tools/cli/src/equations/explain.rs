@@ -191,6 +191,85 @@ fn owner(
     }
 }
 
+/// A type in a sentence.
+fn one(ty: &str) -> Text {
+    let vowel = ty.starts_with(['A', 'E', 'I', 'O', 'U']);
+    format!("{} {ty}", if vowel { "an" } else { "a" })
+}
+
+/// The types of the parameters in `fn(Int, List(a)) -> Int`.
+fn parameters(ty: &str) -> Option<Vec<&str>> {
+    let rest = ty.strip_prefix("fn(")?;
+    let (mut depth, mut start, mut found) = (0usize, 0usize, Vec::new());
+    for (i, c) in rest.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' if depth > 0 => depth -= 1,
+            ')' | ',' if depth == 0 => {
+                let own = rest[start..i].trim();
+                found.extend((!own.is_empty()).then_some(own));
+                start = i + 1;
+                if c == ')' {
+                    return Some(found);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// What a stage of a chain takes and gets, and what its author can do.
+fn staged(
+    source: &str,
+    tokens: &[Spanned],
+    at: usize,
+    wanted: &str,
+    given: &str,
+) -> Option<(Text, Text)> {
+    use Token::*;
+    let place = tokens.iter().position(|t| t.0 as usize == at)?;
+    let row = tokens[..place].iter().rev().take_while(|t| t.1 != NewLine);
+    row.into_iter().find(|t| t.1 == Pipe)?;
+    let end = match &tokens[place..] {
+        [(_, Name { .. }, _), (_, Dot, _), (_, Name { .. }, end), ..] => *end,
+        [(_, Name { .. } | UpName { .. }, end), ..] => *end,
+        _ => return None,
+    };
+    let name = &source[at..end as usize];
+    // The author can change an equation of this module, and no other function.
+    let own = end == tokens[place].2;
+    let lines = declarations(source, tokens);
+    let own = own && lines.iter().any(|line| line[0].1 == tokens[place].1);
+    let (wanted, given) = (parameters(wanted)?, parameters(given)?);
+    match (wanted.as_slice(), given.as_slice()) {
+        ([takes], [gets]) => Some((
+            format!(
+                "{name} takes {}, and the chain gives it {}.",
+                one(takes),
+                one(gets)
+            ),
+            match own {
+                true => format!(
+                    "What stands before {name} has to give {}, or {name} has to take {}.",
+                    one(takes),
+                    one(gets)
+                ),
+                false => format!("What stands before {name} has to give {}.", one(takes)),
+            },
+        )),
+        // With another number of parameters, the compiler names the two the other way round.
+        ([_], takes) if takes.len() > 1 => Some((
+            format!(
+                "{name} takes {} values, and the chain gives it one.",
+                takes.len()
+            ),
+            format!("Write the others in parentheses after {name}."),
+        )),
+        _ => None,
+    }
+}
+
 /// The equation of this module that a refused argument goes to, if one of its templates
 /// decides the type: `show writes it as $s:d, and :d takes an Int.`
 fn slotted(source: &str, tokens: &[Spanned], at: usize, wanted: &str, given: &str) -> Option<Text> {
@@ -252,7 +331,9 @@ fn slotted(source: &str, tokens: &[Spanned], at: usize, wanted: &str, given: &st
                 let whole = !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_');
                 if whole && rest.starts_with(":d") == decimal {
                     return Some(match decimal {
-                        true => format!("{name} writes it as ${parameter}:d, and :d takes an Int."),
+                        true => format!(
+                            "{name} writes it as ${parameter}:d, and :d takes an Int. Give {name} an Int, or write ${parameter} there."
+                        ),
                         false => format!(
                             "{name} writes it as ${parameter}, and an Int needs ${parameter}:d."
                         ),
@@ -642,12 +723,17 @@ pub(crate) fn explain(
         if let Some(better) = better {
             return better;
         }
+        let stage = staged(source, &tokens, at, &wanted, &given);
         if let Some(why) = slotted(source, &tokens, at, &wanted, &given) {
-            let first = match wanted.starts_with("fn(") {
-                true => "This stage gets a different type from the one it takes.".to_owned(),
-                false => format!("Expected {wanted} and found {given}."),
+            let first = match &stage {
+                Some((first, _)) => first.clone(),
+                None => format!("Expected {wanted} and found {given}."),
             };
             error.message = format!("{first} {why}").into();
+            return error;
+        }
+        if let Some((first, then)) = stage {
+            error.message = format!("{first} {then}").into();
             return error;
         }
         if wanted == "String" && given == "Int" {

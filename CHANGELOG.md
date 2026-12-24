@@ -2,6 +2,16 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- Several messages of the Kit say more clearly what is wrong and what to write.
+  - If a value of the wrong type goes into a function in a chain, the message names both types and what can change. For `"a" |> inc print` it says `inc takes an Int, and the chain gives it a String. What stands before inc has to give an Int, or inc has to take a String.` Until now it printed the types of two functions, or it did not name the types at all.
+  - If the Kit cannot rewrite an `if`, the message says why. For example, `"if n > 2" has no else, so nothing says what the result is if it is false.` The other reasons are an empty branch, a missing condition, a `return` without a value, and lines below the `if` that some branches would leave out. If the Kit knows none of these, it says which forms of `if` it rewrites.
+  - `Then T001 in this row` is now `With that corrected, this row still has T001:`, and `Then T001 at 3:` is `Also T001 in row 3:`.
+  - `type is a reserved word and cannot be used as a name.` and `string is not a type.` replace two sentences that were hard to read.
+
+- The question `E208` and its help text say in two sentences that `aivk build` writes the effect in the headers, and that the author can also write it there. The help text for `E201` puts the words that it quotes from the message in quotation marks. It also says why `aivk fill` needs another operation: it changes only the body.
+
 ## 0.3.0-dev.26
 
 - On the Erlang virtual machine, a value is computed once even if many processes reach its first use at the same moment. One process computes it, the others wait, and all of them go on with the one value. Until now each of them computed it. A thousand requests that arrive together when a service starts no longer build the same table a thousand times. The page [What is computed and when](docs/guide/pages/what-is-computed-and-when.md) has an example.
