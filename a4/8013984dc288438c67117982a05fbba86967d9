@@ -1,0 +1,105 @@
+tools/cli/src/web/ui.rs
+  s_144dbe176fc872::t_00e33efcac6b08 196
+tools/cli/tests/delivery.rs
+  s_144dbe176fc872::t_00e33efcac6b08 927-928,993-1002,1079
+tools/cli/tests/outbound.rs
+  s_144dbe176fc872::t_00e33efcac6b08 334
+tools/cli/src/web.rs
+  s_144dbe176fc872::t_00e33efcac6b08 414
+docs/guide/pages/modules-and-permissions.md
+  s_144dbe176fc872::t_00e33efcac6b08 287
+runtime/beam/package.escript
+  s_144dbe176fc872::t_00e33efcac6b08 31-34,44,68
+compiler/transition/src/tests.rs
+  s_144dbe176fc872::t_00e33efcac6b08 96
+tools/cli/src/project.rs
+  s_144dbe176fc872::t_00e33efcac6b08 175
+tools/cli/tests/fixtures/definitions.escript
+  s_144dbe176fc872::t_00e33efcac6b08 4-8,16,23-25,27,30-38,42-50,53-63,68-70
+docs/research/status.md
+  s_144dbe176fc872::t_00e33efcac6b08 7,9
+tools/cli/src/check_rule.rs
+  s_144dbe176fc872::t_00e33efcac6b08 761,1421
+tools/cli/src/check_rule/targets.rs
+  s_144dbe176fc872::t_00e33efcac6b08 1134,1137
+docs/research/tour/native-evidence.json
+  s_144dbe176fc872::t_00e33efcac6b08 3
+docs/guide/pages/trust-and-known-limits.md
+  s_144dbe176fc872::t_00e33efcac6b08 39
+runtime/beam/bundle.escript
+  s_144dbe176fc872::t_00e33efcac6b08 36
+runtime/beam/aiv_value.erl
+  s_144dbe176fc872::t_00e33efcac6b08 1-17
+tools/cli/tests/delivery/programs.escript
+  s_144dbe176fc872::t_00e33efcac6b08 12,16-18
+tools/cli/tests/outbound/shared.escript
+  s_144dbe176fc872::t_00e33efcac6b08 31-37,47
+tools/cli/tests/package.rs
+  s_144dbe176fc872::t_00e33efcac6b08 90-96,133
+docs/guide/pages/what-is-computed-and-when.md
+  s_144dbe176fc872::t_00e33efcac6b08 3,63,65,71,80,82,84,86,89,93-94,98,100,102,104,107,111,115-125,129,145-146,148-149,152-153,155,175,177,180-181,183-184,205,279-291
+docs/guide/pages/json-and-workers.md
+  s_144dbe176fc872::t_00e33efcac6b08 152,154-155
+runtime/beam/cases.escript
+  s_144dbe176fc872::t_00e33efcac6b08 14-18,25-28
+runtime/beam/src/lib.rs
+  s_144dbe176fc872::t_00e33efcac6b08 34
+tools/cli/src/dispatch/followers.rs
+  s_144dbe176fc872::t_00e33efcac6b08 36-39
+bench/values/check.sh
+  s_144dbe176fc872::t_00e33efcac6b08 1-42
+bench/values/measure.escript
+  s_144dbe176fc872::t_00e33efcac6b08 1-42
+compiler/core/src/erlang.rs
+  s_144dbe176fc872::t_00e33efcac6b08 33-37,135-137,218,235,691-695,725-750,3654-3661,3671,3673,3683,3685
+docs/guide/menu.json
+  s_144dbe176fc872::t_00e33efcac6b08 21-22
+docs/research/current.md
+  s_144dbe176fc872::t_00e33efcac6b08 5-7
+bench/values/README.md
+  s_144dbe176fc872::t_00e33efcac6b08 1-20
+CHANGELOG.md
+  s_144dbe176fc872::t_00e33efcac6b08 7-23
+tools/cli/src/backend.rs
+  s_144dbe176fc872::t_00e33efcac6b08 10,19,240-277,282,290,313-315
+compiler/transition/src/manifest.rs
+  s_144dbe176fc872::t_00e33efcac6b08 529,824
+tools/cli/src/repartition.rs
+  s_144dbe176fc872::t_00e33efcac6b08 99,108
+docs/guide/pages/functions.md
+  s_144dbe176fc872::t_00e33efcac6b08 63-64
+runtime/beam/apply.erl
+  s_144dbe176fc872::t_00e33efcac6b08 74-76,128-129
+tools/cli/src/equations/names/tests/meant.rs
+  s_144dbe176fc872::t_00e33efcac6b08 81-82,84,86-87
+tools/cli/src/inputs.rs
+  s_144dbe176fc872::t_00e33efcac6b08 313
+tools/cli/tests/check_rule.rs
+  s_144dbe176fc872::t_00e33efcac6b08 380-409
+tools/cli/tests/fixtures/kept.escript
+  s_144dbe176fc872::t_00e33efcac6b08 1-37
+tools/cli/tests/kit_sources.rs
+  s_144dbe176fc872::t_00e33efcac6b08 36
+backends/beam/src/lib.rs
+  s_144dbe176fc872::t_00e33efcac6b08 53-56
+tools/cli/tests/definitions.rs
+  s_144dbe176fc872::t_00e33efcac6b08 2-9,27-60,62,64-70,72,75-105,107,115-126,129,132,136-264
+tools/cli/src/runtime.rs
+  s_144dbe176fc872::t_00e33efcac6b08 541,565,568
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a48013984dc288438c67117982a05fbba86967d9",
+  "prompts": {},
+  "sessions": {
+    "s_144dbe176fc872": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "52d0b359-2a01-421f-9400-ce4d6916543b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
