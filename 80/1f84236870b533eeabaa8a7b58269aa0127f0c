@@ -1,0 +1,68 @@
+tools/cli/tests/types.rs
+  s_6078c3192aa5e3::t_f969fcd4b9f593 140-141,442
+CHANGELOG.md
+  s_6078c3192aa5e3::t_23c41da18806b4 5-14
+tools/cli/src/project.rs
+  s_6078c3192aa5e3::t_18a3b71f6dbf5c 869-870,1043,1045,1057
+tools/cli/src/equations/types.rs
+  s_6078c3192aa5e3::t_18a3b71f6dbf5c 543
+tools/cli/tests/meaning.rs
+  s_6078c3192aa5e3::t_55f019991f194f 493,647-651
+  s_6078c3192aa5e3::t_f969fcd4b9f593 633,637-646,655-656
+  s_6078c3192aa5e3::t_11dd1ca722aee9 492
+tools/cli/src/effects.rs
+  s_6078c3192aa5e3::t_18a3b71f6dbf5c 480
+tools/cli/src/equations/names/tests/finished.rs
+  s_6078c3192aa5e3::t_ba1174e0432723 212-213,217-219
+docs/research/tour/evidence.json
+  s_6078c3192aa5e3::t_e9c748047a9508 3,513,1085,1159,1182,1192,1282,1370,1380,1393,1403,1453,1463,1518,1541,1557,2412,2846,4279
+tools/cli/src/equations/reserved.rs
+  s_6078c3192aa5e3::t_18a3b71f6dbf5c 183
+docs/research/status.md
+  s_6078c3192aa5e3::t_23c41da18806b4 13-14
+tools/cli/src/equations/explain.rs
+  s_6078c3192aa5e3::t_18a3b71f6dbf5c 194-239,244-251,260-272,334-336,726,728-730,735-736,738
+  s_6078c3192aa5e3::t_186675fd78dd63 240-243,252-259
+  s_6078c3192aa5e3::t_ce0f0c4131465a 737
+docs/research/current.md
+  s_6078c3192aa5e3::t_23c41da18806b4 7-8
+tools/cli/src/teach.rs
+  s_6078c3192aa5e3::t_55f019991f194f 1225
+  s_6078c3192aa5e3::t_23c41da18806b4 755,1228
+tools/cli/src/equations.rs
+  s_6078c3192aa5e3::t_7efe780df39b03 1119-1120,1161,1188-1193
+  s_6078c3192aa5e3::t_e976ec52fe7302 1114-1118,1121-1146,1159-1160,1162-1172,1174-1175,1179,1181,1183,1187,1196-1197
+  s_6078c3192aa5e3::t_18a3b71f6dbf5c 1148,1157-1158,1173,1180,1182,1184-1186,1195,1212-1213
+docs/research/tour/adapter-evidence.json
+  s_6078c3192aa5e3::t_e9c748047a9508 3
+docs/guide/pages/effects.md
+  s_6078c3192aa5e3::t_f969fcd4b9f593 165
+tools/cli/tests/refusals.rs
+  s_6078c3192aa5e3::t_f969fcd4b9f593 189,251,762-763
+  s_6078c3192aa5e3::t_ba1174e0432723 605-607,614
+docs/guide/pages/basic-types.md
+  s_6078c3192aa5e3::t_f969fcd4b9f593 103
+tools/cli/tests/corrected.rs
+  s_6078c3192aa5e3::t_f969fcd4b9f593 712,716,720,725,729,738,742,751,756,777,846,855,859,863-884,924,1083-1084,1178,1423
+tools/cli/tests/teaching.rs
+  s_6078c3192aa5e3::t_f969fcd4b9f593 98,105
+  s_6078c3192aa5e3::t_55f019991f194f 99
+docs/guide/pages/introduction-to-the-kit.md
+  s_6078c3192aa5e3::t_f969fcd4b9f593 58-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "801f84236870b533eeabaa8a7b58269aa0127f0c",
+  "prompts": {},
+  "sessions": {
+    "s_6078c3192aa5e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03d07baa-62a8-44d6-b6ae-fdc57a35bafc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
