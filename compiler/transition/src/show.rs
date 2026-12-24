@@ -583,16 +583,16 @@ pub fn excerpt(line: &str, column: usize) {
     warn(Shown(format!("  | {}^", " ".repeat(at - from))));
 }
 
-/// Read the arguments of the process. The parser repeats what it refuses, so it
-/// then reads them again as they may be shown.
-pub fn arguments<C: clap::Parser>() -> (C, clap::ArgMatches) {
+/// Read the arguments of the process, the name of the program first. The parser repeats
+/// what it refuses, so it then reads them again as they may be shown.
+pub fn arguments<C: clap::Parser>(args: Vec<OsString>) -> (C, clap::ArgMatches) {
     let read = |args: Vec<OsString>| {
         let matches = C::command().try_get_matches_from(args)?;
         C::from_arg_matches(&matches).map(|args| (args, matches))
     };
-    read(std::env::args_os().collect()).unwrap_or_else(|_| {
+    read(args.clone()).unwrap_or_else(|_| {
         let shown = |arg: OsString| one_line(&arg.to_string_lossy()).into();
-        if let Err(error) = read(std::env::args_os().map(shown).collect()) {
+        if let Err(error) = read(args.into_iter().map(shown).collect()) {
             error.exit()
         }
         warn("An argument holds a character that cannot be shown.".into());

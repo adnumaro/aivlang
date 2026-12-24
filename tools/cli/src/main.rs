@@ -725,18 +725,6 @@ fn execute(
             gleam,
             json,
         } => {
-            if matches.contains_id("branch")
-                && [("conditions", "guard"), ("loops", "tail")]
-                    .iter()
-                    .any(|(id, choice)| {
-                        matches
-                            .get_many::<String>(id)
-                            .is_some_and(|mut values| values.any(|v| v == choice))
-                    })
-            {
-                clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
-                    "--branch selects case only. Omit it for Boolean guards or a guarded tail call.\n").exit();
-            }
             let lessons = topic.samples(matches)?;
             if error.is_some() && lessons.as_ref().is_some_and(|text| text != teach::SYNTAX) {
                 clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
@@ -754,9 +742,17 @@ fn execute(
                 teach::intro()
             };
             if *json {
-                show::json(&json!({"ok":true,"version":env!("CARGO_PKG_VERSION"),"operation":operation,"markdown":card}));
+                let mut answer = json!({"ok":true,"version":env!("CARGO_PKG_VERSION"),"operation":operation,"markdown":card});
+                if !topic.unknown.is_empty() {
+                    answer["unknown"] = json!(topic.unknown);
+                }
+                show::json(&answer);
             } else {
                 show::page(&card);
+                if !topic.unknown.is_empty() {
+                    let unknown = topic.unknown.iter().map(|name| Name(name).into());
+                    show::say(shown!["There is no lesson ", Shown::list(unknown, ", "), ". aivk teach lists them all."]);
+                }
             }
             return Ok(());
         }
@@ -1189,7 +1185,12 @@ let row = row.iter().map(|effect| Name(effect).into());
     Ok(())
 }
 fn main() -> ExitCode {
-    let (args, parsed) = show::arguments::<Cli>();
+    let mut given = std::env::args_os().collect();
+    let unknown = teach::unknown(&mut given, &<Cli as clap::CommandFactory>::command());
+    let (mut args, parsed) = show::arguments::<Cli>(given);
+    if let Action::Teach { topic, .. } = &mut args.cmd {
+        topic.unknown = unknown;
+    }
     if let Action::Evidence(options) = &args.cmd {
         return assurance::run(options);
     }

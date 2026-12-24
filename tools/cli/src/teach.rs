@@ -9,6 +9,7 @@ use aiv_core::{
     type_::{Type, ValueConstructorVariant, error::VariableDeclaration, printer::Printer},
 };
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::fmt::Write;
 use std::path::Path;
 
@@ -34,6 +35,9 @@ macro_rules! topics {
             #[arg(long, num_args = 0..=1, require_equals = true, default_missing_value = "",
                 value_delimiter = ',', value_name = "MODULE")]
             pub library: Vec<String>,
+            /// What was asked and no lesson has.
+            #[arg(skip)]
+            pub unknown: Vec<String>,
             $(#[arg(long, num_args = 0, default_missing_value = "true", action = clap::ArgAction::Append)]
               $name: Vec<bool>,)+
             $(#[arg(long, value_parser = [$(stringify!($choice)),+], num_args = 0..=1, require_equals = true,
@@ -90,6 +94,52 @@ macro_rules! topics {
             format!("{FIRST}aivk teach --TOPIC: {}\n", topics.join(" "))
         }
     };
+}
+
+/// Take the topics and choices that no lesson has out of the arguments of `aivk teach`, so
+/// that the parser accepts the others and the author gets their lessons.
+pub fn unknown(args: &mut Vec<OsString>, kit: &clap::Command) -> Vec<String> {
+    let mut unknown = Vec::new();
+    let Some(teach) = kit.find_subcommand("teach") else {
+        return unknown;
+    };
+    if args.get(1).is_none_or(|command| command != "teach") {
+        return unknown;
+    }
+    for arg in args.split_off(2) {
+        let text = arg.to_str().and_then(|arg| arg.strip_prefix("--"));
+        let Some(text) = text.filter(|text| !text.is_empty() && *text != "help") else {
+            args.push(arg);
+            continue;
+        };
+        let (topic, choices) = match text.split_once('=') {
+            Some((topic, choices)) => (topic, Some(choices)),
+            None => (text, None),
+        };
+        let Some(known) = teach.get_arguments().find(|a| a.get_long() == Some(topic)) else {
+            unknown.push(format!("--{text}"));
+            continue;
+        };
+        let Some(choices) = choices else {
+            args.push(arg);
+            continue;
+        };
+        let values = known.get_possible_values();
+        let fits = |choice: &str| match topic {
+            "library" => crate::library::known(choice),
+            _ if known.get_num_args().is_some_and(|n| n.max_values() == 0) => false,
+            _ if values.is_empty() => true,
+            _ => values.iter().any(|value| value.matches(choice, false)),
+        };
+        let (fit, not): (Vec<_>, Vec<_>) = choices.split(',').partition(|choice| fits(choice));
+        unknown.extend(not.iter().map(|choice| format!("--{topic}={choice}")));
+        // A topic without a choice that fits is asked as a whole.
+        args.push(match fit.is_empty() {
+            true => format!("--{topic}").into(),
+            false => format!("--{topic}={}", fit.join(",")).into(),
+        });
+    }
+    unknown
 }
 
 /// The first lines that an author reads. A test runs this program.

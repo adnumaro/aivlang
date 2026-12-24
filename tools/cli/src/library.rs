@@ -88,6 +88,26 @@ fn functions(path: &str) -> Result<String, Diagnostic> {
     Ok(text)
 }
 
+/// The line of a module, asked with or without `aiv/`.
+fn line(name: &str) -> Option<(String, &'static str)> {
+    let short = name.strip_prefix("aiv/").unwrap_or(name).to_lowercase();
+    // A project names its stores. The list has one line for all of them.
+    let listed = match short.split_once('/') {
+        Some((kind @ ("store" | "once"), own)) if resources::valid_name(own) => {
+            format!("{kind}/name")
+        }
+        _ => short.clone(),
+    };
+    let found = MODULES
+        .iter()
+        .find(|(path, _)| path["aiv/".len()..] == listed)?;
+    Some((format!("aiv/{short}"), found.1))
+}
+
+pub(crate) fn known(name: &str) -> bool {
+    line(name).is_some()
+}
+
 /// The list of modules without a name, or what each named one has.
 pub(crate) fn lesson(names: &[&str]) -> Result<String, Diagnostic> {
     if names.iter().all(|name| name.is_empty()) {
@@ -96,22 +116,8 @@ pub(crate) fn lesson(names: &[&str]) -> Result<String, Diagnostic> {
     let mut text = String::new();
     let mut found = Vec::new();
     for name in names {
-        let short = name.strip_prefix("aiv/").unwrap_or(name).to_lowercase();
-        // A project names its stores. The list has one line for all of them.
-        let listed = match short.split_once('/') {
-            Some((kind @ ("store" | "once"), own)) if resources::valid_name(own) => {
-                format!("{kind}/name")
-            }
-            _ => short.clone(),
-        };
-        let line = MODULES.iter().find(|(path, _)| path["aiv/".len()..] == listed);
-        let Some((_, what)) = line else {
-            return Err(Diagnostic::project(
-                "C001",
-                format!("Aiv has no module {name}. aivk teach --library lists its modules."),
-            ));
-        };
-        let path = format!("aiv/{short}");
+        // The arguments were read before. See teach::unknown.
+        let (path, what) = line(name).expect("known module");
         write!(text, "{path} · {what}\n{}", functions(&path)?).unwrap();
         found.push(path);
     }

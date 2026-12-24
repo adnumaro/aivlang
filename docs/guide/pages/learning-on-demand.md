@@ -53,6 +53,17 @@ abs n =
   _ -> n
 ```
 
+If there is no lesson with one of the names, you still get the others, and the last line says which one is missing:
+
+```run
+aivk teach --string --number
+```
+
+```output
+greet name = f"Hello, $name!"
+There is no lesson --number. aivk teach lists them all.
+```
+
 `aivk teach` without a topic lists them all. `aivk teach --syntax` prints the rules of the whole syntax on one screen.
 
 These lessons are part of `aivk`, so they always describe the version that you are using.

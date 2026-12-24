@@ -141,11 +141,6 @@ fn the_library_lists_its_modules_and_prints_the_functions_of_those_named() {
     assert!(store.contains("\npages.get(") && store.contains("!Read<pages>\n"), "{store}");
     let loops = ask(&["teach", "--loops=list"]);
     assert_eq!(ask(&["teach", "--loops=list", "--library=dict"]), format!("{loops}{dict}"));
-    let unknown = rejected(dir.path(), &["teach", "--library=int", "--json"], "C001");
-    assert_eq!(
-        unknown["message"],
-        "Aiv has no module int. aivk teach --library lists its modules."
-    );
 }
 
 /// The rules of the syntax were left out beside another topic.
@@ -451,23 +446,47 @@ fn cards_compose_in_one_checked_module() {
     }
 }
 
+/// One name that no lesson has does not take the others with it.
 #[test]
-fn invalid_filters_and_mixed_modes_never_emit_a_partial_card() {
+fn an_unknown_topic_is_named_and_the_others_are_answered() {
+    let dir = tempfile::tempdir().unwrap();
+    let ask = |flags: &[&str]| success(dir.path(), &[&["teach"], flags].concat());
+    let missing = |names: &str| format!("There is no lesson {names}. aivk teach lists them all.\n");
+    // Authors in a trial asked for names such as imports, fields and case.
+    for (asked, known, names) in [
+        (
+            &["--syntax", "--imports", "--bind", "--fields"][..],
+            &["--syntax", "--bind"][..],
+            "--imports, --fields",
+        ),
+        (&["--function", "--variant=named"], &["--function", "--variant"], "--variant=named"),
+        (&["--presence", "--case"], &["--presence"], "--case"),
+        (&["--conditions=guard,if"], &["--conditions=guard"], "--conditions=if"),
+        (&["--loops=while"], &["--loops"], "--loops=while"),
+        (&["--library=int,dict"], &["--library=dict"], "--library=int"),
+        (&["--library=int"], &["--library"], "--library=int"),
+        (&["--unknown"], &[], "--unknown"),
+    ] {
+        assert_eq!(ask(asked), ask(known) + &missing(names), "{asked:?}");
+    }
+    // These two were refused together.
+    for other in ["--conditions=guard", "--loops"] {
+        assert_eq!(ask(&["--branch", other]), ask(&["--branch"]) + &ask(&[other]));
+    }
+    let report: Value =
+        serde_json::from_str(&ask(&["--bind", "--imports", "--json"])).unwrap();
+    assert_eq!(report["markdown"], ask(&["--bind"]));
+    assert_eq!(report["unknown"], serde_json::json!(["--imports"]));
+}
+
+#[test]
+fn mixed_modes_are_refused() {
     let dir = tempfile::tempdir().unwrap();
     for flags in [
-        &["--function", "--conditions=guard,if"][..],
-        &["--loops=while"],
-        &["--conditions=switch"],
-        &["--conditions="],
-        &["--loops=list,"],
-        &["--field=string,,bool"],
-        &["--function", "--error", "P003"],
+        &["--function", "--error", "P003"][..],
         &["--function", "--bootstrap"],
         &["--reference", "--function"],
         &["--worker", "main.main"],
-        &["--branch", "--conditions=guard"],
-        &["--loops", "--branch"],
-        &["--unknown"],
     ] {
         let mut args = vec!["teach"];
         args.extend_from_slice(flags);

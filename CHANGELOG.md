@@ -32,6 +32,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk teach --syntax` can stand beside other topics, as in `aivk teach --syntax --loops`. Until now the answer left the rules of the syntax out and did not say so.
 
+- `aivk teach` answers the topics that it knows and names the others in its last line, as in `There is no lesson --imports. aivk teach lists them all.` Until now one unknown name or choice refused the whole request. With `--json` the others stand under `unknown`. A topic with an unknown choice, as in `--loops=while`, is answered as a whole. `--branch` can stand beside `--conditions` and `--loops`.
+
 ## 0.3.0-dev.27
 
 - Several messages of the Kit say more clearly what is wrong and what to write.
