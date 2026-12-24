@@ -579,6 +579,31 @@ fn every_message_counts_the_rows_of_the_file() {
     assert!(said.contains("Then T001 at 7: yy"), "{said}");
 }
 
+/// A repair of a row that the Kit corrects too writes that row and no other one.
+#[test]
+fn a_repair_in_a_corrected_row_takes_the_correction_along() {
+    let source = "main!Print = print(\"a\")\nf r n =\n  let v = n + 1\n  case r\n    Ok(v) => v <> \"a\"\n    Error(_) => f\"$v:d\"\n";
+    let dir = alone(source);
+    let repair =
+        |args: &[&str]| -> Value { serde_json::from_slice(&kit(dir.path(), args).stdout).unwrap() };
+    let report = repair(&["repair"]);
+    let found = &report["diagnostics"][0];
+    assert_eq!(
+        (&found["code"], &found["line"]),
+        (&json!("P012"), &json!(5)),
+        "{report}"
+    );
+    let (base, id) = (report["base"].as_str(), found["actions"][0]["id"].as_str());
+    let applied = repair(&["repair", "--base", base.unwrap(), "--apply", id.unwrap()]);
+    assert_eq!(applied["ok"], true, "{applied}");
+    let row = "    Ok(value) -> value <> \"a\"\n";
+    let left = source.replace("    Ok(v) => v <> \"a\"\n", row);
+    assert_eq!(text(&dir, "src/main.aivl"), left);
+    prints(&dir, &["build"]);
+    let left = left.replace("let ", "").replace("=>", "->");
+    assert_eq!(text(&dir, "src/main.aivl"), left);
+}
+
 /// These two work on a program that does not check yet. The lexer cannot read its files as
 /// they are.
 #[test]

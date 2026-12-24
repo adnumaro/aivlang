@@ -1,7 +1,8 @@
 //! A program whose correction the Kit knows for certain is accepted. The correction is
 //! applied in memory and the project is checked again, so whatever runs is the corrected
 //! text and `aivk build` leaves exactly that text in the files. A refusal says that its
-//! correction is certain with `Diagnostic::known`. Every other refusal stays.
+//! correction is certain with `Diagnostic::known`, or with `Diagnostic::likely` if only the
+//! rest of the program shows that the Kit read it well. Every other refusal stays.
 use super::{
     Checked, broken_promise, changes, check_rules, clauses, mechanical, moved, rows, settle, shared,
 };
@@ -353,7 +354,7 @@ impl Corrections {
             let own = edits.iter().filter(|edit| edit.module == *module);
             let wanted: Vec<_> = own
                 .map(|edit| {
-                    let end = edit.start + edit.from.len();
+                    let end = edit.start + edit.from.trim_end_matches('\n').len();
                     row(self.place(module, edit.start))..=row(self.place(module, end))
                 })
                 .collect();
