@@ -70,7 +70,7 @@
 <main id="main">
 <section class="hero wrap" aria-labelledby="headline">
   <div>
-    <p class="label">0.3.0-dev.15</p>
+    <p class="label">0.3.0-dev.16</p>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
@@ -154,17 +154,17 @@
     </div>
     <div class="release">
       <div class="release-id">
-        <h3>0.3.0-dev.15</h3>
+        <h3>0.3.0-dev.16</h3>
         <span>Development build</span>
         <time datetime="2026-12-24">24 Dec 2026</time>
       </div>
       <div>
-        <h3>A review short enough to read</h3>
-        <p>Before a program may call a real outside service, an approver reads a review of the program and of its contract, which is the description of that service, and signs both. That review used to print every reply recorded from the service in full. In a trial one review was about 40,000 tokens long, and an approver skipped the reply in it. Now, for a long reply, the review shows its digest, a fingerprint of the whole text, and a part of the values that the program reads. It marks every cut, and one command prints the reply in full. A fixed text with <code>:</code>, <code>,</code>, <code>@</code> or <code>|</code> can now stand in the path of a call, where the approver sees it.</p>
+        <h3>One text says what Aiv does</h3>
+        <p>Until now two texts, the documentation and the product book, both described every feature. 33 chapters of the book are now frozen at 0.3.0-dev.15. Each says so under its title and names the page of the documentation that describes the current version. The other parts of the book, on evidence, decisions and the roadmap, are still updated. Nothing changed in the language, the compiler or the Kit, which is the command-line tool <code>aivk</code>.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>No approver has tried the shortened review yet. It shows only a part of a long reply, so an approver who wants the rest has to print the reply. A service has to refuse with a JSON body: a 404 with an HTML page reaches the program as an unknown outcome. Nobody has decided who holds the signing keys of a real project.</p>
+        <p>A frozen chapter falls behind the code with each version. Only the lines under its title say so, and a reader who follows a link to one of its sections does not see them. The addresses <code>Aiv.html</code> and <code>Aiv-tour.html</code> without an anchor now open the documentation. The limits of 0.3.0-dev.15 still hold. One of them: whoever approves that a program may call an outside service now gets a shorter review, and nobody in that role has tried it yet.</p>
       </div>
     </div>
   </div>
@@ -191,8 +191,8 @@
 </main>
 <footer><div class="wrap">
   <a href="index.html" class="brand" aria-label="Aiv home">Aiv</a>
-  <a href="Aiv.html">Product book</a>
-  <a href="Aiv-tour.html">Language tour</a>
+  <a href="Aiv.html#current">Product book</a>
+  <a href="Aiv-tour.html#tour-hello">Language tour</a>
   <a href="Aiv.html#archive">Source archive</a>
   <a href="SHA256SUMS" download>SHA-256 checksums</a>
   <a href="#top">Back to top ↑</a>

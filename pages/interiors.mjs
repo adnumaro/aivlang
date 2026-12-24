@@ -33,7 +33,9 @@ function groupTopics(html) {
 export function decorate(page, html) {
   assert(['book', 'tour', 'pilot'].includes(page), 'Unknown interior page')
   const styles = base + (page === 'pilot' ? pilot : tour) + (page === 'book' ? book : '')
-  html = replaceOnce(html, '</head>', siteStyles() + '<style>' + styles + '</style>\n</head>')
+  // These two addresses held the documentation before it had pages of its own. A link with an anchor stays here.
+  const moved = page === 'pilot' ? '' : "<script>if (!location.hash) location.replace('docs/introduction.html')</script>\n"
+  html = replaceOnce(html, '</head>', moved + siteStyles() + '<style>' + styles + '</style>\n</head>')
   const header = siteHeader(page)
   if (page === 'pilot') {
     const nav = '<nav aria-label="Site and report">\n<div class="site-links"><a class="brand" href="../index.html" aria-label="Aiv home">Aiv</a><a href="../index.html#research">Research archive</a></div>'

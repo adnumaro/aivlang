@@ -101,7 +101,13 @@ async page => {
   await resize(390)
 
   await visit(HOME)
-  await page.locator('footer a[href="Aiv.html"]').click()
+  for (const old of ['Aiv.html', 'Aiv-tour.html']) {
+    await page.goto(home + old, {waitUntil: 'commit'})
+    await page.waitForURL(home + 'docs/introduction.html')
+    await landed('main h1')
+  }
+  await visit(HOME)
+  await page.locator('footer a[href="Aiv.html#current"]').click()
   await landed('#current h1')
   const groups = await page.locator('#map > section > h2').allTextContents()
   verify(groups.length && new Set(groups).size === groups.length, 'Missing or repeated book topics')
@@ -115,7 +121,7 @@ async page => {
   await landed('#changelog h1')
 
   await visit(HOME)
-  await page.locator('footer a[href="Aiv-tour.html"]').click()
+  await page.locator('footer a[href="Aiv-tour.html#tour-hello"]').click()
   await checkHeader()
   await resize(320)
   await page.locator('.open-index').click()
