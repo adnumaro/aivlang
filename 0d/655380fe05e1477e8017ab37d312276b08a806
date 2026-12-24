@@ -1,0 +1,51 @@
+tools/cli/src/main.rs
+  s_d592aee6f8e30d::t_bf7a93287eebf0 632-636,639-643,926-928,939-943,1041,1046-1049,1250,1252
+compiler/transition/src/main.rs
+  s_d592aee6f8e30d::t_bf7a93287eebf0 159,161
+tools/cli/src/assurance.rs
+  s_d592aee6f8e30d::t_bf7a93287eebf0 440-441
+tools/cli/src/database/live.rs
+  s_d592aee6f8e30d::t_bf7a93287eebf0 438-442
+CHANGELOG.md
+  s_d592aee6f8e30d::t_bf7a93287eebf0 23-27
+tools/cli/src/record.rs
+  s_d592aee6f8e30d::t_bf7a93287eebf0 71-76
+docs/guide/pages/introduction-to-the-kit.md
+  s_d592aee6f8e30d::t_bf7a93287eebf0 107-108
+compiler/transition/tests/cli.rs
+  s_d592aee6f8e30d::t_bf7a93287eebf0 127-141
+tools/cli/src/dev.rs
+  s_d592aee6f8e30d::t_bf7a93287eebf0 172-176
+docs/guide/pages/trust-and-known-limits.md
+  s_d592aee6f8e30d::t_bf7a93287eebf0 43-44
+compiler/transition/src/show.rs
+  s_d592aee6f8e30d::t_bf7a93287eebf0 13-15,474-504,506-509,514,518-521,525,531-534,538-541,548,554,756-759
+docs/research/current.md
+  s_d592aee6f8e30d::t_dfceab7acdff2d 7
+docs/research/tour/native-evidence.json
+  s_d592aee6f8e30d::t_bf7a93287eebf0 3
+tools/cli/tests/closed_output.rs
+  s_d592aee6f8e30d::t_bf7a93287eebf0 1-186
+tools/cli/src/witness.rs
+  s_d592aee6f8e30d::t_bf7a93287eebf0 527
+docs/research/status.md
+  s_d592aee6f8e30d::t_dfceab7acdff2d 13
+packages/postgres/src/http.rs
+  s_d592aee6f8e30d::t_bf7a93287eebf0 301
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0d655380fe05e1477e8017ab37d312276b08a806",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
