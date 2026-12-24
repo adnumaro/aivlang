@@ -1,4 +1,5 @@
-//! What a new author gets wrong first. Each refusal prints the rows that work.
+//! What a new author gets wrong first. The Kit corrects what it knows, and each refusal
+//! prints the rows that work.
 use serde_json::Value;
 use std::{
     fs,
@@ -43,6 +44,33 @@ fn refused(main: &str) -> Value {
     let out = check(main);
     assert!(!out.status.success(), "accepted\n{main}");
     serde_json::from_slice(&out.stderr).unwrap()
+}
+
+/// What `build` leaves in the file. Without Erlang it stops after that.
+#[track_caller]
+fn built(main: &str) -> String {
+    let dir = project(
+        "imports = [\"aiv/console\", \"aiv/json\"]\ngrants = [\"Print\"]\n",
+        &[("main", main)],
+    );
+    build(&dir)
+}
+
+fn build(dir: &TempDir) -> String {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_aivk"));
+    let build = command.current_dir(dir.path()).arg("build").env("PATH", "");
+    build.output().unwrap();
+    fs::read_to_string(dir.path().join("src/main.aivl")).unwrap()
+}
+
+/// The Kit accepts the program, and `build` leaves this row in it.
+#[track_caller]
+fn corrected(main: &str, line: &str) {
+    accepted(main);
+    let text = built(&format!("{TYPES}{main}\n"));
+    let rows: Vec<_> = text.lines().map(str::trim).collect();
+    assert!(rows.contains(&line), "{line}\n{text}");
+    accepted(&text[TYPES.len()..]);
 }
 
 /// Rows of the message, the first one without its explanation.
@@ -120,7 +148,11 @@ fn an_int_or_a_field_in_a_string_prints_its_template() {
             "o.id,o.total |> f\"$0 $1:d\" print",
         ),
     ] {
-        one_round("T001", main, line);
+        // Only an Int is written as text.
+        match main.contains("$0:d") {
+            true => one_round("T001", main, line),
+            false => corrected(main, line),
+        }
     }
     // Any other text after the colon is text.
     accepted("main!Print =\n  host = \"h\"\n  print(f\"$host:port $host:data\")");
@@ -133,14 +165,12 @@ fn an_int_or_a_field_in_a_string_prints_its_template() {
 
 #[test]
 fn reading_a_field_prints_the_header_with_its_type() {
-    one_round("T001", "main = 1\nf o = o.total", "f o Order = o.total");
-    one_round(
-        "T001",
+    corrected("main = 1\nf o = o.total", "f o Order = o.total");
+    corrected(
         "main = 1\nf o = o.total + 1\ng a b = a.id <> b",
         "f o Order = o.total + 1",
     );
-    one_round(
-        "T001",
+    corrected(
         "main = 1\nsum os = case os\n  [o, ..rest] -> o.total + sum(rest)\n  [] -> 0",
         "sum os List(Order) = case os",
     );
@@ -213,7 +243,7 @@ fn effects_and_limits_never_cost_a_second_round() {
             "main!Print = print(\"a\")",
         ),
     ] {
-        one_round("P007", main, line);
+        corrected(main, line);
     }
     let rows: String = (0..20).map(|i| format!("  v{i} = {i}\n")).collect();
     accepted(&format!("main =\n{rows}  v0 + v19"));
@@ -241,41 +271,28 @@ fn message(dir: &TempDir, code: &str) -> String {
 }
 
 /// The first line gives a reason and a correction, and both are of the row that the
-/// place names, also if other rows above it have a correction of their own.
+/// place names. The rows that the Kit corrects itself are not there.
 #[test]
 fn a_reason_and_its_correction_are_of_one_row() {
     let escapes = Path::new("../../bench/escapes/syntax/paired");
-    let out = kit(escapes, &["check"], "");
-    let told = String::from_utf8(out.stderr).unwrap();
-    assert_eq!(
-        told.lines().take(7).collect::<Vec<_>>(),
-        [
-            "P007 · Write the result after its arrow, on the same row. Write Ok(n) -> f\"$n:d\" instead of rows 10-11",
-            "  Also replace",
-            "    2:   a = 3 |> less twice",
-            "    3:   a |> Ok told print",
-            "    5: twice n = n + n",
-            "  src/main.aivl:11:5",
-            "  |     f\"$n:d\"",
-        ]
-    );
-    // A correction in the header of the equation is still the one of its reason.
+    assert!(kit(escapes, &["check"], "").status.success());
     let dir = project(
         "",
         &[(
             "main",
-            "main = first(1) + second(2)\nfirst n Int = n + 1\nsecond n Int =\n  m = n + 1\n  m * 2\n",
+            "main = first(1) + second(2)\nfirst n Int = n + 1\nsecond n =\n  let use = n + 1\n  use * 2\n",
         )],
     );
-    let told = message(&dir, "P010");
-    let first = told.lines().next().unwrap();
-    assert!(first.ends_with(" Write first n = n + 1"), "{told}");
-    assert!(told.ends_with("\n  3: second n ="), "{told}");
+    let told = message(&dir, "P003");
+    assert_eq!(
+        told,
+        "use is a reserved word, so it is no name. Write use_ = n + 1\nAlso replace\n  5:   use_ * 2"
+    );
 }
 
-/// P010 costs one round, however many annotations and files.
+/// However many annotations and files.
 #[test]
-fn needless_annotations_come_in_one_refusal() {
+fn needless_annotations_go() {
     let dir = project(
         "imports = [\"rules\"]\n[modules.rules]\nexports = [\"h\", \"k\"]\n",
         &[
@@ -287,12 +304,12 @@ fn needless_annotations_come_in_one_refusal() {
         ],
     );
     assert_eq!(
-        message(&dir, "P010"),
-        "The type of x is inferred without this annotation. Write f x = x + 1
-Also replace
-  3: g a b =
-  src/rules.aivl 1: h s = s <> \"!\"
-  src/rules.aivl 2: k n = n * 2"
+        build(&dir),
+        "main = f(1) + g(2,3)\nf x = x + 1\ng a b =\n  c = a + b\n  c * 2\n"
+    );
+    assert_eq!(
+        fs::read_to_string(dir.path().join("src/rules.aivl")).unwrap(),
+        "h s = s <> \"!\"\nk n = n * 2\n"
     );
 }
 
@@ -357,7 +374,7 @@ fn the_kit_says_how_an_int_becomes_text() {
     );
 }
 
-/// Write the rows that the refusal prints, and nothing else.
+/// Write the rows that the refusal prints, and nothing else. `build` writes the rest.
 #[track_caller]
 fn rewritten(main: &str) -> String {
     let dir = project(
@@ -370,7 +387,7 @@ fn rewritten(main: &str) -> String {
     for _ in 0..3 {
         let report = read(&["repair"]);
         if report["ok"] == true {
-            return fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
+            return build(&dir);
         }
         let action = &report["diagnostics"][0]["actions"][0];
         assert_eq!(action["action"], "repair", "{main}\n{report}");
@@ -518,7 +535,7 @@ fn skipped_fields_and_empty_fallbacks_print_the_short_form() {
             "Doc(owner: o, ..) -> o",
         ),
     ] {
-        one_round("P009", &format!("{doc}  {row}"), line);
+        corrected(&format!("{doc}  {row}"), line);
     }
     let json = "imports = [\"aiv/json\"]\n";
     for (read, written, last) in [
@@ -526,7 +543,12 @@ fn skipped_fields_and_empty_fallbacks_print_the_short_form() {
         ("r@moves([])", "json.items(r@moves)", "json.array(v)"),
     ] {
         let main = format!("main r =\n  v = {read}\n  {last}\n");
-        let text = message(&project(json, &[("main", &main)]), "P004");
+        let dir = project(json, &[("main", &main)]);
+        if read.ends_with("(null)") {
+            assert_eq!(build(&dir), main.replace(read, written));
+            continue;
+        }
+        let text = message(&dir, "P004");
         assert!(text.ends_with(&format!(" Write v = {written}")), "{text}");
     }
 }
@@ -553,16 +575,9 @@ fn a_sign_of_another_language_prints_the_right_one() {
         ("main = 'a b' <> 'c'", "main = \"a b\" <> \"c\""),
         ("main = f(1)\nf x =\n  let y = x + 1;\n  y;", "y = x + 1"),
     ] {
-        one_round("P001", main, line);
+        corrected(main, line);
     }
-    let joined = refused("main = \"a\" ++ \"b\"");
-    assert!(
-        joined["message"]
-            .as_str()
-            .unwrap()
-            .starts_with("<> joins two Strings."),
-        "{joined}"
-    );
+    corrected("main = \"a\" ++ \"b\"", "main = \"a\" <> \"b\"");
     for (main, says) in [
         ("main = f(1)\nf x = \\x -> x", "A function is no value"),
         ("main = 1 @@ 2 ^ 3", "^ means nothing in an equation"),
@@ -664,11 +679,9 @@ fn a_program_from_stdin_leads_to_the_lessons() {
 fn a_row_with_a_second_fault_names_it() {
     let d = refused("main = size(f(\"a\"))\nsize n = 1\nf s:String = Order(s, 4)");
     let message = d["message"].as_str().unwrap();
-    assert!(
-        message.contains("A type follows its name after a space."),
-        "{d}"
-    );
-    assert!(message.contains("Then P009"), "{d}");
+    // The Kit corrects the header itself, so only the fault of its author is there.
+    assert_eq!(d["code"], "P009", "{d}");
+    assert!(message.starts_with("Write each field of Order"), "{d}");
 }
 
 /// Forms that a new author brings from Rust, Go or TypeScript.
@@ -782,11 +795,11 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
 
 #[test]
 fn a_refusal_names_the_fault_behind_the_rows_that_it_prints() {
-    let d = refused("main!Print = ~p(3)");
-    assert_eq!(d["code"], "P005");
+    let d = refused("main!Print = print(3)\nsize type = type + 1");
+    assert_eq!(d["code"], "P003");
     assert_eq!(
         d["message"],
-        "Aiv has no sigils. Write main!Print = print(3)
+        "type is a reserved word, so it is no name. Write size type_ = type_ + 1
 Then T001 at 3: Expected String and found Int. A template writes an Int, as in f\"$n:d\"."
     );
 }
@@ -795,8 +808,7 @@ Then T001 at 3: Expected String and found Int. A template writes an Int, as in f
 #[test]
 fn a_word_before_a_name_goes_and_a_second_name_for_a_type_is_explained() {
     for word in ["pure ", "pub pure ", "function ", "pub fn "] {
-        one_round(
-            "P007",
+        corrected(
             &format!("main = add(1,2)\n{word}add(x, y) {{ x + y }}"),
             "add x y = x + y",
         );
@@ -813,13 +825,9 @@ fn a_word_before_a_name_goes_and_a_second_name_for_a_type_is_explained() {
 #[test]
 fn a_name_in_a_body_needs_no_let() {
     accepted("main =\n  q = \"a\"\n  q = q <> \"b\"\n  q");
+    corrected("main =\n  let q = \"a\"\n  let _ = q\n  q", "q = \"a\"");
     one_round(
-        "P007",
-        "main =\n  let q = \"a\"\n  let _ = q\n  q",
-        "q = \"a\"",
-    );
-    one_round(
-        "P007",
+        "P003",
         "main =\n  let type = \"a\"\n  type <> \"b\"",
         "type_ = \"a\"",
     );
@@ -858,8 +866,8 @@ fn the_only_equation_leaves_no_second_fault() {
 /// The Kit names the next step and never one that fails.
 #[test]
 fn a_habit_from_another_language_gets_the_right_advice() {
-    one_round("T001", "main = \"a\" + \"b\"", "main = \"a\" <> \"b\"");
-    one_round("P007", "main = not (1 == 2)", "main = !(1 == 2)");
+    corrected("main = \"a\" + \"b\"", "main = \"a\" <> \"b\"");
+    corrected("main = not (1 == 2)", "main = !(1 == 2)");
     accepted("main = not(True)\nnot b = !b");
     for (source, says) in [
         (

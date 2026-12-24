@@ -171,8 +171,6 @@ fn text_cannot_open_a_second_definition() {
         "main = 1\n  } fn hidden() { 2",
         "main = \"abc\ndef\"",
         "main a: = a",
-        "main!Print, = 1",
-        "main!Print,Print = 1",
         "main!Broken = 1",
         "main = 1\nSignal = Idle } pub fn hidden() { 1",
         "main = 1\nSignal = Idle\n  Other = Hidden",
@@ -188,19 +186,47 @@ fn text_cannot_open_a_second_definition() {
 #[test]
 fn misplaced_arms_are_never_joined_into_valid_ones() {
     for source in [
-        "main =\n  case 1\n  _ -> 2",
-        "main = case 1\n    1 -> 0\n  _ -> 1",
         "main = case 1\n  1 -> 0\n    _ -> 1",
-        "main = case 1\n\t1 -> 0\n\t_ -> 1",
-        "main = case 1\n  1 -> 0 _ -> 1",
         "main = case 1\n  1 -> 0 | _ -> 1",
         "main = case 1\n  1 ->\n  _ -> 1",
-        "main = case 1\n  1\n    -> 0\n  _ -> 1",
         "main = case 1\n  1 0\n  _ -> 1",
         "main = case 1\n  _ ->",
         "main = case 1\n  0 -> 1 1 |\n  2 -> 2\n  _ -> 3",
     ] {
         reject(&project(source, "", &[]), "P0");
+    }
+}
+
+/// With one case nothing but the layout says where an arm belongs, so the Kit lays it out.
+#[test]
+fn the_arms_of_one_case_find_their_rows() {
+    for (source, rows) in [
+        ("main =\n  case 1\n  _ -> 2", "main = case 1\n  _ -> 2"),
+        (
+            "main = case 1\n    1 -> 0\n  _ -> 1",
+            "main = case 1\n  1 -> 0\n  _ -> 1",
+        ),
+        (
+            "main = case 1\n\t1 -> 0\n\t_ -> 1",
+            "main = case 1\n  1 -> 0\n  _ -> 1",
+        ),
+        (
+            "main = case 1\n  1 -> 0 _ -> 1",
+            "main = case 1\n  1 -> 0\n  _ -> 1",
+        ),
+        (
+            "main = case 1\n  1\n    -> 0\n  _ -> 1",
+            "main = case 1\n  1 -> 0\n  _ -> 1",
+        ),
+    ] {
+        let dir = project(source, "", &[]);
+        accept(&dir);
+        // Without Erlang the build stops after the file.
+        let mut build = Command::new(env!("CARGO_BIN_EXE_aivk"));
+        let build = build.current_dir(dir.path()).arg("build").env("PATH", "");
+        build.output().unwrap();
+        let text = fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
+        assert_eq!(text, rows);
     }
 }
 

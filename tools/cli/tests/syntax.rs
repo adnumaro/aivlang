@@ -77,6 +77,18 @@ fn refused(dir: &TempDir, code: &str, says: &str) -> Value {
     d
 }
 
+/// What `build` leaves in main. The Kit accepts the program, and without Erlang the build
+/// stops after the file.
+#[track_caller]
+fn built(dir: &TempDir) -> String {
+    let said = success(kit(dir.path(), &["check"], ""));
+    assert!(said.starts_with("OK · "), "{said}");
+    let mut build = Command::new(env!("CARGO_BIN_EXE_aivk"));
+    let build = build.current_dir(dir.path()).arg("build").env("PATH", "");
+    build.output().unwrap();
+    fs::read_to_string(dir.path().join("src/main.aivl")).unwrap()
+}
+
 #[track_caller]
 fn prints(dir: &TempDir, expected: &str) {
     assert_eq!(success(kit(dir.path(), &["run"], "")), expected);
@@ -148,58 +160,6 @@ fn a_swap_of_two_values_does_not_compile() {
 
 /// Everything I could think of that says the same as the accepted form.
 const REFUSED: &[(&str, &str, &str)] = &[
-    // Qualified where the bare name is enough, as a value, pattern, type or parameter.
-    (
-        "P008",
-        "Point needs no module",
-        "main = domain.Point(x: 1, y: 2)",
-    ),
-    (
-        "P008",
-        "Point needs no module",
-        "main = domain . Point(x: 1, y: 2)",
-    ),
-    ("P008", "Empty needs no module", "main = domain.Empty"),
-    (
-        "P008",
-        "Point needs no module",
-        "main = f(Point(x: 1, y: 2))\nf p domain.Point = p.x",
-    ),
-    (
-        "P008",
-        "Point needs no module",
-        "main = f([Point(x: 1, y: 2)])\nf p List(domain.Point) = p",
-    ),
-    (
-        "P008",
-        "Point needs no module",
-        "State = On(domain.Point)\nmain = On(Point(x: 1, y: 2))",
-    ),
-    (
-        "P008",
-        "Empty needs no module",
-        "main = f(Empty)\nf s = case s\n  domain.Empty -> 1\n  _ -> 2",
-    ),
-    (
-        "P008",
-        "Empty needs no module",
-        "main = f(Empty)\nf s =\n  s == domain.Empty -> 1\n  _ -> 2",
-    ),
-    (
-        "P008",
-        "Point needs no module",
-        "main = f(Point(x: 1, y: 2))\nf p = domain.Point(..p, x: 3)",
-    ),
-    (
-        "P008",
-        "Named needs no module",
-        "main = Error(domain.Named(\"a\"))",
-    ),
-    (
-        "P008",
-        "Point needs no module",
-        "main = [#(1,domain.Point(x: 1, y: 2))]",
-    ),
     // Positions.
     ("P009", "field: value", "main = Point(1,2)"),
     ("P009", "field: value", "main = Point(x: 1,2)"),
@@ -234,49 +194,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "field: value",
         "main = Circle(Point(x: 1, y: 2), 3)",
     ),
-    // A label that repeats the variable.
-    (
-        "P009",
-        "Write x once",
-        "main = f(1)\nf x = Point(x: x, y: 2)",
-    ),
-    (
-        "P009",
-        "Write x once",
-        "main = f(1)\nf x = Point(x: (x), y: 2)",
-    ),
-    ("P009", "Write x once", "main = f(1)\nf x = Point(x:, y: 2)"),
-    (
-        "P009",
-        "Write y once",
-        "main = f(Point(x: 1, y: 2),4)\nf p y = Point(..p, y: y)",
-    ),
-    (
-        "P009",
-        "Write x once",
-        "main = f(Point(x: 1, y: 2))\nf p = case p\n  Point(x: x, ..) -> x",
-    ),
     // Skipped, missing, repeated and unknown fields.
-    (
-        "P009",
-        "End a pattern",
-        "main = f(Point(x: 1, y: 2))\nf p = case p\n  Point(x, _) -> x",
-    ),
-    (
-        "P009",
-        "End a pattern",
-        "main = f(Point(x: 1, y: 2))\nf p = case p\n  Point(x, y: _) -> x",
-    ),
-    (
-        "P009",
-        "End a pattern",
-        "main = f(Point(x: 1, y: 2))\nf p = case p\n  Point(x, _y) -> x",
-    ),
-    (
-        "P009",
-        "End a pattern",
-        "main = f(Point(x: 1, y: 2))\nf p = case p\n  Point(x, y: _y) -> x",
-    ),
     (
         "P009",
         "Missing y",
@@ -297,58 +215,6 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ("P009", "not a value", "main =\n  make = Point\n  make(1,2)"),
     ("P009", "not a value", "main = f(Point)\nf make = make(1,2)"),
     ("P009", "not a value", "main = 1,2 |> Point f\nf p = p.x"),
-    // A declaration without parameters is a value unless it acts.
-    ("P007", "is a value", "main = word()\nword = 1"),
-    ("P007", "is a value", "main = word ()\nword = 1"),
-    ("P007", "is a value", "main = [word(),2]\nword = 1"),
-    (
-        "P007",
-        "is a value",
-        "main = Point(x: word(), y: 2)\nword = 1",
-    ),
-    (
-        "P007",
-        "is a value",
-        "main =\n  word() > 0 -> 1\n  _ -> 2\nword = 1",
-    ),
-    (
-        "P007",
-        "is a value",
-        "main = word() |> f g\nf x = x\ng x = x\nword = 1",
-    ),
-    (
-        "P007",
-        "runs them again",
-        "main!Print = act\nact!Print = print(\"a\")",
-    ),
-    (
-        "P007",
-        "runs them again",
-        "main!Print =\n  _ = act\n  act()\nact!Print = print(\"a\")",
-    ),
-    (
-        "P007",
-        "runs them again",
-        "main!Print = [act]\nact!Print = print(\"a\")",
-    ),
-    (
-        "P007",
-        "runs them again",
-        "main!Print = act |> f g\nf x = x\ng x = x\nact!Print = print(\"a\")",
-    ),
-    // The effect can be further away than the header that is called.
-    (
-        "P007",
-        "runs them again",
-        "main!Print = far\nfar!Print = act()\nact!Print = print(\"a\")",
-    ),
-    // One field stays positional.
-    ("P009", "needs no name", "main = Named(label: \"a\")"),
-    (
-        "P009",
-        "needs no name",
-        "main = f(Named(\"a\"))\nf s = case s\n  Named(label: a) -> a\n  _ -> \"\"",
-    ),
     // Declarations.
     ("P009", "Name each one", "R = A | Range(Int, Int)\nmain = 1"),
     (
@@ -359,6 +225,140 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ("P007", "Omit import lines", "import domain\nmain = 1"),
 ];
 
+/// A program and the row that the build leaves instead of its own.
+const CORRECTED: &[(&str, &str)] = &[
+    // Qualified where the bare name is enough, as a value, pattern, type or parameter.
+    (
+        "main = domain.Point(x: 1, y: 2)",
+        "main = Point(x: 1, y: 2)",
+    ),
+    (
+        "main = domain . Point(x: 1, y: 2)",
+        "main = Point(x: 1, y: 2)",
+    ),
+    ("main = domain.Empty", "main = Empty"),
+    (
+        "main = f(Point(x: 1, y: 2))\nf p domain.Point = p.x",
+        "f p Point = p.x",
+    ),
+    (
+        "main = f([Point(x: 1, y: 2)])\nf p List(domain.Point) = p",
+        "f p List(Point) = p",
+    ),
+    (
+        "State = On(domain.Point)\nmain = On(Point(x: 1, y: 2))",
+        "State = On(Point)",
+    ),
+    (
+        "main = f(Empty)\nf s = case s\n  domain.Empty -> 1\n  _ -> 2",
+        "Empty -> 1",
+    ),
+    (
+        "main = f(Empty)\nf s =\n  s == domain.Empty -> 1\n  _ -> 2",
+        "s == Empty -> 1",
+    ),
+    (
+        "main = f(Point(x: 1, y: 2))\nf p = domain.Point(..p, x: 3)",
+        "f p = Point(..p, x: 3)",
+    ),
+    (
+        "main = Error(domain.Named(\"a\"))",
+        "main = Error(Named(\"a\"))",
+    ),
+    (
+        "main = [#(1,domain.Point(x: 1, y: 2))]",
+        "main = [#(1,Point(x: 1, y: 2))]",
+    ),
+    // A label that repeats the variable, and fields that a pattern skips.
+    (
+        "main = f(1)\nf x = Point(x: x, y: 2)",
+        "f x = Point(x, y: 2)",
+    ),
+    (
+        "main = f(1)\nf x = Point(x: (x), y: 2)",
+        "f x = Point(x, y: 2)",
+    ),
+    ("main = f(1)\nf x = Point(x:, y: 2)", "f x = Point(x, y: 2)"),
+    (
+        "main = f(Point(x: 1, y: 2),4)\nf p y = Point(..p, y: y)",
+        "f p y = Point(..p, y)",
+    ),
+    (
+        "main = f(Point(x: 1, y: 2))\nf p = case p\n  Point(x: x, ..) -> x",
+        "Point(x, ..) -> x",
+    ),
+    (
+        "main = f(Point(x: 1, y: 2))\nf p = case p\n  Point(x, _) -> x",
+        "Point(x, ..) -> x",
+    ),
+    (
+        "main = f(Point(x: 1, y: 2))\nf p = case p\n  Point(x, y: _) -> x",
+        "Point(x, ..) -> x",
+    ),
+    (
+        "main = f(Point(x: 1, y: 2))\nf p = case p\n  Point(x, _y) -> x",
+        "Point(x, ..) -> x",
+    ),
+    (
+        "main = f(Point(x: 1, y: 2))\nf p = case p\n  Point(x, y: _y) -> x",
+        "Point(x, ..) -> x",
+    ),
+    // A declaration without parameters is a value unless it acts.
+    ("main = word()\nword = 1", "main = word"),
+    ("main = word ()\nword = 1", "main = word"),
+    ("main = [word(),2]\nword = 1", "main = [word,2]"),
+    (
+        "main = Point(x: word(), y: 2)\nword = 1",
+        "main = Point(x: word, y: 2)",
+    ),
+    (
+        "main =\n  word() > 0 -> 1\n  _ -> 2\nword = 1",
+        "word > 0 -> 1",
+    ),
+    (
+        "main = word() |> f g\nf x = x\ng x = x\nword = 1",
+        "main = word |> f g",
+    ),
+    (
+        "main!Print = act\nact!Print = print(\"a\")",
+        "main!Print = act()",
+    ),
+    (
+        "main!Print =\n  _ = act\n  act()\nact!Print = print(\"a\")",
+        "_ = act()",
+    ),
+    (
+        "main!Print = [act]\nact!Print = print(\"a\")",
+        "main!Print = [act()]",
+    ),
+    (
+        "main!Print = act |> f g\nf x = x\ng x = x\nact!Print = print(\"a\")",
+        "main!Print = act() |> f g",
+    ),
+    (
+        "main!Print = far\nfar!Print = act()\nact!Print = print(\"a\")",
+        "main!Print = far()",
+    ),
+    // One field stays positional.
+    ("main = Named(label: \"a\")", "main = Named(\"a\")"),
+    (
+        "main = f(Named(\"a\"))\nf s = case s\n  Named(label: a) -> a\n  _ -> \"\"",
+        "Named(a) -> a",
+    ),
+];
+
+#[test]
+fn a_spelling_with_one_correction_is_accepted() {
+    for (source, row) in CORRECTED {
+        let text = built(&project(source));
+        assert!(
+            text.lines().any(|line| line.trim() == *row),
+            "{row}\n{text}"
+        );
+        assert_eq!(built(&project(&text)), text);
+    }
+}
+
 #[test]
 fn every_other_spelling_is_refused_and_names_its_repair() {
     for (code, says, source) in REFUSED {
@@ -366,10 +366,9 @@ fn every_other_spelling_is_refused_and_names_its_repair() {
     }
 }
 
-/// Whatever an author carries over from another language, or guesses, the refusal prints a
-/// line that works when it is pasted back.
+/// Whatever an author carries over from another language, or guesses.
 #[test]
-fn a_refused_print_trace_or_failure_prints_the_line_that_replaces_it() {
+fn every_spelling_of_a_print_a_trace_or_a_failure_becomes_the_one_of_aiv() {
     let rows = [
         (r#"~p"Hello""#, r#"print("Hello")"#),
         (r#"~p"Hello $s""#, r#"print(f"Hello $s")"#),
@@ -411,12 +410,7 @@ fn a_refused_print_trace_or_failure_prints_the_line_that_replaces_it() {
     };
     for (row, line) in rows {
         let dir = files(&policy, &[("domain", DOMAIN), ("main", &program(row))]);
-        let d = refused(&dir, "P00", "");
-        let message = d["message"].as_str().unwrap();
-        assert!(message.ends_with(&format!(" Write {line}")), "{row}\n{d}");
-        let path = dir.path().join("src/main.aivl");
-        fs::write(path, program(line)).unwrap();
-        success(kit(dir.path(), &["check"], ""));
+        assert_eq!(built(&dir), program(line));
     }
 }
 
@@ -495,29 +489,12 @@ loud s = s <> "!"
 }
 
 #[test]
-fn one_repair_covers_every_old_habit_of_a_module() {
+fn every_old_habit_of_a_module_goes_at_once() {
     let old = "main!Print =\n  p = ready()\n  ~p(show(name(domain.Circle(center: p, radius: 1))))\nready = domain.Point(x: 1, y: 2)\nname s:domain.Shape = case s\n  domain.Circle(center: domain.Point(x: x, ..), ..) -> size(x)\n  _ -> \"none\"\nsize n:Int = n |> f\"$0:d\"\nshow s = s <> \"!\"\n";
+    let new = "main!Print =\n  p = ready\n  Circle(center: p, radius: 1) |> name show print\nready = Point(x: 1, y: 2)\nname s = case s\n  Circle(center: Point(x, ..), ..) -> size(x)\n  _ -> \"none\"\nsize n = n |> f\"$0:d\"\nshow s = s <> \"!\"\n";
     let dir = project(old);
-    let d = refused(&dir, "P007", "A type follows its name after a space.");
-    // One refusal holds every finished row of the project.
-    let rows = "Write name s = case s
-Also replace
-  2:   p = ready
-  3:   Circle(center: p, radius: 1) |> name show print
-  4: ready = Point(x: 1, y: 2)
-  6:   Circle(center: Point(x, ..), ..) -> size(x)
-  8: size n = n |> f\"$0:d\"";
-    assert!(d["message"].as_str().unwrap().ends_with(rows), "{d}");
-    let read = |args: &[&str]| -> Value {
-        serde_json::from_slice(&kit(dir.path(), args, "").stdout).unwrap()
-    };
-    let report = read(&["repair"]);
-    let id = report["diagnostics"][0]["actions"][0]["id"]
-        .as_str()
-        .unwrap();
-    let base = report["base"].as_str().unwrap();
-    assert_eq!(read(&["repair", "--base", base, "--apply", id])["ok"], true);
     prints(&dir, "1!\n");
+    assert_eq!(built(&dir), new);
 }
 
 /// A command that decides on its own what is checked accepts what `check` refuses.
@@ -550,15 +527,9 @@ fn every_command_refuses_the_same_program() {
         }
     }
     for (code, from, to) in [
-        ("P008", "p Point", "p domain.Point"),
         ("P009", "Point(x: 1, y: 2)", "Point(1, 2)"),
         ("P009", "Point(x: 1, y: 2)", "Point(x: 1)"),
-        ("P007", "= \"ok\"", "= word()\nword = \"ok\""),
-        (
-            "P007",
-            "|> show print",
-            "|> show print\nact!Print = more\nmore!Print = print(\"a\")",
-        ),
+        ("P003", "= \"ok\"", "= todo"),
     ] {
         let dir = project(&good.replace(from, to));
         for args in commands {
@@ -574,11 +545,47 @@ fn every_command_refuses_the_same_program() {
         assert!(!out.status.success());
         assert_eq!(report["diagnostics"][0]["code"], code);
     }
-    // The body that an author sends goes through the same rules.
-    for (code, body) in [
-        ("P008", "domain.Point(x: 1, y: 2) |> show print"),
-        ("P009", "Point(1, 2) |> show print"),
+    // What the Kit corrects is the same program for each of them.
+    let long = format!("{good}far = far_away(1)\nfar_away n = n + 1\n");
+    for (from, to) in [
+        ("p Point", "p domain.Point"),
+        ("= \"ok\"", "= word()\nword = \"ok\""),
+        (
+            "Point(x: 1, y: 2) |> show print",
+            "\n  let p = Point(x: 1, y: 2)\n  p |> show |> print",
+        ),
+        ("far = far_away(1)", "pub fn far() {\n  far_away(1)\n}"),
+        ("n = n + 1", "n Int = n + 1"),
     ] {
+        let wrong = project(&long.replacen(from, to, 1));
+        let right = project(&built(&project(&long.replacen(from, to, 1))));
+        for args in commands.iter().filter(|args| args[0] != "protocol") {
+            let said = |dir: &TempDir| {
+                let out = kit(dir.path(), args, "print(\"ok\")");
+                assert!(
+                    out.stderr.is_empty() || args[0] == "witness",
+                    "{args:?} {out:?}"
+                );
+                let text = String::from_utf8(out.stdout).unwrap();
+                // A ticket is of the files as they are, and a build says what it corrected.
+                let own = |line: &&str| !line.starts_with("Corrected ");
+                let text: Vec<_> = text.lines().filter(own).map(str::to_owned).collect();
+                match serde_json::from_str::<Value>(&text.join("\n")) {
+                    Ok(mut card) if card.get("base").is_some() => {
+                        card["base"] = Value::Null;
+                        card.to_string()
+                    }
+                    _ => text.join("\n"),
+                }
+            };
+            assert_eq!(said(&wrong), said(&right), "{args:?} {to}");
+        }
+    }
+    // The body that an author sends goes through the same rules.
+    let body = "domain.Point(x: 1, y: 2) |> show |> print";
+    let out = success(kit(accepted.path(), &["fill", "main.main", "--emit"], body));
+    assert_eq!(out, good);
+    for (code, body) in [("P003", "todo"), ("P009", "Point(1, 2) |> show print")] {
         let out = kit(accepted.path(), &["fill", "main.main"], body);
         assert!(
             String::from_utf8_lossy(&out.stderr).contains(code),
@@ -692,13 +699,8 @@ fn a_second_declaration_is_one_repair() {
 
     // Without the second declaration the modules are redundant again.
     fs::write(root.join("src/legacy.aivl"), one).unwrap();
-    refused(&dir, "P008", "Point needs no module");
-    let next = apply(&repair(&["repair"]));
-    assert_eq!(next["ok"], true, "{next}");
-    assert_eq!(
-        fs::read_to_string(root.join("src/main.aivl")).unwrap(),
-        main
-    );
+    assert_eq!(repair(&["repair"])["ok"], true);
+    assert_eq!(built(&dir), main);
 }
 
 #[test]
@@ -800,11 +802,7 @@ member = ['n', 'step']
         kit(files(policy, &sources).path(), &["check"], "")
     };
     success(check(&item("View")));
-    let out = check(&item("domain.View"));
-    assert!(
-        String::from_utf8_lossy(&out.stderr).contains("View needs no module"),
-        "{out:?}"
-    );
+    success(check(&item("domain.View")));
     let out =
         check(&item("View").replace("step: body.step, n: view.n + body.n", "view.n, body.step"));
     assert!(

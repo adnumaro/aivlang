@@ -64,8 +64,14 @@ fn vote_header_preserves_the_public_contract_and_scoped_edit_boundary() {
     let short = project(MANIFEST, DOMAIN, TASK);
     // The host already gives the other two types, so a source never repeats them.
     let long = TASK.replacen(HEADER, EXPLICIT, 1);
-    let message = error(MANIFEST, DOMAIN, &long, "P010");
-    assert!(message.contains(&format!("Write {HEADER}")), "{message}");
+    let long = project(MANIFEST, DOMAIN, &long);
+    read(long.path(), &["check", "--json"], true);
+    // The build takes them away. Without Erlang it stops after the file.
+    let mut build = Command::new(KIT);
+    let build = build.current_dir(long.path()).arg("build").env("PATH", "");
+    build.output().unwrap();
+    let left = fs::read_to_string(long.path().join("src/task.aivl")).unwrap();
+    assert_eq!(left, TASK);
     let current = read(short.path(), &["ticket", "task.main"], true);
     assert!(
         current["markdown"]
@@ -165,7 +171,8 @@ fn mixed_annotations_still_require_independent_inference() {
         );
         // An ordinary expression can fix the outer type that the header leaves open.
         let resolved = format!("{header}\n  {other} -> Reject(\"same\")\n  _ -> Commit");
-        error(config, DOMAIN, &resolved, "P010");
+        let resolved = project(config, DOMAIN, &resolved);
+        read(resolved.path(), &["check", "--json"], true);
     }
     let partial = project(
         MANIFEST,

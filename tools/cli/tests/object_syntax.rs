@@ -183,7 +183,7 @@ fn malformed_fields_cannot_escape_their_group_or_hide_a_statement() {
         ("#{x: ,y:1}", "P004"),
         ("#{x:1 y:2}", "P004"),
         ("#{x:1 2}", "P004"),
-        ("#{x:1\n  2}", "P007"),
+        ("#{x:1\n  2}", "P004"),
         ("#{x:1 +}", "P004"),
         ("#{x:let y = 1 y}", "P004"),
         ("#{x:1), y:(2}", "P004"),
@@ -203,8 +203,23 @@ fn malformed_fields_cannot_escape_their_group_or_hide_a_statement() {
     );
 }
 
+/// What `build` leaves in the file. The Kit accepts the program, and without Erlang the
+/// build stops after the file.
+#[track_caller]
+fn corrected(dir: &TempDir) -> String {
+    let kit = |command: &str| {
+        let mut kit = Command::new(KIT);
+        let kit = kit.arg(command).arg(dir.path()).env("PATH", "");
+        kit.output().unwrap()
+    };
+    let out = kit("check");
+    assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
+    kit("build");
+    fs::read_to_string(dir.path().join("src/main.aivl")).unwrap()
+}
+
 #[test]
-fn an_object_on_several_rows_is_refused_with_its_single_row() {
+fn an_object_on_several_rows_becomes_its_single_row() {
     for (object, row) in [
         ("#{\n    n:1\n  }", "#{n:1}"),
         ("#{\n    n:1,\n  }", "#{n:1}"),
@@ -219,10 +234,8 @@ fn an_object_on_several_rows_is_refused_with_its_single_row() {
             "main =\n  x = OBJECT\n  x",
             "main =\n  1 > 0 -> OBJECT\n  _ -> #{}",
         ] {
-            let d = reject(&place.replace("OBJECT", object), "P007");
-            assert!(d["message"].as_str().unwrap().contains(row), "{d}");
-            let out = check(&place.replace("OBJECT", row), JSON);
-            assert!(out.status.success(), "{row}: {out:?}");
+            let dir = project(&place.replace("OBJECT", object), JSON);
+            assert_eq!(corrected(&dir), place.replace("OBJECT", row));
         }
     }
 }

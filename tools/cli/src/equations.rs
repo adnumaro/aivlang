@@ -516,7 +516,7 @@ pub fn data(module: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
 /// The tokens of a source, which can have holes.
 fn scan(module: &str, source: &str) -> Result<Vec<Spanned>, Diagnostic> {
     let tokens = read(module, make_open_equation_tokenizer(source));
-    let tokens = tokens.map_err(|error| sign(error, source))?;
+    let tokens = tokens.map_err(|error| signs(module, error, source))?;
     Ok(mark_bindings(source, tokens, false))
 }
 
@@ -582,6 +582,32 @@ fn unclosed(source: &str) -> Option<usize> {
     None
 }
 
+/// Every sign of another language up to the first that its author has to settle. The lexer
+/// stops at each one.
+fn signs(module: &str, error: Diagnostic, source: &str) -> Diagnostic {
+    let mut first = sign(error, source);
+    let mut text = source.to_owned();
+    let mut edits = Vec::new();
+    let mut next = first.is_known().then(|| known_edits(&first));
+    // Each correction takes one of these signs away, so this ends.
+    while let Some(more) = next.take() {
+        more.iter().for_each(|edit| edit.apply(&mut text));
+        edits.extend(more);
+        if let Err(error) = read(module, make_open_equation_tokenizer(&text)) {
+            let error = sign(error, &text);
+            next = error.is_known().then(|| known_edits(&error));
+        }
+    }
+    if !edits.is_empty() {
+        first = first.with_edits(edits);
+    }
+    first
+}
+
+fn known_edits(error: &Diagnostic) -> Vec<crate::repair::Edit> {
+    crate::project::mechanical(error).unwrap_or_default().to_vec()
+}
+
 /// A sign of another language, with what Aiv writes instead.
 fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
     if let Some(at) = unclosed(source).filter(|at| *at <= error.offset as usize) {
@@ -596,6 +622,15 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
     let quoted = || {
         let end = rest[1..].find(['\'', '\n', '"'])?;
         rest[1 + end..].starts_with('\'').then(|| &rest[1..1 + end])
+    };
+    // In the middle of a row a sign can part two expressions, and after a name it is no quote.
+    let after = rest.trim_start_matches(';').lines().next();
+    let ends = after.is_none_or(|rest| rest.trim().is_empty());
+    let named = source[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_');
+    let sure = match rest.chars().next() {
+        Some(';') => ends,
+        Some('\'') => !named,
+        _ => true,
     };
     let (why, change) = match rest.chars().next() {
         Some(';') => (
@@ -630,7 +665,8 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
     match change {
         Some((len, text)) => {
             let change = vec![(at..at + len, text)];
-            words::respelled("P001", &error.module, source, at, why, change)
+            let refused = words::respelled("P001", &error.module, source, at, why, change);
+            if sure { refused.likely() } else { refused }
         }
         None => {
             error.message = why.into();
@@ -855,8 +891,35 @@ fn import(out: &mut Vec<Spanned>, path: &str, (start, end): (u32, u32), alias: O
     }
 }
 
-/// Give a refused layout its finished rows, if they parse.
+/// Give a refused layout its finished rows, if they parse. If the Kit knows them, go on with
+/// the next equation, so that one refusal holds the rows of all.
 pub(crate) fn laid_out(
+    error: Diagnostic,
+    source: &str,
+    parses: impl Fn(&str) -> Option<Diagnostic>,
+) -> Diagnostic {
+    let first = finished_rows(error, source, &parses);
+    if !matches!(first.code.as_str(), "P003" | "P004" | "P006" | "P007") || !first.is_known() {
+        return first;
+    }
+    let mut text = source.to_owned();
+    let mut edits = known_edits(&first);
+    edits.iter().for_each(|edit| edit.apply(&mut text));
+    // One layout for each equation, and no module has more of them than rows.
+    for _ in 0..source.lines().count() {
+        let Some(error) = parses(&text) else { break };
+        let error = finished_rows(error, &text, &parses);
+        if error.how_known() != first.how_known() {
+            break;
+        }
+        let more = known_edits(&error);
+        more.iter().for_each(|edit| edit.apply(&mut text));
+        edits.extend(more);
+    }
+    first.with_edits(edits)
+}
+
+fn finished_rows(
     error: Diagnostic,
     source: &str,
     parses: impl Fn(&str) -> Option<Diagnostic>,
@@ -865,14 +928,10 @@ pub(crate) fn laid_out(
         && let Some(change) = rows::fallback(source, error.offset as usize)
     {
         let why = "A field without a fallback gives its value, or null if it is absent.";
-        return words::respelled(
-            "P004",
-            &error.module,
-            source,
-            change.0.start,
-            why,
-            vec![change],
-        );
+        let (at, same) = (change.0.start, source[change.0.clone()].starts_with(&change.1));
+        let refused = words::respelled("P004", &error.module, source, at, why, vec![change]);
+        // An empty list as the fallback asks for the items, which is another function.
+        return if same { refused.known() } else { refused };
     }
     if crate::project::mechanical(&error).is_some()
         || !matches!(error.code.as_str(), "P003" | "P006" | "P007")
@@ -897,7 +956,9 @@ pub(crate) fn laid_out(
         return error;
     }
     let (code, why) = (error.code.clone(), error.message.clone());
-    words::respelled(&code, &error.module, source, at, why, vec![(range, text)])
+    let sure = rows::same(&source[range.clone()], &text);
+    let refused = words::respelled(&code, &error.module, source, at, why, vec![(range, text)]);
+    if sure { refused.known() } else { refused }
 }
 
 const NO_LAMBDA: &str = "A function is no value. Give it a name as an equation of its own.";

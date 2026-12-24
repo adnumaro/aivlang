@@ -225,11 +225,13 @@ pub fn report(
 }
 
 impl Checked {
-    pub fn finished(self, sources: &BTreeMap<String, String>) -> Result<Self, Diagnostic> {
+    /// Leaves the sources as they are in the files if a hole is left.
+    pub fn finished(self, sources: &mut BTreeMap<String, String>) -> Result<Self, Diagnostic> {
         match self.holes.is_empty() {
             true => Ok(self),
             false => {
                 let error = report(&self.holes, sources, &self.corrections);
+                self.corrections.undo(sources);
                 Err(self.corrections.on_disk(error))
             }
         }

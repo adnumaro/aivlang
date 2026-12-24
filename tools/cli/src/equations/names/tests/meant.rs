@@ -301,26 +301,25 @@ fn a_repair_never_moves_a_value_to_another_field() {
     );
 }
 
-/// The repair of another row can hold a rewrite for the header of the row that asks. It
-/// leaves that row as it is, and the rows that the message prints have both.
+/// The Kit corrects the header of the row that asks, and the rows that the message prints
+/// have it. The question stays.
 #[test]
-fn a_repair_leaves_a_row_with_two_readings_alone() {
+fn a_correction_leaves_a_row_with_two_readings_alone() {
     let config = config(DOMAIN);
     let asks = "swap b:String a:String = domain.Two(b, a)";
     let main = format!("main!Print = print(\"a\")\nkeep s:String = s\n{asks}\n");
     let start = sources(DOMAIN, &main);
-    let first = check(&config, &start).err().unwrap();
-    assert!(project::finished(&first), "{}", first.message);
-    for row in ["swap b a = Two(a, b)", "swap b a = Two(a: b, b: a)"] {
-        assert!(first.message.contains(&format!(", write {row}")), "{}", first.message);
-        let next = put(&main, 2, "keep s = s");
-        assert!(check(&config, &sources(DOMAIN, &put(&next, 3, row))).is_ok(), "{row}");
-    }
-    let mut end = start;
-    let left = repaired(&config, &mut end).expect("a question");
-    assert_eq!(end["main"], main.replace("keep s:String", "keep s String"));
+    let left = repaired(&config, &mut start.clone()).expect("a question");
     assert_eq!(row_of(&main, left.offset), 3, "{}", left.message);
     assert_eq!(offered(&left.message).len(), 2, "{}", left.message);
+    for row in ["swap b a = Two(a, b)", "swap b a = Two(a: b, b: a)"] {
+        assert!(left.message.contains(&format!(", write {row}")), "{}", left.message);
+        let next = sources(DOMAIN, &put(&main, 3, row));
+        let app = check(&config, &next).unwrap_or_else(|e| panic!("{row} {}", e.message));
+        let mut end = next.clone();
+        app.corrections.apply_to(&mut end);
+        assert_eq!(end["main"], next["main"].replace("s:String", "s String"));
+    }
 }
 
 /// Whether the case ends in a question, with every program that it leads to and its answer.
@@ -374,16 +373,10 @@ fn settled(case: &Case) -> (bool, Vec<(Text, Text)>) {
         let mut next = end.clone();
         let mut main = put(&end["main"], row, &text);
         if own {
-            // The message names the row of the declaration too.
-            let (_, note) = error.message.split_once("\n  and ").unwrap();
-            let (declaration, at) = note
-                .lines()
-                .next()
-                .unwrap()
-                .rsplit_once(" in row ")
-                .unwrap();
-            let at = at.trim_end_matches('.').parse().unwrap();
-            main = put(&main, at, declaration);
+            // The message has the declaration too. It is the first row.
+            let (_, note) = error.message.split_once("\n  and declare it as ").unwrap();
+            let declaration = note.lines().next().unwrap().trim_end_matches('.');
+            main = put(&main, 1, declaration);
         }
         next.insert("main".into(), main);
         if let Err(error) = check(&config, &next) {

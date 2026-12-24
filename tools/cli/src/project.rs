@@ -7,7 +7,7 @@ use crate::{
 };
 use crate::{
     holes::Hole,
-    repair::{Edit, Evidence, Reading},
+    repair::{Edit, Evidence, Known, Reading},
 };
 use aiv_core::{
     ast::{TypedModule, UntypedModule},
@@ -25,7 +25,7 @@ use std::{
 mod corrected;
 #[path = "privacy.rs"]
 mod privacy;
-pub(crate) use corrected::Corrections;
+pub(crate) use corrected::{Corrections, Held};
 
 #[derive(PartialEq, Eq)]
 pub enum Entry {
@@ -432,11 +432,14 @@ fn check_rules(
         check_once(config, &mut next, target).is_ok()
     };
     let needless = annotations::removable(needless, checks);
-    let source = needless.first().and_then(|n| written.get(&n.cut.module));
-    match source.and_then(|source| annotations::refuse(source, &needless)) {
-        Some(error) => Err(error),
-        None => Ok(app),
-    }
+    Held::all(|held| {
+        for own in needless.chunk_by(|a, b| a.cut.module == b.cut.module) {
+            let source = written.get(&own[0].cut.module);
+            let refused = source.and_then(|source| annotations::refuse(source, own));
+            refused.into_iter().for_each(|error| held.hold(error));
+        }
+        Ok(app)
+    })
 }
 
 /// A program whose text the Kit wrote or changed. It keeps the annotations that it does
@@ -454,12 +457,8 @@ pub(crate) fn check_given(
 
 /// Generated headers name every type. Remove the ones that the body already gives.
 pub(crate) fn drop_needless(config: &str, sources: &mut BTreeMap<String, String>) {
-    let refused = check_config(config, &mut sources.clone(), &Default::default()).err();
-    let refused = refused.filter(|error| error.code == "P010");
-    for edit in refused.iter().filter_map(mechanical).flatten() {
-        if let Some(source) = sources.get_mut(&edit.module) {
-            edit.apply(source);
-        }
+    if let Ok(app) = check_config(config, &mut sources.clone(), &Default::default()) {
+        app.corrections.apply_to(sources);
     }
 }
 
@@ -685,8 +684,8 @@ fn clauses(config: &str, module: &str) -> bool {
 
 /// Several rules can apply to one line, one rule to many, and an equation that is wrong
 /// says nothing about the next one. Apply every rewrite that needs no decision and put a
-/// hole in place of every other fault, so that one refusal shows all of them. After a
-/// correction nothing names it: neither the ones in `done` nor the ones that come up here.
+/// hole in place of every other fault, so that one refusal shows all of them. It says nothing
+/// about what the Kit corrects itself, before this refusal or behind it.
 fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnostic) -> Diagnostic {
     let written = done.text.clone();
     let module = first.module.clone();
@@ -774,7 +773,7 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
         };
         edits = mechanical(&error).map(<[Edit]>::to_vec);
         if edits.is_some() {
-            silent = !first.is_known() && error.is_known();
+            silent = !first.is_known() && error.how_known() == Known::Yes;
             hidden |= silent;
             continue;
         }
@@ -917,7 +916,7 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
         return first.because(Evidence::Edits {
             contract,
             options,
-            known: false,
+            known: Known::No,
         });
     };
     if certain && changed(row) {
@@ -953,7 +952,7 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
     first.because(Evidence::Edits {
         contract: json!({"line":line}),
         options: vec![(String::new(), rows)],
-        known: false,
+        known: Known::No,
     })
 }
 
@@ -1307,51 +1306,63 @@ fn infer_modules(
         }
     }
     let mut parsed = BTreeMap::new();
-    for (name, src) in sources.iter() {
-        let policy = policies.get(name).ok_or_else(|| {
-            Diagnostic::at(
-                "A001",
-                name,
-                0,
-                format!("Module not declared in {MANIFEST}."),
-            )
-            .unapproved(&["modules", name])
-        })?;
-        let read =
-            |source: &str| crate::equations::parse(name, source, policy, inputs.get(name), &names);
-        let ast = if is_gleam {
-            gleam::parse(name, src)?
-        } else if policy.generated {
-            let pure = policy
-                .exports
-                .iter()
-                .map(|op| (format!("{name}.{op}"), BTreeSet::new()));
-            contracts.extend(pure);
-            backend::parse_aiv(name, src)?
-        } else if let Some((ast, rows)) = read(src)
-            .map_err(|error| crate::equations::laid_out(error, src, |next| read(next).err()))?
-        {
-            contracts.extend(rows);
-            ast
-        } else {
-            crate::equations::canonical::declared_types(name, src, &names, policy)?
-        };
-        for (dep, span) in ast.dependencies(target) {
-            if !policy.imports.contains(dep.as_str()) {
-                return Err(Diagnostic::at(
-                    "A002",
+    Held::all(|held| {
+        for (name, src) in sources.iter() {
+            let policy = policies.get(name).ok_or_else(|| {
+                Diagnostic::at(
+                    "A001",
                     name,
-                    span.start,
-                    format!(
-                        "Forbidden import · {name} → {dep}. Allowed imports: {:?}",
-                        policy.imports
-                    ),
+                    0,
+                    format!("Module not declared in {MANIFEST}."),
                 )
-                .unapproved(&["modules", name, "imports", dep.as_str()]));
+                .unapproved(&["modules", name])
+            })?;
+            let read =
+                |source: &str| crate::equations::parse(name, source, policy, inputs.get(name), &names);
+            let laid_out = |error| crate::equations::laid_out(error, src, |next| read(next).err());
+            let ast = if is_gleam {
+                gleam::parse(name, src)?
+            } else if policy.generated {
+                let pure = policy
+                    .exports
+                    .iter()
+                    .map(|op| (format!("{name}.{op}"), BTreeSet::new()));
+                contracts.extend(pure);
+                backend::parse_aiv(name, src)?
+            } else {
+                match held.pass(read(src).map_err(laid_out))? {
+                    Some(Some((ast, rows))) => {
+                        contracts.extend(rows);
+                        ast
+                    }
+                    Some(None) => {
+                        let types = crate::equations::canonical::declared_types;
+                        let Some(ast) = held.pass(types(name, src, &names, policy))? else {
+                            continue;
+                        };
+                        ast
+                    }
+                    None => continue,
+                }
+            };
+            for (dep, span) in ast.dependencies(target) {
+                if !policy.imports.contains(dep.as_str()) {
+                    return Err(Diagnostic::at(
+                        "A002",
+                        name,
+                        span.start,
+                        format!(
+                            "Forbidden import · {name} → {dep}. Allowed imports: {:?}",
+                            policy.imports
+                        ),
+                    )
+                    .unapproved(&["modules", name, "imports", dep.as_str()]));
+                }
             }
+            parsed.insert(name.clone(), ast);
         }
-        parsed.insert(name.clone(), ast);
-    }
+        Ok(())
+    })?;
     let uses_flow = policies.values().any(|p| p.imports.contains("aiv/flow"));
     if uses_flow {
         let name = "aiv/flow";
@@ -1529,7 +1540,16 @@ fn infer_modules(
     .map_err(
         |error| match (policies.get(&error.module), sources.get(&error.module)) {
             (Some(policy), Some(source)) if !is_gleam => {
-                crate::equations::explain::explain(error, source, &names, policy)
+                let explain =
+                    |error| crate::equations::explain::explain(error, source, &names, policy);
+                // A call can show first what the Kit corrects in the equation that it calls.
+                let others = error.cause.as_ref().map(|cause| &cause.others);
+                let mut others = others.into_iter().flatten().map(|other| explain(other.copy()));
+                let known = others.find(Diagnostic::is_known);
+                match explain(error.copy()).is_known() {
+                    true => explain(error),
+                    false => known.unwrap_or_else(|| explain(error)),
+                }
             }
             _ => error,
         },
@@ -1545,12 +1565,15 @@ fn infer_modules(
         .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
     if !is_gleam {
-        for (name, ast) in modules
+        let written = modules
             .iter()
-            .filter(|(name, _)| !policies[*name].generated)
-        {
-            crate::equations::canonical::typed(name, &sources[name], ast)?;
-        }
+            .filter(|(name, _)| !policies[*name].generated);
+        Held::all(|held| {
+            for (name, ast) in written {
+                held.pass(crate::equations::canonical::typed(name, &sources[name], ast))?;
+            }
+            Ok(())
+        })?;
     }
     let (effects, reachable) = effects::analyze(&modules, &policies, &contracts, &stores)?;
     if !is_gleam {

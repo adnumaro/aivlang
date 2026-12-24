@@ -160,14 +160,11 @@ fn malformed_placeholders_report_the_dollar_in_original_columns() {
 #[test]
 fn checked_names_keep_their_columns_even_after_escapes() {
     for text in ["$", r#"λ\u{1f642} \" $$$$ $"#] {
-        // An Int only lacks its format, so the diagnostic points at the dollar.
-        for (value, ty, name) in [("True", "Bool", 1), ("1", "Int", 0)] {
-            let prefix = format!("show n {ty} = f\"{text}");
-            let source = format!("main = show({value})\r\n{prefix}n\"");
-            let d = reject(&source, "T001");
-            assert_eq!(d["line"], 2);
-            assert_eq!(d["column"], prefix.chars().count() + name);
-        }
+        let prefix = format!("show n Bool = f\"{text}");
+        let source = format!("main = show(True)\r\n{prefix}n\"");
+        let d = reject(&source, "T001");
+        assert_eq!(d["line"], 2);
+        assert_eq!(d["column"], prefix.chars().count() + 1);
     }
     let prefix = r#"main = f"λ\t$$ $"#;
     let d = reject(&format!("{prefix}unknown!\""), "T001");

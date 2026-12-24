@@ -60,13 +60,27 @@ fn refused(dir: &TempDir, code: &str) -> String {
     d["message"].as_str().unwrap().to_owned()
 }
 
+/// What `build` leaves in a file. The Kit accepts the program, and without Erlang the build
+/// stops after the files.
+#[track_caller]
+fn built(dir: &TempDir, file: &str) -> String {
+    let kit = |command: &str| {
+        let mut kit = Command::new(env!("CARGO_BIN_EXE_aivk"));
+        let kit = kit.current_dir(dir.path()).arg(command).env("PATH", "");
+        kit.output().unwrap()
+    };
+    let out = kit("check");
+    assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
+    kit("build");
+    fs::read_to_string(dir.path().join(file)).unwrap()
+}
+
 const RECORD: &str = "Order(id String, total Int)";
 const CHOICE: &str = "Stage = Paid | Held(String)";
 
-/// A first guess and the habits of other languages. Each refusal prints the
-/// declaration that works when it is pasted back.
+/// A first guess and the habits of other languages. The Kit writes the declaration.
 #[test]
-fn every_other_declaration_prints_the_accepted_one() {
+fn every_other_declaration_becomes_the_accepted_one() {
     for (written, line) in [
         ("pub type Order { Order(id: String, total: Int) }", RECORD),
         ("type Order { Order(id: String, total: Int) }", RECORD),
@@ -103,18 +117,13 @@ fn every_other_declaration_prints_the_accepted_one() {
         ),
         ("pub type Box(a) { Box(value: a) }", "Box(a) = Box(value a)"),
     ] {
-        let message = refused(&project(&format!("{POINT}{written}\n"), MAIN), "P007");
-        let rows = written.lines().count();
-        let ends = |first: usize| match rows {
-            1 => format!(" Write {line}"),
-            _ => format!(" Write {line} instead of rows {first}-{}", first + rows - 1),
-        };
-        assert!(message.ends_with(&ends(2)), "{written}\n{message}");
-        accepted(&project(&format!("{POINT}{line}\n"), MAIN));
+        let dir = project(&format!("{POINT}{written}\n"), MAIN);
+        let domain = built(&dir, "src/domain.aivl");
+        assert_eq!(domain, format!("{POINT}{line}\n"), "{written}");
         // The same form declares a private type beside equations.
-        let beside = refused(&project(POINT, &format!("{MAIN}{written}\n")), "P007");
-        assert!(beside.ends_with(&ends(3)), "{written}\n{beside}");
-        accepted(&project(POINT, &format!("{MAIN}{line}\n")));
+        let beside = project(POINT, &format!("{MAIN}{written}\n"));
+        let main = built(&beside, "src/main.aivl");
+        assert_eq!(main, format!("{MAIN}{line}\n"), "{written}");
     }
 }
 
@@ -181,17 +190,12 @@ fn a_type_follows_the_name_of_its_parameter() {
         ("pub f p Point = p.x", "f p Point = p.x"),
         (
             "f(x: Int)!Print = print(\"a\")",
-            "f _x Int!Print = print(\"a\")",
+            "f x Int!Print = print(\"a\")",
         ),
     ] {
-        // The unused parameter of the last row is another rule.
-        let line = line.replace("_x", "x");
-        let message = refused(&project(POINT, &format!("{MAIN}{written}\n")), "P007");
-        assert!(
-            message.ends_with(&format!(" Write {line}")),
-            "{written}\n{message}"
-        );
-        accepted(&project(POINT, &format!("{MAIN}{line}\n")));
+        let dir = project(POINT, &format!("{MAIN}{written}\n"));
+        let main = built(&dir, "src/main.aivl");
+        assert_eq!(main, format!("{MAIN}{line}\n"), "{written}");
     }
     for (written, says) in [
         ("f Point = 1", "follows the name of its parameter"),
@@ -225,24 +229,16 @@ Tree(a) = Leaf | Node(left Tree(a), value a)
 }
 
 #[test]
-fn one_repair_rewrites_declarations_on_several_rows() {
+fn declarations_on_several_rows_become_one_row_each() {
     let old = "pub type Point {\n  Point(\n    x: Int,\n    y: Int\n  )\n}\n\npub type Stage {\n  Paid\n  Held(String)\n}\n";
     let dir = project(old, MAIN);
-    let read = |args: &[&str]| -> Value {
-        serde_json::from_slice(&kit(dir.path(), args, "").stdout).unwrap()
-    };
-    let report = read(&["repair"]);
-    let id = &report["diagnostics"][0]["actions"][0]["id"];
-    let base = report["base"].as_str().unwrap();
-    let applied = read(&["repair", "--base", base, "--apply", id.as_str().unwrap()]);
-    assert_eq!(applied["ok"], true, "{applied}");
-    let domain = fs::read_to_string(dir.path().join("src/domain.aivl")).unwrap();
+    let domain = built(&dir, "src/domain.aivl");
     assert_eq!(domain, format!("{POINT}\n{CHOICE}\n"));
 }
 
 /// An annotation stays where the signature needs it and goes everywhere else.
 #[test]
-fn an_annotation_that_changes_no_signature_is_refused() {
+fn an_annotation_that_changes_no_signature_goes() {
     for kept in [
         "f p Point = p.x",
         "f x Int = x",
@@ -272,23 +268,18 @@ fn an_annotation_that_changes_no_signature_is_refused() {
             "f xs n = case xs",
         ),
     ] {
-        let message = refused(&project(POINT, &format!("{MAIN}{written}\n")), "P010");
-        assert!(
-            message.ends_with(&format!(" Write {line}")),
-            "{written}\n{message}"
-        );
-        let mut rows = written.splitn(2, '\n');
-        rows.next();
-        let rest = rows
-            .next()
-            .map_or(String::new(), |rest| format!("\n{rest}"));
-        accepted(&project(POINT, &format!("{MAIN}{line}{rest}\n")));
+        let rest = written.split_once('\n');
+        let rest = rest.map_or(String::new(), |(_, rest)| format!("\n{rest}"));
+        let dir = project(POINT, &format!("{MAIN}{written}\n"));
+        let main = built(&dir, "src/main.aivl");
+        assert_eq!(main, format!("{MAIN}{line}{rest}\n"), "{written}");
     }
-    // Any other fault comes first.
-    refused(
+    // Any other fault says nothing about it.
+    let message = refused(
         &project(POINT, &format!("{MAIN}f x Int = x + 1\ng = f(\"a\")\n")),
         "T001",
     );
+    assert!(!message.contains("annotation"), "{message}");
 }
 
 /// A scoped author writes a body and cannot touch the header.
@@ -326,7 +317,7 @@ fn a_new_body_never_fails_for_its_header() {
         "{out:?}"
     );
     // Faults of the body still belong to its author.
-    for (body, code) in [("p.z", "T001"), ("p |> across", "P007"), ("p", "C008")] {
+    for (body, code) in [("p.z", "T001"), ("p |> across", "T001"), ("p", "C008")] {
         let out = kit(dir.path(), &["fill", "main.across"], body);
         let d: Value = serde_json::from_slice(&out.stderr).unwrap();
         assert_eq!(d["code"], code, "{d}");

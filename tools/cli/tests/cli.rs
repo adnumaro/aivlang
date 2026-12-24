@@ -193,10 +193,13 @@ fn annotation_lookalikes_in_strings_are_ignored() {
 fn invalid_contracts_fail_in_the_language_front_end() {
     for (source, code) in [
         ("main!Pritn = Nil", "P002"),
-        ("main!Print,Print = Nil", "P007"),
-        ("main!Clock Print = Nil", "P007"),
+        ("main!Print,Pritn = Nil", "P002"),
     ] {
         rejects(&project("", source), code);
+    }
+    // The order, the commas and a second time say nothing about the effects.
+    for source in ["main!Print,Print = Nil", "main!Print Clock = Nil"] {
+        result(project("", source).path(), true);
     }
 }
 

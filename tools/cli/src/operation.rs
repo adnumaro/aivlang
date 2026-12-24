@@ -450,7 +450,7 @@ pub(crate) fn check(
     sources: &Sources,
     beside: &project::Beside,
 ) -> Result<project::Checked, Diagnostic> {
-    open(config, is_gleam, sources, beside)?.finished(sources)
+    open(config, is_gleam, sources, beside)?.finished(&mut sources.clone())
 }
 
 /// A project whose other equations can still have holes.
@@ -484,8 +484,8 @@ pub(crate) fn select<'a>(
 /// An edited operation and the range of its new body.
 type Spliced<'a> = (&'a Selection<'a>, std::ops::Range<usize>);
 
-/// Check the new bodies. The author owns the body and the Kit owns the header, so a
-/// type that the new body already gives leaves the header here.
+/// Check the new bodies, and keep what the Kit corrects. The author owns the body and the Kit
+/// owns the header, so a type that the new body already gives leaves the header here.
 fn headed(
     config: &str,
     is_gleam: bool,
@@ -493,31 +493,12 @@ fn headed(
     beside: &project::Beside,
     expected: &mut [Spliced],
 ) -> Result<project::Checked, Diagnostic> {
-    loop {
-        let error = match open(config, is_gleam, sources, beside) {
-            Ok(revised) => {
-                revised.corrections.apply_to(sources);
-                for (edit, span) in expected {
-                    *span = revised.corrections.follow(edit.module, span.clone());
-                }
-                return Ok(revised);
-            }
-            Err(error) => error,
-        };
-        let rows = project::mechanical(&error).filter(|_| error.code == "P010");
-        let (Some(rows), Some(source)) = (rows, sources.get_mut(&error.module)) else {
-            return Err(error);
-        };
-        for row in rows {
-            row.apply(source);
-            for (edit, span) in &mut *expected {
-                if edit.module == error.module && row.start < span.start {
-                    let cut = row.from.len() - row.to.len();
-                    *span = span.start - cut..span.end - cut;
-                }
-            }
-        }
+    let revised = open(config, is_gleam, sources, beside)?;
+    revised.corrections.apply_to(sources);
+    for (edit, span) in expected {
+        *span = revised.corrections.follow(edit.module, span.clone());
     }
+    Ok(revised)
 }
 
 /// Write the checked type of every parameter that an edited header leaves out.

@@ -146,7 +146,7 @@ fn positional_vote_types_reach_the_packaged_transaction_without_access_or_web() 
     );
     // The host already gives these two types.
     let dir = fixture("Data(n Int)", &explicit);
-    assert_eq!(check(&dir).unwrap_err()["code"], "P010");
+    assert_eq!(check(&dir).unwrap()["ok"], true);
 }
 
 #[cfg(feature = "server")]

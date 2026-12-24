@@ -118,7 +118,8 @@ pub(super) fn expand(
             if let Some(chain) = super::pipes::moved(input) {
                 let changes = vec![(from..to, format!("{chain} {stages}"))];
                 let why = "The first call is a stage too.";
-                return Err(respelled("P007", module, source, at as usize, why, changes));
+                let refused = respelled("P007", module, source, at as usize, why, changes);
+                return Err(refused.known());
             }
         }
         return Err(error(
@@ -161,14 +162,8 @@ pub(super) fn expand(
                     (*at as usize..close, "".into()),
                 ];
                 let why = "The first stage takes all its inputs before the pipe.";
-                return Err(respelled(
-                    "P007",
-                    module,
-                    source,
-                    *at as usize,
-                    why,
-                    changes,
-                ));
+                let refused = respelled("P007", module, source, *at as usize, why, changes);
+                return Err(refused.known());
             }
             if stages.is_empty() {
                 return Err(error(
@@ -220,14 +215,8 @@ pub(super) fn expand(
         }
         let changes = vec![(from..to, value)];
         let why = "Constructors nest.";
-        return Err(respelled(
-            "P007",
-            module,
-            source,
-            marker as usize,
-            why,
-            changes,
-        ));
+        let refused = respelled("P007", module, source, marker as usize, why, changes);
+        return Err(refused.known());
     }
 
     // a,b |> f g(2) becomes f(a,b) |> g(2). The core inserts the previous value

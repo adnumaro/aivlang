@@ -1342,6 +1342,12 @@ fn the_compiler_reads_the_types_of_a_contract() {
             assert_eq!(judged.code, compiler, "{told}");
             continue;
         }
+        // In src/ the Kit corrects this itself. An approval is of this text, so here it only
+        // prints the row.
+        if judged.code == "P007" {
+            assert!(told.contains(" Write "), "{told}");
+            continue;
+        }
         if code.is_empty() {
             assert!(judged.ok, "{told}");
             continue;

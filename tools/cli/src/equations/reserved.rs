@@ -60,15 +60,19 @@ fn no_let(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnost
     };
     let at = first.start;
     let why = "A name needs no let.";
-    Err(respelled("P007", module, source, at, why, changes))
+    Err(respelled("P007", module, source, at, why, changes).known())
 }
 
-/// Refuse a word that the author used as a name, with every use renamed.
+/// Refuse the signs and words of other languages, and a reserved word that the author used
+/// as a name, with every use renamed. The Kit knows what the first ones mean. A name, a hole
+/// and a brace in a template are for the author.
 pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
     use Token::*;
     no_let(module, source, tokens)?;
     let mut changes = Vec::new();
     let mut first: Option<(u32, std::string::String)> = None;
+    let mut known = Vec::new();
+    let mut sure: Option<(u32, std::string::String)> = None;
     let lines = declarations(source, tokens);
     let own = |word: &str| {
         lines
@@ -99,6 +103,10 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
                 let name = &source[open + 1..close];
                 if bound.contains(name.split('.').next().unwrap_or(name)) {
                     let dollar = usize::from(source[..open].ends_with('$'));
+                    let (first, changes) = match dollar {
+                        1 => (&mut sure, &mut known),
+                        _ => (&mut first, &mut changes),
+                    };
                     first.get_or_insert_with(|| {
                         (token.0, format!("A template names a value as ${name}."))
                     });
@@ -111,8 +119,8 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
             };
             // Rust, JavaScript and Scala write => in a row.
             if arrow(i) {
-                first.get_or_insert_with(|| (token.0, "A row has -> before its result.".into()));
-                changes.push((token.0 as usize..line[i + 1].2 as usize, "->".into()));
+                sure.get_or_insert_with(|| (token.0, "A row has -> before its result.".into()));
+                known.push((token.0 as usize..line[i + 1].2 as usize, "->".into()));
             }
             // The row for the rest. As a name it would be a condition.
             let rest = matches!(&token.1, Name { name }
@@ -120,8 +128,8 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
             let row = i > 0 && matches!(line[i - 1].1, NewLine | LeftBrace | Comma);
             let result = matches!(line.get(i + 1), Some((_, RArrow, _))) || arrow(i + 1);
             if rest && row && result {
-                first.get_or_insert_with(|| (token.0, "The last row starts with _.".into()));
-                changes.push((token.0 as usize..token.2 as usize, "_".into()));
+                sure.get_or_insert_with(|| (token.0, "The last row starts with _.".into()));
+                known.push((token.0 as usize..token.2 as usize, "_".into()));
                 continue;
             }
             let Some(name) = keyword(source, token) else {
@@ -158,6 +166,9 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
                 changes.push((token.0 as usize..token.2 as usize, format!("{name}_")));
             }
         }
+    }
+    if let Some((at, why)) = sure {
+        return Err(respelled("P003", module, source, at as usize, why, known).known());
     }
     match first {
         Some((at, why)) => Err(respelled("P003", module, source, at as usize, why, changes)),

@@ -1,4 +1,4 @@
-//! Every line that the Kit prints is a line that checks. Spoil the annotations of a
+//! Every line that the Kit writes or prints is a line that checks. Spoil the annotations of a
 //! project that checks, write only what each refusal prints, and get the project back.
 use super::*;
 use crate::starter::Profile;
@@ -102,15 +102,20 @@ fn spoiled(
     (next, changed)
 }
 
-/// Follow the printed lines until the project checks or a refusal prints none.
+/// Follow the printed lines until the project checks or a refusal prints none. The end has
+/// what the Kit corrected itself.
 fn follow(
     config: &str,
     beside: &project::Beside,
     mut sources: Sources,
 ) -> (Sources, Option<Diagnostic>, usize) {
     for round in 0..24 {
-        let Err(error) = project::check_config(config, &mut sources.clone(), beside) else {
-            return (sources, None, round);
+        let error = match project::check_config(config, &mut sources.clone(), beside) {
+            Ok(app) => {
+                app.corrections.apply_to(&mut sources);
+                return (sources, None, round);
+            }
+            Err(error) => error,
         };
         let before = sources.clone();
         if !obey(&mut sources, &error) {
@@ -135,8 +140,7 @@ pub(super) fn obeyed(
         (old.is_none() && !open).then(|| format!(" {ty}"))
     });
     let (after, left, rounds) = follow(config, beside, added);
-    // One refusal lists every needless annotation of the project.
-    assert!(rounds <= 1, "{rounds} rounds");
+    assert_eq!(rounds, 0, "a refusal for an annotation");
     assert!(left.is_none(), "{left:?}\n{after:#?}");
     assert_eq!(after, *sources);
     totals[0] += n;

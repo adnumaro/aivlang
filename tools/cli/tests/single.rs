@@ -61,11 +61,10 @@ fn single_input_keeps_the_console_ceiling() {
     let dir = tempdir().unwrap();
     let source = b"main!Print = print(ready)\nready = \"All aboard\"\n";
     let flags = ["--check", "--json"];
-    // The old spelling prints its finished line here too.
-    let old = single(&dir, &flags, b"main!Print = ~p(ready())\nready = \"a\"\n");
-    let d: Value = serde_json::from_slice(&old.stderr).unwrap();
-    let line = "Aiv has no sigils. Write main!Print = print(ready)";
-    assert_eq!((&d["code"], &d["message"]), (&json!("P005"), &json!(line)));
+    // The Kit corrects what it knows here too.
+    let old = b"main!Print = ~p(ready())\nready = \"All aboard\"\n";
+    assert!(single(&dir, &flags, old).status.success());
+    assert_eq!(single(&dir, &[], old).stdout, b"All aboard\n");
     let checked = single(&dir, &flags, source);
     assert!(checked.status.success(), "{checked:?}");
     let info: Value = serde_json::from_slice(&checked.stdout).unwrap();
@@ -80,10 +79,8 @@ fn single_input_keeps_the_console_ceiling() {
         ("main = clock.now", "T001"),
         ("main!Clock = clock.now", "E301"),
         ("main = ready()\nready!Print = print(\"no\")", "E201"),
-        ("main = ready()\nready = 7", "P007"),
-        ("main = True\nf x: :String = x", "P007"),
+        ("main = todo", "P003"),
         ("main = True\nf x:: = x", "P003"),
-        ("main = True\nf x:::String = x", "P007"),
     ] {
         let out = single(&dir, &flags, source.as_bytes());
         assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
@@ -108,7 +105,6 @@ fn single_never_adopts_project_authority_or_sibling_code() {
         ("main = Nil\nunused!Write = Nil", "E301"),
         ("main!Abort = 1", "E301"),
         ("main = print(\"no\")", "E201"),
-        ("main!Print = console.println(\"no\")", "P007"),
         ("main = other()\nother!Print = print(\"no\")", "E201"),
         ("main = panic", "E301"),
         ("main = 1 } fn helper() { 2", "P007"),
@@ -116,7 +112,6 @@ fn single_never_adopts_project_authority_or_sibling_code() {
             "import aiv/console\npub command main() ! {Print} { console.println(\"no\") }",
             "P007",
         ),
-        ("pub pure main() { 42 }", "P007"),
         ("helper = 42", "A006"),
         ("main x = x", "A009"),
         ("", "P003"),

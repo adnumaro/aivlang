@@ -756,6 +756,119 @@ pub(super) fn fallback(source: &str, at: usize) -> Option<(Range<usize>, Text)> 
     Some((tokens[start].0 as usize..close as usize, text))
 }
 
+/// Whether the rows of an equation say what its author wrote, only in another layout. The
+/// words and signs are the same and every row that stood apart still does. With one level of
+/// rows nothing but the layout decides where a row belongs.
+pub(super) fn same(from: &str, to: &str) -> bool {
+    use Token::*;
+    let (Ok(mut from), Ok(to)) = (scan("", from), scan("", to)) else {
+        return false;
+    };
+    let start = from.iter().position(|t| t.1 != NewLine);
+    from.drain(..start.unwrap_or(0));
+    let count = |select: fn(&Token) -> bool| to.iter().filter(|t| select(&t.1)).count();
+    let cases = count(|t| *t == Case);
+    if cases > 1 || cases == 1 && count(|t| *t == Equal) > 0 {
+        return false;
+    }
+    if cases == 0 && from.iter().any(|t| t.1 == If) {
+        let one_row = !from.iter().any(|t| t.1 == NewLine);
+        return one_row && choice(&from) == choice(&to);
+    }
+    // Braces around the whole body say nothing.
+    while let [(_, LeftBrace, _), .., (_, RightBrace, _)] = from.as_slice() {
+        let mut depth = 0;
+        let close = from.iter().position(|t| {
+            depth += i32::from(t.1 == LeftBrace) - i32::from(t.1 == RightBrace);
+            depth == 0
+        });
+        if close != Some(from.len() - 1) {
+            break;
+        }
+        from = from[1..from.len() - 1].to_vec();
+    }
+    let (from, to) = (plain(&from), plain(&to));
+    let mut from = from.iter().peekable();
+    for token in to {
+        match from.next_if(|next| **next == token) {
+            Some(_) => {}
+            None if token == NewLine => {}
+            None => return false,
+        }
+    }
+    from.next().is_none()
+}
+
+/// The conditions and results of `if a then b else c`, or of the rows that say the same.
+fn choice(tokens: &[Spanned]) -> Vec<Token> {
+    use Token::*;
+    let mut objects = Vec::new();
+    let mut found: Vec<Token> = Vec::new();
+    for (i, token) in tokens.iter().enumerate() {
+        let kept = match &token.1 {
+            LeftBrace => {
+                objects.push(i > 0 && tokens[i - 1].1 == Hash);
+                objects.last() == Some(&true)
+            }
+            RightBrace => objects.pop() == Some(true),
+            NewLine | If | Else | RArrow => false,
+            DiscardName { .. } => !matches!(tokens.get(i + 1), Some((_, RArrow, _))),
+            _ => word(token) != "then",
+        };
+        if kept {
+            found.push(token.1.clone());
+        }
+    }
+    found
+}
+
+/// The words and signs that decide what an equation does, and a `NewLine` where one row ends
+/// and another starts.
+fn plain(tokens: &[Spanned]) -> Vec<Token> {
+    use Token::*;
+    let next = |i: usize| tokens[i + 1..].iter().find(|t| t.1 != NewLine);
+    let mut found: Vec<Token> = Vec::new();
+    let mut depth = 0usize;
+    // A chain writes its pipe once, and its stages take no empty parentheses.
+    let mut piped = false;
+    let mut skip = 0;
+    for (i, token) in tokens.iter().enumerate() {
+        if i < skip {
+            continue;
+        }
+        let closes = |t: &Token| matches!(t, RightParen | RightSquare | RightBrace);
+        match &token.1 {
+            LeftParen if piped && depth == 0 && next(i).is_some_and(|t| t.1 == RightParen) => {
+                skip = i + 2;
+                continue;
+            }
+            LeftParen | LeftSquare | LeftBrace => depth += 1,
+            token if closes(token) => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        let kept = match &token.1 {
+            NewLine => {
+                let apart = depth == 0 && next(i).is_some_and(|t| !continues(t));
+                let apart = apart && found.last().is_some_and(ends);
+                piped &= !apart;
+                apart
+            }
+            Let => false,
+            Comma => next(i).is_some_and(|t| !closes(&t.1)) || !found.last().is_some_and(ends),
+            Pipe if depth == 0 => !std::mem::replace(&mut piped, true),
+            Equal | RArrow if depth == 0 => {
+                piped = false;
+                true
+            }
+            _ => true,
+        };
+        if kept {
+            found.push(token.1.clone());
+        }
+    }
+    found
+}
+
 /// The equation that holds this offset, in the rows of Aiv.
 pub(super) fn rewrite(source: &str, at: usize) -> Option<(Range<usize>, Text)> {
     use Token::*;

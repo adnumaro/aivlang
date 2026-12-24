@@ -2,7 +2,7 @@
 //! Grants authorize local use of primitives. A function's effects
 //! also include the effects of the operations it calls.
 use crate::equations::words::{Change, respelled};
-use crate::{Diagnostic, Policy, once, outbound, resources};
+use crate::{Diagnostic, Policy, once, outbound, project::Held, resources};
 use aiv_core::{
     ast::{
         AssignmentKind, Constant, Statement, TypedAssert, TypedAssignment, TypedClauseGuard,
@@ -765,26 +765,37 @@ pub fn uses(
     sources: &BTreeMap<String, String>,
     effects: &Summary,
 ) -> Result<(), Diagnostic> {
-    for (module, ast) in modules {
-        let mut uses = Uses {
-            effects,
-            issue: None,
-            calls: Vec::new(),
-        };
-        uses.visit_typed_module(ast);
-        uses.calls.sort_by_key(|(at, ..)| *at);
-        if let Some((at, why, _)) = uses.calls.first() {
-            let changes = uses.calls.iter().map(|(_, _, change)| change.clone());
-            let changes = changes.collect();
-            let source = &sources[module];
-            let refused = respelled("P007", module, source, *at as usize, *why, changes);
-            return Err(refused.known());
+    Held::all(|held| {
+        for (module, ast) in modules {
+            held.pass(uses_in(module, ast, &sources[module], effects))?;
         }
-        if let Some((code, at, why)) = uses.issue {
-            return Err(Diagnostic::at(code, module, at, why));
-        }
+        Ok(())
+    })
+}
+
+fn uses_in(
+    module: &str,
+    ast: &TypedModule,
+    source: &str,
+    effects: &Summary,
+) -> Result<(), Diagnostic> {
+    let mut uses = Uses {
+        effects,
+        issue: None,
+        calls: Vec::new(),
+    };
+    uses.visit_typed_module(ast);
+    uses.calls.sort_by_key(|(at, ..)| *at);
+    if let Some((at, why, _)) = uses.calls.first() {
+        let changes = uses.calls.iter().map(|(_, _, change)| change.clone());
+        let changes = changes.collect();
+        let refused = respelled("P007", module, source, *at as usize, *why, changes);
+        return Err(refused.known());
     }
-    Ok(())
+    match uses.issue {
+        Some((code, at, why)) => Err(Diagnostic::at(code, module, at, why)),
+        None => Ok(()),
+    }
 }
 
 #[cfg(test)]

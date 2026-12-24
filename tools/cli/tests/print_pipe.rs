@@ -137,28 +137,40 @@ fn print_requires_the_same_authority_at_either_end_of_the_row() {
     }
 }
 
+/// What `build` leaves in the file. The Kit accepts the program, and without Erlang the
+/// build stops after the file.
+#[track_caller]
+fn corrected(source: &str, policy: &str) -> String {
+    let dir = project(source, policy);
+    let kit = |command: &str| kit(&dir).arg(command).env("PATH", "").output().unwrap();
+    let out = kit("check");
+    assert!(
+        out.status.success() && out.stderr.is_empty(),
+        "{source} {out:?}"
+    );
+    kit("build");
+    fs::read_to_string(dir.path().join("src/main.aivl")).unwrap()
+}
+
 #[test]
-fn reject_ambiguous_or_redundant_forms_with_a_repair() {
-    // One stage, a missing space, a second pipe, a missing print value and parentheses
-    // that supply inputs twice.
-    for body in [
-        "s |> print",
-        "s |> keep",
-        "s |> keepprint |> print",
-        "s |> keep |> print",
-        "print(s) |> keep keep",
-        "s |> keep() print",
-        "print s,s",
-        "print f\"$s!\"",
-        "print print(s)",
-        "print(keep(s))",
+fn redundant_forms_of_a_chain_become_the_one_that_says_it() {
+    // One stage, a second pipe, a missing space and parentheses, and a call inside another.
+    let program = |body: &str| format!("main!Print =\n  s = \"ok\"\n  {body}\nkeep x = x");
+    for (body, row) in [
+        ("s |> print", "print(s)"),
+        ("s |> keep", "keep(s)"),
+        ("s |> keep |> print", "s |> keep print"),
+        ("print(s) |> keep keep", "s |> print keep keep"),
+        ("s |> keep() print", "s |> keep print"),
+        ("print f\"$s!\"", "print(f\"$s!\")"),
+        ("print print(s)", "s |> print print"),
+        ("print(keep(s))", "s |> keep print"),
     ] {
-        reject(
-            &format!("main!Print =\n  s = \"ok\"\n  {body}\nkeep x = x"),
-            PRINT,
-            "P007",
-        );
+        assert_eq!(corrected(&program(body), PRINT), program(row));
     }
+    // Parentheses that would supply inputs twice.
+    reject(&program("print s,s"), PRINT, "P007");
+    reject(&program("s |> keepprint |> print"), PRINT, "T001");
 }
 
 #[test]
@@ -243,21 +255,24 @@ fn bind_then_print_checks_each_source_binding_type_and_effect() {
 
 #[test]
 fn linear_calls_are_canonical_only_where_a_pipe_preserves_evaluation() {
+    let program = |row: &str| {
+        format!(
+            "Seat = Held(String)\n{row}\nowner seat = case seat\n  Held(name) -> name\nkeep x = x"
+        )
+    };
     for row in [
         "main = owner(Held(\"Ada\"))",
         "main =\n  value = owner(Held(\"Ada\"))\n  value",
         "main =\n  1 == 1 -> owner(Held(\"Ada\"))\n  _ -> \"free\"",
         "main = case True\n  True -> owner(Held(\"Ada\"))\n  False -> \"free\"",
-        "main = Held(\"Ada\") |> owner keep",
     ] {
-        reject(
-            &format!(
-                "Seat = Held(String)\n{row}\nowner seat = case seat\n  Held(name) -> name\nkeep x = x"
-            ),
-            "",
-            "P007",
-        );
+        let chain = row.replace("owner(Held(\"Ada\"))", "\"Ada\" |> Held owner");
+        assert_eq!(corrected(&program(row), ""), program(&chain));
     }
+    assert_eq!(
+        corrected(&program("main = Held(\"Ada\") |> owner keep"), ""),
+        program("main = \"Ada\" |> Held owner keep")
+    );
     run(
         r#"main!Print =
   pair = join(mark("A"),mark("B"))
@@ -279,8 +294,11 @@ fn template_syntax_is_local_and_checked_before_execution() {
         "main!Print =\n  n = 5,6 |> f\"$0:d/$1:d\" print\n  print(n)",
         "5/6\n5/6\n",
     );
+    assert_eq!(
+        corrected(r#"main!Print = 5 |> f"$0:d" |> print"#, PRINT),
+        r#"main!Print = 5 |> f"$0:d" print"#
+    );
     for source in [
-        r#"main!Print = 5 |> f"$0:d" |> print"#,
         r#"main!Print = 5 |> f "$0:d""#,
         r#"main!Print = 5 |> f"$0:d" print <> "!""#,
         r#"main!Print = 5 |> f"$0:d" <> "!""#,
@@ -300,10 +318,9 @@ fn template_syntax_is_local_and_checked_before_execution() {
         );
         assert_eq!(d["column"], 23, "{d}");
     }
-    for body in ["8 |> f\"$0\" print", "\"text\" |> f\"$0:d\" print"] {
-        let d = reject(&format!("main!Print = {body}"), PRINT, "T001");
-        assert!(d["message"].as_str().unwrap().contains(":d"), "{d}");
-    }
+    let d = reject("main!Print = \"text\" |> f\"$0:d\" print", PRINT, "T001");
+    assert!(d["message"].as_str().unwrap().contains(":d"), "{d}");
+    run("main!Print = 8 |> f\"$0\" print", "8\n");
     reject(r#"main!Print = print(f"$0:d")"#, PRINT, "P004");
     reject(r#"main!Print = print("x" <> 8)"#, PRINT, "T001");
 }

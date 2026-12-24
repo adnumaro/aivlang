@@ -70,6 +70,21 @@ fn reject_project(dir: &TempDir, code: &str) -> Value {
     d
 }
 
+/// What `build` leaves in the file. The Kit accepts the program, and without Erlang the
+/// build stops after the file.
+#[track_caller]
+fn corrected(dir: &TempDir) -> String {
+    let kit = |command: &str| {
+        let mut kit = Command::new(env!("CARGO_BIN_EXE_aivk"));
+        let kit = kit.arg(command).arg(dir.path()).env("PATH", "");
+        kit.output().unwrap()
+    };
+    let out = kit("check");
+    assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
+    kit("build");
+    fs::read_to_string(dir.path().join("src/main.aivl")).unwrap()
+}
+
 #[test]
 fn list_and_seed_feed_sum_then_label_and_print() {
     run(SUM, "three\n");
@@ -114,15 +129,11 @@ fn fixed_arguments_have_one_spelling_and_a_complete_source_span() {
         assert_eq!(focus["source"], format!("main = {body}"));
     }
     for body in [
-        "1 |> add(2) inc",
         "inc(1),2 |> add inc",
         "(inc(1)),2 |> add inc",
-        "add(inc(1),2)",
-        "add(inc(1),-2)",
         "add(inc(1),(2))",
         "inc(1),((2)) |> add inc",
         "1 |> inc add (2)",
-        "1 |> inc add()",
         "1 |> inc add(_)",
         "1 |> inc add(1+1)",
         "1 |> inc add(inc(1))",
@@ -131,12 +142,20 @@ fn fixed_arguments_have_one_spelling_and_a_complete_source_span() {
         "1 |> inc add(Nil)",
         "1 |> inc add(row.value)",
         "1 |> inc add(b:2)",
-        "1 |> inc add(2,)",
         "1 |> inc add(2)inc",
     ] {
         reject(&program(body), "", "P007");
     }
+    for (body, chain) in [
+        ("1 |> add(2) inc", "1,2 |> add inc"),
+        ("add(inc(1),2)", "1 |> inc add(2)"),
+        ("add(inc(1),-2)", "1 |> inc add(-2)"),
+        ("1 |> inc add(2,)", "1 |> inc add(2)"),
+    ] {
+        assert_eq!(corrected(&project(&program(body), "")), program(chain));
+    }
     for body in [
+        "1 |> inc add()",
         "1 |> inc add(\"2\")",
         "1 |> inc add(-2.0)",
         "1 |> inc add(2,3)",
@@ -147,19 +166,24 @@ fn fixed_arguments_have_one_spelling_and_a_complete_source_span() {
 }
 
 #[test]
-fn equivalent_nested_and_mixed_spellings_are_rejected() {
-    for alternative in [
-        "print(label(sum([1,2],0)))",
-        "print((label((sum([1,2],0)))))",
-        "sum([1,2],0) |> label print",
-        "sum([1,2],0) |> keep label print",
-        "[1,2],0 |> sum |> label print",
-        "[1,2],0 |> sum label console.println",
-        "print([1,2],0 |> sum label)",
+fn equivalent_nested_and_mixed_spellings_become_one_chain() {
+    let chain = "[1,2],0 |> sum label print";
+    let program = |body: &str| format!("{}\nkeep n = n", SUM.replace(chain, body));
+    for (alternative, chain) in [
+        ("print(label(sum([1,2],0)))", chain),
+        ("print((label((sum([1,2],0)))))", chain),
+        ("sum([1,2],0) |> label print", chain),
+        (
+            "sum([1,2],0) |> keep label print",
+            "[1,2],0 |> sum keep label print",
+        ),
+        ("[1,2],0 |> sum |> label print", chain),
+        ("[1,2],0 |> sum label console.println", chain),
     ] {
-        let source = SUM.replace("[1,2],0 |> sum label print", alternative);
-        reject(&format!("{source}\nkeep n = n"), PRINT, "P007");
+        let dir = project(&program(alternative), PRINT);
+        assert_eq!(corrected(&dir), program(chain));
     }
+    reject(&program("print([1,2],0 |> sum label)"), PRINT, "P007");
 }
 
 #[test]
@@ -275,17 +299,8 @@ fn reject_ambiguous_chains_and_point_to_the_malformed_stage() {
         "1,,2 |> add inc",
         "1,_ |> add inc",
         "a:1,2 |> add inc",
-        "1 |> inc inc |> inc",
-        "1 |> inc",
-        "1,2 |> add",
-        "1 |> inc(2) inc",
-        "1 |> inc inc()",
         "1 |> inc add(_,2)",
-        "inc(1) |> inc inc",
-        "((inc(1))) |> inc inc",
         "(inc)(1) |> inc inc",
-        "math.inc(1) |> inc inc",
-        "add(1,2) |> inc inc",
         "inc(1 |> inc inc)",
         "(1 |> inc inc)",
         "[1 |> inc inc]",
@@ -295,16 +310,25 @@ fn reject_ambiguous_chains_and_point_to_the_malformed_stage() {
     ] {
         reject(&chained(body), PRINT, "P007");
     }
-    for sigil in [
-        "1 |> inc ~p",
-        "1 |> inc inc~p",
-        "1 |> inc~p",
-        "1 |> inc ~p inc",
-        "1,2 |> add inc ~e",
-        "1,2 |> add inc ~t",
+    for (body, chain) in [
+        ("1 |> inc inc |> inc", "1 |> inc inc inc"),
+        ("1 |> inc", "inc(1)"),
+        ("1,2 |> add", "add(1,2)"),
+        ("1 |> inc inc()", "1 |> inc inc"),
+        ("inc(1) |> inc inc", "1 |> inc inc inc"),
+        ("((inc(1))) |> inc inc", "1 |> inc inc inc"),
+        ("add(1,2) |> inc inc", "1,2 |> add inc inc"),
+        ("1,2 |> add inc ~e", "1,2 |> add inc Error"),
     ] {
-        reject(&chained(sigil), PRINT, "P005");
+        let dir = project(&chained(body), PRINT);
+        assert_eq!(corrected(&dir), chained(chain));
     }
+    // The rows are Aiv now, and what is left is of their author.
+    reject(&chained("1 |> inc(2) inc"), PRINT, "T001");
+    reject(&chained("math.inc(1) |> inc inc"), PRINT, "T001");
+    reject(&chained("1 |> inc inc~p"), PRINT, "T001");
+    reject(&chained("1 |> inc ~p"), PRINT, "P005");
+    reject(&chained("1,2 |> add inc ~t"), PRINT, "A002");
     let d = reject("keep s = s\r\nmain = \"λ\" |> keep keep 2", PRINT, "P007");
     assert_eq!(d["line"], 2);
     assert_eq!(d["column"], 25);
@@ -323,9 +347,9 @@ bang text = text <> "!"
 wrap s = "[" <> s <> "]""#,
         "[a, |> ~p]!\n",
     );
-    reject(
-        "main!Print = \"ok\" |> keep console.println\nkeep s = s",
-        PRINT,
-        "P007",
+    let qualified = "main!Print = \"ok\" |> keep console.println\nkeep s = s";
+    assert_eq!(
+        corrected(&project(qualified, PRINT)),
+        qualified.replace("console.println", "print")
     );
 }

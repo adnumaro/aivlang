@@ -245,7 +245,7 @@ pub(crate) fn refuse(source: &str, needless: &[Needless]) -> Option<Diagnostic> 
     let module = &first.cut.module;
     let own = needless.iter().filter(|n| n.cut.module == *module);
     let changes = own.map(|n| (n.cut.start..n.cut.start + n.cut.from.len(), String::new()));
-    Some(respelled(
+    let refused = respelled(
         "P010",
         module,
         source,
@@ -255,5 +255,6 @@ pub(crate) fn refuse(source: &str, needless: &[Needless]) -> Option<Diagnostic> 
             first.parameter
         ),
         changes.collect(),
-    ))
+    );
+    Some(refused.known())
 }

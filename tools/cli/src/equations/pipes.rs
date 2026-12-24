@@ -4,6 +4,7 @@ use super::{
     Diagnostic, Spanned, Token, canonical, canonical::error, chain, grouped, names::arguments,
     positions, scan, words::respelled,
 };
+use crate::project::Held;
 use aiv_core::{
     ast::{Statement, TypedExpr, TypedModule, TypedStatement},
     type_::TypedCallArg,
@@ -15,10 +16,19 @@ pub(super) fn lower(
     source: &str,
     tokens: Vec<Spanned>,
 ) -> Result<Vec<Spanned>, Diagnostic> {
-    use Token::*;
-    if !tokens.iter().any(|t| t.1 == Pipe) {
+    if !tokens.iter().any(|t| t.1 == Token::Pipe) {
         return Ok(tokens);
     }
+    Held::all(|held| read(module, source, tokens, held))
+}
+
+fn read(
+    module: &str,
+    source: &str,
+    tokens: Vec<Spanned>,
+    held: &mut Held,
+) -> Result<Vec<Spanned>, Diagnostic> {
+    use Token::*;
     let mut out = Vec::with_capacity(tokens.len());
     let mut offset = 0;
     for line in tokens.split_inclusive(|t| t.1 == NewLine) {
@@ -106,7 +116,7 @@ pub(super) fn lower(
         }
         out.extend_from_slice(header);
         let single = templated || binding && lone;
-        chain::expand(module, source, &body, split, &mut out, single)?;
+        held.pass(chain::expand(module, source, &body, split, &mut out, single))?;
         out.extend_from_slice(&line[end..]);
     }
     Ok(out)
@@ -322,12 +332,5 @@ pub(super) fn check_typed(module: &str, source: &str, ast: &TypedModule) -> Resu
         Some((span.clone(), chained(&source[span])?))
     });
     let why = "Two or more calls in a row are a chain.";
-    Err(respelled(
-        "P007",
-        module,
-        source,
-        at,
-        why,
-        changes.collect(),
-    ))
+    Err(respelled("P007", module, source, at, why, changes.collect()).known())
 }

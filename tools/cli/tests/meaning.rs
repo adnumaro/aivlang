@@ -46,6 +46,16 @@ fn runs(main: &str, printed: &str) {
 
 /// Code, row and message.
 #[track_caller]
+fn checks(domain: &str, main: &str) {
+    let dir = project(&[("domain", domain), ("main", main)]);
+    let out = kit(dir.path(), &["check"]);
+    assert!(
+        out.status.success() && out.stderr.is_empty(),
+        "{main}\n{out:?}"
+    );
+}
+
+#[track_caller]
 fn refused(domain: &str, main: &str) -> (String, u64, String) {
     let dir = project(&[("domain", domain), ("main", main)]);
     let out = kit(dir.path(), &["check", "--json"]);
@@ -311,11 +321,7 @@ fn constructors_side_by_side_show_both_readings() {
         "{message}"
     );
     // Only one reading is left for a type of the language.
-    let (_, _, message) = refused(&format!("{USER}data Shape = Round Int | Flat\n"), main);
-    assert!(
-        message.ends_with("Write Shape = Round(Int) | Flat"),
-        "{message}"
-    );
+    checks(&format!("{USER}data Shape = Round Int | Flat\n"), main);
 }
 
 #[test]
@@ -335,10 +341,7 @@ fn a_finished_row_keeps_what_the_author_wrote() {
         runs(&f(finished), "a\n");
     }
     // Printing all of it and printing its start are two programs.
-    let (_, _, message) = refused(
-        USER,
-        "main!Print =\n  s = \"a\"\n  print (s) <> \"!\"\n",
-    );
+    let (_, _, message) = refused(USER, "main!Print =\n  s = \"a\"\n  print (s) <> \"!\"\n");
     assert!(message.contains("write print(s) <> \"!\"\n"), "{message}");
     assert!(message.ends_with("write print(s <> \"!\")"), "{message}");
     let (_, _, message) = refused(USER, "main = [1] ++ [2]\n");
@@ -578,10 +581,7 @@ fn a_call_to_itself_that_ends_is_accepted() {
             "True",
         ),
         // A binding and a stage between the value and the call.
-        (
-            "f n =\n  m = n + 1\n  m > 100 -> True\n  _ -> f(m)",
-            "True",
-        ),
+        ("f n =\n  m = n + 1\n  m > 100 -> True\n  _ -> f(m)", "True"),
         (
             "up n = n + 1\nid b = b\nf n =\n  n > 100 -> True\n  _ -> n |> up f id",
             "True",
@@ -620,19 +620,19 @@ fn a_value_of_the_wrong_kind_names_the_slot_that_refuses_it() {
     for (main, says) in [
         (
             "main!Print = \"a\" |> show print\nshow s = f\"$s:d\"\n",
-            "show writes it as $s:d in row 2, and :d takes an Int.",
+            "show writes it as $s:d, and :d takes an Int.",
         ),
         (
             "main!Print = print(show(1, \"a\") <> \"b\")\nshow n s = f\"$s:d of $n:d\"\n",
-            "show writes it as $s:d in row 2, and :d takes an Int.",
+            "show writes it as $s:d, and :d takes an Int.",
         ),
         (
             "main!Print =\n  a = show(1)\n  print(a)\nshow s = f\"$s\"\n",
-            "show writes it as $s in row 4, and an Int needs $s:d.",
+            "show writes it as $s, and an Int needs $s:d.",
         ),
         (
             "main!Print = 1 |> show print\nshow s = f\"$s\"\n",
-            "show writes it as $s in row 2, and an Int needs $s:d.",
+            "show writes it as $s, and an Int needs $s:d.",
         ),
     ] {
         let (code, line, message) = refused(USER, main);
@@ -645,7 +645,10 @@ fn a_value_of_the_wrong_kind_names_the_slot_that_refuses_it() {
         "main!Print = print(\"a\")\nf u User n = case n\n  1 if #(u.id, 1) == #(\"a\", 1) -> 1\n  _ -> 0\n",
     );
     assert_eq!((code.as_str(), line), ("T001", 3), "{message}");
-    assert!(message.starts_with("A guard reads a field of u alone."), "{message}");
+    assert!(
+        message.starts_with("A guard reads a field of u alone."),
+        "{message}"
+    );
 }
 
 /// Each binding below an arrow has a row, and the last row is the value.
@@ -717,10 +720,7 @@ fn a_string_that_looks_like_a_template_shows_both_programs() {
     // A binding and a value of the module count too. Any other name is text, and so is
     // a String in a pattern.
     for (main, refuses) in [
-        (
-            "main!Print =\n  n = \"x\"\n  print(\"$n\" <> n)\n",
-            true,
-        ),
+        ("main!Print =\n  n = \"x\"\n  print(\"$n\" <> n)\n", true),
         ("root = \"x\"\nmain!Print = print(\"$root\")\n", true),
         ("main!Print = print(\"$name costs $5\")\n", false),
         (
@@ -742,8 +742,7 @@ fn a_header_that_promises_another_result_is_told() {
         message.contains("f gives Int, and its header says String."),
         "{message}"
     );
-    let (_, _, message) = refused(USER, &f("Int"));
-    assert!(!message.contains("header says"), "{message}");
+    checks(USER, &f("Int"));
 }
 
 #[test]
@@ -782,12 +781,12 @@ fn the_host_keeps_an_annotation_that_the_equation_does_without() {
     );
     let more = format!("{source}\ndays effort Int per_day = Plan(effort / per_day)\n");
     fs::write(&path, &more).unwrap();
-    let out = kit(dir.path(), &["check", "--json"]);
-    let d: Value = serde_json::from_slice(&out.stderr).unwrap();
-    let message = d["message"].as_str().unwrap();
-    assert_eq!(d["code"], "P010", "{d}");
-    assert!(
-        message.ends_with("Write days effort per_day = Plan(effort / per_day)"),
-        "{message}"
+    // Without Erlang the build stops after the file.
+    let mut build = Command::new(env!("CARGO_BIN_EXE_aivk"));
+    let build = build.current_dir(dir.path()).arg("build").env("PATH", "");
+    build.output().unwrap();
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        more.replace("effort Int per_day =", "effort per_day =")
     );
 }

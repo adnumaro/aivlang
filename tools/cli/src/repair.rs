@@ -81,14 +81,24 @@ pub enum Evidence {
     Edits {
         contract: Value,
         options: Vec<(String, Vec<Edit>)>,
-        /// The only option is the only correction, and it does not choose what the program
-        /// does. Then the Kit accepts the program, see `corrected.rs`.
-        known: bool,
+        known: Known,
     },
     Holes(Vec<Hole>),
     /// A row that can mean several programs. Only its author knows which one, so no repair
     /// writes any of them.
     Readings(Vec<Reading>),
+}
+
+/// How sure the Kit is that the only option is what the author meant. It accepts a program
+/// with a correction that it knows, see `corrected.rs`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Known {
+    /// Its author decides.
+    No,
+    /// Only a row that is right afterwards shows that the Kit read it well.
+    Likely,
+    /// It is the only correction, and it does not choose what the program does.
+    Yes,
 }
 
 /// One program that a refused row can mean. The project check places it and prints its row
@@ -105,7 +115,7 @@ pub struct Reading {
     pub otherwise: String,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Unknown {
     name: String,
     span: SrcSpan,
@@ -159,21 +169,63 @@ impl Diagnostic {
         self
     }
 
-    /// The Kit knows the correction: it is the only one, and it does not choose what the
-    /// program does. The check then goes on with it instead of refusing the program.
-    pub(crate) fn known(mut self) -> Self {
-        if let Some(Evidence::Edits { known, .. }) = self
-            .cause
-            .as_mut()
-            .and_then(|cause| cause.evidence.as_mut())
-        {
-            *known = true;
+    /// The check goes on with this correction instead of refusing the program.
+    pub(crate) fn known(self) -> Self {
+        self.sure(Known::Yes)
+    }
+
+    /// The same, unless the corrected row is wrong too.
+    pub(crate) fn likely(self) -> Self {
+        self.sure(Known::Likely)
+    }
+
+    fn sure(mut self, sure: Known) -> Self {
+        let evidence = self.cause.as_mut().and_then(|cause| cause.evidence.as_mut());
+        if let Some(Evidence::Edits { known, .. }) = evidence {
+            *known = sure;
         }
         self
     }
 
+    /// Without its other errors, for whoever only asks what the Kit would say.
+    pub(crate) fn copy(&self) -> Self {
+        let copy = Self::at(&self.code, &self.module, self.offset, self.message.clone());
+        match known(self) {
+            Some(Evidence::Contract(contract)) => copy.expects(contract.clone()),
+            Some(Evidence::Unknown(unknown)) => copy.because(Evidence::Unknown(unknown.clone())),
+            _ => copy,
+        }
+    }
+
+    /// Its author decides after all.
+    pub(crate) fn unknown(self) -> Self {
+        self.sure(Known::No)
+    }
+
+    /// The same refusal with the corrections of others like it.
+    pub(crate) fn with_edits(mut self, edits: Vec<Edit>) -> Self {
+        let evidence = self.cause.as_mut().and_then(|cause| cause.evidence.as_mut());
+        if let Some(Evidence::Edits { options, .. }) = evidence {
+            *options = vec![(String::new(), edits)];
+        }
+        self
+    }
+
+    pub(crate) fn how_known(&self) -> Known {
+        match known(self) {
+            Some(Evidence::Edits { known, .. }) => *known,
+            _ => Known::No,
+        }
+    }
+
     pub(crate) fn is_known(&self) -> bool {
-        matches!(known(self), Some(Evidence::Edits { known: true, .. }))
+        self.how_known() != Known::No
+    }
+
+    /// Two types that do not fit.
+    pub(crate) fn mismatch(&self) -> bool {
+        matches!(known(self), Some(Evidence::Contract(contract))
+            if contract.get("type").is_some() && contract.get("given").is_some())
     }
 
     pub fn expects(self, contract: Value) -> Self {
@@ -1203,7 +1255,8 @@ mod tests {
             config: "entry = 'main'\n[modules.main]\nexports = ['main']\n".into(),
             sources: [(
                 "main".into(),
-                format!("{source}Order(id String, total Int)\n"),
+                // Two types have the field, so nothing but the annotation says which one.
+                format!("{source}Order(id String, total Int)\nBill(id String, due Int)\n"),
             )]
             .into(),
             beside: Default::default(),

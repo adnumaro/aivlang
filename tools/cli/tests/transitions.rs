@@ -250,7 +250,7 @@ fn a_program_calls_a_transition_and_the_kit_never_respells_its_clauses() {
     err(cli(p, &["check", "--json"], None), "R002");
     ok(cli(p, &["fill", OP], Some(SOURCE)));
 
-    // A wrong call is a fault of the caller. Its spelling is still repaired.
+    // A wrong call is a fault of the caller. Its spelling is still corrected.
     clauses(SOURCE);
     main(&MAIN5.replace("(reserved,3,4,10)", "(reserved,3,4)"));
     let arity = err(cli(p, &["check", "--json"], None), "T001");
@@ -259,12 +259,9 @@ fn a_program_calls_a_transition_and_the_kit_never_respells_its_clauses() {
         (&Value::from("src/main.aivl"), &Value::from(3))
     );
     main(&MAIN5.replace("print(\"Unexpected", "println(\"Unexpected"));
-    let spelled = err(cli(p, &["check", "--json"], None), "T001");
-    assert!(
-        spelled["message"]
-            .as_str()
-            .unwrap()
-            .contains("Write _, _ -> print("),
-        "{spelled}"
-    );
+    ok(cli(p, &["build"], None));
+    let left = fs::read_to_string(p.join("src/main.aivl")).unwrap();
+    assert_eq!(left, MAIN5);
+    let left = fs::read_to_string(p.join("src/inventory.aivl")).unwrap();
+    assert_eq!(left, SOURCE);
 }

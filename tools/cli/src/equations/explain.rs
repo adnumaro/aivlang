@@ -60,7 +60,7 @@ fn slot(
         let why = format!("{name} is an Int. A template writes it with :d.");
         let end = at + 1 + name.len();
         let change = vec![(end..end, ":d".to_owned())];
-        return Some(respelled("T001", module, source, at, why, change));
+        return Some(respelled("T001", module, source, at, why, change).known());
     };
     name = format!("{name}.{field}");
     let why = "A string takes names. Give a field to it as an input.";
@@ -97,14 +97,7 @@ fn slot(
             _ => return Some(general()),
         },
     };
-    Some(respelled(
-        "T001",
-        module,
-        source,
-        at,
-        why,
-        vec![(range, next)],
-    ))
+    Some(respelled("T001", module, source, at, why, vec![(range, next)]).known())
 }
 
 /// Reading a field needs the type of the value. If one type alone has every field
@@ -182,7 +175,7 @@ fn owner(
                 format!(" {only}")
             };
             let change = vec![(end..end, ty)];
-            Some(respelled("T001", module, source, at, why, change))
+            Some(respelled("T001", module, source, at, why, change).known())
         }
         [] => {
             let message = format!("{why} No type in scope has {list}.");
@@ -199,7 +192,7 @@ fn owner(
 }
 
 /// The equation of this module that a refused argument goes to, if one of its templates
-/// decides the type: `show writes it as $s:d in row 3, which takes an Int.`
+/// decides the type: `show writes it as $s:d, and :d takes an Int.`
 fn slotted(source: &str, tokens: &[Spanned], at: usize, wanted: &str, given: &str) -> Option<Text> {
     use Token::*;
     // Only an Int and a String can go into a slot, and `:d` tells them apart.
@@ -258,13 +251,12 @@ fn slotted(source: &str, tokens: &[Spanned], at: usize, wanted: &str, given: &st
                 let rest = &text[i + 1 + parameter.len()..];
                 let whole = !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_');
                 if whole && rest.starts_with(":d") == decimal {
-                    let row = source[..*start as usize].matches('\n').count() + 1;
                     return Some(match decimal {
                         true => format!(
-                            "{name} writes it as ${parameter}:d in row {row}, and :d takes an Int."
+                            "{name} writes it as ${parameter}:d, and :d takes an Int."
                         ),
                         false => format!(
-                            "{name} writes it as ${parameter} in row {row}, and an Int needs ${parameter}:d."
+                            "{name} writes it as ${parameter}, and an Int needs ${parameter}:d."
                         ),
                     });
                 }
@@ -286,6 +278,7 @@ fn joined(module: &str, source: &str, plus: &Spanned) -> Diagnostic {
         why,
         vec![(range, "<>".into())],
     )
+    .likely()
 }
 
 pub(crate) fn explain(
@@ -421,7 +414,7 @@ pub(crate) fn explain(
         if writes && policy.imports.contains("aiv/console") {
             let change = vec![(at..at + name.len(), "print".into())];
             let why = "print writes a String.";
-            return respelled("T001", module, source, at, why, change);
+            return respelled("T001", module, source, at, why, change).likely();
         }
         error.message = format!(
             "{name} does not exist. If it is a missing equation, aivk skeleton {module}.{name} writes it."
@@ -470,7 +463,13 @@ pub(crate) fn explain(
         };
         let why = format!("This input is {given}. A slot takes a String, or an Int with :d.");
         return match change {
-            Some(change) => respelled("T001", &error.module, source, at, why, vec![change]),
+            Some(change) => {
+                let refused = respelled("T001", &error.module, source, at, why, vec![change]);
+                match given.as_str() {
+                    "Int" => refused.known(),
+                    _ => refused,
+                }
+            }
             None => {
                 error.message = why.into();
                 error

@@ -199,7 +199,7 @@ fn only_supported_values_can_be_formatted_and_names_keep_string_types() {
         let src = format!("main!Print = {input} |> f\"value $0\" print");
         console(&src).reject(&["T001"], 1);
     }
-    console(&NAMED.replace("\"otra\"", "8")).reject(&["T001"], 3);
+    console(&NAMED.replace("\"otra\"", "1.5")).reject(&["T001"], 3);
     for seed in ["\"text\"", "7"] {
         let src = format!("main = {seed} |> f\"value $0.0\"");
         App::new(&src, PURE).reject(&["T001"], 1);
@@ -208,11 +208,14 @@ fn only_supported_values_can_be_formatted_and_names_keep_string_types() {
 
 #[test]
 fn decimal_is_explicit_in_both_value_and_print_templates() {
+    // The Kit writes the one of an Int itself.
+    for value in ["8 |> f\"value $0\"", "#(\"eight\",8) |> f\"value $0.1\""] {
+        let source = format!("main!Print = {value} print");
+        assert_eq!(console(&source).run(""), "value 8\n");
+    }
     for (header, stage) in [("main", ""), ("main!Print", " print")] {
         for expression in [
-            "8 |> f\"value $0\"",
             "\"eight\" |> f\"value $0:d\"",
-            "#(\"eight\",8) |> f\"value $0.1\"",
             "#(\"eight\",8) |> f\"value $0.0:d\"",
         ] {
             let source = format!("{header} = {expression}{stage}");

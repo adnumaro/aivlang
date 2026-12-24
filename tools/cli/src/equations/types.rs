@@ -777,7 +777,12 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
         return Err(question);
     }
     if let Some((at, why)) = first {
-        return Err(respelled("P007", module, source, at as usize, why, changes));
+        let refused = respelled("P007", module, source, at as usize, why, changes);
+        // The body can give another result than its header says.
+        return Err(match results(module, source).is_empty() {
+            true => refused.known(),
+            false => refused.likely(),
+        });
     }
     out.extend_from_slice(&tokens[copied..]);
     Ok(Lowered { tokens: out, data })
@@ -805,8 +810,7 @@ fn placed(
             else {
                 continue;
             };
-            let row = source[..change.0.start].matches('\n').count() + 1;
-            let note = format!("and {} in row {row}.", change.1);
+            let note = format!("and declare it as {}.", change.1);
             let asked = std::iter::once(&readings);
             return Some(names::ask(
                 module,

@@ -20,13 +20,14 @@ calls = []
 
 // A project may use ordinary syntax and publish an upper bound larger than
 // the effects it actually uses. The single-source profile restricts both.
-fn require_profile(source: &str) -> Result<(), Diagnostic> {
+// This gives what breaks the profile, and fails if the source is no Aiv.
+fn outside_profile(source: &str) -> Result<Option<Diagnostic>, Diagnostic> {
     let manifest = aiv_transition::manifest(CONFIG)?;
     let policy = &manifest.modules["main"];
     // The only approved import declares no types.
     let names = equations::names::Index::default();
     let Some((module, rows)) = equations::parse("main", source, policy, None, &names)? else {
-        return Err(Diagnostic::at(
+        return Ok(Some(Diagnostic::at(
             if source.trim().is_empty() {
                 "P003"
             } else {
@@ -35,7 +36,7 @@ fn require_profile(source: &str) -> Result<(), Diagnostic> {
             "main",
             0,
             "Single input holds equations. Start with main = 1.",
-        ));
+        )));
     };
     for def in &module.definitions {
         if let Definition::Function(fun) = &def.definition
@@ -44,15 +45,15 @@ fn require_profile(source: &str) -> Result<(), Diagnostic> {
                 .difference(&policy.grants)
                 .next()
         {
-            return Err(Diagnostic::at(
+            return Ok(Some(Diagnostic::at(
                 "E301",
                 "main",
                 span.start,
                 format!("Single input allows only Print. The equation {name} declares {effect}."),
-            ));
+            )));
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 pub fn run(
@@ -75,17 +76,17 @@ pub fn run(
     let source = String::from_utf8(bytes)
         .map_err(|_| Diagnostic::project("P003", "Single input must be UTF-8."))?;
     sources.insert("main".into(), source);
-    if let Err(error) = require_profile(&sources["main"]) {
-        // The project check corrects a refused spelling, or knows its finished line.
-        let mut corrected = sources.clone();
-        match project::check_config(CONFIG, &mut corrected, &Default::default()) {
-            Ok(app) => require_profile(&corrected["main"])
-                .map_err(|error| app.corrections.on_disk(error))?,
-            Err(finished) if finished.code == error.code => return Err(finished),
-            Err(_) => return Err(error),
-        }
+    let mut corrected = sources.clone();
+    let checked = project::check_config(CONFIG, &mut corrected, &Default::default());
+    let read = if checked.is_ok() { &corrected } else { &*sources };
+    // The profile goes before a type error, and a source that is no Aiv before both.
+    if let Ok(Some(error)) = outside_profile(&read["main"]) {
+        return Err(match &checked {
+            Ok(app) => app.corrections.on_disk(error),
+            Err(_) => error,
+        });
     }
-    let app = project::check_config(CONFIG, sources, &Default::default())?;
+    let app = checked?;
     if check {
         if json {
             show::json(&json!({"ok":true,"profile":"single","entry":app.entry,

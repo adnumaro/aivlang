@@ -122,12 +122,10 @@ fn bindings_require_simple_single_line_values_and_one_tail() {
     for (body, code) in [
         ("let = 1\n  2", "P003"),
         ("n:Int = 1\n  n", "P003"),
-        ("n =\n  2\n  n", "P007"),
         ("n = 1 n", "P007"),
         ("n = 1 2\n  n", "P003"),
         ("n = 1", "P007"),
         ("n = 1\n  m = n", "P007"),
-        ("n = (1\n  + 1)\n  n", "P007"),
         ("n = 1 -> 2\n  _ -> 3", "P003"),
         ("n = 1\n  n n", "P003"),
         ("n = 1\n  n\n  2", "P007"),

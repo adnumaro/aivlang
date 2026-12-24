@@ -3,7 +3,8 @@
 //! names the module behind each word, so a local name still shadows it, and refuses
 //! every sigil with the line that replaces it.
 use super::{Diagnostic, Policy, Spanned, Token, declarations, names::arguments};
-use crate::repair::{Edit, Evidence, Reading};
+use crate::repair::{Edit, Evidence, Known, Reading};
+use crate::project::Held;
 use aiv_transition::show::Message;
 use serde_json::json;
 use std::{
@@ -44,7 +45,7 @@ pub(crate) fn respelled(
     Diagnostic::at(code, module, at as u32, why).because(Evidence::Edits {
         contract,
         options: vec![(String::new(), edits.collect())],
-        known: false,
+        known: Known::No,
     })
 }
 
@@ -205,6 +206,16 @@ pub(super) fn lower(
     tokens: Vec<Spanned>,
     policy: &Policy,
 ) -> Result<(Vec<Spanned>, Sites), Diagnostic> {
+    Held::all(|held| read(module, source, tokens, policy, held))
+}
+
+fn read(
+    module: &str,
+    source: &str,
+    tokens: Vec<Spanned>,
+    policy: &Policy,
+    held: &mut Held,
+) -> Result<(Vec<Spanned>, Sites), Diagnostic> {
     use Token::*;
     for line in declarations(source, &tokens) {
         let (_, bound, _) = bindings(line);
@@ -248,7 +259,7 @@ pub(super) fn lower(
         }
         let at = tokens[first].0 as usize;
         let why = "Aiv has no sigils.";
-        return Err(respelled("P005", module, source, at, why, changes));
+        return Err(respelled("P005", module, source, at, why, changes).likely());
     }
     let lines = declarations(source, &tokens);
     let values = super::patterns::values(&lines);
@@ -256,6 +267,9 @@ pub(super) fn lower(
         written_slot(module, source, line, &values)?;
     }
     let mut out = Vec::with_capacity(tokens.len());
+    let mut hold = |at: u32, why: std::string::String, changes| {
+        held.hold(respelled("P007", module, source, at as usize, why, changes).likely());
+    };
     let mut sites = Sites::new();
     let mut next = lines.iter().peekable();
     let mut scope = ("", 0);
@@ -290,14 +304,8 @@ pub(super) fn lower(
             let range = *at as usize..*stop as usize;
             let why = format!("{word} needs no module.");
             let changes = vec![(range, word.to_owned())];
-            return Err(respelled(
-                "P007",
-                module,
-                source,
-                *at as usize,
-                why,
-                changes,
-            ));
+            hold(*at, why, changes);
+            continue;
         }
         let library = library(name).filter(|_| {
             at >= body
@@ -314,8 +322,8 @@ pub(super) fn lower(
                 && !lines.iter().any(|line| own(&line))
             {
                 let change = vec![(*at as usize..*open as usize, "!".into())];
-                let why = "! denies a condition.";
-                return Err(respelled("P007", module, source, *at as usize, why, change));
+                hold(*at, "! denies a condition.".into(), change);
+                continue;
             }
             if at >= body
                 && let Some((open, LeftParen, _)) = after
@@ -327,8 +335,8 @@ pub(super) fn lower(
             {
                 let why = format!("A call has no space before (, as in {name}(x).");
                 let change = vec![(*end as usize..*open as usize, "".into())];
-                let at = *at as usize;
-                return Err(respelled("P007", module, source, at, why, change));
+                hold(*at, why, change);
+                continue;
             }
             out.push(token.clone());
             continue;
@@ -380,14 +388,8 @@ pub(super) fn lower(
             let text = call(&tokens, i, stop, name, value);
             let why = format!("{name} is called like every function.");
             let changes = vec![(range, text)];
-            return Err(respelled(
-                "P007",
-                module,
-                source,
-                *at as usize,
-                why,
-                changes,
-            ));
+            hold(*at, why, changes);
+            continue;
         }
         if name == "trace" {
             sites.insert(*at, format!("{module}.{function}@{at}"));

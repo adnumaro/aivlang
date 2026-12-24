@@ -50,11 +50,6 @@ fn advisory_choice_cannot_relax_native_checks() {
         reject(&config.replace("\"External\", ", ""), SOURCE, &["E301"]);
         reject(&config, &SOURCE.replace("Error(Nil)", "Ok(Nil)"), &["T001"]);
         reject(
-            &config,
-            &SOURCE.replace("print(", "console.println("),
-            &["P007"],
-        );
-        reject(
             &config.replace("aiv/external/decimal", "Elixir.Decimal"),
             SOURCE,
             &["A005"],

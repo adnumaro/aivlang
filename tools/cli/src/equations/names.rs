@@ -6,8 +6,8 @@ use super::{Diagnostic, Policy, Spanned, Token, canonical, declarations, reserve
 use crate::{
     inputs, once,
     outbound::{self, Destinations},
-    project,
-    repair::{Edit, Evidence, Reading},
+    project::{self, Held},
+    repair::{Edit, Evidence, Known, Reading},
     resources, runtime,
 };
 use aiv_core::{
@@ -162,39 +162,12 @@ impl Index {
     ) -> Result<Self, Diagnostic> {
         let mut index = Self::default();
         let written = |name: &String| policies.get(name).is_none_or(|policy| !policy.generated);
-        for (name, source) in sources.iter().filter(|(name, _)| written(name)) {
-            let mut tokens = scan(name, source)?;
-            reserved::free(source, &mut tokens);
-            no_imports(name, &tokens)?;
-            let lowered = types::lower(name, source, &tokens)?;
-            let lines = declarations(source, &lowered.tokens);
-            let own = variants(source, &lines);
-            index
-                .2
-                .extend(records(&lines).map(|record| (name.clone(), record)));
-            if lowered.data {
-                canonical::surface(name, source, &tokens, true)?;
-                index.0.insert(name.clone(), own);
-            } else {
-                let equations = lines.iter().filter_map(|line| match &line[0].1 {
-                    Token::Name { name } => Some(name.to_string()),
-                    _ => None,
-                });
-                let policy = policies.get(name);
-                let mixed = Mixed {
-                    types: own,
-                    equations: equations.collect(),
-                    exports: policy.is_some_and(|policy| !policy.exports.is_empty()),
-                };
-                if mixed.exports {
-                    // Another module can name these types. It knows no way to build one.
-                    let types = lines.iter().filter_map(|line| declared_type(line));
-                    let types = types.map(|name| (name, Fields::new())).collect();
-                    index.0.insert(name.clone(), types);
-                }
-                index.1.insert(name.clone(), mixed);
+        Held::all(|held| {
+            for (name, source) in sources.iter().filter(|(name, _)| written(name)) {
+                held.pass(index.read(name, source, policies.get(name)))?;
             }
-        }
+            Ok(())
+        })?;
         for path in policies.values().flat_map(|p| &p.imports) {
             if path.starts_with("aiv/")
                 && !index.0.contains_key(path)
@@ -213,6 +186,45 @@ impl Index {
             }
         }
         Ok(index)
+    }
+
+    /// The declarations of one module.
+    fn read(
+        &mut self,
+        name: &str,
+        source: &str,
+        policy: Option<&Policy>,
+    ) -> Result<(), Diagnostic> {
+        let mut tokens = scan(name, source)?;
+        reserved::free(source, &mut tokens);
+        no_imports(name, &tokens)?;
+        let lowered = types::lower(name, source, &tokens)?;
+        let lines = declarations(source, &lowered.tokens);
+        let own = variants(source, &lines);
+        self.2
+            .extend(records(&lines).map(|record| (name.to_owned(), record)));
+        if lowered.data {
+            canonical::surface(name, source, &tokens, true)?;
+            self.0.insert(name.to_owned(), own);
+        } else {
+            let equations = lines.iter().filter_map(|line| match &line[0].1 {
+                Token::Name { name } => Some(name.to_string()),
+                _ => None,
+            });
+            let mixed = Mixed {
+                types: own,
+                equations: equations.collect(),
+                exports: policy.is_some_and(|policy| !policy.exports.is_empty()),
+            };
+            if mixed.exports {
+                // Another module can name these types. It knows no way to build one.
+                let types = lines.iter().filter_map(|line| declared_type(line));
+                let types = types.map(|name| (name, Fields::new())).collect();
+                self.0.insert(name.to_owned(), types);
+            }
+            self.1.insert(name.to_owned(), mixed);
+        }
+        Ok(())
     }
 
     /// web.service generates one domain record per query. Its author names it on
@@ -1176,6 +1188,10 @@ fn refuse(module: &str, source: &str, issues: &[Issue]) -> Diagnostic {
     };
     // Apply from the end, so that earlier offsets stay valid.
     let alike = issues.iter().rev().filter(|issue| issue.code == first.code);
+    let known = match first.edit.is_some() {
+        true => Known::Yes,
+        false => Known::No,
+    };
     let options: Vec<(String, Vec<Edit>)> = if first.edit.is_some() {
         let edits = alike.filter_map(|issue| issue.edit.clone());
         vec![(String::new(), edits.map(|(at, to)| edit(at, to)).collect())]
@@ -1203,7 +1219,7 @@ fn refuse(module: &str, source: &str, issues: &[Issue]) -> Diagnostic {
     report.because(Evidence::Edits {
         contract,
         options,
-        known: false,
+        known,
     })
 }
 

@@ -161,13 +161,11 @@ fn malformed_receivers_keys_and_defaults_are_rejected() {
     ] {
         reject(&format!("main req = {expr}"), JSON, "P004");
     }
-    for expr in [
-        "req@id (0)",
-        "other.\n  req@id",
-        "req@id(1 } fn other() { 2)",
-    ] {
-        reject(&format!("main req = {expr}"), JSON, "P007");
-    }
+    reject("main req = other.\n  req@id", JSON, "P004");
+    reject("main req = req@id(1 } fn other() { 2)", JSON, "P007");
+    // The space goes, so this is a field with a fallback like any other.
+    let spaced = check(project("main = 1\nid req Value = req@id (0)", JSON).path());
+    assert!(spaced.status.success(), "{spaced:?}");
     let deep = format!("main req = req{}", "@key".repeat(16));
     let out = check(project(&deep, JSON).path());
     assert!(out.status.success(), "{out:?}");

@@ -7,7 +7,7 @@ use crate::{
     Diagnostic, contract,
     operation::Sources,
     position,
-    repair::{self, Edit},
+    repair::{self, Edit, Known},
 };
 use aiv_core::build::Target;
 use aiv_transition::{
@@ -16,8 +16,8 @@ use aiv_transition::{
 };
 use std::{ops::Range, path::Path};
 
-// shortcut: one check of the project for each correction. A project that needs more gets
-// the first refusal. Correct several in one check if a real project gets there.
+// shortcut: each round corrects every place that the passes before inference refuse, and one
+// place that only the types show. Correct several of those in a round if a project needs it.
 const ROUNDS: usize = 256;
 
 /// What the Kit corrected in the sources of a project.
@@ -48,6 +48,21 @@ fn accept(
     sources: &mut Sources,
     rules: impl Fn(&mut Sources) -> Result<Checked, Diagnostic>,
 ) -> Result<Checked, (Corrections, Diagnostic)> {
+    match rounds(config, sources, &rules, true) {
+        // A likely correction left its row wrong, so its author decides.
+        Err(None) => rounds(config, sources, &rules, false),
+        checked => checked,
+    }
+    .map_err(|failed| failed.expect("only a likely correction can be in doubt"))
+}
+
+/// Nothing if a likely correction is in doubt. Without `trust` those are refusals.
+fn rounds(
+    config: &str,
+    sources: &mut Sources,
+    rules: impl Fn(&mut Sources) -> Result<Checked, Diagnostic>,
+    trust: bool,
+) -> Result<Checked, Option<(Corrections, Diagnostic)>> {
     let written = Corrections {
         written: sources.clone(),
         text: sources.clone(),
@@ -56,12 +71,18 @@ fn accept(
     let mut done = written.clone();
     let mut first = None;
     let mut last = None;
+    // The place of each likely correction, and whether it states a type.
+    let mut likely: Vec<(String, usize, bool)> = Vec::new();
     for _ in 0..=ROUNDS {
         let mut next = done.text.clone();
-        let checked = rules(&mut next);
-        let error = match checked {
+        let error = match rules(&mut next) {
             // The author expects another result than the corrected program has.
-            Ok(app) if done.any() && !broken_promise(&done.written, &app).is_empty() => break,
+            Ok(app) if done.any() && !broken_promise(&done.written, &app).is_empty() => {
+                if trust {
+                    return Err(None);
+                }
+                break;
+            }
             Ok(app) => {
                 *sources = next;
                 return Ok(Checked {
@@ -71,21 +92,22 @@ fn accept(
             }
             Err(error) => error,
         };
+        let sure = error.how_known();
+        let known = sure == Known::Yes || sure == Known::Likely && trust;
         let edits = mechanical(&error)
-            .filter(|_| error.is_known() && !clauses(config, &error.module) && done.fits(&error));
+            .filter(|_| known && !clauses(config, &error.module) && done.fits(&error));
         let Some(edits) = edits.map(<[Edit]>::to_vec) else {
+            if likely.iter().any(|likely| done.doubts(likely, &error)) {
+                return Err(None);
+            }
             // A library that the Kit installed has no file, and its text shows the place.
             next.retain(|name, _| !done.written.contains_key(name));
             sources.extend(next);
-            return Err((done, error));
+            return Err(Some((done, error.unknown())));
         };
         let place = |at| {
-            (
-                error.code.clone(),
-                error.module.clone(),
-                at,
-                error.message.clone(),
-            )
+            let (code, module) = (error.code.clone(), error.module.clone());
+            (code, module, at, error.message.clone())
         };
         // The same refusal at the same place. The correction did not help.
         if last == Some(place(error.offset as usize)) {
@@ -94,16 +116,98 @@ fn accept(
         let own = edits.iter().filter(|edit| edit.module == error.module);
         last = Some(place(own.fold(error.offset as usize, moved)));
         for edit in edits {
+            for (_, at, _) in likely.iter_mut().filter(|(own, ..)| *own == edit.module) {
+                *at = moved(*at, &edit);
+            }
+            if sure == Known::Likely {
+                let typed = matches!(edit.to.as_str(), "<>" | "print");
+                likely.push((edit.module.clone(), edit.start, typed));
+            }
             done.apply(edit);
         }
         first.get_or_insert(error);
     }
-    Err((written, first.expect("a correction that did not help")))
+    let first = first.expect("a correction that did not help");
+    Err(Some((written, first)))
+}
+
+/// Refusals with a known correction. A pass goes on after each one, so that one round
+/// corrects all of them.
+#[derive(Default)]
+pub(crate) struct Held(Vec<Diagnostic>);
+
+impl Held {
+    /// Read all of something. What was held on the way goes before any other refusal.
+    pub(crate) fn all<T>(
+        read: impl FnOnce(&mut Self) -> Result<T, Diagnostic>,
+    ) -> Result<T, Diagnostic> {
+        let mut held = Self::default();
+        let read = read(&mut held);
+        held.merged().map_or(read, Err)
+    }
+
+    pub(crate) fn hold(&mut self, error: Diagnostic) {
+        self.0.push(error);
+    }
+
+    /// Nothing after a refusal that is held.
+    pub(crate) fn pass<T>(&mut self, read: Result<T, Diagnostic>) -> Result<Option<T>, Diagnostic> {
+        match read {
+            Ok(value) => Ok(Some(value)),
+            Err(error) if error.is_known() => {
+                self.hold(error);
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// One refusal with the corrections of all that are as sure as the surest one.
+    fn merged(&mut self) -> Option<Diagnostic> {
+        let mut all = std::mem::take(&mut self.0);
+        if all.iter().any(|error| error.how_known() == Known::Yes) {
+            all.retain(|error| error.how_known() == Known::Yes);
+        }
+        let mut found: Vec<Edit> = Vec::new();
+        for error in &all {
+            let own = mechanical(error).unwrap_or_default();
+            let end = |edit: &Edit| edit.start + edit.from.len();
+            let apart = |a: &Edit, b: &Edit| {
+                a.module != b.module
+                    || a.start != b.start && (end(a) <= b.start || end(b) <= a.start)
+            };
+            // What is inside another correction comes up again in the next round.
+            if !own.iter().all(|a| found.iter().all(|b| apart(a, b))) {
+                continue;
+            }
+            // Several refusals of one module belong to one text, so the last place goes first.
+            // The corrections of another module can build on each other and stay as they are.
+            let shared = own.iter().any(|a| found.iter().any(|b| a.module == b.module));
+            found.extend(own.iter().cloned());
+            if shared {
+                found.sort_by_key(|edit| std::cmp::Reverse(edit.start));
+            }
+        }
+        let first = all.drain(..).next()?;
+        Some(first.with_edits(found))
+    }
 }
 
 impl Corrections {
     pub(super) fn any(&self) -> bool {
         !self.edits.is_empty()
+    }
+
+    /// Whether a refusal can come from this likely correction: a row that is no Aiv after it,
+    /// or a type that only the correction asks for.
+    fn doubts(&self, (module, at, typed): &(String, usize, bool), error: &Diagnostic) -> bool {
+        let row = |at: usize| position(&self.text[module], at).0;
+        match error.code.as_str() {
+            "P001" | "P003" | "P006" | "P007" => {
+                error.module == *module && row(*at) == row(error.offset as usize)
+            }
+            _ => *typed && error.mismatch(),
+        }
     }
 
     /// Whether each edit still finds its text, in a module that the author wrote.
@@ -135,6 +239,12 @@ impl Corrections {
     pub(crate) fn apply_to(&self, sources: &mut Sources) {
         if self.any() {
             sources.extend(self.text.clone());
+        }
+    }
+
+    pub(crate) fn undo(&self, sources: &mut Sources) {
+        if self.any() {
+            sources.extend(self.written.clone());
         }
     }
 

@@ -1,30 +1,251 @@
-//! A program whose correction the Kit knows for certain is accepted. `check` and `run` say
-//! nothing about it, and `build` leaves the corrected text in the files.
+//! A program whose correction the Kit knows is accepted. `check` and `run` say nothing about
+//! it, and `build` leaves the corrected text in the files.
 use serde_json::{Value, json};
 use std::{
     fs,
+    io::Write,
     path::Path,
-    process::{Command, Output},
+    process::{Command, Output, Stdio},
 };
 use tempfile::TempDir;
 
-const MANIFEST: &str = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n";
+/// A module as its author wrote it, the text that `build` leaves and what it prints.
+const ACCEPTED: &[(&str, &str, &str)] = &[
+    // A name in a body has no word before it.
+    (
+        "shown =\n  let a = \"x\"\n  let b = a <> \"y\"\n  b <> a\n",
+        "shown =\n  a = \"x\"\n  b = a <> \"y\"\n  b <> a\n",
+        "xyx",
+    ),
+    (
+        "shown = pick(1)\npick n = case n\n  1 ->\n    let a = \"x\"\n    a <> a\n  _ -> \"\"\n",
+        "shown = pick(1)\npick n = case n\n  1 ->\n    a = \"x\"\n    a <> a\n  _ -> \"\"\n",
+        "xx",
+    ),
+    // Declarations of types.
+    (
+        "pub type Stage { Paid Held }\nshown = name(Paid)\nname s = case s\n  Paid -> \"p\"\n  Held -> \"h\"\n",
+        "Stage = Paid | Held\nshown = name(Paid)\nname s = case s\n  Paid -> \"p\"\n  Held -> \"h\"\n",
+        "p",
+    ),
+    (
+        "Stage = | Paid(), Held\nshown = name(Held)\nname s = case s\n  Paid -> \"p\"\n  Held -> \"h\"\n",
+        "Stage = Paid | Held\nshown = name(Held)\nname s = case s\n  Paid -> \"p\"\n  Held -> \"h\"\n",
+        "h",
+    ),
+    (
+        "Item = Item(id: String size Int,)\nshown = id(Item(id: \"a\", size: 1))\nid i Item = i.id\n",
+        "Item(id String, size Int)\nshown = id(Item(id: \"a\", size: 1))\nid i Item = i.id\n",
+        "a",
+    ),
+    (
+        "Box = Box(a)\nshown = \"a\" |> Box open\nopen b = case b\n  Box(x) -> x\n",
+        "Box(a) = Box(a)\nshown = \"a\" |> Box open\nopen b = case b\n  Box(x) -> x\n",
+        "a",
+    ),
+    // Headers of equations.
+    (
+        "shown = add(\"a\", \"b\")\nfn add(a: String, b) -> String { a <> b }\n",
+        "shown = add(\"a\", \"b\")\nadd a b = a <> b\n",
+        "ab",
+    ),
+    (
+        "shown!Print,Print = print(\"x\")\n",
+        "shown!Print = print(\"x\")\n",
+        "x",
+    ),
+    (
+        "shown = sign(\"a\")\nsign name String = name <> \"!\"\n",
+        "shown = sign(\"a\")\nsign name = name <> \"!\"\n",
+        "a!",
+    ),
+    (
+        "Item(id String, size Int)\nshown = label(Item(id: \"a\", size: 1))\nlabel item = \"Item \" <> item.id\n",
+        "Item(id String, size Int)\nshown = label(Item(id: \"a\", size: 1))\nlabel item Item = \"Item \" <> item.id\n",
+        "Item a",
+    ),
+    (
+        "Item(id String, size Int)\nshown = ids([Item(id: \"a\", size: 1)])\nids xs = case xs\n  [] -> \"\"\n  [x, ..rest] -> x.id <> ids(rest)\n",
+        "Item(id String, size Int)\nshown = ids([Item(id: \"a\", size: 1)])\nids xs List(Item) = case xs\n  [] -> \"\"\n  [x, ..rest] -> x.id <> ids(rest)\n",
+        "a",
+    ),
+    // Rows.
+    (
+        "shown = size(3)\nsize n =\n  n > 9 => \"big\"\n  otherwise => \"small\"\n",
+        "shown = size(3)\nsize n =\n  n > 9 -> \"big\"\n  _ -> \"small\"\n",
+        "small",
+    ),
+    (
+        "shown = size(3)\nsize n = if n > 9 then \"big\" else if n > 2 then \"some\" else \"few\"\n",
+        "shown = size(3)\nsize n =\n  n > 9 -> \"big\"\n  n > 2 -> \"some\"\n  _ -> \"few\"\n",
+        "some",
+    ),
+    (
+        "shown = size(3)\nsize n = n > 9 -> \"big\"\n  _ -> \"small\"\n",
+        "shown = size(3)\nsize n =\n  n > 9 -> \"big\"\n  _ -> \"small\"\n",
+        "small",
+    ),
+    (
+        "shown = size(3)\nsize n = case n\n    3 ->\n        \"three\"\n    _ -> \"other\"\n",
+        "shown = size(3)\nsize n = case n\n  3 -> \"three\"\n  _ -> \"other\"\n",
+        "three",
+    ),
+    (
+        "shown =\n  \"a\"\n  |> twice()\n  |> twice()\ntwice s = s <> s\n",
+        "shown = \"a\" |> twice twice\ntwice s = s <> s\n",
+        "aaaa",
+    ),
+    (
+        "shown = join(\n  \"a\",\n  \"b\",\n)\njoin a b = a <> b\n",
+        "shown = join(\"a\", \"b\")\njoin a b = a <> b\n",
+        "ab",
+    ),
+    // Calls.
+    (
+        "shown = ready()\nready = \"yes\"\n",
+        "shown = ready\nready = \"yes\"\n",
+        "yes",
+    ),
+    (
+        "shown!Print = greet\ngreet!Print = print(\"hi\")\n",
+        "shown!Print = greet()\ngreet!Print = print(\"hi\")\n",
+        "hi",
+    ),
+    (
+        "shown = join (\"a\", \"b\") <> \"c\"\njoin a b = a <> b\n",
+        "shown = join(\"a\", \"b\") <> \"c\"\njoin a b = a <> b\n",
+        "abc",
+    ),
+    (
+        "shown!Print = print \"a\" <> \"b\"\n",
+        "shown!Print = print(\"a\" <> \"b\")\n",
+        "ab",
+    ),
+    (
+        "shown!Print = console.print(\"a\")\n",
+        "shown!Print = print(\"a\")\n",
+        "a",
+    ),
+    (
+        "shown!Print = println(\"a\")\n",
+        "shown!Print = print(\"a\")\n",
+        "a",
+    ),
+    (
+        "shown!Print = ~p \"a\"\n",
+        "shown!Print = print(\"a\")\n",
+        "a",
+    ),
+    (
+        "shown = say(False)\nsay b =\n  not (b) -> \"no\"\n  _ -> \"yes\"\n",
+        "shown = say(False)\nsay b =\n  !(b) -> \"no\"\n  _ -> \"yes\"\n",
+        "no",
+    ),
+    // Chains.
+    (
+        "shown = twice(twice(\"a\"))\ntwice s = s <> s\n",
+        "shown = \"a\" |> twice twice\ntwice s = s <> s\n",
+        "aaaa",
+    ),
+    (
+        "shown = twice(\"a\") |> twice twice\ntwice s = s <> s\n",
+        "shown = \"a\" |> twice twice twice\ntwice s = s <> s\n",
+        "aaaaaaaa",
+    ),
+    (
+        "shown = \"a\" |> join(\"b\") twice\ntwice s = s <> s\njoin a b = a <> b\n",
+        "shown = \"a\",\"b\" |> join twice\ntwice s = s <> s\njoin a b = a <> b\n",
+        "abab",
+    ),
+    (
+        "shown = \"a\" |> twice\ntwice s = s <> s\n",
+        "shown = twice(\"a\")\ntwice s = s <> s\n",
+        "aa",
+    ),
+    (
+        "shown = say(some)\nsome = \"a\" |> Ok Some\nsay o = case o\n  Some(Ok(s)) -> s\n  _ -> \"\"\nOption(a) = Some(a) | None\n",
+        "shown = say(some)\nsome = Some(Ok(\"a\"))\nsay o = case o\n  Some(Ok(s)) -> s\n  _ -> \"\"\nOption(a) = Some(a) | None\n",
+        "a",
+    ),
+    // Strings.
+    ("shown = 'a';\n", "shown = \"a\"\n", "a"),
+    ("shown = \"a\" ++ \"b\"\n", "shown = \"a\" <> \"b\"\n", "ab"),
+    (
+        "shown = join(\"a\")\njoin s = \"b\" + s\n",
+        "shown = join(\"a\")\njoin s = \"b\" <> s\n",
+        "ba",
+    ),
+    (
+        "shown = say(\"a\")\nsay s = f\"<${s}>\"\n",
+        "shown = say(\"a\")\nsay s = f\"<$s>\"\n",
+        "<a>",
+    ),
+    (
+        "shown = say(1)\nsay n =\n  m = n + 1\n  f\"<$m>\"\n",
+        "shown = say(1)\nsay n =\n  m = n + 1\n  f\"<$m:d>\"\n",
+        "<2>",
+    ),
+    (
+        "shown = say(1)\nsay n = n + 1 |> f\"<$0>\"\n",
+        "shown = say(1)\nsay n = n + 1 |> f\"<$0:d>\"\n",
+        "<2>",
+    ),
+    (
+        "Item(id String, size Int)\nshown = say(Item(id: \"a\", size: 1))\nsay i Item = f\"<$i.id>\"\n",
+        "Item(id String, size Int)\nshown = say(Item(id: \"a\", size: 1))\nsay i Item = i.id |> f\"<$0>\"\n",
+        "<a>",
+    ),
+    // Fields.
+    (
+        "Item(id String, size Int)\nBox(item Item)\nshown = say(\"a\")\nsay id = open(Box(item: Item(id: id, size: 1)))\nopen b = case b\n  Box(item: Item(id, _)) -> id\n",
+        "Item(id String, size Int)\nBox(item Item)\nshown = say(\"a\")\nsay id = Item(id, size: 1) |> Box open\nopen b = case b\n  Box(Item(id, ..)) -> id\n",
+        "a",
+    ),
+    (
+        "shown = #{a: \"x\"} |> find json.kind\nfind r = r@a(null)\n",
+        "shown = #{a: \"x\"} |> find json.kind\nfind r = r@a\n",
+        "string",
+    ),
+];
 
 fn kit(root: &Path, args: &[&str]) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_aivk"));
     command.current_dir(root).args(args).output().unwrap()
 }
 
-fn project(main: &str) -> TempDir {
+/// A project of these modules, each with what it exports.
+fn project(modules: &[(&str, &str, &str)]) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
-    fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(dir.path().join("aiv.toml"), MANIFEST).unwrap();
-    fs::write(dir.path().join("src/main.aivl"), main).unwrap();
+    let names: Vec<_> = modules.iter().map(|(name, ..)| *name).collect();
+    let mut manifest = "entry = \"main\"\n".to_owned();
+    for (name, exports, text) in modules {
+        let own = names
+            .iter()
+            .filter(|other| *other != name && *name == "main");
+        let imports = ["aiv/console", "aiv/json"].iter().chain(own);
+        let imports: Vec<_> = imports.map(|name| format!("{name:?}")).collect();
+        manifest += &format!(
+            "[modules.{name}]\nexports = [{exports}]\nimports = [{}]\ngrants = [\"Print\"]\n",
+            imports.join(", ")
+        );
+        write(&dir, &format!("src/{name}.aivl"), text);
+    }
+    write(&dir, "aiv.toml", &manifest);
     dir
 }
 
-fn main(dir: &TempDir) -> String {
-    fs::read_to_string(dir.path().join("src/main.aivl")).unwrap()
+fn alone(main: &str) -> TempDir {
+    project(&[("main", "\"main\"", main)])
+}
+
+fn write(dir: &TempDir, file: &str, text: &str) {
+    let path = dir.path().join(file);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+fn text(dir: &TempDir, file: &str) -> String {
+    fs::read_to_string(dir.path().join(file)).unwrap()
 }
 
 /// What a command prints. It has to pass and to say nothing beside it.
@@ -32,7 +253,9 @@ fn prints(dir: &TempDir, args: &[&str]) -> String {
     let out = kit(dir.path(), args);
     assert!(
         out.status.success() && out.stderr.is_empty(),
-        "{args:?} {out:?}"
+        "{args:?} {}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
     );
     String::from_utf8(out.stdout).unwrap()
 }
@@ -43,79 +266,322 @@ fn refusal(dir: &TempDir, command: &str) -> String {
     String::from_utf8(out.stderr).unwrap()
 }
 
-/// A program as its author wrote it, the program that `build` leaves and what it prints.
-const ACCEPTED: &[(&str, &str, &str)] = &[
-    // A value takes no parentheses, and an equation with effects takes them.
-    (
-        "main!Print = print(ready())\nready = \"yes\"\n",
-        "main!Print = print(ready)\nready = \"yes\"\n",
-        "yes\n",
-    ),
-    (
-        "main!Print =\n  let _ = greet\n  greet\ngreet!Print = print(\"hi\")\n",
-        "main!Print =\n  let _ = greet()\n  greet()\ngreet!Print = print(\"hi\")\n",
-        "hi\nhi\n",
-    ),
-    // One stage is an ordinary call.
-    (
-        "main!Print = \"yes\" |> print\n",
-        "main!Print = print(\"yes\")\n",
-        "yes\n",
-    ),
-];
+fn changed(before: &str, after: &str) -> usize {
+    let old: Vec<_> = before.lines().collect();
+    let new: Vec<_> = after.lines().collect();
+    if old.len() == new.len() {
+        return old.iter().zip(&new).filter(|(a, b)| a != b).count();
+    }
+    let same = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let rest = old[same..].iter().rev().zip(new[same..].iter().rev());
+    let same = same + rest.take_while(|(a, b)| a == b).count();
+    old.len().max(new.len()) - same
+}
+
+/// `main` prints what each module shows.
+fn all(pick: fn(&(&'static str, &'static str, &'static str)) -> &'static str) -> TempDir {
+    let names: Vec<_> = (0..ACCEPTED.len()).map(|i| format!("m{i:02}")).collect();
+    let row = |(name, (_, right, _)): (&String, &(&str, &str, &str))| match right
+        .contains("shown!Print")
+    {
+        true => format!("  _ = {name}.shown()\n"),
+        false => format!("  _ = print({name}.shown)\n"),
+    };
+    let rows: String = names.iter().zip(ACCEPTED).map(row).collect();
+    let main = format!("main!Print =\n{rows}  print(\"end\")\n");
+    let own = names.iter().zip(ACCEPTED);
+    let own = own.map(|(name, case)| (name.as_str(), "\"shown\"", pick(case)));
+    let modules: Vec<_> = own.chain([("main", "\"main\"", main.as_str())]).collect();
+    project(&modules)
+}
 
 #[test]
-fn a_known_correction_is_accepted_and_left_by_build() {
-    for (wrong, right, output) in ACCEPTED {
-        let (dir, plain) = (project(wrong), project(right));
+fn check_and_run_go_on_with_the_corrected_program_and_build_leaves_it() {
+    let (dir, plain) = (all(|case| case.0), all(|case| case.1));
+    assert_eq!(prints(&dir, &["check"]), prints(&plain, &["check"]));
+    let shown: String = ACCEPTED
+        .iter()
+        .map(|case| format!("{}\n", case.2))
+        .collect();
+    assert_eq!(prints(&dir, &["run"]), format!("{shown}end\n"));
+    let file = |i: usize| format!("src/m{i:02}.aivl");
+    for (i, (wrong, ..)) in ACCEPTED.iter().enumerate() {
+        assert_eq!(text(&dir, &file(i)), *wrong, "only build writes");
+    }
+
+    let built = prints(&dir, &["build"]);
+    let mut lines = built.lines();
+    for (i, (wrong, right, _)) in ACCEPTED.iter().enumerate() {
+        assert_eq!(text(&dir, &file(i)), *right);
+        let count = changed(wrong, right);
+        let unit = if count == 1 { "line" } else { "lines" };
+        let line = lines.next().unwrap();
         assert_eq!(
-            prints(&dir, &["check"]),
-            prints(&plain, &["check"]),
+            line,
+            format!("Corrected {} · {count} {unit}", file(i)),
             "{wrong}"
         );
-        assert_eq!(prints(&dir, &["run"]), *output, "{wrong}");
-        assert_eq!(main(&dir), *wrong, "only build writes");
+    }
+    assert!(lines.next().unwrap().starts_with("Built · "), "{built}");
+    assert_eq!(lines.next(), None);
 
-        let changed = wrong
-            .lines()
-            .zip(right.lines())
-            .filter(|(a, b)| a != b)
-            .count();
-        let lines = if changed == 1 { "line" } else { "lines" };
-        let built = prints(&dir, &["build"]);
-        let first = format!("Corrected src/main.aivl · {changed} {lines}\nBuilt · ");
-        assert!(built.starts_with(&first), "{wrong}\n{built}");
-        assert_eq!(main(&dir), *right);
-        assert!(prints(&dir, &["build"]).starts_with("Built · "), "{right}");
-        assert_eq!(main(&dir), *right);
+    // The corrected text needs no other correction.
+    let again = prints(&dir, &["build"]);
+    assert!(again.starts_with("Built · "), "{again}");
+    for (i, (_, right, _)) in ACCEPTED.iter().enumerate() {
+        assert_eq!(text(&dir, &file(i)), *right);
+    }
+}
+
+#[test]
+fn each_correction_is_accepted_alone() {
+    for (wrong, right, _) in ACCEPTED {
+        let main = match right.contains("shown!Print") {
+            true => "main!Print = one.shown()\n",
+            false => "main!Print = print(one.shown)\n",
+        };
+        let one = |text| project(&[("one", "\"shown\"", text), ("main", "\"main\"", main)]);
+        assert_eq!(
+            prints(&one(wrong), &["check"]),
+            prints(&one(right), &["check"]),
+            "{wrong}"
+        );
+    }
+}
+
+#[test]
+fn a_name_needs_no_module_that_only_one_declares() {
+    let main = "main!Print =\n  said = name(shop.Paid)\n  print(said)\nname s = case s\n  shop.Paid -> \"p\"\n  Held -> \"h\"\n";
+    let dir = project(&[
+        ("shop", "", "pub type Stage { Paid Held }\n"),
+        ("main", "\"main\"", main),
+    ]);
+    let built = prints(&dir, &["build"]);
+    assert!(
+        built.contains("Corrected src/main.aivl · 2 lines\n"),
+        "{built}"
+    );
+    assert!(
+        built.contains("Corrected src/shop.aivl · 1 line\n"),
+        "{built}"
+    );
+    assert_eq!(text(&dir, "src/main.aivl"), main.replace("shop.", ""));
+
+    // Another module declares the same name in another spelling. That one is corrected first,
+    // so the module in front of the name stays.
+    let dir = project(&[
+        ("shop", "", "pub type Stage { Paid Held }\n"),
+        ("work", "", "pub type Step { Paid Done }\n"),
+        ("main", "\"main\"", main),
+    ]);
+    let built = prints(&dir, &["build"]);
+    assert!(!built.contains("src/main.aivl"), "{built}");
+    assert_eq!(text(&dir, "src/main.aivl"), main);
+}
+
+#[test]
+fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
+    for (main, first) in [
+        // Both sides have to be Strings, and `print` takes one.
+        (
+            "main!Print = print(add(1))\nadd n = \"a\" + n\n",
+            "T001 · + adds numbers. <> joins text. Write add n = \"a\" <> n\n  Then T001 at 1: Expected String and found Int.",
+        ),
+        (
+            "main!Print = print(\"a\" + 1)\n",
+            "T001 · + adds numbers. <> joins text. Write main!Print = print(\"a\" <> 1)",
+        ),
+        (
+            "main!Print = print(\"a\" ++ f(1))\nf n = n + 1\n",
+            "P001 · <> joins two Strings. Write main!Print = print(\"a\" <> f(1))",
+        ),
+        (
+            "main!Print = println(1)\n",
+            "T001 · print writes a String. Write main!Print = print(1)",
+        ),
+        // The row is no Aiv after it.
+        (
+            "main!Print = print \"a\" \"b\"\n",
+            "P007 · print is called like every function.",
+        ),
+        // The header says another type than the body gives.
+        (
+            "main!Print = print(\"a\")\nf n Int -> String = n + 1\n",
+            "P007 · The type of the result is inferred. Write f n = n + 1\n  Then f gives Int, and its header says String.",
+        ),
+    ] {
+        let dir = alone(main);
+        let said = refusal(&dir, "build");
+        assert!(said.starts_with(first), "{main}\n{said}");
+        assert_eq!(text(&dir, "src/main.aivl"), main);
+    }
+}
+
+#[test]
+fn what_the_author_has_to_settle_stays_a_refusal() {
+    for (main, first) in [
+        (
+            "main!Print = print(\"a\")\nf type = type + 1\n",
+            "P003 · type is a reserved word",
+        ),
+        (
+            "main!Print = print(\"a\")\nf n = todo\n",
+            "P003 · A missing expression is a hole. Write f n = ?",
+        ),
+        (
+            "main!Print = print(\"a\")\nf n = f\"to {n}\"\n",
+            "P003 · A template names a value as $n.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf n =\n  n > 1 -> 2\n",
+            "P003 · Finish the decision with '_ -> result'.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf r Value = r@rows([])\n",
+            "P004 · A field without a fallback gives its value",
+        ),
+        (
+            "main!Print = print(\"a\"); print(\"b\")\n",
+            "P001 · A row ends without a sign.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf x x' = x + x'\n",
+            "P001 · A String stands in double quotes.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf s = s <> \"!\" |> f\"$0:d\"\n",
+            "T001 · This input is String.",
+        ),
+        // Rows that need a word that is not there, and an `if` over several rows.
+        (
+            "main!Print = print(\"a\")\nf n = match n { 1 -> 2, _ -> 3 }\n",
+            "P0",
+        ),
+        (
+            "main!Print = print(\"a\")\nf a b =\n  a or b -> 1\n  _ -> 2\n",
+            "P003 · or cannot stand here.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf n =\n  if n > 1 then 2\n  else 3\n",
+            "P007 · There is no if.",
+        ),
+        // Only the indentation says which case the last row belongs to.
+        (
+            "main!Print = print(\"a\")\nf a b = case a\n  1 -> case b\n    2 -> 3\n   _ -> 4\n",
+            "P007 · Start declarations at column one.",
+        ),
+        // Two rows that stand apart are no chain.
+        (
+            "main!Print =\n  \"a\" |> print\n  end()\nend!Print = print(\"b\")\n",
+            "P007 · Put the expression or case header on the same line",
+        ),
+        (
+            "A(id Int, a Int)\nB(id Int, b Int)\nmain!Print = print(\"a\")\nf x = x.id\n",
+            "T001 · Reading x.id needs the type of x. A and B have id.",
+        ),
+    ] {
+        let dir = alone(main);
+        let said = refusal(&dir, "build");
+        assert!(said.starts_with(first), "{main}\n{said}");
+        assert_eq!(text(&dir, "src/main.aivl"), main);
     }
 }
 
 #[test]
 fn a_refusal_that_stays_has_its_place_in_the_file() {
-    // Both corrections change the length of their rows, one of them in the refused row.
-    let source = "Item(title String, size Int)\nmain!Print = shown |> print\nshown = title(Item(title: \"a\", size: 1))\ntitle item Item = ready() <> item.titel\nready = \"yes\"\n";
-    let dir = project(source);
+    // The corrections take rows away above it and change the length of its own row.
+    let source = "pub type Item {\n  Item(\n    title: String,\n    size: Int\n  )\n}\nmain!Print =\n  let shown = title(Item(title: \"a\", size: 1))\n  shown |> print\ntitle item Item = ready() <> item.titel\nready = \"yes\"\n";
+    let dir = alone(source);
     let said = refusal(&dir, "check");
     assert!(said.starts_with("T001 · "), "{said}");
-    assert!(said.contains("src/main.aivl:4:35\n"), "{said}");
-    assert!(
-        said.contains("| title item Item = ready() <> item.titel\n"),
-        "{said}"
-    );
-    for silent in ["One stage", "without effects", "Also replace"] {
+    assert!(said.contains("src/main.aivl:10:35\n"), "{said}");
+    let row = "| title item Item = ready() <> item.titel\n";
+    assert!(said.contains(row), "{said}");
+    for silent in [
+        "needs no let",
+        "One stage",
+        "without effects",
+        "Also replace",
+    ] {
         assert!(!said.contains(silent), "{said}");
     }
-    // A failed build leaves the file alone.
+    // A build that ends in a refusal writes no source.
     assert_eq!(refusal(&dir, "build"), said);
-    assert_eq!(main(&dir), source);
+    assert_eq!(text(&dir, "src/main.aivl"), source);
 
     // The repair of the name is an edit of the file as it is, and of nothing else.
-    let report = kit(dir.path(), &["repair"]);
-    let report: Value = serde_json::from_slice(&report.stdout).unwrap();
+    let repair = |args: &[&str]| -> Value {
+        let out = kit(dir.path(), args);
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let report = repair(&["repair"]);
     let found = report["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 1, "{report}");
+    let action = &found[0]["actions"][0];
     let at = source.find("titel").unwrap();
     let edit = json!([{"file":"src/main.aivl", "start":at, "from":"titel", "to":"title"}]);
-    assert_eq!(found[0]["actions"][0]["edits"], edit, "{report}");
+    assert_eq!(action["edits"], edit, "{report}");
+    let (base, id) = (report["base"].as_str(), action["id"].as_str());
+    let applied = repair(&["repair", "--base", base.unwrap(), "--apply", id.unwrap()]);
+    assert_eq!(applied["ok"], true, "{applied}");
+    assert_eq!(
+        text(&dir, "src/main.aivl"),
+        source.replace("titel", "title")
+    );
+}
+
+#[test]
+fn every_message_counts_the_rows_of_the_file() {
+    // Three rows become one above each of these.
+    let head = "pub type Stage {\n  Paid Held\n}\nmain!Print = print(\"a\")\n";
+    let holes = alone(&format!("{head}f n Int = ?\ng n Int = n + ?\n"));
+    let said = refusal(&holes, "check");
+    assert!(said.contains("  5: ? "), "{said}");
+    assert!(said.contains("  6: ? "), "{said}");
+    let json = kit(holes.path(), &["check", "--json"]);
+    let json: Value = serde_json::from_slice(&json.stderr).unwrap();
+    assert_eq!((&json["line"], &json["column"]), (&json!(5), &json!(11)));
+    assert_eq!(json["details"]["holes"][1]["line"], 6, "{json}");
+
+    // A second fault, and a row that only its author can correct.
+    let both = alone(&format!("{head}f n = zz\ng type = 1\nh n = yy\n"));
+    let said = refusal(&both, "check");
+    assert!(said.starts_with("P003 · type is a reserved word"), "{said}");
+    assert!(said.contains("src/main.aivl:6:3\n"), "{said}");
+    assert!(said.contains("Then T001 at 5: zz"), "{said}");
+    assert!(said.contains("Then T001 at 7: yy"), "{said}");
+}
+
+#[test]
+fn a_program_from_stdin_is_corrected_too() {
+    let single = |args: &[&str], source: &str| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_aivk"))
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut input = child.stdin.take().unwrap();
+        input.write_all(source.as_bytes()).unwrap();
+        drop(input);
+        let out = child.wait_with_output().unwrap();
+        [out.stdout, out.stderr].map(|text| String::from_utf8(text).unwrap())
+    };
+    let source = "main!Print =\n  let a = \"x\"\n  print a\n";
+    let [out, err] = single(&["single"], source);
+    assert_eq!((out.as_str(), err.as_str()), ("x\n", ""));
+    // The other refusals keep their order and their place.
+    let [_, err] = single(
+        &["single", "--check"],
+        &source.replace("print a", "print zz"),
+    );
+    assert!(err.starts_with("T001 · zz does not exist."), "{err}");
+    assert!(err.contains("<stdin>:3:9"), "{err}");
+    let traced = source.replace("!Print", "!Trace,Print");
+    let [_, err] = single(&["single", "--check"], &traced);
+    assert!(
+        err.starts_with("E301 · Single input allows only Print."),
+        "{err}"
+    );
 }
