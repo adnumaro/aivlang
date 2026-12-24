@@ -80,14 +80,18 @@ P007 · This String prints $seat as it stands.
     For the characters, write print(f"Seat $$seat")
 ```
 
-A template without any value is refused too, because an ordinary string does the same:
+A template without any value is an ordinary string, so it needs no `f`:
 
 ```aiv
 main!Print = print(f"Hello")
 ```
 
 ```output
-P007 · Omit f on a plain string.
+Hello
+```
+
+```built
+main!Print = print("Hello")
 ```
 
 ## Special characters

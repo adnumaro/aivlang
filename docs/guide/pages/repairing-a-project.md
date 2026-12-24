@@ -55,7 +55,11 @@ A few more examples:
 | `2 * 1.5` | `2.0 *. 1.5` |
 | `n > 1 => "many"` | `n > 1 -> "many"` |
 | `else -> "one"` | `_ -> "one"` |
+| `if n > 1 then "many" else "one"` | a row for each result |
+| `// a comment` | nothing |
 | `Order(id: id, total: 3)` | `Order(id, total: 3)` |
+
+[Forms of other languages](syntax-reference.md#forms-of-other-languages) has more of them.
 
 When any of the three things is not true, the program is refused as always. So the Kit never invents a name, never chooses between two types that fit and never fills in a row that nobody wrote. If the program has another mistake, `aivk check` reports only that one, at its place in your file, and `aivk build` writes nothing.
 

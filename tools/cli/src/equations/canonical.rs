@@ -207,7 +207,10 @@ pub(crate) fn surface(
                 LeftBrace
                     if json
                         && !matches!(prev, Some(Hash | UpName { .. }))
-                        && matches!(rest, [(_, Name { .. } | String { .. }, _), (_, Colon, _), ..]) =>
+                        && matches!(
+                            rest,
+                            [(_, Name { .. } | String { .. }, _), (_, Colon, _), ..]
+                        ) =>
                 {
                     let why = "An object starts with #, as in #{id: x}.";
                     (why, Some((own.start..own.start, "#".into())))
@@ -239,8 +242,7 @@ pub(crate) fn surface(
             match change {
                 Some(change) => {
                     let changes = vec![change];
-                    let refused =
-                        respelled("P007", module, source, at as usize, message, changes);
+                    let refused = respelled("P007", module, source, at as usize, message, changes);
                     held.hold(refused.known());
                 }
                 None => return Err(error(module, at, message)),

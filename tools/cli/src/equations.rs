@@ -568,7 +568,8 @@ pub(crate) fn mark_bindings(source: &str, tokens: Vec<Spanned>, body: bool) -> V
         // A type can go on with `=`. A written `let` is refused with the row that replaces it.
         let other = match first {
             Let => !matches!(line.get(1), Some((_, Equal, _))),
-            first => *first == Equal,
+            // `if n = 1 then`, as in another language, compares.
+            first => matches!(first, Equal | If | Else),
         };
         if inside && top && equal && !arrow && !other {
             out.push((*at, Let, *at));
@@ -966,7 +967,8 @@ fn finished_rows(
             let inside = rows.contains(&(error.offset as usize));
             let layout = matches!(error.code.as_str(), "P001" | "P003" | "P006" | "P007");
             let open = |error: &Diagnostic| crate::project::mechanical(error).is_none();
-            let settled = || faults > 0 && !open(&finished_rows(error.copy(), next, parses, faults - 1));
+            let settled =
+                || faults > 0 && !open(&finished_rows(error.copy(), next, parses, faults - 1));
             inside && layout && open(&error) && !settled()
         })
     };
@@ -1042,19 +1044,37 @@ const PLAIN: &[(&str, &str)] = &[
         "expecting a second list",
         "A list has one ..rest, at its end. An equation that calls itself joins two lists.",
     ),
-    ("after this spread", "A list is missing after the dots, as in [x, ..rest]."),
+    (
+        "after this spread",
+        "A list is missing after the dots, as in [x, ..rest].",
+    ),
     ("a '=' after", "A name is missing its =."),
-    ("an expression after", "An expression is missing after this."),
+    (
+        "an expression after",
+        "An expression is missing after this.",
+    ),
     ("a pattern after", "A pattern is missing after this."),
-    ("a pattern here", "A pattern is a value, a name or a constructor."),
+    (
+        "a pattern here",
+        "A pattern is a value, a name or a constructor.",
+    ),
     ("a type after", "A type is missing after this."),
     ("a value after", "A value is missing after this."),
-    ("a type name here", "The name of a type is missing here. It starts with a capital letter."),
+    (
+        "a type name here",
+        "The name of a type is missing here. It starts with a capital letter.",
+    ),
     ("a lowercase name", "A name starts with a small letter."),
     ("a name here", "A name is missing here."),
-    ("generic parameters", "The arguments of a type are missing here."),
+    (
+        "generic parameters",
+        "The arguments of a type are missing here.",
+    ),
     ("`(` here", "( is missing here."),
-    ("a record update", "A pattern copies no record. Name the fields, as in Order(id, ..)."),
+    (
+        "a record update",
+        "A pattern copies no record. Name the fields, as in Order(id, ..).",
+    ),
 ];
 
 fn plain(text: &str) -> Option<&'static str> {
@@ -1190,15 +1210,7 @@ pub fn parse(
     let lines = declarations(source, &tokens);
     let scope = patterns::Scope::new(&lines, &policy.imports);
     for line in lines {
-        let equation = lower(
-            module,
-            source,
-            line,
-            policy,
-            &mut out,
-            &mut effects,
-            &scope,
-        )?;
+        let equation = lower(module, source, line, policy, &mut out, &mut effects, &scope)?;
         expected.push(Expected::Function(equation));
     }
     let mut ast =
@@ -1315,12 +1327,24 @@ mod tests {
     #[test]
     fn no_text_of_the_parser_speaks_in_the_first_person() {
         let parser = include_str!("../../../compiler/core/src/parse/error.rs");
-        let speaks = |text: &str| ["I was", "I'm", "I don't", "I can't"].iter().any(|i| text.contains(i));
-        let texts = parser.split('"').filter(|text| speaks(text) && !text.contains('\n'));
+        let speaks = |text: &str| {
+            ["I was", "I'm", "I don't", "I can't"]
+                .iter()
+                .any(|i| text.contains(i))
+        };
+        let texts = parser
+            .split('"')
+            .filter(|text| speaks(text) && !text.contains('\n'));
         // Attributes, targets and imports are no part of Aiv.
         let other = [
-            "definition", "target", "attribute", "either `/`", "constant expression",
-            "escape code", "this character", "I was not expecting this",
+            "definition",
+            "target",
+            "attribute",
+            "either `/`",
+            "constant expression",
+            "escape code",
+            "this character",
+            "I was not expecting this",
         ];
         let mut found = 0;
         for text in texts.filter(|text| !other.iter().any(|other| text.contains(other))) {

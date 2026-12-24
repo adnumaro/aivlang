@@ -344,7 +344,10 @@ const CORRECTED: &[(&str, &str)] = &[
         "main!Print = far()",
     ),
     // A row that only imports a module does nothing.
-    ("import domain\nmain = domain.Named(\"a\")", "main = Named(\"a\")"),
+    (
+        "import domain\nmain = domain.Named(\"a\")",
+        "main = Named(\"a\")",
+    ),
     // One field stays positional.
     ("main = Named(label: \"a\")", "main = Named(\"a\")"),
     (

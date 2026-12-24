@@ -12,7 +12,7 @@ This page collects the rules about how to write Aiv: lines, names, literals and 
 - A declaration of a type can continue on the next line, two spaces in.
 - Empty lines and spaces around operators do not change anything.
 - A string has to end on the line on which it starts. Write `\n` for a line break.
-- There are no comments and no import lines.
+- There are no comments and no import lines. `aivk build` takes them away.
 
 The Kit usually knows where a line goes, so `aivk build` joins an expression that somebody cut in two:
 
@@ -75,6 +75,53 @@ Hi Ada!
 main!Print = print(greet("Ada") <> "!")
 greet name = "Hi " <> name
 ```
+
+## Forms of other languages
+
+The Kit also understands these forms, because each one can mean only one thing. A name that the module gives to something else, such as a parameter called `and`, stays a name.
+
+| You write | `aivk build` leaves |
+|---|---|
+| `a and b`, `a or b`, `not a` | `a && b`, `a || b`, `!a` |
+| `true`, `FALSE` | `True`, `False` |
+| `n = 1 -> "one"`, `n === 1`, `n !== 1` | `n == 1 -> "one"`, `n == 1`, `n != 1` |
+| `n rem 3` | `n % 3` |
+| `if n > 1 then "a" else "b"`, `n > 1 ? "a" : "b"` | two rows |
+| `match n { ... }`, `switch n { ... }` | `case n` with its rows |
+| `1 || 2 ->` and `m when m > 4 ->` in a `case` | `1 | 2 ->` and `m if m > 4 ->` |
+| `return line` in the last line of a function | `line` |
+| `[x | rest]`, `[x, ...rest]`, `["Ada"] ++ names` | `[x, ..rest]`, `["Ada", ..names]` |
+| `Order { id: "a", total: 3 }` | `Order(id: "a", total: 3)` |
+| `Error "missing"`, `Err("missing")` | `Error("missing")` |
+| `("a", 1)` | `#("a", 1)` |
+| `List<String>`, `[String]` and `Boolean` as a type | `List(String)`, `Bool` |
+| `board(town: "Lima", gate: "B2")`, in the order of the parameters | `board("Lima", "B2")` |
+
+Here are some of them together:
+
+```aiv
+main!Print = 7, false |> status print
+status minutes late =
+  if late or not minutes = 7 then
+    "Wait"
+  else
+    return_to("gate")
+return_to place = "Go to the " <> place // by name
+```
+
+```output
+Go to the gate
+```
+
+```built
+main!Print = 7, False |> status print
+status minutes late =
+  late || !(minutes == 7) -> "Wait"
+  _ -> return_to("gate")
+return_to place = "Go to the " <> place
+```
+
+Other forms stay refused because they can mean two things. `n mod 3` and `n div 3` round a negative number in different ways, depending on the language. `a & b` can join conditions or bits. A `return` before the last line leaves the rest of the function, and Aiv has no such step.
 
 ## Literals
 

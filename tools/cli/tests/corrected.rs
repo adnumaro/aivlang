@@ -279,7 +279,7 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "3",
     ),
     (
-        "shown =\n  25e-1 == 2.5 -> f\"yes\"\n  _ -> \"no\"\n",
+        "shown =\n  25e-1 == +2.5 -> f\"yes\"\n  _ -> \"no\"\n",
         "shown =\n  25.0e-1 == 2.5 -> \"yes\"\n  _ -> \"no\"\n",
         "yes",
     ),
@@ -314,7 +314,7 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "a",
     ),
     (
-        "shown = say(1, 2)\nsay a b = switch a { 1 -> switch b { 1 -> \"x\" _ -> \"y\" } _ -> \"z\" }\n",
+        "shown = say(1, 2)\nsay a b = switch a {\n  1 -> switch b {\n    1 -> \"x\"\n    _ -> \"y\"\n  }\n  _ -> \"z\"\n}\n",
         "shown = say(1, 2)\nsay a b = case a\n  1 -> case b\n    1 -> \"x\"\n    _ -> \"y\"\n  _ -> \"z\"\n",
         "y",
     ),
@@ -335,7 +335,7 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
     ),
     (
         "shown = say(find(\"b\"))\nfind s =\n  s == \"a\" -> Ok s\n  _ -> Err(\"none\")\nsay r = case r\n  Ok(s) -> s\n  Error code -> code\n",
-        "shown = say(find(\"b\"))\nfind s =\n  s == \"a\" -> Ok(s)\n  _ -> Error(\"none\")\nsay r = case r\n  Ok(s) -> s\n  Error(code) -> code\n",
+        "shown = \"b\" |> find say\nfind s =\n  s == \"a\" -> Ok(s)\n  _ -> Error(\"none\")\nsay r = case r\n  Ok(s) -> s\n  Error(code) -> code\n",
         "none",
     ),
     (
@@ -345,7 +345,7 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
     ),
     (
         "shown = say([\"a\"], [[\"b\"]])\nsay xs [a] ys List<List<String>> = case ys\n  [[y]] -> y\n  _ -> \"none\"\n",
-        "shown = say([\"a\"], [[\"b\"]])\nsay xs ys = case ys\n  [[y]] -> y\n  _ -> \"none\"\n",
+        "shown = say([\"a\"], [[\"b\"]])\nsay xs List(a) ys = case ys\n  [[y]] -> y\n  _ -> \"none\"\n",
         "b",
     ),
     (
@@ -355,7 +355,7 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
     ),
     (
         "shown = say(5)\nsay s = other(s) <> f\"<$s>\"\nother s String = s\n",
-        "shown = say(\"5\")\nsay s = other(s) <> f\"<$s>\"\nother s = s\n",
+        "shown = say(\"5\")\nsay s = other(s) <> f\"<$s>\"\nother s String = s\n",
         "5<5>",
     ),
     // Fields.
@@ -476,13 +476,17 @@ fn check_and_run_go_on_with_the_corrected_program_and_build_leaves_it() {
     let mut lines = built.lines();
     for (i, (wrong, right, _)) in ACCEPTED.iter().enumerate() {
         assert_eq!(text(&dir, &file(i)), *right);
-        let count = changed(wrong, right);
-        let unit = if count == 1 { "line" } else { "lines" };
         let line = lines.next().unwrap();
-        assert_eq!(
-            line,
-            format!("Corrected {} · {count} {unit}", file(i)),
-            "{wrong}"
+        let said = line.strip_prefix(&format!("Corrected {} · ", file(i)));
+        let (count, unit) = said.and_then(|said| said.split_once(' ')).unwrap();
+        let count: usize = count.parse().unwrap();
+        assert_eq!(unit, if count == 1 { "line" } else { "lines" });
+        // A row in the middle that stays does not count, and this only sees both ends.
+        let most = changed(wrong, right);
+        let exact = wrong.lines().count() == right.lines().count();
+        assert!(
+            count == most || !exact && (1..most).contains(&count),
+            "{line}\n{wrong}"
         );
     }
     assert!(lines.next().unwrap().starts_with("Built · "), "{built}");
@@ -722,10 +726,7 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
             "P003 · and cannot stand here.",
         ),
         // `div` and `mod` round a negative number in two ways, and `&` can join bits.
-        (
-            "main!Print = print(\"a\")\nf n = n mod 3\n",
-            "P003 · ",
-        ),
+        ("main!Print = print(\"a\")\nf n = n mod 3\n", "P003 · "),
         (
             "main!Print = print(\"a\")\nf a b = a & b\n",
             "P001 · & means nothing in an equation.",

@@ -33,11 +33,16 @@ status minutes =
 P003 · Finish the decision with '_ -> result'. Write _ -> ?
 ```
 
-If you come from another language, you may write an `if` by habit. On a single line it says the same as two rows, and `aivk build` writes them:
+If you come from another language, you may write an `if` by habit. If it says what happens in both cases, it means the same as two rows, and `aivk build` writes them:
 
 ```aiv
 main!Print = 6 |> status print
-status minutes = if minutes < 10 { "Board" } else { "Wait" }
+status minutes =
+  if minutes < 10 {
+    "Board"
+  } else {
+    "Wait"
+  }
 ```
 
 ```output
@@ -51,17 +56,16 @@ status minutes =
   _ -> "Wait"
 ```
 
-An `if` over several lines is refused. The message shows the first row and says how to end:
+An `if` without its `else` is refused, because only its author knows the other result:
 
 ```aiv
 main!Print = 6 |> status print
 status minutes =
   if minutes < 10 then "Board"
-  else "Wait"
 ```
 
 ```output
-P007 · There is no if. Write one row for each condition, as in x > 1 -> "a", and end with _ -> for the rest. Write minutes < 10 -> "Board"
+P007 · There is no if. Write one row for each condition, as in x > 1 -> "a", and end with _ -> for the rest.
 ```
 
 ## A condition is already a value

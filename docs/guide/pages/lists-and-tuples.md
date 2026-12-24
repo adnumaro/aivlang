@@ -34,17 +34,38 @@ Two dots put values in front of a list that already exists:
 
 This does not change the old list. It gives a new one, because no value in Aiv ever changes.
 
-The dots work only at the end. There is no form that adds a value after the others:
+The dots work only at the end. There is no form that adds a value after a list that has a name:
 
 ```aiv
 main!Print = print("Ready")
-people = [..["Ada", "Bo"], "Cy"]
+people = [..team, "Cy"]
+team = ["Ada", "Bo"]
 ```
 
 ```output
-P003 · I wasn't expecting elements after this
-  Lists are immutable and singly-linked, so to append items to them
-  all the elements of a list would need to be copied into a new list.
+P003 · A list ends with ..rest. Elements go before it, as in [x, ..rest]. An equation that calls itself puts one at the end.
+```
+
+If all the values are in the source, there is nothing to add. The Kit writes them as one list:
+
+```aiv
+main!Print = people |> size print
+people = [..["Ada", "Bo"], "Cy"]
+size names = case names
+  [_, _, _] -> "three"
+  _ -> "another number"
+```
+
+```output
+three
+```
+
+```built
+main!Print = people |> size print
+people = ["Ada", "Bo", "Cy"]
+size names = case names
+  [_, _, _] -> "three"
+  _ -> "another number"
 ```
 
 Two lists are equal if they have the same values in the same order:

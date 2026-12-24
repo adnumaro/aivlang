@@ -191,12 +191,18 @@ Aiv follows every call to find out what a function may do, and here it would not
 
 ## There are no comments
 
+A program with a comment runs, and `aivk build` takes the comment away:
+
 ```aiv
 main!Print = print("Hello") // greet the user
 ```
 
 ```output
-P007 · Keep source free of comments. Use the operation contract for intent.
+Hello
+```
+
+```built
+main!Print = print("Hello")
 ```
 
 Aiv is written by agents, and a comment is a second description that nobody checks. What an operation is for, and what it has to call, can go in [aiv.toml](aiv-toml.md#intent), and Aiv checks the second part.

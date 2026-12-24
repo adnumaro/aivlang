@@ -364,7 +364,8 @@ impl<'a> Reader<'a> {
     fn row_arrow(&self, range: Range<usize>) -> bool {
         use Token::*;
         let end = self.find(range, |i| {
-            matches!(self.tokens[i].1, RArrow | NewLine | LeftBrace) || word(&self.tokens[i]) == "then"
+            matches!(self.tokens[i].1, RArrow | NewLine | LeftBrace)
+                || word(&self.tokens[i]) == "then"
         });
         end.is_some_and(|i| self.tokens[i].1 == RArrow)
     }
@@ -943,7 +944,8 @@ impl<'a> Plain<'a> {
             }
             let next = self.next(i);
             let top = self.top();
-            let closes = |i: usize| matches!(self.tokens[i].1, RightParen | RightSquare | RightBrace);
+            let closes =
+                |i: usize| matches!(self.tokens[i].1, RightParen | RightSquare | RightBrace);
             // A condition of the author stands in a case that the Kit wrote.
             let answer = |i: usize| {
                 let yes = match &self.tokens[i].1 {
@@ -1068,9 +1070,7 @@ impl<'a> Plain<'a> {
                     subject = true;
                     (!self.choices).then_some(Case)
                 }
-                UpName { .. } if answer(i).is_some() => {
-                    (answer(i) == Some(false)).then(fallback)
-                }
+                UpName { .. } if answer(i).is_some() => (answer(i) == Some(false)).then(fallback),
                 token @ Name { .. } => match self.word(i) {
                     "and" if self.operand() => Some(AmperAmper),
                     "or" if self.operand() => Some(VbarVbar),
@@ -1107,7 +1107,9 @@ impl<'a> Plain<'a> {
         let rest = &self.tokens[i..];
         let apart = |(k, t): (usize, &Spanned)| match t.1 {
             RArrow | Else | If | Case | Equal => true,
-            NewLine => self.next(i + k).is_some_and(|i| !continues(&self.tokens[i])),
+            NewLine => self
+                .next(i + k)
+                .is_some_and(|i| !continues(&self.tokens[i])),
             _ => false,
         };
         self.found.last() != Some(&RArrow) && !rest.iter().enumerate().any(apart)

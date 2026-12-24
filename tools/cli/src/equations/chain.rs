@@ -177,7 +177,10 @@ pub(super) fn expand(
                 // `f(_, y)` marks the place of the value, which is the first one here.
                 let first = first.start + 2 * usize::from(marks(&rest[first.clone()]));
                 let text = match first < last.end {
-                    true => format!(",{}", &source[rest[first].0 as usize..rest[last.end - 1].2 as usize]),
+                    true => format!(
+                        ",{}",
+                        &source[rest[first].0 as usize..rest[last.end - 1].2 as usize]
+                    ),
                     false => "".into(),
                 };
                 let input = inputs.last().expect("an input").2 as usize;
@@ -200,7 +203,8 @@ pub(super) fn expand(
             // fail the literal/variable check before its closing parenthesis.
             let args = &rest[n + 1..];
             let end = args.iter().position(|t| t.1 == RightParen).unwrap();
-            let marked = end > 0 && marks(&args[..args[..end].iter().position(|t| t.1 == Comma).unwrap_or(end)]);
+            let marked = end > 0
+                && marks(&args[..args[..end].iter().position(|t| t.1 == Comma).unwrap_or(end)]);
             let plain = &args[(2 * usize::from(marked)).min(end)..end];
             let spaced = *at != rest[n - 1].2;
             if (spaced || marked) && (plain.is_empty() || simple_arguments(plain, false)) {

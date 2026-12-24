@@ -2,8 +2,7 @@
 //! Kit refuses it, so a program without a mistake never asks. The caller parses the text
 //! again and drops the correction if the row is still wrong.
 use super::{
-    Diagnostic, Spanned, Token,
-    scan,
+    Diagnostic, Spanned, Token, scan,
     words::{Change, respelled},
 };
 use std::ops::Range;
@@ -29,9 +28,9 @@ fn comments(module: &str, source: &str, tokens: &[Spanned]) -> Option<Diagnostic
         CommentModule => Some(4),
         _ => None,
     };
-    let found = tokens.iter().filter_map(|(at, token, end)| {
-        Some(*at as usize - slashes(token)?..*end as usize)
-    });
+    let found = tokens
+        .iter()
+        .filter_map(|(at, token, end)| Some(*at as usize - slashes(token)?..*end as usize));
     let found: Vec<_> = found.collect();
     let first = found.first()?.start;
     let changes = without(source, found);
@@ -67,8 +66,13 @@ fn without(source: &str, parts: Vec<Range<usize>>) -> Vec<Change> {
             rows.push((line + before.len()..end, false));
             continue;
         }
-        let end = source[end..].find('\n').map_or(source.len(), |i| end + i + 1);
-        match rows.last_mut().filter(|(above, whole)| *whole && above.end == line) {
+        let end = source[end..]
+            .find('\n')
+            .map_or(source.len(), |i| end + i + 1);
+        match rows
+            .last_mut()
+            .filter(|(above, whole)| *whole && above.end == line)
+        {
             Some((above, _)) => above.end = end,
             None => rows.push((line..end, true)),
         }
@@ -123,7 +127,9 @@ fn spread(tokens: &[Spanned], i: usize) -> Option<Vec<Change>> {
     let none = || std::string::String::new();
     Some(match own.is_empty() {
         true => {
-            let next = tokens.get(close + 2).filter(|_| tokens[close + 1].1 == Comma)?;
+            let next = tokens
+                .get(close + 2)
+                .filter(|_| tokens[close + 1].1 == Comma)?;
             vec![(tokens[dots].0 as usize..next.0 as usize, none())]
         }
         false => vec![(range(dots, open), none()), (range(close, close), none())],
@@ -145,20 +151,49 @@ fn around(tokens: &[Spanned], i: usize) -> Option<usize> {
     })
 }
 
+/// Whether this is the sign of a number and joins nothing.
+fn positive(tokens: &[Spanned], i: usize) -> bool {
+    use Token::*;
+    let before = i
+        .checked_sub(1)
+        .is_some_and(|i| super::rows::ends(&tokens[i].1));
+    let number = matches!(
+        tokens.get(i..i + 2),
+        Some([(_, Plus, end), (at, Int { .. } | Float { .. }, _)]) if end == at
+    );
+    number && !before
+}
+
 /// What a token that cannot stand here has to be.
 pub(super) fn spelled(source: &str, at: usize) -> Option<Found> {
     let tokens = scan("", source).ok()?;
-    let i = tokens.iter().position(|t| t.0 as usize == at && t.2 > t.0)?;
+    let i = tokens
+        .iter()
+        .position(|t| t.0 as usize == at && t.2 > t.0)?;
+    // `x !== 1` has a sign too much, which makes the rest of its row hard to read.
+    let row = super::explain::row(&tokens, i);
+    let row = tokens[row..].split(|t| t.1 == Token::NewLine).next()?;
+    let signs = row.windows(2).filter(|pair| {
+        pair[0].1 == Token::NotEqual && pair[1].1 == Token::Equal && pair[0].2 == pair[1].0
+    });
+    let signs = signs.map(|pair| (pair[1].0 as usize..pair[1].2 as usize, "".into()));
+    let signs: Vec<Change> = signs.collect();
+    if !signs.is_empty() {
+        return Some(("Two signs compare, as in x != 1.", signs));
+    }
     if tokens[i].1 != Token::Equal {
         return token(source, &tokens, i);
     }
     // Two values without a sign between them. The refusal gives the place of the equation.
-    let rest = tokens[i + 1..].iter().position(|t| t.0 == t.2 || source[..t.0 as usize].ends_with('\n'));
+    let rest = tokens[i + 1..]
+        .iter()
+        .position(|t| t.0 == t.2 || source[..t.0 as usize].ends_with('\n'));
     let end = rest.map_or(tokens.len(), |rest| i + 1 + rest);
-    let beside = |i: &usize| {
-        super::rows::ends(&tokens[*i - 1].1) && super::rows::starts(&tokens[*i].1)
-    };
-    (i + 2..end).filter(beside).find_map(|i| token(source, &tokens, i))
+    let beside =
+        |i: &usize| super::rows::ends(&tokens[*i - 1].1) && super::rows::starts(&tokens[*i].1);
+    (i + 2..end)
+        .filter(beside)
+        .find_map(|i| token(source, &tokens, i))
 }
 
 fn token(source: &str, tokens: &[Spanned], i: usize) -> Option<Found> {
@@ -176,19 +211,14 @@ fn token(source: &str, tokens: &[Spanned], i: usize) -> Option<Found> {
             Some(("A list writes its elements without a list inside.", changes))
         }
         VbarVbar => replace("A pattern joins its alternatives with |.", "|"),
-        // `x !== 1`
-        NotEqual if matches!(after, Some((next, Equal, _)) if *next as usize == own.end) => {
-            let change = (own.end..own.end + 1, "".into());
-            Some(("Two signs compare, as in x != 1.", vec![change]))
-        }
         Name { name } if name == "when" && operand => {
             replace("A pattern has its condition after if.", "if")
         }
         Name { name } if name == "rem" && operand => replace("The remainder is %.", "%"),
-        Plus if !operand
-            && matches!(after, Some((next, Int { .. } | Float { .. }, _)) if *next as usize == own.end) =>
-        {
-            replace("A positive number has no sign.", "")
+        // `x == +1`. The refusal can be at the sign before it.
+        _ if let Some(plus) = (i..=i + 1).find(|i| positive(tokens, *i)) => {
+            let range = tokens[plus].0 as usize..tokens[plus].2 as usize;
+            Some(("A positive number has no sign.", vec![(range, "".into())]))
         }
         // `...rest`, as in other languages.
         Dot if matches!(before, Some((_, DotDot, end)) if *end as usize == at) => {
@@ -213,14 +243,19 @@ fn token(source: &str, tokens: &[Spanned], i: usize) -> Option<Found> {
                 _ => Some(i).filter(pair)?,
             };
             let start = tokens[open].0;
-            let called = open.checked_sub(1).is_some_and(|i| super::rows::ends(&tokens[i].1));
+            let called = open
+                .checked_sub(1)
+                .is_some_and(|i| super::rows::ends(&tokens[i].1));
             let hashed = open.checked_sub(1).is_some_and(|i| tokens[i].1 == Hash);
             let (_, close) = elements(tokens, open)?;
             // Before a pipe the parentheses can hold several inputs.
             let fed = matches!(tokens.get(close + 1), Some((_, Pipe, _)));
             (tokens[open].1 == LeftParen && !called && !hashed && !fed).then(|| {
                 let place = start as usize..start as usize;
-                ("A tuple starts with #, as in #(\"B\", 7).", vec![(place, "#".into())])
+                (
+                    "A tuple starts with #, as in #(\"B\", 7).",
+                    vec![(place, "#".into())],
+                )
             })
         }
         // `25e-1`
@@ -241,11 +276,20 @@ fn token(source: &str, tokens: &[Spanned], i: usize) -> Option<Found> {
         {
             let alone = matches!(
                 after,
-                None | Some((_, NewLine | RArrow | RightParen | RightSquare | Comma | If, _))
+                None | Some((
+                    _,
+                    NewLine | RArrow | RightParen | RightSquare | Comma | If,
+                    _
+                ))
             );
             let text = format!("({})", &source[own.clone()]);
             let range = before?.2 as usize..own.end;
-            alone.then(|| ("A constructor has its value in parentheses, as in Ok(x).", vec![(range, text)]))
+            alone.then(|| {
+                (
+                    "A constructor has its value in parentheses, as in Ok(x).",
+                    vec![(range, text)],
+                )
+            })
         }
         _ => None,
     }
@@ -256,17 +300,25 @@ pub(super) fn field(source: &str, at: usize) -> Option<Found> {
     use Token::*;
     let tokens = scan("", source).ok()?;
     let i = tokens.iter().position(|t| t.0 as usize == at)?;
-    let (before, sign, next) = (tokens.get(i.checked_sub(1)?)?, &tokens[i], tokens.get(i + 1)?);
+    let (before, sign, next) = (
+        tokens.get(i.checked_sub(1)?)?,
+        &tokens[i],
+        tokens.get(i + 1)?,
+    );
     match (&sign.1, &next.1) {
         (At, Name { .. }) if super::rows::ends(&before.1) => {
             let gaps = [before.2 as usize..at, sign.2 as usize..next.0 as usize];
             let changes = gaps.into_iter().filter(|gap| !gap.is_empty());
             let changes: Vec<_> = changes.map(|gap| (gap, "".into())).collect();
-            (!changes.is_empty()).then_some(("Write the field without spaces, as in req@id.", changes))
+            (!changes.is_empty())
+                .then_some(("Write the field without spaces, as in req@id.", changes))
         }
         (At, String { value }) if super::canonical::field(value) => {
             let range = next.0 as usize..next.2 as usize;
-            Some(("A field has no quotes, as in req@id.", vec![(range, value.to_string())]))
+            Some((
+                "A field has no quotes, as in req@id.",
+                vec![(range, value.to_string())],
+            ))
         }
         _ => None,
     }
@@ -288,11 +340,18 @@ pub(super) fn joined(source: &str, at: usize) -> Option<Vec<Change>> {
     let text = format!("{}, {rest}", &source[..at]);
     let tokens = scan("", &text).ok()?;
     let sign = tokens.iter().position(|t| t.0 as usize == at)?;
-    let close = sign.checked_sub(1).filter(|i| tokens[*i].1 == RightSquare)?;
+    let close = sign
+        .checked_sub(1)
+        .filter(|i| tokens[*i].1 == RightSquare)?;
     let open = around(&tokens, close)?;
     let (own, _) = elements(&tokens, open)?;
     let spreads = own.iter().any(|element| tokens[element.start].1 == DotDot);
-    let ends = |i: usize| matches!(tokens.get(i), None | Some((_, NewLine | RightParen | Comma | Pipe, _)));
+    let ends = |i: usize| {
+        matches!(
+            tokens.get(i),
+            None | Some((_, NewLine | RightParen | Comma | Pipe, _))
+        )
+    };
     if own.is_empty() || spreads {
         return None;
     }
@@ -304,7 +363,8 @@ pub(super) fn joined(source: &str, at: usize) -> Option<Vec<Change>> {
         }
         (_, LeftSquare, after) => {
             let (more, close) = elements(&tokens, sign + 1)?;
-            (!more.is_empty() && ends(close + 1)).then(|| vec![(range.start..*after as usize, ", ".into())])
+            (!more.is_empty() && ends(close + 1))
+                .then(|| vec![(range.start..*after as usize, ", ".into())])
         }
         _ => None,
     }
