@@ -281,8 +281,8 @@ left!Read = case store.get("seats")
 - The first use pays for the whole computation. In a service, that is the first request that needs the value.
 - The value stays in memory until the program ends. Nothing removes it, and a value that is used once stays too.
 - A kept value that holds another one has a copy of it. If `pair` is `#(fares, 1)`, the program keeps the dictionary twice.
-- A later use looks the value up. On a Mac with OTP 29 that took between 25 and 30 nanoseconds, and a constant took 1. A loop that uses the name millions of times can give it a name of its own before it starts.
-- The first uses of 10,000 small values took 11 milliseconds together. The last one took 1 microsecond, as the first did, and the longest took less than half a millisecond.
+- A later use looks the value up. On a Mac with OTP 29 that took between 23 and 30 nanoseconds, and a constant took 1. A loop that uses the name millions of times can give it a name of its own before it starts.
+- The first uses of 10,000 small values took about 10 milliseconds together. The last one took 1 microsecond, as the first did, and the longest took less than half a millisecond.
 - OTP reserves 1 GB for the constants of all modules and the kept values together. A program that needs more stops. The option `+MIscs` of Erlang reserves more.
 - A list can name about a thousand kept values. The Erlang compiler refuses a longer one, and the Kit reports `B002`. It does the same with a list of more than a thousand calls.
 
