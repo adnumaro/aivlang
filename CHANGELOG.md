@@ -26,6 +26,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Two limits remain. The Kit cannot tell whether anybody read a line that the pipe had already taken. And a program that prints after its reader has closed the output still fails with a stack trace of Erlang. After it, `aivk run` prints `R001 · The program exited with exit status: 127.` and ends with 1.
 
+- The helps for `E201` and `E208` say which call of the path to remove and why. The path of `E201` starts at the exported function, and its last call is where the effect comes from. The path of `E208` starts at the private function that the question is about, and its first call is where that function gets the effect.
+
 ## 0.3.0-dev.25
 
 This version changes what a built program does with a definition without parameters. No source has to change.

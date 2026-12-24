@@ -93,14 +93,17 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert!(style.contains("f(x)") && !style.contains("dition"));
     let effect = success(dir.path(), &["teach", "--error", "E201"]);
     assert!(effect.contains("name it in its header, as in main!Print = print(text)"));
+    // Each path starts somewhere else, so each help says which call it means and why.
+    assert!(effect.contains("remove the last call of the path in the message. The path starts at the exported function, and its last call is where the effect comes from."));
+    assert!(effect.contains("public contract or conditional store, that is the call to the function before those words"));
     assert!(effect.contains("as with aivk fill, use an operation without that effect"));
     let unknown = success(dir.path(), &["teach", "--error", "E204"]);
     assert!(unknown.contains("does not know the effects"));
     let notice = success(dir.path(), &["teach", "--error", "E208"]);
     assert!(notice.contains("The program is accepted"));
-    assert!(notice.contains("It does not ask about a new function, and aivk single never asks."));
+    assert!(notice.contains("The Kit asks once, and never about a new function or in aivk single."));
     assert!(notice.contains("Is the effect intended in all of them? If it is, do nothing"));
-    assert!(notice.contains("If it is not, remove the first call of the path."));
+    assert!(notice.contains("remove the first call of the path. The path starts at the private function, which gets the effect in that call."));
     assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("[inputs]"));
     assert!(fs::read_dir(dir.path()).unwrap().next().is_none());
 }

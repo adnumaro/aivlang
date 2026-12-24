@@ -1223,10 +1223,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Compare argument order and result types with the checked interface. Verify every case branch returns the same type. Preview fixes with aivk repair PROJECT."
         }
         "E201" => {
-            "An exported function has an effect that its header does not name. The message shows the calls that lead to it. If the function is meant to have the effect, name it in its header, as in main!Print = print(text). If it is not, remove the call at the end of that path. If the header has to stay as it is, as with aivk fill, use an operation without that effect."
+            "An exported function has an effect that its header does not name. If that is intended, name it in its header, as in main!Print = print(text). If not, remove the last call of the path in the message. The path starts at the exported function, and its last call is where the effect comes from. If the path ends with public contract or conditional store, that is the call to the function before those words. If the header has to stay, as with aivk fill, use an operation without that effect."
         }
         "E208" => {
-            "An edit gave a private function an effect that its header does not name. The message shows the calls that lead to it and the functions that have it too. Is the effect intended in all of them? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the first call of the path. The program is accepted in both cases. The Kit asks once. It does not ask about a new function, and aivk single never asks."
+            "An edit gave a private function an effect that its header does not name. The message shows the path to it and the functions that have it too. Is the effect intended in all of them? If it is, do nothing, because aivk build writes it in the headers, or name it there. If not, remove the first call of the path. The path starts at the private function, which gets the effect in that call. The program is accepted. The Kit asks once, and never about a new function or in aivk single."
         }
         "E204" => {
             "The Kit does not know the effects of the function that the message names, so it refuses every call to it. Call another operation. aivk context MODULE lists the operations that a module can call, with their effects."
