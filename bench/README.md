@@ -17,6 +17,8 @@ just cold-check
 - Tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench) holds the trials since dev.12. Its recipes are `bench-check`, `cold-check`, `chain-check`, `decision-check`, `parcels-check`, `stock-check`, `readings-check` and `revision-check`. `bench-check` needs stock Gleam and Go.
 - Tag [v0.2.0-dev.11](https://github.com/adnumaro/aivlang/tree/v0.2.0-dev.11/bench) holds the trials through dev.11 and their Python scripts. Run `just bench-check` there with uv, Gleam, Go, Elixir and Clang.
 
+The trial of [nine authors and three outside services](outside-services/README.md) used the Kits of v0.3.0-dev.12 and v0.3.0-dev.3. Its record holds the task, the protocol and the measures, and no program to replay.
+
 A replay runs saved answers. It makes no model call and is not a new trial. Review a saved program before you run it. The scripts use temporary directories but provide no sandbox.
 
 ## Run a check of this tree

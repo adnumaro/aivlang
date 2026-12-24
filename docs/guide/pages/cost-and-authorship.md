@@ -18,7 +18,7 @@ These assumptions are about who writes a program in Aiv and how much work it tak
 
 **Why we think so.** The programs are short, the Kit finds many mistakes before anything runs, and the messages say what to write instead.
 
-**What we have seen so far.** The small trials that we have do not support it. They used earlier versions of Aiv. In one, agents wrote and then changed the same program in Aiv, Go and Python. With our first lessons, some of those who used Aiv did not finish. With a better lesson all of them did, as in Go and Python, and Aiv still needed the most text. In another, Aiv and Gleam came out almost the same when both had the same library.
+**What we have seen so far.** The trials that we have do not support it. In the latest one, agents that had never seen Aiv wrote a program that uses three public services. All of them delivered the right output, in Aiv and in TypeScript. Those who used Aiv needed about five times as many input tokens, and roughly between a sixth and a third of those went into learning the language. The model already knew TypeScript. In earlier trials with small programs, Aiv needed more text than Go and Python, and about the same as Gleam when both had the same library.
 
 **What would settle it.** Give new tasks to agents that have not seen them, in Aiv and in another language with an equally good library. Count everything for each accepted change: lessons, failed attempts, repairs and tools.
 
@@ -32,7 +32,7 @@ This one is our example in [What counts as an assumption](what-counts-as-an-assu
 
 **Why we think so.** There is less to choose and less to learn. Every example that an agent sees looks like the program that it has to write.
 
-**What we have seen so far.** The Kit refuses the other ways and shows the accepted one. Nobody has compared agents that work like this with agents that can choose.
+**What we have seen so far.** The Kit refuses the other ways and shows the accepted one. In our latest trial, each of the three agents that wrote the current syntax began with calls inside calls, which Aiv refuses. They corrected that after one or two more checks. Nobody has compared agents that work like this with agents that can choose.
 
 **What would settle it.** The same tasks for two groups, one with a single way and one with several, counting the mistakes and the repairs of each.
 
@@ -42,7 +42,7 @@ This one is our example in [What counts as an assumption](what-counts-as-an-assu
 
 **Why we think so.** Most tasks use a small part of the language.
 
-**What we have seen so far.** The first answer is shorter. It can also lead to more questions and more repairs, and we have not measured the whole.
+**What we have seen so far.** In our latest trial, new agents did not stay with the lessons. They also opened chapters of the product book, and that took between two and nine times as much reading as the lessons. One of them searched and read only parts, and delivered the same result as one that read whole files. We have not compared them with agents that read a manual first.
 
 **What would settle it.** The same tasks with both ways of learning, counting all that was read until the change was accepted.
 

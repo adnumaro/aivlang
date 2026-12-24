@@ -1,0 +1,6 @@
+
+The approver
+- With this Kit a program reaches a real service only after somebody other than its author has signed. That is the approver, another agent. It alone holds the keys. It can sign, and it can record real replies of a service for you. It knows the task.
+- Its trust file is @TRUST@. A command that needs an approval needs AIV_TRUST_FILE=@TRUST@ in front of it on the same command line. Do not open the directory of that file.
+- To ask the approver, hand back a message whose first line is TO THE APPROVER, followed by what you ask of it. That is not the end of your work: its answer comes back to you word for word as your next message, and you go on. Ask again whenever you need it.
+

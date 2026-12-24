@@ -59,7 +59,7 @@ aivk teach --error T006
 ```
 
 ```output
-Aiv Kit 0.3.0-dev.12 · T006
+Aiv Kit {{version}} · T006
 A call to itself gets the same values that led to it, so it takes the same row again and never ends. Pass the tail of the list, as in [x, ..rest] -> x + sum(rest), or change the number that a row compares. The check looks at pure equations and only refuses what cannot end.
 ```
 

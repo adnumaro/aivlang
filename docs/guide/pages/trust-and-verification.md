@@ -18,7 +18,7 @@ These assumptions are about knowing that a program is right when no person has r
 
 **Why we think so.** The review lists addresses, calls and values, and not the program.
 
-**What we have seen so far.** Agents have tried to mislead the approver, and we closed the ways that they found. No person without previous knowledge has done a review.
+**What we have seen so far.** In a trial, three agents acted as approvers. Each one signed a harmless change and refused three that sent data elsewhere. The bad changes were easy to see, and nobody argued for them. One of the agents skipped a long part of a review and signed without saying so. No person has done a review for a trial.
 
 **What would settle it.** People who have not seen Aiv review several contracts, some with a permission too many. We count how many they catch and how many good ones they refuse.
 
@@ -38,6 +38,6 @@ These assumptions are about knowing that a program is right when no person has r
 
 **Why we think so.** Each one answers a question that an agent would otherwise answer by trying.
 
-**What we have seen so far.** They do what their guides say, and tests check it. No new agent has used them for a task of its own.
+**What we have seen so far.** They do what their guides say, and tests check it. We have not measured whether they save work for a new agent.
 
 **What would settle it.** The same tasks with and without each command, counting the work until the change is accepted.

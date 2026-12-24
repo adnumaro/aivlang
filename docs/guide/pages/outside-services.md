@@ -120,7 +120,7 @@ An answer that you have stored does not change when the service does. If the ser
 
 The program does not open a connection. The host does it, and it accepts only HTTPS with a valid certificate for the name in the description. It does not follow a redirect. An answer that is too long, or that repeats the credential, does not reach the program.
 
-This has been tried with servers on the same machine. No real provider has been called.
+Outside our own tests, console programs have called three public services this way. Nobody has tried it with a service that takes payments.
 
 A program like this one loses what it knows when it stops. If the call is the consequence of something that a person decided, use a queue. The [next guide](delivery-and-recovery.md) is about that.
 

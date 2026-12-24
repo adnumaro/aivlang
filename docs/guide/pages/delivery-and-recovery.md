@@ -144,7 +144,7 @@ A test makes up orders of events, such as a crash or a change of mind at a bad m
 - A person can take the decision back while the request is on its way. The charge happens, and the report says so.
 - A database restored from an old copy does not know what was sent after that copy. It sends those requests again, with the same key. Whether that charges twice depends on the service.
 - If the key of the queue is lost, it cannot read its own notes.
-- It has been tried with a server on the same machine. No real provider and no real restart of a database have been tried.
+- The queue has been tried with a server on the same machine. It has not been tried with a service that somebody else runs, nor with a real restart of a database.
 
 ## Telling the readers
 

@@ -6,7 +6,7 @@ Aiv checks two questions separately. What effects can a function cause, includin
 
 ## Edition 3
 
-Read [equations and properties](equations.md) for the grammar and [lesson selection](topics.md) for task-specific examples. A new project uses edition 3. Aiv determines visibility from the policy. A qualified reference can select one approved import. The existing expression checker still supplies much of the type and pattern system. The function forms in earlier chapters describe ordinary modules. Use one declaration style per module.
+Read [equations and properties](equations.md) for the grammar and [lesson selection](topics.md) for task-specific examples. A new project of that release used edition 3. Aiv has no editions today, and the Kit refuses a manifest with an `edition` line (A000). Aiv determines visibility from the policy. A qualified reference can select one approved import. The existing expression checker still supplies much of the type and pattern system. The function forms in earlier chapters describe ordinary modules. Use one declaration style per module.
 
 ```sh
 ./bin/aivk teach --function --loops --conditions
@@ -202,7 +202,7 @@ This returns `#(Ok("draft"), 0)`. Replacing the tuple key in the lookup with a s
 
 ### Editions and grouping
 
-Omitting `edition` or setting `edition = 1` in the top level of `aiv.toml` selects the stable grammar of this preview. New projects specify 1. Any unsupported value fails with `A000`. Experimental edition 2 accepts a single parenthesized expression in a body or clause guard, including nested groups. For example, `(5 - 2) * 4` evaluates to 12. Tuples retain `#(x, y)`. Empty groups, comma groups and statement sequences in parentheses produce `P001`. Grouping cannot conceal a forbidden effect or change type checking.
+Omitting `edition` or setting `edition = 1` in the top level of `aiv.toml` selected the stable grammar of that preview. New projects specified 1. The Kit of today refuses any `edition` line with `A000`. Experimental edition 2 accepted a single parenthesized expression in a body or clause guard, including nested groups. For example, `(5 - 2) * 4` evaluates to 12. Tuples retain `#(x, y)`. Empty groups, comma groups and statement sequences in parentheses produce `P001`. Grouping cannot conceal a forbidden effect or change type checking.
 
 In edition 2, put the opening parenthesis of a call on the same line as the callee. A group on the next line starts a new expression, so a binding such as `let x = 1` can precede `(x + 2) * 3`. Recheck multi-line calls before opting in. The [standard Gleam parser](../../compiler/core/src/parse.rs) remains available unchanged through its original entry point. The [archived first-draft replay](../../bench/edition/README.md) measures the limited benefit.
 

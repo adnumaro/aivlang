@@ -57,7 +57,7 @@ Each assumption has the same four parts. Here is one of ours in full.
 
 **Why we think so.** Today an agent learns Aiv from the Kit while it works, and that lesson costs tokens in every session. A trained model would not need it. Aiv also gives the author fewer spellings to choose from.
 
-**What we have seen so far.** Nothing yet. No model has been trained on Aiv, and nobody has measured this.
+**What we have seen so far.** No model has been trained on Aiv, so nobody has measured this. In our latest trial, roughly between a sixth and a third of the input tokens of new agents went into learning the language.
 
 **What would settle it.** Train a model on Aiv. Give the same tasks to it and to a model that writes a language designed for people, with tests that neither of them has seen. Compare the total cost of each accepted change, and count the failed attempts and the repairs.
 

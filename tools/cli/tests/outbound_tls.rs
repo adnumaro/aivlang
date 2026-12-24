@@ -1077,10 +1077,9 @@ fn the_kit_records_a_provider_that_nobody_described() {
         said.contains("Approved · gateway · alice ") && !said.contains("Advisory"),
         "{said}"
     );
-    assert!(
-        said.contains("Unsealed · gateway · recorded since the seal: charge.no"),
-        "{said}"
-    );
+    assert!(!said.contains("seal"), "{said}");
+    let said = trusted(&provider, &["check", "--json"]);
+    assert!(said.contains(r#""unsealed":["charge.no"]"#), "{said}");
     // A real place takes a trusted approval and a recorder's key, before any
     // connection.
     fill_form(

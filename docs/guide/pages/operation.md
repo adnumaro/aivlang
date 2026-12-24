@@ -8,7 +8,7 @@ These assumptions are about services that run for real people. So far, every ser
 
 **Why we think so.** We tested it with a server whose answers get lost, and we stopped our own process at bad moments too.
 
-**What we have seen so far.** Those tests pass. The server was ours and ran on the same machine. Nobody has contacted a real provider.
+**What we have seen so far.** Those tests pass. The server was ours and ran on the same machine. Small console programs have called public services on the internet, but without the queue.
 
 **What would settle it.** A provider with a test account, real failures of the network and a comparison between its list of charges and ours.
 

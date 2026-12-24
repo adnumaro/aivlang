@@ -60,6 +60,8 @@ None of this says that a program does what you wanted. A rule can have the right
 - A program can call a service. There is no support for notices that the service sends on its own, such as one about a payment.
 - Nothing starts the deliveries at a fixed time, and nobody is told when one needs a person. You have to run the command and read its answer.
 - A contract cannot limit a value, such as the highest amount of a payment.
+- The path of a call cannot hold some characters, such as a colon. A text with one has to be an input, and the contract then allows any text there.
+- The review of a contract shows each recorded answer in full, so it can be too long to read with care.
 - Restoring an old version of a project together with its signature is accepted.
 
 ### Other targets

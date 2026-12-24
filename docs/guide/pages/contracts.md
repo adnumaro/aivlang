@@ -2,7 +2,7 @@
 
 In this guide we describe a service outside our program, such as one that takes payments, and somebody else approves that description.
 
-> **Experiment.** Contracts have been tried only with invented data and with servers on the same machine, never with a real provider.
+> **Experiment.** Outside our own tests, contracts have been tried in one small program that calls three public services. No product uses them.
 
 ## Why a contract
 
@@ -21,7 +21,7 @@ So the description lives in files of its own, in the folder `contracts`. Another
 
 ## Filling in the form
 
-The first file is a form. Only the Kit writes it, so an author cannot invent a field or misspell one. `aivk form` shows what is missing. We ask for a service that we call `gateway`:
+The first file is a form. Only the Kit writes it, so an author cannot invent a field or misspell one. `aivk form` takes the name of the service and the folder of the project, and shows what is missing. We call our service `gateway`:
 
 ```toml
 entry = "main"
@@ -37,8 +37,7 @@ main!Print = print("Ready")
 ```
 
 ```run
-cd shop
-aivk form gateway
+aivk form gateway shop
 ```
 
 ```output
@@ -58,18 +57,34 @@ Fill in one command: aivk form gateway host=.. Ask about a field: aivk form gate
 A `?` marks a field without a value, and after it comes what the field accepts. The same command fills it in. Here we describe the service and one call, `charge`:
 
 ```run
-cd shop
-aivk form gateway host=pay.example.com port=443 timeout_ms=5000 max_bytes=65536 secret_env=GATEWAY_KEY test_loopback=false body=json fixed=none error=Problem
-aivk form gateway charge.method=POST charge.path=/v1/charges charge.reply=Charge charge.accept=200 charge.refuse=402
+aivk form gateway shop host=pay.example.com port=443 timeout_ms=5000 max_bytes=65536 secret_env=GATEWAY_KEY test_loopback=false body=json fixed=none error=Problem
+aivk form gateway shop charge.method=POST charge.path=/v1/charges charge.reply=Charge charge.accept=200 charge.refuse=402
 ```
 
 ```output
 gateway · 10 of 10 filled.
 No call yet. Give one a name: aivk form gateway CALL.method=..
-gateway · 17 of 17 filled.
+gateway · 16 of 17 filled · left: charge.inputs
+charge.inputs=ChargeInput · Declare it in contracts/outbound/gateway.aivl, or give none if the call sends nothing.
 ```
 
-`secret_env` is the name of the variable that will hold the credential. The credential itself never goes into the project.
+`secret_env` is the name of the variable that will hold the credential. The credential itself never goes into the project. The last lines say what is still open: nobody has said what the call sends. We do that in the next section.
+
+If you name one field, the Kit explains it:
+
+```run
+aivk form gateway shop charge.path
+```
+
+```output
+charge.path · /segment/{input}?name={input}
+Details: What the call asks for. An input in braces fills a whole segment or the value of a parameter, and the host encodes it.
+Rule: Write an absolute path. {input} fills a whole segment or query value with a field of the inputs. A path holds letters, digits and / - . _ ~, and its query ? & = too. A text with any other character, such as : % or |, goes in as an input.
+Example: charge.path=/v1/orders/{id}?page={page}
+Now: charge.path=/v1/charges
+```
+
+A path cannot hold every character. If a part of it changes from call to call, or has a colon in it, write a name in braces there. The program then gives that value as an input.
 
 ## Declaring what is sent and read
 
@@ -102,8 +117,7 @@ An operator can record real answers of the service with `aivk contract record`. 
 `--use` prints a function that makes the call, with a row for everything that can happen:
 
 ```run
-cd shop
-aivk form gateway.charge --use
+aivk form gateway.charge shop --use
 ```
 
 ```output
@@ -185,9 +199,8 @@ OK · 1 module · 1 function · …
 The signature covers the contract and the program. Here somebody changes the address afterwards:
 
 ```run
-cd shop
-aivk form gateway host=pay.example.org
-AIV_TRUST_FILE=$PWD/../trust.txt aivk build .
+aivk form gateway shop host=pay.example.org
+AIV_TRUST_FILE=$PWD/trust.txt aivk build shop
 ```
 
 ```output
@@ -202,3 +215,7 @@ The Kit does not build the program until the approver has seen the difference an
 A signature says that somebody agreed. It does not say that the description is true. The provider can change its service tomorrow, and only a new recording would show it.
 
 The keys protect the program as long as the author cannot reach them. If the agent that writes the program can read the private key or change the list of keys, the signature means nothing.
+
+A contract says where a value goes and not which value it is. It cannot limit the amount of a payment, for example. The approver has to look for that in the program.
+
+The review shows each recorded answer in full, and one long answer can fill most of it. An approver who skips that part signs something that they have not read.
