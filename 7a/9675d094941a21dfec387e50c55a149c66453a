@@ -1,0 +1,76 @@
+docs/guide/pages/contracts.md
+  s_99de0b69f91ee2::t_b6d165ac64993d 229
+docs/research/contracts.md
+  s_99de0b69f91ee2::t_b6d165ac64993d 86,273-275,277-278,314,319
+README.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 5
+docs/guide/pages/trust-and-known-limits.md
+  s_99de0b69f91ee2::t_b6d165ac64993d 65
+docs/research/tour/evidence.json
+  s_99de0b69f91ee2::t_e688cf5316d993 2-3
+docs/research/Aiv-tour.sha256
+  s_99de0b69f91ee2::t_e688cf5316d993 1
+docs/research/access.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 5
+pages/render.mjs
+  s_99de0b69f91ee2::t_b6d165ac64993d 7,167,171
+  s_99de0b69f91ee2::t_ba0e6d19de063c 5,166,170
+docs/research/tour.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 3
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 3
+CHANGELOG.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 5,7
+  s_99de0b69f91ee2::t_b6d165ac64993d 9,13
+  s_99de0b69f91ee2::t_9dcf269eff9a93 8
+pages/README.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 69
+docs/research/reference.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 3
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_e688cf5316d993 1
+docs/research/current.md
+  s_99de0b69f91ee2::t_b6d165ac64993d 5
+  s_99de0b69f91ee2::t_ba0e6d19de063c 3
+docs/guide/live.json
+  s_99de0b69f91ee2::t_e688cf5316d993 2-16
+docs/research/tour/adapter-evidence.json
+  s_99de0b69f91ee2::t_e688cf5316d993 2
+docs/research/linux.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 38,74
+pages/versions.json
+  s_99de0b69f91ee2::t_ba0e6d19de063c 2
+docs/guide/modules/aiv-outbound.md
+  s_99de0b69f91ee2::t_b6d165ac64993d 19
+docs/research/tour/native-evidence.json
+  s_99de0b69f91ee2::t_e688cf5316d993 2
+docs/research/status.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 3,7,11
+  s_99de0b69f91ee2::t_b6d165ac64993d 9,13
+packages/postgres/README.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 3
+Cargo.toml
+  s_99de0b69f91ee2::t_ba0e6d19de063c 8
+docs/research/README.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 30
+docs/research/handoff.md
+  s_99de0b69f91ee2::t_ba0e6d19de063c 28
+Cargo.lock
+  s_99de0b69f91ee2::t_12c5bd7db28ff2 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7a9675d094941a21dfec387e50c55a149c66453a",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
