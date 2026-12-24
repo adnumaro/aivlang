@@ -167,7 +167,7 @@ fn a_rule_with_a_known_correction_reads_as_the_corrected_one() {
     let [plain, other] = replies.each_ref().map(String::as_str);
     assert_eq!(accepted(&["check", &request, other])["ok"], true);
     let same = accepted(&["compare", &request, plain, other]);
-    assert_eq!(same["decisions"], json!([]), "{same}");
+    assert_eq!(same["open_decisions"], json!([]), "{same}");
 }
 
 #[test]
