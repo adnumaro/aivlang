@@ -1,0 +1,28 @@
+tools/cli/tests/needs.rs
+  s_8f3ff5ff401ebc::t_ee2702e37a5cd7 1-241
+CHANGELOG.md
+  s_8f3ff5ff401ebc::t_051e32295f40eb 22-23
+docs/research/status.md
+  s_8f3ff5ff401ebc::t_30f75c4290adca 13
+  s_8f3ff5ff401ebc::t_dcab612efb9087 14
+docs/research/tour/evidence.json
+  s_8f3ff5ff401ebc::t_a37f7d76ed5e9c 3
+docs/research/current.md
+  s_8f3ff5ff401ebc::t_5478fe8918fb91 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "79f8bb8b0deac5b7b6d97b5005d40747a6dcc23d",
+  "prompts": {},
+  "sessions": {
+    "s_8f3ff5ff401ebc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d037ae46-ac74-4be1-8b72-733ce5f0ae79",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
