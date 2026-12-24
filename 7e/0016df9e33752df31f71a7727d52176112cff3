@@ -1,0 +1,51 @@
+tools/cli/src/contract/merge.rs
+  s_8556525fa5ece8::t_082c0093013bbb 8-9
+tools/cli/src/contract.rs
+  s_8556525fa5ece8::t_6ed1f4d09da0df 7,655-660,663-664,732-735,751-758,771-773,819-822,840-846,1308,1325-1335,1358,1361-1362,1894
+tools/cli/src/contract/approve.rs
+  s_8556525fa5ece8::t_6be14a75710264 1-244
+compiler/transition/src/form.rs
+  s_8556525fa5ece8::t_54842b1da7fe4e 87-95
+tools/cli/src/contract/sheet.rs
+  s_8556525fa5ece8::t_d457db3b28c552 14
+tools/cli/src/contract/trust.rs
+  s_8556525fa5ece8::t_9cedbfb2475284 189-194
+docs/guide/pages/access-and-roles.md
+  s_27c6fb9add026e::t_ea2f303efe4f35 291
+  s_8556525fa5ece8::t_0663ff65550ba6 236-290
+tools/cli/src/main.rs
+  s_8556525fa5ece8::t_3ba55993c624fa 403,405-406,844-851
+  s_8556525fa5ece8::t_6f4a8074bfcb4a 948-951
+tools/cli/tests/project_seal.rs
+  s_8556525fa5ece8::t_4124ae7f244bbb 1-206
+compiler/transition/src/form/store.rs
+  s_8556525fa5ece8::t_7680da9a26fce2 6,105,126-128,177-180,184-197
+CHANGELOG.md
+  s_8556525fa5ece8::t_dc8fe7a08239cd 32-33
+tools/cli/src/teach.rs
+  s_8556525fa5ece8::t_e0234a4f2a1015 775,790
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7e0016df9e33752df31f71a7727d52176112cff3",
+  "prompts": {},
+  "sessions": {
+    "s_27c6fb9add026e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25a59ff0-11ba-4a33-9011-9068f5112026",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
