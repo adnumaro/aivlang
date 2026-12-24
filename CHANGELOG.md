@@ -38,6 +38,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk new` says where to learn. For `--web`, `--records` and `--ui` it prints the request for the lessons of that kind of program. The `AGENTS.md` of a new project begins with the same advice.
 
+- `tools/cli/tests/needs.rs` keeps 26 needs, each with the command of the Kit that answers it and the words that the answer must hold. Most of them come from the authors of a trial, who looked for the answer in the documentation. The Kit of 0.3.0-dev.26 answers 18 of the 26. The test also limits how many tokens the lessons for each kind of program may cost.
+
 ## 0.3.0-dev.27
 
 - Several messages of the Kit say more clearly what is wrong and what to write.
