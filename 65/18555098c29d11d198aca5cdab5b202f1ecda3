@@ -1,0 +1,79 @@
+CHANGELOG.md
+  s_8556525fa5ece8::t_70fb8fb49e1a6a 33-43
+docs/research/evidence.md
+  s_8556525fa5ece8::t_e0d27e538ee4e9 527
+docs/research/roadmap.md
+  s_8556525fa5ece8::t_6629dbefa74c5e 100,240
+docs/research/status.md
+  s_8556525fa5ece8::t_872279070d166a 13
+docs/research/terms.md
+  s_8556525fa5ece8::t_bb39589bf6db01 135
+tools/cli/tests/access_postgres.rs
+  s_8556525fa5ece8::t_e6ff476abece82 9
+tools/cli/tests/access_postgres/collection.rs
+  s_8556525fa5ece8::t_aa20c9369fdb04 5
+tools/cli/tests/access_postgres/documents.rs
+  s_8556525fa5ece8::t_82cf482265a3b1 15,18,231,254-255,318-320
+tools/cli/tests/access_postgres/owned.rs
+  s_8556525fa5ece8::t_0e94391e2205a5 12
+tools/cli/tests/access_postgres/owned_storage.rs
+  s_8556525fa5ece8::t_ff31891009aae1 40-41,45,55,64-65
+tools/cli/tests/access_postgres/query.rs
+  s_8556525fa5ece8::t_fac12a76f0c7d0 13,15-16
+tools/cli/tests/access_postgres/records.rs
+  s_8556525fa5ece8::t_2cbd78cbd75da0 21-24,159,441-442,447
+tools/cli/tests/access_postgres/records_scale.rs
+  s_8556525fa5ece8::t_3b7c6a19c634ad 335-336
+tools/cli/tests/access_postgres/records_units.rs
+  s_8556525fa5ece8::t_cc20931a481bee 69
+tools/cli/tests/access_postgres/related.rs
+  s_8556525fa5ece8::t_44b24717065a11 17,19-20,25-33,37,40-44,619-625,627-634,646-648
+tools/cli/tests/access_postgres/repartition.rs
+  s_8556525fa5ece8::t_7f601f36723ed1 35-37,59-60
+tools/cli/tests/access_postgres/ssr.rs
+  s_8556525fa5ece8::t_633654e4fd068d 21-22,448
+tools/cli/tests/access_postgres/ssr/rows.rs
+  s_8556525fa5ece8::t_8375a710f09cf8 30-32
+tools/cli/tests/access_postgres/web.rs
+  s_8556525fa5ece8::t_98c474fb45d0e4 36-38,262
+tools/cli/tests/delivery_postgres/served.rs
+  s_8556525fa5ece8::t_3cda36e75b23da 44-45,940
+tools/cli/tests/dev_web.rs
+  s_8556525fa5ece8::t_23fc56afa8c062 33-34,168
+tools/cli/tests/dispatch.rs
+  s_8556525fa5ece8::t_fe9e0dcacfa68e 18,92,94-95
+tools/cli/tests/dispatch/followers.rs
+  s_8556525fa5ece8::t_5f70f98804725c 67-73,458,476,486,525
+tools/cli/tests/infra_documents.rs
+  s_8556525fa5ece8::t_e665260e288b41 21-22,29-30,32
+tools/cli/tests/infra_maps.rs
+  s_8556525fa5ece8::t_8e6f694de229f7 41-42,48-49,60
+tools/cli/tests/infra_reads.rs
+  s_8556525fa5ece8::t_b6583722c09bd6 49-50,56-57,59
+tools/cli/tests/infra_refresh.rs
+  s_8556525fa5ece8::t_e479aa10b78be1 32-33,39-40,51
+tools/cli/tests/infra_storage.rs
+  s_8556525fa5ece8::t_dc67eac8823ebb 44-45,51-52,54
+tools/cli/tests/observer/policy.rs
+  s_8556525fa5ece8::t_e32bcc115630b6 41-45,55-58
+tools/cli/tests/projects/mod.rs
+  s_8556525fa5ece8::t_13b4ecbada2fba 30-35,37,39,41,133,329-340
+tools/cli/tests/shards/support.rs
+  s_8556525fa5ece8::t_92e2ef90d7c95f 4-6,158-159,163,166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6518555098c29d11d198aca5cdab5b202f1ecda3",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
