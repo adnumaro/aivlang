@@ -29,7 +29,7 @@ export function guides({read, h, text, source, lessons, ev}) {
     ['print-nullary','print(ready())','A declaration without parameters or effects is a value. Its name is enough.'],
     ['print-expression','"Hello, " <> "Aiv!" |> print','One call keeps its parentheses. A pipe on its own needs at least two calls.'],
     ['print-variable','print s','A call always has parentheses, also with one variable.'],
-    ['terminal-print','let s = print("Aiv")','To print the value of a last binding, end it with a pipe.'],
+    ['terminal-print','s = print("Aiv")','To print the value of a last binding, end it with a pipe.'],
     ['print-call','print(board("Lima","B2"))','Two calls in a row are one pipe. The inputs stand before the marker.'],
     ['print-constructor','print(owner(Held("Ada")))','A constructor before a call is a stage of the pipe too.'],
     ['both-strings','board town String gate String = town <> " at " <> gate','The joins already say that both inputs are Strings.']

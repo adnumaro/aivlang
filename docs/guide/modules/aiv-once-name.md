@@ -18,10 +18,10 @@ grants = ["Print"]
 
 ```aiv
 main!Print,Read<chapters>,Write<chapters> =
-  let _ = "42", 7, "The Threshold" |> chapters.stage staged print
-  let request = chapters.request("42", 7, "publish-1")
-  let first = chapters.commit(request)
-  let retry = chapters.commit(request)
+  _ = "42", 7, "The Threshold" |> chapters.stage staged print
+  request = chapters.request("42", 7, "publish-1")
+  first = chapters.commit(request)
+  retry = chapters.commit(request)
   first, retry |> compare print
 staged result = case result
   Ok(_) -> "Ready to publish"

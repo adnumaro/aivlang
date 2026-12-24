@@ -175,10 +175,10 @@ mkdirSync(join(root, 'pages/build'), {recursive: true});
 writeFileSync(memory, JSON.stringify([...now]));
 
 function highlight(code) {
-  const token = /f?"(?:\\.|[^"\\])*"|\b(?:case|let|if|as)\b|\b[A-Z]\w*|^[a-z]\w*|\b[a-z]\w*(?=\()|\b\d\w*(?:\.\d+)?|\|>|->|<>|==|!=|&&|\|\||[<>]=?\.?|[!=]/gm;
+  const token = /f?"(?:\\.|[^"\\])*"|\b(?:case|if|as)\b|\b[A-Z]\w*|^[a-z]\w*|\b[a-z]\w*(?=\()|\b\d\w*(?:\.\d+)?|\|>|->|<>|==|!=|&&|\|\||[<>]=?\.?|[!=]/gm;
   let html = '', start = 0;
   for (const {0: text, index} of code.matchAll(token)) {
-    const kind = /^f?"/.test(text) ? 'string' : /^[A-Z\d]/.test(text) ? 'value' : /^(case|let|if|as)$|^\W/.test(text) ? 'keyword' : 'call';
+    const kind = /^f?"/.test(text) ? 'string' : /^[A-Z\d]/.test(text) ? 'value' : /^(case|if|as)$|^\W/.test(text) ? 'keyword' : 'call';
     html += escape(code.slice(start, index)) + `<span class="${kind}">${escape(text)}</span>`;
     start = index + text.length;
   }

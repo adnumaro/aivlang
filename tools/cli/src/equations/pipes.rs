@@ -86,7 +86,7 @@ pub(super) fn lower(
             value.extend_from_slice(rest);
             body = value;
         }
-        // let s = value |> print binds the text and prints it. When the last row of
+        // s = value |> print binds the text and prints it. When the last row of
         // an equation prints, the same text is its result.
         let binding = matches!(header, [(_, Let, _), (_, Name { .. }, _), (_, Equal, _)]);
         let lone = matches!(

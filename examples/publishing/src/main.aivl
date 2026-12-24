@@ -1,5 +1,5 @@
 main!Print,Read<chapters>,Write<chapters> =
-  let _ = publish.run() |> describe print
+  _ = publish.run() |> describe print
   publish.run() |> describe print
 
 describe result = case result

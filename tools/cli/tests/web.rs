@@ -287,7 +287,7 @@ fn reject_implicit_exposure_reserved_routes_and_missing_or_wrong_handlers() {
     error(
         MANIFEST,
         DOMAIN,
-        &(TASK.split("\n  let hours").next().unwrap().to_owned()
+        &(TASK.split("\n  hours").next().unwrap().to_owned()
             + " request.hours_per_day > task.effort\n"),
         "D004",
     );
@@ -331,10 +331,10 @@ fn guarded_queries_cannot_add_side_effects_even_via_a_helper() {
     let task = TASK
         .replace("request Estimate =", "request Estimate!Print =")
         .replace(
-            "let hours = request.hours_per_day",
-            "let hours = log(request.hours_per_day)",
+            "hours = request.hours_per_day",
+            "hours = log(request.hours_per_day)",
         )
-        + "\nlog hours!Print =\n  let _ = print(\"unexpected\")\n  hours\n";
+        + "\nlog hours!Print =\n  _ = print(\"unexpected\")\n  hours\n";
     error(&config, DOMAIN, &task, "P420");
 }
 

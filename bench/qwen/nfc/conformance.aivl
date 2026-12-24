@@ -1,5 +1,5 @@
 main!Machine,Print =
-  let base = weights.map("/vectors",spec.size)
+  base = weights.map("/vectors",spec.size)
   base == 0 -> 71
   _ -> check(base,base+spec.size,machine.mark(),0)
 
@@ -20,5 +20,5 @@ compare p end mark count expected actual!Machine,Print =
   _ -> 74
 
 mismatch n!Machine,Print =
-  let _ = #{assertion: n+1} |> machine.dump print
+  _ = #{assertion: n+1} |> machine.dump print
   75

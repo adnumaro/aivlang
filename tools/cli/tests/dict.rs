@@ -30,10 +30,10 @@ fn immutable_maps_preserve_nested_values_and_old_versions() {
   True -> print("ok")
   False -> print("invalid")
 checks =
-  let key = #(1, 2)
-  let d = dict.insert(dict.new, key, Error(Nil))
-  let updated = dict.insert(d, key, Ok(9))
-  let deleted = dict.delete(updated, key)
+  key = #(1, 2)
+  d = dict.insert(dict.new, key, Error(Nil))
+  updated = dict.insert(d, key, Ok(9))
+  deleted = dict.delete(updated, key)
   dict.size(d) == 1 && dict.size(updated) == 1 && dict.size(deleted) == 0 && dict.get(d, key) == Ok(Error(Nil)) && dict.get(updated, key) == Ok(Ok(9)) && dict.get(deleted, key) == Error(Nil) && dict.delete(updated, #(2, 1)) == updated"#,
         "'aiv/dict','aiv/console'",
         true,

@@ -112,7 +112,7 @@ via='aiv/json.get'"#;
         assert!(calls.iter().any(|call| call == name), "{calls:?}");
     }
     let mixed = r#"main req =
-  let key = req@key("")
+  key = req@key("")
   #{raw:req@qty,explicit:json.get(req,key),again:json.get(req,"q" <> key)}"#;
     let dir = project(manifest, &[("app.aivl", mixed)]);
     cards(
@@ -169,11 +169,11 @@ fn scoped_parameter_fields_follow_typed_reads_and_shadowing() {
                 "app.aivl",
                 r#"main = 0
 inspect row Row(String) =
-  let n = row.count + row.count
+  n = row.count + row.count
   case n
     0 if row.visible -> row.value
     _ ->
-      let row = Row(count: 1, visible: True, value: 2, unused: "internal")
+      row = Row(count: 1, visible: True, value: 2, unused: "internal")
       row.unused"#,
             ),
         ],

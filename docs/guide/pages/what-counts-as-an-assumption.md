@@ -23,7 +23,7 @@ Here is an example. A function that can fail returns a `Result`, and Aiv refuses
 
 ```aiv
 main!Print =
-  let _ = parse("")
+  _ = parse("")
   print("saved")
 parse text =
   text == "" -> Error("empty")

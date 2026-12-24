@@ -1022,7 +1022,7 @@ row_named() {
   pair || return
   cat > "$work/src/stock.aivl" <<'AIV'
 move from to!Http<shop> =
-  let result = shop.move(Place(from), Place(to), 3)
+  result = shop.move(Place(from), Place(to), 3)
   describe(result)
 
 describe result = case result

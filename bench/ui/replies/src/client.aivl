@@ -1,11 +1,11 @@
 start project key value = Model(ticket: Ticket(project,key,visit: 1,serial: 0),pending: False,value,focus: key)
 
 visit m Model project key value =
-  let t = m.ticket
+  t = m.ticket
   Model(ticket: Ticket(project,key,visit: t.visit+1,serial: 0),pending: False,value,focus: key)
 
 request m Model =
-  let t = m.ticket
+  t = m.ticket
   Model(..m,ticket: Ticket(..t,serial: t.serial+1),pending: True)
 
 move m focus = Model(..m,focus)

@@ -1,5 +1,5 @@
 main who Person expense Expense =
-  let w = Person(name: who.name, manager: True)
+  w = Person(name: who.name, manager: True)
   who.name == "" -> False
   w.name == expense.author -> False
   expense.approved -> False

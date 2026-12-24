@@ -222,7 +222,7 @@ fn a_skeleton_writes_what_the_project_already_says() {
     fits(POLICY, &[("main", &calls)], "main.state", &[], state);
     // A field with the name of the equation is no call. The caller names the parameter.
     let same = "main!Print =
-  let bills = [Item(2)]
+  bills = [Item(2)]
   bills |> stage print
 label = \"\"
 ";
@@ -245,9 +245,9 @@ label = \"\"
     );
     // A list, a decision and a result.
     let lists = "main!Print =
-  let items = [Item(2)]
-  let all = sum(items,0)
-  let known = parse(\"a\")
+  items = [Item(2)]
+  all = sum(items,0)
+  known = parse(\"a\")
   all > 3,known |> show print
 label = \"\"
 parse s =

@@ -3,9 +3,9 @@ main key next Shipment prior =
   _ -> Commit
 
 fits parcel Requirements carrier Carrier =
-  let space = parcel.size.width <= carrier.width && parcel.size.height <= carrier.height && parcel.weight <= carrier.weight
-  let handling = (!parcel.fragile || carrier.fragile) && (parcel.priority == Standard || carrier.express)
-  let route = !carrier.local || parcel.origin.zone == parcel.destination.zone
+  space = parcel.size.width <= carrier.width && parcel.size.height <= carrier.height && parcel.weight <= carrier.weight
+  handling = (!parcel.fragile || carrier.fragile) && (parcel.priority == Standard || carrier.express)
+  route = !carrier.local || parcel.origin.zone == parcel.destination.zone
   Match(space && handling && route)
 
 track parcel History lookup Lookup =

@@ -1,4 +1,4 @@
 main!Http<shop>,Print =
-  let placed = orders.place("key-1","sku-1",3)
-  let found = orders.find("key-1")
+  placed = orders.place("key-1","sku-1",3)
+  found = orders.find("key-1")
   print(f"$placed, then $found")

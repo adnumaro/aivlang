@@ -1,4 +1,4 @@
 samples =
-  let mix = Press(name: "mix",key: 1,value: "")
-  let paper = Press(name: "theme",key: 1,value: "paper")
+  mix = Press(name: "mix",key: 1,value: "")
+  paper = Press(name: "theme",key: 1,value: "paper")
   [#(19,848,mix,True,2),#(206,872,mix,True,2),#(17,847,Miss,True,1),#(217,23,paper,False,1),#(259,40,paper,False,1)]

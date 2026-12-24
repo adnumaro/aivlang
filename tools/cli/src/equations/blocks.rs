@@ -1,4 +1,4 @@
-//! `let` below an arrow. Each binding has a row of its own and the last row is the
+//! Bindings below an arrow. Each one has a row of its own and the last row is the
 //! value. Zero-width braces make one expression of these rows, so every later pass sees
 //! a result like any other.
 use super::{Spanned, Token};

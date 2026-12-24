@@ -225,7 +225,7 @@ fn decision_rows_are_one_editable_body_with_a_checked_fallback() {
 
 #[test]
 fn scoped_edits_treat_leading_bindings_and_their_result_as_one_body() {
-    let rows = "let total = left + right\r\n  total < 0 -> 0\r\n  _ -> total";
+    let rows = "total = left + right\r\n  total < 0 -> 0\r\n  _ -> total";
     let source = SOURCE.replace("= left + right", &format!("=\r\n  {rows}"));
     let dir = project(POLICY, &source);
     let root = dir.path();
@@ -233,12 +233,12 @@ fn scoped_edits_treat_leading_bindings_and_their_result_as_one_body() {
     assert_eq!(focus["source"], format!("combine left right =\r\n  {rows}"));
     let ticket = success(run(root, &["ticket", "app.combine"], ""));
     for body in [
-        "let total = left + right\nlet n = total * 2\nn",
-        "let total = case left\n  0 -> right\n  _ -> left + right\nlet n = total * 2\nn",
-        "let n = left + right\nn == 0 -> 0\n_ -> n",
+        "total = left + right\nn = total * 2\nn",
+        "total = case left\n  0 -> right\n  _ -> left + right\nn = total * 2\nn",
+        "n = left + right\nn == 0 -> 0\n_ -> n",
         "left + right",
     ] {
-        let rows = if body.starts_with("let") { "\n  " } else { " " };
+        let rows = if body.contains('\n') { "\n  " } else { " " };
         let body_rows = body.replace('\n', "\n  ");
         let expected = SOURCE.replace("= left + right", &format!("={rows}{body_rows}"));
         let out = run(root, &["fill", "app.combine", "--emit"], body);
@@ -253,11 +253,11 @@ fn scoped_edits_treat_leading_bindings_and_their_result_as_one_body() {
         assert_eq!(batch["modules"]["app"], expected);
     }
     for body in [
-        "let n = left + right\nn\nrogue = 2",
-        "let n = left + right\nn > 0 -> 0\nlet x = 1\n_ -> x",
-        "let n = left + right extra = 1\nn",
-        "let n = left + right } fn injected() { 1\nn",
-        "let n = left + right\nn // comment",
+        "n = left + right\nn\nrogue = 2",
+        "n = left + right\nn > 0 -> 0\nx = 1\n_ -> x",
+        "n = left + right extra = 1\nn",
+        "n = left + right } fn injected() { 1\nn",
+        "n = left + right\nn // comment",
     ] {
         reject(run(root, &["fill", "app.combine"], body), "C004");
         let edits = json!([{"operation":"app.combine","base":ticket["base"],"body":body}]);
@@ -271,11 +271,7 @@ fn scoped_edits_treat_leading_bindings_and_their_result_as_one_body() {
         );
     }
     reject(
-        run(
-            root,
-            &["fill", "app.combine"],
-            "let n = left + right\nn > 0",
-        ),
+        run(root, &["fill", "app.combine"], "n = left + right\nn > 0"),
         "C008",
     );
 }

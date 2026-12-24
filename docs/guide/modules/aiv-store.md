@@ -15,7 +15,7 @@ grants = ["Print", "Read", "Write"]
 
 ```aiv
 main!Print,Read,Write =
-  let _ = store.put("title", "Map")
+  _ = store.put("title", "Map")
   "title" |> store.get show print
 show result = case result
   Ok(text) -> text

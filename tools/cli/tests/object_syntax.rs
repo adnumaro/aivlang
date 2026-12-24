@@ -42,9 +42,9 @@ fn reject(source: &str, code: &str) -> Value {
 #[test]
 fn nested_objects_preserve_values_and_spellings_on_beam() {
     let source = r##"main req =
-  let n = req@n(0)
-  let name = req@name("")
-  let code = case n
+  n = req@n(0)
+  name = req@name("")
+  code = case n
     0 -> "zero"
     _ -> "other"
   #{status:"ok", "delta-ms":delta(n), done:n > 0, label:f"hello $name", nested:#{status:req@raw, enabled:req@enabled(False)}, "co\u{64}e":code, extra:json.array([#{}, #{hint:"#{not: syntax}", "":json.null}])}
@@ -94,7 +94,7 @@ delta n = n * 2 + 1"##;
 fn calls_with_two_values_keep_field_boundaries() {
     for source in [
         "main = #{flag:both(1, 2), next:3}\nboth a b = case a, b\n  1, 2 -> True\n  _, _ -> False",
-        "main =\n  let v = case 2, 3\n    2, 3 -> #{a:0,c:1}\n    _, _ -> #{a:1}\n  #{v:v, b:2}",
+        "main =\n  v = case 2, 3\n    2, 3 -> #{a:0,c:1}\n    _, _ -> #{a:1}\n  #{v:v, b:2}",
     ] {
         let out = check(source, JSON);
         assert!(out.status.success(), "{source}: {out:?}");
@@ -117,7 +117,7 @@ fn objects_need_the_authorized_json_module_and_keep_tuple_syntax() {
         "main = #(1, 2)",
         "main = json.obj([#(\"explicit\", #{})])",
         "main = report(3)\nreport n =\n  n > 0 -> #{n:n, sum:n + 1}\n  _ -> #{}",
-        "main =\n  let value = #{k: False}\n  #{copy:value}",
+        "main =\n  value = #{k: False}\n  #{copy:value}",
         "main = #{n: json.get(#{x:1}, \"x\")}",
         "main = #{name:\"a\", \"Name\":\"b\", \"\\\\n\":1, \"\\n\":2}",
     ] {
@@ -142,10 +142,10 @@ fn field_types_must_be_concrete_and_errors_retain_source_positions() {
     }
     reject("main = #{x: fn(a) { a }}", "P007");
     reject("main = #{x: (json.value)([1])}", "E203");
-    let d = reject("main =\r\n  let x = 1\r\n  #{v: \"λ\", y: [x, 2]}", "T003");
+    let d = reject("main =\r\n  x = 1\r\n  #{v: \"λ\", y: [x, 2]}", "T003");
     assert_eq!(d["line"], 3);
     assert_eq!(d["column"], 16);
-    let d = reject("main =\n  let x = 1\n  #{x:x, y: 1+True}", "T001");
+    let d = reject("main =\n  x = 1\n  #{x:x, y: 1+True}", "T001");
     assert_eq!(d["line"], 3);
     assert_eq!(d["column"], 15);
 }
@@ -165,7 +165,7 @@ fn keys_are_static_and_unique_within_each_object_after_decoding() {
         reject(source, "P004");
     }
     reject(r#"main = #{k:1, "k":2}"#, "P007");
-    let d = reject("main =\n  let k = 1\n  #{k:k, k:2}", "P004");
+    let d = reject("main =\n  k = 1\n  #{k:k, k:2}", "P004");
     assert_eq!(d["line"], 3);
     assert_eq!(d["column"], 10);
 }
@@ -216,7 +216,7 @@ fn an_object_on_several_rows_is_refused_with_its_single_row() {
     ] {
         for place in [
             "main = OBJECT",
-            "main =\n  let x = OBJECT\n  x",
+            "main =\n  x = OBJECT\n  x",
             "main =\n  1 > 0 -> OBJECT\n  _ -> #{}",
         ] {
             let d = reject(&place.replace("OBJECT", object), "P007");

@@ -33,7 +33,7 @@ fn lessons_and_discovery_use_the_checked_program() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     assert!(kit(root, &["teach", "--syntax"]).contains("size n Int"));
-    assert!(kit(root, &["teach", "--bind"]).contains("let s = \"Aiv\" |> print"));
+    assert!(kit(root, &["teach", "--bind"]).contains("s = \"Aiv\" |> print"));
     assert!(kit(root, &["teach", "--pipe"]).contains("sum label print"));
     let lessons = kit(
         root,

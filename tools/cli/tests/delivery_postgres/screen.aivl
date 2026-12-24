@@ -1,8 +1,8 @@
 row p Summary = Box(style: "panel", children: [Text(style: "eyebrow", value: shown(p.stage)), Text(style: "heading", value: p.order)])
 
 view p Summary =
-  let order = Field(style: "field", name: "order", label: "Order", value: p.order, hint: "Your own reference")
-  let send = Action(style: "primary", label: "Send", name: "save", key: 0, value: "", pressed: False, children: [])
+  order = Field(style: "field", name: "order", label: "Order", value: p.order, hint: "Your own reference")
+  send = Action(style: "primary", label: "Send", name: "save", key: 0, value: "", pressed: False, children: [])
   Box(style: "panel", children: [Text(style: "heading", value: p.order), Text(style: "eyebrow", value: shown(p.stage)), order, send])
 
 update _p Summary edit Edit = Summary(order: edit.order, stage: Pending)

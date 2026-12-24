@@ -19,7 +19,7 @@ exports = ["main"]
 imports = ["aiv/json","aiv/text"]
 END
     {
-        printf 'main row =\n  let s = row@text("")\n  let pattern = row@pattern("")\n  #{'
+        printf 'main row =\n  s = row@text("")\n  pattern = row@pattern("")\n  #{'
         for i in $(seq "$calls"); do printf '%sfits%s:text.matches(s,pattern)' "${comma:-}" "$i"; comma=,; done
         printf '}\n'
     } > "$dir/$calls/src/main.aivl"

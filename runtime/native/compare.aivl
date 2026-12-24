@@ -9,12 +9,12 @@ equal a b kind =
   _ -> False
 
 same_text a b =
-  let n = machine.load(a)
+  n = machine.load(a)
   n == machine.load(b) && bytes(a+8,b+8,n)
 
 prefix literal text bind =
-  let n = machine.load(literal)
-  let size = machine.load(text)
+  n = machine.load(literal)
+  size = machine.load(text)
   n > size -> 0
   !bytes(literal+8,text+8,n) -> 0
   !bind || n == 0 -> text
@@ -27,7 +27,7 @@ bytes a b n =
   _ -> machine.byte(a) == machine.byte(b) && bytes(a+1,b+1,n-1)
 
 record a b =
-  let n = machine.load(a+8)
+  n = machine.load(a+8)
   machine.load(a) == machine.load(b) && n == machine.load(b+8) && fields(a+16,b+16,n*8,n)
 
 fields a b stride n =

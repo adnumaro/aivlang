@@ -241,27 +241,25 @@ fn equation_body(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Resu
         if !binding_line(line) || !arrows(module, &line[3..])?.is_empty() {
             let message = match line.get(1) {
                 Some((_, Token::DiscardName { name }, _)) if name != "_" => {
-                    "A value that nothing reads has no name. Write let _ = before it."
+                    "A value that nothing reads has no name. Write _ = before it."
                 }
-                _ => "Write one 'let name = expression' per line.",
+                _ => {
+                    "A row names one value, as in total = n + 1. A function is an equation of its own, from column one."
+                }
             };
             return Err(error(module, line[0].0, message));
         }
         out.extend_from_slice(&line[..3]);
         grouped(out, &line[3..]);
         let Some(next) = after.iter().position(|t| t.1 != NewLine) else {
-            return Err(error(
-                module,
-                end,
-                "Follow the bindings with an expression or decision rows.",
-            ));
+            return Err(canonical::error(module, line[0].0, canonical::NO_RESULT));
         };
         out.extend_from_slice(&after[..next]);
         rest = &after[next..];
     }
     // The value of a guard is bound at the place where the body starts. There a
     // parenthesis would call it, and a brace opens the next expression.
-    let (open, close) = match body[first].0 == body[first].2 {
+    let (open, close) = match body[first + 2].0 == body[first + 2].2 {
         true => (LeftBrace, RightBrace),
         false => (LeftParen, RightParen),
     };
@@ -517,7 +515,47 @@ pub fn data(module: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
 
 /// The tokens of a source, which can have holes.
 fn scan(module: &str, source: &str) -> Result<Vec<Spanned>, Diagnostic> {
-    read(module, make_open_equation_tokenizer(source)).map_err(|error| sign(error, source))
+    let tokens = read(module, make_open_equation_tokenizer(source));
+    let tokens = tokens.map_err(|error| sign(error, source))?;
+    Ok(mark_bindings(source, tokens, false))
+}
+
+/// Start each row that binds a name with a `Let` of no width, which every later pass
+/// reads. No expression has a single `=`, so an indented row with one binds, unless it
+/// has an arrow too. In a `body` alone the rows can start at column one.
+pub(crate) fn mark_bindings(source: &str, tokens: Vec<Spanned>, body: bool) -> Vec<Spanned> {
+    use Token::*;
+    let mut out = Vec::with_capacity(tokens.len());
+    let mut depth = 0usize;
+    for line in tokens.split_inclusive(|t| t.1 == NewLine) {
+        let (at, first, _) = &line[0];
+        let inside = body || source[..*at as usize].ends_with([' ', '\t']);
+        if !inside && *first != NewLine {
+            depth = 0;
+        }
+        let top = depth == 0;
+        let mut equal = false;
+        let mut arrow = false;
+        for (_, token, _) in line {
+            match token {
+                LeftParen | LeftBrace | LeftSquare | LtLt => depth += 1,
+                RightParen | RightBrace | RightSquare | GtGt => depth = depth.saturating_sub(1),
+                Equal if depth == 0 => equal = true,
+                RArrow if depth == 0 => arrow = true,
+                _ => {}
+            }
+        }
+        // A type can go on with `=`. A written `let` is refused with the row that replaces it.
+        let other = match first {
+            Let => !matches!(line.get(1), Some((_, Equal, _))),
+            first => *first == Equal,
+        };
+        if inside && top && equal && !arrow && !other {
+            out.push((*at, Let, *at));
+        }
+        out.extend_from_slice(line);
+    }
+    out
 }
 
 /// The opening quote of the first String that its row does not close. The lexer goes on to
@@ -880,6 +918,8 @@ fn said(mut error: Diagnostic, source: &str) -> Diagnostic {
         error.message = "There is no if. Write one row for each condition, as in x > 1 -> \"a\", and end with _ -> for the rest.".into();
     } else if source[at..].starts_with('{') && row.contains("fn(") {
         error.message = NO_LAMBDA.into();
+    } else if error.message.contains("There must be a 'let'") {
+        error.message = "A name with = starts a row of its own. == compares two values.".into();
     } else if let Some(rest) = error.message.strip_prefix("Syntax error\n") {
         error.message = match written.filter(|text| !text.contains('\n')) {
             // The core explains it, in part for the language that it comes from.

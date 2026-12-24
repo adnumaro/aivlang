@@ -834,7 +834,7 @@ fn a_pure_function_may_live_beside_an_effect() {
 #[test]
 fn an_operation_that_acts_is_refused_with_the_way_to_the_effect() {
     let dir = with_util(
-        "same n Int!Print = told(n)\n\ntold n Int!Print =\n  let _ = print(\"Asked\")\n  n\n\nloud name!Print = print(f\"Hello $name\")\n",
+        "same n Int!Print = told(n)\n\ntold n Int!Print =\n  _ = print(\"Asked\")\n  n\n\nloud name!Print = print(f\"Hello $name\")\n",
         "util.same(p.amount)",
         "!Print",
     );
@@ -1027,7 +1027,7 @@ fn a_console_program_with_outbound_calls_may_search_a_text() {
             (
                 "oracle",
                 &format!(
-                    "main!Print =\n  let near = said(5651)\n  let past = said(5652)\n  print(f\"$near $past\")\n\n{FITS}"
+                    "main!Print =\n  near = said(5651)\n  past = said(5652)\n  print(f\"$near $past\")\n\n{FITS}"
                 ),
             ),
         ],

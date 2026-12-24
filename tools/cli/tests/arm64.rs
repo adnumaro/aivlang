@@ -207,7 +207,7 @@ fn unsupported_patterns_point_to_the_literal_without_echoing_arguments() {
         ("json", &format!("^{states}"), "2048 pattern states"),
         ("json", &format!("{states}\\\\z"), "2048 pattern states"),
     ] {
-        let call = format!(r#"  let ok = {module}.matches("subject","#);
+        let call = format!(r#"  ok = {module}.matches("subject","#);
         let column = call.len() + 1;
         let line = format!(r#"{call}"{pattern}")"#);
         let src = format!("main =\n{line}\n  ok -> 0\n  _ -> 1\n");

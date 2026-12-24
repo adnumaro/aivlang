@@ -1,7 +1,7 @@
 main row =
-  let title = row@title("")
-  let terms = row@content("")
-  let supplied = title != "" && terms != ""
+  title = row@title("")
+  terms = row@content("")
+  supplied = title != "" && terms != ""
   #{nonempty: supplied, title_only: supplied && nonblank(title), content_only: supplied && nonblank(terms), both: nonblank(title) && nonblank(terms)}
 
 nonblank value = case value

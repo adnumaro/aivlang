@@ -13,7 +13,7 @@ sed -n '1,/_ -> Commit/p' shop/src/task.aivl
 
 ```output
 main key next Task prior =
-  let allowed = case prior
+  allowed = case prior
     Error(Nil) -> next.status == Open
     Ok(old) -> old.status == Open && next == Task(..old, status: Done)
   next.title == "" || next.effort <= 0 -> Reject("invalid_task")

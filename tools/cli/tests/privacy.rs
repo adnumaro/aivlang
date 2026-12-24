@@ -85,7 +85,7 @@ fn only_the_protected_signature_can_authorize_release() {
         reject(&source, &[], &[], &["P410", "A009"]);
     }
     reject(
-        "main v Value =\n  let _ = privacy.deny\n  v",
+        "main v Value =\n  _ = privacy.deny\n  v",
         &["aiv/json"],
         &[],
         &["P410", "A009"],
@@ -101,7 +101,7 @@ decide v e = privacy.reply(v,e)";
     assert!(out.status.success(), "{out:?}");
     reject(
         "main viewer email!Print =
-  let _ = print(\"constant\")
+  _ = print(\"constant\")
   privacy.reply(viewer,email)",
         &["aiv/console"],
         &["Print"],
@@ -127,7 +127,7 @@ fn opaque_values_cannot_be_forged_swapped_or_serialized() {
         "viewer,email |> privacy.reply json.value",
     ] {
         reject(
-            &format!("{TYPED} =\n  let _ = {value}\n  privacy.deny"),
+            &format!("{TYPED} =\n  _ = {value}\n  privacy.deny"),
             &["aiv/json"],
             &[],
             &["P410", "T003", "E203"],
@@ -155,7 +155,7 @@ fn protected_projects_reject_effects_even_when_granted() {
         ),
         ("Abort", &[], "case True\n    True -> panic\n    False -> 0"),
     ] {
-        let source = format!("{HEADER}!{effect} =\n  let _ = {expr}\n  {REPLY}");
+        let source = format!("{HEADER}!{effect} =\n  _ = {expr}\n  {REPLY}");
         reject(&source, imports, &[effect], &["P410", "A009", "E203"]);
     }
     reject(

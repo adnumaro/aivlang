@@ -63,7 +63,7 @@ fn unicode_dollars_escapes_and_adjacent_names_survive_execution() {
     run(
         r#"main!Print = "海", "ñ" |> join print
 join first_name second2 =
-  let pair = f"$first_name$second2"
+  pair = f"$first_name$second2"
   f"λ \"$pair\" \\ $$ $$$first_name \u{24}second2\n// $second2!""#,
         "λ \"海ñ\" \\ $ $海 $second2\n// ñ!\n",
     );
@@ -109,16 +109,16 @@ test_value x =
         reject(&format!("main = {plain}"), "P007");
     }
     run(
-        "main!Print =\n  let name = \"there\"\n  print(f\"Hi $name\")",
+        "main!Print =\n  name = \"there\"\n  print(f\"Hi $name\")",
         "Hi there\n",
     );
     run(
-        "main!Print =\n  let f = \"ok\"\n  print(f <> \"$missing\")",
+        "main!Print =\n  f = \"ok\"\n  print(f <> \"$missing\")",
         "ok$missing\n",
     );
     // A space parts the letter from the string, so nothing interpolates.
     reject(
-        "main!Print =\n  let f = \"ok\"\n  print(f \"$missing\")",
+        "main!Print =\n  f = \"ok\"\n  print(f \"$missing\")",
         "P003",
     );
 }

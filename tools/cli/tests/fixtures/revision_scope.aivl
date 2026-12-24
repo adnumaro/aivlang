@@ -5,8 +5,8 @@ emit row!Print =
   _ -> observe(row)
 
 observe row!Print =
-  let votes = count(row % 16)
-  let result = row < 128, votes |> expected print
+  votes = count(row % 16)
+  result = row < 128, votes |> expected print
   emit(row + 1)
 
 count mask =

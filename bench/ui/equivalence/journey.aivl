@@ -14,31 +14,31 @@ at step =
   _ -> advance(at(step-1),press(step-1))
 
 view m Model =
-  let value = case m.reversed
+  value = case m.reversed
     True -> "forward"
     False -> "reverse"
-  let order = compose.button("order","Reverse order","order",30,value,m.reversed,[])
+  order = compose.button("order","Reverse order","order",30,value,m.reversed,[])
   compose.group("root",[order,selector.view(m)])
 
 draw step w h =
-  let m = at(step)
+  m = at(step)
   project(m,w,h)
 
 project m w h = m |> view layout.project(rules,w,h)
 
 rules =
-  let root = compose.rule("root")
-  let stack = compose.rule("vertical")
-  let row = compose.rule("horizontal")
-  let group = Rule(..stack,height: 235)
-  let bar = Rule(..row,axis: Across,height: 52,gap: 4)
-  let text = compose.rule("heading")
-  let hint = compose.rule("hint")
+  root = compose.rule("root")
+  stack = compose.rule("vertical")
+  row = compose.rule("horizontal")
+  group = Rule(..stack,height: 235)
+  bar = Rule(..row,axis: Across,height: 52,gap: 4)
+  text = compose.rule("heading")
+  hint = compose.rule("hint")
   [Rule(..root,fill: 16054008,pad: 16),group,bar,Rule(..text,height: 34,size: 23,weight: 700),Rule(..hint,height: 28),compose.rule("details"), ..buttons]
 
 buttons =
-  let normal = compose.rule("segment")
-  let order = compose.rule("order")
-  let label = compose.rule("segment.label")
-  let centered = Rule(..label,align: Center)
+  normal = compose.rule("segment")
+  order = compose.rule("order")
+  label = compose.rule("segment.label")
+  centered = Rule(..label,align: Center)
   [Rule(..normal,fill: 14540253),Rule(..normal,token: "segment.selected",fill: 1983340),centered,Rule(..centered,token: "segment.selected.label",ink: 16777215),Rule(..order,height: 44,fill: 13884399,align: Center)]

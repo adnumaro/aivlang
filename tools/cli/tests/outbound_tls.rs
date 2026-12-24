@@ -1159,7 +1159,7 @@ fn data_keys_and_alternatives_arrive_as_types() {
     let program = |id: &str| {
         let main = format!(
             r#"main!Http<parts>,Print =
-  let result = parts.find("{id}")
+  result = parts.find("{id}")
   result |> told print
 
 told result = case result

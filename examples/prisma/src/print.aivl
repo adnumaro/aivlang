@@ -28,7 +28,7 @@ color p Palette i =
   _ -> p.d
 
 art m Model =
-  let token = case m.night
+  token = case m.night
     True -> "sculpture"
     False -> "art"
   compose.group(token,discs(0,m.layers))
@@ -38,13 +38,13 @@ discs i n =
   _ -> [compose.group("disc" <> number(i),[]), ..discs(i+1,n)]
 
 layers m Model w h tail =
-  let size = case w < h
+  size = case w < h
     True -> w
     False -> h
-  let token = case m.night
+  token = case m.night
     True -> "sculpture"
     False -> "art"
-  let base = compose.rule(token)
+  base = compose.rule(token)
   [Rule(..base,axis: Layer), ..stack(m,palette(m.palette),size,w,h,0,tail)]
 
 stack m Model p size w h i tail =
@@ -52,11 +52,11 @@ stack m Model p size w h i tail =
   _ -> [disc(m,p,size,w,h,i), ..stack(m,p,size,w,h,i+1,tail)]
 
 disc m Model p size w h i =
-  let t = i*100/(m.layers-1)
-  let d = diameter(m.form,size,t)
-  let x = (w-d)/2 + horizontal(m.form,size,t)
-  let y = (h-d)/2 + vertical(m.form,size,t)
-  let base = compose.rule("disc" <> number(i))
+  t = i*100/(m.layers-1)
+  d = diameter(m.form,size,t)
+  x = (w-d)/2 + horizontal(m.form,size,t)
+  y = (h-d)/2 + vertical(m.form,size,t)
+  base = compose.rule("disc" <> number(i))
   Rule(..base,width: d,height: d,dx: x,dy: y,radius: d/2,fill: color(p,i+m.edition-1))
 
 diameter form s t =

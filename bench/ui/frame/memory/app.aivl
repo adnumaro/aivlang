@@ -29,7 +29,7 @@ rules n =
   _ -> [rule(n), ..rules(n+1)]
 
 rule n =
-  let r = n |> name compose.rule
+  r = n |> name compose.rule
   kind == "apart" -> Rule(..r,dx: n%10*41,dy: n/10*22,width: 40,height: 20,fill: 14540253)
   _ -> Rule(..r,dx: n*37%330,dy: n*53%700,width: 70,height: 60,fill: tone(n))
 

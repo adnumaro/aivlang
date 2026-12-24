@@ -1,8 +1,8 @@
 main!Print =
-  let left = json.split(pairs.left,"|")
-  let right = json.split(pairs.right,"|")
-  let newer = json.split(pairs.later_left,"|")
-  let targets = json.split(pairs.later_right,"|")
+  left = json.split(pairs.left,"|")
+  right = json.split(pairs.right,"|")
+  newer = json.split(pairs.later_left,"|")
+  targets = json.split(pairs.later_right,"|")
   verify(left,right,True,0) != 1484 -> print("missing simple mapping")
   verify(newer,targets,False,0) != 28 -> print("unexpected later mapping")
   !controls -> print("control failure")
@@ -22,10 +22,10 @@ check x y xs ys same count =
   _ -> verify(xs,ys,same,count+1)
 
 controls =
-  let sigma = json.matches("ςΣσ","(?i)^σ{3}$")
-  let ascii = json.matches("Kſ","(?i)^[a-z]{2}$")
-  let word = !json.matches("K","(?i)^\\bk$") && !json.matches("ſ","(?i)^s\\b$")
-  let turkic = !json.matches("I","(?i)^ı$") && !json.matches("i","(?i)^İ$")
-  let simple = !json.matches("ß","(?i)^ss$") && json.matches("ß","(?i)^ẞ$")
-  let accents = !json.matches("e\u{301}","(?i)^É$")
+  sigma = json.matches("ςΣσ","(?i)^σ{3}$")
+  ascii = json.matches("Kſ","(?i)^[a-z]{2}$")
+  word = !json.matches("K","(?i)^\\bk$") && !json.matches("ſ","(?i)^s\\b$")
+  turkic = !json.matches("I","(?i)^ı$") && !json.matches("i","(?i)^İ$")
+  simple = !json.matches("ß","(?i)^ss$") && json.matches("ß","(?i)^ẞ$")
+  accents = !json.matches("e\u{301}","(?i)^É$")
   sigma && ascii && word && turkic && simple && accents

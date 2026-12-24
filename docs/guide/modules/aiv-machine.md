@@ -21,7 +21,7 @@ grants = ["Machine", "Print"]
 
 ```aiv main
 main!Machine,Print =
-  let id = machine.sys(172, 0, 0, 0, 0, 0, 0)
+  id = machine.sys(172, 0, 0, 0, 0, 0, 0)
   id > 0 -> print("The kernel answered")
   _ -> print("Something is wrong")
 ```

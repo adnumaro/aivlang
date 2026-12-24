@@ -49,8 +49,8 @@ Like every value, a dictionary does not change. `dict.insert` returns a new one:
 
 ```aiv
 main!Print =
-  let first = dict.insert(dict.new, "B7", "Ada")
-  let second = dict.insert(first, "B8", "Bo")
+  first = dict.insert(dict.new, "B7", "Ada")
+  second = dict.insert(first, "B8", "Bo")
   dict.size(first), dict.size(second) |> f"$0:d, then $1:d" print
 ```
 
@@ -71,8 +71,8 @@ seen totals word = case dict.get(totals, word)
   Ok(n) -> n
   Error(_) -> 0
 label totals =
-  let tea = seen(totals, "tea")
-  let rum = seen(totals, "rum")
+  tea = seen(totals, "tea")
+  rum = seen(totals, "rum")
   f"tea $tea:d, rum $rum:d"
 ```
 

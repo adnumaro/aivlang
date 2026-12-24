@@ -5,7 +5,7 @@ lines probes!Print = case probes
   [#(x,y,value), ..rest] -> line(decimal(x),decimal(y),value,rest)
 
 line x y value rest!Print =
-  let _ = print(f"$x $y $value")
+  _ = print(f"$x $y $value")
   lines(rest)
 
 decimal n = digits(n/10,digit(n%10))

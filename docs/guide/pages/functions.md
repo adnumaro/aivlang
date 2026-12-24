@@ -59,13 +59,13 @@ This is a good place to notice how Aiv works. It could have accepted both ways t
 
 ## Names inside a function
 
-`let` gives a name to a value inside a function. Each `let` has its own line, two spaces in, and the last line is the result:
+Inside a function, `=` also gives a name to a value. Each name has its own line, two spaces in, and the last line is the result:
 
 ```aiv
 main!Print = "B2" |> ticket print
 ticket gate =
-  let label = "Gate " <> gate
-  let line = "[" <> label <> "]"
+  label = "Gate " <> gate
+  line = "[" <> label <> "]"
   line <> " " <> line
 ```
 
@@ -73,7 +73,20 @@ ticket gate =
 [Gate B2] [Gate B2]
 ```
 
-A value never changes once it has a name. A second `let` with the same name does not change the first value. It creates a new one, and the lines below see only that one.
+A value never changes once it has a name. A second line with the same name does not change the first value. It creates a new one, and the lines below see only that one.
+
+A function cannot end with a name, because nothing would be its result:
+
+```aiv
+main!Print =
+  label = "Gate B2"
+```
+
+```output
+P007 · A body ends with its result, and this row only names a value. Write the result below it, or == to compare.
+```
+
+One `=` gives a name, and `==` compares two values.
 
 ## Types
 

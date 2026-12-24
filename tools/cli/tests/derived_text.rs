@@ -13,8 +13,8 @@ const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const SPEC: &str = include_str!("../../../examples/review/product.toml");
 const ORACLE: &str = include_str!("fixtures/derived_text_oracle.aivl");
 const OBSERVER: &str = r#"main row =
-  let doc = Document(status: Draft, title: row@title(""), content: row@content(""))
-  let accepted = review.main(doc)
+  doc = Document(status: Draft, title: row@title(""), content: row@content(""))
+  accepted = review.main(doc)
   #{accepted: accepted, title: doc.title, content: doc.content}
 "#;
 

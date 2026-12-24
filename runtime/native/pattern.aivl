@@ -1,8 +1,8 @@
 matches text regex =
-  let input = machine.ptr(text)
-  let source = machine.ptr(regex)
-  let size = machine.load(source)
-  let length = machine.load(input)
+  input = machine.ptr(text)
+  source = machine.ptr(regex)
+  size = machine.load(source)
+  length = machine.load(input)
   size > 1024 -> False
   _ -> compile(input+8,length,source+8,source+8+size)
 
@@ -11,11 +11,11 @@ check_input length =
   _ -> 0
 
 unsupported message =
-  let p = machine.ptr(message)
+  p = machine.ptr(message)
   report(p+8,machine.load(p))
 
 report p n =
-  let written = machine.sys(64,2,p,n,0,0,0)
+  written = machine.sys(64,2,p,n,0,0,0)
   written == 0-4 -> report(p,n)
   written > 0 && written < n -> report(p+written,n-written)
   _ -> mem.halt(118)
@@ -35,8 +35,8 @@ search_fold c p lo hi =
   _ -> fold_range(c,p,lo,hi,(lo+hi)/2)
 
 fold_range c p lo hi i =
-  let row = p+12*i
-  let first = fold_field(row)
+  row = p+12*i
+  first = fold_field(row)
   c < first -> search_fold(c,p,lo,i)
   c > fold_field(row+4) -> search_fold(c,p,i+1,hi)
   _ -> translate(c,first,fold_field(row+8))
@@ -48,18 +48,18 @@ translate c first mapping =
 fold_field p = digit6(p)*262144 + digit6(p+1)*4096 + digit6(p+2)*64 + digit6(p+3)
 
 digit6 p =
-  let b = machine.byte(p)
+  b = machine.byte(p)
   b == 126 -> 44
   _ -> b-48
 
 compile start length p stop =
-  let _ = check_input(length)
-  let builder = mem.alloc(24)
-  let _ = machine.store(builder+8,0)
-  let ignore = insensitive(p,stop)
-  let _ = machine.store(builder,first_token(p,ignore))
-  let accept = emit(builder,1,0,0)
-  let root = expression(builder,stop,accept,accept,0,0,ignore)
+  _ = check_input(length)
+  builder = mem.alloc(24)
+  _ = machine.store(builder+8,0)
+  ignore = insensitive(p,stop)
+  _ = machine.store(builder,first_token(p,ignore))
+  accept = emit(builder,1,0,0)
+  root = expression(builder,stop,accept,accept,0,0,ignore)
   run(start,start+length,root,machine.load(builder+8),ignore)
 
 first_token p ignore =
@@ -67,21 +67,21 @@ first_token p ignore =
   _ -> p
 
 emit builder op dest arg =
-  let count = machine.load(builder+8)+1
-  let _ = machine.store(builder+8,count)
+  count = machine.load(builder+8)+1
+  _ = machine.store(builder+8,count)
   count > 2048 -> unsupported("ARM64 R118 · matches() supports at most 2048 pattern states.\n")
   _ -> node(op,dest,arg)
 
 node op dest arg =
-  let n = mem.alloc(32)
-  let _ = machine.store(n,op)
-  let _ = machine.store(n+8,dest)
-  let _ = machine.store(n+16,arg)
-  let _ = machine.store(n+24,0)
+  n = mem.alloc(32)
+  _ = machine.store(n,op)
+  _ = machine.store(n+8,dest)
+  _ = machine.store(n+16,arg)
+  _ = machine.store(n+24,0)
   n
 
 move builder p value =
-  let _ = machine.store(builder,p)
+  _ = machine.store(builder,p)
   value
 
 choice builder a b =
@@ -89,8 +89,8 @@ choice builder a b =
   _ -> emit(builder,2,a,b)
 
 expression builder stop base chain alternatives depth ignore =
-  let p = machine.load(builder)
-  let b = machine.byte(p)
+  p = machine.load(builder)
+  b = machine.byte(p)
   p == stop && depth != 0 -> unsupported_form
   p == stop -> choice(builder,alternatives,chain)
   b == 41 && depth == 0 -> unsupported_form
@@ -99,7 +99,7 @@ expression builder stop base chain alternatives depth ignore =
   _ -> expression(builder,stop,base,term(builder,p,stop,chain,depth,ignore),alternatives,depth,ignore)
 
 term builder p stop chain depth ignore =
-  let b = machine.byte(p)
+  b = machine.byte(p)
   b == 40 && depth >= 32 -> unsupported("ARM64 R118 · matches() supports at most 32 nested groups.\n")
   b == 40 -> group(builder,group_start(p,stop),stop,chain,depth,ignore)
   b == 91 -> bracket(builder,p+1,stop,chain,ignore)
@@ -130,7 +130,7 @@ unsupported_form = unsupported("ARM64 R118 · Unsupported pattern form in matche
 digits items = expand(48,57,items,False)
 
 escaped builder p chain =
-  let b = machine.byte(p)
+  b = machine.byte(p)
   b == 65 -> assertion(builder,p,chain,3)
   b == 98 -> assertion(builder,p,chain,6)
   b == 100 -> single(builder,p+1,chain,8,digits(0))
@@ -144,19 +144,19 @@ group_start p stop =
   _ -> p+1
 
 group builder p stop chain depth ignore =
-  let link = emit(builder,2,chain,0)
-  let _ = machine.store(builder,p)
-  let head = expression(builder,stop,link,link,0,depth+1,ignore)
+  link = emit(builder,2,chain,0)
+  _ = machine.store(builder,p)
+  head = expression(builder,stop,link,link,0,depth+1,ignore)
   quantify(builder,machine.load(builder),chain,head,link)
 
 bracket builder p stop chain ignore =
-  let _ = machine.store(builder+16,p)
+  _ = machine.store(builder+16,p)
   machine.byte(p) == 94 -> members(builder,p+1,stop,chain,ignore,9,0)
   _ -> members(builder,p,stop,chain,ignore,8,0)
 
 members builder p stop chain ignore op items =
-  let b = machine.byte(p)
-  let c = scalar_at(p,stop)
+  b = machine.byte(p)
+  c = scalar_at(p,stop)
   c < 0 || b == 91 -> unsupported_form
   b == 93 && (items == 0 || named(machine.load(builder+16),p-1)) -> unsupported_form
   b == 93 -> single(builder,p+1,chain,op,items)
@@ -166,7 +166,7 @@ members builder p stop chain ignore op items =
   _ -> member(builder,p+codec.width(c),stop,chain,ignore,op,items,c)
 
 named first last =
-  let b = machine.byte(first)
+  b = machine.byte(first)
   first < last && b == machine.byte(last) && (b == 58 || b == 46 || b == 61)
 
 escaped_scalar p =
@@ -180,7 +180,7 @@ member builder p stop chain ignore op items c =
   _ -> members(builder,p,stop,chain,ignore,op,prepend(fold(c,ignore),items))
 
 range builder p stop chain ignore op items first =
-  let last = scalar_at(p,stop)
+  last = scalar_at(p,stop)
   machine.byte(p) == 91 -> unsupported_form
   machine.byte(p) == 92 -> finish_range(builder,p+2,stop,chain,ignore,op,items,first,escaped_scalar(p+1))
   _ -> finish_range(builder,p+codec.width(last),stop,chain,ignore,op,items,first,last)
@@ -195,9 +195,9 @@ expand first last items ignore =
   _ -> expand(first+1,last,prepend(fold(first,ignore),items),ignore)
 
 prepend c items =
-  let item = mem.alloc(16)
-  let _ = machine.store(item,c)
-  let _ = machine.store(item+8,items)
+  item = mem.alloc(16)
+  _ = machine.store(item,c)
+  _ = machine.store(item+8,items)
   item
 
 single builder p chain op arg =
@@ -207,40 +207,40 @@ single builder p chain op arg =
 quantify_single builder p chain atom = quantify(builder,p,chain,atom,atom)
 
 quantify builder p chain head link =
-  let b = machine.byte(p)
+  b = machine.byte(p)
   b == 63 -> move(builder,p+1,emit(builder,2,head,chain))
   b == 42 -> move(builder,p+1,loop_back(builder,head,chain,link))
   b == 43 -> move(builder,p+1,one_or_more(builder,head,chain,link))
   _ -> move(builder,p,head)
 
 one_or_more builder head chain link =
-  let _ = loop_back(builder,head,chain,link)
+  _ = loop_back(builder,head,chain,link)
   head
 
 loop_back builder head chain link =
-  let split = emit(builder,2,head,chain)
-  let _ = machine.store(link+8,split)
+  split = emit(builder,2,head,chain)
+  _ = machine.store(link+8,split)
   split
 
 digit b = b >= 48 && b <= 57
 
 number builder p value =
-  let b = machine.byte(p)
+  b = machine.byte(p)
   !digit(b) -> move(builder,p,value)
   value > 128 -> number(builder,p+1,129)
   _ -> number(builder,p+1,value*10+b-48)
 
 bounds builder p chain op arg =
-  let minimum = number(builder,p,0)
-  let comma = machine.load(builder)
+  minimum = number(builder,p,0)
+  comma = machine.load(builder)
   !digit(machine.byte(p)) -> unsupported_form
   machine.byte(comma) == 125 -> move(builder,comma+1,copies(builder,chain,op,arg,minimum,minimum))
   machine.byte(comma) != 44 -> unsupported_form
   _ -> upper(builder,comma+1,chain,op,arg,minimum)
 
 upper builder p chain op arg minimum =
-  let maximum = number(builder,p,0)
-  let close = machine.load(builder)
+  maximum = number(builder,p,0)
+  close = machine.load(builder)
   maximum < minimum || !digit(machine.byte(p)) || machine.byte(close) != 125 -> unsupported_form
   _ -> move(builder,close+1,copies(builder,chain,op,arg,minimum,maximum))
 
@@ -271,11 +271,11 @@ asserted op p start finish left right =
   _ -> word(left) != word(right)
 
 run start finish root count ignore =
-  let bottom = node(0,0,0)
-  let a = mem.alloc((count+2)*8)
-  let b = mem.alloc((count+2)*8)
-  let _ = machine.store(a,bottom)
-  let _ = machine.store(b,bottom)
+  bottom = node(0,0,0)
+  a = mem.alloc((count+2)*8)
+  b = mem.alloc((count+2)*8)
+  _ = machine.store(a,bottom)
+  _ = machine.store(b,bottom)
   scan(start,finish,finish,0-1,root,ignore,a,a,b)
 
 previous start p =
@@ -288,25 +288,25 @@ scalar_at p stop =
   _ -> codec.scalar(p,stop)
 
 scan start finish p right root ignore base top out =
-  let q = previous(start,p)
-  let left = scalar_at(q,p)
-  let result = drain(push(top,root),out,p,start,finish,left,right,fold(left,ignore))
+  q = previous(start,p)
+  left = scalar_at(q,p)
+  result = drain(push(top,root),out,p,start,finish,left,right,fold(left,ignore))
   result == 0 -> True
   p == start -> False
   result == out && (machine.load(root) == 5 || machine.load(root) == 4 && p < finish) -> False
   _ -> scan(start,finish,q,left,root,ignore,out,result,base)
 
 push top n =
-  let _ = machine.store(top+8,n)
+  _ = machine.store(top+8,n)
   top+8
 
 drain top out p start finish left right folded =
-  let n = machine.load(top)
-  let op = machine.load(n)
-  let dest = machine.load(n+8)
-  let arg = machine.load(n+16)
-  let visited = machine.load(n+24)
-  let _ = machine.store(n+24,p)
+  n = machine.load(top)
+  op = machine.load(n)
+  dest = machine.load(n+8)
+  arg = machine.load(n+16)
+  visited = machine.load(n+24)
+  _ = machine.store(n+24,p)
   op == 0 -> out
   op == 1 -> 0
   visited == p -> drain(top-8,out,p,start,finish,left,right,folded)

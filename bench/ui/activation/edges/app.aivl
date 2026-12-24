@@ -20,7 +20,7 @@ pieces = 11
 part seed i = 2*(mix(seed,20+i)/2)+seed%2
 
 view m Model width Int =
-  let next = compose.button("next","Next","next",99,"",False,[])
+  next = compose.button("next","Next","next",99,"",False,[])
   compose.group("page",[compose.group("got",[]),next, ..nodes(seeds(m.step),0)])
 
 nodes seed i =
@@ -46,7 +46,7 @@ filled seed = seed%2 == 1 || sort(seed) != 1 && roll(seed,3,7) != 0
 rounded seed = roll(seed,4,6) == 0
 
 facts n =
-  let seed = seeds(n)
+  seed = seeds(n)
   known(seed,0)
 
 known seed i =
@@ -56,9 +56,9 @@ known seed i =
 fact seed i = #(i,sort(seed) == 2,filled(seed),rounded(seed))
 
 rules m Model =
-  let page = Rule(..compose.rule("page"),axis: Layer,fill: 16777215)
-  let next = Rule(..compose.rule("next"),dx: 200,dy: 210,width: 60,height: 24,fill: 14540253)
-  let got = Rule(..compose.rule("got"),dx: 20,dy: 210,width: 60,height: 24,fill: shown(m.value))
+  page = Rule(..compose.rule("page"),axis: Layer,fill: 16777215)
+  next = Rule(..compose.rule("next"),dx: 200,dy: 210,width: 60,height: 24,fill: 14540253)
+  got = Rule(..compose.rule("got"),dx: 20,dy: 210,width: 60,height: 24,fill: shown(m.value))
   [page,next,got, ..styles(seeds(m.step),0)]
 
 shown value = tell(value,0)
@@ -76,9 +76,9 @@ styles seed i =
   _ -> pair(part(seed,i),"n" <> digit(i),i,styles(seed,i+1))
 
 pair seed token i tail =
-  let r = compose.rule(token)
-  let kid = Rule(..compose.rule(token <> "k"),dx: roll(seed,11,30),dy: roll(seed,12,20),width: 1+roll(seed,13,30),height: 1+roll(seed,14,20),fill: code(i)+1)
-  let own = Rule(..r,dx: 20*roll(seed,5,14)+jitter(seed,15),dy: 20*roll(seed,6,8)+jitter(seed,16),width: size(seed,7,5),height: size(seed,8,3),ink: larger(tone(seed,i),0),axis: Layer)
+  r = compose.rule(token)
+  kid = Rule(..compose.rule(token <> "k"),dx: roll(seed,11,30),dy: roll(seed,12,20),width: 1+roll(seed,13,30),height: 1+roll(seed,14,20),fill: code(i)+1)
+  own = Rule(..r,dx: 20*roll(seed,5,14)+jitter(seed,15),dy: 20*roll(seed,6,8)+jitter(seed,16),width: size(seed,7,5),height: size(seed,8,3),ink: larger(tone(seed,i),0),axis: Layer)
   [Rule(..own,fill: tone(seed,i),radius: corner(seed)),kid, ..tail]
 
 jitter seed salt = case roll(seed,salt,6)

@@ -1,6 +1,6 @@
 main!Print =
-  let s = repeat("中",1366)
-  let good = loop(rounds,s)
+  s = repeat("中",1366)
+  good = loop(rounds,s)
   !good -> 1
   _ -> signal()
 
@@ -14,11 +14,11 @@ loop id s =
   _ -> answered(id,s,"too_long") && loop(id-1,s)
 
 answered id s String status =
-  let reply = gate.main(#{id:id,text:s,bytes:1})
+  reply = gate.main(#{id:id,text:s,bytes:1})
   reply@id(0) == id && reply@status("missing") == status
 
 signal!Print =
-  let _ = print("ready")
+  _ = print("ready")
   drain(32768)
 
 drain n!Print =
@@ -26,5 +26,5 @@ drain n!Print =
   _ -> line(n)
 
 line n!Print =
-  let _ = print("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+  _ = print("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
   drain(n-1)

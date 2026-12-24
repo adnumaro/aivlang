@@ -157,7 +157,7 @@ fn follow_the_actor_wherever_a_rule_keeps_it() {
         ),
         (
             "!other(who, expense)",
-            "\nother p Person e Expense =\n  let me = p.name\n  me != e.author\n",
+            "\nother p Person e Expense =\n  me = p.name\n  me != e.author\n",
             9,
             "me != e.author",
         ),
@@ -182,13 +182,13 @@ fn follow_the_actor_wherever_a_rule_keeps_it() {
         ),
         (
             "mine(who, expense)",
-            "\nmine p e Expense =\n  let copy = Person(..wrap(p), manager: False)\n  copy.name == e.author\n\nwrap p Person = Person(name: p.name, manager: True)\n",
+            "\nmine p e Expense =\n  copy = Person(..wrap(p), manager: False)\n  copy.name == e.author\n\nwrap p Person = Person(name: p.name, manager: True)\n",
             9,
             "copy.name == e.author",
         ),
         (
             "mine(who, expense)",
-            "\nmine p Person e Expense =\n  let both = #(p.name, e.author)\n  both.0 == both.1\n",
+            "\nmine p Person e Expense =\n  both = #(p.name, e.author)\n  both.0 == both.1\n",
             9,
             "both.0 == both.1",
         ),

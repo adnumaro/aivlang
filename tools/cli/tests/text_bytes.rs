@@ -18,7 +18,7 @@ fn text_bytes_counts_utf8_without_normalizing_or_counting_scalars() {
     .unwrap();
     let file = root.join("src/main.aivl");
     let source = r#"main row =
-  let s = row@value("")
+  s = row@value("")
   #{bytes:text.bytes(s),scalars:text.length(s)}
 "#;
     fs::write(&file, source).unwrap();
@@ -110,8 +110,8 @@ fn literal_and_decoded_noncharacters_agree() {
     )
     .unwrap();
     let source = r#"main row =
-  let s = row@value("")
-  let pair = "\u{fffe}\u{ffff}"
+  s = row@value("")
+  pair = "\u{fffe}\u{ffff}"
   #{same:s == pair,width:text.bytes(pair),result:tag(s),escaped:"\\u{ffff}"}
 
 tag s = case s
@@ -168,7 +168,7 @@ fn a_long_text_fits_a_repeated_group_and_an_explosion_is_cut() {
     .unwrap();
     fs::write(
         root.join("src/main.aivl"),
-        "main row =\n  let s = row@text(\"\")\n  let pattern = row@pattern(\"\")\n  #{fits:text.matches(s,pattern)}\n",
+        "main row =\n  s = row@text(\"\")\n  pattern = row@pattern(\"\")\n  #{fits:text.matches(s,pattern)}\n",
     )
     .unwrap();
     let groups = |count| format!("^(a)+$|{}", "()".repeat(count));

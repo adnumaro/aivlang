@@ -750,7 +750,7 @@ impl<'ast> Visit<'ast> for Uses<'_> {
         {
             let labels: Vec<_> = run.iter().filter_map(|arg| arg.label.as_deref()).collect();
             let why = format!(
-                "These arguments have effects and run in the declared order: {}. Write them in that order, or bind each one with let first.",
+                "These arguments have effects and run in the declared order: {}. Write them in that order, or give each result a name first, as in first = f(x).",
                 labels.join(", ")
             );
             self.issue

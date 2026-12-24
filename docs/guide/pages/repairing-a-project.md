@@ -16,7 +16,7 @@ exports = ["total"]
 
 ```aiv price
 total seats member =
-  let price = seats * 8
+  price = seats * 8
   member && seats > 2 -> disocunt(price)
   _ -> price
 discount price = price - 5
@@ -38,7 +38,7 @@ aivk repair shop
 ```output
 {"base":"…","diagnostics":[
   {"actions":[{"action":"repair","class":"name",
-    "edits":[{"file":"src/price.aivl","from":"disocunt","start":70,"to":"discount"}],
+    "edits":[{"file":"src/price.aivl","from":"disocunt","start":66,"to":"discount"}],
     "id":"…","remaining":[]}],
    "code":"T001","column":26,…,"file":"src/price.aivl","line":3,…}],
  …,"ok":false,…}
@@ -68,7 +68,7 @@ Now the last row has a name that nobody knows, and two others would fit:
 
 ```aiv price
 total seats member =
-  let price = seats * 8
+  price = seats * 8
   member && seats > 2 -> discount(price)
   _ -> amount
 discount price = price - 5
@@ -99,7 +99,7 @@ A program does not have to be complete to be checked. Write `?` where something 
 
 ```aiv price
 total seats member =
-  let price = seats * 8
+  price = seats * 8
   member && seats > 2 -> discount(price)
   _ -> price
 discount price = ?
@@ -124,7 +124,7 @@ Everything else is fine, and the hole needs an `Int`. The names that you can use
 
 ```aiv price
 total seats member =
-  let price = seats * 8
+  price = seats * 8
   member -> price |> discount rounded
   _ -> price
 ```
@@ -144,7 +144,7 @@ With the name of a function and one of its parameters, it writes a row for each 
 
 ```aiv price
 total seats member =
-  let price = seats * 8
+  price = seats * 8
   member && seats > 2 -> discount(price, "gold")
   _ -> price
 discount price card = ?

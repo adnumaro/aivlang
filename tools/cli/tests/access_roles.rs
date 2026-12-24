@@ -110,8 +110,8 @@ fn charge_full_contracts_and_conflicting_edits_on_both_encoders() {
         let policies = [&flat, &grouped].map(|s| tokens(&policy(s)));
         let programs = [&flat, &grouped].map(|s| project(s));
         let expected = match name {
-            "tasks" => [[279, 279], [272, 272]],
-            "shipments" => [[410, 411], [391, 392]],
+            "tasks" => [[277, 277], [270, 270]],
+            "shipments" => [[407, 408], [388, 389]],
             "narrative" => [[1000, 993], [984, 975]],
             "documents" => [[632, 623], [616, 605]],
             _ => unreachable!(),

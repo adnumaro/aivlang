@@ -3,7 +3,7 @@ main = start(0)
 start initial = Model(value: "Ready",step: initial,scene: 1)
 
 receive m Model name key Int value =
-  let all = marks(order)
+  all = marks(order)
   m.step > 0 -> stated(replay(all,m.step),m.step+1)
   name == "next" -> Model(value: "Ready",step: 0,scene: following(order,m.scene))
   name == "pick" -> Model(value,step: 0,scene: m.scene)
@@ -25,7 +25,7 @@ following scenes n = case scenes
   [] -> 0
 
 probes =
-  let all = marks(order)
+  all = marks(order)
   plain(all)
 
 plain all = case all
@@ -53,15 +53,15 @@ keyboard step focus String value String = step < 0
 action token label key children = compose.button(token,label,"pick",key,label,False,children)
 
 view m Model width Int =
-  let next = compose.button("next","Next","next",9,"",False,[])
+  next = compose.button("next","Next","next",9,"",False,[])
   compose.group("page",[compose.text("status",m.value),next, ..scene(m.scene)])
 
 scene n =
-  let delete = action("back","Delete",1,[])
-  let go = action("ghost","Go",2,[])
-  let word = action("ghost","Go",2,[compose.text("word","Go")])
-  let lid = compose.group("lid",[])
-  let wipe = compose.text("wipe","I")
+  delete = action("back","Delete",1,[])
+  go = action("ghost","Go",2,[])
+  word = action("ghost","Go",2,[compose.text("word","Go")])
+  lid = compose.group("lid",[])
+  wipe = compose.text("wipe","I")
   case n
     1 -> [delete,word,lid]
     2 | 28 -> [delete,word]
@@ -79,19 +79,19 @@ scene n =
     _ -> [delete,go]
 
 box token x y w h fill =
-  let base = compose.rule(token)
+  base = compose.rule(token)
   Rule(..base,dx: x,dy: y,width: w,height: h,fill)
 
 draw m w h = layout.project(view(m,w),rules(m.scene),w,h)
 
 rules n =
-  let paper = case n
+  paper = case n
     22 -> 0-1
     25 -> 0
     _ -> 16777215
-  let page = Rule(..compose.rule("page"),axis: Layer,fill: paper)
-  let marks = [box("status",250,270,150,40,14540253),box("next",20,20,100,40,14540253),box("yes",40,200,200,40,0-1)]
-  let large = Rule(..box("yes",40,200,200,40,0-1),size: 30)
+  page = Rule(..compose.rule("page"),axis: Layer,fill: paper)
+  marks = [box("status",250,270,150,40,14540253),box("next",20,20,100,40,14540253),box("yes",40,200,200,40,0-1)]
+  large = Rule(..box("yes",40,200,200,40,0-1),size: 30)
   [page,large,back(n),ghost(n),lid(n),wipe(n),word(n), ..first_two(marks)]
 
 first_two items = case items
@@ -99,15 +99,15 @@ first_two items = case items
   _ -> items
 
 back n =
-  let half = Rule(..box("back",120,100,120,40,14540253),align: Center)
-  let clear = Rule(..box("back",40,100,200,40,0-1),size: 30)
+  half = Rule(..box("back",120,100,120,40,14540253),align: Center)
+  clear = Rule(..box("back",40,100,200,40,0-1),size: 30)
   n == 26 -> clear
   n >= 22 -> half
   _ -> box("back",40,100,200,40,14540253)
 
 ghost n =
-  let clear = box("ghost",40,100,200,40,0-1)
-  let layer = Rule(..clear,axis: Layer)
+  clear = box("ghost",40,100,200,40,0-1)
+  layer = Rule(..clear,axis: Layer)
   case n
     1 | 28 -> layer
     2 -> Rule(..layer,dx: 0-60,width: 300)
@@ -132,6 +132,6 @@ word n = case n
   _ -> box("word",0,0,50,40,0-1)
 
 wipe n =
-  let huge = Rule(..box("wipe",0,60,200,240,0-1),size: 240,weight: 900)
+  huge = Rule(..box("wipe",0,60,200,240,0-1),size: 240,weight: 900)
   n == 23 -> Rule(..huge,ink: 16777215)
   _ -> huge

@@ -21,7 +21,7 @@ target seed = roll(seed,1,count(seed))
 count seed = 2+roll(seed,2,4)
 
 tree n =
-  let seed = seeds(n)
+  seed = seeds(n)
   Box(style: "page",children: pieces(seed,0,count(seed)))
 
 pieces seed i n =
@@ -75,8 +75,8 @@ digit n = case n
   _ -> "f"
 
 sheet n mode =
-  let seed = seeds(n)
-  let page = Rule(..compose.rule("page"),axis: Layer,fill: 16777215)
+  seed = seeds(n)
+  page = Rule(..compose.rule("page"),axis: Layer,fill: 16777215)
   [page, ..styles(seed,0,count(seed),target(seed),mode)]
 
 styles seed i n aim mode =
@@ -89,7 +89,7 @@ paint chosen i mode =
   _ -> (8+i)*657930
 
 group seed token color mode tail =
-  let n = case roll(seed,1,10) < 6 || token == "na"
+  n = case roll(seed,1,10) < 6 || token == "na"
     True -> roll(seed,2,3)
     False -> roll(seed,2,2)
   [outer(seed,token,color,mode), ..inner_styles(seed,token,n,color,mode,tail)]
@@ -103,11 +103,11 @@ shift mode n =
   _ -> 0
 
 outer seed token color mode =
-  let r = look(seed,token,color,mode)
+  r = look(seed,token,color,mode)
   Rule(..r,dx: roll(seed,5,170) - 60,dy: roll(seed,6,100) - 25,width: size(seed,7,150),height: size(seed,8,80))
 
 child seed token color mode =
-  let r = look(seed,token,color,mode)
+  r = look(seed,token,color,mode)
   Rule(..r,dx: roll(seed,5,60) - 20,dy: roll(seed,6,40) - 15,width: size(seed,7,90),height: size(seed,8,50))
 
 size seed salt n =
@@ -115,8 +115,8 @@ size seed salt n =
   _ -> 6+roll(seed,salt,n)
 
 look seed token color mode =
-  let r = compose.rule(token)
-  let fill = case roll(seed,9,2) == 0
+  r = compose.rule(token)
+  fill = case roll(seed,9,2) == 0
     True -> color
     False -> 0-1
   Rule(..r,axis: axis(roll(seed,10,3)),pad: pads(roll(seed,11,5)),radius: radii(roll(seed,12,6)),fill,ink: color,size: sizes(roll(seed,13,5)),align: align(roll(seed,14,3)),weight: 400+roll(seed,15,3)*250)
@@ -156,9 +156,9 @@ blame n = layout.faults(tree(n),sheet(n,0),120,90)
 view m Model width Int = compose.group("page",[])
 
 draw m Model w h =
-  let back = Rule(..compose.rule("page"),fill: 16777215)
-  let next = Rule(..compose.rule("next"),fill: 14540253)
-  let button = Item(kind: Control(label: "Next",name: "next",key: 1,value: "",pressed: False,open: [Rect(x: 0,y: 860,w: 412,h: 50)]),rect: Rect(x: 0,y: 860,w: 412,h: 50),rule: next)
+  back = Rule(..compose.rule("page"),fill: 16777215)
+  next = Rule(..compose.rule("next"),fill: 14540253)
+  button = Item(kind: Control(label: "Next",name: "next",key: 1,value: "",pressed: False,open: [Rect(x: 0,y: 860,w: 412,h: 50)]),rect: Rect(x: 0,y: 860,w: 412,h: 50),rule: next)
   [Item(kind: Panel,rect: Rect(x: 0,y: 0,w,h),rule: back), ..tiles(base+m.step*8,0,[button],m.value)]
 
 tiles n i tail kind =

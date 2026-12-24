@@ -160,7 +160,7 @@ aivk form gateway.charge shop --use
 ```output
 In aiv.toml the module that calls it needs grants = ["Http<gateway>"]. That brings gateway and outbound, without an import. A function that also prints declares !Http<gateway>,Print. aivk check says if another module shares one of these names.
 charge order amount!Http<gateway> =
-  let result = order |> Order gateway.charge(amount)
+  result = order |> Order gateway.charge(amount)
   charge_told(result)
 
 charge_told result = case result

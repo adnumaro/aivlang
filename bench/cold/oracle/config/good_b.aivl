@@ -1,5 +1,5 @@
 main key next Document prior =
-  let allowed = case prior
+  allowed = case prior
     Error(Nil) -> next.stage == Draft && next.edition == 1
     Ok(last) -> valid_transition(last,next)
   key == "" || next.title == "" || next.owner == "" || next.edition <= 0 -> Reject("invalid")
@@ -7,7 +7,7 @@ main key next Document prior =
   _ -> Reject("transition")
 
 valid_transition old Document item Document =
-  let unchanged = old.title == item.title && old.edition == item.edition
+  unchanged = old.title == item.title && old.edition == item.edition
   old.owner != item.owner -> False
   old.stage == Released -> unchanged && item.stage == Withdrawn
   old.stage == Withdrawn -> False

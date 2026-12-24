@@ -1,10 +1,10 @@
 PublishError = AlreadyPublished
 
 run!Read,Write =
-  let item = chapter.sample
-  let title = chapter.title(item)
+  item = chapter.sample
+  title = chapter.title(item)
   case store.get(chapter.key(item))
     Ok(_) -> Error(AlreadyPublished)
     Error(Nil) ->
-      let _ = item |> chapter.key store.put(title)
+      _ = item |> chapter.key store.put(title)
       Ok(title)

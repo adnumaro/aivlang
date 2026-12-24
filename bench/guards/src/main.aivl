@@ -1,6 +1,6 @@
 main row =
-  let s = row@input("")
-  let want = row@want("")
+  s = row@input("")
+  want = row@want("")
   #{starts:starts_x(s),rotated:rotated(s,want),framed:framed(s,want),suffix:suffix_tag(s,want)}
 
 starts_x s = case s

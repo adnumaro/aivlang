@@ -89,7 +89,7 @@ pick n!Print =
   probe("third", n > 4) -> print("late")
   _ -> print("default")
 probe text result!Print =
-  let _ = print(text)
+  _ = print(text)
   result"#,
         "first\nsecond\nhit\n",
     );
@@ -100,18 +100,18 @@ fn bindings_evaluate_once_and_scope_over_guards_results_and_fallback() {
     run(
         r#"main!Print = print(cost(3) <> cost(-2))
 amount req!Print =
-  let _ = print("once")
+  _ = print("once")
   req
 cost req!Print =
-  let n = amount(req)
-  let label = case n
+  n = amount(req)
+  label = case n
     3 -> "three"
     _ -> "other"
   n < 0 -> name("invalid")
   n > 3 -> name(label)
   _ -> name(label)
 name text =
-  let prefix = ":"
+  prefix = ":"
   (prefix <> text)"#,
         "once\nonce\n:three:invalid\n",
     );
@@ -121,20 +121,20 @@ name text =
 fn bindings_require_simple_single_line_values_and_one_tail() {
     for (body, code) in [
         ("let = 1\n  2", "P003"),
-        ("let n:Int = 1\n  n", "P003"),
-        ("let n =\n  2\n  n", "P007"),
-        ("let n = 1 n", "P003"),
-        ("let n = 1 2\n  n", "P003"),
-        ("let n = 1", "P003"),
-        ("let n = 1\n  let m = n", "P003"),
-        ("let n = (1\n  + 1)\n  n", "P007"),
-        ("let n = 1 -> 2\n  _ -> 3", "P003"),
-        ("let n = 1\n  n n", "P003"),
-        ("let n = 1\n  n\n  2", "P007"),
-        ("let n = 1\n  n > 0 -> 1\n  let m = n\n  _ -> m", "P003"),
-        ("let n = 1\n  n > 0 -> 1\n  _ -> 2\n  let m = n", "P003"),
-        ("let n = 1 } fn other() { 2\n  n", "P007"),
-        ("let n = 1\n  n } import extra fn other() { 2", "P007"),
+        ("n:Int = 1\n  n", "P003"),
+        ("n =\n  2\n  n", "P007"),
+        ("n = 1 n", "P007"),
+        ("n = 1 2\n  n", "P003"),
+        ("n = 1", "P007"),
+        ("n = 1\n  m = n", "P007"),
+        ("n = (1\n  + 1)\n  n", "P007"),
+        ("n = 1 -> 2\n  _ -> 3", "P003"),
+        ("n = 1\n  n n", "P003"),
+        ("n = 1\n  n\n  2", "P007"),
+        ("n = 1\n  n > 0 -> 1\n  m = n\n  _ -> m", "P003"),
+        ("n = 1\n  n > 0 -> 1\n  _ -> 2\n  m = n", "P003"),
+        ("n = 1 } fn other() { 2\n  n", "P007"),
+        ("n = 1\n  n } import extra fn other() { 2", "P007"),
     ] {
         reject(&format!("main =\n  {body}"), code);
     }
@@ -144,7 +144,7 @@ fn bindings_require_simple_single_line_values_and_one_tail() {
 
 fn bound(count: usize) -> String {
     let names = (0..count)
-        .map(|i| format!("  let n{} = n{i} + 1\n", i + 1))
+        .map(|i| format!("  n{} = n{i} + 1\n", i + 1))
         .collect::<String>();
     format!("main = plus(0)\nplus n0 =\n{names}  n{count}")
 }
@@ -158,17 +158,14 @@ fn decided(count: usize) -> String {
 
 #[test]
 fn binding_errors_preserve_scope_effects_and_original_positions() {
-    let d = reject("main =\r\n  let n = print(\"λ\")\r\n  n", "E201");
+    let d = reject("main =\r\n  n = print(\"λ\")\r\n  n", "E201");
     assert_eq!(d["line"], 2);
-    assert_eq!(d["column"], 11);
-    let d = reject(
-        "main =\n  let n = 1\n  n < 0 -> 0\n  _ -> \"wrong\"",
-        "T001",
-    );
+    assert_eq!(d["column"], 7);
+    let d = reject("main =\n  n = 1\n  n < 0 -> 0\n  _ -> \"wrong\"", "T001");
     assert_eq!(d["line"], 4);
-    let d = reject("main =\n  let n = 1\n  n\nother = n", "T001");
+    let d = reject("main =\n  n = 1\n  n\nother = n", "T001");
     assert_eq!(d["line"], 4);
-    let d = reject("main =\n  let n = later\n  let later = 1\n  n", "T001");
+    let d = reject("main =\n  n = later\n  later = 1\n  n", "T001");
     assert_eq!(d["line"], 2);
 }
 
@@ -207,7 +204,7 @@ fn invalid_rows_cannot_escape_or_introduce_declarations() {
         ("x > 0 -> 2\n  _ ->", "P007"),
         ("x > 0 -> 1 -> 2\n  _ -> 0", "P003"),
         ("x > 0 -> 1 2\n  _ -> 0", "P003"),
-        ("x > 0 -> 1\n  hidden = 2\n  _ -> 0", "P007"),
+        ("x > 0 -> 1\n  hidden = 2\n  _ -> 0", "P003"),
         ("x > 0 -> 1 } fn injected() { 2\n  _ -> 0", "P007"),
         (
             "x > 0 -> 1\n  _ -> 0 } import extra fn injected() { 2",

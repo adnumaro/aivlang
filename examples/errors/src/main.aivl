@@ -1,6 +1,6 @@
 main!Print =
-  let _ = "" |> username render print
-  let _ = "admin" |> username render print
+  _ = "" |> username render print
+  _ = "admin" |> username render print
   "Ada" |> username render print
 
 username name =

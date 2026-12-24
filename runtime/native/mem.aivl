@@ -7,23 +7,23 @@ reset p =
   _ -> machine.store(machine.base,p)
 
 alloc n =
-  let p = mark
+  p = mark
   n < 0 || n > machine.base+134217728-p -> full
   _ -> reserve(p,(n+7)/8*8)
 
 reserve p n =
-  let _ = machine.store(machine.base,p+n)
+  _ = machine.store(machine.base,p+n)
   p
 
 full =
-  let note = machine.ptr("Out of memory. An Aiv process on ARM64 can hold 128 MiB.\n")
-  let _ = machine.sys(64,2,note+8,machine.load(note),0,0,0)
+  note = machine.ptr("Out of memory. An Aiv process on ARM64 can hold 128 MiB.\n")
+  _ = machine.sys(64,2,note+8,machine.load(note),0,0,0)
   halt(120)
 
 halt code = machine.sys(94,code,0,0,0,0,0)
 
 copy dst src n =
-  let _ = case dst > src && dst < src+n
+  _ = case dst > src && dst < src+n
     True -> backwards(dst,src,n)
     False -> forwards(dst,src,n)
   dst
@@ -34,11 +34,11 @@ forwards dst src n =
   _ -> dst
 
 move_word dst src n =
-  let _ = machine.store(dst,machine.load(src))
+  _ = machine.store(dst,machine.load(src))
   forwards(dst+8,src+8,n-8)
 
 move_byte dst src n =
-  let _ = machine.put(dst,machine.byte(src))
+  _ = machine.put(dst,machine.byte(src))
   forwards(dst+1,src+1,n-1)
 
 backwards dst src n =
@@ -46,22 +46,22 @@ backwards dst src n =
   _ -> previous(dst,src,n-1)
 
 previous dst src n =
-  let _ = machine.put(dst+n,machine.byte(src+n))
+  _ = machine.put(dst+n,machine.byte(src+n))
   backwards(dst,src,n)
 
 join left right =
-  let a = machine.ptr(left)
-  let b = machine.ptr(right)
-  let x = machine.load(a)
-  let y = machine.load(b)
-  let p = alloc(9+x+y)
+  a = machine.ptr(left)
+  b = machine.ptr(right)
+  x = machine.load(a)
+  y = machine.load(b)
+  p = alloc(9+x+y)
   fill(p,a,b,x,y)
 
 fill p a b x y =
-  let _ = machine.store(p,x+y)
-  let _ = copy(p+8,a+8,x)
-  let _ = copy(p+8+x,b+8,y)
-  let _ = machine.put(p+8+x+y,0)
+  _ = machine.store(p,x+y)
+  _ = copy(p+8,a+8,x)
+  _ = copy(p+8+x,b+8,y)
+  _ = machine.put(p+8+x+y,0)
   machine.str(p)
 
 length p = count(p,0)
@@ -71,9 +71,9 @@ count p n =
   _ -> count(machine.load(p+8),n+1)
 
 println s =
-  let p = machine.ptr(s)
-  let _ = write(p+8,machine.load(p))
-  let _ = write(machine.ptr("\n")+8,1)
+  p = machine.ptr(s)
+  _ = write(p+8,machine.load(p))
+  _ = write(machine.ptr("\n")+8,1)
   0
 
 write p n =

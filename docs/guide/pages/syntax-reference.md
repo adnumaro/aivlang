@@ -8,7 +8,7 @@ This page collects the rules about how to write Aiv: lines, names, literals and 
 
 - A definition starts in the first column.
 - If the result is a single expression, it stays on the line of the `=`, however long it is.
-- `let` lines, decision rows and the rows of a `case` go two spaces in. Steps below an arrow go two more.
+- Lines that name a value, decision rows and the rows of a `case` go two spaces in. Steps below an arrow go two more.
 - A declaration of a type can continue on the next line, two spaces in.
 - Empty lines and spaces around operators do not change anything.
 - A string has to end on the line on which it starts. Write `\n` for a line break.
@@ -54,7 +54,7 @@ A function of another module carries the last part of the module's name, as in `
 
 `as`, `assert`, `case`, `const`, `fn`, `if`, `import`, `let`, `opaque`, `panic`, `pub`, `todo`, `type` and `use` are reserved. `print` and `trace` mean the same in every module, so they cannot be names either.
 
-Only `as`, `case`, `if`, `let` and `panic` have a meaning in Aiv. The others come from other languages. If you write a function as you would there, the message shows how to write it here:
+Only `as`, `case`, `if` and `panic` have a meaning in Aiv. The others come from other languages. If you write a function as you would there, the message shows how to write it here:
 
 ```aiv
 main!Print = print(greet("Ada") <> "!")

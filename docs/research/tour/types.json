@@ -274,7 +274,7 @@
     "id": "type-variables",
     "title": "Reuse one helper for several types",
     "intro": "A helper that never looks inside its elements works for every element type. Each new call can choose a different one.",
-    "source": "main!Print =\n  let town = first([\"Lima\"],\"?\")\n  let n = first([],2)\n  town,n |> label print\n\nfirst xs fallback = case xs\n  [] -> fallback\n  [x, ..] -> x\n\nlabel town n =\n  n == 2 -> town\n  _ -> \"unknown\"\n",
+    "source": "main!Print =\n  town = first([\"Lima\"],\"?\")\n  n = first([],2)\n  town,n |> label print\n\nfirst xs fallback = case xs\n  [] -> fallback\n  [x, ..] -> x\n\nlabel town n =\n  n == 2 -> town\n  _ -> \"unknown\"\n",
     "output": "Lima",
     "lines": [
       [
@@ -361,7 +361,7 @@
     "id": "typed-result",
     "title": "Type success and failure",
     "intro": "A Result carries either a successful value or a failure payload. The helper reads a field of the success, so its header names the type of both.",
-    "source": "Seat(row String, number Int)\n\nmain!Print =\n  let ticket = Ok(Seat(row: \"C\", number: 7))\n  let missing = Error(Nil)\n  print(show(ticket) <> \" / \" <> show(missing))\n\nshow item Result(Seat, Nil) = case item\n  Ok(seat) -> seat.row\n  Error(Nil) -> \"missing\"\n",
+    "source": "Seat(row String, number Int)\n\nmain!Print =\n  ticket = Ok(Seat(row: \"C\", number: 7))\n  missing = Error(Nil)\n  print(show(ticket) <> \" / \" <> show(missing))\n\nshow item Result(Seat, Nil) = case item\n  Ok(seat) -> seat.row\n  Error(Nil) -> \"missing\"\n",
     "output": "C / missing",
     "lines": [
       [
@@ -420,32 +420,32 @@
       {
         "id": "result-argument",
         "title": "Supply a failure with no detail",
-        "canonical": "let missing = Error(Nil)",
+        "canonical": "missing = Error(Nil)",
         "note": "The payload here must have type Nil.",
         "variants": [
           {
-            "code": "let missing = Error( Nil )",
+            "code": "missing = Error( Nil )",
             "kind": "spacing"
           },
           {
-            "code": "let missing = Ok(Seat(row: \"D\", number: 2))",
+            "code": "missing = Ok(Seat(row: \"D\", number: 2))",
             "kind": "different",
             "output": "C / D",
             "note": "The second call now matches the success arm."
           },
           {
-            "code": "let missing = ~e(Nil)",
+            "code": "missing = ~e(Nil)",
             "kind": "rejected",
             "error": "P005",
             "note": "The sigil of older releases."
           },
           {
-            "code": "let missing = Error(\"missing\")",
+            "code": "missing = Error(\"missing\")",
             "kind": "rejected",
             "error": "T001"
           },
           {
-            "code": "let missing = Nil",
+            "code": "missing = Nil",
             "kind": "rejected",
             "error": "T001"
           }
@@ -457,7 +457,7 @@
     "id": "typed-dictionary",
     "title": "Type keys and stored values",
     "intro": "An imported module can declare a type with parameters. This dictionary maps a gate code to a list of passengers.",
-    "source": "Passenger(name String, seat Int)\n\nmain!Print =\n  let d = dict.insert(dict.new,\"A\",[Passenger(name: \"Bo\", seat: 7)])\n  d |> next print\n\nnext d Dict(String, List(Passenger)) = case dict.get(d,\"A\")\n  Ok([p, ..]) -> p.name\n  _ -> \"empty\"\n",
+    "source": "Passenger(name String, seat Int)\n\nmain!Print =\n  d = dict.insert(dict.new,\"A\",[Passenger(name: \"Bo\", seat: 7)])\n  d |> next print\n\nnext d Dict(String, List(Passenger)) = case dict.get(d,\"A\")\n  Ok([p, ..]) -> p.name\n  _ -> \"empty\"\n",
     "output": "Bo",
     "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/dict\"]\ngrants = [\"Print\"]\n",
     "lines": [

@@ -9,5 +9,5 @@ line address rest!Machine,Print =
   _ -> write(address,rest)
 
 write address rest!Machine,Print =
-  let _ = address |> machine.str print
+  _ = address |> machine.str print
   emit(rest)

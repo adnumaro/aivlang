@@ -14,7 +14,7 @@ const OWNER: &str = r#"owner seat = case seat
   Free -> "available"
   Held(name) -> name"#;
 const FLOW: &str = r#"main!Print =
-  let rows = flow.run([1,1],0,key,gate,add,show,flow.Codes(0,11,12))
+  rows = flow.run([1,1],0,key,gate,add,show,flow.Codes(0,11,12))
   verify(rows)
 key _x = "a"
 gate _state event = flow.Change(event,0)
@@ -114,8 +114,8 @@ fn an_old_spelling_is_refused_and_the_same_program_runs() {
             1,
         ),
         (
-            "main!Print =\n  let s = \"Aiv\"\n  print(s)".to_string(),
-            "main!Print =\n  let s = \"Aiv\"\n  ~p(s)".to_string(),
+            "main!Print =\n  s = \"Aiv\"\n  print(s)".to_string(),
+            "main!Print =\n  s = \"Aiv\"\n  ~p(s)".to_string(),
             "Aiv",
             3,
         ),
@@ -149,27 +149,27 @@ fn an_old_spelling_is_refused_and_the_same_program_runs() {
 fn interpolation_is_distinct_from_grouping_and_plain_literal_data() {
     console(r#"main!Print = print("Aiv")"#).run("Aiv");
     console(r#"main!Print = print(f"Ticket $$5")"#).run("Ticket $5");
-    console("main!Print =\n  let s = \"Aiv\"\n  print(f\"$s\" <> \"!\")").run("Aiv!");
+    console("main!Print =\n  s = \"Aiv\"\n  print(f\"$s\" <> \"!\")").run("Aiv!");
     console("main!Print = print(\"ready() |> Held ~p ::String\")\nready = \"changed\"")
         .run("ready() |> Held ~p ::String");
     // Only f"..." interpolates. A plain String keeps its dollar.
     console(r#"main!Print = print("Ticket $5")"#).run("Ticket $5");
     console(r#"main!Print = print(f"Ticket $5")"#).reject("P004", 1);
-    console("main!Print =\n  let s = \"Aiv\"\n  print(f\"$s\")").run("Aiv");
+    console("main!Print =\n  s = \"Aiv\"\n  print(f\"$s\")").run("Aiv");
 }
 
 #[test]
 fn a_named_binding_prints_the_string_and_a_terminal_print_returns_it() {
-    let direct = "main!Print =\n  let s = \"Aiv\" |> print";
+    let direct = "main!Print =\n  s = \"Aiv\" |> print";
     console(direct).run("Aiv");
-    console("main!Print =\n  let s = \"Aiv\"\n  print(s)").run("Aiv");
-    console("main!Print =\n  let s = \"Aiv\"").reject("P003", 2);
+    console("main!Print =\n  s = \"Aiv\"\n  print(s)").run("Aiv");
+    console("main!Print =\n  s = \"Aiv\"").reject("P007", 2);
     console(
         r#"main!Print = case emit()
   "Aiv" -> print("finished")
   _ -> print("lost")
 emit!Print =
-  let s = "Aiv" |> print"#,
+  s = "Aiv" |> print"#,
     )
     .run("Aiv\nfinished");
 }
@@ -177,33 +177,33 @@ emit!Print =
 #[test]
 fn direct_print_binds_once_after_evaluating_the_outer_name() {
     for binding in [
-        "let s = s() <> \"iv\" |> print",
-        "let s = s() <> \"iv\"\n  let _ = print(s)",
+        "s = s() <> \"iv\" |> print",
+        "s = s() <> \"iv\"\n  _ = print(s)",
     ] {
         let source = format!(
             r#"main!Print =
   {binding}
   print(s <> "!")
 s!Print =
-  let _ = print("once")
+  _ = print("once")
   "A""#
         );
         console(&source).run("once\nAiv\nAiv!");
     }
     console(
         r#"main!Print =
-  let s = "A"
-  let s = s <> "iv" |> print
-  let t = s <> "!" |> print
+  s = "A"
+  s = s <> "iv" |> print
+  t = s <> "!" |> print
   print(t <> "?")"#,
     )
     .run("Aiv\nAiv!\nAiv!?");
-    console("main!Print =\n  let s = s |> print").reject("T001", 2);
+    console("main!Print =\n  s = s |> print").reject("T001", 2);
 }
 
 #[test]
 fn a_binding_print_preserves_type_and_authority_checks_at_the_word() {
-    let source = "main!Print =\n  let s = \"Aiv\" |> print";
+    let source = "main!Print =\n  s = \"Aiv\" |> print";
     for (app, code) in [
         (console(&source.replace("!Print", "")), "E201"),
         (App::new(source, &CONSOLE.replace("'Print'", "")), "E301"),
@@ -213,17 +213,17 @@ fn a_binding_print_preserves_type_and_authority_checks_at_the_word() {
         ),
     ] {
         let issue = app.reject(code, 2);
-        assert_eq!(issue["column"], 20, "{issue}");
+        assert_eq!(issue["column"], 16, "{issue}");
     }
-    console("main!Print =\n  let s = 1 |> print").reject("T001", 2);
-    console("main!Print =\n  let _ = \"Aiv\" |> print").reject("P007", 2);
+    console("main!Print =\n  s = 1 |> print").reject("T001", 2);
+    console("main!Print =\n  _ = \"Aiv\" |> print").reject("P007", 2);
     console("main!Print = \"Aiv\" |> print").reject("P007", 1);
 }
 
 #[test]
 fn a_named_transformation_still_binds_the_result_of_the_whole_chain() {
     let chain = r#"main!Print =
-  let s = "Aiv" |> decorate print
+  s = "Aiv" |> decorate print
   next(s)
 decorate x = x <> "!"
 next value!Print = case value
@@ -236,7 +236,7 @@ next value!Print = case value
 #[test]
 fn only_resolved_nullaries_in_value_position_are_called() {
     for source in [
-        "main!Print =\n  let ready = \"local\"\n  print(ready)",
+        "main!Print =\n  ready = \"local\"\n  print(ready)",
         "main!Print = show(\"local\")\nshow ready!Print = print(ready)",
     ] {
         console(&format!("{source}\nready = \"global\"")).run("local");
@@ -244,7 +244,7 @@ fn only_resolved_nullaries_in_value_position_are_called() {
     // In a pattern the same name could pass for a comparison.
     let seat = "Seat = Held(String) | Free\nmain!Print = \"local\" |> Held show\nshow seat!Print = case seat\n  Held(ready) -> print(ready)\n  Free -> print(\"free\")";
     console(&format!("{seat}\nready = \"global\"")).reject("P012", 4);
-    console("main!Print = print(ready() <> \"!\")\nready!Print =\n  let _ = print(\"first\")\n  \"second\"")
+    console("main!Print = print(ready() <> \"!\")\nready!Print =\n  _ = print(\"first\")\n  \"second\"")
         .run("first\nsecond!");
     console("main!Print = print(ready)\nready value = value").reject("T001", 1);
     console("main!Print = \"input\" |> ready print\nready = \"value\"").reject("T001", 1);
@@ -252,18 +252,18 @@ fn only_resolved_nullaries_in_value_position_are_called() {
     console("main = ready()\nready = True").reject("P007", 1);
     // Every use of a declaration with effects acts again, so it keeps ().
     let act = "act!Print = print(\"act\")";
-    console(&format!("main!Print =\n  let _ = act()\n  act()\n{act}")).run("act\nact");
+    console(&format!("main!Print =\n  _ = act()\n  act()\n{act}")).run("act\nact");
     console(&format!("main!Print = act\n{act}")).reject("P007", 1);
-    console(&format!("main!Print =\n  let _ = act\n  act()\n{act}")).reject("P007", 2);
+    console(&format!("main!Print =\n  _ = act\n  act()\n{act}")).reject("P007", 2);
 }
 
 #[test]
 fn each_source_runs_once_in_order_before_the_pipe() {
     let order = r#"from!Print =
-  let _ = print("one")
+  _ = print("one")
   "Lima"
 to!Print =
-  let _ = print("two")
+  _ = print("two")
   "A""#;
     let src = format!("main!Print = from(),to() |> board print\n{order}\n{BOARD}");
     console(&src).run("one\ntwo\nLima at A");
@@ -274,7 +274,7 @@ fn a_field_projection_keeps_the_private_producer_in_the_emitted_module() {
     let policy = "exports=['main']\nimports=['aiv/console','domain']\ngrants=['Print']\n[modules.domain]\nexports=[]";
     let src = "main!Print = print(ready.name)\nready = Seat(\"local\")";
     App::new(src, policy).module("domain", DOMAIN).run("local");
-    let src = "main = ready().name\nready!Print =\n  let _ = print(\"effect\")\n  Seat(\"local\")";
+    let src = "main = ready().name\nready!Print =\n  _ = print(\"effect\")\n  Seat(\"local\")";
     App::new(src, policy)
         .module("domain", DOMAIN)
         .reject("E201", 1);
@@ -306,7 +306,7 @@ fn annotations_resolve_records_without_weakening_nominal_types() {
     let policy = "exports=['main','label']\nimports=['aiv/console','domain']\ngrants=['Print']\n[modules.domain]\nexports=[]";
     let program = |ty: &str| {
         format!(
-            "main!Print =\n  let seat = Seat(\"A\")\n  seat |> label print\nlabel seat{ty} = seat.name\nname = \"other\""
+            "main!Print =\n  seat = Seat(\"A\")\n  seat |> label print\nlabel seat{ty} = seat.name\nname = \"other\""
         )
     };
     let app = |ty: &str, manifest: &str| App::new(&program(ty), manifest).module("domain", DOMAIN);
@@ -331,7 +331,7 @@ fn callbacks_cannot_import_authority_from_the_caller() {
     let policy = CONSOLE.replace("'aiv/console'", "'aiv/console','aiv/flow'");
     let impure = FLOW.replace(
         "key _x = \"a\"",
-        "key _x!Print =\n  let _ = ~p\"side effect\"\n  \"a\"",
+        "key _x!Print =\n  _ = ~p\"side effect\"\n  \"a\"",
     );
     // The three codes have names, and no constructor needs its module.
     let named = |source: &str| {
@@ -356,7 +356,7 @@ fn callbacks_cannot_import_authority_from_the_caller() {
     .reject("E203", 2);
     let proxy = flow.replace(
         "key _x = \"a\"",
-        "key _x!Print = ready()\nready!Print =\n  let _ = print(\"effect\")\n  \"a\"",
+        "key _x!Print = ready()\nready!Print =\n  _ = print(\"effect\")\n  \"a\"",
     );
     App::new(&proxy, &policy).reject("E207", 2);
     App::new(&proxy.replace("key _x!Print", "key _x"), &policy).reject("E201", 4);

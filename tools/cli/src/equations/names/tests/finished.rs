@@ -192,7 +192,7 @@ pub(super) fn both_named(config: &str, beside: &project::Beside, sources: &Sourc
                 // A fault of types, in a row of its own.
                 true => {
                     let body = source[*equal..*end].trim_start().to_owned();
-                    let body = format!("\n  let broken = 1 <> 2\n  {body}");
+                    let body = format!("\n  broken = 1 <> 2\n  {body}");
                     source.replace_range(*equal..*end, &body);
                 }
                 false => source.insert_str(*end, " +"),

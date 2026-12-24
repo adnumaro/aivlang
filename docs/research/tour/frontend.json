@@ -3,7 +3,7 @@
     "id": "ui-projection",
     "title": "Keep a private note off the page",
     "intro": "The stored page contains a title and an owner note. The screen takes a Summary with just the title, even when the owner opens it.",
-    "source": "view page Summary =\n  let heading = Text(style: \"heading\", value: page.title)\n  let name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [heading,name,save])\n\nupdate page edit Edit = Summary(..page, title: edit.title)\n",
+    "source": "view page Summary =\n  heading = Text(style: \"heading\", value: page.title)\n  name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [heading,name,save])\n\nupdate page edit Edit = Summary(..page, title: edit.title)\n",
     "lines": [
       [
         "Summary",
@@ -88,7 +88,7 @@
     "id": "ui-multiline",
     "title": "Edit a paragraph",
     "intro": "An area accepts line breaks. Declare its form key in the manifest and use the same key on the control.",
-    "source": "view page Summary =\n  let body = Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body, hint: \"\")\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [body,save])\n\nupdate _page Summary edit Edit = Summary(edit.body)\n",
+    "source": "view page Summary =\n  body = Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [body,save])\n\nupdate _page Summary edit Edit = Summary(edit.body)\n",
     "lines": [
       [
         "Area",
@@ -186,7 +186,7 @@
     "id": "ui-options",
     "title": "Offer two editorial stages",
     "intro": "Give each option a stored value and a visible label. The transaction checks the submitted value because clients can send strings that the menu never offered.",
-    "source": "view page Summary =\n  let draft = Option(value: \"draft\", label: \"Draft\")\n  let ready = Option(value: \"ready\", label: \"Ready\")\n  let options = [draft,ready]\n  let pick = Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options)\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [pick,save])\n\nupdate _page Summary edit Edit = Summary(edit.stage)\n",
+    "source": "view page Summary =\n  draft = Option(value: \"draft\", label: \"Draft\")\n  ready = Option(value: \"ready\", label: \"Ready\")\n  options = [draft,ready]\n  pick = Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options)\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [pick,save])\n\nupdate _page Summary edit Edit = Summary(edit.stage)\n",
     "lines": [
       [
         "Option",
@@ -285,7 +285,7 @@
     "id": "ui-feedback",
     "title": "Show progress and optional help",
     "intro": "Compute a progress value from the page. A helper can return a disclosure group or an empty node without changing the shape of the surrounding list.",
-    "source": "view page Summary =\n  let step = case page.stage\n    \"ready\" -> 2\n    _ -> 1\n  let meter = Meter(completed: step, total: 2)\n  let stage = Field(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, hint: \"\")\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [meter,help(step),stage,save])\n\nhelp step =\n  step == 2 -> Empty\n  _ -> Details(label: \"Next step\", children: [Text(style: \"hint\", value: \"Type ready\")])\n\nupdate _page Summary edit Edit = Summary(edit.stage)\n",
+    "source": "view page Summary =\n  step = case page.stage\n    \"ready\" -> 2\n    _ -> 1\n  meter = Meter(completed: step, total: 2)\n  stage = Field(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [meter,help(step),stage,save])\n\nhelp step =\n  step == 2 -> Empty\n  _ -> Details(label: \"Next step\", children: [Text(style: \"hint\", value: \"Type ready\")])\n\nupdate _page Summary edit Edit = Summary(edit.stage)\n",
     "lines": [
       [
         "Meter",
@@ -377,7 +377,7 @@
     "id": "ui-partial-update",
     "title": "Keep an unedited field",
     "intro": "An owner can rename a page without submitting its section. The view displays two fields. The form carries only the new title.",
-    "source": "view page Summary =\n  let group = Text(style: \"eyebrow\", value: page.section)\n  let name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [group,name,save])\n\nupdate page edit Edit = Summary(..page, title: edit.title)\n",
+    "source": "view page Summary =\n  group = Text(style: \"eyebrow\", value: page.section)\n  name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [group,name,save])\n\nupdate page edit Edit = Summary(..page, title: edit.title)\n",
     "lines": [
       [
         "page.section",
@@ -484,7 +484,7 @@
     "id": "ui-sharing",
     "title": "Enable shared editing",
     "intro": "Give owner and editor sessions a shared title and body. Both inputs start from the saved values. The shared service adds a stream of committed revisions and a cursor route.",
-    "source": "view page Summary =\n  let name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  let body = Area(style: \"area\", name: \"body\", label: \"Body\", value: page.body, hint: \"\")\n  let save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [name,body,save])\n\nupdate _page Summary edit Edit = Summary(title: edit.title, body: edit.body)\n",
+    "source": "view page Summary =\n  name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  body = Area(style: \"area\", name: \"body\", label: \"Body\", value: page.body, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [name,body,save])\n\nupdate _page Summary edit Edit = Summary(title: edit.title, body: edit.body)\n",
     "lines": [
       [
         "shared = true",
@@ -573,7 +573,7 @@
     "id": "ui-autosave",
     "title": "Try the autosave decision",
     "intro": "Run the autosave equation from packages/ui/src/live.aivl as a console program. Compare a pending edit with the same edit while another save is in flight.",
-    "source": "main!Print =\n  let idle = autosave(True,True,True,False,False)\n  let busy = autosave(True,True,True,False,True)\n  print(label(idle) <> \" / \" <> label(busy))\n\nautosave enabled connected dirty review busy =\n  enabled && connected && dirty && !review && !busy -> 850\n  _ -> 0\n\nlabel delay =\n  delay == 850 -> \"850 ms\"\n  _ -> \"off\"\n",
+    "source": "main!Print =\n  idle = autosave(True,True,True,False,False)\n  busy = autosave(True,True,True,False,True)\n  print(label(idle) <> \" / \" <> label(busy))\n\nautosave enabled connected dirty review busy =\n  enabled && connected && dirty && !review && !busy -> 850\n  _ -> 0\n\nlabel delay =\n  delay == 850 -> \"850 ms\"\n  _ -> \"off\"\n",
     "output": "850 ms / off",
     "lines": [
       [

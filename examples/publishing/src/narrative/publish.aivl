@@ -1,6 +1,6 @@
 run!Read<chapters>,Write<chapters> =
-  let item = chapter.sample
-  let key = chapter.key(item)
+  item = chapter.sample
+  key = chapter.key(item)
   case chapters.get(key)
     Ok(_) -> Error("published")
     Error(Nil) -> key,chapter.title(item) |> chapters.put Ok

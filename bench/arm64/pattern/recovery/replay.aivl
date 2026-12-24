@@ -1,27 +1,27 @@
 main!Print =
-  let _ = request(1,repeat("a",4095))
-  let _ = request(2,repeat("a",4096))
-  let _ = request(3,repeat("a",4097))
-  let _ = request(4,repeat("é",2048))
-  let _ = request(5,repeat("é",2047) <> "中")
-  let _ = request(6,repeat("中",1365) <> "a")
-  let _ = request(7,repeat("中",1365) <> "aa")
+  _ = request(1,repeat("a",4095))
+  _ = request(2,repeat("a",4096))
+  _ = request(3,repeat("a",4097))
+  _ = request(4,repeat("é",2048))
+  _ = request(5,repeat("é",2047) <> "中")
+  _ = request(6,repeat("中",1365) <> "a")
+  _ = request(7,repeat("中",1365) <> "aa")
   more()
 
 more!Print =
-  let _ = request(8,repeat("💻",1024))
-  let _ = request(9,repeat("💻",1024) <> "a")
-  let _ = request(10,repeat("a",4094) <> "\u{0}a")
-  let _ = request(11,repeat("a",4095) <> "\u{0}a")
-  let _ = request(12,"a")
-  let _ = request(13,"b")
+  _ = request(8,repeat("💻",1024))
+  _ = request(9,repeat("💻",1024) <> "a")
+  _ = request(10,repeat("a",4094) <> "\u{0}a")
+  _ = request(11,repeat("a",4095) <> "\u{0}a")
+  _ = request(12,"a")
+  _ = request(13,"b")
   edges()
 
 edges!Print =
-  let _ = request(14,repeat("\u{7ff}",2048))
-  let _ = request(15,repeat("\u{7ff}",2047) <> "\u{800}")
-  let _ = request(16,repeat("\u{800}",1365) <> "a")
-  let _ = request(17,repeat("\u{800}",1365) <> "aa")
+  _ = request(14,repeat("\u{7ff}",2048))
+  _ = request(15,repeat("\u{7ff}",2047) <> "\u{800}")
+  _ = request(16,repeat("\u{800}",1365) <> "a")
+  _ = request(17,repeat("\u{800}",1365) <> "aa")
   pressure(18,repeat("中",1366))
 
 pressure id s!Print =
@@ -29,11 +29,11 @@ pressure id s!Print =
   _ -> reject(id,s)
 
 reject id s!Print =
-  let _ = request(id,s)
+  _ = request(id,s)
   pressure(id+1,s)
 
 finish!Print =
-  let _ = request(38,"a")
+  _ = request(38,"a")
   request(39,"b")
 
 repeat unit count =
@@ -42,6 +42,6 @@ repeat unit count =
   _ -> repeat(unit <> unit,count/2)
 
 request id s String!Print =
-  let reply = gate.main(#{id:id,text:s,bytes:1})
+  reply = gate.main(#{id:id,text:s,bytes:1})
   reply@id(0) == id -> print(reply@status("missing"))
   _ -> print("wrong id")

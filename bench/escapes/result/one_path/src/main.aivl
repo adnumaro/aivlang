@@ -1,7 +1,7 @@
 main = pick(3)
 
 pick units =
-  let r = Error("bad")
+  r = Error("bad")
   units > 5 -> 0
   _ -> settle(r)
 

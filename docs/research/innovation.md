@@ -121,12 +121,12 @@ rows i!Print =
   _ -> step(i)
 
 step i!Print =
-  let votes = i % 4
-  let repeat = i / 4 % 2 == 1
-  let fresh = i / 8 % 2 == 1
-  let authorized = i / 16 % 2 == 1
-  let receipt = i / 32 == 1
-  let done = emit(authorized, receipt, fresh, votes, repeat)
+  votes = i % 4
+  repeat = i / 4 % 2 == 1
+  fresh = i / 8 % 2 == 1
+  authorized = i / 16 % 2 == 1
+  receipt = i / 32 == 1
+  done = emit(authorized, receipt, fresh, votes, repeat)
   rows(i + 1)
 
 bit b =
@@ -146,16 +146,16 @@ outcome grant history fresh votes min =
   _ -> "D"
 
 emit g h f v r!Print =
-  let row = bit(g) <> bit(h) <> bit(f) <> count(v) <> bit(r)
-  let want = outcome(g,h,f,v,3)
-  let extra = case r
+  row = bit(g) <> bit(h) <> bit(f) <> count(v) <> bit(r)
+  want = outcome(g,h,f,v,3)
+  extra = case r
     True -> 1
     False -> 0
-  let old = outcome(g,h,f,v,2)
-  let stale = outcome(g,h,True,v,3)
-  let grant = outcome(True,h,f,v,3)
-  let votes = outcome(g,h,f,v+extra,3)
-  let replay = outcome(g,h && f,f,v,3)
+  old = outcome(g,h,f,v,2)
+  stale = outcome(g,h,True,v,3)
+  grant = outcome(True,h,f,v,3)
+  votes = outcome(g,h,f,v+extra,3)
+  replay = outcome(g,h && f,f,v,3)
   r && v == 0 -> row
   _ -> print(row <> " " <> want <> " " <> old <> stale <> grant <> votes <> replay <> swap(want,"R","W") <> swap(want,"W","R"))
 

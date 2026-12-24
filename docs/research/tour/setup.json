@@ -100,7 +100,7 @@
     "files": {
       "src/domain.aivl": "Status = Draft | Published\nPage(title String, notes String, status Status)"
     },
-    "source": "main key next Page prior =\n  let t = protocol.begin(next)\n  next.title == \"\" -> protocol.cancel(t,\"empty\")\n  _ -> protocol.commit(t)",
+    "source": "main key next Page prior =\n  t = protocol.begin(next)\n  next.title == \"\" -> protocol.cancel(t,\"empty\")\n  _ -> protocol.commit(t)",
     "route": "POST /pages/{key}/publish",
     "lines": [
       [
@@ -151,7 +151,7 @@
           {
             "code": "next |> protocol.begin protocol.commit",
             "kind": "rejected",
-            "note": "The handle needs a name in a let before a step can use it.",
+            "note": "The handle needs a name of its own before a step can use it.",
             "error": "L002"
           }
         ]

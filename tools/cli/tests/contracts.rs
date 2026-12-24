@@ -520,7 +520,7 @@ const PLACES: [&str; 5] = [
 ];
 
 const READER: &str = r#"main!Http<gateway>,Print =
-  let result = gateway.find("44469")
+  result = gateway.find("44469")
   result |> told print
 
 told result = case result
@@ -2094,7 +2094,7 @@ fn the_example_of_a_call_checks_as_it_stands() {
         fs::create_dir(root.join("src")).unwrap();
         fs::write(root.join("aiv.toml"), manifest).unwrap();
         let main = format!(
-            "main!Http<gateway>,Print =\n  let result = {call}({given})\n  print(result)\n\n{program}"
+            "main!Http<gateway>,Print =\n  result = {call}({given})\n  print(result)\n\n{program}"
         );
         fs::write(root.join("src/main.aivl"), &main).unwrap();
         let (ok, said) = environment(root, &["check"], None);
@@ -2137,7 +2137,7 @@ Moved(id String, told State, step Step)
     let asked = "-> find_told_told(reply) <> \", \" <> find_told_step_stage(reply)\n";
     assert!(program.contains(asked), "{program}");
     let main = format!(
-        "main!Http<gateway>,Print =\n  let result = find(\"a\",1)\n  print(result)\n\n{program}"
+        "main!Http<gateway>,Print =\n  result = find(\"a\",1)\n  print(result)\n\n{program}"
     );
     fs::write(root.join("src/main.aivl"), &main).unwrap();
     let (ok, said) = environment(root, &["check"], None);

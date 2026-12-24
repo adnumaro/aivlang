@@ -10,7 +10,7 @@ Printing is different, because it changes something outside the function. In Aiv
 
 ```aiv
 main!Print =
-  let _ = announce("Board now")
+  _ = announce("Board now")
   announce("Doors closing")
 announce text!Print = print(text)
 ```
@@ -20,7 +20,7 @@ Board now
 Doors closing
 ```
 
-`announce` prints, so it names `Print`. `main` calls `announce`, so it names `Print` as well. The line with `let _` calls the function and ignores the string that it gives back.
+`announce` prints, so it names `Print`. `main` calls `announce`, so it names `Print` as well. The line with `_ =` calls the function and ignores the string that it gives back.
 
 Look at `main` again. Its first line tells us everything that this program can do to the outside world. We do not have to read the rest to be sure that it stores nothing.
 
@@ -93,7 +93,7 @@ grants = ["Print", "Read", "Write"]
 
 ```aiv
 main!Print,Read =
-  let _ = remember("Map")
+  _ = remember("Map")
   "title" |> store.get show print
 remember text!Write = store.put("title", text)
 show result = case result
@@ -109,7 +109,7 @@ The message shows the way from `main` to the write. If `main` is meant to write,
 
 ```aiv
 main!Print,Read,Write =
-  let _ = remember("Map")
+  _ = remember("Map")
   "title" |> store.get show print
 remember text!Write = store.put("title", text)
 show result = case result
@@ -138,8 +138,8 @@ grants = ["Print", "Read<pages>", "Write<pages>"]
 
 ```aiv
 main!Print,Read<pages>,Write<pages> =
-  let key = pages.key("7")
-  let _ = pages.put(key, "Map")
+  key = pages.key("7")
+  _ = pages.put(key, "Map")
   key |> pages.get show print
 show result = case result
   Ok(text) -> text
@@ -154,7 +154,7 @@ Each store has its own type of key. If we use the key of a user to write a page,
 
 ```aiv
 main!Print,Read<pages>,Write<pages> =
-  let _ = pages.put(users.key("7"), "Map")
+  _ = pages.put(users.key("7"), "Map")
   "7" |> pages.key pages.get show print
 show result = case result
   Ok(text) -> text

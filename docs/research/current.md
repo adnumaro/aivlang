@@ -2,6 +2,8 @@
 
 **0.3.0-dev.16 · 24 December 2026**
 
+**Unreleased work** · A name for a value inside a function is written `name = value`, as at the top of a file. The word `let` is gone from the language, and the Kit prints the corrected line if somebody writes it.
+
 **New in this build** · The chapters of this book that describe how to use Aiv are frozen at 0.3.0-dev.15. Each says so under its title and names the page of the [documentation](../guide/pages/introduction.md) that describes the current version. The other parts of the book, on evidence, decisions, ideas and the roadmap, are still updated. Nothing changed in the language, the compiler or the Kit. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.

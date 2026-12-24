@@ -51,16 +51,16 @@ A view is a function that returns pieces. This one lets us choose between a day 
 ```aiv main
 main!Print = print(press(30, 20) <> ", " <> press(130, 20))
 view selected =
-  let day = compose.segment("Day", "view", 1, "day", selected == 1)
-  let week = compose.segment("Week", "view", 2, "week", selected == 2)
+  day = compose.segment("Day", "view", 1, "day", selected == 1)
+  week = compose.segment("Week", "view", 2, "week", selected == 2)
   compose.group("period", [day, week])
 rules =
-  let row = compose.rule("period")
-  let on = compose.rule("segment.selected")
-  let off = compose.rule("segment")
+  row = compose.rule("period")
+  on = compose.rule("segment.selected")
+  off = compose.rule("segment")
   [Rule(..row, axis: Across, fill: compose.rgb(237, 235, 229)), Rule(..on, fill: compose.rgb(0, 101, 84)), Rule(..off, fill: compose.rgb(255, 255, 255)), compose.rule("segment.selected.label"), compose.rule("segment.label")]
 press x y =
-  let items = 1 |> view layout.project(rules, 200, 40)
+  items = 1 |> view layout.project(rules, 200, 40)
   case layout.hit(items, x, y)
     Press(name, value, ..) -> f"$name: $value"
     Miss -> "nothing"

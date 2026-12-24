@@ -19,7 +19,8 @@ pub(super) fn error(module: &str, at: u32, message: &'static str) -> Diagnostic 
     Diagnostic::at("P007", module, at, message)
 }
 
-const UNFINISHED: &str = "Below its bindings a row needs one more row with the value.";
+/// A body, or the rows below an arrow, that end with a binding.
+pub(super) const NO_RESULT: &str = "A body ends with its result, and this row only names a value. Write the result below it, or == to compare.";
 
 fn layout(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
     let mut limit = 0;
@@ -28,6 +29,7 @@ fn layout(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnost
     let mut after_arrow = false;
     let mut arrow_at = 0;
     let mut body_complete = false;
+    let mut bound_at = 0;
     // The column of each open block below an arrow, and whether its value has come.
     let mut blocks: Vec<(usize, bool)> = Vec::new();
     for line in tokens.split(|t| t.1 == Token::NewLine) {
@@ -66,8 +68,11 @@ fn layout(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnost
         }
         while let Some((_, done)) = blocks.pop_if(|(inside, _)| width < *inside) {
             if !done {
-                return Err(error(module, *at, UNFINISHED));
+                return Err(error(module, bound_at, NO_RESULT));
             }
+        }
+        if binding {
+            bound_at = *at;
         }
         let block = blocks.last_mut().filter(|(inside, _)| width == *inside);
         let inside = block.is_some();
@@ -76,7 +81,7 @@ fn layout(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnost
                 return Err(error(
                     module,
                     *at,
-                    "The first row without let is the value, so nothing follows it.",
+                    "The first row without = is the value, so nothing follows it.",
                 ));
             }
             if arrows && !binding {
@@ -129,11 +134,7 @@ fn layout(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnost
         return Err(error(module, arrow_at, "This row ends too soon."));
     }
     if let Some((_, false)) = blocks.last() {
-        let at = tokens
-            .iter()
-            .rfind(|t| t.1 == Token::Let)
-            .map_or(0, |t| t.0);
-        return Err(error(module, at, UNFINISHED));
+        return Err(error(module, bound_at, NO_RESULT));
     }
     Ok(())
 }
@@ -203,7 +204,7 @@ pub(crate) fn surface(
                 "Use a bare identifier for this object key."
             }
             LeftBrace if prev != Some(&Hash) => {
-                "Use indented case arms or leading let bindings. Braces in equations are for #{...} only."
+                "Use indented case arms or leading bindings. Braces in equations are for #{...} only."
             }
             Name { name }
                 if matches!(name.as_str(), "true" | "false")

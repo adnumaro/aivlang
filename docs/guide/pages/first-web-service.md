@@ -134,7 +134,7 @@ sed -n '/^estimate/,$p' shop/src/task.aivl
 
 ```output
 estimate task Summary request Estimate =
-  let hours = request.hours_per_day
+  hours = request.hours_per_day
   hours <= 0 -> Error(InvalidCapacity("hours_per_day"))
   task.status == Done -> Ok(Plan(days: 0, completed: True))
   _ -> Ok(Plan(days: (task.effort + hours - 1) / hours, completed: False))

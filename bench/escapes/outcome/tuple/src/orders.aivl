@@ -3,5 +3,5 @@ place key sku units!Http<shop> = key,sku,units |> shop.place describe
 find key!Http<shop> = key |> shop.find describe
 
 describe result Outcome(Order,Problem) =
-  let b = #(result,"failed")
+  b = #(result,"failed")
   b.1

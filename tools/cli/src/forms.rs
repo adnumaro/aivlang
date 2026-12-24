@@ -147,7 +147,7 @@ impl<'a> Check<'a> {
 
     /// The type of a constructor that one side of a comparison spells out, also
     /// inside another one. The arguments of a function are its own matter.
-    /// shortcut: a constructor under another name, as `let bad = gateway.Failed`,
+    /// shortcut: a constructor under another name, as `bad = gateway.Failed`,
     /// is not followed.
     fn spelled(&self, expr: &TypedExpr) -> Option<Name> {
         match expr {

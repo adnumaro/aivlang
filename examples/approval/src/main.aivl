@@ -1,8 +1,8 @@
 main!Print =
-  let a = ApproverId("a")
-  let b = ApproverId("b")
-  let chapter = Chapter([a, a, b])
-  let policy = Policy(2)
+  a = ApproverId("a")
+  b = ApproverId("b")
+  chapter = Chapter([a, a, b])
+  policy = Policy(2)
   chapter, policy |> allowed announce
 
 allowed chapter policy = distinct_count(chapter.approvers) >= policy.minimum

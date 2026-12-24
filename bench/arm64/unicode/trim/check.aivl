@@ -1,11 +1,11 @@
 main!Print =
-  let _ = print(controls)
+  _ = print(controls)
   probes.neighbors,"|" |> json.split emit
 
 controls =
-  let separators = "\t\n\u{B}\f\r\n \u{85}\u{200E}\u{200F}\u{2028}\u{2029}"
-  let fixed = "\u{A0}\u{1680}\u{2000}\u{202F}\u{205F}\u{3000}"
-  let large = double(" ",16)
+  separators = "\t\n\u{B}\f\r\n \u{85}\u{200E}\u{200F}\u{2028}\u{2029}"
+  fixed = "\u{A0}\u{1680}\u{2000}\u{202F}\u{205F}\u{3000}"
+  large = double(" ",16)
   json.trim("") != "" || json.trim(separators) != "" -> "empty"
   json.trim(separators <> fixed <> separators) != fixed -> "pattern whitespace"
   json.trim("  \u{301}e ") != " \u{301}e" -> "combining mark"
@@ -29,8 +29,8 @@ emit rows!Print = case rows
   [text, ..rest] -> line(text,rest)
 
 line text rest!Print =
-  let leading = json.trim("  " <> text <> "x ")
-  let trailing = json.trim(" x" <> text <> "  ")
-  let control = json.trim("\r\n" <> text <> "x\r\n")
-  let _ = print(leading <> "|" <> trailing <> "|" <> control)
+  leading = json.trim("  " <> text <> "x ")
+  trailing = json.trim(" x" <> text <> "  ")
+  control = json.trim("\r\n" <> text <> "x\r\n")
+  _ = print(leading <> "|" <> trailing <> "|" <> control)
   emit(rest)

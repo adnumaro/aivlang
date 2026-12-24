@@ -9,16 +9,16 @@ view m Model width Int = compose.group("page",[compose.group("got",[]),lone("one
 lone token key = compose.button(token,"Lone","pick",key,"",False,[])
 
 place token x y w =
-  let r = compose.rule(token)
+  r = compose.rule(token)
   Rule(..r,dx: x,dy: y,width: w,height: 40,fill: 11149360)
 
 rules m Model =
-  let page = Rule(..compose.rule("page"),axis: Layer,fill: 16777215)
-  let got = Rule(..compose.rule("got"),dx: 20,dy: 200,width: 60,height: 20,fill: m.step)
+  page = Rule(..compose.rule("page"),axis: Layer,fill: 16777215)
+  got = Rule(..compose.rule("got"),dx: 20,dy: 200,width: 60,height: 20,fill: m.step)
   [page,got,place("one",212,5,4),place("two",208,55,4),place("three",212,105,1)]
 
 told w h =
-  let m = start(0)
+  m = start(0)
   layout.faults(view(m,w),rules(m),w,h)
 
 draw m w h = layout.project(view(m,w),rules(m),w,h)

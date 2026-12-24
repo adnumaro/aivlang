@@ -131,7 +131,7 @@
             "code": "wrap(\"[\" <> \"\",\"]\")",
             "kind": "rejected",
             "error": "P007",
-            "note": "An argument of a later stage is a literal or a variable. Bind a computed value with let."
+            "note": "An argument of a later stage is a literal or a variable. Give a computed value a name first."
           },
           {
             "code": "wrap(\"[\", \"]\")",
@@ -164,7 +164,7 @@
             "code": "let group = \"aboard\"",
             "kind": "rejected",
             "error": "P007",
-            "note": "let binds a name inside an equation."
+            "note": "An equation starts with its name."
           },
           {
             "code": "group =\n  \"aboard\"",
@@ -406,34 +406,34 @@
   {
     "id": "local-bindings",
     "title": "Name an intermediate value",
-    "intro": "Start the first let on the next line, indented by two spaces. Each new name is available to the following lines. The final expression supplies the result.",
-    "source": "main!Print = \"B2\" |> ticket print\n\nticket gate =\n  let label = \"Gate \" <> gate\n  let line = \"[\" <> label <> \"]\"\n  line <> \" \" <> line",
+    "intro": "Start the first binding on the next line, indented by two spaces. Each new name is available to the following lines. The final expression supplies the result.",
+    "source": "main!Print = \"B2\" |> ticket print\n\nticket gate =\n  label = \"Gate \" <> gate\n  line = \"[\" <> label <> \"]\"\n  line <> \" \" <> line",
     "output": "[Gate B2] [Gate B2]",
     "operations": [
       {
         "id": "let-name",
         "title": "Bind a local name",
-        "canonical": "let label = \"Gate \" <> gate",
+        "canonical": "label = \"Gate \" <> gate",
         "note": "Write one binding per line.",
         "variants": [
           {
-            "code": "let label String = \"Gate \" <> gate",
+            "code": "label String = \"Gate \" <> gate",
             "kind": "rejected",
             "error": "P003",
             "note": "A binding never holds a type."
           },
           {
-            "code": "label = \"Gate \" <> gate",
+            "code": "let label = \"Gate \" <> gate",
             "kind": "rejected",
             "error": "P007",
-            "note": "A binding starts with let."
+            "note": "A name needs no word before it."
           },
           {
-            "code": "let label=\"Gate \" <> gate",
+            "code": "label=\"Gate \" <> gate",
             "kind": "spacing"
           },
           {
-            "code": "let (label) = \"Gate \" <> gate",
+            "code": "(label) = \"Gate \" <> gate",
             "kind": "rejected",
             "error": "P003",
             "note": "The name stands without parentheses."
@@ -608,7 +608,7 @@
     "id": "effectful-helper",
     "title": "Sequence two effects",
     "intro": "Both the caller and the helper declare Print. The first call gives back its text. Bind it to _ to run the next call.",
-    "source": "main!Print =\n  let _ = announce(\"Board now\")\n  announce(\"Doors closing\")\n\nannounce text!Print = print(text)",
+    "source": "main!Print =\n  _ = announce(\"Board now\")\n  announce(\"Doors closing\")\n\nannounce text!Print = print(text)",
     "output": "Board now\nDoors closing",
     "operations": [
       {
@@ -644,17 +644,17 @@
       {
         "id": "discard-nil",
         "title": "Sequence a print",
-        "canonical": "let _ = announce(\"Board now\")",
-        "note": "Every line before the last one is a let. The name _ discards the text.",
+        "canonical": "_ = announce(\"Board now\")",
+        "note": "Every line before the last one is a binding. The name _ discards the text.",
         "variants": [
           {
-            "code": "let _ = Error(\"closed\")",
+            "code": "_ = Error(\"closed\")",
             "kind": "rejected",
             "error": "T004",
             "note": "A Result can hold a failure, so it cannot be discarded."
           },
           {
-            "code": "let _=announce(\"Board now\")",
+            "code": "_=announce(\"Board now\")",
             "kind": "spacing"
           }
         ]

@@ -18,8 +18,8 @@ render stock revision status = #(status,revision,stock)
 add id expected quantity = Add(account: "a", id, expected, quantity)
 
 main!Print =
-  let first = add(1,0,7)
-  let inputs = [first, add(2,1,2), first, add(1,0,8), add(3,0,1), add(3,2,0), add(3,2,41), first, Inspect("a"), Add(account: "b", id: 1, expected: 0, quantity: 1)]
+  first = add(1,0,7)
+  inputs = [first, add(2,1,2), first, add(1,0,8), add(3,0,1), add(3,2,0), add(3,2,41), first, Inspect("a"), Add(account: "b", id: 1, expected: 0, quantity: 1)]
   case flow.run(inputs,0,key,gate,apply,render,Codes(success: 0, conflict: 11, stale: 12))
     [#(0, 1, 7), #(0, 2, 9), #(0, 1, 7), #(11, 2, 9), #(12, 2, 9), #(13, 2, 9), #(0, 3, 50), #(10, 3, 50), #(0, 3, 50), #(0, 1, 1)] -> print("10 observations matched.")
     _ -> print("Unexpected result.")

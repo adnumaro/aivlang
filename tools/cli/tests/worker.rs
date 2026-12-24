@@ -223,12 +223,12 @@ false
 #[test]
 fn erlang_literals_preserve_noncharacters_from_json() {
     let source = r#"main v =
-  let input = json.text(v, "")
-  let expected = "e\u{301}\u{00FfFf}RAW!"
-  let rest = case input
+  input = json.text(v, "")
+  expected = "e\u{301}\u{00FfFf}RAW!"
+  rest = case input
     "e\u{301}\u{ffff}" <> tail if tail == "\u{fffe}!" -> tail
     _ -> ""
-  let matched = case <<"\u{ffff}":utf8>>
+  matched = case <<"\u{ffff}":utf8>>
     <<"\u{ffff}" as part:utf8>> if (part) <> input == "\u{ffff}" <> input -> True
     _ -> False
   json.array([json.str(expected), json.flag(input == expected), json.str(rest), json.flag(matched), json.str("\\u{ffff}"), json.str("\\\u{ffff}"), json.str(input <> "\u{fffe}x")])"#
@@ -263,8 +263,8 @@ fn erlang_literals_preserve_noncharacters_from_json() {
 fn value_helpers_keep_types_and_unicode_distinct() {
     let dir = project(
         r#"main v =
-  let t = v@text, "" |> json.text json.trim
-  let a = v@array
+  t = v@text, "" |> json.text json.trim
+  a = v@array
   json.array([json.str(t), json.num(json.utf16(t)), json.num(json.size(json.str(t))), json.flag(json.matches(t, "\\A.\\z")), json.flag(json.matches(t, "[")), json.num(json.int(json.at(a, 0), 9)), json.num(json.int(json.at(a, 1), 9)), json.num(json.int(json.at(a, 2), 9)), json.at(a, -1), json.at(a, 8), json.flag(json.bool(json.at(a, 2), False))])"#,
     );
     let data = "{\"text\":\"  🫖 \",\"array\":[\"34\",1.0,true]}\n";

@@ -1,12 +1,12 @@
 main!Machine,Print =
-  let src = machine.ptr("12345678💻\u{0}東京")
-  let p = machine.alloc(machine.load(src)+10)+1
-  let _ = machine.copy(p,src,machine.load(src)+9)
-  let m = machine.mark()
-  let ok = accepts(machine.str(p)) && !accepts("1234567") && drop("12345678") == "" && drop("123456") == "miss"
-  let middle = machine.mark()
-  let tail = p |> machine.str drop machine.ptr
-  let result = ok && middle == m && tail == m && machine.mark() == m+24
+  src = machine.ptr("12345678💻\u{0}東京")
+  p = machine.alloc(machine.load(src)+10)+1
+  _ = machine.copy(p,src,machine.load(src)+9)
+  m = machine.mark()
+  ok = accepts(machine.str(p)) && !accepts("1234567") && drop("12345678") == "" && drop("123456") == "miss"
+  middle = machine.mark()
+  tail = p |> machine.str drop machine.ptr
+  result = ok && middle == m && tail == m && machine.mark() == m+24
   result && machine.load(tail) == 11 && machine.byte(tail+19) == 0 && machine.str(tail) == "💻\u{0}東京" && machine.load(p) == 19 -> print("bounds-ok")
   _ -> print("bounds-failed")
 

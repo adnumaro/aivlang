@@ -9,7 +9,7 @@ text style label = Text(style,value: label)
 button style label name key value pressed children = Action(style,label,name,key,value,pressed,children)
 
 segment label name key value pressed =
-  let style = case pressed
+  style = case pressed
     True -> "segment.selected"
     False -> "segment"
   button(style,label,name,key,value,pressed,[text(style <> ".label",label)])

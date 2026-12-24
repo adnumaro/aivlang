@@ -113,7 +113,7 @@ It cannot call a function that takes values. Calculate the result first and give
 main!Print = 3 |> size print
 small n = n < 10
 size n =
-  let is_small = small(n)
+  is_small = small(n)
   case n
     0 -> "none"
     _ if is_small -> "few"

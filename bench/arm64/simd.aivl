@@ -1,5 +1,5 @@
 values dst weights v count scale left!Machine =
-  let _ = machine.weighted_sum64(dst,weights,v,512,count)
+  _ = machine.weighted_sum64(dst,weights,v,512,count)
   scale_head(dst,scale,left)
 
 scale_head dst scale left!Machine =
@@ -7,5 +7,5 @@ scale_head dst scale left!Machine =
   _ -> scale_one(dst,scale,left)
 
 scale_one dst scale left!Machine =
-  let _ = machine.put_f32(dst,machine.f32(dst) *. scale)
+  _ = machine.put_f32(dst,machine.f32(dst) *. scale)
   scale_head(dst+4,scale,left-1)

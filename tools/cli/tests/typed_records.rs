@@ -112,7 +112,7 @@ fn reservation(status: &str) -> Value {
 #[test]
 fn positional_vote_types_reach_the_packaged_transaction_without_access_or_web() {
     let rule = r#"main id value Data previous =
-  let allowed = case previous
+  allowed = case previous
     Error(Nil) -> value.n == 1
     Ok(old) -> value.n == old.n + 1
   id != "r" -> Reject("key")
@@ -381,7 +381,7 @@ fn pure_text_and_list_operations_link_without_json_imports() {
     let dir = fixture(
         "Data(title String, tags List(String))",
         r#"main key next Data prior =
-  let title = text.trim(next.title)
+  title = text.trim(next.title)
   text.length(title) != 3 -> Reject("length")
   text.bytes(title) > 8 -> Reject("bytes")
   !text.matches(title, "^A..$") -> Reject("pattern")

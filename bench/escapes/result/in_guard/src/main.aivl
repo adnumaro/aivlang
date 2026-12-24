@@ -1,5 +1,5 @@
 main =
-  let r = Error("bad")
+  r = Error("bad")
   case True
     _ if r == Ok(1) -> 1
     _ -> 0

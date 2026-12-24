@@ -97,7 +97,7 @@ rules=src/layout.aivl
 host=host/browser.mjs
 first=${4:-0}
 drawn='s/case piece.item.rule.fill >= 0 || glass/case glass/'
-share='s/^  let open = missing(top,areas(shared))$/  let open = top/'
+share='s/^  open = missing(top,areas(shared))$/  open = top/'
 canvas='s/lift(within(\[piece.item.rect\],canvas),/lift([piece.item.rect],/'
 mute='s/^  mute \&\& piece.item/  piece.own > 99 \&\& piece.item/'
 covered='/^  topped(item.rect,rest) -> "covered"$/d'

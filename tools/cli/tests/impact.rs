@@ -370,7 +370,7 @@ exports = []
         json!(exported)
     );
     let domain = "Facts(count Int, owner Bool, editor Bool, member Bool, receipt Bool, current Bool, follower Bool, optout Bool)\n";
-    let mut driver = "main r =\n  let i = r@n(0)\n  let x = Facts(count: i % 5".to_string();
+    let mut driver = "main r =\n  i = r@n(0)\n  x = Facts(count: i % 5".to_string();
     let flags = [
         "owner", "editor", "member", "receipt", "current", "follower", "optout",
     ];
