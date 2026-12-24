@@ -6,6 +6,8 @@ tools/cli/src/equations/explain.rs
   s_8f3ff5ff401ebc::t_5c3af7b92281e1 471
 tools/cli/tests/refusals.rs
   s_8f3ff5ff401ebc::t_e6ed712925f2bb 259
+docs/research/status.md
+  s_8f3ff5ff401ebc::t_30f75c4290adca 13
 ---
 {
   "schema_version": "authorship/3.0.0",
