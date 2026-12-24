@@ -1,0 +1,122 @@
+runtime/beam/package.escript
+  s_144dbe176fc872::t_3ad3629ca4404d 31-34,44,68
+docs/guide/pages/what-is-computed-and-when.md
+  s_144dbe176fc872::t_739c826b5e5d09 3,63,65,71,80,82,84,86,89,93-94,98,100,102,105,109,113-123,127,143-144,146-147,150-151,153,173,175,178-179,181-182,203,276-292,298-299
+runtime/beam/src/lib.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 34
+tools/cli/src/web/ui.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 196
+runtime/beam/cases.escript
+  s_144dbe176fc872::t_3ad3629ca4404d 14-18,25-28
+tools/cli/tests/outbound.rs
+  s_144dbe176fc872::t_a6b92fd9bef371 334
+compiler/transition/src/manifest.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 529,824
+tools/cli/tests/kit_sources.rs
+  s_144dbe176fc872::t_a6b92fd9bef371 36
+CHANGELOG.md
+  s_144dbe176fc872::t_e5133bb17be17b 13
+  s_144dbe176fc872::t_3a9e6d8f6825cb 5-12,14-24
+tools/cli/src/backend.rs
+  s_144dbe176fc872::t_8f360de3f89313 10,244-247,249-253,257,263-268,270
+  s_144dbe176fc872::t_3ad3629ca4404d 19,241-242,248,269,271-273,275-277,282,290
+  s_144dbe176fc872::t_2501d44ea34d75 240
+  s_144dbe176fc872::t_574ee04f2096c7 254-256,258-262
+  s_144dbe176fc872::t_32c4b19ee5f6bc 274
+  s_144dbe176fc872::t_35e36a92795573 243,313-315
+tools/cli/src/web.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 414
+tools/cli/src/project.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 175
+tools/cli/tests/definitions.rs
+  s_144dbe176fc872::t_8f360de3f89313 67-70,168-171,176-181,240-243,246-249
+  s_144dbe176fc872::t_5f0f851025ac7c 160
+  s_144dbe176fc872::t_a6b92fd9bef371 2-9,27-60,62,64-66,72,75-105,107,115-126,129,132,136-159,161-167,172-175,182-239,244-245,250-264
+compiler/core/src/erlang.rs
+  s_144dbe176fc872::t_32c4b19ee5f6bc 35-37
+  s_144dbe176fc872::t_2501d44ea34d75 137,218,745,3671,3683
+  s_144dbe176fc872::t_3ad3629ca4404d 33-34,135-136,235,691-695,725-744,746-750,3654-3661,3673,3685
+tools/cli/src/runtime.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 541,565,568
+bench/values/check.sh
+  s_144dbe176fc872::t_3a0733b28b9707 1-42
+docs/guide/pages/trust-and-known-limits.md
+  s_144dbe176fc872::t_3a9e6d8f6825cb 39
+tools/cli/src/inputs.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 313
+docs/research/status.md
+  s_144dbe176fc872::t_3a9e6d8f6825cb 7,9,11
+docs/research/tour/native-evidence.json
+  s_144dbe176fc872::t_96c387eeeabba1 3
+tools/cli/tests/delivery/programs.escript
+  s_144dbe176fc872::t_a6b92fd9bef371 12,16-18
+tools/cli/src/check_rule/targets.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 1134,1137
+tools/cli/tests/fixtures/definitions.escript
+  s_144dbe176fc872::t_a6b92fd9bef371 4-8,16,23-25,27,30-38,42-50,53-63,68-70
+  s_144dbe176fc872::t_5470d3d0cabefb 71
+tools/cli/tests/delivery.rs
+  s_144dbe176fc872::t_76499800c19baf 993-994,996-1002
+  s_144dbe176fc872::t_a6b92fd9bef371 927-928,1079
+  s_6078c3192aa5e3::t_e2cea25d693538 995
+docs/research/current.md
+  s_144dbe176fc872::t_ce62d372fffbe3 5-7
+runtime/beam/bundle.escript
+  s_144dbe176fc872::t_3ad3629ca4404d 36
+compiler/transition/src/tests.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 96
+backends/beam/src/lib.rs
+  s_144dbe176fc872::t_32c4b19ee5f6bc 53-56
+tools/cli/tests/package.rs
+  s_144dbe176fc872::t_5f0f851025ac7c 90-96
+  s_144dbe176fc872::t_a6b92fd9bef371 133
+tools/cli/src/check_rule.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 761,1421
+tools/cli/tests/outbound/shared.escript
+  s_144dbe176fc872::t_a6b92fd9bef371 31-37,47
+tools/cli/tests/check_rule.rs
+  s_144dbe176fc872::t_76499800c19baf 367-396
+runtime/beam/apply.erl
+  s_144dbe176fc872::t_3ad3629ca4404d 74-76,128-129
+bench/values/measure.escript
+  s_144dbe176fc872::t_3a0733b28b9707 1-42
+bench/values/README.md
+  s_144dbe176fc872::t_3a9e6d8f6825cb 1-6,8-20
+  s_144dbe176fc872::t_a0a8d07271e2a1 7
+tools/cli/tests/fixtures/kept.escript
+  s_144dbe176fc872::t_a6b92fd9bef371 1-37
+tools/cli/src/dispatch/followers.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 36-39
+runtime/beam/aiv_value.erl
+  s_144dbe176fc872::t_3ad3629ca4404d 1-17
+tools/cli/src/repartition.rs
+  s_144dbe176fc872::t_3ad3629ca4404d 99,108
+docs/research/tour/evidence.json
+  s_6078c3192aa5e3::t_f33a589abcf857 3
+tools/cli/src/equations/names/tests/meant.rs
+  s_6078c3192aa5e3::t_72a3b258306e8c 81-82,84,86-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "311ffda5cb6b48216b70ffbc603f02b049e551e5",
+  "prompts": {},
+  "sessions": {
+    "s_144dbe176fc872": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "52d0b359-2a01-421f-9400-ce4d6916543b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_6078c3192aa5e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03d07baa-62a8-44d6-b6ae-fdc57a35bafc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
