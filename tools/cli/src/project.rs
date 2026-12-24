@@ -1027,7 +1027,7 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
     })
 }
 
-/// Name every other fault with its row in the source that the author has.
+/// Name every other fault with its line in the source that the author has.
 fn with_faults(
     mut first: Diagnostic,
     done: &Corrections,
@@ -1042,7 +1042,7 @@ fn with_faults(
             true => String::new(),
             false => format!(" of src/{}.{EXT}", fault.module),
         };
-        let place = format!("row {own}{file}");
+        let place = format!("line {own}{file}");
         // Several equations can have the same fault.
         let same = |group: &&mut (&Fault, Vec<String>)| {
             (&group.0.code, &group.0.message) == (&fault.code, &fault.message)
@@ -1054,7 +1054,7 @@ fn with_faults(
     }
     let said = first.message.clone();
     for (fault, places) in groups {
-        let place = format!("Also {} in {}: ", fault.code, places.join(", "));
+        let place = format!("Also {} on {}: ", fault.code, places.join(", "));
         let place = Message::from(place);
         first.message = first.message.and(match fault.message == said {
             true => place.more("the same."),

@@ -56,7 +56,7 @@ aivk check shop
 
 ```output
 P003 · type is a reserved word and cannot be used as a name. Choose another name, such as type_.
-  Also T001 in row 2: nme does not exist. If it is a missing equation, aivk skeleton main.nme writes it.
+  Also T001 on line 2: nme does not exist. If it is a missing equation, aivk skeleton main.nme writes it.
   Run aivk teach --error P003 for equation syntax.
   src/main.aivl:3:6
   | next type = type + 1

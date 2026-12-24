@@ -489,8 +489,8 @@ fn every_spelling_of_a_call_that_keeps_its_value_never_ends() {
         let message = d["message"].as_str().unwrap();
         let others = message
             .lines()
-            .filter_map(|line| line.strip_prefix("Also T006 in row "));
-        let others = others.flat_map(|line| line.split(':').next().unwrap().split(", row "));
+            .filter_map(|line| line.strip_prefix("Also T006 on line "));
+        let others = others.flat_map(|line| line.split(':').next().unwrap().split(", line "));
         let mut rows: BTreeSet<u64> = others.map(|row| row.parse().unwrap()).collect();
         rows.insert(d["line"].as_u64().unwrap());
         rows
@@ -726,7 +726,7 @@ fn equations_that_always_use_each_other_are_refused() {
             "tide =\n  north -> \"high\"\n  _ -> moon\nmoon = tide <> \"!\"\nnorth = True\na = \"a\" <> b\nb = \"b\" <> a\n",
             7,
             "a always uses b, and b always uses a, so neither ever gives a value.",
-            "Remove one of these uses.\nAlso T006 in row 4: tide uses moon behind a condition, and moon always uses tide. A definition without parameters takes the same rows each time. So either tide never uses moon, or neither ever gives a value. Remove one of these uses.",
+            "Remove one of these uses.\nAlso T006 on line 4: tide uses moon behind a condition, and moon always uses tide. A definition without parameters takes the same rows each time. So either tide never uses moon, or neither ever gives a value. Remove one of these uses.",
         ),
     ] {
         let (code, at, message) = refused(USER, &format!("main!Print = print(tide)\n{rows}"));

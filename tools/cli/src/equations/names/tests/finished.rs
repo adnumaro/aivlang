@@ -210,11 +210,11 @@ pub(super) fn both_named(config: &str, beside: &project::Beside, sources: &Sourc
         for line in error.message.lines() {
             let Some((_, place)) = line
                 .strip_prefix("Also ")
-                .and_then(|l| l.split_once(" in row "))
+                .and_then(|l| l.split_once(" on line "))
             else {
                 continue;
             };
-            for place in place.split(':').next().unwrap().split(", row ") {
+            for place in place.split(':').next().unwrap().split(", line ") {
                 let (module, row) = match place.split_once(" of ") {
                     Some((row, file)) => {
                         let path = file.strip_prefix("src/").unwrap();

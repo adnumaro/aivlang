@@ -709,7 +709,7 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
         // Both sides have to be Strings, and `print` takes one.
         (
             "main!Print = print(add(1))\nadd n = \"a\" + n\n",
-            "T001 · + adds numbers. <> joins text.\n  Also T001 in row 1: Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
+            "T001 · + adds numbers. <> joins text.\n  Also T001 on line 1: Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
         ),
         (
             "main!Print = print(\"a\" + 1)\n",
@@ -717,7 +717,7 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
         ),
         (
             "main!Print = print(add(1))\nadd s = s + \"a\"\n",
-            "T001 · + adds numbers. <> joins text.\n  Also T001 in row 1: Expected String and found Int.",
+            "T001 · + adds numbers. <> joins text.\n  Also T001 on line 1: Expected String and found Int.",
         ),
         // Only a literal can become a Float, and no Float can be printed.
         (
@@ -753,7 +753,7 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
         // The call has an Int that is no number in the source, so no line helps.
         (
             "main!Print = print(\"a\")\nf n = n * 1.5\ng k Int = f(k)\n",
-            "T001 · * takes two Int values, and *. two Float values.\n  Also T001 in row 3: Expected Float and found Int.",
+            "T001 · * takes two Int values, and *. two Float values.\n  Also T001 on line 3: Expected Float and found Int.",
         ),
         // The header says another type than the body gives.
         (
@@ -1080,8 +1080,8 @@ fn every_message_counts_the_rows_of_the_file() {
     let said = refusal(&both, "check");
     assert!(said.starts_with("P003 · type is a reserved word"), "{said}");
     assert!(said.contains("src/main.aivl:6:3\n"), "{said}");
-    assert!(said.contains("Also T001 in row 5: zz"), "{said}");
-    assert!(said.contains("Also T001 in row 7: yy"), "{said}");
+    assert!(said.contains("Also T001 on line 5: zz"), "{said}");
+    assert!(said.contains("Also T001 on line 7: yy"), "{said}");
 }
 
 /// A repair of a row that the Kit corrects too writes that row and no other one.
@@ -1175,7 +1175,7 @@ fn noticed(dir: &TempDir, args: &[&str]) -> [String; 2] {
 }
 
 const CHAIN: &str = "a t = b(t)\nb t = c(t)\nc t = d(t)\nd t = trace(t)\n";
-const ASKED: &str = "E208 · main.d has the effect Trace (main.d → trace), and at the last check it did not. So main.c, main.b, main.a have it too, and the exported main.main performs it. Is this intended? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself. If it is not, remove the call main.d → trace.\n";
+const ASKED: &str = "E208 · main.d has the effect Trace (main.d → trace), and at the last check it did not. So main.c, main.b, main.a have it too, and the exported main.main performs it. Is this intended? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself. If it is not intended, remove the call main.d → trace.\n";
 
 /// The project with the chain, before and after the edit of its last function.
 fn chain() -> [String; 2] {
@@ -1420,7 +1420,7 @@ fn two_effects_of_one_function_are_one_question() {
     let body = "id =\n  _ = store.put(id, \"Map\")\n  store.get(id)\n";
     assert_eq!(
         says(&format!("arrive {body}")),
-        "E208 · main.arrive has the effects Read (main.arrive → aiv/store.get) and Write (main.arrive → aiv/store.put), and at the last check it had none of them. So the exported main.main performs them. Is this intended? If it is, do nothing: aivk build writes them in the headers. You can also write them there yourself. If it is not, remove the calls main.arrive → aiv/store.get and main.arrive → aiv/store.put.\n"
+        "E208 · main.arrive has the effects Read (main.arrive → aiv/store.get) and Write (main.arrive → aiv/store.put), and at the last check it had none of them. So the exported main.main performs them. Is this intended? If it is, do nothing: aivk build writes them in the headers. You can also write them there yourself. If it is not intended, remove the calls main.arrive → aiv/store.get and main.arrive → aiv/store.put.\n"
     );
     let err = says(&format!("arrive id = visit(id)\nvisit {body}"));
     assert_eq!(err.lines().count(), 1, "{err}");

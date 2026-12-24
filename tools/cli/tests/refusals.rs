@@ -603,8 +603,8 @@ tax n = twice(n) / 10
         let message = d["message"].as_str().unwrap();
         let mut rows = vec![d["line"].as_u64().unwrap()];
         for line in message.lines().filter(|line| line.starts_with("Also ")) {
-            let (_, places) = line.split(':').next().unwrap().split_once(" in ").unwrap();
-            rows.extend(places.split(", ").map(|row| row[4..].parse::<u64>().unwrap()));
+            let (_, places) = line.split(':').next().unwrap().split_once(" on ").unwrap();
+            rows.extend(places.split(", ").map(|row| row[5..].parse::<u64>().unwrap()));
         }
         rows.sort();
         assert_eq!(rows, faults.map(|(.., row)| row), "{main}\n{d}");
@@ -760,7 +760,7 @@ fn a_refusal_names_the_fault_behind_the_rows_that_it_prints() {
     assert_eq!(
         d["message"],
         "type is a reserved word and cannot be used as a name. Choose another name, such as type_.
-Also T001 in row 3: Expected String and found Bool."
+Also T001 on line 3: Expected String and found Bool."
     );
 }
 

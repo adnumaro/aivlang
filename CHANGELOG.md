@@ -14,6 +14,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Two limits remain. A program cannot tell whether anybody read what the pipe had already taken, so it can end with 0 although its reader left early. A program has no way to finish its work without printing.
 
+- Three messages are clearer. `Also T001 in row 3:` is now `Also T001 on line 3:`, because the number is a line of the file and not a row of a decision. The question `E208` ends with `If it is not intended, remove the call`, where it said `If it is not`. The help text of `E208` says that the message shows the calls that lead to the effect, and the other functions that now have it.
+
 ## 0.3.0-dev.27
 
 - Several messages of the Kit say more clearly what is wrong and what to write.

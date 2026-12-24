@@ -439,7 +439,7 @@ main!Print =
     let both = "main = 1\nf stage = case stage\n  Closed(_) -> 1\n  _ -> 2\ng n = chapter.count(Open(n))\n";
     let text = refused(&project(both), "T009");
     assert!(
-        text.contains("Also T008 in row 5: Only chapter builds Stage."),
+        text.contains("Also T008 on line 5: Only chapter builds Stage."),
         "{text}"
     );
     let shown = kit(project(holds).path(), &["context", "main"], "");

@@ -103,7 +103,8 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert!(notice.contains("The program is accepted"));
     assert!(notice.contains("The Kit asks once, and never about a new function or in aivk single."));
     assert!(notice.contains("Is the effect intended in all of them? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself."));
-    assert!(notice.contains("remove the first call of the path. The path starts at the private function, which gets the effect in that call."));
+    assert!(notice.contains("The message shows the calls that lead to the effect, and the other functions that now have it. "));
+    assert!(notice.contains("If not, remove the first of these calls, in which the private function gets the effect."));
     assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("[inputs]"));
     assert!(fs::read_dir(dir.path()).unwrap().next().is_none());
 }

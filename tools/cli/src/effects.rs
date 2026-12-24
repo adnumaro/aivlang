@@ -477,7 +477,7 @@ impl Notice {
         let word_call = if calls.len() == 1 { "call" } else { "calls" };
         let calls = calls.join(" and ");
         format!(
-            "{name} has the {word} {effects}, and at the last check {before}.{so} Is this intended? If it is, do nothing: aivk build writes {it} in the headers. You can also write {it} there yourself. If it is not, remove the {word_call} {calls}."
+            "{name} has the {word} {effects}, and at the last check {before}.{so} Is this intended? If it is, do nothing: aivk build writes {it} in the headers. You can also write {it} there yourself. If it is not intended, remove the {word_call} {calls}."
         )
     }
 
