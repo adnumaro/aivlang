@@ -1,0 +1,182 @@
+docs/research/roadmap.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 3,90,151,161
+tools/cli/src/teach.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 65,94,97,216
+bench/outside-services/expected.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-11
+docs/guide/live.json
+  s_27c6fb9add026e::t_cc4b7780017e1d 2-16
+tools/cli/src/contract/judge.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 429-437,439
+docs/research/current.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 3,5
+docs/guide/pages/what-counts-as-an-assumption.md
+  s_27c6fb9add026e::t_cc4b7780017e1d 60
+packages/postgres/README.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 3
+docs/guide/pages/trust-and-known-limits.md
+  s_27c6fb9add026e::t_5ca2c486b91fa5 63-64
+docs/research/evidence.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 3,16,20-147
+  s_27c6fb9add026e::t_ac645ab5228eec 148
+tools/cli/tests/teaching.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 65-70
+tools/cli/src/main.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 382,394-396,801,804,807
+bench/outside-services/VERSIONS.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-23
+pages/versions.json
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 2
+bench/escapes/syntax/paired/aiv.toml
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-6
+tools/cli/tests/outbound_tls.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1080-1082
+bench/outside-services/prompts/APPROVER.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-27
+docs/research/reference.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 3,245,312
+bench/escapes/replay.sh
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 954-1011,1179-1182,1184,1187,1213-1222,1224
+docs/research/README.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 30
+Cargo.toml
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 8
+tools/cli/tests/contracts.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1634-1635,1637-1640,1644,1734-1832
+tools/cli/src/contract.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 31,844-845
+docs/guide/pages/outside-services.md
+  s_27c6fb9add026e::t_5ca2c486b91fa5 123
+compiler/transition/src/outbound.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 277,519
+bench/outside-services/prompts/approval.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-6
+docs/guide/pages/contracts.md
+  s_27c6fb9add026e::t_5ca2c486b91fa5 5,24,40,60-61,67-68,71-87,120,202-203,218-221
+docs/guide/pages/cost-and-authorship.md
+  s_27c6fb9add026e::t_cc4b7780017e1d 21,35,45
+pages/README.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 69
+tools/cli/tests/contract_stories.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 651-653
+tools/cli/src/project.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 650-658,661-670,702-710,729,738-739,814,819-825,885
+bench/outside-services/TASK.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-44
+bench/outside-services/prompts/LAUNCH.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-3
+bench/escapes/syntax/paired/src/main.aivl
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-12
+bench/outside-services/prompts/common-head.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-4
+docs/guide/pages/learning-on-demand.md
+  s_27c6fb9add026e::t_5ca2c486b91fa5 62
+docs/guide/pages/trust-and-verification.md
+  s_27c6fb9add026e::t_5ca2c486b91fa5 21
+  s_9fe5af6fc45430::t_10529ca7ffdd34 41
+docs/research/portal/trials.js
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 170-172,180
+docs/research/escapes.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 22,738-758
+  s_27c6fb9add026e::t_9aed6ca2f7ebb1 759
+bench/outside-services/prompts/RULES-aiv3.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-28
+docs/research/tour/native-evidence.json
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 2
+docs/research/tour/evidence.json
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 2-3
+pages/current.json
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 2-31
+README.md
+  s_27c6fb9add026e::t_3f44c76e9d0703 5
+pages/render.mjs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 5,7,166-167,170-171
+bench/outside-services/README.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-39
+docs/research/Aiv.sha256
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1
+tools/cli/tests/refusals.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 243-275
+docs/research/tour/adapter-evidence.json
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 2
+bench/outside-services/prompts/aiv-not.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-7
+docs/research/status.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 3,7,9,11,13
+bench/outside-services/prompts/aiv.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-4
+tools/cli/src/contract/form.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 8,46-51
+  s_27c6fb9add026e::t_138868fa6ef0ef 52-53
+docs/research/handoff.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 28
+docs/guide/pages/operation.md
+  s_27c6fb9add026e::t_5ca2c486b91fa5 11
+docs/research/linux.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 38,74
+bench/README.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 20-21
+docs/research/language.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 9,205
+bench/outside-services/prompts/RULES-aiv12.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-33
+bench/outside-services/outside.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-9
+bench/outside-services/prompts/common-tail.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-4
+tools/cli/src/contract/fill.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 343
+docs/guide/pages/delivery-and-recovery.md
+  s_27c6fb9add026e::t_5ca2c486b91fa5 147
+bench/outside-services/prompts/RULES-ts.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-27
+bench/escapes/README.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 25,148-154,217
+  s_27c6fb9add026e::t_3bbd74d10f897f 218
+bench/outside-services/prompts/services.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1
+bench/outside-services/PROTOCOL.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-24
+docs/research/contracts.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 52,84-87,198,268,275,278,283,286
+CHANGELOG.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 5-22
+bench/outside-services/tables.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-54
+docs/research/tour.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 3
+bench/outside-services/prompts/RULES-outside.txt
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1-31
+tools/cli/src/contract/sheet.rs
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 20-23,29-48,51-56,66-67,83,92-113,189-190,241-244,337,386-389,394-395,398-400,409-413
+docs/research/access.md
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 5
+docs/research/Aiv-tour.sha256
+  s_27c6fb9add026e::t_f41d3bd1d8dc96 1
+Cargo.lock
+  s_27c6fb9add026e::t_76b34252a362d6 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c0e6e5ad4b03fc45cc8dd129c1e160bdffb0fda6",
+  "prompts": {},
+  "sessions": {
+    "s_27c6fb9add026e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25a59ff0-11ba-4a33-9011-9068f5112026",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
