@@ -6,6 +6,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A form is named by its folder and its name. The command for the service `gateway` is `aivk form outbound/gateway`, and it was `aivk form gateway`. The name of a call or a type follows as before, as in `aivk form outbound/gateway.charge`. `aivk form` without a name lists every form of the project with what is still open. A form that an earlier Kit wrote has to be filled again.
 
+- `aivk form --merge` settles every form that git could not merge. Different fields merge, and a list merges entry by entry: an entry that one branch added is in, and one that a branch took out is out. If two branches gave one field two values, the command names both and the field stays open. A clone that has `git config merge.aiv.driver "aivk form --merge %O %A %B"` and the line `*.aivf merge=aiv` in `.gitattributes` does it inside `git merge`.
+
+- A list in a form changes by one entry. `aivk form outbound/gateway charge.refuse+=409` adds one and `charge.refuse-=409` takes one out.
+
 ## 0.3.0-dev.28
 
 - `aivk check` also refuses definitions without parameters that need each other through a condition, with the code `T006`. For `tide = "tide of " <> moon` and a `moon` that uses `tide` in one of its rows it says `tide always uses moon, and moon uses tide behind a condition. A definition without parameters takes the same rows each time. So either moon never uses tide, or neither ever gives a value. Remove one of these uses.` Until now the check accepted such a program. If the row applied, the run failed with `needs_itself`. If it did not apply, the program worked, and now it needs the row taken out.

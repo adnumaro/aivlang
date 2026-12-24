@@ -16,7 +16,7 @@
 //!
 //! The mark at the end has no key and proves nothing. It tells an accident from
 //! a form, and keeps an editor of text away.
-use super::{Field, Kind, OUTBOUND, Res, Slot, find};
+use super::{Field, Kind, OUTBOUND, Res, Slot, find, problem, split};
 use crate::input_type;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -39,8 +39,9 @@ pub struct Sheet {
     values: BTreeMap<String, String>,
     /// The parts, also one whose fields are all open.
     parts: Vec<String>,
-    /// What the names that somebody declared elsewhere do not say.
-    places: BTreeMap<String, String>,
+    /// What the names that somebody declared elsewhere do not say. Nothing if two
+    /// branches gave two values.
+    places: BTreeMap<String, Option<String>>,
 }
 
 impl Default for Sheet {
@@ -90,7 +91,7 @@ impl Sheet {
         if self.kind.is_place(name) {
             match self.kind.usual(name).as_ref() == Some(&value) {
                 true => self.places.remove(name),
-                false => self.places.insert(name.into(), value),
+                false => self.places.insert(name.into(), Some(value)),
             };
             return Ok(());
         }
@@ -99,7 +100,103 @@ impl Sheet {
             self.add(owner);
         }
         self.values.insert(name.into(), value);
+        if self.rests(owner) {
+            self.remove(owner);
+        }
         Ok(())
+    }
+
+    /// Put entries into a list and leave those that it has.
+    pub fn put(&mut self, name: &str, entries: &str) -> Res<()> {
+        let mut now = self.listed(name)?;
+        for entry in words(&self.kind.judge(name, entries)?) {
+            if !now.contains(&entry) {
+                now.push(entry);
+            }
+        }
+        self.write(name, &now)
+    }
+
+    /// Take entries out of a list. The first word of a pair is enough.
+    pub fn take(&mut self, name: &str, entries: &str) -> Res<()> {
+        let mut now = self.listed(name)?;
+        let pairs = self.kind.about(name).is_some_and(Field::pairs);
+        // A first word alone is no value of such a list.
+        let gone = match pairs {
+            true => words(entries),
+            false => words(&self.kind.judge(name, entries)?),
+        };
+        for entry in gone {
+            let first = |own: &String| pairs && own.split(' ').next() == Some(entry.as_str());
+            let Some(at) = now.iter().position(|own| *own == entry || first(own)) else {
+                let has = match &now[..] {
+                    [] => "none".into(),
+                    some => some.join(", "),
+                };
+                let why = format!("There is no entry {entry}. It has {has}.");
+                return Err(problem("U003", 0, name, why));
+            };
+            now.remove(at);
+        }
+        self.write(name, &now)
+    }
+
+    fn write(&mut self, name: &str, entries: &[String]) -> Res<()> {
+        match entries {
+            [] => self.set(name, "none"),
+            some => self.set(name, &some.join(", ")),
+        }
+    }
+
+    /// The entries that a list has now.
+    fn listed(&self, name: &str) -> Res<Vec<String>> {
+        let Some(field) = self.kind.about(name) else {
+            return Err(self.kind.unknown(name));
+        };
+        let why = match self.get(name) {
+            _ if !field.lists() => {
+                format!("This field has one value and no list. Write {name}=VALUE.")
+            }
+            Some("any") => format!(
+                "It is any, so it has each entry already. For a list write {name}=ENTRY, ENTRY."
+            ),
+            now => return Ok(words(now.unwrap_or("none"))),
+        };
+        Err(problem("U003", 0, name, why))
+    }
+
+    /// A value as a file has it, or nothing for an open one.
+    pub fn accept(&mut self, name: &str, value: Option<&str>) -> Option<()> {
+        match value {
+            Some(value) => self.set(name, value).ok(),
+            None => self.leave(name).then_some(()),
+        }
+    }
+
+    /// Leave a name open. Nothing builds until somebody gives it a value.
+    pub fn leave(&mut self, name: &str) -> bool {
+        if self.kind.about(name).is_none() {
+            return false;
+        }
+        if self.kind.is_place(name) {
+            self.places.insert(name.into(), None);
+            return true;
+        }
+        let owner = self.kind.owner(name);
+        if !owner.is_empty() {
+            self.add(owner);
+        }
+        self.values.remove(name);
+        true
+    }
+
+    /// Whether a part says nothing. One that has to be filled always says something.
+    fn rests(&self, part: &str) -> bool {
+        let same = |field: &Field| {
+            let first = first(part, field);
+            first.is_some() && first.as_ref() == self.values.get(&whole(part, field.name))
+        };
+        !part.is_empty() && self.fields(part).iter().all(same)
     }
 
     /// A part as nobody has filled it yet.
@@ -124,12 +221,12 @@ impl Sheet {
     /// Take a place out that the types do not have, and say what it was.
     pub fn forget(&mut self, place: &str) -> Option<String> {
         let at = self.places.remove(place)?;
-        Some(format!("{place}={at}"))
+        Some(format!("{place}={}", at.as_deref().unwrap_or("?")))
     }
 
     pub fn get(&self, name: &str) -> Option<&str> {
-        let value = self.values.get(name).or_else(|| self.places.get(name));
-        value.map(String::as_str)
+        let place = || self.places.get(name)?.as_ref();
+        self.values.get(name).or_else(place).map(String::as_str)
     }
 
     /// The calls of an outside service, or whatever else has the fields of a part.
@@ -137,7 +234,7 @@ impl Sheet {
         &self.parts
     }
 
-    pub fn places(&self) -> &BTreeMap<String, String> {
+    pub fn places(&self) -> &BTreeMap<String, Option<String>> {
         &self.places
     }
 
@@ -160,9 +257,20 @@ impl Sheet {
         let mut rows: Vec<_> = slots.map(|slot| (slot.name, slot.field, slot.value)).collect();
         rows.extend(self.places.iter().map(|(name, at)| {
             let field = self.kind.about(name).expect("judged when it came in");
-            (name.clone(), field, Some(at.as_str()))
+            (name.clone(), field, at.as_deref())
         }));
         rows
+    }
+}
+
+/// The entries of a list that was judged.
+fn words(list: &str) -> Vec<String> {
+    match list {
+        "none" => Vec::new(),
+        list => {
+            let all = split(list, ',').unwrap_or_default();
+            all.into_iter().map(str::to_owned).collect()
+        }
     }
 }
 
@@ -219,7 +327,7 @@ struct OnePart {
 #[derive(Serialize, Deserialize)]
 struct OnePlace {
     name: String,
-    value: String,
+    value: Option<String>,
 }
 
 /// The one spelling of a form: this Kit's definition, and the value that the
@@ -242,7 +350,7 @@ pub fn write(name: &str, sheet: &Sheet) -> Vec<u8> {
         name: part.clone(),
         fields: fields(part),
     };
-    let place = |(name, value): (&String, &String)| OnePlace {
+    let place = |(name, value): (&String, &Option<String>)| OnePlace {
         name: name.clone(),
         value: value.clone(),
     };
@@ -267,18 +375,18 @@ pub fn read(bytes: &[u8]) -> Option<(String, Sheet)> {
     let (kind, name) = find(&file.name)?;
     let mut sheet = Sheet::new(kind);
     let give = |sheet: &mut Sheet, owner: &str, fields: Vec<Told>| {
-        let mut given = fields.into_iter().filter_map(|f| Some((f.name, f.value?)));
-        given.try_for_each(|(name, value)| sheet.set(&whole(owner, &name), &value).ok())
+        let mut given = fields.into_iter().map(|f| (whole(owner, &f.name), f.value));
+        given.try_for_each(|(name, value)| sheet.accept(&name, value.as_deref()))
     };
     give(&mut sheet, "", file.fields)?;
     for part in file.parts {
-        give(&mut sheet, &part.name, part.fields)?;
         if (kind.part.named)(&part.name) {
             sheet.add(&part.name);
         }
+        give(&mut sheet, &part.name, part.fields)?;
     }
     for place in file.places {
-        sheet.set(&place.name, &place.value).ok()?;
+        sheet.accept(&place.name, place.value.as_deref())?;
     }
     (write(name, &sheet) == bytes).then(|| (name.to_owned(), sheet))
 }
@@ -477,9 +585,7 @@ mod tests {
             passed += 1;
             let mut again = Sheet::default();
             for (name, _, value) in sheet.rows() {
-                if let Some(value) = value {
-                    assert!(again.set(&name, value).is_ok(), "{round} {name}");
-                }
+                assert!(again.accept(&name, value).is_some(), "{round} {name}");
             }
             for call in sheet.parts() {
                 again.add(call);

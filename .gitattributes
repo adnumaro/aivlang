@@ -1,2 +1,4 @@
-# aivk writes these files. Once in a clone: git config diff.aiv.textconv "aivk form --file"
-*.aivf diff=aiv
+# aivk writes these files. Once in a clone, for git diff and git merge:
+# git config diff.aiv.textconv "aivk form --file"
+# git config merge.aiv.driver "aivk form --merge %O %A %B"
+*.aivf diff=aiv merge=aiv

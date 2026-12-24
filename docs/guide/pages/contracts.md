@@ -280,6 +280,43 @@ U006 · contracts/outbound/gateway.aivf · host · Sealed as pay.example.com, no
 
 The Kit does not build the program until the approver has seen the difference and signed again.
 
+## Two branches change one form
+
+A form is no text, so git cannot merge two versions of it. The Kit can. Here a copy of our project becomes a repository, and two branches change the form of `gateway`. A `+=` adds an entry to a list and a `-=` takes one out, so nobody has to type the others:
+
+```run
+cp -r shop team
+cd team
+export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@example.com GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@example.com
+git init -q -b main . && git add . && git commit -qm "Start"
+git checkout -qb slower
+aivk form outbound/gateway timeout_ms=9000 charge.refuse+=409 && git commit -qam "Wait longer"
+git checkout -q main
+aivk form outbound/gateway max_bytes=4096 charge.refuse+=422 && git commit -qam "Read less"
+git merge -q slower > git.txt 2>&1 || aivk form --merge
+aivk form outbound/gateway | grep -E "timeout_ms|max_bytes|refuse"
+```
+
+```output
+outbound/gateway · 17 of 17 filled.
+outbound/gateway · 17 of 17 filled.
+Merged. Now git add contracts/outbound/gateway.aivf
+timeout_ms=9000
+max_bytes=4096
+charge.refuse=402, 409, 422
+```
+
+Different fields merge. A list merges entry by entry: what one branch added is in it, and what one branch took out is not. If two branches give one field two values, somebody has to decide. Then the command names both values, and the field stays open until one of them is filled in.
+
+A clone can also let git call the Kit by itself. That takes one line in the file `.gitattributes` of the project, `*.aivf diff=aiv merge=aiv`, and two commands in each clone:
+
+```sh
+git config diff.aiv.textconv "aivk form --file"
+git config merge.aiv.driver "aivk form --merge %O %A %B"
+```
+
+With the first one `git diff` shows the values of a form.
+
 ## What a contract does not do
 
 A signature says that somebody agreed. It does not say that the description is true. The provider can change its service tomorrow, and only a new recording would show it.

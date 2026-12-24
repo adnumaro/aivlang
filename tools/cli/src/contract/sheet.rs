@@ -280,6 +280,9 @@ fn details(name: &str, sheet: &Sheet, decls: &[Decl]) -> Result<(), Problem> {
     if let Some(now) = now {
         say(format!("Now: {name}={now}"));
     }
+    if field.lists() {
+        say(format!("One entry: {name}+=ENTRY adds it and {name}-=ENTRY takes it out."));
+    }
     Ok(())
 }
 
@@ -325,9 +328,17 @@ fn give(held: &Held, name: &str, mut parts: Parts, given: &[String]) -> Result<(
         let Some((own, value)) = pasted(text, &sheet) else {
             continue;
         };
-        let set = match seen.insert(own) {
-            true => sheet.set(own, value),
-            false => Err(problem("U002", 0, own, "Given twice.")),
+        // One entry of a list changes without the others: keep+=etag keep-=x-lag.
+        let (own, change) = match own.as_bytes().last() {
+            Some(sign @ (b'+' | b'-')) => (&own[..own.len() - 1], *sign),
+            _ => (own, b'='),
+        };
+        let new = seen.insert(own);
+        let set = match change {
+            b'+' => sheet.put(own, value),
+            b'-' => sheet.take(own, value),
+            _ if new => sheet.set(own, value),
+            _ => Err(problem("U002", 0, own, "Given twice.")),
         };
         match set {
             Ok(()) if sheet.get(own).is_none() => usual.push(format!("{own}={value}")),
@@ -426,7 +437,7 @@ pub fn left(whole: &str, sheet: &Sheet, faults: &[Fault], tell: bool, all: bool)
     let rows = sheet.rows();
     let fields = rows
         .iter()
-        .filter(|(name, ..)| !sheet.places().contains_key(name));
+        .filter(|(name, _, value)| value.is_none() || !sheet.places().contains_key(name));
     let (open, filled): (Vec<_>, Vec<_>) =
         fields.partition(|(name, _, value)| value.is_none() || waits.contains_key(name));
     let count = open.len() + filled.len();
@@ -695,7 +706,7 @@ pub fn damaged(name: &str, seal: Option<&Seal>) -> Diagnostic {
 }
 
 /// One argument of a shell, for somebody who copies a command.
-fn argument(text: &str) -> String {
+pub fn argument(text: &str) -> String {
     let word = |b: u8| b.is_ascii_alphanumeric() || b"_-.,/=:@".contains(&b);
     match text.bytes().all(word) {
         true => text.into(),

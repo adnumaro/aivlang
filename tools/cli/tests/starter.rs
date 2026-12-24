@@ -89,12 +89,13 @@ fn web_starter_is_a_checked_two_module_application() {
             .unwrap()
             .contains("Summary")
     );
-    assert_eq!(fs::read_dir(&app).unwrap().count(), 6);
+    assert_eq!(fs::read_dir(&app).unwrap().count(), 7);
     assert_eq!(fs::read_dir(app.join("src")).unwrap().count(), 2);
     for file in [
         "aiv.toml",
         "src/domain.aivl",
         "src/task.aivl",
+        ".gitattributes",
         ".gitignore",
         "AGENTS.md",
         "CLAUDE.md",
@@ -177,7 +178,7 @@ fn ui_starter_matches_the_editor_and_needs_no_optional_packages() {
         assert_eq!(contents, fs::read_to_string(reference.join(file)).unwrap());
         assert!(!contents.contains(CANARY));
     }
-    let common = [".gitignore", "AGENTS.md", "CLAUDE.md", "GEMINI.md"];
+    let common = [".gitattributes", ".gitignore", "AGENTS.md", "CLAUDE.md", "GEMINI.md"];
     for file in common {
         assert!(!fs::read_to_string(app.join(file)).unwrap().contains(CANARY));
     }

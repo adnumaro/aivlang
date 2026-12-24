@@ -9,6 +9,7 @@
 //! A form is a file `contracts/FOLDER/NAME.aivf`. The folder says which kind of form
 //! it is, so no line of a file can say another one.
 pub mod file;
+pub mod merge;
 
 use crate::{
     body_place, dns_name, fixed_headers, header_name, header_text, input_type, kept_headers,
@@ -185,15 +186,20 @@ impl Kind {
             value: Some(value),
         };
         // The items of a list lose every blank of Unicode, so a list could hide one.
-        let ascii = value.bytes().all(|b| b.is_ascii_graphic() || b == b' ');
-        if value.trim() != value || !ascii {
+        let plain = |c: char| c.is_ascii_graphic() || c == ' ';
+        if value.trim() != value || value.is_empty() || !value.chars().all(plain) {
             return Err(slot.refuse());
         }
         slot.check()?;
-        match field.take {
-            _ if !field.lists() || value == "none" => Ok(value.into()),
-            Take::Outbound => Ok(slot.items()?.join(", ")),
+        if !field.lists() || slot.word() {
+            return Ok(value.into());
         }
+        let mut items = slot.items()?;
+        if !matches!(field.take, Take::Outbound) {
+            // Their order says nothing, so one set of them has one spelling.
+            items.sort_unstable();
+        }
+        Ok(items.join(", "))
     }
 
     fn unknown(&self, name: &str) -> Problem {
@@ -224,11 +230,26 @@ impl Kind {
     }
 }
 
-/// What a value of a field is.
+/// Whether a word is a name of some kind.
+type Good = fn(&str) -> bool;
+
+/// What a value of a field is. Each of them can also be `none` or `any`, if the
+/// field says so.
 #[derive(Clone, Copy, Debug)]
 pub enum Take {
     /// The rules of an outside service, by the name of the field.
     Outbound,
+    /// One of the words that the field prints.
+    Word,
+    /// A whole number in the range that it prints.
+    Number,
+    One(Good),
+    /// Names, each once. Their order says nothing.
+    Each(Good),
+    /// A name and what belongs to it, as in `flow flows`. Each name once.
+    Pairs(Good, Good),
+    /// A sentence for a reader.
+    Text,
 }
 
 /// One field of a definition. A hole shows `accepts`, so a new file says what to
@@ -264,6 +285,11 @@ impl Field {
     /// It holds any number of entries.
     pub fn lists(&self) -> bool {
         self.accepts.contains(", ..")
+    }
+
+    /// Each entry is a name with what belongs to it.
+    pub fn pairs(&self) -> bool {
+        matches!(self.take, Take::Pairs(..)) || self.name == "fixed"
     }
 
     /// What a refusal of this field says, for whoever asks before filling it.
@@ -634,10 +660,53 @@ impl<'a> Slot<'a> {
         problem("U001", 0, &self.name, why)
     }
 
+    /// A word that stands for no entry or for every one.
+    fn word(&self) -> bool {
+        let known = |word: &str| self.field.accepts.split(" | ").any(|own| own == word);
+        matches!(self.value, Some(word @ ("none" | "any")) if known(word))
+    }
+
     fn check(&self) -> Res<()> {
+        let good = |good: bool| good.then_some(()).ok_or_else(|| self.refuse());
+        let each = |good: Good| {
+            let mut items = self.items()?;
+            if let Some((_, n)) = items.iter().zip(1..).find(|(item, _)| !good(item)) {
+                return Err(self.wrong(format!("Item {n}. {}", self.rule())));
+            }
+            items.sort_unstable();
+            match items.windows(2).any(|two| two[0] == two[1]) {
+                true => Err(self.wrong("List each entry once.")),
+                false => Ok(()),
+            }
+        };
         match self.field.take {
             Take::Outbound => self.outbound(),
+            _ if self.word() => Ok(()),
+            Take::Word => self.choice().map(|_| ()),
+            Take::Number => self.number::<u32>().map(|_| ()),
+            Take::One(one) => good(one(self.text())),
+            Take::Each(one) => each(one),
+            Take::Pairs(name, own) => {
+                let mut names = BTreeSet::new();
+                for (item, n) in self.items()?.iter().zip(1..) {
+                    let pair = item.split_once(' ');
+                    let Some((first, _)) = pair.filter(|(a, b)| name(a) && own(b)) else {
+                        return Err(self.wrong(format!("Item {n}. {}", self.rule())));
+                    };
+                    if !names.insert(first) {
+                        return Err(self.wrong(format!("Name {first} once.")));
+                    }
+                }
+                Ok(())
+            }
+            Take::Text => good(!self.text().contains('"') && self.text().len() <= 400),
         }
+    }
+
+    /// What the field takes and why, without its value.
+    fn rule(&self) -> String {
+        let Field { name, rule, .. } = self.field;
+        format!("{name} takes {}. {rule}", self.field.accepts)
     }
 
     /// One value by the rule of its field. A refusal points at the item and the
@@ -730,15 +799,7 @@ impl<'a> Slot<'a> {
 
     /// Never repeat the value: a pasted credential must not reach a log.
     pub fn refuse(&self) -> Problem {
-        let Field {
-            name,
-            accepts,
-            rule,
-            ..
-        } = self.field;
-        self.wrong(format!(
-            "This value is not accepted. {name} takes {accepts}. {rule}"
-        ))
+        self.wrong(format!("This value is not accepted. {}", self.rule()))
     }
 
     pub fn optional(&self) -> Option<String> {

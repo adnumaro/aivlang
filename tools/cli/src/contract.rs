@@ -7,6 +7,7 @@
 mod evidence;
 mod fill;
 mod judge;
+mod merge;
 mod record;
 mod reply;
 mod review;
@@ -33,6 +34,7 @@ use judge::{Fault, How, UNSEEN, field, judge, lower, under};
 use review::Said;
 use seal::{Row, Seal};
 use serde_json::json;
+pub use merge::merge;
 pub use sheet::{beside, overview, sheet, shown, usage};
 use std::{
     collections::{BTreeMap, BTreeSet},

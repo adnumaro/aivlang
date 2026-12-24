@@ -71,11 +71,15 @@ const FILES: &[(&str, &str)] = &[
     (MANIFEST, WEB),
 ];
 
+/// What lets git ask the Kit about a form, once a clone names the commands.
+pub(crate) const ATTRIBUTES: &str = "*.aivf diff=aiv merge=aiv\n";
+
 const COMMON: &[(&str, &str)] = &[
     (
         ".gitignore",
         "/build/\n.env\n.env.*\n*.curl\nidentity.json\nerl_crash.dump\n",
     ),
+    (".gitattributes", ATTRIBUTES),
     ("AGENTS.md", teach::BOOTSTRAP),
     ("CLAUDE.md", "@AGENTS.md\n"),
     ("GEMINI.md", "@AGENTS.md\n"),

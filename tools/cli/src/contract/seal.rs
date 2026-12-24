@@ -16,7 +16,7 @@
 use super::{
     Basis, DIR, KIND, Lowered, OUTBOUND, Parts, Sheet,
     evidence::{self, Sample},
-    form::{self, Kind},
+    form::Kind,
     judge, quote, types,
 };
 use crate::{Diagnostic, MANIFEST, infra::identifier, runtime::shape_id};
@@ -361,12 +361,7 @@ impl Seal {
         let mut sheet = Sheet::new(kind);
         for line in [part()?, part()?, part()?].concat() {
             match line.split_once('=')? {
-                (name, "?") => {
-                    let call = name.split_once('.').map(|(call, _)| call);
-                    if let Some(call) = call.filter(|call| form::plain(call)) {
-                        sheet.add(call);
-                    }
-                }
+                (name, "?") => sheet.accept(name, None)?,
                 (name, value) => sheet.set(name, value).ok()?,
             }
         }
@@ -449,8 +444,10 @@ pub fn listed(sample: &Sample) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::super::file;
-    use super::form::Field;
+    use super::super::{
+        file,
+        form::{self, Field},
+    };
     use super::*;
 
     const FORM: &[u8] = include_bytes!("../../tests/contracts/outbound/gateway.aivf");

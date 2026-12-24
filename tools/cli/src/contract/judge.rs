@@ -162,6 +162,11 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
     let all = slots
         .iter()
         .chain(forms.iter().flat_map(|(_, slots)| slots));
+    let undecided = sheet.places().iter().filter(|(_, at)| at.is_none());
+    for (own, _) in undecided {
+        let why = "Two branches gave this name two values, and nobody has chosen one.";
+        found.push(Fault::new(&file, problem("U001", 0, own, why), How::Needed));
+    }
     found.extend(all.filter(|slot| slot.value.is_none()).map(|slot| {
         let how = if slot.field.sealed {
             How::Needed

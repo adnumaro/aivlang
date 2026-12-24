@@ -392,6 +392,9 @@ enum Action {
         /// Show one version of a form that lies anywhere, for git diff.
         #[arg(long, value_name = "PATH", conflicts_with_all = ["name", "values", "remove", "usage"])]
         file: Option<PathBuf>,
+        /// Settle every form that git could not merge. With the three files %O %A %B it is the merge driver of git.
+        #[arg(long, num_args = 0..=3, value_names = ["BASE", "OURS", "THEIRS"], conflicts_with_all = ["name", "values", "remove", "usage", "file"])]
+        merge: Option<Vec<PathBuf>>,
         /// The project that holds the form, if it is not this folder.
         #[arg(long)]
         project: Option<PathBuf>,
@@ -621,6 +624,7 @@ fn create(path: &Path) -> Result<(), Diagnostic> {
         include_str!("../../../examples/hello/src/main.aivl"),
     )?;
     fs::write(path.join(".gitignore"), "/build/\n")?;
+    fs::write(path.join(".gitattributes"), starter::ATTRIBUTES)?;
     fs::write(path.join("AGENTS.md"), teach::BOOTSTRAP)?;
     for file in ["CLAUDE.md", "GEMINI.md"] {
         fs::write(path.join(file), "@AGENTS.md\n")?;
@@ -812,9 +816,13 @@ fn execute(
             remove,
             usage,
             file,
+            merge,
             project,
         } => {
             let (project, values) = contract::beside(project.as_deref(), name.as_deref(), values)?;
+            if let Some(files) = merge {
+                return contract::merge(&project, files);
+            }
             return match (file, name) {
                 (Some(file), _) => contract::shown(file),
                 (None, Some(name)) if *usage => contract::usage(&project, name),
