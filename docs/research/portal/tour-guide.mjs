@@ -1,4 +1,4 @@
-import {directory,main} from '../tour/model.mjs';
+import {directory,labels,main} from '../tour/model.mjs';
 import {transition} from '../tour/native-model.mjs';
 import {adapterProjects} from '../tour/adapters.mjs';
 import {deployment} from './tour-deploy.mjs';
@@ -38,8 +38,8 @@ export function guides({read, h, text, source, lessons, ev}) {
     const op = lessons.flatMap(l=>l.operations).find(o=>o.id===id);
     const i = op.variants.findIndex(v=>v.code===code);
     const {diagnostic} = ev.results[id+'/'+i];
-    return `<div class="syntax-pair"><div><span class="tag">Accepted</span>${text(op.canonical)}</div>
-      <div><span class="tag">Rejected · ${h(diagnostic.code)}</span>${text(code)}</div>
+    return `<div class="syntax-pair"><div><span class="tag">Canonical</span>${text(op.canonical)}</div>
+      <div><span class="tag">${diagnostic ? 'Rejected · '+h(diagnostic.code) : h(labels[op.variants[i].kind])}</span>${text(code)}</div>
       <p>${h(note)} ${link('op-'+id,'Inspect')}</p></div>`;
   }).join('');
   const command = (cmd,output) => `<div class="example">${source('Shell',cmd)}
@@ -60,7 +60,7 @@ export function guides({read, h, text, source, lessons, ev}) {
       ${catalogue('Imported types · '+types.length,types)}
       ${catalogue('Available calls · '+calls.length,calls)}`},
     {id:'syntax-review',title:'When can parentheses go?',body:`
-      <p>One call keeps its parentheses. Two or more calls in a row are ${link('linear-chain','one pipe')} without them. Pass several inputs ${link('chain-arguments','before the pipe')}. print and trace are calls like any other. The Kit refuses these seven other spellings.</p>
+      <p>One call keeps its parentheses. Two or more calls in a row are ${link('linear-chain','one pipe')} without them. Pass several inputs ${link('chain-arguments','before the pipe')}. print and trace are calls like any other. The Kit accepts six of these seven other spellings, and aivk build leaves the canonical one in the file. It refuses the one that ends with a name, because its author has to say what the result is.</p>
       ${comparison}`},
     {id:'deployment',title:'Activate a PostgreSQL service',body:deployment({h,source,text})},
     {id:'privacy',title:'Keep a reply opaque',body:`

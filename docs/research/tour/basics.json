@@ -14,32 +14,27 @@
         "variants": [
           {
             "code": "print \"ok\"",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A call always has parentheses."
           },
           {
             "code": "print (\"ok\")",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The parenthesis touches the name."
           },
           {
             "code": "~p\"ok\"",
-            "kind": "rejected",
-            "error": "P005",
+            "kind": "corrected",
             "note": "Older releases printed with a sigil. Aiv has none now."
           },
           {
             "code": "console.println(\"ok\")",
-            "kind": "rejected",
-            "error": "P007",
-            "note": "print is the one spelling. The Kit refuses the call that it stands for."
+            "kind": "corrected",
+            "note": "print is the one spelling."
           },
           {
             "code": "\"ok\" |> print",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A pipe needs at least two calls."
           },
           {
@@ -50,8 +45,7 @@
           },
           {
             "code": "print('ok')",
-            "kind": "rejected",
-            "error": "P001",
+            "kind": "corrected",
             "note": "A String has double quotes."
           }
         ]
@@ -74,14 +68,12 @@
           },
           {
             "code": "main()!Print =",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A declaration without parameters has no parentheses."
           },
           {
             "code": "main!{Print} =",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A list of effects has commas and no braces."
           }
         ]
@@ -107,20 +99,17 @@
           },
           {
             "code": "print \"Hello, \" <> \"Aiv!\"",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Without parentheses the end of the argument is unclear."
           },
           {
             "code": "~p(\"Hello, \" <> \"Aiv!\")",
-            "kind": "rejected",
-            "error": "P005",
+            "kind": "corrected",
             "note": "The sigil of older releases."
           },
           {
             "code": "print(\"Hello, \" ++ \"Aiv!\")",
-            "kind": "rejected",
-            "error": "P001",
+            "kind": "corrected",
             "note": "The operator of other languages."
           },
           {
@@ -131,8 +120,7 @@
           },
           {
             "code": "\"Hello, \" <> \"Aiv!\" |> print",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A pipe needs at least two calls."
           }
         ]
@@ -165,14 +153,12 @@
           },
           {
             "code": "print s",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A call always has parentheses."
           },
           {
             "code": "~p\"$s\"",
-            "kind": "rejected",
-            "error": "P005",
+            "kind": "corrected",
             "note": "The sigil of older releases."
           },
           {
@@ -194,8 +180,7 @@
           },
           {
             "code": "s = \"Aiv\"\n  s |> print",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A pipe on its own needs at least two calls."
           },
           {
@@ -206,8 +191,7 @@
           },
           {
             "code": "let s = \"Aiv\"\n  print(s)",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A name needs no word before it."
           }
         ]

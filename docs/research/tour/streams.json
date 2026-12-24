@@ -14,15 +14,13 @@
         "variants": [
           {
             "code": "main request Value =",
-            "kind": "rejected",
-            "note": "The field read already gives this type.",
-            "error": "P010"
+            "kind": "corrected",
+            "note": "The field read already gives this type."
           },
           {
             "code": "main request:json.Value =",
-            "kind": "rejected",
-            "note": "A type follows its name after a space, without a colon.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "A type follows its name after a space, without a colon."
           },
           {
             "code": "main request String =",
@@ -260,9 +258,8 @@
           },
           {
             "code": "print(join(flow.run(events,0,key,gate,add,show,codes)))",
-            "kind": "rejected",
-            "note": "Three calls in a row are one pipe.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "Three calls in a row are one pipe."
           },
           {
             "code": "events,0,key(),gate,add,show,codes |> flow.run join print",

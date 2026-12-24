@@ -48,8 +48,7 @@
           },
           {
             "code": "print(fits(item, cap))",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           }
         ]
       }
@@ -75,9 +74,8 @@
           },
           {
             "code": "main!Trace,Print",
-            "kind": "rejected",
-            "note": "The order is part of the one spelling.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "The order is part of the one spelling."
           },
           {
             "code": "main!Print",
@@ -94,20 +92,17 @@
         "variants": [
           {
             "code": "print(trace(\"checkpoint\"))",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "\"checkpoint\" |> observe.trace print",
-            "kind": "rejected",
-            "note": "trace needs no module, like print.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "trace needs no module, like print."
           },
           {
             "code": "print(~t(\"checkpoint\"))",
-            "kind": "rejected",
-            "note": "Older releases had sigils.",
-            "error": "P005"
+            "kind": "corrected",
+            "note": "Older releases had sigils."
           }
         ]
       }
@@ -144,9 +139,8 @@
           },
           {
             "code": "tx.Reject(\"empty_title\")",
-            "kind": "rejected",
-            "note": "Reject is unique here, so it needs no module.",
-            "error": "P008"
+            "kind": "corrected",
+            "note": "Reject is unique here, so it needs no module."
           }
         ]
       },
@@ -203,9 +197,8 @@
           },
           {
             "code": "room:domain.RoomView",
-            "kind": "rejected",
-            "note": "Write the name, a space and the type.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "Write the name, a space and the type."
           }
         ]
       },
@@ -217,9 +210,8 @@
         "variants": [
           {
             "code": "\"count\" |> Invalid Error",
-            "kind": "rejected",
-            "note": "Constructors nest. A pipe is for calls.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "Constructors nest. A pipe is for calls."
           },
           {
             "code": "Error(\"count\")",
@@ -229,9 +221,8 @@
           },
           {
             "code": "Error(Invalid(field: \"count\"))",
-            "kind": "rejected",
-            "note": "One field stays without a name.",
-            "error": "P009"
+            "kind": "corrected",
+            "note": "One field stays without a name."
           }
         ]
       }
@@ -268,9 +259,8 @@
           },
           {
             "code": "ui.Field(style: \"field\", name: \"title\", label: \"Title\", value: name, hint: \"\")",
-            "kind": "rejected",
-            "note": "Field is unique here, so it needs no module.",
-            "error": "P008"
+            "kind": "corrected",
+            "note": "Field is unique here, so it needs no module."
           }
         ]
       },

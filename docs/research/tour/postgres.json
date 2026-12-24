@@ -356,15 +356,13 @@
           },
           {
             "code": "Ok(Load(weight: input.kg))",
-            "kind": "rejected",
-            "note": "One field stays without a name.",
-            "error": "P009"
+            "kind": "corrected",
+            "note": "One field stays without a name."
           },
           {
             "code": "Ok(domain.Load(input.kg))",
-            "kind": "rejected",
-            "note": "Load is unique here, so it needs no module.",
-            "error": "P008"
+            "kind": "corrected",
+            "note": "Load is unique here, so it needs no module."
           }
         ]
       }
@@ -434,9 +432,8 @@
         "variants": [
           {
             "code": "set old title = Task(..old, title: title)",
-            "kind": "rejected",
-            "note": "Write the name once.",
-            "error": "P009"
+            "kind": "corrected",
+            "note": "Write the name once."
           },
           {
             "code": "set old Task title = Task(title, rank: old.rank)",
@@ -445,9 +442,8 @@
           },
           {
             "code": "set old title = Task(title, rank: old.rank)",
-            "kind": "rejected",
-            "note": "A field read needs the type of its record.",
-            "error": "T001"
+            "kind": "corrected",
+            "note": "A field read needs the type of its record."
           },
           {
             "code": "set old title = Task(title)",

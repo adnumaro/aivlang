@@ -13,7 +13,7 @@ export const groups = {
 };
 export const labels = {
   equivalent: 'Equivalent', sugar: 'Sugar / expansion', spacing: 'Spacing',
-  grouping: 'Grouping', different: 'Different meaning', rejected: 'Rejected'
+  grouping: 'Grouping', different: 'Different meaning', corrected: 'Corrected by aivk build', rejected: 'Rejected'
 };
 export const counted = v => ['equivalent', 'sugar'].includes(v.kind);
 export const main = 'src/main.aivl';

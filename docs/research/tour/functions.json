@@ -14,26 +14,22 @@
         "variants": [
           {
             "code": "print(frame(label(\"Lima\")))",
-            "kind": "rejected",
-            "error": "P007",
-            "note": "Nested calls read from the inside out. The Kit prints the pipe that replaces them."
+            "kind": "corrected",
+            "note": "Nested calls read from the inside out. The Kit writes the pipe that replaces them."
           },
           {
             "code": "\"Lima\" |> label |> frame |> print",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The marker stands only before the first call."
           },
           {
             "code": "label(\"Lima\") |> frame print",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The first call belongs to the pipe too."
           },
           {
             "code": "\"Lima\" |> label frame ~p",
-            "kind": "rejected",
-            "error": "P005",
+            "kind": "corrected",
             "note": "The sigil of older releases."
           },
           {
@@ -60,8 +56,7 @@
         "variants": [
           {
             "code": "frame() print",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Parentheses hold only extra arguments."
           },
           {
@@ -93,8 +88,7 @@
         "variants": [
           {
             "code": "\"A\" |> join(\"3\")",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The first stage gets all its inputs before the marker."
           },
           {
@@ -156,20 +150,17 @@
         "variants": [
           {
             "code": "group() = \"aboard\"",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Empty parentheses say nothing."
           },
           {
             "code": "let group = \"aboard\"",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "An equation starts with its name."
           },
           {
             "code": "group =\n  \"aboard\"",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A single expression stays on the line of its name."
           },
           {
@@ -186,8 +177,7 @@
         "variants": [
           {
             "code": "\"All \" <> group()",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "f\"All $group\"",
@@ -208,20 +198,17 @@
         "variants": [
           {
             "code": "print(ready())",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "ready has no effects, so it is a value and not a call."
           },
           {
             "code": "ready() |> print",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The printer is the only call here."
           },
           {
             "code": "print ready",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A call always has parentheses."
           }
         ]
@@ -243,20 +230,17 @@
         "variants": [
           {
             "code": "board(town,gate) =",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Commas and parentheses belong to calls."
           },
           {
             "code": "board town,gate =",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Spaces separate the parameters."
           },
           {
             "code": "fn board(town, gate) =",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "An equation starts with its name."
           },
           {
@@ -309,20 +293,17 @@
         "variants": [
           {
             "code": "print(board(\"Lima\",\"B2\"))",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A call directly inside another call becomes a pipe."
           },
           {
             "code": "board(\"Lima\",\"B2\") |> print",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The first call belongs to the pipe too."
           },
           {
             "code": "~p(board(\"Lima\",\"B2\"))",
-            "kind": "rejected",
-            "error": "P005",
+            "kind": "corrected",
             "note": "The sigil of older releases."
           }
         ]
@@ -344,26 +325,22 @@
         "variants": [
           {
             "code": "sign town String =",
-            "kind": "rejected",
-            "error": "P010",
+            "kind": "corrected",
             "note": "<> already says that town is a String."
           },
           {
             "code": "sign town: String =",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A type follows its name after a space."
           },
           {
             "code": "sign(town: String) -> String =",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The header of other languages."
           },
           {
             "code": "sign town -> String =",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Aiv infers the type of every result."
           },
           {
@@ -386,13 +363,11 @@
         "variants": [
           {
             "code": "print(sign(\"Lima\"))",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "\"Lima\" |> sign() print()",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A stage without extra arguments is a plain name."
           },
           {
@@ -424,8 +399,7 @@
           },
           {
             "code": "let label = \"Gate \" <> gate",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A name needs no word before it."
           },
           {
@@ -484,8 +458,7 @@
         "variants": [
           {
             "code": "minutes < 10 => \"Board\"",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The arrow is ->."
           },
           {
@@ -520,8 +493,7 @@
           },
           {
             "code": "else -> \"Check back\"",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "The word of other languages."
           },
           {
@@ -546,8 +518,7 @@
           },
           {
             "code": "minutes < 10 -> \"Board\" minutes < 30 -> \"Wait\"",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "Each row has its own line."
           }
         ]
@@ -584,9 +555,8 @@
           },
           {
             "code": "access open = if open then \"Enter\" else \"Wait\"",
-            "kind": "rejected",
-            "error": "P003",
-            "note": "Aiv has no if. The Kit prints the rows."
+            "kind": "corrected",
+            "note": "Aiv has no if. The Kit writes the rows."
           },
           {
             "code": "access open = open ? \"Enter\" : \"Wait\"",
@@ -596,8 +566,7 @@
           },
           {
             "code": "access open = open -> \"Enter\"\n  _ -> \"Wait\"",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The first row starts on its own line."
           }
         ]
@@ -629,14 +598,12 @@
           },
           {
             "code": "announce text!Print,Print =",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Each effect stands once."
           },
           {
             "code": "announce text!{Print} =",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A list of effects has commas and no braces."
           }
         ]
@@ -676,8 +643,7 @@
         "variants": [
           {
             "code": "frame(label(\"Lima\"))",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Two calls in a row are a pipe in a row too."
           },
           {

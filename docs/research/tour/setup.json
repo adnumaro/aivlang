@@ -77,9 +77,8 @@
         "variants": [
           {
             "code": "main key String next Page prior Result(Page,Nil) =",
-            "kind": "rejected",
-            "note": "The entry contract already gives the other two types.",
-            "error": "P010"
+            "kind": "corrected",
+            "note": "The entry contract already gives the other two types."
           },
           {
             "code": "main key next Page prior Page =",

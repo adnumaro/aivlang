@@ -19,8 +19,7 @@
           },
           {
             "code": "f\"Seat $seat, gate $gate\"",
-            "kind": "rejected",
-            "error": "T001",
+            "kind": "corrected",
             "note": "An Int needs the format :d."
           },
           {
@@ -43,8 +42,7 @@
           },
           {
             "code": "f\"Seat ${seat}, gate $gate:d\"",
-            "kind": "rejected",
-            "error": "P003",
+            "kind": "corrected",
             "note": "A name follows the dollar without braces."
           },
           {
@@ -71,14 +69,12 @@
           },
           {
             "code": "f\"Seat $seat, gate $gate:d\" ++ \" · $5\"",
-            "kind": "rejected",
-            "error": "P001",
+            "kind": "corrected",
             "note": "The operator of other languages."
           },
           {
             "code": "f\"Seat $seat, gate $gate:d\" + \" · $5\"",
-            "kind": "rejected",
-            "error": "T001",
+            "kind": "corrected",
             "note": "+ adds two Ints."
           }
         ]
@@ -189,8 +185,7 @@
           },
           {
             "code": "#(\"B\",\"north\",)",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "(\"B\",\"north\")",
@@ -247,8 +242,7 @@
           },
           {
             "code": "[\"Bo\",\"Cy\",]",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "[\"Bo\",2]",
@@ -494,8 +488,7 @@
           },
           {
             "code": "\"seat:\" ++ id",
-            "kind": "rejected",
-            "error": "P001",
+            "kind": "corrected",
             "note": "The operator of other languages."
           },
           {
@@ -527,13 +520,11 @@
           },
           {
             "code": "Seat = Free, Held(String)",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "Seat = | Free | Held(String)",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "Seat = Free\n  | Held(String)",
@@ -542,20 +533,17 @@
           },
           {
             "code": "type Seat = Free | Held(String)",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A declaration needs no word before it."
           },
           {
             "code": "enum Seat { Free, Held(String) }",
-            "kind": "rejected",
-            "error": "P007",
-            "note": "The Kit reads the declarations of other languages and prints the Aiv one."
+            "kind": "corrected",
+            "note": "The Kit reads the declarations of other languages and writes the Aiv one."
           },
           {
             "code": "pub type Seat {\n  Free\n  Held(String)\n}",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The declaration of Gleam and of older releases."
           }
         ]
@@ -574,8 +562,7 @@
           },
           {
             "code": "\"Ada\" |> Held()",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A stage without extra arguments is a plain name."
           },
           {
@@ -623,20 +610,17 @@
         "variants": [
           {
             "code": "print(owner(Held(\"Ada\")))",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Nested calls read from the inside out."
           },
           {
             "code": "Held(\"Ada\") |> owner print",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A constructor with one field belongs to the pipe too."
           },
           {
             "code": "~p(owner(Held(\"Ada\")))",
-            "kind": "rejected",
-            "error": "P005",
+            "kind": "corrected",
             "note": "The sigil of older releases."
           }
         ]
@@ -667,8 +651,7 @@
           },
           {
             "code": "Seat(row: String, number: Int)",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "Seat(String, Int)",
@@ -678,26 +661,22 @@
           },
           {
             "code": "Seat = Seat(row String, number Int)",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A record writes its name once."
           },
           {
             "code": "pub type Seat { Seat(row: String, number: Int) }",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The declaration of Gleam and of older releases."
           },
           {
             "code": "record Seat { row: String, number: Int }",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The declaration of other languages."
           },
           {
             "code": "Seat(row String, number Int,)",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           }
         ]
       },
@@ -724,8 +703,7 @@
           },
           {
             "code": "domain.Seat(row: \"B\", number: 7)",
-            "kind": "rejected",
-            "error": "P008",
+            "kind": "corrected",
             "note": "A module stands before a type only when two modules declare it."
           },
           {
@@ -805,8 +783,7 @@
           },
           {
             "code": "dict.insert(dict.new(),\"B7\",\"Ada\")",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "dict.new has no parameters and no effects, so it is a value."
           },
           {
@@ -914,8 +891,7 @@
           },
           {
             "code": "seat@row (\"?\")",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "The fallback touches the path."
           },
           {
@@ -995,8 +971,7 @@
           },
           {
             "code": "print(json.kind(value))",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "Two calls in a row are one pipe."
           },
           {

@@ -24,38 +24,32 @@
         "id": "both-strings",
         "title": "Declare two String inputs",
         "canonical": "board town gate = town <> \" at \" <> gate",
-        "note": "The Kit refuses an annotation that says what the body already says.",
+        "note": "aivk build takes away an annotation that says what the body already says.",
         "variants": [
           {
             "code": "board town String gate String = town <> \" at \" <> gate",
-            "kind": "rejected",
-            "error": "P010",
+            "kind": "corrected",
             "note": "This is how a type is written. Here the joins make both of them redundant."
           },
           {
             "code": "board town String gate = town <> \" at \" <> gate",
-            "kind": "rejected",
-            "error": "P010"
+            "kind": "corrected"
           },
           {
             "code": "board town: String gate: String = town <> \" at \" <> gate",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "board town::String gate::String = town <> \" at \" <> gate",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "board(town: String, gate: String) = town <> \" at \" <> gate",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "board town gate -> String = town <> \" at \" <> gate",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           }
         ]
       },
@@ -71,13 +65,11 @@
           },
           {
             "code": "board (\"Lima\",\"B2\")",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "board(\"Lima\",\"B2\",)",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "board(town: \"Lima\",gate: \"B2\")",
@@ -123,14 +115,12 @@
         "variants": [
           {
             "code": "fare student Bool count Int price Float =",
-            "kind": "rejected",
-            "error": "P010",
+            "kind": "corrected",
             "note": "All three types follow from the first row."
           },
           {
             "code": "fare student: Bool count: Int price: Float =",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "fare student count price Int =",
@@ -219,8 +209,7 @@
           },
           {
             "code": "row seat: #(String, Int) =",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "row seat (String, Int) =",
@@ -310,8 +299,7 @@
           },
           {
             "code": "first xs: List(a) fallback: a =",
-            "kind": "rejected",
-            "error": "P007",
+            "kind": "corrected",
             "note": "A type follows its name after a space."
           },
           {
@@ -396,8 +384,7 @@
           },
           {
             "code": "show item: Result(Seat, Nil) =",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "show item Result(Seat) =",
@@ -435,8 +422,7 @@
           },
           {
             "code": "missing = ~e(Nil)",
-            "kind": "rejected",
-            "error": "P005",
+            "kind": "corrected",
             "note": "The sigil of older releases."
           },
           {
@@ -493,8 +479,7 @@
           },
           {
             "code": "next d dict.Dict(String, List(Passenger)) =",
-            "kind": "rejected",
-            "error": "P008",
+            "kind": "corrected",
             "note": "A module stands before a type only when two modules declare it."
           },
           {
@@ -584,13 +569,11 @@
           },
           {
             "code": "sign gate: Gate mode =",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "sign gate domain.Gate mode =",
-            "kind": "rejected",
-            "error": "P008",
+            "kind": "corrected",
             "note": "Only one module declares a Gate."
           },
           {
@@ -636,13 +619,11 @@
           },
           {
             "code": "domain.Gate(\"B2\")",
-            "kind": "rejected",
-            "error": "P008"
+            "kind": "corrected"
           },
           {
             "code": "Gate(code: \"B2\")",
-            "kind": "rejected",
-            "error": "P009",
+            "kind": "corrected",
             "note": "Only a constructor with two or more fields takes names."
           },
           {
@@ -688,8 +669,7 @@
         "variants": [
           {
             "code": "code bytes BitArray =",
-            "kind": "rejected",
-            "error": "P010"
+            "kind": "corrected"
           },
           {
             "code": "code bytes Bytes =",
@@ -711,8 +691,7 @@
         "variants": [
           {
             "code": "describe c UtfCodepoint =",
-            "kind": "rejected",
-            "error": "P010"
+            "kind": "corrected"
           },
           {
             "code": "describe c Char =",

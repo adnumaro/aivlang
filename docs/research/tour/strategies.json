@@ -52,9 +52,8 @@
           },
           {
             "code": "allow actor:domain.Writer = actor.verified",
-            "kind": "rejected",
-            "note": "A type follows its name after a space, and Writer needs no module here.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "A type follows its name after a space, and Writer needs no module here."
           }
         ]
       },

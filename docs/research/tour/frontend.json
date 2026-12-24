@@ -46,9 +46,8 @@
           },
           {
             "code": "Summary(title: String)",
-            "kind": "rejected",
-            "note": "A type follows its name after a space, also in a declaration.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "A type follows its name after a space, also in a declaration."
           }
         ]
       },
@@ -239,8 +238,7 @@
         "variants": [
           {
             "code": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options: options)",
-            "kind": "rejected",
-            "error": "P009"
+            "kind": "corrected"
           },
           {
             "code": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options: draft)",
@@ -412,9 +410,8 @@
           },
           {
             "code": "update page Summary edit Edit = Summary(..page, title: edit.title)",
-            "kind": "rejected",
-            "note": "The spread already shows that page is a Summary.",
-            "error": "P010"
+            "kind": "corrected",
+            "note": "The spread already shows that page is a Summary."
           },
           {
             "code": "update page edit Edit = Summary(title: edit.title)",

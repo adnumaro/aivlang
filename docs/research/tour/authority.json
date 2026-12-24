@@ -50,9 +50,8 @@
           },
           {
             "code": "print(routes.label(\"Lima\"))",
-            "kind": "rejected",
-            "note": "Two calls in a row are one pipe.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "Two calls in a row are one pipe."
           }
         ]
       },
@@ -210,9 +209,8 @@
           },
           {
             "code": "main!Print,Write<pages>,Read<pages>",
-            "kind": "rejected",
-            "note": "List the effects in alphabetical order.",
-            "error": "P007"
+            "kind": "corrected",
+            "note": "List the effects in alphabetical order."
           }
         ]
       },

@@ -14,8 +14,7 @@
         "variants": [
           {
             "code": "~e\"missing\"",
-            "kind": "rejected",
-            "error": "P005",
+            "kind": "corrected",
             "note": "The sigil of older releases."
           },
           {
@@ -50,9 +49,8 @@
           },
           {
             "code": "~e(code)",
-            "kind": "rejected",
-            "error": "P005",
-            "note": "A sigil is refused in a pattern too."
+            "kind": "corrected",
+            "note": "The sigil of older releases, in a pattern."
           },
           {
             "code": "Err(code)",
@@ -78,8 +76,7 @@
           },
           {
             "code": "_ -> Ok(name,)",
-            "kind": "rejected",
-            "error": "P007"
+            "kind": "corrected"
           },
           {
             "code": "_ -> name",
