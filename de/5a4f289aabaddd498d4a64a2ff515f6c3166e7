@@ -1,0 +1,41 @@
+docs/guide/pages/effects.md
+  s_6078c3192aa5e3::t_c0fe21875368eb 126-157
+tools/cli/tests/corrected.rs
+  s_6078c3192aa5e3::t_77628024cab504 1094-1095
+  s_6078c3192aa5e3::t_693e9d4e9aa8b3 72-102,1089-1093,1096-1137
+  s_6078c3192aa5e3::t_dd3d7dc83471b4 1138-1139
+docs/research/current.md
+  s_6078c3192aa5e3::t_c0fe21875368eb 7-8
+CHANGELOG.md
+  s_6078c3192aa5e3::t_c0fe21875368eb 5-10
+docs/research/status.md
+  s_6078c3192aa5e3::t_c0fe21875368eb 11-12
+tools/cli/src/equations/annotations.rs
+  s_6078c3192aa5e3::t_7a48c445b1696d 2-3,5,262-295
+  s_6078c3192aa5e3::t_8ca0c43d91c554 296
+tools/cli/src/project.rs
+  s_6078c3192aa5e3::t_1def4331baa628 442-444
+  s_6078c3192aa5e3::t_7a48c445b1696d 411-413
+  s_6078c3192aa5e3::t_7915917d5b0989 445-446
+  s_6078c3192aa5e3::t_a97158309c3bb8 447-448
+tools/cli/tests/single.rs
+  s_6078c3192aa5e3::t_c0fe21875368eb 105,121-125
+docs/guide/pages/repairing-a-project.md
+  s_6078c3192aa5e3::t_c0fe21875368eb 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "de5a4f289aabaddd498d4a64a2ff515f6c3166e7",
+  "prompts": {},
+  "sessions": {
+    "s_6078c3192aa5e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03d07baa-62a8-44d6-b6ae-fdc57a35bafc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
