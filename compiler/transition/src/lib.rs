@@ -5,6 +5,7 @@
 //! User text never enters the generated module without parsing and type checks.
 mod delivery;
 mod expression;
+pub mod form;
 pub mod show;
 
 mod lexer;
@@ -22,7 +23,7 @@ pub use manifest::{
 pub use outbound::{
     Approval, At, Call, Case, Choice, Destination, Fault, Field, Kind, Piece, Samples, Shape,
     Template, Text, body_place, dns_name, fixed_headers, header_name, header_text, input_type, kept_headers,
-    limit, pascal, path_fault, request_header, rule, text_name, type_name,
+    limit, pascal, path_fault, request_header, rule, secret_name, text_name, type_name,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};

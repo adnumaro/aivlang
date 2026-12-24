@@ -86,7 +86,7 @@ impl Desk {
         desk.write("aiv.toml", MANIFEST);
         desk.write("src/main.aivl", "main!Print = print(\"x\")\n");
         desk.write(TYPES, GOOD);
-        let (ok, said) = desk.kit(&[&["form", "shop"][..], &FILLED].concat());
+        let (ok, said) = desk.kit(&[&["form", "outbound/shop"][..], &FILLED].concat());
         assert!(ok, "{said}");
         let (ok, said) = desk.kit(&["contract", "key", "alice", "--key", &desk.key()]);
         assert!(ok, "{said}");
@@ -179,7 +179,7 @@ impl Desk {
 
     #[track_caller]
     fn form(&self, value: &str) {
-        let (ok, said) = self.kit(&["form", "shop", value]);
+        let (ok, said) = self.kit(&["form", "outbound/shop", value]);
         assert!(ok, "{value} {said}");
     }
 }
@@ -1091,7 +1091,7 @@ fn a_change_of_another_contract_is_said_by_name() {
             match text {
                 Some(text) => desk.write(&file, text),
                 None => {
-                    let (ok, said) = desk.kit(&[&["form", name][..], &FILLED].concat());
+                    let (ok, said) = desk.kit(&[&["form", &format!("outbound/{name}")][..], &FILLED].concat());
                     assert!(ok, "{said}");
                 }
             }
@@ -1100,12 +1100,12 @@ fn a_change_of_another_contract_is_said_by_name() {
     two("depot");
     let named = |how: &str| {
         format!(
-            "\n  contracts/outbound/depot · another contract, {how}. It sends nothing without an approval of its own. Read aivk form depot, and open contracts/outbound/depot.aivl.\n"
+            "\n  contracts/outbound/depot · another contract, {how}. It sends nothing without an approval of its own. Read aivk form outbound/depot, and open contracts/outbound/depot.aivl.\n"
         )
     };
     let first = desk.sign();
     assert!(first.contains(&named("new")), "{first}");
-    let (ok, said) = desk.kit(&["form", "depot", "host=other.example.test"]);
+    let (ok, said) = desk.kit(&["form", "outbound/depot", "host=other.example.test"]);
     assert!(ok, "{said}");
     let said = desk.sign();
     assert!(said.contains(&named("changed")), "{said}");
@@ -1140,7 +1140,7 @@ fn a_seal_fills_a_form_that_no_kit_reads() {
     let start = "U000 · contracts/outbound/shop.aivf · This is no form that this Kit writes. Take it back from git, or remove it and fill it again with ";
     for args in [
         &["check"][..],
-        &["form", "shop"],
+        &["form", "outbound/shop"],
         &["contract", "seal", "shop"],
     ] {
         let (ok, said) = desk.kit(args);
@@ -1151,7 +1151,7 @@ fn a_seal_fills_a_form_that_no_kit_reads() {
     let (_, said) = desk.kit(&["check"]);
     let command = said.strip_prefix(start).unwrap().lines().next().unwrap();
     assert!(
-        command.starts_with("aivk form shop host=pay.example.test "),
+        command.starts_with("aivk form outbound/shop host=pay.example.test "),
         "{command}"
     );
     fs::remove_file(desk.at(FORM)).unwrap();
@@ -1168,7 +1168,7 @@ fn a_seal_fills_a_form_that_no_kit_reads() {
         desk.write(SEAL, &text);
         let (_, said) = desk.kit(&["check"]);
         let line = said.lines().next().unwrap();
-        assert_eq!(line, format!("{start}aivk form"), "{said}");
+        assert_eq!(line, format!("{start}aivk form outbound/shop"), "{said}");
     }
 }
 
@@ -1183,7 +1183,7 @@ fn a_draft_says_what_is_still_open() {
     let own = FILLED
         .iter()
         .filter(|value| !sent.iter().any(|name| value.starts_with(name)));
-    let own: Vec<_> = [&["form", "shop"][..], &own.copied().collect::<Vec<_>>()].concat();
+    let own: Vec<_> = [&["form", "outbound/shop"][..], &own.copied().collect::<Vec<_>>()].concat();
     let (ok, said) = desk.kit(&own);
     assert!(ok, "{said}");
     let said = desk.sign();

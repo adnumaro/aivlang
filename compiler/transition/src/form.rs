@@ -1,22 +1,245 @@
-//! The definition of a form, which the Kit owns: the fields, their order and what
-//! each accepts. The author gives values and nothing else. `judge` is the one
-//! place that says whether a value is one, by the whole name that it is for. It
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+
+//! The definition of each form, which the Kit owns: the fields, their order and
+//! what each accepts. An author gives values and nothing else. `Kind::judge` is the
+//! one place that says whether a value is one, by the whole name that it is for. It
 //! serves whoever gives a value and whoever reads one from a file.
-use super::{Problem, Res, file::Sheet, problem, split, types};
-use aiv_transition::{
-    body_place, dns_name, fixed_headers, header_text, input_type, kept_headers, path_fault,
-    request_header, rule, service_name, show::Message, text_name, type_name,
+//!
+//! A form is a file `contracts/FOLDER/NAME.aivf`. The folder says which kind of form
+//! it is, so no line of a file can say another one.
+pub mod file;
+
+use crate::{
+    body_place, dns_name, fixed_headers, header_name, header_text, input_type, kept_headers,
+    path_fault, request_header, rule, service_name,
+    show::{Foreign, Message, Name, Shown},
+    shown, text_name, type_name,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+/// The folder of a project that holds them all.
+pub const DIR: &str = "contracts";
+
+/// What is wrong with one value or one line of a contract.
+#[derive(Clone, Debug)]
+pub struct Problem {
+    /// Of the Kit, or of the compiler for a file of types.
+    pub code: String,
+    /// Zero when the problem has no line of its own.
+    pub line: usize,
+    pub field: Shown,
+    pub why: Message,
+}
+
+pub type Res<T> = Result<T, Problem>;
+
+pub fn problem(code: &str, line: usize, field: &str, why: impl Into<Message>) -> Problem {
+    Problem {
+        code: code.into(),
+        line,
+        // A name has no blank and an end. Anything else is a text of somebody.
+        field: match field {
+            "" => Shown::default(),
+            field if field.len() <= 200 && !field.contains(' ') => Name(field).into(),
+            field => quote(field),
+        },
+        why: why.into(),
+    }
+}
+
+/// A text that the Kit did not write and that no rule judged. It has one mark,
+/// the quotes, and one limit.
+pub fn quote(text: &str) -> Shown {
+    let start: String = text.chars().take(64).collect();
+    let more = text.chars().count() - start.chars().count();
+    match more {
+        0 => Foreign(text).into(),
+        _ => shown![Foreign(&start), " and ", more, " more"],
+    }
+}
+
+/// Split at separators outside quotes and parentheses. None when unbalanced
+/// or when a piece is empty.
+pub fn split(text: &str, separator: char) -> Option<Vec<&str>> {
+    let (mut pieces, mut start, mut depth, mut quoted) = (Vec::new(), 0, 0usize, false);
+    for (i, c) in text.char_indices() {
+        match c {
+            '"' => quoted = !quoted,
+            '(' if !quoted => depth += 1,
+            ')' if !quoted => depth = depth.checked_sub(1)?,
+            c if c == separator && !quoted && depth == 0 => {
+                pieces.push(text[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    pieces.push(text[start..].trim());
+    (!quoted && depth == 0 && pieces.iter().all(|p| !p.is_empty())).then_some(pieces)
+}
+
+/// One kind of form.
+#[derive(Clone, Copy, Debug)]
+pub struct Kind {
+    /// Its folder under contracts/.
+    pub folder: &'static str,
+    /// What one of them is, for whoever asks which there are.
+    pub about: &'static str,
+    pub fields: &'static [Field],
+    pub part: Part,
+    /// What the form can say about names that somebody declared elsewhere.
+    pub places: &'static [Field],
+    /// Whether a form of this kind can have this name.
+    pub named: fn(&str) -> bool,
+    /// Which of `places` a name is about.
+    pub placed: fn(&str) -> Option<usize>,
+    /// What such a name says as long as nobody gives a value for it.
+    pub said: fn(&str) -> Option<String>,
+}
+
+/// The same fields again for each part that the author names, as a call.
+#[derive(Clone, Copy, Debug)]
+pub struct Part {
+    pub fields: &'static [Field],
+    /// Whether a part can have this name.
+    pub named: fn(&str) -> bool,
+    /// What one is called, and one of its fields by its whole name.
+    pub word: &'static str,
+    pub example: &'static str,
+}
+
+/// The kind of a folder. A test makes others of the same folder.
+impl PartialEq for Kind {
+    fn eq(&self, other: &Self) -> bool {
+        self.folder == other.folder
+    }
+}
+
+/// Every kind of form that the Kit defines.
+pub static KINDS: &[&Kind] = &[&OUTBOUND];
+
+/// The kind of a form and its own name, from the name that a command takes, as
+/// outbound/gateway.
+pub fn find(whole: &str) -> Option<(&'static Kind, &str)> {
+    let (folder, name) = whole.split_once('/')?;
+    let kind = KINDS.iter().find(|kind| kind.folder == folder)?;
+    (kind.named)(name).then_some((kind, name))
+}
+
+impl Kind {
+    /// The file of a form, or another one beside it.
+    pub fn place(&self, name: &str, extension: &str) -> String {
+        format!("{DIR}/{}/{name}.{extension}", self.folder)
+    }
+
+    /// The definition of a field by its whole name: host, charge.path, Charge.order.
+    /// The name alone says it, whatever a form or a file of types has.
+    pub fn about(&self, name: &str) -> Option<&'static Field> {
+        let find = |fields: &'static [Field], own: &str| fields.iter().find(|f| f.name == own);
+        if let Some(own) = find(self.fields, name) {
+            return Some(own);
+        }
+        let part = name.split_once('.');
+        if let Some((_, own)) = part.filter(|(owner, _)| (self.part.named)(owner)) {
+            return find(self.part.fields, own);
+        }
+        (self.placed)(name).map(|at| &self.places[at])
+    }
+
+    /// The part that a name belongs to, or nothing for a field of the form itself.
+    pub fn owner<'a>(&self, name: &'a str) -> &'a str {
+        let part = name.split_once('.');
+        let own = part.filter(|(owner, _)| (self.part.named)(owner));
+        own.map_or("", |(owner, _)| owner)
+    }
+
+    /// Whether a name is about something that somebody declared elsewhere.
+    pub fn is_place(&self, name: &str) -> bool {
+        self.fields.iter().all(|f| f.name != name)
+            && self.owner(name).is_empty()
+            && (self.placed)(name).is_some()
+    }
+
+    /// What a name says if nobody gives a value for it. Nothing says which text
+    /// chooses.
+    pub fn usual(&self, name: &str) -> Option<String> {
+        (self.said)(name)
+    }
+
+    /// The fields that nobody has to approve.
+    pub fn open_names(fields: &[Field]) -> String {
+        let open = fields.iter().filter(|field| !field.sealed);
+        open.map(|field| field.name).collect::<Vec<_>>().join(", ")
+    }
+
+    /// One value for a name of the form, in the spelling of the Kit. It is judged by
+    /// itself. What does not go together is another question.
+    pub fn judge(&self, name: &str, value: &str) -> Res<String> {
+        let Some(field) = self.about(name) else {
+            return Err(self.unknown(name));
+        };
+        let slot = Slot {
+            name: name.into(),
+            field,
+            value: Some(value),
+        };
+        // The items of a list lose every blank of Unicode, so a list could hide one.
+        let ascii = value.bytes().all(|b| b.is_ascii_graphic() || b == b' ');
+        if value.trim() != value || !ascii {
+            return Err(slot.refuse());
+        }
+        slot.check()?;
+        match field.take {
+            _ if !field.lists() || value == "none" => Ok(value.into()),
+            Take::Outbound => Ok(slot.items()?.join(", ")),
+        }
+    }
+
+    fn unknown(&self, name: &str) -> Problem {
+        let names = |fields: &[Field]| {
+            let names: Vec<_> = fields.iter().map(|f| f.name).collect();
+            names.join(", ")
+        };
+        let (owner, own) = name.split_once('.').unwrap_or(("", name));
+        let why = if !self.places.is_empty() && nominal(owner) {
+            "There is no such name. A type has at most 64 letters and digits, and a field or a constructor of it follows, as Charge.order or Status.Failed.".into()
+        } else if owner.is_empty() || self.part.fields.is_empty() {
+            let Part { word, example, .. } = self.part;
+            let part = match word {
+                "" => String::new(),
+                word => format!(" One of a {word} has its name in front, as {example}."),
+            };
+            let fields = names(self.fields);
+            format!("There is no such field. The fields are {fields}.{part}")
+        } else if (self.part.named)(owner) && !own.contains('.') {
+            let fields = names(self.part.fields);
+            let word = self.part.word;
+            format!("There is no such field. The fields of a {word} are {fields}.")
+        } else {
+            let word = self.part.word;
+            format!("This is no name for a {word}. It has at most 48 lowercase letters, digits and _, and is no word of the language.")
+        };
+        problem("U002", 0, name, why)
+    }
+}
+
+/// What a value of a field is.
+#[derive(Clone, Copy, Debug)]
+pub enum Take {
+    /// The rules of an outside service, by the name of the field.
+    Outbound,
+}
+
 /// One field of a definition. A hole shows `accepts`, so a new file says what to
 /// write. A filled line holds the value alone, and a refusal says the rest.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Field {
     pub name: &'static str,
     pub accepts: &'static str,
     pub start: &'static str,
-    rule: &'static str,
+    take: Take,
+    pub rule: &'static str,
     /// It grants authority, so its value rests on an approval.
     pub sealed: bool,
     /// What else has to be filled with it. A hole shows this too.
@@ -38,9 +261,9 @@ impl Field {
         matches!(self.name, "keep" | "accept" | "refuse")
     }
 
-    #[cfg(test)]
-    pub fn rule(&self) -> &'static str {
-        self.rule
+    /// It holds any number of entries.
+    pub fn lists(&self) -> bool {
+        self.accepts.contains(", ..")
     }
 
     /// What a refusal of this field says, for whoever asks before filling it.
@@ -70,6 +293,7 @@ const fn sealed(name: &'static str, accepts: &'static str, rule: &'static str) -
         name,
         accepts,
         start: "?",
+        take: Take::Outbound,
         rule,
         sealed: true,
         needs: "",
@@ -89,6 +313,7 @@ const fn open(
         name,
         accepts,
         start,
+        take: Take::Outbound,
         rule,
         sealed: false,
         needs: "",
@@ -97,15 +322,24 @@ const fn open(
     }
 }
 
-/// Every kind of form that the Kit defines, by its folder under contracts/. The
-/// place says the kind, so no line of a file can say another one.
-pub const KINDS: &[(&str, &[Field])] = &[
-    ("outbound", OUTBOUND),
-    ("outbound/call", CALL),
-    ("types", TYPES),
-];
+/// A service outside the program, with its calls.
+pub static OUTBOUND: Kind = Kind {
+    folder: "outbound",
+    about: "a service outside the program",
+    fields: SERVICE,
+    part: Part {
+        fields: CALL,
+        named: plain,
+        word: "call",
+        example: "charge.path",
+    },
+    places: TYPES,
+    named: plain,
+    placed: titled,
+    said,
+};
 
-pub const OUTBOUND: &[Field] = &[
+const SERVICE: &[Field] = &[
     sealed(
         "host",
         "lowercase.dns.name",
@@ -197,7 +431,7 @@ pub const OUTBOUND: &[Field] = &[
     .with(" (a Record if any call lists refuse)"),
 ];
 
-pub const CALL: &[Field] = &[
+const CALL: &[Field] = &[
     sealed("method", "GET | POST | PUT | PATCH | DELETE", "")
     .told(
         "GET and DELETE send no body.",
@@ -272,7 +506,7 @@ pub const CALL: &[Field] = &[
 /// What the form can say about a type of the destination: where a field is, the
 /// text of a constructor, and which text chooses one. Without a word the names
 /// say it.
-pub const TYPES: &[Field] = &[
+const TYPES: &[Field] = &[
     open(
         "place",
         "key.key | header name | {key} | {value}",
@@ -304,126 +538,77 @@ pub fn plain(name: &str) -> bool {
     name.len() <= 48 && service_name(name)
 }
 
+/// The name of a type or a constructor.
+pub fn nominal(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_uppercase())
+        && name.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// The text of a constructor if nobody says another one.
+pub fn text_of(constructor: &str) -> String {
+    let mut text = String::new();
+    for c in constructor.chars() {
+        if c.is_ascii_uppercase() && !text.is_empty() {
+            text.push('_');
+        }
+        text.push(c.to_ascii_lowercase());
+    }
+    text
+}
+
 /// The name of a field of a type, or of one of its constructors: Charge.order,
 /// Status.Failed, Datum.Quantity.amount, or Datum.by for the text that chooses.
-fn titled(name: &str) -> bool {
+fn titled(name: &str) -> Option<usize> {
     let parts: Vec<_> = name.split('.').collect();
-    let constructor = |name: &str| types::nominal(name) && name.len() <= 64;
+    let constructor = |name: &str| nominal(name) && name.len() <= 64;
     let field = |name: &str| service_name(name) && name != "by";
-    match parts[..] {
+    let known = match parts[..] {
         [ty, own] => type_name(ty) && (constructor(own) || field(own) || own == "by"),
         [ty, case, own] => type_name(ty) && constructor(case) && field(own),
         _ => false,
-    }
-}
-
-/// The definition of a field by its whole name: host, charge.path, Charge.order.
-/// The name alone says it, whatever a form or a file of types has.
-pub fn about(name: &str) -> Option<&'static Field> {
-    let find = |kind: &str, own: &str| fields(kind).iter().find(|field| field.name == own);
-    let Some((owner, own)) = name.split_once('.') else {
-        return find(super::OUTBOUND, name);
     };
-    if plain(owner) {
-        return find(super::CALL, own);
-    }
-    let last = name.rsplit('.').next().unwrap_or("");
-    let kind = match last {
+    let last = parts.last().copied().unwrap_or("");
+    known.then_some(match last {
         "by" => 2,
-        last => usize::from(types::nominal(last)),
-    };
-    titled(name).then(|| &fields("types")[kind])
+        last => usize::from(nominal(last)),
+    })
 }
 
-/// What a name says if nobody gives a value for it: the field has it as its own
-/// name, and a constructor in lowercase. Nothing says which text chooses.
-pub fn usual(name: &str) -> Option<String> {
+/// A field has its own name with the provider, and a constructor is there in
+/// lowercase. Nothing says which text chooses.
+fn said(name: &str) -> Option<String> {
     let last = name.rsplit('.').next().unwrap_or("");
     match last {
         "by" => None,
-        last if types::nominal(last) => Some(types::text_of(last)),
+        last if nominal(last) => Some(text_of(last)),
         last => Some(last.into()),
     }
 }
 
-pub fn fields(kind: &str) -> &'static [Field] {
-    #[cfg(test)]
-    if let Some(planted) = PLANTED.with(|planted| planted.borrow().get(kind).copied()) {
-        return planted;
+/// Where a value travels. Only an input of a call uses a header or the path.
+/// Only a reply has an object whose keys are data. There a field reads the key
+/// of an entry, or the whole value beside it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Place {
+    Body(Option<String>),
+    Header(String),
+    Path,
+    Key,
+    Value,
+}
+
+/// A place as an author gives it.
+pub fn placed(text: &str) -> Option<Place> {
+    match text {
+        "{key}" => Some(Place::Key),
+        "{value}" => Some(Place::Value),
+        text => match text.strip_prefix("header ") {
+            Some(header) => header_name(header).then(|| Place::Header(header.into())),
+            None => body_place(text)
+                .is_some()
+                .then(|| Place::Body(Some(text.into()))),
+        },
     }
-    let found = KINDS.iter().find(|(name, _)| *name == kind);
-    found.expect("a kind").1
-}
-
-#[cfg(test)]
-thread_local! {
-    /// Another definition than this Kit has, to ask what it does to a seal.
-    static PLANTED: std::cell::RefCell<BTreeMap<String, &'static [Field]>> = const { std::cell::RefCell::new(BTreeMap::new()) };
-}
-
-/// What `ask` answers under a changed definition of this kind.
-#[cfg(test)]
-pub fn plant<T>(kind: &str, change: impl Fn(&mut Vec<Field>), ask: impl Fn() -> T) -> T {
-    let mut own = fields(kind).to_vec();
-    change(&mut own);
-    let own: &'static [Field] = Box::leak(own.into_boxed_slice());
-    PLANTED.with(|planted| planted.borrow_mut().insert(kind.into(), own));
-    let answer = ask();
-    PLANTED.with(|planted| planted.borrow_mut().remove(kind));
-    answer
-}
-
-/// The fields that nobody has to approve.
-pub fn open_names(fields: &[Field]) -> String {
-    let open = fields.iter().filter(|field| !field.sealed);
-    open.map(|field| field.name).collect::<Vec<_>>().join(", ")
-}
-
-/// One value for a name of the form, in the spelling of the Kit. It is judged by
-/// itself. `judge` in its own file says what does not go together.
-pub fn judge(name: &str, value: &str) -> Res<String> {
-    let Some(field) = about(name) else {
-        return Err(unknown(name));
-    };
-    let slot = Slot {
-        name: name.into(),
-        field,
-        value: Some(value),
-    };
-    // The items of a list lose every blank of Unicode, so a list could hide one.
-    let ascii = value.bytes().all(|b| b.is_ascii_graphic() || b == b' ');
-    if value.trim() != value || !ascii {
-        return Err(slot.refuse());
-    }
-    slot.check()?;
-    Ok(match field.accepts.contains(", ..") {
-        true if value != "none" => slot.items()?.join(", "),
-        _ => value.into(),
-    })
-}
-
-fn unknown(name: &str) -> Problem {
-    let names = |kind| {
-        let names: Vec<_> = fields(kind).iter().map(|f| f.name).collect();
-        names.join(", ")
-    };
-    let (owner, own) = name.split_once('.').unwrap_or(("", name));
-    let why = if types::nominal(owner) {
-        "There is no such name. A type has at most 64 letters and digits, and a field or a constructor of it follows, as Charge.order or Status.Failed.".into()
-    } else if owner.is_empty() {
-        format!(
-            "There is no such field. The fields are {}. One of a call has its name in front, as charge.path.",
-            names(super::OUTBOUND)
-        )
-    } else if plain(owner) && !own.contains('.') {
-        format!(
-            "There is no such field. The fields of a call are {}.",
-            names(super::CALL)
-        )
-    } else {
-        "This is no name for a call. It has at most 48 lowercase letters, digits and _, and is no word of the language.".into()
-    };
-    problem("U002", 0, name, why)
 }
 
 /// A field of a definition and the value that somebody gave it.
@@ -433,20 +618,6 @@ pub struct Slot<'a> {
     pub field: &'static Field,
     /// Nobody has given it yet.
     pub value: Option<&'a str>,
-}
-
-/// The fields of a destination or of one of its calls, in the order of the
-/// definition, each with its value.
-pub fn slots<'a>(kind: &str, owner: &str, sheet: &'a Sheet) -> Vec<Slot<'a>> {
-    let slot = |field: &'static Field| {
-        let name = match owner {
-            "" => field.name.into(),
-            call => format!("{call}.{}", field.name),
-        };
-        let value = sheet.get(&name);
-        Slot { name, field, value }
-    };
-    fields(kind).iter().map(slot).collect()
 }
 
 impl<'a> Slot<'a> {
@@ -463,9 +634,15 @@ impl<'a> Slot<'a> {
         problem("U001", 0, &self.name, why)
     }
 
+    fn check(&self) -> Res<()> {
+        match self.field.take {
+            Take::Outbound => self.outbound(),
+        }
+    }
+
     /// One value by the rule of its field. A refusal points at the item and the
     /// character. It shows one character at most, and none of a credential.
-    fn check(&self) -> Res<()> {
+    fn outbound(&self) -> Res<()> {
         let odd =
             |text: &str, good: fn(char) -> bool| text.chars().zip(1..).find(|(c, _)| !good(*c));
         let name = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
@@ -494,7 +671,7 @@ impl<'a> Slot<'a> {
                         "Character {at} is no uppercase letter, digit or _. {rule}"
                     )));
                 }
-                good(crate::outbound::secret_name(value))
+                good(crate::secret_name(value))
             }
             "path" => match path_fault(value) {
                 Some((at, why)) => Err(self.wrong(format!("Character {at}{why}"))),
@@ -521,7 +698,7 @@ impl<'a> Slot<'a> {
             "reply" | "error" if value != "none" => good(type_name(value)),
             "text" => good(text_name(value)),
             "by" => good(body_place(value).is_some()),
-            "place" => good(types::placed(value).is_some()),
+            "place" => good(placed(value).is_some()),
             "fixed" | "keep" => {
                 let fixed = self.field.name == "fixed";
                 for (item, n) in self.items()?.iter().zip(1..) {
@@ -579,7 +756,7 @@ impl<'a> Slot<'a> {
             .ok_or_else(|| self.refuse())
     }
 
-    fn items(&self) -> Res<Vec<&'a str>> {
+    pub fn items(&self) -> Res<Vec<&'a str>> {
         if self.text() == "none" {
             return Ok(Vec::new());
         }

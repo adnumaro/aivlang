@@ -744,9 +744,10 @@ mod tests {
                 "let error = check(&source).err().unwrap_or_else(|| panic!(\"{to}\"));",
             ),
             // A test, which plants another definition.
+            ("contract/seal.rs", "Box::leak(fields.into_boxed_slice())"),
             (
-                "contract/form.rs",
-                "let own: &'static [Field] = Box::leak(own.into_boxed_slice());",
+                "contract/seal.rs",
+                "let planted = Box::leak(Box::new(planted));",
             ),
             ("aiv-issuer/main.rs", "println!(\"{serial}\");"),
             (

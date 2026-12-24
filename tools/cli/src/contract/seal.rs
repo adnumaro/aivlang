@@ -14,10 +14,10 @@
 //! that nobody sealed and not a person or agent who may write both the contract
 //! and the seal. The signatures under it close that where `trust` checks them.
 use super::{
-    Basis, DIR, Lowered, OUTBOUND, Parts,
+    Basis, DIR, KIND, Lowered, OUTBOUND, Parts, Sheet,
     evidence::{self, Sample},
-    file::Sheet,
-    form, judge, quote, types,
+    form::{self, Kind},
+    judge, quote, types,
 };
 use crate::{Diagnostic, MANIFEST, infra::identifier, runtime::shape_id};
 use aiv_transition::valid_name;
@@ -341,6 +341,11 @@ impl Seal {
     /// Only the text that this Kit writes for these values. None after an edit by
     /// hand, and none for a definition that is not this Kit's.
     pub fn read(destination: &str, text: &str) -> Option<Self> {
+        Self::read_as(&KIND, destination, text)
+    }
+
+    /// The same under any definition of the form.
+    fn read_as(kind: &'static Kind, destination: &str, text: &str) -> Option<Self> {
         let mut parts = text.split("\n\n").skip(1).map(|part| {
             let lines = part.lines().skip(1).map(|line| line.strip_prefix("  "));
             lines.collect::<Option<Vec<_>>>()
@@ -353,7 +358,7 @@ impl Seal {
             };
             lines.into_iter().map(pair).collect::<Option<Vec<_>>>()
         };
-        let mut sheet = Sheet::default();
+        let mut sheet = Sheet::new(kind);
         for line in [part()?, part()?, part()?].concat() {
             match line.split_once('=')? {
                 (name, "?") => {
@@ -445,7 +450,7 @@ pub fn listed(sample: &Sample) -> String {
 #[cfg(test)]
 mod tests {
     use super::super::file;
-    use super::form::{Field, plant};
+    use super::form::Field;
     use super::*;
 
     const FORM: &[u8] = include_bytes!("../../tests/contracts/outbound/gateway.aivf");
@@ -455,14 +460,18 @@ mod tests {
     #[test]
     fn a_changed_definition_raises_the_version_of_the_seal() {
         let mut table = String::new();
-        for (kind, fields) in form::KINDS {
-            for f in fields.iter() {
+        for (kind, fields) in [
+            ("outbound", KIND.fields),
+            ("outbound/call", KIND.part.fields),
+            ("types", KIND.places),
+        ] {
+            for f in fields {
                 table += &format!(
                     "{kind} {} {} {} {} {}\n",
                     f.name,
                     f.accepts,
                     f.start,
-                    f.rule(),
+                    f.rule,
                     f.sealed
                 );
             }
@@ -511,7 +520,24 @@ mod tests {
             }),
         ];
         for (what, kind, change) in changes {
-            let read = plant(kind, change, || Seal::read("gateway", SEAL).is_some());
+            let changed = |fields: &[Field], own: &str| -> &'static [Field] {
+                let mut fields = fields.to_vec();
+                if own == kind {
+                    change(&mut fields);
+                }
+                Box::leak(fields.into_boxed_slice())
+            };
+            let planted = Kind {
+                fields: changed(KIND.fields, "outbound"),
+                part: form::Part {
+                    fields: changed(KIND.part.fields, "outbound/call"),
+                    ..KIND.part
+                },
+                places: changed(KIND.places, "types"),
+                ..KIND
+            };
+            let planted = Box::leak(Box::new(planted));
+            let read = Seal::read_as(planted, "gateway", SEAL).is_some();
             assert!(!read, "{what}");
         }
         assert!(Seal::read("gateway", SEAL).is_some());

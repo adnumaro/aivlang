@@ -21,7 +21,7 @@ So the description lives in files of its own, in the folder `contracts`. Another
 
 ## Filling in the form
 
-The first file is a form. Only the Kit writes it, so an author cannot invent a field or misspell one. `aivk form` takes the name of the service and the folder of the project, and shows what is missing. We call our service `gateway`:
+The first file is a form. Only the Kit writes it, so an author cannot invent a field or misspell one. `aivk form` takes the folder and the name of the form, then the folder of the project, and shows what is missing. We call our service `gateway`, so its form is `outbound/gateway`:
 
 ```toml
 entry = "main"
@@ -37,7 +37,7 @@ main!Print = print("Ready")
 ```
 
 ```run
-aivk form gateway shop
+aivk form outbound/gateway shop
 ```
 
 ```output
@@ -51,20 +51,20 @@ body=? json | form
 fixed=? request-header "text", .. | none
 keep=none
 error=? Record | none (a Record if any call lists refuse)
-Fill in one command: aivk form gateway host=.. Ask about a field: aivk form gateway host. An operator approves all but keep, error.
+Fill in one command: aivk form outbound/gateway host=.. Ask about a field: aivk form outbound/gateway host. An operator approves all but keep, error.
 ```
 
 A `?` marks a field without a value, and after it comes what the field accepts. The same command fills it in. Here we describe the service and one call, `charge`:
 
 ```run
-aivk form gateway shop host=pay.example.com port=443 timeout_ms=5000 max_bytes=65536 secret_env=GATEWAY_KEY test_loopback=false body=json fixed=none error=Problem
-aivk form gateway shop charge.method=POST charge.path=/v1/charges charge.reply=Charge charge.accept=200 charge.refuse=402
+aivk form outbound/gateway shop host=pay.example.com port=443 timeout_ms=5000 max_bytes=65536 secret_env=GATEWAY_KEY test_loopback=false body=json fixed=none error=Problem
+aivk form outbound/gateway shop charge.method=POST charge.path=/v1/charges charge.reply=Charge charge.accept=200 charge.refuse=402
 ```
 
 ```output
-gateway · 10 of 10 filled.
-No call yet. Give one a name: aivk form gateway CALL.method=..
-gateway · 16 of 17 filled · left: charge.inputs
+outbound/gateway · 10 of 10 filled.
+No call yet. Give one a name: aivk form outbound/gateway CALL.method=..
+outbound/gateway · 16 of 17 filled · left: charge.inputs
 charge.inputs=ChargeInput · Declare it in contracts/outbound/gateway.aivl, or give none if the call sends nothing.
 ```
 
@@ -73,7 +73,7 @@ charge.inputs=ChargeInput · Declare it in contracts/outbound/gateway.aivl, or g
 If you name one field, the Kit explains it:
 
 ```run
-aivk form gateway shop charge.path
+aivk form outbound/gateway shop charge.path
 ```
 
 ```output
@@ -89,11 +89,11 @@ If a part of the path changes from call to call, write a name in braces there. T
 A `%` is refused, because the host already encodes what needs it:
 
 ```run
-aivk form gateway shop charge.path=/v1/charges%3Anew
+aivk form outbound/gateway shop charge.path=/v1/charges%3Anew
 ```
 
 ```output
-gateway · Nothing was written. Correct what is wrong, and give every value again.
+outbound/gateway · Nothing was written. Correct what is wrong, and give every value again.
 U003 · contracts/outbound/gateway.aivf · charge.path · Character 12 is '%'. The host encodes what needs it, so with % one path could be written in two ways. A path holds letters, digits and / - . _ ~ : , @ |, and its query ? & = too. A text with any other character goes in as an input, as {id}.
 ```
 
@@ -154,7 +154,7 @@ The Kit read the answer with our types and found nothing wrong. The list of clai
 `--use` prints a function that makes the call, with a row for everything that can happen:
 
 ```run
-aivk form gateway.charge shop --use
+aivk form outbound/gateway.charge shop --use
 ```
 
 ```output
@@ -269,12 +269,12 @@ OK · 1 module · 1 function · …
 The signature covers the contract and the program. Here somebody changes the address afterwards:
 
 ```run
-aivk form gateway shop host=pay.example.org
+aivk form outbound/gateway shop host=pay.example.org
 AIV_TRUST_FILE=$PWD/trust.txt aivk build shop
 ```
 
 ```output
-gateway · 17 of 17 filled.
+outbound/gateway · 17 of 17 filled.
 U006 · contracts/outbound/gateway.aivf · host · Sealed as pay.example.com, now pay.example.org. Undo what you did not mean. An operator decides on the rest.
 ```
 

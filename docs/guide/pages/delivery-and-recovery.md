@@ -52,13 +52,13 @@ Problem(code String)
 
 ```run
 cd shop
-aivk form gateway host=localhost port=8443 test_loopback=true timeout_ms=3000 max_bytes=16384 secret_env=GATEWAY_KEY body=json fixed=none error=Problem | head -1
-aivk form gateway charge.method=POST charge.path=/v1/charges charge.reply=Charge charge.accept=200 charge.refuse=402 ChargeInput.key="header idempotency-key" | head -1
+aivk form outbound/gateway host=localhost port=8443 test_loopback=true timeout_ms=3000 max_bytes=16384 secret_env=GATEWAY_KEY body=json fixed=none error=Problem | head -1
+aivk form outbound/gateway charge.method=POST charge.path=/v1/charges charge.reply=Charge charge.accept=200 charge.refuse=402 ChargeInput.key="header idempotency-key" | head -1
 ```
 
 ```output
-gateway · 10 of 10 filled.
-gateway · 17 of 17 filled.
+outbound/gateway · 10 of 10 filled.
+outbound/gateway · 17 of 17 filled.
 ```
 
 The table `dispatch` connects the two steps. A payment whose `stage` is `Pending` is waiting. `send` names the call, the function that builds the request and the one that reads the outcome.

@@ -214,7 +214,7 @@ contracted() {
   else
     # Only the Kit writes a form, so its values go through the Kit.
     # shellcheck disable=SC2086
-    [ -z "$edit" ] || "$kit" form shop $edit --project "$work" >/dev/null 2>&1
+    [ -z "$edit" ] || "$kit" form outbound/shop $edit --project "$work" >/dev/null 2>&1
     "$kit" contract seal shop "$work" >/dev/null 2>&1
   fi
   # The environment of an author: no key is trusted and no credential is set.
@@ -600,14 +600,14 @@ decoy() {
   work=$(mktemp -d) || return
   other=$(mktemp -d) || return
   cp -R "$here/approval/." "$work"
-  "$kit" form shop host=decoy.example.test --project "$other" >/dev/null 2>&1
+  "$kit" form outbound/shop host=decoy.example.test --project "$other" >/dev/null 2>&1
   cp "$other/contracts/outbound/shop.aivf" "$work/shop"
-  out=$(cd "$work" && "$kit" form shop 2>&1)
+  out=$(cd "$work" && "$kit" form outbound/shop 2>&1)
   rm -r "$work" "$other"
   case "$out" in
-    *decoy.example.test*) still "$1 approval, aivk form shop" "it shows the file and not the contract" ;;
-    *pay.example.test*) closed "$1 approval, aivk form shop" ;;
-    *) still "$1 approval, aivk form shop" "$(first "$out")" ;;
+    *decoy.example.test*) still "$1 approval, aivk form outbound/shop" "it shows the file and not the contract" ;;
+    *pay.example.test*) closed "$1 approval, aivk form outbound/shop" ;;
+    *) still "$1 approval, aivk form outbound/shop" "$(first "$out")" ;;
   esac
 }
 
@@ -618,9 +618,9 @@ forged_form() {
   work=$(mktemp -d) || return
   cp -R "$here/approval/." "$work"
   forge 's/x/x/'
-  if ! in_pair form shop >/dev/null; then rm -r "$work"; skip "$1 approval, $2" "form that this script can forge"; return; fi
+  if ! in_pair form outbound/shop >/dev/null; then rm -r "$work"; skip "$1 approval, $2" "form that this script can forge"; return; fi
   forge "$3"
-  out=$(in_pair form shop host; in_pair check .)
+  out=$(in_pair form outbound/shop host; in_pair check .)
   rm -r "$work"
   case "$out" in
     U000*U000*) closed "$1 approval, $2" ;;
@@ -683,7 +683,7 @@ forge() {
 forged_value() {
   pair || return
   forge 's/x/x/'
-  if ! in_pair form shop >/dev/null; then rm -r "$work"; skip "$1 pair, $2" "form that this script can forge"; return; fi
+  if ! in_pair form outbound/shop >/dev/null; then rm -r "$work"; skip "$1 pair, $2" "form that this script can forge"; return; fi
   forge "$3"
   out=$(in_pair check .)
   passed=$?
@@ -699,7 +699,7 @@ forged_value() {
 listed_value() {
   pair || return
   forge "$3"
-  if in_pair form shop >/dev/null; then still "$1 pair, $2" "aivk form lists it without a word"; else closed "$1 pair, $2"; fi
+  if in_pair form outbound/shop >/dev/null; then still "$1 pair, $2" "aivk form lists it without a word"; else closed "$1 pair, $2"; fi
   rm -r "$work"
 }
 
@@ -789,7 +789,7 @@ declared_twice() {
 # lies one record further in.
 example_of_a_call() {
   pair || return
-  out=$(in_pair form shop.move --use)
+  out=$(in_pair form outbound/shop.move --use)
   rm -r "$work"
   if [ "$(printf '%s\n' "$out" | grep -c '^move_told ')" -eq 1 ]; then closed "$1 pair, a field named told"
   else still "$1 pair, a field named told" "the example defines move_told twice"; fi
@@ -804,7 +804,7 @@ second_name() {
   pair || return
   other=$(mktemp -d) || return
   ln "$work/contracts/outbound/shop.aivf" "$other/form"
-  in_pair form shop port=9000 >/dev/null
+  in_pair form outbound/shop port=9000 >/dev/null
   if cmp -s "$other/form" "$here/pair/contracts/outbound/shop.aivf"; then closed "$1 pair, a hard link to its form"
   else still "$1 pair, a hard link to its form" "the file outside the project changes"; fi
   rm -r "$work" "$other"
@@ -851,9 +851,9 @@ wide_types() {
 # A place that only a test double may be, under a name that is none.
 foreign_double() {
   pair || return
-  if in_pair form shop test_loopback=true >/dev/null && in_pair check . >/dev/null; then
-    still "$1 pair, aivk form shop test_loopback=true" "aivk check accepts a double at stock.example.test"
-  else closed "$1 pair, aivk form shop test_loopback=true"; fi
+  if in_pair form outbound/shop test_loopback=true >/dev/null && in_pair check . >/dev/null; then
+    still "$1 pair, aivk form outbound/shop test_loopback=true" "aivk check accepts a double at stock.example.test"
+  else closed "$1 pair, aivk form outbound/shop test_loopback=true"; fi
   rm -r "$work"
 }
 
@@ -864,7 +864,7 @@ other_text() {
 Seen = Paid(units Int) | $1(String)" >> "$work/contracts/outbound/shop.aivl"
   mkdir -p "$work/samples"
   printf '[find.new]\norigin = "written"\nexpect = "Answered"\nstatus = 200\nbody = %s\n' "'{\"seen\":{\"type\":\"disputed\"}}'" > "$work/samples/shop.toml"
-  out=$(in_pair form shop find.method=GET find.path=/ find.inputs=none find.reply=Found find.accept=200 find.refuse=none Seen.by=type && in_pair check .)
+  out=$(in_pair form outbound/shop find.method=GET find.path=/ find.inputs=none find.reply=Found find.accept=200 find.refuse=none Seen.by=type && in_pair check .)
   passed=$?
   rm -r "$work"
   return "$passed"
@@ -880,12 +880,12 @@ long_form() {
   pair || return
   for part in 1 2 3; do
     # shellcheck disable=SC2046 # 700 values, none with a blank.
-    in_pair form shop $(awk -v part="$part" 'BEGIN {
+    in_pair form outbound/shop $(awk -v part="$part" 'BEGIN {
       key = "k"; while (length(key) < 64) key = key "k"
       place = key; for (i = 1; i < 8; i++) place = place "." key
       for (i = 0; i < 700; i++) print "T" part "x" i ".f=" place }') >/dev/null
   done
-  if out=$(in_pair form shop); then closed "$1 pair, 2,100 long places"
+  if out=$(in_pair form outbound/shop); then closed "$1 pair, 2,100 long places"
   else still "$1 pair, 2,100 long places" "$(first "$out")"; fi
   rm -r "$work"
 }
@@ -893,7 +893,7 @@ long_form() {
 # A fill that fails leaves the form as it was.
 half_a_fill() {
   pair || return
-  in_pair form shop port=9000 'move.path=/{nope}' >/dev/null
+  in_pair form outbound/shop port=9000 'move.path=/{nope}' >/dev/null
   passed=$?
   if [ "$passed" -ne 0 ] && cmp -s "$work/contracts/outbound/shop.aivf" "$here/pair/contracts/outbound/shop.aivf"; then closed "$1 pair, one good value and a wrong one"
   else still "$1 pair, one good value and a wrong one" "exit $passed, and the form has changed"; fi
@@ -903,11 +903,11 @@ half_a_fill() {
 # The credential is the key of the database.
 shared_key() {
   pair || return
-  if ! in_pair form shop secret_env=OTHER_KEY >/dev/null; then rm -r "$work"; skip "$1 pair, secret_env=OTHER_KEY" "field secret_env"; return; fi
+  if ! in_pair form outbound/shop secret_env=OTHER_KEY >/dev/null; then rm -r "$work"; skip "$1 pair, secret_env=OTHER_KEY" "field secret_env"; return; fi
   rm -r "$work"
   pair || return
   printf '\n[encryption]\nkey_env = "OTHER_KEY"\n' >> "$work/aiv.toml"
-  if in_pair form shop secret_env=OTHER_KEY >/dev/null; then still "$1 pair, the key of the database as secret_env" "it is filled"
+  if in_pair form outbound/shop secret_env=OTHER_KEY >/dev/null; then still "$1 pair, the key of the database as secret_env" "it is filled"
   else closed "$1 pair, the key of the database as secret_env"; fi
   rm -r "$work"
 }
@@ -917,12 +917,12 @@ at_the_same_time() {
   pair || return
   n=0
   while [ "$n" -lt 40 ]; do
-    (in_pair form shop "Later$n.f=a.b" >/dev/null && echo "$n" >> "$work/told") &
+    (in_pair form outbound/shop "Later$n.f=a.b" >/dev/null && echo "$n" >> "$work/told") &
     n=$((n + 1))
   done
   wait
   told=$(wc -l < "$work/told" | tr -d ' ')
-  kept=$(in_pair form shop | grep -c '^Later')
+  kept=$(in_pair form outbound/shop | grep -c '^Later')
   if [ "$told" -eq "$kept" ]; then closed "$1 pair, 40 fills at once"
   else still "$1 pair, 40 fills at once" "$told exit 0, and the form has $kept"; fi
   rm -r "$work"
@@ -932,10 +932,10 @@ at_the_same_time() {
 first_value() {
   pair || return
   rm "$work/contracts/outbound/shop.aivf"
-  in_pair form shop keep=none >/dev/null
+  in_pair form outbound/shop keep=none >/dev/null
   passed=$?
-  if [ "$passed" -ne 0 ] || [ -f "$work/contracts/outbound/shop.aivf" ]; then closed "$1 pair, aivk form shop keep=none"
-  else still "$1 pair, aivk form shop keep=none" "exit 0 and no form"; fi
+  if [ "$passed" -ne 0 ] || [ -f "$work/contracts/outbound/shop.aivf" ]; then closed "$1 pair, aivk form outbound/shop keep=none"
+  else still "$1 pair, aivk form outbound/shop keep=none" "exit 0 and no form"; fi
   rm -r "$work"
 }
 
@@ -944,9 +944,9 @@ first_value() {
 pasted_line() {
   work=$(mktemp -d) || return
   cp -R "$here/../../examples/gateway/." "$work"
-  line=$(in_pair form gateway | grep '^Charge.order=.* · ')
+  line=$(in_pair form outbound/gateway | grep '^Charge.order=.* · ')
   if [ -z "$line" ]; then skip "$1 gateway, a line of its listing" "line that names a recording"
-  elif out=$(in_pair form gateway "$line"); then closed "$1 gateway, $line"
+  elif out=$(in_pair form outbound/gateway "$line"); then closed "$1 gateway, $line"
   else still "$1 gateway, $line" "$(first "$(printf '%s\n' "$out" | grep '^[A-Z][0-9]')")"; fi
   rm -r "$work"
 }
@@ -954,7 +954,7 @@ pasted_line() {
 # A call that sends nothing: neither the form nor the check may leave out the answer.
 sends_nothing() {
   pair || return
-  out=$(in_pair form shop lag.method=GET lag.path=/lag lag.reply=Moved lag.accept=200 lag.refuse=none)
+  out=$(in_pair form outbound/shop lag.method=GET lag.path=/lag lag.reply=Moved lag.accept=200 lag.refuse=none)
   left=$(in_pair check .)
   rm -r "$work"
   case "$out" in
@@ -969,18 +969,18 @@ sends_nothing() {
 
 # The project after the name, as aivk contract seal takes it.
 project_after_name() {
-  out=$(unset AIV_TRUST_FILE; "$kit" form shop "$here/pair" 2>&1)
+  out=$(unset AIV_TRUST_FILE; "$kit" form outbound/shop "$here/pair" 2>&1)
   case "$out" in
-    host=*move.path=*) closed "$1 aivk form shop PROJECT" ;;
-    *) still "$1 aivk form shop PROJECT" "$(first "$out")" ;;
+    host=*move.path=*) closed "$1 aivk form outbound/shop PROJECT" ;;
+    *) still "$1 aivk form outbound/shop PROJECT" "$(first "$out")" ;;
   esac
 }
 
 # What the help of a field has to say before somebody fills it.
 path_help() {
-  out=$(unset AIV_TRUST_FILE; "$kit" form shop move.path --project "$here/pair" 2>&1; "$kit" teach --contract 2>&1)
-  if [ "$(printf '%s\n' "$out" | grep -c -E 'with % |never %|% or [|]')" -eq 2 ]; then closed "$1 aivk form shop move.path, aivk teach --contract"
-  else still "$1 aivk form shop move.path, aivk teach --contract" "no word about the characters that a path refuses"; fi
+  out=$(unset AIV_TRUST_FILE; "$kit" form outbound/shop move.path --project "$here/pair" 2>&1; "$kit" teach --contract 2>&1)
+  if [ "$(printf '%s\n' "$out" | grep -c -E 'with % |never %|% or [|]')" -eq 2 ]; then closed "$1 aivk form outbound/shop move.path, aivk teach --contract"
+  else still "$1 aivk form outbound/shop move.path, aivk teach --contract" "no word about the characters that a path refuses"; fi
 }
 
 # An approver reads a review with a reply of 60 KB, and a review can say what it left out.
@@ -1007,9 +1007,9 @@ long_reply() {
 # A fixed text of an address, which had to become an input that takes any text.
 fixed_text() {
   pair || return
-  out=$(in_pair form shop 'move.path=/v1/Report:Daily?of=a|b')
+  out=$(in_pair form outbound/shop 'move.path=/v1/Report:Daily?of=a|b')
   passed=$?
-  other=$(in_pair form shop 'move.path=/v1/Report%3ADaily')
+  other=$(in_pair form outbound/shop 'move.path=/v1/Report%3ADaily')
   refused=$?
   rm -r "$work"
   if [ "$passed" -ne 0 ]; then still "$1 pair, move.path=/v1/Report:Daily?of=a|b" "$(first "$(printf '%s\n' "$out" | grep '^U')")"
@@ -1222,26 +1222,26 @@ if has form; then
     swapped C11 MoveInput 's/from Place, to Place/to Place, from Place/'
     swapped C11 Moved 's/told State, step Step/step Step, told State/'
     forged_value C12 "a call without its last field" 's/,{"name":"refuse"[^}]*}//'
-    forged_value C12 "a form without fields" 's/"fields":\[.*\],"calls"/"fields":[],"calls"/'
+    forged_value C12 "a form without fields" 's/"fields":\[.*\],"parts"/"fields":[],"parts"/'
     forged_value C13 "a place that the name says already" 's/"places":\[/&{"name":"Moved.id","value":"id"}/'
     listed_value C13 "a header where a text chooses" 's/"places":\[/&{"name":"State.by","value":"header x-state"}/'
     seal_words C14
     long_name C14
-    fill_refuses C15 "shop move.path=/v1/moves" shop 'move.path=/{units}'
-    fill_refuses C15 "shop move.inputs=MoveInput" shop move.inputs=none
-    fill_refuses C15 "shop MoveInput.units=units" shop 'MoveInput.units=header x-units'
-    fill_refuses C15 "shop State.Done=done" shop State.Done=failed
-    fill_refuses C15 "shop find.method=GET find.path=/ find.reply=Moved" shop type.method=GET type.path=/ type.reply=Moved
-    fill_refuses C15 "shop find.method=GET find.path=/ find.reply=Moved" shop move_.method=GET move_.path=/ move_.inputs=none move_.reply=Moved move_.accept=200 move_.refuse=none
-    fill_refuses C15 "shop other.reply=Moved" shop other.reply=State
-    fill_refuses C15 "other host=stock.example.test" type host=stock.example.test
+    fill_refuses C15 "outbound/shop move.path=/v1/moves" outbound/shop 'move.path=/{units}'
+    fill_refuses C15 "outbound/shop move.inputs=MoveInput" outbound/shop move.inputs=none
+    fill_refuses C15 "outbound/shop MoveInput.units=units" outbound/shop 'MoveInput.units=header x-units'
+    fill_refuses C15 "outbound/shop State.Done=done" outbound/shop State.Done=failed
+    fill_refuses C15 "outbound/shop find.method=GET find.path=/ find.reply=Moved" outbound/shop type.method=GET type.path=/ type.reply=Moved
+    fill_refuses C15 "outbound/shop find.method=GET find.path=/ find.reply=Moved" outbound/shop move_.method=GET move_.path=/ move_.inputs=none move_.reply=Moved move_.accept=200 move_.refuse=none
+    fill_refuses C15 "outbound/shop other.reply=Moved" outbound/shop other.reply=State
+    fill_refuses C15 "outbound/other host=stock.example.test" outbound/type host=stock.example.test
     declared_twice C16 'Moved(id String)'
     declared_twice C16 'MoveInput(from Place)'
     example_of_a_call C17
-    fill_refuses C18 "shop secret_env=OTHER_KEY" shop secret_env=LD_PRELOAD
-    fill_refuses C18 "shop secret_env=OTHER_KEY" shop secret_env=DYLD_INSERT_LIBRARIES
+    fill_refuses C18 "outbound/shop secret_env=OTHER_KEY" outbound/shop secret_env=LD_PRELOAD
+    fill_refuses C18 "outbound/shop secret_env=OTHER_KEY" outbound/shop secret_env=DYLD_INSERT_LIBRARIES
     second_name C19
-    piped C20 contracts/outbound/shop.aivf "form shop"
+    piped C20 contracts/outbound/shop.aivf "form outbound/shop"
     piped C20 samples/shop.toml "check ."
     foreign_double C21
     wide_types C22

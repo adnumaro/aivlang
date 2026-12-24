@@ -308,11 +308,11 @@ POST /projects/{key}/changes
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "A console program. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
     contract => r#"An external HTTPS service, in a project without [outbound]. You name things and choose what to read.
-1. aivk form shop lists the fields of the destination and of each call, and aivk form shop.place those of one. Give all you know in one command, each with its whole name: aivk form shop place.method=POST place.path=/v1/orders place.reply=Order place.accept=200 place.refuse=402. aivk form shop place.refuse tells about one field. An operator gives you the host, the limits and the credential's name. A path takes : , @ and | as they are and never %. A text with another sign goes in as an input, as {title}. A call that sends nothing has place.inputs=none.
+1. aivk form outbound/shop lists the fields of the destination and of each call, and aivk form outbound/shop.place those of one. Give all you know in one command, each with its whole name: aivk form outbound/shop place.method=POST place.path=/v1/orders place.reply=Order place.accept=200 place.refuse=402. aivk form outbound/shop place.refuse tells about one field. An operator gives you the host, the limits and the credential's name. A path takes : , @ and | as they are and never %. A text with another sign goes in as an input, as {title}. A call that sends nothing has place.inputs=none.
 2. contracts/outbound/shop.aivl declares what you send. Two inputs of a call never share String, Int or Bool:
 Key(String)
 PlaceInput(key Key, sku String)
-The Kit finds a value under the name of its field. If it is elsewhere: aivk form shop PlaceInput.key="header idempotency-key" PlaceInput.sku=meta.sku. An input in the path, as /v1/orders/{id}, is in no other place. A value that goes to two places is two fields of one type.
+The Kit finds a value under the name of its field. If it is elsewhere: aivk form outbound/shop PlaceInput.key="header idempotency-key" PlaceInput.sku=meta.sku. An input in the path, as /v1/orders/{id}, is in no other place. A value that goes to two places is two fields of one type.
 3. Stop. An operator records real replies: aivk teach --approval. Against a local test double (test_loopback=true) you can. It gets the credential aiv-test-credential:
 aivk contract record shop.place.paid --input key=k1 --input sku=a
 4. The Kit prints a declaration of what arrived. Keep the fields that the program reads:
@@ -320,18 +320,18 @@ Status = Paid | Failed
 Order(id String, status Status, note Result(String, Nil), lines List(Line))
 A reply that you write by hand stands in samples/shop.toml as [place.failed] with origin='written', expect, status and body. It proves nothing.
 A constructor stands for the provider's text in lowercase. aivk contract fill shop finds the values that are elsewhere and declares the next type. If the keys of an object are data, or a text says which form it has, see --alternatives.
-5. aivk form shop.place --use prints the grant and the call with a row for each outcome.
+5. aivk form outbound/shop.place --use prints the grant and the call with a row for each outcome.
 Unsent: nothing left the host. Unknown: it may have happened, never send it again. Refused has status too, and kept of Answered and Refused holds the headers. For a committed queue see --queue.
 6. aivk check ends with Advisory. Then your part is done."#,
     alternatives => r#"In contracts/outbound/shop.aivl, for replies that no plain record holds.
 An object whose keys are data is a List. One field of its type gets the place {key}:
 Found(parts List(Part))
 Part(id String, label String)
-aivk form shop Part.id={key}
+aivk form outbound/shop Part.id={key}
 If the value beside the key is no object, the field that reads it whole gets {value}. The entries are sorted by key.
 A text that says which form an object has:
 Datum = Quantity(amount Int) | Note(text String) | Unknown
-aivk form shop Datum.by=type Datum.Quantity.amount=value.amount Datum.Note=string Datum.Note.text=value
+aivk form outbound/shop Datum.by=type Datum.Quantity.amount=value.amount Datum.Note=string Datum.Note.text=value
 by is the place of that text. aivk contract fill finds it and the other places if a recording shows them and the names agree. No row _ stands in for a constructor: it would hide a form that comes later (T007).
 A text without a constructor makes the whole reply Unknown. With one more, Other(String), the program gets the text.
 One item that does not fit refuses the whole reply. With List(Result(Fact, Nil)) it arrives alone as Error(Nil), and aivk check counts what the recordings lose. A lost entry loses its key too."#,
@@ -881,22 +881,22 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure. With [access], list in people the other tags that a person may write."
         }
         "U000" => {
-            "contracts/outbound/ holds NAME.aivf, NAME.aivl with the types and the Kit's NAME.seal. aivk form NAME lists and fills the first, which has the calls too. No other tool writes it. Move no file."
+            "contracts/outbound/ holds NAME.aivf, NAME.aivl with the types and the Kit's NAME.seal. aivk form outbound/NAME lists and fills the first, which has the calls too. No other tool writes it. Move no file."
         }
         "U001" => {
-            "Give the named field with aivk form NAME FIELD=VALUE. aivk form NAME FIELD tells what it is for. A type that is not declared yet goes into NAME.aivl. Ask for a value you do not know. Never guess one."
+            "Give the named field with aivk form outbound/NAME FIELD=VALUE. aivk form outbound/NAME FIELD tells what it is for. A type that is not declared yet goes into NAME.aivl. Ask for a value you do not know. Never guess one."
         }
         "U002" => {
-            "The Kit owns the fields of a form. aivk form NAME lists them. Give each one once by its whole name, as host=VALUE, CALL.path=VALUE or TYPE.FIELD=PLACE."
+            "The Kit owns the fields of a form. aivk form outbound/NAME lists them. Give each one once by its whole name, as host=VALUE, CALL.path=VALUE or TYPE.FIELD=PLACE."
         }
         "U003" => {
             "Write a value that the message lists. A reference names a record of the destination's types. Do not widen a destination, path or status to satisfy a call. An operator approves it."
         }
         "U004" => {
-            "The host cannot decode or send this type. NAME.aivl holds records as Order(id String), closed sets as Status = Paid | Failed, and Key(String) for an input. Where a value is stands in the form: aivk form NAME Order.id=a.b. See aivk teach --alternatives for keys that are data and texts that choose."
+            "The host cannot decode or send this type. NAME.aivl holds records as Order(id String), closed sets as Status = Paid | Failed, and Key(String) for an input. Where a value is stands in the form: aivk form outbound/NAME Order.id=a.b. See aivk teach --alternatives for keys that are data and texts that choose."
         }
         "U005" => {
-            "A recording has something else there. Run aivk contract fill NAME: it takes a value that sits under another key. If the type is wrong, correct it in NAME.aivl. If the place is wrong, give it with aivk form NAME TYPE.FIELD=PLACE. Declare only what the program reads."
+            "A recording has something else there. Run aivk contract fill NAME: it takes a value that sits under another key. If the type is wrong, correct it in NAME.aivl. If the place is wrong, give it with aivk form outbound/NAME TYPE.FIELD=PLACE. Declare only what the program reads."
         }
         "U006" => {
             "The seal records what an operator approved: where the program connects, what it sends, and each claim about the provider that no recording shows. Restore each named value or drop the claim. If you need the change, stop and ask. The approval is not yours to give."

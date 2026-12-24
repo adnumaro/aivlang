@@ -464,7 +464,7 @@ fn forge(root: &Path, change: impl FnOnce(&mut Value)) {
 /// The keys in the order that the Kit gives them.
 fn written(value: &Value) -> String {
     const KEYS: [&str; 10] = [
-        "name", "takes", "approval", "details", "example", "fields", "calls", "types", "places",
+        "name", "takes", "approval", "details", "example", "fields", "parts", "about", "places",
         "value",
     ];
     match value {
@@ -604,11 +604,11 @@ fn rows(text: &str) -> Vec<&str> {
 /// B, for one fill.
 #[track_caller]
 fn filled(root: &Path, before: &Option<Vec<u8>>, given: &[&str], told: &str) -> bool {
-    let said = kit(root, &[&["form", "shop"], given].concat());
+    let said = kit(root, &[&["form", "outbound/shop"], given].concat());
     unquoted(&said.all());
     if !said.ok {
         assert!(
-            said.err.starts_with("U000") || said.out.starts_with("shop · Nothing was written. "),
+            said.err.starts_with("U000") || said.out.starts_with("outbound/shop · Nothing was written. "),
             "{told} {}",
             said.all()
         );
@@ -631,7 +631,7 @@ fn filled(root: &Path, before: &Option<Vec<u8>>, given: &[&str], told: &str) -> 
     }
     says_what_stands(&said, &judged, &told);
     // What the answer says is what the file has.
-    let listing = kit(root, &["form", "shop"]);
+    let listing = kit(root, &["form", "outbound/shop"]);
     assert!(listing.ok, "{told} {}", listing.all());
     let listed = rows(&listing.out);
     let spelled = |text: &str| text.replace(", ", ",");
@@ -652,7 +652,7 @@ fn filled(root: &Path, before: &Option<Vec<u8>>, given: &[&str], told: &str) -> 
     let unsaid = |line: &str| line.contains("=? ") || line.contains(" · Declare it in ");
     let (open, full): (Vec<&str>, Vec<&str>) = own.partition(|line| unsaid(line));
     let count = format!(
-        "shop · {} of {} filled",
+        "outbound/shop · {} of {} filled",
         full.len(),
         full.len() + open.len()
     );
@@ -679,7 +679,7 @@ fn way_back(root: &Path, told: &str) {
     for (file, text) in [(TYPES, less.as_str()), ("aiv.toml", MANIFEST)] {
         fs::write(away.join(file), text).unwrap();
     }
-    let listing = run(away, &["form", "shop"]);
+    let listing = run(away, &["form", "outbound/shop"]);
     if !listing.ok {
         // No form of this Kit. U000 names another way back.
         return;
@@ -691,7 +691,7 @@ fn way_back(root: &Path, told: &str) {
     // A hint says how somebody gives the first call. It is no call.
     let calls = calls.filter(|(call, _)| !call.contains(' '));
     for (call, _) in calls.filter(|(call, _)| !["find", "move"].contains(call)) {
-        let said = run(away, &["form", &format!("shop.{call}"), "--remove"]);
+        let said = run(away, &["form", &format!("outbound/shop.{call}"), "--remove"]);
         assert!(said.ok, "{told} {}", said.all());
     }
     let mut good = FILLED.to_vec();
@@ -705,7 +705,7 @@ fn way_back(root: &Path, told: &str) {
             .iter()
             .filter(|value| !named(value.split('=').next().unwrap())),
     );
-    let said = run(away, &[&["form", "shop"], &good[..]].concat());
+    let said = run(away, &[&["form", "outbound/shop"], &good[..]].concat());
     assert!(said.ok, "{told} {}", said.all());
 }
 
@@ -739,18 +739,18 @@ fn pasted(root: &Path, told: &str) {
     if judged.code == "U000" || !stops(&judged).is_empty() {
         return;
     }
-    let whole = kit(root, &["form", "shop"]).out;
+    let whole = kit(root, &["form", "outbound/shop"]).out;
     for part in [
-        "shop",
-        "shop.move",
-        "shop.find",
-        "shop.Moved",
-        "shop.Datum",
-        "shop.State",
-        "shop.MoveInput",
+        "outbound/shop",
+        "outbound/shop.move",
+        "outbound/shop.find",
+        "outbound/shop.Moved",
+        "outbound/shop.Datum",
+        "outbound/shop.State",
+        "outbound/shop.MoveInput",
     ] {
         // A call that is not there is listed as somebody would begin it.
-        let call = part.strip_prefix("shop.").unwrap_or("");
+        let call = part.strip_prefix("outbound/shop.").unwrap_or("");
         let gone = call.starts_with(|c: char| c.is_ascii_lowercase());
         if gone && !whole.contains(&format!("\n{call}.")) {
             continue;
@@ -760,7 +760,7 @@ fn pasted(root: &Path, told: &str) {
         if !listing.ok || lines.is_empty() {
             continue;
         }
-        let said = kit(root, &[&["form", "shop"], &lines[..]].concat());
+        let said = kit(root, &[&["form", "outbound/shop"], &lines[..]].concat());
         assert!(said.ok, "{told} {part} {}", said.all());
         assert!(fs::read(root.join(FORM)).unwrap() == form, "{told} {part}");
     }
@@ -787,7 +787,7 @@ fn refused(root: &Path, before: &Option<Vec<u8>>, given: &[&str]) {
             let fields = match owner {
                 "" => &mut whole["fields"],
                 call => {
-                    let calls = whole["calls"].as_array_mut().unwrap();
+                    let calls = whole["parts"].as_array_mut().unwrap();
                     if !calls.iter().any(|one| one["name"] == call) {
                         let blank = |name: &&str| json!({"name":name,"takes":"","approval":false,"details":"","example":"","value":null});
                         let names = [
@@ -829,14 +829,14 @@ fn refused(root: &Path, before: &Option<Vec<u8>>, given: &[&str]) {
 /// A, for a form that `check` accepts.
 #[track_caller]
 fn refilled(root: &Path, told: &str) {
-    let said = kit(root, &["form", "shop"]);
+    let said = kit(root, &["form", "outbound/shop"]);
     assert!(said.ok, "{told} {}", said.all());
     let form = fs::read(root.join(FORM)).unwrap();
     let mut rows = listed(&said.out);
     rows.reverse();
     let rows: Vec<_> = rows.iter().map(String::as_str).collect();
     fs::remove_file(root.join(FORM)).unwrap();
-    let again = kit(root, &[&["form", "shop"], &rows[..]].concat());
+    let again = kit(root, &[&["form", "outbound/shop"], &rows[..]].concat());
     assert!(again.ok, "{told} {}", again.all());
     assert!(fs::read(root.join(FORM)).unwrap() == form, "{told}");
 }
@@ -870,7 +870,7 @@ fn stories(seed: u64) -> [usize; 3] {
                 fs::write(root.join(file), text).unwrap();
             }
             let _ = fs::remove_file(root.join(FORM));
-            let said = kit(root, &[&["form", "shop"], &FILLED[..]].concat());
+            let said = kit(root, &[&["form", "outbound/shop"], &FILLED[..]].concat());
             assert!(said.ok, "{}", said.all());
             *told += "\nfilled anew";
         };
@@ -927,7 +927,7 @@ fn stories(seed: u64) -> [usize; 3] {
                     told += &format!("\naiv.toml {beside:?}");
                 }
                 _ => {
-                    let call = dice.of(&["shop.find", "shop.move", "shop.gone"]);
+                    let call = dice.of(&["outbound/shop.find", "outbound/shop.move", "outbound/shop.gone"]);
                     unquoted(&kit(root, &["form", call, "--remove"]).all());
                     told += "\nremoved";
                 }
@@ -940,21 +940,21 @@ fn stories(seed: u64) -> [usize; 3] {
                     let judged = check(root);
                     assert!(stops(&judged).is_empty(), "{told} {:?}", judged.wrong);
                     says_what_stands(&said, &judged, &format!("{told} {}", said.out));
-                    let listing = kit(root, &["form", "shop"]);
+                    let listing = kit(root, &["form", "outbound/shop"]);
                     assert!(listing.ok, "{told} {}", listing.all());
                 }
             }
             for part in [
-                "shop",
-                "shop.move",
-                "shop.Moved",
-                "shop.Datum",
-                "shop.Later",
+                "outbound/shop",
+                "outbound/shop.move",
+                "outbound/shop.Moved",
+                "outbound/shop.Datum",
+                "outbound/shop.Later",
             ] {
                 unquoted(&kit(root, &["form", part]).all());
             }
             unquoted(&kit(root, &["form", "--file", FORM]).all());
-            unquoted(&kit(root, &["form", "shop.move", "--use"]).all());
+            unquoted(&kit(root, &["form", "outbound/shop.move", "--use"]).all());
             let judged = check(root);
             // A sample has a file of its own, and the form is still accepted.
             if judged.ok || judged.code == "N104" || judged.code == "U009" {
@@ -1014,9 +1014,9 @@ fn no_command_waits_for_a_file_that_is_none() {
             let _ = fs::remove_file(root.join(file));
             make(&root.join(file));
             for args in [
-                &["form", "shop"][..],
-                &["form", "shop", "port=9"],
-                &["form", "shop.move", "--use"],
+                &["form", "outbound/shop"][..],
+                &["form", "outbound/shop", "port=9"],
+                &["form", "outbound/shop.move", "--use"],
                 &["form", "--file", file],
                 &["contract", "fill", "shop"],
                 &["contract", "seal", "shop"],
@@ -1119,16 +1119,16 @@ fn a_long_text_of_a_file_is_cut() {
     let filled = || {
         let dir = project();
         fs::write(dir.path().join(TYPES), GOOD).unwrap();
-        let said = kit(dir.path(), &[&["form", "shop"], &FILLED[..]].concat());
+        let said = kit(dir.path(), &[&["form", "outbound/shop"], &FILLED[..]].concat());
         assert!(said.ok, "{}", said.all());
         dir
     };
     let asked = |root: &Path| {
         for args in [
             &["check", "."][..],
-            &["form", "shop"],
-            &["form", "shop.Moved"],
-            &["form", "shop", "port=9"],
+            &["form", "outbound/shop"],
+            &["form", "outbound/shop.Moved"],
+            &["form", "outbound/shop", "port=9"],
             &["contract", "fill", "shop"],
             &["contract", "seal", "shop"],
         ] {
@@ -1156,8 +1156,8 @@ fn a_long_text_of_a_file_is_cut() {
         format!("Moved.{long}"),
     ] {
         for args in [
-            &["form", "shop", &format!("{name}=x")][..],
-            &["form", "shop", &name],
+            &["form", "outbound/shop", &format!("{name}=x")][..],
+            &["form", "outbound/shop", &name],
         ] {
             let said = kit(dir.path(), args);
             unquoted(&said.all());
@@ -1245,7 +1245,7 @@ fn complete(root: &Path, more: &[&str]) {
         "fixed=none",
         "error=none",
     ];
-    let said = kit(root, &[&["form", "shop"], &own[..], more].concat());
+    let said = kit(root, &[&["form", "outbound/shop"], &own[..], more].concat());
     assert!(said.ok, "{}", said.all());
 }
 
@@ -1321,7 +1321,7 @@ fn the_compiler_reads_the_types_of_a_contract() {
         let form = fs::read(root.join(FORM)).unwrap();
         if sends {
             forge(root, |whole| {
-                let fields = whole["calls"][0]["fields"].as_array_mut().unwrap();
+                let fields = whole["parts"][0]["fields"].as_array_mut().unwrap();
                 fields[0]["value"] = json!("POST");
                 fields[3]["value"] = json!("OneInput");
             });
@@ -1951,7 +1951,7 @@ fn a_reply_of_each_accepted_type_arrives_as_it_was_sent() {
         let mut texts = Map::new();
         for (name, shape, _) in &own.types {
             if matches!(shape, Shape::Set(_) | Shape::Choice { .. }) {
-                let said = kit(root, &["form", &format!("shop.{name}")]);
+                let said = kit(root, &["form", &format!("outbound/shop.{name}")]);
                 for line in listed(&said.out) {
                     let (own, text) = line.split_once('=').unwrap();
                     let own = own.rsplit('.').next().unwrap();
@@ -2112,14 +2112,14 @@ fn no_name_of_an_author_means_something_to_the_host() {
             "error=none",
         ];
         let values: Vec<_> = values.iter().map(String::as_str).collect();
-        kit(root, &[&["form", "shop"], &own[..], &values].concat())
+        kit(root, &[&["form", "outbound/shop"], &own[..], &values].concat())
     };
     // The text that the Kit says for the constructor.
     let text = |root: &Path, own: &str, n: usize, kind: usize| {
         if kind == 0 || kind == 3 {
             return String::new();
         }
-        let said = kit(root, &["form", &format!("shop.D{n}")]).out;
+        let said = kit(root, &["form", &format!("outbound/shop.D{n}")]).out;
         let row = format!("D{n}.{own}=");
         let line = said.lines().find_map(|line| line.strip_prefix(&row));
         line.unwrap_or_else(|| panic!("{own} {said}")).to_owned()
@@ -2418,7 +2418,7 @@ fn a_fill_stops_at_every_limit_and_never_later() {
                 "fixed=none",
                 "error=none",
             ];
-            let said = kit(root, &[&["form", "shop"], &base[..], &ONE].concat());
+            let said = kit(root, &[&["form", "outbound/shop"], &base[..], &ONE].concat());
             assert!(said.ok, "{what} {}", said.all());
             fs::write(root.join(TYPES), types).unwrap();
             let before = fs::read(root.join(FORM)).unwrap();
@@ -2428,14 +2428,14 @@ fn a_fill_stops_at_every_limit_and_never_later() {
             } else {
                 own
             };
-            let said = kit(root, &[&["form", "shop"], &own[..]].concat());
+            let said = kit(root, &[&["form", "outbound/shop"], &own[..]].concat());
             assert_eq!(said.ok, n == 0, "{what} {n} {}", said.all());
             assert!(
                 !said.err.contains("no word for what is wrong"),
                 "{what} {}",
                 said.err
             );
-            let listed = kit(root, &["form", "shop"]);
+            let listed = kit(root, &["form", "outbound/shop"]);
             assert!(listed.ok, "{what} {n} {}", listed.all());
             if n == 0 {
                 assert!(check(root).ok, "{what} {:?}", check(root).lines);
@@ -2455,8 +2455,8 @@ fn a_fill_stops_at_every_limit_and_never_later() {
         let many: Vec<_> = (0..700).map(|i| format!("T{last}x{i}.f={place}")).collect();
         let many: Vec<_> = many.iter().map(String::as_str).collect();
         let before = fs::read(root.join(FORM)).unwrap();
-        let said = kit(root, &[&["form", "shop"], &many[..]].concat());
-        let listed = kit(root, &["form", "shop"]);
+        let said = kit(root, &[&["form", "outbound/shop"], &many[..]].concat());
+        let listed = kit(root, &["form", "outbound/shop"]);
         assert!(listed.ok, "{}", listed.err);
         if !said.ok {
             assert!(fs::read(root.join(FORM)).unwrap() == before);
@@ -2471,7 +2471,7 @@ fn a_fill_stops_at_every_limit_and_never_later() {
         "{last} {}",
         past.err
     );
-    let said = kit(root, &["form", "shop", "port=1"]);
+    let said = kit(root, &["form", "outbound/shop", "port=1"]);
     assert!(said.ok, "{}", said.all());
 }
 
@@ -2482,14 +2482,14 @@ fn fills_at_the_same_time_lose_nothing() {
     let dir = project();
     let root = dir.path();
     fs::write(root.join(TYPES), GOOD).unwrap();
-    let said = kit(root, &[&["form", "shop"], &FILLED[..]].concat());
+    let said = kit(root, &[&["form", "outbound/shop"], &FILLED[..]].concat());
     assert!(said.ok, "{}", said.all());
     for turn in 0..20 {
         for n in [2, 8, 40] {
             let value = |i: usize| format!("Later{i}.f{n}=k{turn}");
             let some = (0..n).map(|i| {
                 let mut one = Command::new(KIT);
-                one.args(["form", "shop", &value(i)]).current_dir(root);
+                one.args(["form", "outbound/shop", &value(i)]).current_dir(root);
                 one.stdin(Stdio::null()).stdout(Stdio::null());
                 one.stderr(Stdio::null()).spawn().unwrap()
             });
@@ -2498,7 +2498,7 @@ fn fills_at_the_same_time_lose_nothing() {
                 .into_iter()
                 .map(|mut one| one.wait().unwrap())
                 .collect();
-            let listed = kit(root, &["form", "shop"]).out;
+            let listed = kit(root, &["form", "outbound/shop"]).out;
             for (i, status) in done.iter().enumerate() {
                 assert_eq!(status.code(), Some(0), "{turn} {n} {i}");
                 assert!(
@@ -2522,7 +2522,7 @@ fn a_killed_fill_leaves_a_form() {
     let place = vec!["k".repeat(64); 8].join(".");
     let many: Vec<_> = (0..700).map(|i| format!("Later{i}.f={place}")).collect();
     let many: Vec<_> = many.iter().map(String::as_str).collect();
-    let said = kit(root, &[&["form", "shop"], &FILLED[..], &many].concat());
+    let said = kit(root, &[&["form", "outbound/shop"], &FILLED[..], &many].concat());
     assert!(said.ok, "{}", said.all());
     let mut dice = Dice(41);
     let (mut old, mut turned) = (8443, 0);
@@ -2531,7 +2531,7 @@ fn a_killed_fill_leaves_a_form() {
     let mut most = 60_000;
     for new in 1..=200 {
         let mut one = Command::new(KIT);
-        one.args(["form", "shop", &format!("port={new}")]);
+        one.args(["form", "outbound/shop", &format!("port={new}")]);
         one.current_dir(root).stdin(Stdio::null());
         let mut one = one
             .stdout(Stdio::null())
@@ -2541,7 +2541,7 @@ fn a_killed_fill_leaves_a_form() {
         std::thread::sleep(Duration::from_micros(dice.roll(most) as u64));
         one.kill().unwrap();
         one.wait().unwrap();
-        let listed = kit(root, &["form", "shop"]);
+        let listed = kit(root, &["form", "outbound/shop"]);
         assert!(listed.ok, "{new} {}", listed.err);
         let has = |port: i32| listed.out.contains(&format!("\nport={port}\n"));
         assert!(has(old) || has(new), "{new}");
@@ -2558,7 +2558,7 @@ fn a_killed_fill_leaves_a_form() {
     // What a killed Kit can leave lies outside the contracts, and goes.
     let left = root.join(".aivk-unfinished");
     fs::write(&left, "half a form").unwrap();
-    let said = kit(root, &["form", "shop", "port=9000"]);
+    let said = kit(root, &["form", "outbound/shop", "port=9000"]);
     assert!(said.ok && !left.exists(), "{}", said.all());
     assert_ne!(check(root).code, "U000");
 }

@@ -815,7 +815,7 @@ fn sought(name: &str, decls: &[Decl], seen: &Survey, (owner, field): &Spot) -> S
     match found[..] {
         [(path, _)] => format!(" It has {path}. aivk contract fill {name} takes it."),
         _ => format!(
-            " Say where it is, as aivk form {name} {title}.{field}=key.key. If it can be absent, its type is Result(T, Nil)."
+            " Say where it is, as aivk form outbound/{name} {title}.{field}=key.key. If it can be absent, its type is Result(T, Nil)."
         ),
     }
 }
@@ -894,7 +894,7 @@ pub fn elsewhere(samples: &[Sample]) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::contract::{May, Parts, complete, file};
+    use crate::contract::{May, Parts, complete, given};
     use std::fs;
 
     const REPLY: &str = r#"{"batch":"b","parts":{"-1":{"label":"Nut"},"9":{"label":"Bolt","size":4,"facts":[
@@ -1002,7 +1002,7 @@ Datum = Quantity(amount Int) | Note(text String) | Unknown
                 ("find.refuse", "none"),
             ];
             let parts = Parts {
-                sheet: Some(file::given(&[&form[..], &PLACES].concat())),
+                sheet: Some(given(&[&form[..], &PLACES].concat())),
                 types: Some(types.clone()),
                 ..Parts::default()
             };

@@ -154,7 +154,7 @@ pub fn changes(name: &str, seal: &Seal, now: &Said) -> Vec<Change> {
         // Every other value names its fields, so their order says nothing.
         let sent = seal
             .sheet
-            .calls()
+            .parts()
             .iter()
             .any(|call| input_type(call) == *ty);
         for (title, before) in old.iter().filter(|_| sent).flat_map(|ty| &ty.fields) {
@@ -325,7 +325,7 @@ fn told(now: &Now, change: &Change, approver: bool) -> Vec<Shown> {
     let mut out = vec![line(format!("  {} · {}", change.name, change.why))];
     let texts = now.program.map(|program| &program.texts);
     for title in change.moved.iter().filter(|_| approver) {
-        let calls = now.seal.sheet.calls().iter();
+        let calls = now.seal.sheet.parts().iter();
         let names: Vec<_> = calls
             .filter(|call| input_type(call) == *title)
             .map(|call| format!("{}.{call}", now.name))
@@ -384,7 +384,7 @@ fn files(
             ),
             (Some(_), "gone") => out.push(shown!["  ", shown, " · another contract, gone"]),
             (Some(own), _) => out.push(line(format!(
-                "  {file} · another contract, {how}. It sends nothing without an approval of its own. Read aivk form {own}, and open {}.",
+                "  {file} · another contract, {how}. It sends nothing without an approval of its own. Read aivk form {OUTBOUND}/{own}, and open {}.",
                 place(own, TYPES)
             ))),
             (None, "gone") => out.push(shown!["  ", shown, " · gone"]),

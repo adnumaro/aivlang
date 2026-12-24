@@ -1,5 +1,8 @@
-//! `NAME.aivf` holds a destination and its calls. The file describes itself: for
-//! each field its name, what it takes, its details, an example and its value or
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+
+//! `NAME.aivf` holds the values of one form. The file describes itself: for each
+//! field its name, what it takes, its details, an example and its value or
 //! nothing. The Kit is the reader and the only writer.
 //!
 //! A file holds what somebody chose and what the definition says about it. What
@@ -13,8 +16,8 @@
 //!
 //! The mark at the end has no key and proves nothing. It tells an accident from
 //! a form, and keeps an editor of text away.
-use super::{CALL, OUTBOUND, Res, form, types};
-use aiv_transition::input_type;
+use super::{Field, Kind, OUTBOUND, Res, Slot, find};
+use crate::input_type;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -32,51 +35,66 @@ const MARK: usize = 32;
 /// Charge.order. `set` is the only way in, so each one was judged.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Sheet {
+    kind: &'static Kind,
     values: BTreeMap<String, String>,
-    /// The calls, also one whose fields are all open.
-    calls: Vec<String>,
-    /// What the names of the types do not say.
+    /// The parts, also one whose fields are all open.
+    parts: Vec<String>,
+    /// What the names that somebody declared elsewhere do not say.
     places: BTreeMap<String, String>,
 }
 
 impl Default for Sheet {
-    /// A new form. Whoever grants authority says so, and the Kit never does.
+    /// A new form of an outside service.
     fn default() -> Self {
-        let mut sheet = Self {
-            values: BTreeMap::new(),
-            calls: Vec::new(),
-            places: BTreeMap::new(),
-        };
-        sheet.start(OUTBOUND, "");
-        sheet
+        Self::new(&OUTBOUND)
     }
 }
 
 impl Sheet {
-    fn start(&mut self, kind: &str, owner: &str) {
-        for field in form::fields(kind) {
-            let value = match field.name {
-                // The program already names the inputs of a call.
-                "inputs" => input_type(owner),
-                _ if field.start == "?" => continue,
-                _ => field.start.into(),
-            };
-            self.values.insert(whole(owner, field.name), value);
+    /// A new form. Whoever grants authority says so, and the Kit never does.
+    pub fn new(kind: &'static Kind) -> Self {
+        let mut sheet = Self {
+            kind,
+            values: BTreeMap::new(),
+            parts: Vec::new(),
+            places: BTreeMap::new(),
+        };
+        sheet.start("");
+        sheet
+    }
+
+    pub fn kind(&self) -> &'static Kind {
+        self.kind
+    }
+
+    /// The fields of the form itself, or of one of its parts.
+    fn fields(&self, owner: &str) -> &'static [Field] {
+        match owner {
+            "" => self.kind.fields,
+            _ => self.kind.part.fields,
+        }
+    }
+
+    fn start(&mut self, owner: &str) {
+        for field in self.fields(owner) {
+            if let Some(value) = first(owner, field) {
+                self.values.insert(whole(owner, field.name), value);
+            }
         }
     }
 
     /// Let one value in, or say what is wrong with it. A place that the name says
     /// already is none, so nobody can write one contract in two ways.
     pub fn set(&mut self, name: &str, value: &str) -> Res<()> {
-        let value = form::judge(name, value)?;
-        let owner = name.split_once('.').map_or("", |(owner, _)| owner);
-        if types::nominal(owner) {
-            match form::usual(name).as_ref() == Some(&value) {
+        let value = self.kind.judge(name, value)?;
+        if self.kind.is_place(name) {
+            match self.kind.usual(name).as_ref() == Some(&value) {
                 true => self.places.remove(name),
                 false => self.places.insert(name.into(), value),
             };
             return Ok(());
         }
+        let owner = self.kind.owner(name);
         if !owner.is_empty() {
             self.add(owner);
         }
@@ -84,23 +102,23 @@ impl Sheet {
         Ok(())
     }
 
-    /// A call as nobody has filled it yet.
-    pub fn add(&mut self, call: &str) {
+    /// A part as nobody has filled it yet.
+    pub fn add(&mut self, part: &str) {
         if let Err(at) = self
-            .calls
-            .binary_search_by(|known| known.as_str().cmp(call))
+            .parts
+            .binary_search_by(|known| known.as_str().cmp(part))
         {
-            self.calls.insert(at, call.into());
-            self.start(CALL, call);
+            self.parts.insert(at, part.into());
+            self.start(part);
         }
     }
 
-    pub fn remove(&mut self, call: &str) -> bool {
-        let known = self.calls.len();
-        self.calls.retain(|own| own != call);
-        self.values
-            .retain(|name, _| name.split_once('.').is_none_or(|(owner, _)| owner != call));
-        self.calls.len() < known
+    pub fn remove(&mut self, part: &str) -> bool {
+        let known = self.parts.len();
+        self.parts.retain(|own| own != part);
+        let kind = self.kind;
+        self.values.retain(|name, _| kind.owner(name) != part);
+        self.parts.len() < known
     }
 
     /// Take a place out that the types do not have, and say what it was.
@@ -114,39 +132,54 @@ impl Sheet {
         value.map(String::as_str)
     }
 
-    pub fn calls(&self) -> &[String] {
-        &self.calls
+    /// The calls of an outside service, or whatever else has the fields of a part.
+    pub fn parts(&self) -> &[String] {
+        &self.parts
     }
 
     pub fn places(&self) -> &BTreeMap<String, String> {
         &self.places
     }
 
-    /// Every name in the order of the form: the destination, its calls, and what
-    /// the types leave out. An open field is there without a value.
-    pub fn rows(&self) -> Vec<(String, &'static form::Field, Option<&str>)> {
-        let fields = |kind: &str, owner: &str| -> Vec<_> {
-            let row = |field: &'static form::Field| {
-                let name = whole(owner, field.name);
-                let value = self.values.get(&name).map(String::as_str);
-                (name, field, value)
-            };
-            form::fields(kind).iter().map(row).collect()
+    /// The fields of the form itself or of one of its parts, in the order of the
+    /// definition, each with its value.
+    pub fn slots(&self, owner: &str) -> Vec<Slot<'_>> {
+        let slot = |field: &'static Field| {
+            let name = whole(owner, field.name);
+            let value = self.values.get(&name).map(String::as_str);
+            Slot { name, field, value }
         };
-        let mut rows = fields(OUTBOUND, "");
-        rows.extend(self.calls.iter().flat_map(|call| fields(CALL, call)));
+        self.fields(owner).iter().map(slot).collect()
+    }
+
+    /// Every name in the order of the form: its own fields, its parts, and what is
+    /// not usual. An open field is there without a value.
+    pub fn rows(&self) -> Vec<(String, &'static Field, Option<&str>)> {
+        let owners = std::iter::once("").chain(self.parts.iter().map(String::as_str));
+        let slots = owners.flat_map(|owner| self.slots(owner));
+        let mut rows: Vec<_> = slots.map(|slot| (slot.name, slot.field, slot.value)).collect();
         rows.extend(self.places.iter().map(|(name, at)| {
-            let field = form::about(name).expect("judged when it came in");
+            let field = self.kind.about(name).expect("judged when it came in");
             (name.clone(), field, Some(at.as_str()))
         }));
         rows
     }
 }
 
+/// The value that a field has before anybody gives one.
+fn first(owner: &str, field: &Field) -> Option<String> {
+    match field.name {
+        // The program already names the inputs of a call.
+        "inputs" => Some(input_type(owner)),
+        _ if field.start == "?" => None,
+        _ => Some(field.start.into()),
+    }
+}
+
 fn whole(owner: &str, field: &str) -> String {
     match owner {
         "" => field.into(),
-        call => format!("{call}.{field}"),
+        part => format!("{part}.{field}"),
     }
 }
 
@@ -158,10 +191,12 @@ fn digest(bytes: &[u8]) -> [u8; MARK] {
 /// profile of the Kit writes the same bytes.
 #[derive(Serialize, Deserialize)]
 struct Whole {
+    /// With its folder, so a copy in another one is no form.
     name: String,
     fields: Vec<Told>,
-    calls: Vec<OneCall>,
-    types: Vec<Told>,
+    parts: Vec<OnePart>,
+    /// What a place takes, without a value.
+    about: Vec<Told>,
     places: Vec<OnePlace>,
 }
 
@@ -176,7 +211,7 @@ struct Told {
 }
 
 #[derive(Serialize, Deserialize)]
-struct OneCall {
+struct OnePart {
     name: String,
     fields: Vec<Told>,
 }
@@ -190,30 +225,32 @@ struct OnePlace {
 /// The one spelling of a form: this Kit's definition, and the value that the
 /// sheet has for each field of it.
 pub fn write(name: &str, sheet: &Sheet) -> Vec<u8> {
-    let fields = |kind: &str, owner: Option<&str>| -> Vec<Told> {
-        let told = |field: &form::Field| Told {
-            name: field.name.into(),
-            takes: field.takes(),
-            approval: field.sealed,
-            details: field.details.into(),
-            example: field.example.into(),
-            value: owner.and_then(|owner| Some(sheet.get(&whole(owner, field.name))?.to_owned())),
-        };
-        form::fields(kind).iter().map(told).collect()
+    let kind = sheet.kind;
+    let told = |field: &Field, value: Option<&str>| Told {
+        name: field.name.into(),
+        takes: field.takes(),
+        approval: field.sealed,
+        details: field.details.into(),
+        example: field.example.into(),
+        value: value.map(str::to_owned),
     };
-    let call = |call: &String| OneCall {
-        name: call.clone(),
-        fields: fields(CALL, Some(call)),
+    let fields = |owner: &str| -> Vec<Told> {
+        let slots = sheet.slots(owner);
+        slots.iter().map(|s| told(s.field, s.value)).collect()
+    };
+    let part = |part: &String| OnePart {
+        name: part.clone(),
+        fields: fields(part),
     };
     let place = |(name, value): (&String, &String)| OnePlace {
         name: name.clone(),
         value: value.clone(),
     };
     let whole = Whole {
-        name: name.into(),
-        fields: fields(OUTBOUND, Some("")),
-        calls: sheet.calls.iter().map(call).collect(),
-        types: fields("types", None),
+        name: format!("{}/{name}", kind.folder),
+        fields: fields(""),
+        parts: sheet.parts.iter().map(part).collect(),
+        about: kind.places.iter().map(|field| told(field, None)).collect(),
         places: sheet.places.iter().map(place).collect(),
     };
     let mut out = MAGIC.to_vec();
@@ -222,33 +259,33 @@ pub fn write(name: &str, sheet: &Sheet) -> Vec<u8> {
     out
 }
 
-/// The destination and the values of a file, if these are the bytes that the Kit
-/// writes for them.
+/// The name of a form, without its folder, and its values, if these are the bytes
+/// that the Kit writes for them.
 pub fn read(bytes: &[u8]) -> Option<(String, Sheet)> {
     let body = bytes.get(MAGIC.len()..bytes.len().checked_sub(MARK)?)?;
     let file: Whole = serde_json::from_slice(body).ok()?;
-    let mut sheet = Sheet::default();
+    let (kind, name) = find(&file.name)?;
+    let mut sheet = Sheet::new(kind);
     let give = |sheet: &mut Sheet, owner: &str, fields: Vec<Told>| {
         let mut given = fields.into_iter().filter_map(|f| Some((f.name, f.value?)));
         given.try_for_each(|(name, value)| sheet.set(&whole(owner, &name), &value).ok())
     };
     give(&mut sheet, "", file.fields)?;
-    for call in file.calls {
-        give(&mut sheet, &call.name, call.fields)?;
-        if form::plain(&call.name) {
-            sheet.add(&call.name);
+    for part in file.parts {
+        give(&mut sheet, &part.name, part.fields)?;
+        if (kind.part.named)(&part.name) {
+            sheet.add(&part.name);
         }
     }
     for place in file.places {
         sheet.set(&place.name, &place.value).ok()?;
     }
-    let name = Some(file.name).filter(|name| form::plain(name))?;
-    (write(&name, &sheet) == bytes).then_some((name, sheet))
+    (write(name, &sheet) == bytes).then(|| (name.to_owned(), sheet))
 }
 
 /// A form with some of its values changed, for the tests.
 #[cfg(test)]
-pub fn given(values: &[(&str, &str)]) -> Sheet {
+fn given(values: &[(&str, &str)]) -> Sheet {
     let mut sheet = Sheet::default();
     for (name, value) in values {
         let set = sheet.set(name, value);
@@ -413,7 +450,7 @@ mod tests {
             for _ in 0..dice.roll(12) {
                 let (name, example) = (dice.of(&NAMES), dice.of(&WORDS));
                 let _ = sheet.set(name, example);
-                let field = form::about(name).unwrap();
+                let field = OUTBOUND.about(name).unwrap();
                 if dice.roll(2) == 0 {
                     let _ = sheet.set(name, field.example);
                 }
@@ -444,7 +481,7 @@ mod tests {
                     assert!(again.set(&name, value).is_ok(), "{round} {name}");
                 }
             }
-            for call in sheet.calls() {
+            for call in sheet.parts() {
                 again.add(call);
             }
             assert_eq!(write(&name, &again), forged, "{round}");
@@ -465,7 +502,7 @@ mod tests {
             ("{\"name\"", "{ \"name\""),
             ("localhost", "\\u006cocalhost"),
             ("\"value\":null}", "\"value\":null,\"value\":null}"),
-            ("\"calls\":[", "\"note\":1,\"calls\":["),
+            ("\"parts\":[", "\"note\":1,\"parts\":["),
             (
                 places,
                 "\"places\":[{\"name\":\"Charge.id\",\"value\":\"id\"},",
@@ -485,8 +522,8 @@ mod tests {
         }
         // A list without its last field, or without any.
         let (before, _) = text.split_once("{\"name\":\"host\"").unwrap();
-        let (_, after) = text.split_once("],\"calls\"").unwrap();
-        for other in [format!("{before}],\"calls\"{after}"), {
+        let (_, after) = text.split_once("],\"parts\"").unwrap();
+        for other in [format!("{before}],\"parts\"{after}"), {
             let (start, last) = text.rsplit_once(",{\"name\":\"refuse\"").unwrap();
             format!("{start}{}", &last[last.find("]}").unwrap()..])
         }] {

@@ -5,7 +5,12 @@
 //! which text says the alternative. Everything that the form leaves out has a
 //! default that follows from the names. Recorded replies judge both, in
 //! `evidence`.
-use super::{Fault, Problem, Res, TYPES, UNSEEN, file::Sheet, place, problem};
+use super::{
+    Fault, Problem, Res, Sheet, TYPES, UNSEEN,
+    form::{Place, placed},
+    place, problem,
+};
+pub use super::form::{nominal, text_of};
 use crate::Diagnostic;
 use aiv_core::{
     ast::{
@@ -13,22 +18,9 @@ use aiv_core::{
         TypeAstConstructorName, UntypedModule,
     },
     build::Target,
-    strings::to_snake_case,
 };
-use aiv_transition::{body_place, input_type, limit, show::Message, type_name};
+use aiv_transition::{input_type, limit, show::Message, type_name};
 use std::collections::{BTreeMap, BTreeSet};
-
-/// Where a value travels. Only an input of a call uses a header or the path.
-/// Only a reply has an object whose keys are data. There a field reads the key
-/// of an entry, or the whole value beside it.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Place {
-    Body(Option<String>),
-    Header(String),
-    Path,
-    Key,
-    Value,
-}
 
 /// A field of a record, or one text of a closed set.
 #[derive(Clone, Debug)]
@@ -204,17 +196,6 @@ pub fn declared(decls: &[Decl]) -> BTreeSet<String> {
     own.map(|decl| decl.name.clone()).collect()
 }
 
-/// The name of a type or a constructor.
-pub fn nominal(name: &str) -> bool {
-    name.starts_with(|c: char| c.is_ascii_uppercase())
-        && name.bytes().all(|b| b.is_ascii_alphanumeric())
-}
-
-/// The text of a constructor if nobody says another one.
-pub fn text_of(constructor: &str) -> String {
-    to_snake_case(constructor).to_string()
-}
-
 /// Whether a text of the provider reads like the name of a constructor.
 pub fn alike(text: &str, constructor: &str) -> bool {
     let letters = |text: &str| -> String {
@@ -361,22 +342,6 @@ fn complete(ty: &TypeAst) -> Option<(String, String)> {
     }
 }
 
-/// A place as an author gives it.
-pub fn placed(text: &str) -> Option<Place> {
-    match text {
-        "{key}" => Some(Place::Key),
-        "{value}" => Some(Place::Value),
-        text => match text.strip_prefix("header ") {
-            Some(header) => {
-                aiv_transition::header_name(header).then(|| Place::Header(header.into()))
-            }
-            None => body_place(text)
-                .is_some()
-                .then(|| Place::Body(Some(text.into()))),
-        },
-    }
-}
-
 /// One name of a type that the form can say something about.
 pub struct Named {
     /// The whole name, as Charge.order.
@@ -422,7 +387,7 @@ pub fn names(of: &str, decls: &[Decl]) -> Vec<Named> {
 
 /// The inputs that the path of a call takes, by the name of its record.
 fn in_path(sheet: &Sheet, record: &str) -> Vec<String> {
-    let call = sheet.calls().iter().find(|call| input_type(call) == record);
+    let call = sheet.parts().iter().find(|call| input_type(call) == record);
     let path = call.and_then(|call| sheet.get(&format!("{call}.path")));
     pieces(path.unwrap_or(""))
 }

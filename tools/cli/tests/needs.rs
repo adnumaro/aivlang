@@ -97,21 +97,21 @@ const NEEDS: &[(&str, &str, &[&str])] = &[
     (
         "describe an outside service",
         "teach --contract",
-        &["aivk form shop", "contracts/outbound/shop.aivl", "PlaceInput(key Key, sku String)"],
+        &["aivk form outbound/shop", "contracts/outbound/shop.aivl", "PlaceInput(key Key, sku String)"],
     ),
     (
         "know which characters a path takes",
-        "form wiki pages.path --project wiki",
+        "form outbound/wiki pages.path --project wiki",
         &["A path holds letters, digits and / - . _ ~ : , @ |", "The host encodes what needs it"],
     ),
     (
         "send the same header with every request",
-        "form wiki fixed --project wiki",
+        "form outbound/wiki fixed --project wiki",
         &["Headers that every request carries with the same text", "Example: fixed="],
     ),
     (
         "read a header of the reply",
-        "form wiki keep --project wiki",
+        "form outbound/wiki keep --project wiki",
         &["outbound.header(kept, "],
     ),
     (
@@ -122,7 +122,7 @@ const NEEDS: &[(&str, &str, &[&str])] = &[
     (
         "read an object whose keys are data",
         "teach --alternatives",
-        &["aivk form shop Part.id={key}"],
+        &["aivk form outbound/shop Part.id={key}"],
     ),
     (
         "try a reply without the service",
@@ -131,7 +131,7 @@ const NEEDS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "call the service from the program",
-        "form wiki.pages --use --project wiki",
+        "form outbound/wiki.pages --use --project wiki",
         &["grants = [\"Http<wiki>\"]", "wiki.pages(", "Unknown(..) ->"],
     ),
     (
@@ -199,7 +199,7 @@ fn projects() -> TempDir {
     let contracts = root.join("wiki/contracts/outbound");
     fs::create_dir_all(&contracts).unwrap();
     fs::write(contracts.join("wiki.aivl"), "PagesInput(title String)\nPage(id Int)\n").unwrap();
-    let form = "form wiki --project wiki host=localhost port=443 timeout_ms=3000 max_bytes=1024 secret_env=none test_loopback=true body=json fixed=none keep=retry-after error=none pages.method=GET pages.path=/pages?title={title} pages.inputs=PagesInput pages.reply=Page pages.accept=200 pages.refuse=none";
+    let form = "form outbound/wiki --project wiki host=localhost port=443 timeout_ms=3000 max_bytes=1024 secret_env=none test_loopback=true body=json fixed=none keep=retry-after error=none pages.method=GET pages.path=/pages?title={title} pages.inputs=PagesInput pages.reply=Page pages.accept=200 pages.refuse=none";
     let (done, text) = kit(root, form);
     assert!(done, "{text}");
     dir

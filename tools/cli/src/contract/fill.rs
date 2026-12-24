@@ -6,7 +6,7 @@
 use super::{
     FORM, Fault, Parts, TYPES, UNSEEN, evidence,
     evidence::Survey,
-    file, hold, judge,
+    file, form, hold, judge,
     judge::Judged,
     key, named, place, quote, report, say, say_lines, sheet,
     types::{self, Decl},
@@ -57,7 +57,7 @@ pub fn offers(judged: &Judged) -> BTreeMap<String, String> {
                 if let (Some((_, text)), None) = (alike.next(), alike.next()) {
                     take(format!("{}.{}", decl.name, item.constructor), text);
                 }
-            } else if item.place == types::Place::Body(None)
+            } else if item.place == form::Place::Body(None)
                 && let [(path, _)] = &evidence::ends(seen, &decl.name, &item.name)[..]
             {
                 take(format!("{}.{}", decl.title(), item.name), path);
@@ -90,7 +90,7 @@ fn lost(name: &str, parts: &Parts) -> Vec<String> {
     // Somebody can give the places of a type before its declaration.
     let bases = decls.iter().flat_map(|decl| &decl.items);
     let mut wanted: BTreeSet<_> = bases.map(|item| item.base.as_str()).collect();
-    let replies = sheet.calls().iter();
+    let replies = sheet.parts().iter();
     wanted.extend(replies.filter_map(|call| sheet.get(&format!("{call}.reply"))));
     wanted.extend(sheet.get("error"));
     let gone = |own: &&String| {
@@ -219,7 +219,7 @@ pub fn suggest(root: &Path, name: &str, of: &str, seen: &Survey, declared: &mut 
     }
     for (path, inner) in keyed {
         say(format!(
-            "The keys of {path} look like data. If they are, one field of {inner} gets the place {{key}}, as aivk form {name} {inner}.id={{key}}."
+            "The keys of {path} look like data. If they are, one field of {inner} gets the place {{key}}, as aivk form outbound/{name} {inner}.id={{key}}."
         ));
     }
     let texts = seen.texts.get(of).into_iter().flatten();
@@ -315,7 +315,7 @@ pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic
     for of in seen.decls.iter().filter(|of| !known(of)) {
         if of == UNSEEN {
             say(format!(
-                "A reply has no name yet. Give one, as aivk form {name} CALL.reply=Charge, and run aivk contract fill {name}."
+                "A reply has no name yet. Give one, as aivk form outbound/{name} CALL.reply=Charge, and run aivk contract fill {name}."
             ));
         } else {
             suggest(root, name, of, &seen, &mut declared);
@@ -340,6 +340,6 @@ pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic
             claims.join(", ")
         ));
     }
-    sheet::left(name, sheet, &judged.faults, false);
+    sheet::left(&format!("outbound/{name}"), sheet, &judged.faults, false, false);
     Ok(())
 }

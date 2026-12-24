@@ -6,12 +6,11 @@
 //! A value that nobody has given yet is replaced by a neutral one, which breaks
 //! no rule. So no rule is left out because something else is open.
 use super::{
-    Beside, CALL, DIR, FORM, Lowered, OUTBOUND, Parts, Problem, Row, TYPES, evidence,
+    Beside, DIR, FORM, Lowered, OUTBOUND, Parts, Problem, Row, Sheet, TYPES, evidence,
     evidence::Sample,
-    file::Sheet,
-    form::{self, Slot},
+    form::{Place, Slot},
     granted, opened, place, problem, sent, statements,
-    types::{self, Decl, Item, Place},
+    types::{self, Decl, Item},
 };
 use crate::{Diagnostic, MANIFEST};
 use aiv_transition::{At, Call, Case, Choice, Destination, input_type, limit, rule};
@@ -116,7 +115,7 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
     let (file, data) = (place(name, FORM), place(name, TYPES));
     let Some(sheet) = &parts.sheet else {
         let why = format!(
-            "This file is missing. Other files refer to this destination. Fill it with aivk form {name}."
+            "This file is missing. Other files refer to this destination. Fill it with aivk form {OUTBOUND}/{name}."
         );
         // The types are judged beside an empty form, as when somebody fills one.
         let sheet = Some(Sheet::default());
@@ -155,10 +154,10 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
         let own = problem("U000", 0, &format!("outbound.{table}"), why);
         found.push(Fault::wrong(MANIFEST, own));
     }
-    let slots = form::slots(OUTBOUND, "", sheet);
-    let calls = sheet.calls().iter();
+    let slots = sheet.slots("");
+    let calls = sheet.parts().iter();
     let forms: Vec<_> = calls
-        .map(|call| (call.as_str(), form::slots(CALL, call, sheet)))
+        .map(|call| (call.as_str(), sheet.slots(call)))
         .collect();
     let all = slots
         .iter()
@@ -172,7 +171,7 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
         Fault::new(&file, slot.open(), how)
     }));
     if forms.is_empty() {
-        let why = format!("No call yet. Give one a name, as aivk form {name} CALL.method=POST.");
+        let why = format!("No call yet. Give one a name, as aivk form {OUTBOUND}/{name} CALL.method=POST.");
         found.push(Fault::new(&file, problem("U001", 0, "", why), How::Needed));
     }
     let mut decls = Vec::new();

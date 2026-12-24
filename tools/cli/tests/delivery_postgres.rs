@@ -1727,7 +1727,7 @@ fn contract_files_deliver_what_their_seal_approves() {
     fs::write(root.join("aiv.toml"), manifest).unwrap();
     // Only the Kit writes a form.
     let form = Command::new(KIT)
-        .args(["form", "gateway", "timeout_ms=20000"])
+        .args(["form", "outbound/gateway", "timeout_ms=20000"])
         .arg(format!("port={}", trial.port))
         .arg("--project")
         .arg(&root)
@@ -1753,7 +1753,7 @@ fn contract_files_deliver_what_their_seal_approves() {
         "Source.Bank.house=bank.name",
     ];
     let mut command = Command::new(KIT);
-    command.args(["form", "gateway"]).args(places);
+    command.args(["form", "outbound/gateway"]).args(places);
     let out = command.arg("--project").arg(&root).output().unwrap();
     assert!(out.status.success(), "{out:?}");
     let adapter = root.join("src/adapter.aivl");
@@ -1803,7 +1803,7 @@ shipped p result Outcome(Parcel,Nil) = case result
     fs::write(root.join("contracts/outbound/warehouse.aivl"), parcel).unwrap();
     let mut command = Command::new(KIT);
     command
-        .args(["form", "warehouse"])
+        .args(["form", "outbound/warehouse"])
         .arg(format!("port={}", trial.port))
         .args([
             "host=localhost",

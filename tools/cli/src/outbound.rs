@@ -7,7 +7,9 @@ use crate::{
     project::Entry,
 };
 use aiv_core::strings::to_snake_case;
-use aiv_transition::{Call, Destination, Encryption, Field, Kind, Piece, Shape, input_type};
+use aiv_transition::{
+    Call, Destination, Encryption, Field, Kind, Piece, Shape, input_type, secret_name,
+};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -94,21 +96,6 @@ pub fn validate(
         }
     }
     Ok(())
-}
-
-/// A dedicated variable. Never send a database URL, storage key or toolchain
-/// setting away.
-pub(crate) fn secret_name(env: &str) -> bool {
-    (1..=63).contains(&env.len())
-        && env.starts_with(|c: char| c.is_ascii_uppercase())
-        && env
-            .bytes()
-            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
-        && !env.starts_with("AIV_")
-        && !env.starts_with("ERL_")
-        && !env.starts_with("LD_")
-        && !env.starts_with("DYLD_")
-        && !aivlang::BEAM_ENV.contains(&env)
 }
 
 type Shapes = BTreeMap<String, Shape>;

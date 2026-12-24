@@ -8,10 +8,11 @@
 //! nothing does: a command that fails has changed no file. What is still open is no
 //! failure.
 use super::{
-    CALL, FORM, Fault, Held, OUTBOUND, Parts, Problem, TYPES, complete, evidence,
+    FORM, Fault, Held, KIND, OUTBOUND, Parts, Problem, Sheet, TYPES, complete, evidence,
     evidence::Survey,
-    file::{self, Sheet},
-    files, fill, form, hold, judge, place, problem, regular, report, say, say_lines,
+    file, files, fill,
+    form::{self, Kind},
+    hold, judge, place, problem, regular, report, say, say_lines,
     seal::Seal,
     types::{self, Decl, Item},
 };
@@ -94,10 +95,12 @@ pub fn shown(path: &Path) -> Result<(), Diagnostic> {
 /// is no project is a mistake.
 pub fn beside(
     project: Option<&Path>,
+    form: Option<&str>,
     words: &[String],
 ) -> Result<(PathBuf, Vec<String>), Diagnostic> {
+    let kind = form.and_then(|name| form::find(name.split('.').next()?));
     let folder = |word: &&String| {
-        let name = word.contains('=') || form::about(word).is_some();
+        let name = word.contains('=') || kind.is_some_and(|(kind, _)| kind.about(word).is_some());
         !name && (word.contains('/') || Path::new(word).is_dir())
     };
     let (folders, mut rest): (Vec<_>, Vec<_>) = words.iter().partition(folder);
@@ -111,17 +114,51 @@ pub fn beside(
     Ok((root.into(), rest.into_iter().cloned().collect()))
 }
 
-pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<(), Diagnostic> {
-    let (destination, part) = match name.split_once('.') {
-        Some((destination, part)) => (destination, Some(part)),
-        None => (name, None),
+/// A form and the part of it that a command names, as outbound/gateway.charge.
+fn named(whole: &str) -> Result<(&'static Kind, &str, Option<&str>), Diagnostic> {
+    let (own, part) = match whole.split_once('.') {
+        Some((own, part)) => (own, Some(part)),
+        None => (whole, None),
     };
-    let known = |part: &str| form::plain(part) || type_name(part);
-    if !form::plain(destination) || !part.is_none_or(known) {
-        return Err(wrong(
-            "Name a destination with at most 48 lowercase letters, digits and _ and no word of the language, as gateway. For a part of it add a call, as gateway.charge, or a type, as gateway.Charge.",
+    if let Some((kind, name)) = form::find(own) {
+        let known = |part: &str| (kind.part.named)(part) || type_name(part);
+        if part.is_none_or(known) {
+            return Ok((kind, name, part));
+        }
+    }
+    let file = whole.strip_prefix("contracts/").unwrap_or(whole);
+    let file = file.rsplit_once('.').map_or(file, |(file, _)| file);
+    let folders: Vec<_> = form::KINDS.iter().map(|kind| kind.folder).collect();
+    let why = match own.split_once('/') {
+        _ if form::find(file).is_some() && file != own => format!("This one is {file}."),
+        None if form::plain(own) => format!("aivk form {OUTBOUND}/{whole} is one."),
+        Some((folder, _)) if folders.contains(&folder) => "A name has at most 48 lowercase letters, digits and _ and is no word of the language. For a part of it add a call, as outbound/gateway.charge, or a type, as outbound/gateway.Charge.".into(),
+        _ => format!("The folders are {}.", folders.join(", ")),
+    };
+    Err(wrong(format!(
+        "Name a form by its folder and its name, as outbound/gateway. {why}"
+    )))
+}
+
+/// Every form of the project, with what is still open, and what else there can be.
+pub fn overview(root: &Path) -> Result<(), Diagnostic> {
+    let manifest = super::manifest(root)?;
+    for (name, parts) in super::load(root, &manifest)? {
+        let sheet = parts.sheet.clone().unwrap_or_default();
+        let faults = judge(&name, &parts).faults;
+        left(&format!("{OUTBOUND}/{name}"), &sheet, &faults, false, true);
+    }
+    for kind in form::KINDS {
+        say(format!(
+            "aivk form {}/NAME · {}",
+            kind.folder, kind.about
         ));
     }
+    Ok(())
+}
+
+pub fn sheet(root: &Path, whole: &str, given: &[String], remove: bool) -> Result<(), Diagnostic> {
+    let (_, destination, part) = named(whole)?;
     // Whoever only reads waits for nobody. A file changes all at once.
     let writes = remove || given.iter().any(|text| text.contains('='));
     let held = writes.then(|| hold(root)).transpose()?;
@@ -130,7 +167,7 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
     if let (Some(held), false) = (&held, remove) {
         if part.is_some() {
             return Err(wrong(format!(
-                "A value has its whole name. Write aivk form {destination} charge.path=.. for one of a call, and Charge.order=.. for one of a type."
+                "A value has its whole name. Write aivk form {OUTBOUND}/{destination} charge.path=.. for one of a call, and Charge.order=.. for one of a type."
             )));
         }
         return give(held, destination, parts, given);
@@ -141,11 +178,11 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
         let gone = part.filter(|_| given.is_empty());
         if !gone.is_some_and(|call| sheet.remove(call)) {
             return Err(wrong(
-                "Name one call to remove, as aivk form gateway.charge --remove.",
+                "Name one call to remove, as aivk form outbound/gateway.charge --remove.",
             ));
         }
         held.put(&place(destination, FORM), file::write(destination, sheet))?;
-        say(format!("{name} · removed."));
+        say(format!("{whole} · removed."));
         return Ok(());
     }
     if given.is_empty() {
@@ -162,7 +199,7 @@ pub fn sheet(root: &Path, name: &str, given: &[String], remove: bool) -> Result<
     }
     if part.is_some() {
         return Err(wrong(format!(
-            "Ask by the whole name, as aivk form {destination} charge.path."
+            "Ask by the whole name, as aivk form {OUTBOUND}/{destination} charge.path."
         )));
     }
     let source = parts.types.clone().unwrap_or_default();
@@ -191,22 +228,19 @@ fn fields(name: &str, call: Option<&str>, parts: &Parts) {
     let rows = sheet.rows();
     let mut open = rows.iter().filter(|(name, _, v)| v.is_none() && own(name));
     if let Some((first, ..)) = open.next() {
-        let kinds = match (call, sheet.calls().is_empty()) {
-            (None, true) => vec![OUTBOUND],
-            (None, false) => vec![OUTBOUND, CALL],
-            (Some(_), _) => vec![CALL],
+        let kinds = match (call, sheet.parts().is_empty()) {
+            (None, true) => vec![KIND.fields],
+            (None, false) => vec![KIND.fields, KIND.part.fields],
+            (Some(_), _) => vec![KIND.part.fields],
         };
-        let kinds: Vec<_> = kinds
-            .iter()
-            .map(|kind| form::open_names(form::fields(kind)))
-            .collect();
+        let kinds: Vec<_> = kinds.into_iter().map(Kind::open_names).collect();
         say(format!(
-            "Fill in one command: aivk form {name} {first}=.. Ask about a field: aivk form {name} {first}. An operator approves all but {}.",
+            "Fill in one command: aivk form {OUTBOUND}/{name} {first}=.. Ask about a field: aivk form {OUTBOUND}/{name} {first}. An operator approves all but {}.",
             kinds.join(", ")
         ));
-    } else if sheet.calls().is_empty() {
+    } else if sheet.parts().is_empty() {
         say(format!(
-            "No call yet. Give one a name: aivk form {name} CALL.method=.."
+            "No call yet. Give one a name: aivk form {OUTBOUND}/{name} CALL.method=.."
         ));
     }
 }
@@ -214,9 +248,9 @@ fn fields(name: &str, call: Option<&str>, parts: &Parts) {
 /// What one field is about, in the words of the Kit. A file has the same words,
 /// or it is no form.
 fn details(name: &str, sheet: &Sheet, decls: &[Decl]) -> Result<(), Problem> {
-    let Some(field) = form::about(name) else {
+    let Some(field) = KIND.about(name) else {
         // The rule about a value names what is wrong with a name too.
-        return form::judge(name, "none").map(|_| ());
+        return KIND.judge(name, "none").map(|_| ());
     };
     let (owner, _) = name.split_once('.').unwrap_or(("", ""));
     let mut now = sheet.get(name).map(str::to_owned);
@@ -275,7 +309,7 @@ fn pasted<'a>(text: &'a str, sheet: &Sheet) -> Option<(&'a str, &'a str)> {
         return Some((whole, "")).filter(|_| whole == text);
     };
     let open = value == "?" || value.starts_with("? ");
-    let known = form::about(own).is_some() && sheet.get(own).is_none();
+    let known = KIND.about(own).is_some() && sheet.get(own).is_none();
     Some((own, value)).filter(|_| !(open && known))
 }
 
@@ -327,23 +361,23 @@ fn give(held: &Held, name: &str, mut parts: Parts, given: &[String]) -> Result<(
     refused.extend(now.into_iter().cloned());
     if !refused.is_empty() {
         say(format!(
-            "{name} · Nothing was written. Correct what is wrong, and give every value again."
+            "{OUTBOUND}/{name} · Nothing was written. Correct what is wrong, and give every value again."
         ));
         return Err(report(&refused));
     }
     if before.as_ref() != Some(&sheet) {
         held.put(&at, file::write(name, &sheet))?;
     }
-    left(name, &sheet, &judged.faults, true);
+    left(&format!("{OUTBOUND}/{name}"), &sheet, &judged.faults, true, true);
     dropped(&gone);
     for own in usual {
         say(format!(
             "{own} · Its name says this already, so the form does not list it."
         ));
     }
-    if sheet.calls().is_empty() {
+    if sheet.parts().is_empty() {
         say(format!(
-            "No call yet. Give one a name: aivk form {name} CALL.method=.."
+            "No call yet. Give one a name: aivk form {OUTBOUND}/{name} CALL.method=.."
         ));
     }
     let offers = fill::offers(&judged);
@@ -384,8 +418,10 @@ pub fn dropped(gone: &[String]) {
 }
 
 /// How many fields of the form have a value that somebody gave, as its listing has
-/// them, and which have none. Without `tell` it names those that are left, if any.
-pub fn left(name: &str, sheet: &Sheet, faults: &[Fault], tell: bool) {
+/// them, and which have none. `tell` says what each of those takes. Without `all` a
+/// form where nothing is left is not named.
+pub fn left(whole: &str, sheet: &Sheet, faults: &[Fault], tell: bool, all: bool) {
+    let name = whole.split_once('/').map_or(whole, |(_, name)| name);
     let waits = unanswered(name, sheet, faults);
     let rows = sheet.rows();
     let fields = rows
@@ -393,15 +429,15 @@ pub fn left(name: &str, sheet: &Sheet, faults: &[Fault], tell: bool) {
         .filter(|(name, ..)| !sheet.places().contains_key(name));
     let (open, filled): (Vec<_>, Vec<_>) =
         fields.partition(|(name, _, value)| value.is_none() || waits.contains_key(name));
-    let all = open.len() + filled.len();
+    let count = open.len() + filled.len();
     let left: Vec<_> = open.iter().map(|(name, ..)| name.as_str()).collect();
-    if left.is_empty() && !tell {
+    if left.is_empty() && !all {
         return;
     }
     say(match left.is_empty() {
-        true => format!("{name} · {all} of {all} filled."),
+        true => format!("{whole} · {count} of {count} filled."),
         false => format!(
-            "{name} · {} of {all} filled · left: {}",
+            "{whole} · {} of {count} filled · left: {}",
             filled.len(),
             left.join(", ")
         ),
@@ -452,7 +488,7 @@ fn typed(root: &Path, name: &str, ty: &str, parts: &Parts) -> Result<(), Diagnos
                 format!("{name}={now}{}", shown_by(from))
             }
             None => {
-                let field = form::about(name).expect("a name of a type");
+                let field = KIND.about(name).expect("a name of a type");
                 format!("{name}=? {}", field.takes())
             }
         });
@@ -471,13 +507,14 @@ fn typed(root: &Path, name: &str, ty: &str, parts: &Parts) -> Result<(), Diagnos
 
 /// A call as a program writes it, with a row for each outcome. It checks as it
 /// stands, so an author changes it and does not guess.
-pub fn usage(root: &Path, name: &str) -> Result<(), Diagnostic> {
-    let (destination, call) = name.split_once('.').unwrap_or((name, ""));
+pub fn usage(root: &Path, whole: &str) -> Result<(), Diagnostic> {
+    let (_, destination, call) = named(whole)?;
+    let call = call.unwrap_or("");
     let parts = super::named(root, destination)?;
     let lowered = complete(destination, &parts)?;
     let d = &lowered.destination;
     let Some(spec) = d.calls.get(call) else {
-        return Err(wrong("Name one call, as aivk form gateway.charge --use."));
+        return Err(wrong("Name one call, as aivk form outbound/gateway.charge --use."));
     };
     // The compiler says which names need their module.
     let own = format!("{}{destination}", outbound::PREFIX);
@@ -649,9 +686,9 @@ pub fn damaged(name: &str, seal: Option<&Seal>) -> Diagnostic {
             .filter_map(|(name, _, value)| Some((name, (*value)?)));
         let given = given.map(|(name, value)| format!(" {}", argument(&format!("{name}={value}"))));
         let given: String = given.collect();
-        format!("aivk form {name}{given}")
+        format!("aivk form {OUTBOUND}/{name}{given}")
     });
-    let again = again.unwrap_or("aivk form".into());
+    let again = again.unwrap_or(format!("aivk form {OUTBOUND}/{name}"));
     wrong(format!(
         "{at} · This is no form that this Kit writes. Take it back from git, or remove it and fill it again with {again}"
     ))

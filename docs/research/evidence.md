@@ -181,8 +181,8 @@ We put the same needs to the current Kit. Sizes are tokens of the printed text i
 | Which module of the project has a function, by its name | `aivk discover main.label PROJECT --name total` | 26 | Yes. It prints the function with its types, and the import that is missing |
 | The same, by its types | `aivk discover main.label PROJECT --args Int --to Int` | 2 | No. It prints `none` if `main` does not import the module |
 | Describe an outside service | `aivk teach --contract` | 547 | Yes |
-| Which characters a path takes | `aivk form wiki titles.path` | 142 | Yes |
-| Send the same header with every request | `aivk form wiki fixed` | 66 | Yes |
+| Which characters a path takes | `aivk form outbound/wiki titles.path` | 142 | Yes |
+| Send the same header with every request | `aivk form outbound/wiki fixed` | 66 | Yes |
 | Read an object whose keys are data | `aivk teach --alternatives` | 256 | Yes |
 | Write the entry of a module in `aiv.toml` | none | | No. No lesson shows one |
 

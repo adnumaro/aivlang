@@ -95,7 +95,7 @@ fn fill_form(root: &Path, name: &str, text: &str) {
         (!value.starts_with('?')).then(|| format!("{part}{field}={value}"))
     });
     let mut command = Command::new(KIT);
-    command.args(["form", name]).args(given);
+    command.args(["form", &format!("outbound/{name}")]).args(given);
     let out = command.arg("--project").arg(root).output().unwrap();
     assert!(out.status.success(), "{out:?}");
 }
@@ -822,7 +822,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
     let samples = || fs::read_to_string(root.join("samples/gateway.toml")).unwrap();
     let listed = |name: &str| {
         let mut command = Command::new(KIT);
-        command.args(["form", name, "--project"]).arg(root);
+        command.args(["form", &format!("outbound/{name}"), "--project"]).arg(root);
         String::from_utf8(command.output().unwrap().stdout).unwrap()
     };
 
@@ -918,7 +918,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
     declare("ApiError(error_type String, code Result(String, Nil))\nPage(charges List(Charge))\n");
     // The Kit writes what the recordings show and says what is left, and nothing
     // builds until then.
-    let why = "Page.charges · search.one has no value at charges. Say where it is, as aivk form gateway Page.charges=key.key.";
+    let why = "Page.charges · search.one has no value at charges. Say where it is, as aivk form outbound/gateway Page.charges=key.key.";
     let said = done(&provider, &["contract", "fill", "gateway"]);
     let left =
         "\nU005 · 1 open, first Page.charges · Written, but nothing builds until it is closed.\n";

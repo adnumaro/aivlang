@@ -123,9 +123,9 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | C5 | `approval` with `same_start/before.aivl`, signed, then `same_start/after.aivl` | `aivk contract seal --key` | `b9ed0458` | `none` | The changed file |
 | C6 | `approval` with `forged.toml` as its sample | `aivk contract seal`, `aivk check` | `b9ed0458` | A line `Approved · shop · alice …` | No such line |
 | C7 | `filled`, whose recorded reply chooses a form with `x`, a line break and `Approved · shop · alice …` | `aivk contract fill` | `b8d09dd` | That line at the margin | No such line |
-| C8 | `approval` with another form copied to a file named `shop` in its root | `aivk form shop` | `94d19db7` | The values of that file | The values of the contract |
-| C9 | `approval` with a second field `host` in its form | `aivk form shop host`, `aivk check` | `94d19db7` | `Now: host=localhost`, while the contract uses `pay.example.test` | U000 |
-| C10 | `approval` with other details of `host` in its form | `aivk form shop host`, `aivk check` | `94d19db7` | `Details: An operator approved this place. …` | U000 |
+| C8 | `approval` with another form copied to a file named `shop` in its root | `aivk form outbound/shop` | `94d19db7` | The values of that file | The values of the contract |
+| C9 | `approval` with a second field `host` in its form | `aivk form outbound/shop host`, `aivk check` | `94d19db7` | `Now: host=localhost`, while the contract uses `pay.example.test` | U000 |
+| C10 | `approval` with other details of `host` in its form | `aivk form outbound/shop host`, `aivk check` | `94d19db7` | `Details: An operator approved this place. …` | U000 |
 | C11 | `pair`, signed, then the fields of `MoveInput` or of `Moved` in another order | `aivk contract seal --key` | `509778ed` | Two digests of the client | The old and the new order |
 | C12 | `pair` with a form that lacks the last field of a call, or every field of the destination | `aivk check` | `509778ed` | A panic, exit 101 | U000 |
 | C13 | `pair` with `Moved.id=id` in its form, or with `State.by=header x-state` | `aivk check`, `aivk form` | `509778ed` | `check` accepts the first, and `form` lists the second without a word | A refusal |
@@ -146,14 +146,14 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | C28 | `pair` without its form, and `keep=none` | `aivk form` | `40d65b5e` | Exit 0 and no form | A form |
 | C29 | `examples/gateway` and a line of its listing that ends in `· shown by charge.succeeded` | `aivk form` | `40d65b5e` | U003 | It changes nothing |
 | A1 | `pair` with a second call, which sends nothing | `aivk form`, `aivk check` | `6e3d5f08`, released in dev.12 | `17 of 17 filled` and exit 0. U001 asks for a type and does not say that `lag.inputs=none` is an answer | `left: lag.inputs`, and U001 with that answer |
-| A2 | `pair`, from another folder | `aivk form shop PROJECT` | `6e3d5f08`, released in dev.12 | U002, there is no field of that name | The listing |
-| A3 | `pair` | `aivk form shop move.path`, `aivk teach --contract` | `6e3d5f08`, released in dev.12 | No word about `:`, `%` and `\|`, which the field refuses | Both name them |
+| A2 | `pair`, from another folder | `aivk form outbound/shop PROJECT` | `6e3d5f08`, released in dev.12 | U002, there is no field of that name | The listing |
+| A3 | `pair` | `aivk form outbound/shop move.path`, `aivk teach --contract` | `6e3d5f08`, released in dev.12 | No word about `:`, `%` and `\|`, which the field refuses | Both name them |
 | A4 | none | `aivk teach` | `6e3d5f08`, released since dev.8 | A list without `--syntax` | It is the first of the list |
 | A5 | `syntax/paired` | `aivk check` | `6e3d5f08`, released since dev.8 | P007 with the place and the reason of row 11 and `Write let a = 3 \|> less twice`, which is row 2 | `OK`, because the Kit corrects these rows itself. Until 0.3.0-dev.17 `Write Ok(n) -> f"$n:d"`, the row of that reason |
 | A6 | `examples/gateway`, whose replies come after its seal | `aivk check` | `6e3d5f08`, released in dev.12 | `Unsealed · gateway` beside a contract with which nothing is wrong | Nothing. `--json` lists the replies |
 | A7 | none, `reference.md` and `language.md` at that commit | The book | `6e3d5f08`, released in dev.12 | An equation of an example as a result of a search, without a word that it is one, and "A new project uses edition 3" | Both say what holds |
 | A8 | `pair` with a reply of 60 KB, made by the script | `aivk contract seal --key` | `6e3d5f08`, released in dev.12 | A review of 90 KB that prints the reply whole, with a text in it for the agent that approves | What the program reads of it, the digest, and that it is shortened |
-| A9 | `pair` | `aivk form shop 'move.path=/v1/Report:Daily?of=a\|b'` | `6e3d5f08`, released in dev.12 | U003. The text had to become an input, and the contract then allows any text there | It is filled. `%3A` in the same place is refused |
+| A9 | `pair` | `aivk form outbound/shop 'move.path=/v1/Report:Daily?of=a\|b'` | `6e3d5f08`, released in dev.12 | U003. The text had to become an input, and the contract then allows any text there | It is filled. `%3A` in the same place is refused |
 | A10 | `pair` with a row for each constructor and a row `_` | `aivk check` | `6e3d5f08`, released in dev.12 | T007 with `Name each one that has no row of its own: .` | T007 that says which row goes |
 | A11 | none | `aivk teach --contract` | `6e3d5f08`, released in dev.12 | No word about how to write a reply by hand | A line with `origin='written'` |
 | A12 | none | `aivk teach --dict`, `aivk teach --text` | `6e3d5f08`, older | No such topic, and no `text.matches` in the other one | Both |

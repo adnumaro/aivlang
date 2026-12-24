@@ -407,6 +407,21 @@ pub fn body_place(path: &str) -> Option<Vec<String>> {
     (path.len() <= 8 && path.iter().all(valid)).then_some(path)
 }
 
+/// A dedicated variable. Never send a database URL, storage key or toolchain
+/// setting away.
+pub fn secret_name(env: &str) -> bool {
+    (1..=63).contains(&env.len())
+        && env.starts_with(|c: char| c.is_ascii_uppercase())
+        && env
+            .bytes()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
+        && !env.starts_with("AIV_")
+        && !env.starts_with("ERL_")
+        && !env.starts_with("LD_")
+        && !env.starts_with("DYLD_")
+        && !aiv_runtime::BEAM_ENV.contains(&env)
+}
+
 /// A text of the provider that becomes a constructor.
 pub fn text_name(text: &str) -> bool {
     text.len() <= 64

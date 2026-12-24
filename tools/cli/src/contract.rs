@@ -5,9 +5,7 @@
 //! and one host plan. A .seal is the Kit's record of what an operator approved:
 //! all authority, and each claim about the provider that no recording shows.
 mod evidence;
-mod file;
 mod fill;
-mod form;
 mod judge;
 mod record;
 mod reply;
@@ -20,8 +18,14 @@ mod types;
 
 use crate::{Diagnostic, MANIFEST};
 use aiv_transition::{
-    Approval, Destination, Samples, body_place, input_type,
-    show::{self, Foreign, Message, Name, Shown},
+    Approval, Destination, Samples, body_place,
+    form::{
+        self, DIR, OUTBOUND as KIND, Problem, Res,
+        file::{self, Sheet},
+        problem, quote,
+    },
+    input_type,
+    show::{self, Message, Name, Shown},
     shown,
 };
 use evidence::Stated;
@@ -29,7 +33,7 @@ use judge::{Fault, How, UNSEEN, field, judge, lower, under};
 use review::Said;
 use seal::{Row, Seal};
 use serde_json::json;
-pub use sheet::{beside, sheet, shown, usage};
+pub use sheet::{beside, overview, sheet, shown, usage};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -40,10 +44,7 @@ use store::Kept;
 use trust::{Key, Role, Trust};
 use types::Decl;
 
-const DIR: &str = "contracts";
 const OUTBOUND: &str = "outbound";
-/// The definition of a call. Its values lie in the file of the destination.
-const CALL: &str = "outbound/call";
 const FORM: &str = file::AIVF;
 const TYPES: &str = "aivl";
 const SEAL: &str = "seal";
@@ -51,32 +52,6 @@ const SEAL: &str = "seal";
 /// What the host sends to a test double before anybody approved the contract.
 /// A contract that nobody approved never reads a variable that it names.
 pub const DOUBLE: &str = "aiv-test-credential";
-
-#[derive(Clone)]
-struct Problem {
-    /// Of the Kit, or of the compiler for a file of types.
-    code: String,
-    /// Zero when the problem has no line of its own.
-    line: usize,
-    field: Shown,
-    why: Message,
-}
-
-type Res<T> = Result<T, Problem>;
-
-fn problem(code: &str, line: usize, field: &str, why: impl Into<Message>) -> Problem {
-    Problem {
-        code: code.into(),
-        line,
-        // A name has no blank and an end. Anything else is a text of somebody.
-        field: match field {
-            "" => Shown::default(),
-            field if field.len() <= 200 && !field.contains(' ') => Name(field).into(),
-            field => quote(field),
-        },
-        why: why.into(),
-    }
-}
 
 /// What to do about every problem of a kind, said once under all of them.
 fn repair(problem: &Problem) -> &'static str {
@@ -167,17 +142,6 @@ fn say_lines(text: &str) {
     text.lines().for_each(|line| say(line.to_owned()));
 }
 
-/// A text that the Kit did not write and that no rule judged. It has one mark,
-/// the quotes, and one limit.
-fn quote(text: &str) -> Shown {
-    let start: String = text.chars().take(64).collect();
-    let more = text.chars().count() - start.chars().count();
-    match more {
-        0 => Foreign(text).into(),
-        _ => shown![Foreign(&start), " and ", more, " more"],
-    }
-}
-
 /// A key of a reply. One that a form can name is judged. Any other is a text.
 fn key(path: &str) -> String {
     match body_place(path).is_some() {
@@ -188,27 +152,7 @@ fn key(path: &str) -> String {
 
 /// Where the Kit keeps a file of a destination.
 fn place(name: &str, extension: &str) -> String {
-    format!("{DIR}/{OUTBOUND}/{name}.{extension}")
-}
-
-/// Split at separators outside quotes and parentheses. None when unbalanced
-/// or when a piece is empty.
-fn split(text: &str, separator: char) -> Option<Vec<&str>> {
-    let (mut pieces, mut start, mut depth, mut quoted) = (Vec::new(), 0, 0usize, false);
-    for (i, c) in text.char_indices() {
-        match c {
-            '"' => quoted = !quoted,
-            '(' if !quoted => depth += 1,
-            ')' if !quoted => depth = depth.checked_sub(1)?,
-            c if c == separator && !quoted && depth == 0 => {
-                pieces.push(text[start..i].trim());
-                start = i + 1;
-            }
-            _ => {}
-        }
-    }
-    pieces.push(text[start..].trim());
-    (!quoted && depth == 0 && pieces.iter().all(|p| !p.is_empty())).then_some(pieces)
+    KIND.place(name, extension)
 }
 
 /// The place of a file that the Kit reads or writes itself. A link on the way
@@ -318,7 +262,7 @@ impl Held {
 /// and the samples that judge them.
 #[derive(Clone, Default, PartialEq)]
 struct Parts {
-    sheet: Option<file::Sheet>,
+    sheet: Option<Sheet>,
     types: Option<String>,
     seal: Option<String>,
     samples: Option<String>,
@@ -395,7 +339,7 @@ fn misplaced(folder: &str, file: &str) -> Diagnostic {
     Diagnostic::project(
         "U000",
         format!(
-            "{at} · {DIR}/{OUTBOUND}/ holds NAME.{FORM}, NAME.{TYPES} and NAME.{SEAL}, where NAME has at most 48 lowercase letters, digits and _ and is no word of the language. Nothing else is a contract. aivk form NAME writes the first."
+            "{at} · {DIR}/{OUTBOUND}/ holds NAME.{FORM}, NAME.{TYPES} and NAME.{SEAL}, where NAME has at most 48 lowercase letters, digits and _ and is no word of the language. Nothing else is a contract. aivk form {OUTBOUND}/NAME writes the first."
         ),
     )
 }
@@ -1445,8 +1389,18 @@ pub fn create(
     }
     Err(Diagnostic::project(
         "U000",
-        "Write aivk contract seal NAME, record NAME.CALL.SAMPLE, show NAME.CALL.SAMPLE, fill NAME or key HOLDER. aivk form NAME lists and fills a destination with its calls.",
+        "Write aivk contract seal NAME, record NAME.CALL.SAMPLE, show NAME.CALL.SAMPLE, fill NAME or key HOLDER. aivk form outbound/NAME lists and fills a destination with its calls.",
     ))
+}
+
+/// A form of a service with some of its values given, for the tests.
+#[cfg(test)]
+fn given(values: &[(&str, &str)]) -> Sheet {
+    let mut sheet = Sheet::default();
+    for (name, value) in values {
+        assert!(sheet.set(name, value).is_ok(), "{name}={value}");
+    }
+    sheet
 }
 
 #[cfg(test)]
@@ -1457,7 +1411,7 @@ mod tests {
     const FORMS: &[u8] = include_bytes!("../tests/contracts/outbound/gateway.aivf");
     const DATA: &str = include_str!("../tests/contracts/outbound/gateway.aivl");
 
-    fn sheet() -> file::Sheet {
+    fn sheet() -> Sheet {
         file::read(FORMS).expect("a form of this Kit").1
     }
 
@@ -1565,7 +1519,7 @@ mod tests {
 
     #[test]
     fn an_open_field_says_what_it_takes() {
-        let mut open = file::Sheet::default();
+        let mut open = Sheet::default();
         for (name, _, value) in sheet().rows() {
             if let Some(value) = value.filter(|_| !["port", "charge.reply"].contains(&&*name)) {
                 assert!(open.set(&name, value).is_ok());
@@ -1591,14 +1545,14 @@ mod tests {
     #[test]
     fn a_new_form_leaves_every_grant_open() {
         let named = |kind: &str, name: &str| match (kind, name) {
-            (self::OUTBOUND, name) => name.to_owned(),
-            (self::CALL, name) => format!("charge.{name}"),
+            ("", name) => name.to_owned(),
+            ("call", name) => format!("charge.{name}"),
             (_, "place") => "Charge.order".into(),
             (_, "text") => "Status.Failed".into(),
             (_, name) => format!("Status.{name}"),
         };
-        for (kind, fields) in form::KINDS {
-            for field in *fields {
+        for (kind, fields) in [("", KIND.fields), ("call", KIND.part.fields), ("type", KIND.places)] {
+            for field in fields {
                 // One call for one decision is the least that there is.
                 let least = (field.name, field.start) == ("sequence", "1");
                 assert!(
@@ -1608,8 +1562,8 @@ mod tests {
                 );
                 assert!(field.details.len() > 20, "{}", field.name);
                 let name = named(kind, field.name);
-                assert_eq!(form::about(&name).unwrap().name, field.name);
-                let example = form::judge(&name, field.example);
+                assert_eq!(KIND.about(&name).unwrap().name, field.name);
+                let example = KIND.judge(&name, field.example);
                 let same = example.is_ok_and(|value| value == field.example);
                 assert!(same, "{}", field.name);
             }
@@ -1696,7 +1650,7 @@ mod tests {
             "a b",
         ] {
             assert_eq!(
-                file::Sheet::default().set(name, "a").err().unwrap().code,
+                Sheet::default().set(name, "a").err().unwrap().code,
                 "U002"
             );
         }
@@ -1706,22 +1660,26 @@ mod tests {
     /// terminal or a header could read as something else. Every field, every place.
     #[test]
     fn every_field_refuses_what_nobody_can_see() {
-        let named = |kind, owner: &str| -> Vec<String> {
-            let fields = form::fields(kind).iter();
+        let named = |fields: &[form::Field], owner: &str| -> Vec<String> {
+            let fields = fields.iter();
             fields.map(|f| format!("{owner}{}", f.name)).collect()
         };
         let types = ["Charge.order", "Status.Failed", "Status.by"].map(str::to_owned);
-        let names = [named(OUTBOUND, ""), named(CALL, "charge."), types.to_vec()].concat();
+        let names = [
+            named(KIND.fields, ""),
+            named(KIND.part.fields, "charge."),
+            types.to_vec(),
+        ].concat();
         for name in names {
-            let good = form::about(&name).unwrap().example;
-            assert!(form::judge(&name, good).is_ok(), "{name}={good}");
+            let good = KIND.about(&name).unwrap().example;
+            assert!(KIND.judge(&name, good).is_ok(), "{name}={good}");
             for bad in [
                 "".into(),
                 "?".into(),
                 format!(" {good}"),
                 format!("{good} "),
             ] {
-                assert!(form::judge(&name, &bad).is_err(), "{name}={bad:?}");
+                assert!(KIND.judge(&name, &bad).is_err(), "{name}={bad:?}");
             }
             for odd in [
                 '\u{e9}', '\u{a0}', '\u{2028}', '\t', '\n', '\0', '\u{1b}', '\u{7f}',
@@ -1729,7 +1687,7 @@ mod tests {
                 for at in 0..=good.len() {
                     let mut bad = good.to_owned();
                     bad.insert(at, odd);
-                    assert!(form::judge(&name, &bad).is_err(), "{name}={bad:?}");
+                    assert!(KIND.judge(&name, &bad).is_err(), "{name}={bad:?}");
                 }
             }
         }
