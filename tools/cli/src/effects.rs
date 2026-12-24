@@ -6,7 +6,7 @@ use crate::equations::{
     patterns::GUARD,
     words::{Change, respelled},
 };
-use crate::{Diagnostic, Policy, once, outbound, project::Held, resources};
+use crate::{Diagnostic, Policy, once, outbound, project::Held, record::Record, resources};
 use aiv_core::{
     ast::{
         AssignmentKind, Constant, Pattern, Statement, TypedAssert, TypedAssignment,
@@ -345,13 +345,92 @@ impl<'ast> Visit<'ast> for Body {
     }
 }
 
-/// An effect that enters a private function whose header does not name it.
-#[derive(Clone, Debug)]
+/// The effects that private functions have and do not name in their headers, with what a
+/// question about them needs.
+#[derive(Clone, Default)]
 pub(crate) struct Unnamed {
-    effect: String,
-    /// From the function to the operation.
-    path: Vec<String>,
-    /// The private functions whose calls lead to this one.
+    /// Each function and effect.
+    found: Vec<(String, String)>,
+    /// What a function and effect has it from.
+    causes: BTreeMap<(String, String), String>,
+    callers: BTreeMap<String, Vec<String>>,
+    public: BTreeSet<String>,
+}
+
+impl Unnamed {
+    /// One question for each function that got an effect since the record. If it got the
+    /// effect from another one that did, the question about that one names it.
+    pub(crate) fn gained(&self, record: &Record) -> Vec<Notice> {
+        let found = self.found.iter();
+        let gained: Vec<_> = found
+            .filter(|(name, effect)| record.lacks(name, effect))
+            .collect();
+        let got = |name: &str, effect: &str| {
+            let mut all = gained.iter();
+            all.any(|(own, other)| own == name && other == effect)
+        };
+        let mut notices: Vec<Notice> = Vec::new();
+        for (name, effect) in &gained {
+            let next = |from: &String| self.causes.get(&(from.clone(), effect.clone())).cloned();
+            let path: Vec<_> = std::iter::successors(Some(name.clone()), next).collect();
+            if path[1..].iter().any(|other| got(other, effect)) {
+                continue;
+            }
+            let path = path
+                .iter()
+                .map(|part| public_name(part).to_owned())
+                .collect();
+            let heirs = self.reached(name, true).into_iter();
+            let heirs: Vec<_> = heirs.filter(|heir| got(heir, effect)).collect();
+            match notices.iter_mut().find(|own| own.function == *name) {
+                Some(own) => {
+                    // In the order of a header.
+                    own.effects.push((effect.clone(), path));
+                    own.effects.sort();
+                    let new: Vec<_> = heirs.iter().filter(|h| !own.heirs.contains(h)).collect();
+                    let new: Vec<_> = new.into_iter().cloned().collect();
+                    own.heirs.extend(new);
+                }
+                None => {
+                    let mut exported = self.reached(name, false);
+                    exported.retain(|caller| self.public.contains(caller));
+                    notices.push(Notice {
+                        function: name.clone(),
+                        effects: vec![(effect.clone(), path)],
+                        heirs,
+                        exported,
+                    });
+                }
+            }
+        }
+        notices
+    }
+
+    /// Every function whose calls lead to this one, the nearest first. Without `beyond`, no
+    /// way goes on after an exported function.
+    fn reached(&self, name: &str, beyond: bool) -> Vec<String> {
+        let mut all = vec![name.to_owned()];
+        let mut next = 0;
+        while let Some(own) = all.get(next) {
+            let ends = !beyond && self.public.contains(own);
+            let callers = self.callers.get(own).filter(|_| !ends);
+            for caller in callers.into_iter().flatten() {
+                if !all.contains(caller) {
+                    all.push(caller.clone());
+                }
+            }
+            next += 1;
+        }
+        all.split_off(1)
+    }
+}
+
+/// A question to the author about the effects that a private function got.
+pub(crate) struct Notice {
+    function: String,
+    /// Each effect with the calls from the function to the operation.
+    effects: Vec<(String, Vec<String>)>,
+    /// The other private functions that got them through this one.
     heirs: Vec<String>,
     /// The first exported function on each way from there to the callers.
     exported: Vec<String>,
@@ -366,44 +445,54 @@ fn named(names: &[String]) -> String {
     }
 }
 
-impl Unnamed {
+impl Notice {
     /// What the program does, whether its author wants that, and what to do in each case.
-    /// `written` tells whether a build can write the headers.
-    pub(crate) fn message(&self, written: bool) -> String {
-        let (name, effect) = (&self.path[0], &self.effect);
+    pub(crate) fn message(&self) -> String {
+        let name = &self.function;
+        let effects = self.effects.iter();
+        let effects = effects.map(|(effect, path)| format!("{effect} ({})", path.join(" → ")));
+        let effects = effects.collect::<Vec<_>>().join(" and ");
+        let (word, before, it) = match self.effects.len() {
+            1 => ("effect", "it did not", "it"),
+            _ => ("effects", "it had none of them", "them"),
+        };
         let has = if self.heirs.len() == 1 { "has" } else { "have" };
-        let heirs = format!("{} {has} it too", named(&self.heirs));
+        let heirs = format!("{} {has} {it} too", named(&self.heirs));
         let verb = match self.exported.len() {
             1 => "performs",
             _ => "perform",
         };
-        let exported = format!("the exported {} {verb} it", named(&self.exported));
+        let exported = format!("the exported {} {verb} {it}", named(&self.exported));
         let so = match (self.heirs.is_empty(), self.exported.is_empty()) {
             (true, true) => String::new(),
             (false, true) => format!(" So {heirs}."),
             (true, false) => format!(" So {exported}."),
             (false, false) => format!(" So {heirs}, and {exported}."),
         };
-        let keep = match written {
-            true => "do nothing, because aivk build writes it in the headers, or name it there",
-            false => "do nothing, or name it in the headers",
-        };
+        let mut calls: Vec<_> = self.effects.iter().map(|(_, path)| &path[1]).collect();
+        calls.sort();
+        calls.dedup();
+        let calls = calls.iter().map(|call| format!("{name} → {call}"));
+        let calls: Vec<_> = calls.collect();
+        let word_call = if calls.len() == 1 { "call" } else { "calls" };
+        let calls = calls.join(" and ");
         format!(
-            "{name} has the effect {effect} ({}), and its header does not name it.{so} Is this intended? If it is, {keep}. If it is not, remove the call {name} → {}.",
-            self.path.join(" → "),
-            self.path[1]
+            "{name} has the {word} {effects}, and at the last check {before}.{so} Is this intended? If it is, do nothing, because aivk build writes {it} in the headers, or name {it} there. If it is not, remove the {word_call} {calls}."
         )
     }
 
-    pub(crate) fn report(&self, written: bool) -> serde_json::Value {
-        serde_json::json!({"code":UNNAMED,"function":self.path[0],"effect":self.effect,
-            "path":self.path,"inherited_by":self.heirs,"exported":self.exported,
-            "message":self.message(written)})
+    pub(crate) fn report(&self) -> serde_json::Value {
+        let effects = self.effects.iter();
+        let effects =
+            effects.map(|(effect, path)| serde_json::json!({"effect":effect,"path":path}));
+        serde_json::json!({"code":GAINED,"function":self.function,
+            "effects":effects.collect::<Vec<_>>(),"inherited_by":self.heirs,
+            "exported":self.exported,"message":self.message()})
     }
 }
 
-/// The code of a notice. The program is accepted.
-pub(crate) const UNNAMED: &str = "E208";
+/// The code of a question to the author. The program is accepted.
+pub(crate) const GAINED: &str = "E208";
 
 struct Function<'a> {
     module: &'a str,
@@ -426,7 +515,7 @@ pub fn analyze(
     policies: &BTreeMap<String, Policy>,
     annotations: &Summary,
     stores: &BTreeSet<String>,
-) -> Result<(Summary, Summary, Vec<Unnamed>), Diagnostic> {
+) -> Result<(Summary, Summary, Unnamed), Diagnostic> {
     let mut functions = BTreeMap::new();
     // The compiler owns these library modules. Their public contracts propagate
     // to callers through the same edges and allow lists as application calls.
@@ -634,7 +723,7 @@ pub fn analyze(
 fn infer(
     functions: &BTreeMap<String, Function<'_>>,
     annotations: &Summary,
-) -> Result<(Summary, Summary, Vec<Unnamed>), Diagnostic> {
+) -> Result<(Summary, Summary, Unnamed), Diagnostic> {
     let mut callers = BTreeMap::<&str, Vec<(&str, u32)>>::new();
     let mut work = VecDeque::new();
     let mut contracts = VecDeque::new();
@@ -714,69 +803,37 @@ fn infer(
             }
         }
     }
-    let lacks = |name: &str, effect: &str| {
-        let header = annotations.get(name);
-        effects[name].contains(effect) && header.is_some_and(|header| !header.contains(effect))
-    };
-    let mut unnamed = Vec::new();
-    for (name, effect) in lacking {
-        // It enters here if an operation has it, or a function that names it and that does
-        // not get it from this one.
-        let body = &functions[name].body;
-        let own = body.direct.iter().find(|(own, ..)| own == effect);
-        let named = |(callee, _): &&(String, u32)| {
-            effects[callee].contains(effect)
-                && !lacks(callee, effect)
-                && !way(callee, effect, &causes).contains(&name)
-        };
-        let named = || body.calls.iter().find(named).map(|(callee, _)| callee);
-        let Some(source) = own.map(|(_, origin, _)| origin).or_else(named) else {
-            continue;
-        };
-        let (mut heirs, mut exported) = (vec![name], Vec::new());
-        let mut next = 0;
-        while let Some(&heir) = heirs.get(next) {
-            for &(caller, _) in callers.get(heir).into_iter().flatten() {
-                let found = match functions[caller].public {
-                    true => &mut exported,
-                    false => &mut heirs,
-                };
-                if !found.contains(&caller) {
-                    found.push(caller);
-                }
-            }
-            next += 1;
-        }
-        let owned = |names: &[&str]| names.iter().map(|name| name.to_string()).collect();
-        unnamed.push(Unnamed {
-            effect: effect.into(),
-            path: path(name, source, effect, &causes),
-            heirs: owned(&heirs[1..]),
-            exported: owned(&exported),
+    let mut unnamed = Unnamed::default();
+    if !lacking.is_empty() {
+        let pair = |(name, effect): (&str, &str)| (name.to_owned(), effect.to_owned());
+        let from = causes
+            .iter()
+            .map(|(own, from)| (pair(*own), from.to_string()));
+        let callers = callers.iter().map(|(name, sites)| {
+            let sites = sites.iter().map(|(caller, _)| caller.to_string());
+            (name.to_string(), sites.collect())
         });
+        let public = functions.iter().filter(|(_, own)| own.public);
+        unnamed = Unnamed {
+            found: lacking.into_iter().map(pair).collect(),
+            causes: from.collect(),
+            callers: callers.collect(),
+            public: public.map(|(name, _)| name.clone()).collect(),
+        };
     }
     Ok((effects, reachable, unnamed))
 }
 
-/// A function or an operation that has the effect, and the calls that lead from it to the
-/// operation.
-fn way<'a>(
-    source: &'a str,
-    effect: &'a str,
-    causes: &BTreeMap<(&'a str, &'a str), &'a str>,
-) -> Vec<&'a str> {
-    let next = |source: &&'a str| causes.get(&(*source, effect)).copied();
-    std::iter::successors(Some(source), next).collect()
-}
-
-/// The same from a function that calls it, as a message names each part.
+/// The calls from a function to the operation that has the effect.
 fn path<'a>(
     name: &'a str,
     source: &'a str,
     effect: &'a str,
     causes: &BTreeMap<(&'a str, &'a str), &'a str>,
 ) -> Vec<String> {
-    let all = std::iter::once(name).chain(way(source, effect, causes));
+    let next = |source: &&'a str| causes.get(&(*source, effect)).copied();
+    let way = std::iter::successors(Some(source), next);
+    let all = std::iter::once(name).chain(way);
     all.map(|name| public_name(name).to_owned()).collect()
 }
 

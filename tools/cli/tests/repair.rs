@@ -5,6 +5,15 @@ use serde_json::{Value, json};
 use std::process::{Command, Output, Stdio};
 use std::{collections::BTreeMap, fs, path::Path, thread, time::Duration};
 
+/// How many files a build left. The Kit keeps its record of the last check there too.
+fn left(root: &Path) -> usize {
+    let Ok(files) = fs::read_dir(root.join("build")) else {
+        return 0;
+    };
+    let names = files.map(|file| file.unwrap().file_name());
+    names.filter(|name| name != ".checked").count()
+}
+
 const POLICY: &str = r#"entry = "main"
 
 [modules.main]
@@ -154,7 +163,7 @@ fn repaired(root: &Path, class: &str) -> Value {
     assert_eq!(after["ok"], true, "{after}");
     assert_eq!(after["applied"], id);
     assert_eq!(fs::read(root.join("aiv.toml")).unwrap(), manifest);
-    assert_eq!(fs::read_dir(root.join("build")).unwrap().count(), 0);
+    assert_eq!(left(root), 0);
     assert_ne!(after["base"], base);
     success(&run(root, &["check", "--json"]));
     found
@@ -886,6 +895,8 @@ fn a_refused_write_says_what_it_waited_for() {
 
     // Like every other output, the new file never leaves the project through a link.
     let other = tempfile::tempdir().unwrap();
+    // The check of the fixture made this folder.
+    fs::remove_dir_all(root.join("build")).unwrap();
     std::os::unix::fs::symlink(other.path(), root.join("build")).unwrap();
     rejected(&apply(root, &base, id), "B003");
     assert_eq!(files(root), before);

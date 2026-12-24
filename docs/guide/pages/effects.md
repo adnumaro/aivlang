@@ -125,14 +125,16 @@ This store lives in memory and is empty again the next time the program runs. A 
 
 ## When a private function does not say it
 
-The list `exports` in `aiv.toml` names the functions that other modules can call. All the others are *private*. An exported function has to name every effect, as `main` did above. The Kit can work out the effects of a private one, so it accepts a program in which they are missing. In this program two private functions name nothing:
+The list `exports` in `aiv.toml` names the functions that other modules can call. All the others are *private*. An exported function has to name every effect, as `main` did above. The Kit can work out the effects of a private one, so it accepts a program in which they are missing.
+
+It does ask you about an effect that you may not have expected. In this program `board` and `label` only build a string:
 
 ```aiv main
 main!Print,Write =
-  _ = remember("Map")
-  print("Done")
-remember title = keep("title", title)
-keep key text = store.put(key, text)
+  _ = store.put("title", "Map")
+  "Map" |> board print
+board title = "[" <> label(title) <> "]"
+label title = "To " <> title
 ```
 
 ```run
@@ -140,31 +142,59 @@ aivk check shop
 ```
 
 ```output
-E208 · main.keep has the effect Write (main.keep → aiv/store.put), and its header does not name it. So main.remember has it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.keep → aiv/store.put.
 OK · 1 module · 3 functions · types, architecture, and effects
 ```
 
-The first line of the output is a notice and not an error. It calls the first line of a function its *header*. It tells us what the program does because of that one call: not only `keep` writes, but also `remember` and in the end `main`. Then it asks whether we want that, because a change in a small function can reach further than we think. If we did not want `keep` to write, this is the moment to remove the call. If we did, there is nothing to do, and `aivk build` completes the first lines of `remember` and `keep`:
+Later somebody changes `label`, so that it also stores the title:
+
+```aiv main
+main!Print,Write =
+  _ = store.put("title", "Map")
+  "Map" |> board print
+board title = "[" <> label(title) <> "]"
+label title =
+  _ = store.put("label", title)
+  "To " <> title
+```
+
+```run
+aivk check shop
+```
+
+```output
+E208 · main.label has the effect Write (main.label → aiv/store.put), and at the last check it did not. So main.board has it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.label → aiv/store.put.
+OK · 1 module · 3 functions · types, architecture, and effects
+```
+
+The first line of the output is a question and not an error. It tells us what the program does because of that one call: not only `label` writes, but also `board`. A change in a small function can reach further than we think. If we did not want `label` to write, this is the moment to remove the call. If we did, there is nothing to do, and `aivk build` completes the first lines of `board` and `label`. The Kit calls such a line a *header*:
 
 ```run
 aivk build shop
 cat shop/src/main.aivl
-aivk check shop
 ```
 
 ```output
-E208 · main.keep has the effect Write (main.keep → aiv/store.put), and its header does not name it. So main.remember has it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.keep → aiv/store.put.
-Corrected src/main.aivl · 2 lines · headers of remember, keep
+Corrected src/main.aivl · 2 lines · headers of board, label
 Built · …
 main!Print,Write =
-  _ = remember("Map")
-  print("Done")
-remember title!Write = keep("title", title)
-keep key text!Write = store.put(key, text)
-OK · 1 module · 3 functions · types, architecture, and effects
+  _ = store.put("title", "Map")
+  "Map" |> board print
+board title!Write = "[" <> label(title) <> "]"
+label title!Write =
+  _ = store.put("label", title)
+  "To " <> title
 ```
 
-Now the notice is gone. If you name the effects of every function yourself, you never see it, and a notice always means that a function does something that nobody wrote down.
+The build did not ask again. The Kit asks once, in the first `aivk check`, `aivk run`, `aivk build` or `aivk bundle` that accepts the program after the change. So read what that command prints, also if a script runs it for you.
+
+The Kit asks only about a function that was there at the last check that it accepted, and only if the header does not name the effect. It does not ask in these cases:
+
+- The function is new or has a new name.
+- The project was never checked, or somebody deleted its `build` folder.
+- Another version of the Kit made the last check.
+- You run the program with `aivk single`, which has no project.
+
+The question is a help for the author and protects nothing. What a program may do is decided by the headers of the exported functions and by `aiv.toml`.
 
 A name without parameters needs `()` once it has an effect, and the build adds it to each use. It cannot do so inside a string such as `f"at $stamp"` or in the condition of a `case` row. There the Kit refuses the program and asks you to give the result a name first.
 
@@ -186,7 +216,7 @@ main!Print = "Lima" |> label print
 label town = "To " <> town
 ```
 
-The program runs without a notice, and `aivk build` takes the effect out. So after a build, the first line of a private function names exactly its effects. The one exception is a program that somebody [signed for](contracts.md): a build does not change its files, so there the notice stays.
+The program runs without a question, and `aivk build` takes the effect out. So after a build, the first line of a private function names exactly its effects. The one exception is a program that somebody [signed for](contracts.md): a build does not change its files.
 
 The first line of an exported function is a promise to the other modules, so the Kit never changes it. A build leaves this program as it is:
 

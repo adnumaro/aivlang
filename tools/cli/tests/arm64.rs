@@ -1,9 +1,18 @@
 //! Native builds require only the Kit, including on hosts without a cross toolchain.
 #![cfg(feature = "native")]
-use std::{fs, process::Command};
+use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const FLAGS: &[&str] = &["--target", "aarch64-linux", "--freestanding"];
+
+/// How many files a build left. The Kit keeps its record of the last check there too.
+fn left(root: &Path) -> usize {
+    let Ok(files) = fs::read_dir(root.join("build")) else {
+        return 0;
+    };
+    let names = files.map(|file| file.unwrap().file_name());
+    names.filter(|name| name != ".checked").count()
+}
 
 fn example(src: &str, grants: bool) -> TempDir {
     let dir = tempdir().unwrap();
@@ -354,5 +363,5 @@ fn a_private_term_that_only_the_output_holds_is_refused() {
         .unwrap();
     let message = String::from_utf8_lossy(&out.stderr);
     assert!(message.starts_with("P428"), "{message}");
-    assert_eq!(fs::read_dir(project.path().join("build")).unwrap().count(), 0);
+    assert_eq!(left(project.path()), 0);
 }

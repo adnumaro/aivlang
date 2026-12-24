@@ -1154,40 +1154,156 @@ fn noticed(dir: &TempDir, args: &[&str]) -> [String; 2] {
 }
 
 const CHAIN: &str = "a t = b(t)\nb t = c(t)\nc t = d(t)\nd t = trace(t)\n";
+const ASKED: &str = "E208 · main.d has the effect Trace (main.d → trace), and at the last check it did not. So main.c, main.b, main.a have it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.d → trace.\n";
+
+/// The project with the chain, before and after the edit of its last function.
+fn chain() -> [String; 2] {
+    let after = format!("main!Print,Trace = \"x\" |> a print\n{CHAIN}");
+    [after.replace("trace(t)", "t <> \"\""), after]
+}
+
+/// A project that the Kit accepted and that its author then edited.
+fn edited([before, after]: &[String; 2]) -> TempDir {
+    let dir = traced(before);
+    prints(&dir, &["check"]);
+    write(&dir, "src/main.aivl", after);
+    dir
+}
+
+/// What the next check asks.
+fn asks(dir: &TempDir) -> String {
+    noticed(dir, &["check"])[1].clone()
+}
 
 #[test]
-fn a_private_function_inherits_an_effect_and_the_kit_says_so_until_the_header_names_it() {
-    let source = format!("main!Print,Trace = \"x\" |> a print\n{CHAIN}");
-    let dir = traced(&source);
-    let notice = "E208 · main.d has the effect Trace (main.d → trace), and its header does not name it. So main.c, main.b, main.a have it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.d → trace.\n";
-    let [out, err] = noticed(&dir, &["check"]);
-    assert!(out.starts_with("OK · 1 module · 5 functions"), "{out}");
-    assert_eq!(err, notice);
-    assert_eq!(noticed(&dir, &["run"]), ["x\n", notice]);
+fn the_kit_asks_once_about_an_effect_that_an_edit_gave_to_a_function() {
+    let versions = chain();
+    for command in ["check", "run", "build"] {
+        let dir = edited(&versions);
+        assert_eq!(noticed(&dir, &[command])[1], ASKED, "{command}");
+        for next in ["check", "run", "build"] {
+            prints(&dir, &[next]);
+        }
+    }
+    let dir = edited(&versions);
     let [out, err] = noticed(&dir, &["check", "--json"]);
     let report: Value = serde_json::from_str(&out).unwrap();
     assert_eq!((&report["ok"], err.as_str()), (&json!(true), ""));
-    let message = notice.trim_end().trim_start_matches("E208 · ");
+    let message = ASKED.trim_end().trim_start_matches("E208 · ");
     assert_eq!(
         report["notices"],
-        json!([{"code":"E208","function":"main.d","effect":"Trace","path":["main.d","trace"],
+        json!([{"code":"E208","function":"main.d",
+            "effects":[{"effect":"Trace","path":["main.d","trace"]}],
             "inherited_by":["main.c","main.b","main.a"],"exported":["main.main"],"message":message}])
     );
-    assert_eq!(text(&dir, "src/main.aivl"), source);
-
-    let [out, err] = noticed(&dir, &["build"]);
-    assert!(
-        out.starts_with("Corrected src/main.aivl · 4 lines · headers of a, b, c, d\n"),
-        "{out}"
-    );
-    assert_eq!(err, notice);
-    let exact = source.replace(" t = ", " t!Trace = ");
-    assert_eq!(text(&dir, "src/main.aivl"), exact);
-    // The headers name it now, so nothing is left to say or to write.
-    assert!(!prints(&dir, &["build"]).contains("Corrected"));
-    assert_eq!(prints(&dir, &["run"]), "x\n");
     let report: Value = serde_json::from_str(&prints(&dir, &["check", "--json"])).unwrap();
     assert_eq!(report.get("notices"), None);
+    assert_eq!(text(&dir, "src/main.aivl"), versions[1]);
+
+    // The question is over, and the build still writes what the headers lack.
+    let built = prints(&dir, &["build"]);
+    assert!(
+        built.starts_with("Corrected src/main.aivl · 4 lines · headers of a, b, c, d\n"),
+        "{built}"
+    );
+    let exact = versions[1].replace(" t = ", " t!Trace = ");
+    assert_eq!(text(&dir, "src/main.aivl"), exact);
+    assert!(!prints(&dir, &["build"]).contains("Corrected"));
+    assert_eq!(prints(&dir, &["run"]), "x\n");
+}
+
+#[test]
+fn a_function_that_the_record_does_not_have_gets_no_question() {
+    let [before, after] = chain();
+    // No record, so nobody knows what is new.
+    assert_eq!(asks(&traced(&after)), "");
+    // A new function, and one with a new name.
+    let main = "main!Print,Trace = print(\"x\")\n".to_owned();
+    let new = "main!Print,Trace = print(d(\"x\"))\nd t = trace(t)\n".to_owned();
+    assert_eq!(asks(&edited(&[main, new.clone()])), "");
+    let old = new
+        .replace("trace(t)", "t")
+        .replace("d(", "e(")
+        .replace("\nd ", "\ne ");
+    assert_eq!(asks(&edited(&[old, new])), "");
+    // An old function that calls a new one gained the effect. The new one is on the path.
+    let through = after.replace("trace(t)", "n(t)") + "n t = trace(t)\n";
+    let err = asks(&edited(&[before, through]));
+    assert!(
+        err.starts_with("E208 · main.d has the effect Trace (main.d → main.n → trace), and at the last check it did not. So main.c, main.b, main.a have it too,"),
+        "{err}"
+    );
+    assert!(err.ends_with("remove the call main.d → main.n.\n"), "{err}");
+}
+
+#[test]
+fn a_record_that_the_kit_cannot_use_costs_a_question_and_nothing_else() {
+    let versions = chain();
+    let record = "build/.checked";
+    let good = {
+        let dir = edited(&versions);
+        fs::read(dir.path().join(record)).unwrap()
+    };
+    let mut flipped = good.clone();
+    flipped[40] ^= 1;
+    for bytes in [&flipped[..], &good[..50], b"", b"text"] {
+        let dir = edited(&versions);
+        fs::write(dir.path().join(record), bytes).unwrap();
+        assert_eq!(asks(&dir), "");
+        // The next record is a good one again.
+        write(&dir, "src/main.aivl", &versions[0]);
+        assert_eq!(asks(&dir), "");
+        write(&dir, "src/main.aivl", &versions[1]);
+        assert_eq!(asks(&dir), ASKED);
+    }
+    let dir = edited(&versions);
+    fs::remove_dir_all(dir.path().join("build")).unwrap();
+    assert_eq!(asks(&dir), "");
+    // A directory in its place, and a file in the place of the folder.
+    let dir = traced(&versions[1]);
+    fs::create_dir_all(dir.path().join(record).join("x")).unwrap();
+    assert_eq!(asks(&dir), "");
+    let dir = traced(&versions[1]);
+    write(&dir, "build", "");
+    assert_eq!(asks(&dir), "");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_written_stops_no_command() {
+    use std::os::unix::fs::PermissionsExt;
+    let versions = chain();
+    let mode = |path: &Path, mode| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let dir = traced(&versions[1]);
+    mode(dir.path(), 0o555);
+    let said = asks(&dir);
+    mode(dir.path(), 0o755);
+    assert_eq!(said, "");
+    // The old record stays, so the question comes back.
+    let dir = edited(&versions);
+    let build = dir.path().join("build");
+    mode(&build, 0o555);
+    let said = [asks(&dir), asks(&dir)];
+    mode(&build, 0o755);
+    assert_eq!(said, [ASKED, ASKED]);
+    // Nothing goes through a link.
+    let (dir, other) = (traced(&versions[1]), tempfile::tempdir().unwrap());
+    std::os::unix::fs::symlink(other.path(), dir.path().join("build")).unwrap();
+    assert_eq!(asks(&dir), "");
+    assert_eq!(fs::read_dir(other.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn a_refused_check_keeps_the_record() {
+    let [before, after] = chain().map(|text| text.replace("main!Print,Trace", "main!Print"));
+    let dir = edited(&[before, after]);
+    assert!(refusal(&dir, "check").starts_with("E201 · Trace exceeds the contract of main.main"));
+    write(&dir, "src/main.aivl", "main = ");
+    refusal(&dir, "check");
+    write(&dir, "src/main.aivl", &chain()[1]);
+    assert_eq!(asks(&dir), ASKED);
 }
 
 #[test]
@@ -1222,57 +1338,85 @@ fn an_inherited_effect_stops_once_at_the_exported_function_that_does_not_name_it
 }
 
 #[test]
-fn a_notice_stands_where_the_effect_enters() {
-    let says = |rows: &str| {
-        let dir = traced(&format!("main!Print,Trace = \"x\" |> b print\n{rows}"));
-        noticed(&dir, &["check"])[1].clone()
+fn a_question_stands_at_the_function_nearest_to_the_operation() {
+    let says = |before: &str, after: &str| {
+        let main = "main!Print,Trace = \"x\" |> b print\n";
+        asks(&edited(
+            &[before, after].map(|rows| format!("{main}{rows}")),
+        ))
     };
-    // It enters at the first function that does not name it.
-    assert_eq!(
-        says("b t = c(t)\nc t!Print = d(t)\nd t!Trace = trace(t)\n"),
-        "E208 · main.c has the effect Trace (main.c → main.d → trace), and its header does not name it. So main.b has it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.c → main.d.\n"
+    // The author named the effect in d, so the question is about c.
+    let err = says(
+        "b t = c(t)\nc t = d(t)\nd t = t\n",
+        "b t = c(t)\nc t = d(t)\nd t!Trace = trace(t)\n",
     );
-    // A function that names it does not count if it only gets it back from there.
-    let err = says("b t =\n  t == \"\" -> c(t)\n  _ -> d(t)\nc t!Trace = b(t)\nd t = trace(t)\n");
-    assert_eq!(
-        err,
-        "E208 · main.d has the effect Trace (main.d → trace), and its header does not name it. So main.b, main.c have it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.d → trace.\n"
+    assert!(
+        err.starts_with("E208 · main.c has the effect Trace (main.c → main.d → trace), and at the last check it did not. So main.b has it too, and the exported main.main performs it."),
+        "{err}"
     );
-    // Nothing calls it, or more functions than a line should name.
-    let dir = traced("main!Print = print(\"x\")\nd t = trace(t)\n");
-    let alone = "and its header does not name it. Is this intended?";
-    assert!(noticed(&dir, &["check"])[1].contains(alone));
+    assert!(err.ends_with("remove the call main.c → main.d.\n"), "{err}");
+    // Around a cycle, one edit is one question.
+    let cycle = "b t =\n  t == \"\" -> c(t)\n  _ -> d(t)\nc t = b(t)\nd t = t\n";
+    let err = says(cycle, &cycle.replace("d t = t", "d t = trace(t)"));
+    assert_eq!(err.lines().count(), 1, "{err}");
+    assert!(
+        err.contains(" So main.b, main.c have it too, and the exported"),
+        "{err}"
+    );
+    // A function that had the effect before is not in the list.
+    let some = "b t = trace(t) |> c d\nc t = d(t)\nd t = t\n".replace("trace(t) |> c d", "e(c(t))");
+    let some = some + "e t = trace(t)\n";
+    let err = says(&some, &some.replace("d t = t", "d t = trace(t)"));
+    assert!(
+        err.contains(" So main.c has it too, and the exported"),
+        "{err}"
+    );
+    // More functions than a line should name, and one that nothing calls.
     let callers = "bcefgh".chars().map(|name| format!("{name} t = d(t)\n"));
-    let rows = callers.collect::<String>() + "d t = trace(t)\n";
-    let err = says(&rows);
+    let rows = callers.collect::<String>() + "d t = t\n";
+    let err = says(&rows, &rows.replace("d t = t", "d t = trace(t)"));
     assert!(
         err.contains(" and 2 more have it too, and the exported"),
         "{err}"
     );
-    // One for each effect, also around a cycle, and one function can have both parts.
-    let err = says(
-        "b t =\n  t == \"\" -> print(t)\n  _ -> c(t)\nc t =\n  t == \"x\" -> trace(t)\n  _ -> b(t)\n",
+    let err = says("b t = t\nd t = t\n", "b t = t\nd t = trace(t)\n");
+    assert!(
+        err.contains("at the last check it did not. Is this intended?"),
+        "{err}"
     );
-    let all: Vec<_> = err.lines().collect();
-    assert_eq!(all.len(), 2, "{err}");
-    let print = "E208 · main.b has the effect Print (main.b → print), and its header does not name it. So main.c has it too, and the exported main.main performs it.";
-    let trace = "E208 · main.c has the effect Trace (main.c → trace), and its header does not name it. So main.b has it too, and the exported main.main performs it.";
-    assert!(all.iter().any(|line| line.starts_with(print)), "{err}");
-    assert!(all.iter().any(|line| line.starts_with(trace)), "{err}");
+}
+
+#[test]
+fn two_effects_of_one_function_are_one_question() {
+    let main = "main!Print,Read,Write = \"7\" |> arrive show print\nshow found = case found\n  Ok(text) -> text\n  Error(Nil) -> \"nothing\"\n";
+    let says = |rows: &str| {
+        let dir = alone(&format!("{main}arrive id = Ok(id)\n"));
+        grant(&dir, "\"aiv/store\"", "\"Read\", \"Write\"");
+        prints(&dir, &["check"]);
+        write(&dir, "src/main.aivl", &format!("{main}{rows}"));
+        asks(&dir)
+    };
+    let body = "id =\n  _ = store.put(id, \"Map\")\n  store.get(id)\n";
+    assert_eq!(
+        says(&format!("arrive {body}")),
+        "E208 · main.arrive has the effects Read (main.arrive → aiv/store.get) and Write (main.arrive → aiv/store.put), and at the last check it had none of them. So the exported main.main performs them. Is this intended? If it is, do nothing, because aivk build writes them in the headers, or name them there. If it is not, remove the calls main.arrive → aiv/store.get and main.arrive → aiv/store.put.\n"
+    );
+    let err = says(&format!("arrive id = visit(id)\nvisit {body}"));
+    assert_eq!(err.lines().count(), 1, "{err}");
+    assert!(
+        err.ends_with("remove the call main.arrive → main.visit.\n"),
+        "{err}"
+    );
 }
 
 #[test]
 fn a_name_without_parameters_that_gets_an_effect_gets_parentheses_too() {
     let mark = "mark = trace(\"x\")\n";
     let dir = traced(&format!("main!Print,Trace = print(mark)\n{mark}"));
-    let [out, err] = noticed(&dir, &["build"]);
+    let out = prints(&dir, &["build"]);
     assert!(
         out.starts_with("Corrected src/main.aivl · 2 lines · header of mark\n"),
         "{out}"
-    );
-    assert!(
-        err.contains("its header does not name it. So the exported main.main performs it. Is this"),
-        "{err}"
     );
     assert_eq!(
         text(&dir, "src/main.aivl"),
@@ -1336,17 +1480,9 @@ fn a_program_from_stdin_is_corrected_too() {
     );
     assert!(err.starts_with("T001 · zz does not exist."), "{err}");
     assert!(err.contains("<stdin>:3:9"), "{err}");
-    // No build writes these headers, so the notice does not speak of one.
+    // Without a folder there is no record, so there is no question.
     let helper = "main!Print = say(\"x\")\nsay t = print(t)\n";
-    let said = "main.say has the effect Print (main.say → print), and its header does not name it. So the exported main.main performs it. Is this intended? If it is, do nothing, or name it in the headers. If it is not, remove the call main.say → print.";
-    let [out, err] = single(&["single"], helper);
-    assert_eq!((out, err), ("x\n".into(), format!("E208 · {said}\n")));
-    let [out, err] = single(&["single", "--check", "--json"], helper);
-    let report: Value = serde_json::from_str(&out).unwrap();
-    assert_eq!(
-        (&report["notices"][0]["message"], err.as_str()),
-        (&json!(said), "")
-    );
+    assert_eq!(single(&["single"], helper), ["x\n", ""]);
     let traced = source.replace("!Print", "!Trace,Print");
     let [_, err] = single(&["single", "--check"], &traced);
     assert!(

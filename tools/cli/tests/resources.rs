@@ -327,14 +327,13 @@ fn conditional_store_effects_and_context_follow_exact_permissions() {
             .unwrap()
             .contains("Write<chapters>")
     );
-    // A private function gets the write, and the Kit says so.
+    // A private function gets the write.
     let inherits = project(
         COMMIT_ONLY,
         "main = Nil\npeek req!Read<chapters> = chapters.commit(req)",
     );
-    let notices = &report(&inherits, &["check"], None)["notices"];
-    assert_eq!(notices[0]["function"], "main.peek");
-    assert_eq!(notices[0]["effect"], "Write<chapters>");
+    let effects = &report(&inherits, &["inspect"], None)["effects"];
+    assert_eq!(effects["main.peek"], budget);
 }
 
 #[test]

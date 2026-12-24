@@ -2,6 +2,20 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- The Kit asks about an effect only when a change gave it to a function that was there before. After `aivk check`, `aivk run`, `aivk build` or `aivk bundle` accepts a project, the Kit keeps in the `build` folder which effects each function has. The next of these commands compares the program with that. Until now it asked about every private function whose header did not name an effect, also about one that was just written.
+
+- It asks once. The command that prints `E208` also renews what the Kit keeps, so the next command does not ask again. A refused program changes nothing there. If the `build` folder is deleted, damaged or cannot be written, the commands work as always, and at most a question gets lost or comes twice.
+
+- A function that got several effects gets one question that names all of them. In `aivk check --json`, an entry of `notices` has a list `effects`, each with its `effect` and `path`, in place of the two single fields.
+
+- `aivk build` also asks when it writes the corrections of a program that only lacks the signature on a [contract](docs/guide/pages/contracts.md). Until now it wrote the effect into the header there without a question.
+
+- `aivk single` does not ask, because it has no project to compare with.
+
+- `aivk check` and `aivk run` now create the `build` folder of a project if it is missing. A new project already keeps that folder out of Git.
+
 ## 0.3.0-dev.23
 
 This version changes no command and no rule of the language. It documents what a built program does with each definition, and it adds an example and a test that show it.

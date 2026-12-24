@@ -1887,7 +1887,7 @@ fn answered(root: &Path, sent: Map<String, Value>, types: &str) -> Map<String, V
     let build = fs::read_dir(root.join("build")).unwrap();
     let artifact = build
         .map(|entry| entry.unwrap().path())
-        .find(|path| path.is_file())
+        .find(|path| path.extension().is_some_and(|end| end == "escript"))
         .unwrap();
     let mut out = Command::new("escript")
         .arg(script)

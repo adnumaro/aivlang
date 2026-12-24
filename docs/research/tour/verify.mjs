@@ -84,7 +84,7 @@ for (const {id,lesson,v,files} of cases(lessons)) {
     } else if (lesson.output !== undefined) {
       const r = lesson.manifest ? run(['run'],cwd,lesson.stdin && withLF(lesson.stdin)) : run(['single'],cwd,input);
       assert.equal(r.status,0,r.stderr);
-      assert.equal(r.stderr,v?.notice ? withLF(v.notice) : '');
+      assert.equal(r.stderr,'');
       assert.equal(r.stdout,(v?.output ?? lesson.output) + '\n');
       results[id] = {stdout:r.stdout};
       executed++;

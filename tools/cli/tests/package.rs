@@ -218,10 +218,12 @@ fn nested_entry_longer_than_a_single_filename_still_builds_and_runs() {
         .output()
         .unwrap();
     assert!(built.status.success(), "{built:?}");
-    let files = fs::read_dir(root.join("build"))
-        .unwrap()
-        .collect::<Result<Vec<_>, _>>()
-        .unwrap();
+    let files = fs::read_dir(root.join("build")).unwrap();
+    // The Kit keeps its record there too.
+    let files: Vec<_> = files
+        .map(Result::unwrap)
+        .filter(|file| file.file_name() != ".checked")
+        .collect();
     assert_eq!(files.len(), 1);
     let artifact = files[0].path();
     assert!(

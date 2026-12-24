@@ -1226,7 +1226,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "An exported function has an effect that its header does not name. The message shows the calls that lead to it. If the function is meant to have the effect, name it in its header, as in main!Print = print(text). If it is not, remove the call at the end of that path. If the header has to stay as it is, as with aivk fill, use an operation without that effect."
         }
         "E208" => {
-            "A private function has an effect that its header does not name. The message shows the calls that lead to the effect, the private functions that have it too and the exported functions that perform it. Is the effect intended in all of them? If it is, do nothing, because aivk build writes it in the headers of the private functions, or name it there. If it is not, remove the first call of the path. The program is accepted in both cases. A file that an operator signed keeps its headers."
+            "An edit gave a private function an effect that its header does not name. The message shows the calls that lead to it and the functions that have it too. Is the effect intended in all of them? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the first call of the path. The program is accepted in both cases. The Kit asks once. It does not ask about a new function, and aivk single never asks."
         }
         "E204" => {
             "The Kit does not know the effects of the function that the message names, so it refuses every call to it. Call another operation. aivk context MODULE lists the operations that a module can call, with their effects."

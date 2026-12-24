@@ -25,6 +25,15 @@ fn decision(rule: &str) -> TempDir {
     project(RULE, &[("app", app), ("rule", rule), ("domain", PEOPLE)])
 }
 
+/// How many files a build left. The Kit keeps its record of the last check there too.
+fn left(root: &Path) -> usize {
+    let Ok(files) = fs::read_dir(root.join("build")) else {
+        return 0;
+    };
+    let names = files.map(|file| file.unwrap().file_name());
+    names.filter(|name| name != ".checked").count()
+}
+
 /// The report, or the diagnostic after checking its code.
 fn check(root: &Path, cases: &str, against: Option<&Path>, code: Option<&str>) -> Value {
     let file = tempfile::NamedTempFile::new().unwrap();
@@ -39,7 +48,7 @@ fn check(root: &Path, cases: &str, against: Option<&Path>, code: Option<&str>) -
     }
     let out = cmd.output().unwrap();
     assert_eq!(out.status.success(), code.is_none(), "{out:?}");
-    assert!(!root.join("build").exists());
+    assert_eq!(left(root), 0);
     let (data, other) = if let Some(code) = code {
         let error: Value = serde_json::from_slice(&out.stderr).unwrap();
         assert_eq!(error["code"], code, "{error}");
@@ -55,6 +64,10 @@ fn duplicate(from: &Path, to: &Path) {
     fs::create_dir_all(to).unwrap();
     for entry in from.read_dir().unwrap() {
         let entry = entry.unwrap();
+        // Another test can have checked the project in its place.
+        if entry.file_name() == "build" {
+            continue;
+        }
         let to = to.join(entry.file_name());
         if entry.file_type().unwrap().is_dir() {
             duplicate(&entry.path(), &to);

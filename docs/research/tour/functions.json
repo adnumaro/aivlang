@@ -581,8 +581,7 @@
           {
             "code": "announce text =",
             "kind": "corrected",
-            "notice": "E208 · main.announce has the effect Print (main.announce → print), and its header does not name it. So the exported main.main performs it. Is this intended? If it is, do nothing, or name it in the headers. If it is not, remove the call main.announce → print.",
-            "note": "The helper prints without saying so. The Kit prints a notice, and a build writes the effect."
+            "note": "The helper prints without saying so. The Kit works out the effect, and a build writes it."
           },
           {
             "code": "announce text ! Print =",

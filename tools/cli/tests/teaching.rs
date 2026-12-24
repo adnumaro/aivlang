@@ -98,6 +98,7 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert!(unknown.contains("does not know the effects"));
     let notice = success(dir.path(), &["teach", "--error", "E208"]);
     assert!(notice.contains("The program is accepted"));
+    assert!(notice.contains("It does not ask about a new function, and aivk single never asks."));
     assert!(notice.contains("Is the effect intended in all of them? If it is, do nothing"));
     assert!(notice.contains("If it is not, remove the first call of the path."));
     assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("[inputs]"));

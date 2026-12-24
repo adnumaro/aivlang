@@ -684,7 +684,7 @@ fn a_build_leaves_a_signed_file_as_it_is() {
         assert_eq!(desk.read("src/main.aivl"), source);
     }
 
-    // The same for a header that does not name an effect, so its notice stays too.
+    // The same for a header that does not name an effect.
     let helper = "main!Print = say(\"x\")\nsay text = print(text)\n";
     desk.write("src/main.aivl", helper);
     desk.sign();
@@ -694,12 +694,26 @@ fn a_build_leaves_a_signed_file_as_it_is() {
             ok && said.contains("Kept src/main.aivl as signed"),
             "{said}"
         );
-        assert!(
-            said.contains("E208 · main.say has the effect Print"),
-            "{said}"
-        );
         assert_eq!(desk.read("src/main.aivl"), helper);
     }
+
+    // A build that only lacks the signature writes the header, so it asks before that.
+    let edited = "main!Print = say(\"x\")\nsay text = loud(text)\nloud text = print(text)\n";
+    let before = edited.replace("loud text = print(text)", "loud text = text");
+    desk.write("src/main.aivl", &before);
+    desk.sign();
+    assert!(desk.kit(&["build"]).0);
+    desk.write("src/main.aivl", edited);
+    let (ok, said) = desk.kit(&["build"]);
+    assert!(!ok && said.contains("U011"), "{said}");
+    assert!(
+        said.contains("E208 · main.loud has the effect Print (main.loud → print), and at the last check it did not. So main.say has it too,"),
+        "{said}"
+    );
+    assert!(desk.read("src/main.aivl").contains("loud text!Print ="));
+    desk.sign();
+    let (ok, said) = desk.kit(&["build"]);
+    assert!(ok && !said.contains("E208"), "{said}");
 
     // Another text has no approval. The build leaves the corrected one for the operator.
     desk.write("src/main.aivl", &source.replace("\"x\"", "\"y\""));

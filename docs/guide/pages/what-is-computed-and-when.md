@@ -254,7 +254,6 @@ escript shop/build/main.escript
 ```
 
 ```output
-E208 · main.left has the effect Read (main.left → aiv/store.get), and its header does not name it. So the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.left → aiv/store.get.
 Corrected src/main.aivl · 3 lines · header of left
 Built · …
 main!Print,Read,Write =
@@ -268,7 +267,7 @@ left!Read = case store.get("seats")
 3 then 2
 ```
 
-`aivk` saw that `left` reads the store and [asked whether we meant it](effects.md#when-a-private-function-does-not-say-it). The build then wrote `!Read` after the name and `()` at each use. A definition with an effect is never a constant. Each `left()` reads the store again, and that is why the two uses give different answers.
+`aivk` saw that `left` reads the store. So the build wrote `!Read` after the name and `()` at each use. If `left` had been a value at the last check, `aivk` would also have [asked whether we meant the change](effects.md#when-a-private-function-does-not-say-it). A definition with an effect is never a constant. Each `left()` reads the store again, and that is why the two uses give different answers.
 
 ## In short
 

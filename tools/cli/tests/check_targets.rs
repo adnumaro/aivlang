@@ -1,7 +1,16 @@
 //! check-targets without a Linux ARM64 to run on. These cases end before any
 //! program starts, so they need no Docker, socket or database. The runs on
 //! both targets are replayed by bench/arm64/targets/check.sh.
-use std::{path::Path, process::Command};
+use std::{fs, path::Path, process::Command};
+
+/// How many files a build left. The Kit keeps its record of the last check there too.
+fn left(root: &Path) -> usize {
+    let Ok(files) = fs::read_dir(root.join("build")) else {
+        return 0;
+    };
+    let names = files.map(|file| file.unwrap().file_name());
+    names.filter(|name| name != ".checked").count()
+}
 
 fn check(project: &str, cases: &str) -> std::process::Output {
     let root = Path::new("../..");
@@ -12,7 +21,7 @@ fn check(project: &str, cases: &str) -> std::process::Output {
         .arg(root.join(cases))
         .output()
         .unwrap();
-    assert!(!root.join(project).join("build").exists());
+    assert_eq!(left(&root.join(project)), 0);
     out
 }
 

@@ -13,6 +13,15 @@ const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const TERM: &str = concat!("zor", "blat");
 const NONE: &str = "Stop and ask the operator for the list.";
 
+/// How many files a build left. The Kit keeps its record of the last check there too.
+fn left(root: &Path) -> usize {
+    let Ok(files) = fs::read_dir(root.join("build")) else {
+        return 0;
+    };
+    let names = files.map(|file| file.unwrap().file_name());
+    names.filter(|name| name != ".checked").count()
+}
+
 /// A list whose second line holds the term.
 fn list(term: &str) -> (TempDir, PathBuf) {
     let dir = tempdir().unwrap();
@@ -112,7 +121,7 @@ fn each_place_of_a_project_is_searched() {
             &["deploy", "--postgres", "app", "--dry-run"], &["evidence"]] {
             refused(&kit(Some(&terms), root, args), &["P428", &place]);
         }
-        assert!(!root.join("build").exists() && !root.join("out").exists());
+        assert!(left(root) == 0 && !root.join("out").exists());
     }
     // The contracts beside the manifest are optional, so no example holds both.
     for name in ["product.toml", "decision.json"] {
@@ -152,7 +161,7 @@ fn a_term_that_only_the_output_holds_is_refused() {
     fs::write(root.join("aiv.toml"), manifest.replace("\"main\"\n", "\"one/two\"\n").replace("[modules.main]", "[modules.\"one/two\"]")).unwrap();
     accepted(&kit(Some(&terms), root, &["check"]));
     refused(&kit(Some(&terms), root, &["build"]), &["P428", "build/[hidden] · part 2 of the path itself"]);
-    assert_eq!(fs::read_dir(root.join("build")).unwrap().count(), 0);
+    assert_eq!(left(root), 0);
 
     // A generated file, in the program and in a bundle.
     let (_keep, terms) = list("one@two");

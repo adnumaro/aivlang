@@ -26,6 +26,15 @@ macro_rules! files {
         [$(($file, include_str!($source))),*]
     };
 }
+/// How many files a build left. The Kit keeps its record of the last check there too.
+fn left(root: &Path) -> usize {
+    let Ok(files) = fs::read_dir(root.join("build")) else {
+        return 0;
+    };
+    let names = files.map(|file| file.unwrap().file_name());
+    names.filter(|name| name != ".checked").count()
+}
+
 /// The gateway example before anybody recorded its provider.
 const FILES: [(&str, &str); 7] = files![
     "aiv.toml" from "../../../examples/gateway/aiv.toml",
@@ -3746,7 +3755,7 @@ fn the_manifest_is_no_way_around_a_key() {
                 operator.run(root, args),
                 "Nobody can sign for a destination",
             );
-            assert!(!root.join("build").exists() && !out.exists(), "{args:?}");
+            assert!(left(root) == 0 && !out.exists(), "{args:?}");
         }
     }
     // The author's own check passes and says what is missing. No other command
@@ -3764,7 +3773,7 @@ fn the_manifest_is_no_way_around_a_key() {
     for args in commands {
         let (ok, said) = environment(root, args, None);
         assert!(
-            !ok && said.contains("U011") && !root.join("build").exists(),
+            !ok && said.contains("U011") && left(root) == 0,
             "{args:?} {said}"
         );
     }
@@ -3810,7 +3819,7 @@ fn nothing_that_can_send_is_made_without_an_approval() {
     for args in commands {
         held(secret(root, args, None), "trusts no key");
         held(secret(root, args, Some(&trust)), "0 of 1 approvals");
-        assert!(!root.join("build").exists() && !out.exists(), "{args:?}");
+        assert!(left(root) == 0 && !out.exists(), "{args:?}");
     }
     operator.sign(root, "alice");
     assert!(secret(root, &["build"], Some(&trust)).0);

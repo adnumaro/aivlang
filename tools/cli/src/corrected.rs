@@ -36,7 +36,7 @@ pub struct Corrections {
     /// Each module and private function whose effects the Kit wrote in the header.
     headers: Vec<(String, String)>,
     /// What the headers did not name before that.
-    pub(crate) unnamed: Vec<Unnamed>,
+    pub(crate) unnamed: Unnamed,
 }
 
 type Likely = (String, usize, Option<String>);

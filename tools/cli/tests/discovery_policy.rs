@@ -2,6 +2,15 @@
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 
+/// How many files a build left. The Kit keeps its record of the last check there too.
+fn left(root: &Path) -> usize {
+    let Ok(files) = fs::read_dir(root.join("build")) else {
+        return 0;
+    };
+    let names = files.map(|file| file.unwrap().file_name());
+    names.filter(|name| name != ".checked").count()
+}
+
 fn project(policy: &str, modules: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     fs::write(dir.path().join("aiv.toml"), policy).unwrap();
@@ -78,7 +87,7 @@ secret n = n * 2",
         ],
     );
     expect(dir.path(), "app.estimate", &["--name", "denied"], &["none"]);
-    assert!(!dir.path().join("build").exists());
+    assert_eq!(left(dir.path()), 0);
 }
 
 #[test]

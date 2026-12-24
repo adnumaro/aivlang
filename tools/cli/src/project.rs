@@ -73,7 +73,7 @@ pub struct Checked {
     /// The private functions whose header names other effects than they have, with the edit.
     pub(crate) headers: Vec<(String, Edit)>,
     /// The effects that private functions have and do not name.
-    pub(crate) unnamed: Vec<effects::Unnamed>,
+    pub(crate) unnamed: effects::Unnamed,
     /// Where an equation still lacks an expression.
     pub holes: Vec<Hole>,
     /// The names that a source writes without their module.

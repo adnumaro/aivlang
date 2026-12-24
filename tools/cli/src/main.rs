@@ -49,6 +49,7 @@ mod terms;
 mod project;
 mod protocol;
 mod readings;
+mod record;
 mod repair;
 #[cfg(feature = "server")]
 mod repartition;
@@ -627,6 +628,14 @@ fn create(path: &Path) -> Result<(), Diagnostic> {
     show::whole(shown!["Created project in ", at(path)]);
     Ok(())
 }
+
+/// The questions of an accepted program.
+fn ask(notices: &[effects::Notice]) {
+    for notice in notices {
+        show::refusal(effects::GAINED, &notice.message().into(), None);
+    }
+}
+
 fn execute(
     cmd: &Action,
     matches: &clap::ArgMatches,
@@ -906,10 +915,18 @@ fn execute(
             _ => return Err(unsigned),
         };
         if fits.is_ok() && app.contracts.signable() {
+            // The headers name each effect after this, so it is the last chance to ask.
+            ask(&record::Record::renew(root, &app));
             app.corrections.write(root)?;
         }
         return Err(unsigned);
     }
+    let notices = match cmd {
+        Check { .. } | Build { .. } | Bundle { .. } | Run { .. } => {
+            record::Record::renew(root, &app)
+        }
+        _ => Vec::new(),
+    };
     if matches!(
         cmd,
         Check { json: false, .. } | Build { .. } | Bundle { .. } | Run { .. }
@@ -917,9 +934,7 @@ fn execute(
         for note in app.contracts.notes() {
             show::warn(note);
         }
-        for unnamed in &app.corrections.unnamed {
-            show::refusal(effects::UNNAMED, &unnamed.message(true).into(), None);
-        }
+        ask(&notices);
     }
     #[cfg(feature = "server")]
     if matches!(
@@ -1017,9 +1032,8 @@ fn execute(
             external::report(&app, &mut info);
             app.replies.report(&app, &mut info);
             app.contracts.report(&mut info);
-            let unnamed = &app.corrections.unnamed;
-            if !unnamed.is_empty() {
-                let notices: Vec<_> = unnamed.iter().map(|own| own.report(true)).collect();
+            if !notices.is_empty() {
+                let notices: Vec<_> = notices.iter().map(effects::Notice::report).collect();
                 info["notices"] = json!(notices);
             }
             show::json(&info)
