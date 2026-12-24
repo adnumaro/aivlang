@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.20',
+  version: '0.3.0-dev.21',
   status: 'Development build',
-  notesDigest: '36948877943b101af2bf677ae9c4c0748d9d73f9e8b4dbd35eff3bc232d3d947'
+  notesDigest: 'fc88975fb18b280e8c714a91fe8e3c9a532aad132d0e76ea10ac75f01734eb6b'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Forms of other languages</h3>
-        <p>The Kit accepts a form of another language when it can mean only one thing in Aiv. <code>and</code>, <code>match</code>, an <code>if</code> over several lines with its <code>else</code>, <code>[x, ...rest]</code> and <code>("a", 1)</code> run, and <code>aivk build</code> rewrites each of them in Aiv syntax. A build also takes comments and import lines away, because the program is the same without them. A form that can mean two things stays refused. One is <code>n // 2</code>, where the end of the line is a comment in one language and a division in another.</p>
+        <h3>An if that returns</h3>
+        <p>Until this version the Kit refused some programs and printed their complete correction in the message. It now accepts most of them. An <code>if</code> may have a <code>return</code> in each branch. An <code>if</code> that returns needs no <code>else</code>, because the lines below it say what happens otherwise. <code>aivk build</code> rewrites both as rows. <code>Stage::Paid</code>, <code>match names with</code> and a last row without <code>_ -&gt;</code> are accepted too. A message prints a complete line to write only if nothing is left for the author to decide.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>A build takes the comments out of a file, and the Kit keeps no copy of them. <code>div</code>, <code>mod</code> and <code>&amp;</code> stay refused, because each can mean two things. An <code>if</code> without <code>else</code> stays refused, because the other result is missing. A <code>return</code> before the last line stays refused, because Aiv has no such step. No AI agent has tried this version, so nobody has measured whether it saves an agent any attempts at correcting a program.</p>
+        <p>A build takes the comments out of a file, and the Kit keeps no copy of them. An <code>if</code> with neither an <code>else</code> nor a <code>return</code> stays refused, because only its author knows the other result. A <code>return</code> inside the value of a name stays refused, because it would skip the lines below it. <code>div</code>, <code>mod</code> and <code>&amp;</code> stay refused, because each can mean two things. No trial has measured yet whether the corrections save an AI agent any attempts at correcting a program.</p>
       </div>
     </div>
   </div>
