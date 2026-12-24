@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.23',
+  version: '0.3.0-dev.24',
   status: 'Development build',
-  notesDigest: 'a54aa46a228a107c2c3b4777d89c7427a472a0e29aae8dc27a1575af2b7e07a6'
+  notesDigest: '323b1e54a68e5f724900a2093659881a20d284fcc8fdf260b358884318cc92ab'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>What is computed and when</h3>
-        <p>The documentation has a <a href="docs/what-is-computed-and-when.html">new page</a> about what a built program does with each definition. If the build can work out a value from what is written in its module, the built program holds the value, and a use computes nothing. A value that needs a function that calls itself, a long function of its own module or a function of another module is computed again at each use. The page names one exception. This version changes no command and no rule of the language.</p>
+        <h3>A question about a new effect</h3>
+        <p>An effect is something that a function does besides returning a result, such as writing data. <code>aivk</code>, the command-line tool of Aiv, asks whether an effect is intended when a private function does not name it. A private function is one that other modules cannot call. From this version on it asks only when a change gave the effect to a function that was already there, and it asks once. For that it keeps in the <code>build</code> folder of the project which effects each function had when it last accepted the project. A function that somebody just wrote gets no question. A function that got several effects gets one question that names all of them. The page <a href="docs/effects.html#when-a-private-function-does-not-say-it">Effects</a> has an example.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>Nothing reports a costly value that a program computes many times. The new page describes only a program built for the Erlang virtual machine, and nobody has checked what the JavaScript and ARM64 targets do with a definition. The Erlang compiler decides which calls the build works out, and the test checks that only for the values of one example.</p>
+        <p>Only the first <code>aivk check</code>, <code>aivk run</code>, <code>aivk build</code> or <code>aivk bundle</code> that accepts the changed program asks. So the question is lost if a script runs that command and drops what it prints. An effect that somebody added by mistake before the first accepted check never leads to a question. After somebody deletes the <code>build</code> folder or installs another version of <code>aivk</code>, the next check does not ask. If a program of yours reads <code>aivk check --json</code>, change it: each entry of <code>notices</code> now has a list <code>effects</code> in place of the fields <code>effect</code> and <code>path</code>.</p>
       </div>
     </div>
   </div>
