@@ -1,0 +1,64 @@
+Cargo.toml
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 8
+docs/research/current.md
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 3
+  s_99de0b69f91ee2::t_d385c64742a807 5
+docs/research/tour.md
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 3
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 3,279
+  s_99de0b69f91ee2::t_191c2ecae16a79 280
+packages/postgres/README.md
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 3
+CHANGELOG.md
+  s_99de0b69f91ee2::t_d385c64742a807 19,23,25
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 5
+docs/guide/pages/syntax-reference.md
+  s_99de0b69f91ee2::t_d385c64742a807 129
+pages/README.md
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 69
+pages/versions.json
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 2
+docs/research/handoff.md
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 28
+docs/research/README.md
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 32
+README.md
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 5
+docs/research/status.md
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 3,7
+  s_99de0b69f91ee2::t_d385c64742a807 9,11
+pages/render.mjs
+  s_99de0b69f91ee2::t_33dc8f83afc6ae 5,166
+  s_99de0b69f91ee2::t_d385c64742a807 7,167,171
+Cargo.lock
+  s_99de0b69f91ee2::t_d5a337d3381ed1 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+docs/guide/live.json
+  s_99de0b69f91ee2::t_c5d0d763ffbf26 2-16
+docs/research/Aiv-tour.sha256
+  s_99de0b69f91ee2::t_69ab7630aef5af 1
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_f09f676cd90ac4 1
+docs/research/tour/adapter-evidence.json
+  s_99de0b69f91ee2::t_940320ffc76bd9 2
+docs/research/tour/evidence.json
+  s_99de0b69f91ee2::t_a36eeb5409b931 2-3
+docs/research/tour/native-evidence.json
+  s_99de0b69f91ee2::t_eb1634a1c72990 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e91d0515ad79e7d8314578a4607adf901100277",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
