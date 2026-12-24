@@ -1,0 +1,21 @@
+compiler/transition/src/form/lower.rs
+  s_8556525fa5ece8::t_d082e2d2771b43 413-418
+tools/cli/tests/transitions.rs
+  s_8556525fa5ece8::t_7681af0a97346d 177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7b2c0fb42ea49ffb7755e821175255ff10b5dcce",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
