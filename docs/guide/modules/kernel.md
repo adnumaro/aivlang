@@ -2,7 +2,7 @@
 
 The types, values and operators that every Aiv module has without an import.
 
-Aiv has no module called `kernel`. This page gathers what belongs to the language itself, and you always write it without a module name. The syntax around it, such as `case` and decision rows, has its own page, [Kernel forms](kernel-forms.md).
+Aiv has no module called `kernel`. This page lists what belongs to the language itself. You always write these names without a module name. The syntax around it, such as `case` and decision rows, has its own page, [Kernel forms](kernel-forms.md).
 
 The functions `print` and `trace` are not here. You also write them without a module name, but a module needs permission to use them. They belong to [aiv/console](aiv-console.md) and [aiv/observe](aiv-observe.md).
 

@@ -2,11 +2,15 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.17
 
-- A name for a value inside a function is written `total = price + 2`, exactly as at the top of a file. Until now it was `let total = price + 2`. Aiv has one way to write each thing, so the word `let` is refused, and the message prints the line without it: `P007 · A name needs no let. Write total = price + 2`. `let` stays reserved, so nothing can have that name. All programs, lessons and pages of this repository use the new form. The frozen chapters of the product book keep the old one.
+This version removes the word `let` from the language.
 
-- A function whose last line only gives a name to a value has no result. The error now says so, and names the usual slip, which is `n = 1` where `n == 1` was meant.
+- A name for a value inside a function is written `total = price + 2`, exactly as at the top of a file. Until now it was `let total = price + 2`. `let` stays a reserved word, so nothing can have that name.
+- A line that starts with `let` is refused, and the message prints the line without it: `P007 · A name needs no let. Write total = price + 2`.
+- A function whose last line only gives a name to a value has no result. The error now says so. It also points to `==`, in case `n = 1` was written where `n == 1` was meant.
+- All programs, lessons and pages of this repository use the new form: 1,811 lines in 140 of the 319 Aiv files. The files shrink from 391,511 to 384,267 bytes, which is 1.9 %. In tokens of `o200k_base` they shrink from 140,730 to 138,919, which is 1.3 %. The frozen chapters of the product book keep the old form.
+- The product book no longer prints the current version above a frozen chapter.
 
 ## 0.3.0-dev.16
 
