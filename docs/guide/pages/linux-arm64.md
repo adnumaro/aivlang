@@ -40,6 +40,8 @@ aivk build shop --target aarch64-linux --freestanding
 Built Linux ARM64 · shop/build/main.elf
 ```
 
+`--target` names the system. `--freestanding` says that the file has to run without Erlang or any other library. Both options are required for this target.
+
 The Kit writes the instructions and the file by itself. It does not use an assembler, a linker or a C compiler.
 
 On Linux ARM64 you can run `shop/build/main.elf` directly. On another computer, Docker can do it. Any image for ARM64 is good, because the file needs nothing from it. We take the one that `aivk dev` uses:

@@ -52,7 +52,7 @@ These lessons are part of `aivk`, so they always describe the version that you a
 
 ## The meaning of a message
 
-Every message of the Kit starts with a code. This command explains it, and it works outside a project too:
+Every error message of the Kit starts with a code. This command explains it, and it works outside a project too:
 
 ```run
 aivk teach --error T006
@@ -80,7 +80,7 @@ price.discount(Int,Bool)->Int
 price.total(Int)->Int
 ```
 
-The first line has the parameters with their types, and the result. The last ones are the functions that `bill` is allowed to call. The card stays this short when the program has a hundred modules more, as long as this function does not use them.
+The first line has the parameters with their types, and the result. The last ones are the functions that `bill` is allowed to call. The answer stays as short when the program has a hundred more modules, as long as this function does not use them.
 
 ## Finding a function
 

@@ -2,7 +2,7 @@
 
 @kit packages
 
-In this guide a program uses functions that somebody wrote in another language. Aiv runs on the same virtual machine as Erlang, Elixir and Gleam, but a program cannot load any package that it likes.
+In this guide a program uses functions that somebody wrote in another language. Aiv runs on the same virtual machine as Erlang, Elixir and Gleam, but a program cannot load just any package.
 
 ## Why not every package
 
@@ -14,6 +14,16 @@ Aiv knows what each function may do because it follows every call. It cannot do 
 | [aiv/external/gleam_string](aiv-external-gleam-string.md) | `reverse`, `uppercase` | `gleam_stdlib`, written in Gleam |
 
 There is no way to add another one from a project. They work in console programs and not in services.
+
+## Installing the packages
+
+The packages are not part of the Kit. When a project uses one of these modules, this command installs its package next to `aivk`:
+
+```sh
+aivk prepare shop
+```
+
+It downloads the fixed version, compares it with a checksum and compiles it. For that it needs Elixir for `decimal` and Gleam for `gleam_stdlib`. With `--plan` it only says what is missing.
 
 ## Using them
 
@@ -54,17 +64,7 @@ WARNING gleam_stdlib@0.65.0 Hex advisory check skipped. Release unverified.
 
 `0.1` and `0.2` make exactly `0.3`, because `decimal` does not work with floats. Every function returns a `Result`, so a failure in the package reaches the program as `Error(Nil)`.
 
-The two warnings are about the last lines of `aiv.toml`, which we explain below.
-
-## Installing the packages
-
-The packages are not part of the Kit. This command installs the ones that a project needs, next to `aivk`:
-
-```sh
-aivk prepare shop
-```
-
-It downloads the fixed version, compares it with a checksum and compiles it. For that it needs Elixir for `decimal` and Gleam for `gleam_stdlib`. With `--plan` it only says what is missing.
+The two warnings are about the last lines of `aiv.toml`, which we explain in the next section.
 
 ## Published warnings
 

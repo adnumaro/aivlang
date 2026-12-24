@@ -22,6 +22,8 @@ Five principles follow from that goal and guide the design of the language. They
 
 When an application gains features that have nothing to do with an operation, changing that operation should not take more reading than before. There is a limit. If a new rule does affect the operation, the agent has to see it, even if it makes the context longer.
 
+In this sentence, and in the messages of Aiv, a *contract* is what the program declares about an operation: its types, its effects and what it may call.
+
 ### Derive what the contract already determines
 
 > Every decision the compiler can resolve correctly and deterministically should disappear from the code the AI needs to write.

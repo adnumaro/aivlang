@@ -65,7 +65,7 @@ The three answers that `run` gives by itself.
 
 What to do with an event.
 
-`Read` replies with the current state and changes nothing. `Deny` refuses the event with a code. `Change` accepts it, with the number of the event and the version that it is based on.
+`Read` replies with the current state and the code `success`, and changes nothing. `Deny` refuses the event with a code. `Change` accepts it, with the number of the event and the version that it is based on.
 
 ## Functions
 

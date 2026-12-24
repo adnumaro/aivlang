@@ -20,7 +20,7 @@ The total is 30
 
 To build an order, we give each field its value after a colon. To read a field, we write a dot and its name. As we saw in [Functions](functions.md#types), a function that reads a field has to name the type of its parameter.
 
-Fields go by name, and their order does not matter. Aiv refuses values without names, because two of them could be swapped and nobody would notice:
+Fields go by name, and their order does not matter. If a type has two or more fields, Aiv refuses values without names, because two of them could be swapped and nobody would notice:
 
 ```aiv
 Ticket(from String, to String)

@@ -75,6 +75,8 @@ An expression that is not valid never matches, and neither does one longer than 
 
 Checks whether the string has something besides white space.
 
+Here the non-breaking space counts as white space too, although `trim` leaves it in place.
+
 ```values
 text.nonblank(" a ")
 !text.nonblank(" \n\t")

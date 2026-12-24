@@ -146,7 +146,9 @@ Writes an integer of eight bytes.
 
 ### str
 
-Reads the string at an address.
+Treats an address as a string.
+
+It has to be the address of a string as Aiv keeps it: eight bytes with its length, then the text in UTF-8 and a zero byte. `ptr` gives such an address. Nothing is copied or checked.
 
 ### sys
 

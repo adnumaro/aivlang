@@ -18,7 +18,7 @@ These assumptions are about who writes a program in Aiv and how much work it tak
 
 **Why we think so.** The programs are short, the Kit finds many mistakes before anything runs, and the messages say what to write instead.
 
-**What we have seen so far.** The trials that we have do not support it. In the latest one, agents that had never seen Aiv wrote a program that uses three public services. All of them delivered the right output, in Aiv and in TypeScript. Those who used Aiv needed about five times as many input tokens, and roughly between a sixth and a third of those went into learning the language. The model already knew TypeScript. In earlier trials with small programs, Aiv needed more text than Go and Python, and about the same as Gleam when both had the same library.
+**What we have seen so far.** The trials that we have do not support it. In the latest one, agents that had never seen Aiv wrote a program that uses three public services. All of them delivered the right output, in Aiv and in TypeScript. Those who used Aiv needed about five times as many input tokens, and roughly between a sixth and a third of those went into learning the language. If we also count the agents that approved the contracts, an accepted program in Aiv cost about seven times as many. The model already knew TypeScript. In earlier trials with small programs, Aiv needed more text than Go and Python, and about the same as Gleam when both had the same library.
 
 **What would settle it.** Give new tasks to agents that have not seen them, in Aiv and in another language with an equally good library. Count everything for each accepted change: lessons, failed attempts, repairs and tools.
 
@@ -42,7 +42,7 @@ This one is our example in [What counts as an assumption](what-counts-as-an-assu
 
 **Why we think so.** Most tasks use a small part of the language.
 
-**What we have seen so far.** In our latest trial, new agents did not stay with the lessons. They also opened chapters of the product book, and that took between two and nine times as much reading as the lessons. One of them searched and read only parts, and delivered the same result as one that read whole files. We have not compared them with agents that read a manual first.
+**What we have seen so far.** In our latest trial, new agents did not stay with the lessons. They also opened documents of the repository, such as its README and chapters about research, and that took between two and nine times as much reading as the lessons. One of them searched and read only parts, and delivered the same result as one that read whole files. We have not compared them with agents that read a manual first.
 
 **What would settle it.** The same tasks with both ways of learning, counting all that was read until the change was accepted.
 
@@ -54,4 +54,4 @@ This one is our example in [What counts as an assumption](what-counts-as-an-assu
 
 **What we have seen so far.** For one change to a rule, the Kit gave the same short description in a project with 3 modules and in one with 67. We do not know what a new agent would read besides that, or whether it would miss something.
 
-**What would settle it.** The same change in a small and in a large program, made by agents that see neither beforehand, recording every file that they open and every obligation that they miss.
+**What would settle it.** The same change in a small and in a large program, made by agents that see neither beforehand, recording every file that they open and every rule or permission of the program that they overlook.

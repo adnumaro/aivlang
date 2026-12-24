@@ -113,7 +113,7 @@ sign seats =
 T001 · Expected Bool and found Int.
 ```
 
-`Nil` is a type with a single value, which is also written `Nil`. It says that there is nothing to tell, as when a search finds nothing. It is not a condition, and a value of another type is never `Nil`. We use it in the guide on [results and errors](results-and-errors.md).
+`Nil` is a type with a single value, which is also written `Nil`. It says that there is nothing to report, as when a search finds nothing. It is not a condition, and a value of another type is never `Nil`. We use it in the guide on [results and errors](results-and-errors.md).
 
 ## Strings
 

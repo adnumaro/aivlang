@@ -10,7 +10,7 @@ A program that calls another service needs to know its address, which credential
 
 So the description lives in files of its own, in the folder `contracts`. Another person or another agent reads it and signs it, with a key that the author does not have. Without the signature, the program can talk to a test server on the same machine and to nothing else.
 
-## What belongs in a contract
+## Where each answer is written
 
 | Question | Where the answer is |
 |---|---|
@@ -110,7 +110,7 @@ OK · 1 module · 1 function · types, architecture, and effects · no recorded 
 
 The project is correct. The Kit adds two remarks. *Claimed* lists what we say about the service and no stored answer shows. *Advisory* says that the author has finished, and that the next step belongs to somebody else.
 
-An operator can record real answers of the service with `aivk contract record`. Then `check` compares them with the types, and the list of claims gets shorter.
+The *operator* is the person who runs the program and holds its credential. They can record real answers of the service with `aivk contract record`. Then `check` compares them with the types, and the list of claims gets shorter.
 
 ## Using it in the program
 
@@ -137,7 +137,7 @@ charge_told_status reply Charge = case reply.status
   Failed -> "failed " <> reply.id
 ```
 
-Look at the last two rows. `Unsent` means that the request never left the machine, so it is safe to try again. `Unknown` means that it left and there is no clear answer. The payment may have been made. A program has to decide what to do in that case, and sending it again could charge twice.
+Look at the last two rows of `charge_told`. `Unsent` means that the request never left the machine, so it is safe to try again. `Unknown` means that it left and there is no clear answer. The payment may have been made. A program has to decide what to do in that case, and sending it again could charge twice.
 
 ## Signing
 
@@ -152,7 +152,7 @@ Created alice.key · Only its holder may read it.
 Public half, for the trust file of an operator: alice …
 ```
 
-An operator writes down which keys count, and how many signatures are needed. `PUBLIC` stands for the key that the command printed:
+The operator writes down which keys count, and how many signatures are needed. One person can be operator and approver, and the messages of the Kit call both the operator. `PUBLIC` stands for the key that the command printed:
 
 ```text trust.txt
 project shop
@@ -182,7 +182,7 @@ The program. Open each of these files:
 Nothing is signed. To approve exactly this, add --expect …
 ```
 
-After reading it, and the files that it names, the approver repeats the command with the number at the end:
+After reading it, and the files that it names, the approver repeats the command and adds the option `--expect` from the last line. `DIGEST` stands for its value:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal gateway shop --key alice.key --expect DIGEST

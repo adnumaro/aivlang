@@ -1,6 +1,6 @@
 # Access and roles
 
-In this guide we decide who can read, write and find each record. All of it is in `aiv.toml`, so a person can approve it without reading the program.
+In this guide we decide who can read, write and find each record. The rules are in `aiv.toml`, so a person can approve them without reading the program. Who has which role is in [a file of its own](#where-people-come-from).
 
 This is not the job of a [contract](contracts.md). A contract describes a service outside our program. The table `access` describes our own, and a person confirms it when they [activate the roles](#where-people-come-from).
 
@@ -12,7 +12,7 @@ A person has a role for each record, and not one for the whole service:
 - An **editor** reads the fields listed for editors and members, and writes where `aiv.toml` says so.
 - A **member** reads the fields listed for members.
 
-The table `access` puts each field under the role that needs it least:
+The table `access` puts each field under the lowest role that may read it:
 
 ```toml
 [encryption]
@@ -210,6 +210,17 @@ OK · 2 modules · 1 function · types, architecture, and effects
 ["/chapters/{key}","/chapters/{key}/publish"]
 ```
 
-The service adds the address `publish`. An editor can use it when two editors have approved exactly the current version. The author of that version and the owner do not count, and neither of them can publish it. If the text changes, the approvals start again from zero.
+The service adds the address `publish`. An editor can use it when two editors have approved exactly the current version. The author of that version and the owner do not count, and neither of them can publish it.
+
+The service has no address for approving. The operator collects the approvals and writes them in the directory, next to the roles for that record. This is the part for one chapter, whose key is `intro`:
+
+```json identity.json
+{"records": {"intro": {
+  "owner": "alice", "members": ["eva"], "editors": ["bob", "cam", "dan"],
+  "revision": 1, "approvals": ["bob", "cam"]
+}}}
+```
+
+Then they activate the directory with `aivk grants`, as after any change of roles. If the text changes, there is a new version, and the approvals of the old one do not count.
 
 @checks tools/cli/tests/access_offline.rs, tools/cli/tests/access_roles.rs, just publication-check

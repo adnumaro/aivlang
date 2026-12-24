@@ -72,7 +72,7 @@ Here `wrap` receives `"To Lima"` as its `line`. Inside these parentheses you can
 
 ## Building a value inside a chain
 
-The name of a type with a single field works like a function, so it can take part in a chain:
+A name that builds a value from a single part works like a function, so it can take part in a chain. Here that name is `Held`. The next guides explain the [`case`](decision-rows-and-case.md#case) and the [type](declaring-types.md) of this example:
 
 ```aiv
 Seat = Free | Held(String)

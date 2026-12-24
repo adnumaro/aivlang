@@ -12,7 +12,7 @@ In this guide we take a service from the project to a machine where people use i
 aivk bundle shop --out build/shop
 ```
 
-The machine that runs it needs Erlang/OTP 29 and nothing else of Aiv. The file does not contain the key, a password or the list of people. This command checks that it can start there, without connecting to anything:
+The result is `build/shop/app.escript`. Copy it to the machine that runs the service, which needs Erlang/OTP 29 and nothing else of Aiv. The file does not contain the key, a password or the list of people. This command checks that it can start there, without connecting to anything:
 
 ```sh
 ./app.escript --check
@@ -43,7 +43,18 @@ The deployment login is not needed any more. Do not leave it on the machine of t
 
 ## HTTPS
 
-Without more, the service listens with plain HTTP and only on the same machine. For other machines it needs a certificate, and a small file that names it:
+By default, the service listens with plain HTTP and only on the same machine. For other machines it needs a certificate, and a small file that names it:
+
+```json https.json
+{
+  "bind": "192.0.2.10",
+  "host": "tasks.example.com",
+  "cert_file": "/run/aiv/chain.pem",
+  "key_file": "/run/aiv/server.pem"
+}
+```
+
+`bind` is the address of the machine on which the service listens, and `host` is the name that people use, which has to be in the certificate. The option `--https` takes the path of that file:
 
 ```sh
 ./app.escript --postgres shop --port 8443 --https /run/aiv/https.json
@@ -59,7 +70,7 @@ If the shape of the records changes, the new version needs tables of its own. Th
 
 ## Several databases
 
-A service with [documents](lists-and-documents.md#documents-with-a-version-of-their-own) can divide its projects among 2 to 8 PostgreSQL servers. Each project lives in one of them. `aiv.toml` names them:
+A service with [documents](lists-and-documents.md#documents-with-a-version-of-their-own) can divide its records, such as the boards of this example, among 2 to 8 PostgreSQL servers. Each board lives in one of them. `aiv.toml` names them:
 
 ```toml
 [encryption]
@@ -94,7 +105,7 @@ Column(id String, name String)
 main next Board = next.title != ""
 ```
 
-The Kit can tell where a project will go, without connecting to any of them:
+The Kit can tell where a board will go, without connecting to any of them:
 
 ```run
 aivk placement shop --postgres boards --key trip
@@ -106,7 +117,7 @@ aivk placement shop --postgres boards --key garden
 {"algorithm":"aiv/shards/v1","namespace":"boards","shard":"east"}
 ```
 
-With `rebalance = true`, `aivk rebalance` moves projects from one server to another while the service keeps answering. The servers have to be decided before the first deployment. If one fails, its projects are unavailable until it returns.
+With `rebalance = true`, `aivk rebalance` moves boards from one server to another while the service keeps answering. The servers have to be decided before the first deployment. If one fails, its boards are unavailable until it returns.
 
 ## Linux images
 

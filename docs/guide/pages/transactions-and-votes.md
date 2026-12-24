@@ -31,23 +31,39 @@ It returns `Commit` or `Reject` with a reason. These two come from [aiv/tx](aiv-
 
 Let's read the rule. A new task has to be open. A task that exists can only go from open to done, with all its other fields as they were. `Task(..old, status: Done)` is the only version that it accepts, so nobody can change the title along the way.
 
+There is a shorter form for a service with the table `access`, when the rule needs only the new record. `main next Task = next.title != ""` returns `True` to accept. Some of the next guides use it.
+
 ## Trying it
 
-We start the service with `aivk dev shop` and store a task. Then we try to change its title, and after that we finish it:
+We start the service with `aivk dev shop` and store a task. Then we try to change its title:
 
 ```live
 curl -q --config $owner -X PUT $url --data '{"id": "create", "version": 0, "value": {"title": "Build shelves", "status": "Open", "effort": 9, "notes": ""}}'
 curl -q --config $owner -X PUT $url --data '{"id": "rename", "version": 1, "value": {"title": "Build a table", "status": "Open", "effort": 9, "notes": ""}}'
-curl -q --config $owner -X PUT $url --data '{"id": "finish", "version": 1, "value": {"title": "Build shelves", "status": "Done", "effort": 9, "notes": ""}}'
 ```
 
 ```output
 {"commit":true,"id":"create","key":"demo","version":1}
 {"error":"denied"}
-{"commit":true,"id":"finish","key":"demo","version":2}
 ```
 
 The reason of a `Reject` stays inside. The person who asks gets the same answer as for any other refusal.
+
+## Two people at once
+
+Each request says which version it has seen. If somebody else has stored a new one since then, the request is refused. Here the rule would accept the change, because the task goes from open to done. But the first request says version 0, as if there were no task yet:
+
+```live
+curl -q --config $owner -X PUT $url --data '{"id": "early", "version": 0, "value": {"title": "Build shelves", "status": "Done", "effort": 9, "notes": ""}}'
+curl -q --config $owner -X PUT $url --data '{"id": "finish", "version": 1, "value": {"title": "Build shelves", "status": "Done", "effort": 9, "notes": ""}}'
+```
+
+```output
+{"error":"denied"}
+{"commit":true,"id":"finish","key":"demo","version":2}
+```
+
+The service handles the changes of one task one after the other, so two people cannot both be right about the same version.
 
 ## Asking again
 
@@ -64,20 +80,6 @@ curl -q --config $owner $url
 ```
 
 We get the receipt of the first time, and the task is still at version 2. The service did not vote again or store anything new. So use a new `id` for a new request, and keep it when you repeat one.
-
-## Two people at once
-
-Each request says which version it has seen. If somebody else has stored a new one since then, the request is refused:
-
-```live
-curl -q --config $owner -X PUT $url --data '{"id": "late", "version": 1, "value": {"title": "Build shelves", "status": "Done", "effort": 9, "notes": ""}}'
-```
-
-```output
-{"error":"denied"}
-```
-
-The service handles the changes of one task one after the other, so two people cannot both be right about the same version.
 
 ## Who does what
 

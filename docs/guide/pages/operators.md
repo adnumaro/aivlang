@@ -2,21 +2,21 @@
 
 This page lists every operator of Aiv, from the one that binds most tightly to the one that binds least.
 
-| Operators | Work with | Result |
-|---|---|---|
-| `!` and `-` before a value | `Bool`, `Int` | the same type |
-| `*` `/` `%` | `Int` | `Int` |
-| `*.` `/.` | `Float` | `Float` |
-| `+` `-` | `Int` | `Int` |
-| `+.` `-.` | `Float` | `Float` |
-| `<>` | `String` | `String` |
-| `<` `<=` `>` `>=` | `Int` | `Bool` |
-| `<.` `<=.` `>.` `>=.` | `Float` | `Bool` |
-| `==` `!=` | two values of the same type | `Bool` |
-| `&&` | `Bool` | `Bool` |
-| `||` | `Bool` | `Bool` |
+| Level | Operators | Work with | Result |
+|---|---|---|---|
+| 1 | `!` and `-` before a value | `Bool`, `Int` | the same type |
+| 2 | `*` `/` `%` | `Int` | `Int` |
+| 2 | `*.` `/.` | `Float` | `Float` |
+| 3 | `+` `-` | `Int` | `Int` |
+| 3 | `+.` `-.` | `Float` | `Float` |
+| 4 | `<>` | `String` | `String` |
+| 5 | `<` `<=` `>` `>=` | `Int` | `Bool` |
+| 5 | `<.` `<=.` `>.` `>=.` | `Float` | `Bool` |
+| 6 | `==` `!=` | two values of the same type | `Bool` |
+| 7 | `&&` | `Bool` | `Bool` |
+| 8 | `||` | `Bool` | `Bool` |
 
-Operators of the same row or level go from left to right. Parentheses change the order:
+Operators of the same level go from left to right. Parentheses change the order:
 
 ```values
 2 + 3 * 4 == 14

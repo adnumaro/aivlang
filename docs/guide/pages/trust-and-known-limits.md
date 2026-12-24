@@ -41,7 +41,7 @@ None of this says that a program does what you wanted. A rule can have the right
 
 ### Services
 
-- A service works with one PostgreSQL server for each project. If that server fails, nothing takes its place.
+- Each record lives on a single PostgreSQL server. If that server fails, nothing takes its place.
 - A service does not limit how many requests each person makes.
 - Each kind of service supports some shapes of data and not others. The guides say which.
 - The pages that a service renders edit one record at a time.
@@ -51,14 +51,14 @@ None of this says that a program does what you wanted. A rule can have the right
 
 - The database sees more than the encrypted record: its size, its version, when it is used and the columns that you ask for.
 - Keys arrive in environment variables. There is no connection with a service that keeps keys.
-- An audit describes one moment. It does not repeat the decisions.
+- `aivk audit` [compares the database with the project](storage-keys-and-audit.md#checking) at one moment. It does not check again whether each stored change was right.
 - Events that a service writes for its operator can be lost. They are not a record of who read what.
 
 ### Outside services
 
 - The client speaks HTTP/1.1 over IPv4, with answers in JSON and a token as the credential.
 - A program can call a service. There is no support for notices that the service sends on its own, such as one about a payment.
-- Nothing starts the deliveries at a fixed time, and nobody is told when one needs a person. You have to run the command and read its answer.
+- Nothing starts the [queue of deliveries](delivery-and-recovery.md#running-it) at a fixed time, and nobody is told when a delivery needs a person. You have to run `aivk dispatch` and read its report.
 - A contract cannot limit a value, such as the highest amount of a payment.
 - The path of a call cannot hold some characters, such as a colon. A text with one has to be an input, and the contract then allows any text there.
 - The review of a contract shows each recorded answer in full, so it can be too long to read with care.

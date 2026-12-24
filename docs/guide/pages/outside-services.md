@@ -118,7 +118,9 @@ An answer that you have stored does not change when the service does. If the ser
 
 ## What the host checks
 
-The program does not open a connection. The host does it, and it accepts only HTTPS with a valid certificate for the name in the description. It does not follow a redirect. An answer that is too long, or that repeats the credential, does not reach the program.
+The program does not open a connection. The *host* does it, which is the part of Aiv that runs the program. It is not the field `host` of the form, which names the other service. The host of Aiv accepts only HTTPS with a valid certificate for the name in the description, and it does not follow a redirect.
+
+An answer that is too long ends as `Unknown`. So does an answer that repeats the credential in a value that the program reads. If the credential is in another part of the answer, the host leaves that part out.
 
 Outside our own tests, console programs have called three public services this way. Nobody has tried it with a service that takes payments.
 

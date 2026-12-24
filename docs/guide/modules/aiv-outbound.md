@@ -17,14 +17,14 @@ Why the outcome is not known.
 - `TooLarge`: the answer was longer than the description allows.
 - `RecordFull`: the answer arrived, but the record that should keep it would be too large. This happens only in [a queue](delivery-and-recovery.md).
 - `Unexpected`: the answer does not have the shape that we described.
-- `Status`: the service answered with a status code that nobody described.
+- `Status`: the service answered with a status code that the contract does not list.
 
 ### Outcome
 
 The result of a call.
 
 - `Answered` has the answer in `reply`.
-- `Refused` has the status code, and in `refusal` what the service said.
+- `Refused` means that the service answered with one of the status codes that the [contract](contracts.md#filling-in-the-form) lists in `refuse`, so it did nothing. It has that code, and in `refusal` what the service said.
 - `Unsent` has a reason. Nothing left the machine, so it is safe to try again.
 - `Unknown` has a cause. The request left, and it may have worked.
 

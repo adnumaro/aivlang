@@ -188,7 +188,7 @@ Each document also has a room. A client that listens to `$url/columns/todo/event
 |---|---|---|
 | A change can touch | anything in the project | one document |
 | The rule sees | the whole project | one document |
-| Two people in different parts | wait for each other | do not |
+| Two people in different parts | the second one can be refused, and has to try again with the new version | do not affect each other |
 | A reference to another part | is checked | is checked, to a whole document |
 
 Start with one record if the project is small. `aivk repartition` can divide it later. That needs a pause of the service.

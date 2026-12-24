@@ -17,6 +17,10 @@ author_vote = true
 delivery = "inbox"
 ```
 
+`minimum` is how many reviews a publication needs. With `distinct`, two reviews by the same person count once. With `current`, a review counts only for the text that was reviewed. `author_vote` says whether authors may review their own text, and `delivery` where the notice of a publication goes.
+
+A file can also have the tables `identity`, for how people sign in, and `document`, for who can read each part. The [product file](https://github.com/adnumaro/aivlang/blob/v{{version}}/examples/review/product.toml) of an example in the repository has all three.
+
 ```run
 aivk advise shop
 ```
@@ -82,7 +86,7 @@ Approval comparison · {…,"direction":"mixed",…}
 S003 · Product review blocked. Resolve findings before proceeding.
 ```
 
-The new version asks for two reviews instead of one, which sounds stricter. But it also accepts reviews of an older text. The last line says `mixed`: a single current review is no longer enough, and two old ones now are.
+The new version asks for two reviews instead of one, which sounds stricter. But it also accepts reviews of an older text. The line that starts with `Approval comparison` says `mixed`: a single current review is no longer enough, and two old ones now are.
 
 ## Open questions
 

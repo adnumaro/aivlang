@@ -1,6 +1,6 @@
 # Operation
 
-These assumptions are about services that run for real people. So far, every service in Aiv has run in tests and examples.
+These assumptions are about services that run for real people. So far, services in Aiv have run only in tests and examples.
 
 ## Deliveries work with a real provider
 

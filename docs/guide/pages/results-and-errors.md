@@ -20,7 +20,7 @@ show result = case result
 4 seats / Sorry, not a number of seats
 ```
 
-The type of this result is `Result(Int, String)`: the type of the value first, then the type of the reason. To reach the number, `show` has to go through a `case`, and a `case` covers both rows. So nobody can use the value and forget that it may be missing.
+The type of this result is `Result(Int, String)`: the type of the value first, then the type of the reason. To reach the number, `show` has to go through a `case`, and a `case` has to cover both `Ok` and `Error`. So nobody can use the value and forget that it may be missing.
 
 ## Reasons with a type
 
@@ -149,4 +149,4 @@ show result = case result
 There is nobody to share with
 ```
 
-The functions so far compute a value and do nothing else, apart from printing. The next guide is about functions that do.
+The functions so far compute a value and do nothing else, apart from printing. The next guide is about functions that do more.

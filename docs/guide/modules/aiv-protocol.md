@@ -37,7 +37,7 @@ answer generation current =
 applied / too late
 ```
 
-The screen starts at generation 4 and opens again, so it is at 5. An answer for generation 5 counts, and one for generation 4 does not.
+The screen starts at generation 4 and opens again, so the view is at 5. When the answer arrives, the program tells `reply` which generation the screen has at that moment. If it says 5, the answer counts. If it says 4, the numbers do not agree, and the answer is worth nothing.
 
 Aiv finds the other mistakes before the program runs. If we forget to close the view:
 
@@ -116,7 +116,9 @@ main key next Reservation prior =
 OK · 2 modules · 2 functions · types, architecture, and effects
 ```
 
-`begin` opens the vote on the new record, and `commit` and `cancel` close it. The guide on transactions explains the rest of this program.
+`begin` opens the vote on the new record, and `commit` and `cancel` close it. The guide on [transactions and votes](transactions-and-votes.md) explains the rest of this program.
+
+Most rules do not need this module. They return one of the two values of [aiv/tx](aiv-tx.md), and that is the answer. Use this one if the rule has several steps and you want Aiv to check that each path votes once.
 
 ## Types
 
@@ -130,7 +132,7 @@ Permission to read the record of a transaction. `borrow` returns one.
 
 ### Request
 
-A question that a view has asked. It has to get an answer or be dropped.
+A question that a view has asked. It ends with an answer or with `drop`. It also ends when its view is closed or opened again.
 
 ### Transaction
 
@@ -144,7 +146,9 @@ An open screen, with a name and a generation. It has to be closed.
 
 ### ask
 
-Asks a question for a view.
+Opens a question for a view and returns it as a `Request`.
+
+Pass the request to `reply` when the answer arrives, or to `drop` if you no longer need it.
 
 ### begin
 
@@ -190,4 +194,4 @@ Opens the view again, with the next generation. The old view and its questions s
 
 Answers a question, if the view is still current.
 
-The third argument is the generation that the screen has now. If it is not the generation of the view, the result is `Error(Expired)`. Otherwise it is `Ok` with the last argument.
+It takes the view, the question, a generation and the answer. The generation is the one that the screen has when the answer arrives, and the program has to know it. If it is the generation of the view, the result is `Ok` with the answer. If not, it is `Error(Expired)`.

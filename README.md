@@ -32,7 +32,7 @@ E201 · Print exceeds the contract of main.greeting (main.greeting → print).
 
 The [website](https://adnumaro.github.io/aivlang/) shows the same pages with a menu. After [building the Kit](#build-and-run), `just guide` writes them to `pages/build/aivlang/docs`.
 
-How we found out what the documentation says is in the [product book](docs/research/README.md), with the trials, the [ideas](docs/research/ideas.md) and the [roadmap](docs/research/roadmap.md). The [changelog](CHANGELOG.md) records each version.
+The research behind the documentation is in the [product book](docs/research/README.md), with the trials, the [ideas](docs/research/ideas.md) and the [roadmap](docs/research/roadmap.md). The [changelog](CHANGELOG.md) records each version.
 
 ## Build and run
 
@@ -99,7 +99,7 @@ bin/aivk dev workshop
 
 To install a service on a database of your own, use a dedicated PostgreSQL 19 database and two logins. The owner creates the login of the service with `CREATE ROLE aiv_booking LOGIN NOINHERIT` and sets its password with `\password aiv_booking`. Use SCRAM-SHA-256 and a password of 1–1,024 printable ASCII bytes. Never give that login CREATE, a role membership or access to other schemas.
 
-The [storage contract](examples/booking/aiv.toml) of the booking example names the variable `AIV_SECRET`. It holds **32 random bytes written as 64 hexadecimal digits**. For a test, `export AIV_SECRET="$(openssl rand -hex 32)"` is enough. For anything else, keep a copy outside the database, because without the key the history is lost. No secret goes into `aiv.toml`, the repository or the arguments of a command.
+The file [aiv.toml](examples/booking/aiv.toml) of the booking example names the variable `AIV_SECRET`, which holds the key that encrypts the records. The key is **32 random bytes written as 64 hexadecimal digits**. For a test, `export AIV_SECRET="$(openssl rand -hex 32)"` is enough. For anything else, keep a copy outside the database, because without the key nobody can read the records. No secret goes into `aiv.toml`, the repository or the arguments of a command.
 
 The deployer reads `AIV_ADMIN_DATABASE_URL` and the service reads `AIV_DATABASE_URL`, both in the form `postgresql://user:password@127.0.0.1:port/database`.
 
@@ -122,7 +122,7 @@ The guides on [storage, keys and audit](docs/guide/pages/storage-keys-and-audit.
 - `just offline` runs the compiler and Kit suites that need no sockets.
 - `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` to a disposable database, or let Docker start a temporary PostgreSQL 19.
 - `just guide` runs the new or changed examples of the documentation and writes its pages. `just guide-check` runs all that need no service, and `just guide-live` runs the ones that need Docker or another Kit.
-- `just guard-check` runs six deliberately incorrect programs through the [comparison of string decisions](docs/research/evidence.md#literal-emission-and-string-guards).
+- `just guard-check` tests how Aiv compiles [decisions about strings](docs/research/evidence.md#literal-emission-and-string-guards). It adds an error to six programs and passes only if it notices all six.
 - `just postgres-restore` rehearses a recovery from an encrypted backup in a temporary cluster.
 - `just observe` runs four [public document cases](bench/observer/README.md) against a fresh PostgreSQL 19.
 
@@ -132,16 +132,16 @@ The guides on [storage, keys and audit](docs/guide/pages/storage-keys-and-audit.
 
 | Component | Responsibility |
 | --- | --- |
-| [Kit](tools/cli/src/main.rs), [frontend](compiler/frontend/) and [compiler core](compiler/core/Cargo.toml) | Check contracts, lower equations and resolve calls |
+| [Kit](tools/cli/src/main.rs), [frontend](compiler/frontend/) and [compiler core](compiler/core/Cargo.toml) | Check a program and translate it for the backends |
 | [BEAM backend](backends/beam/) and [runtime](runtime/beam/) | Generate Erlang and run workers on OTP |
 | [Core](packages/core/), [collections](packages/collections/) and [JSON](packages/json/) | Supply the standard modules and codecs |
-| [Transition compiler](compiler/transition/Cargo.toml) | Shared checked plans and the optional `aivc` CLI |
+| [Transition compiler](compiler/transition/Cargo.toml) | Compile a function that moves amounts between balances to a native program, with the command `aivc` |
 | [Server](packages/server/) and [HTTP](packages/http/) | Generate typed routes, implement the HTTP listener and own transactions |
 | [PostgreSQL](packages/postgres/README.md) | Provide the Kit's administrative client and the embedded service client |
-| [BEAM adapters](packages/adapters/) | Install reviewed libraries for explicit console imports |
+| [BEAM adapters](packages/adapters/) | Give console programs three functions from a Gleam and an Elixir package |
 | [Linux packaging](packaging/linux/Dockerfile) | Build the Kit, server or complete toolchain image |
 
-The [workspace map](docs/research/workspace.md) has the limits between projects and how to [select a Kit](docs/research/workspace.md#select-a-kit) with only the parts that a project needs. Clients for the browser, Linux ARM64 programs and [Aiv UI](packages/ui/INSTALL.md) are [experiments](docs/guide/pages/browser-clients.md).
+The Kit is one command, `aivk`, and it can be built in several variants. One has no parts for services, and others add an experimental target. The [workspace map](docs/research/workspace.md) describes the boundaries between the components and [which variant a project needs](docs/research/workspace.md#select-a-kit). Clients for the browser, Linux ARM64 programs and [Aiv UI](packages/ui/INSTALL.md) are [experiments](docs/guide/pages/browser-clients.md).
 
 ## Acknowledgments
 

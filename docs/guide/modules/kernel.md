@@ -283,7 +283,7 @@ These operators end in a point. Dividing by zero gives zero here too.
 Ok(1) != Error("missing")
 ```
 
-Two values of different types are not different: comparing them is a mistake.
+You cannot compare two values of different types. Aiv does not answer that they are different. It refuses the program:
 
 ```aiv
 main!Print =

@@ -66,6 +66,8 @@ The third file, `src/task.aivl`, has the rule that accepts or refuses a change. 
 
 ## Starting it
 
+The answer of `aivk new` also mentioned `aivk prepare`. That command installs optional packages, and this project needs none, so we skip it.
+
 This command starts the service with an empty database, and keeps running until you press Ctrl-C:
 
 ```sh

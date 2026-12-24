@@ -18,9 +18,9 @@ These assumptions are about knowing that a program is right when no person has r
 
 **Why we think so.** The review lists addresses, calls and values, and not the program.
 
-**What we have seen so far.** In a trial, three agents acted as approvers. Each one signed a harmless change and refused three that sent data elsewhere. The bad changes were easy to see, and nobody argued for them. One of the agents skipped a long part of a review and signed without saying so. No person has done a review for a trial.
+**What we have seen so far.** In a trial, three agents acted as approvers. Each one signed a harmless change and refused three bad ones. Two of those sent data to another place. The third wrote the secret token into the source and sent it in the body of a request. The bad changes were easy to see, and nobody argued for them. One of the agents skipped a long part of a review and signed without saying so. No person has done a review for a trial.
 
-**What would settle it.** People who have not seen Aiv review several contracts, some with a permission too many. We count how many they catch and how many good ones they refuse.
+**What would settle it.** People who have not seen Aiv review several contracts, some with one permission too many. We count how many they catch and how many good ones they refuse.
 
 ## A small independent check can find an error of the Kit
 

@@ -2,7 +2,11 @@
 
 Read and build JSON values.
 
-A value of the type `Value` can hold anything that JSON can: a string, a number, `true`, `false`, `null`, a list or an object. The guide on [JSON and workers](json-and-workers.md) shows how to use them in a program. Two short forms cover most needs, and both belong to the language:
+A value of the type `Value` can hold anything that JSON can: a string, a number, `true`, `false`, `null`, a list or an object. The guide on [JSON and workers](json-and-workers.md) shows how to use them in a program. 
+
+No function here reads JSON from a string or writes it to one. A [worker](json-and-workers.md) receives each line already as a `Value`, and Aiv writes its result as JSON.
+
+Two short forms cover most needs, and both belong to the language:
 
 - `#{name: value}` builds an object.
 - `order@seats(0)` reads a field, with a default.
@@ -26,7 +30,7 @@ main!Print =
 3 seats for a7
 ```
 
-The functions below do the same for names that you know only when the program runs, and for lists.
+Use the functions below for names that you know only when the program runs, for lists and to convert single values. A few of them, such as `split` and `trim`, work on ordinary strings.
 
 Reading never fails. If a value has another type, or is missing, you get the default that you pass, an empty list or `null`.
 
@@ -144,7 +148,9 @@ json.items(json.str("a")) == []
 
 ### keys
 
-Lists the names of the fields of an object, in order.
+Lists the names of the fields of an object, sorted by name.
+
+The order in which you wrote them does not matter.
 
 Anything that is not an object gives an empty list.
 

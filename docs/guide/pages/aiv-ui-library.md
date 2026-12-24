@@ -1,6 +1,6 @@
 # Aiv UI
 
-In this guide we build a control that looks and behaves the same in a browser and on a screen without one. Aiv UI is a small library in Aiv. It is separate from the pages that [a service renders](server-rendered-pages.md).
+In this guide we build a control that has the same layout and behavior in a browser and on a screen without one. Aiv UI is a small library in Aiv. It is separate from the pages that [a service renders](server-rendered-pages.md).
 
 > **Experiment.** The library is at version 0.1.0. It has two examples, and no product uses it.
 
@@ -35,7 +35,7 @@ main.aivl
 ui.aivl
 ```
 
-From now on those four files belong to the project, like the ones that you write. They are pure, so they need no grants.
+From now on those four files belong to the project, like the ones that you write. The installer also adds a table for each of them to `aiv.toml`. They are pure, so they need no grants. The names in the `imports` of `main` are ours.
 
 | Module | Has |
 |---|---|
@@ -83,7 +83,7 @@ To see it, a host has to draw the pieces and send back the presses. The reposito
 - A packer turns the program into one HTML file. It needs Node.js and the Kit for [browser clients](browser-clients.md).
 - An adapter for [Linux ARM64](linux-arm64.md) draws the picture itself, point by point.
 
-`just ui` builds an example called Prisma, which makes geometric prints. The same Aiv code decides the layout and the presses in both hosts. The letters are not equal, because each host has its own.
+Our two buttons are not a complete page yet. The packer expects a module `app` that says how to start, what to show and what to do after a press, and a file with settings for the web. The folder `examples/prisma` has both, and `just ui` builds it. Prisma makes geometric prints. The same Aiv code decides the layout and the presses in both hosts. The letters are not equal, because each host has its own.
 
 ## What it does not have
 

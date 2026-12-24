@@ -4,7 +4,7 @@ In this guide we look at functions that do something besides computing a value, 
 
 ## What an effect is
 
-`greeting` computes a string. If we call it twice with the same name, we get the same string, and nothing else happens. We call such a function *pure*.
+In [our first program](introduction.md#your-first-program), `greeting` only computes a string. If we call it twice with the same name, we get the same string, and nothing else happens. We call such a function *pure*.
 
 Printing is different, because it changes something outside the function. In Aiv that is an *effect*, and a function has to name its effects after a `!`:
 

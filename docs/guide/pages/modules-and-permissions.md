@@ -51,11 +51,11 @@ T001 · Use of private value
   other modules.
 ```
 
-In every guide so far the source had no import lines, and there are none here either. All of it is in `aiv.toml`. To know what the parts of a program may do, we read one file.
+In every guide so far the source had no import lines, and there are none here either. The imports are all in `aiv.toml`. To know what the parts of a program may do, we read one file.
 
 ## Allowing some calls
 
-A module can import another one and still not be allowed to call everything in it. `calls` lists the operations it may use:
+A module can import another one and still not be allowed to call everything in it. `calls` lists the operations that it may use. The functions of Aiv's own modules, such as `print`, do not have to be in the list:
 
 ```toml
 entry = "main"
@@ -211,7 +211,7 @@ A function that takes a `Reviewed` does not have to check again. If it has the v
 
 ## Fixing the shape of an operation
 
-The manifest can also fix the parameters of a function. The code then lists only their names:
+The file `aiv.toml` can also fix the parameters of a function. The code then lists only their names:
 
 ```toml
 entry = "main"

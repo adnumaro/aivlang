@@ -28,9 +28,9 @@ main viewer email = privacy.reply(viewer, email)
 OK · 1 module · 1 function · types, architecture, and effects
 ```
 
-If the address belongs to somebody else, `reply` gives a refusal by itself. So a mistake in the rule can hide an address from its owner, and it cannot show one to another person.
+If the address belongs to somebody else, `reply` gives a refusal by itself. So a mistake in the program can hide an address from its owner, and it cannot show one to another person.
 
-A project that imports this module has to be pure from end to end. It cannot print, log or store anything, and `main` has to have this shape:
+A project that imports this module has to be pure from end to end. It cannot print, log or store anything. `main` has to receive the person and the address, and return a `Reply`. Aiv refuses any other shape, such as this one, which returns a string:
 
 ```aiv
 main viewer email = "The address is secret"
@@ -40,7 +40,7 @@ main viewer email = "The address is secret"
 P410 · Importing aiv/privacy requires a public main viewer Principal email Email that is pure and returns a Reply.
 ```
 
-The protection covers this kind of program and nothing more. An ordinary `String` in another program has no such label.
+The protection covers this kind of program and nothing more. In another program, an ordinary `String` that holds an address has no such protection.
 
 ## Types
 

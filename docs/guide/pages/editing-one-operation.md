@@ -118,7 +118,7 @@ aivk compose shop --allow main.bill < answers.json
 {"code":"C006","column":null,"file":null,"line":null,"message":"The project or compiler changed. Issue fresh tickets and review the bodies against the new base.","ok":false}
 ```
 
-Like `fill`, `compose` prints the modules and does not write them.
+Like `fill --emit`, `compose` prints the result and does not write it to the project.
 
 ## What the change reaches
 

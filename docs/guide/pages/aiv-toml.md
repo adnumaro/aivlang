@@ -37,7 +37,7 @@ One table for each module under `src`, with the path of its file as the name. A 
 |---|---|---|
 | `exports` | the functions that other modules can use | nothing |
 | `imports` | the modules that this one can use, of the project or of Aiv | nothing |
-| `calls` | the operations of its imports that it may call | everything that they export |
+| `calls` | the functions of other modules of the project that it may call. Aiv's own modules do not need it, except [aiv/once/NAME](aiv-once-name.md) | everything that they export |
 | `grants` | the effects that it may have | none |
 
 ```toml
@@ -66,7 +66,19 @@ main!Print = "a7" |> order.label print
 Order a7
 ```
 
-The grants for the console are `Print`, `Trace`, `Clock`, `Abort`, `Read`, `Write`, and `Read<NAME>` and `Write<NAME>` for [a store of its own](aiv-store-name.md). `External` is for the Gleam and Elixir packages, and `Http<NAME>` for [an outside service](contracts.md#using-it-in-the-program).
+These are the grants:
+
+| Grant | Lets the module |
+|---|---|
+| `Print` | print |
+| `Trace` | [log a place](aiv-observe.md) of the program |
+| `Clock` | read [the time](aiv-clock.md) |
+| `Abort` | stop the program |
+| `Read`, `Write` | use [the store](aiv-store.md) that all modules share |
+| `Read<NAME>`, `Write<NAME>` | use [a store of its own](aiv-store-name.md) |
+| `Http<NAME>` | call [an outside service](contracts.md#using-it-in-the-program) |
+| `External` | use [Gleam and Elixir packages](gleam-and-elixir-packages.md) |
+| `Machine` | use the memory and the kernel on [Linux ARM64](linux-arm64.md#talking-to-the-machine) |
 
 ### inputs
 
@@ -187,6 +199,6 @@ P401 · Transactions and protected replies require [encryption] cipher, key_id, 
 | Table | Says |
 |---|---|
 | `outbound.NAME` | another way to describe an outside service. Nobody can sign this table, so it reaches only a test server on the same machine. Use [a contract](contracts.md) instead |
-| `dispatch` | which decisions the delivery queue sends, and where |
+| `dispatch` | which decisions the [queue of deliveries](delivery-and-recovery.md) sends, and where |
 | `external` | with `policy`, how strictly to check the published warnings about the Gleam and Elixir packages that Aiv can use: `strict`, `warn` or `skip` |
-| `transitions` | functions that move amounts between balances, in a form of their own |
+| `transitions` | for a function that moves amounts between balances, the names of its balances, of its other numbers and of its inputs. The command `aivc` compiles such a function to a native program. The repository has one in `examples/transfer` |

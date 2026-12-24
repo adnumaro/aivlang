@@ -118,7 +118,7 @@ aivk dispatch shop --postgres payments
 
 Nothing runs the second command by itself. Use the scheduler of your system.
 
-The command prints a report. If something needs a person, it is in the report, with what the service answered. When that person has settled it, they close it with `--cancel` and its ticket.
+The command prints a report. If something needs a person, it is in the report, with what the service answered and a *ticket*, the code of that delivery. When the person has settled it, they close it with `aivk dispatch shop --postgres payments --cancel TICKET`.
 
 ## If something stops
 
@@ -132,7 +132,7 @@ An unknown delivery can be settled by asking. If the service has a call that sea
 ## What the queue promises
 
 - One decision makes one request, and that request leaves the machine once at most.
-- A request leaves only while the record still holds the decision. If the person has taken it back, nothing is sent.
+- A request leaves only while the record still holds the decision. Some rules let a person take a decision back, and then nothing is sent. The rule of our example does not.
 - Once a person closes a delivery, nothing more leaves for that decision.
 - Every answer that the service gave ends up in the record or in the report.
 - If the project changes and the new queue would forget an open delivery, the installation stops and names it.
@@ -141,7 +141,7 @@ A test makes up orders of events, such as a crash or a change of mind at a bad m
 
 ## What it does not promise
 
-- A person can take the decision back while the request is on its way. The charge happens, and the report says so.
+- If the rule allows it, a person can take the decision back while the request is on its way. The charge happens, and the report says so.
 - A database restored from an old copy does not know what was sent after that copy. It sends those requests again, with the same key. Whether that charges twice depends on the service.
 - If the key of the queue is lost, it cannot read its own notes.
 - The queue has been tried with a server on the same machine. It has not been tried with a service that somebody else runs, nor with a real restart of a database.

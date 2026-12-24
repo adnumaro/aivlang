@@ -11,7 +11,7 @@ The database does learn some things:
 - how many records and versions there are, how large they are and when each one is used
 - which rows belong to the same record, without knowing which record it is
 - the name of the key, but not the key
-- the fields that `aiv.toml` shows on purpose
+- the fields that `aiv.toml` lists in `sql_plaintext`, in the table `access`. Without that list, every field is encrypted
 
 A project that forgets the encryption does not compile, as we saw in [aiv.toml](aiv-toml.md#a-service).
 
@@ -34,6 +34,8 @@ Two logins of the database keep two kinds of work apart:
 aivk deploy shop --postgres shop
 aivk serve shop --postgres shop --port 8080
 ```
+
+The name after `--postgres` is the *namespace*, the part of the database that belongs to this service. You choose it for the first `deploy`, and the other commands have to repeat it. The address of the database is not in the command. It comes in a variable, as the guide on [deployment](deployment.md#what-the-service-needs) explains.
 
 `aivk deploy` generates the tables and their permissions from `aiv.toml` and the types. With `--dry-run` it prints the SQL and changes nothing.
 
@@ -109,8 +111,8 @@ Forgetting a mark leaves a field out of the database. That mistake is easy to no
 
 This part is young. The Kit generates the tables, and does not yet have a command that installs them or moves data into them.
 
-## Showing one address to its owner
+## Showing an email address to its owner
 
-There is a small kind of program for one purpose: a person asks for the address that the service keeps about them. The rule can refuse, and it can never show the address to anybody else. The module [aiv/privacy](aiv-privacy.md) describes it.
+There is a small kind of program for one purpose: a person asks for the email address that the service keeps about them. The rule can refuse, and it can never show the address to anybody else. The module [aiv/privacy](aiv-privacy.md) describes it.
 
 @checks just test, tools/cli/tests/entity_contract.rs, tools/cli/tests/seal_lookup.rs, tools/cli/tests/privacy.rs

@@ -83,7 +83,7 @@ The fields of an object have no order in JSON. As you see here, the answer can l
 
 ## Lists
 
-`json.items` turns a JSON list into a list of Aiv, and then we can go through it as we know:
+`json.items` turns a JSON list into an Aiv list, and then we can go through it as we know:
 
 ```aiv
 main order = order@prices |> json.items sum(0) answer

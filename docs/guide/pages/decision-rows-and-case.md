@@ -4,7 +4,7 @@ In this guide we choose between several results, first with conditions and then 
 
 ## Decision rows
 
-Aiv has no `if`. A function that depends on a condition has one row for each result:
+Aiv has no `if` expression. A function that depends on a condition has one row for each result:
 
 ```aiv
 main!Print = print(status(6) <> ", " <> status(20) <> ", " <> status(45))
@@ -84,7 +84,7 @@ ground floor, first floor, floor 7
 
 Use rows for conditions, such as `minutes < 10`. Use `case` for the shape or the exact value of one thing.
 
-## More than one step in a row
+## Several steps inside one row
 
 A row can hold a chain:
 

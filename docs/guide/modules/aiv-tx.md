@@ -1,6 +1,6 @@
 # aiv/tx
 
-The vote of a service on a change.
+The answer of a program when a service asks whether to store a change.
 
 A service that stores records asks the program about each change. The program answers with one of the two values of this module. It never writes anything by itself. The guide on [transactions and votes](transactions-and-votes.md) shows a complete one.
 
@@ -38,7 +38,9 @@ main key next Booking prior = case prior
 OK · 2 modules · 1 function · types, architecture, and effects
 ```
 
-A rule that needs to look only at the new record can be shorter. `main next Booking = next.seats > 0` returns a `Bool`, and the service reads `True` as a commit.
+If `aiv.toml` has the table [`access`](access-and-roles.md) and the rule needs only the new record, it can be shorter. `main next Booking = next.seats > 0` returns a `Bool`, and the service reads `True` as a commit.
+
+For a rule with several steps, [aiv/protocol](aiv-protocol.md#a-vote-on-a-change) gives the same answer in another way. With it, Aiv checks that each path votes exactly once.
 
 ## Types
 

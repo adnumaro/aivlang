@@ -1,6 +1,6 @@
 # Diagnostics
 
-Every message of the Kit begins with a code. This page lists them all, with the explanation that `aivk teach --error CODE` prints in version {{version}}.
+Every error message of the Kit begins with a code. This page lists them all, with the explanation that `aivk teach --error CODE` prints in version {{version}}.
 
 The message itself says more than the explanation. It has the place, the names of your program and often the finished line. Read it first, and come here when it is not enough.
 
@@ -85,6 +85,8 @@ Encryption, the database, the keys, the readers and the search for private names
 @diagnostics P4
 
 ## Records of an operator
+
+`aivk evidence` writes down the state of a project for the person who runs it, and checks a file that it wrote before.
 
 @diagnostics V
 

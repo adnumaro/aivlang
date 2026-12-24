@@ -37,4 +37,4 @@ For money you can often do without it. Count cents with `Int`.
 
 Adds two decimal numbers.
 
-If one of the strings is not a number, the result is `Error(Nil)`.
+A number has digits and can have a sign and a point, as in `-12.50`. If one of the strings is something else, or has more than 34 characters, the result is `Error(Nil)`.
