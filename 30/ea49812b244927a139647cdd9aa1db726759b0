@@ -1,0 +1,19 @@
+docs/research/current.md
+  s_7f74cf5bccb839::t_c53332fa0f5b8c 5-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "30ea49812b244927a139647cdd9aa1db726759b0",
+  "prompts": {},
+  "sessions": {
+    "s_7f74cf5bccb839": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_7f74cf5bccb839",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
