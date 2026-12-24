@@ -351,34 +351,54 @@ pub(crate) struct Unnamed {
     effect: String,
     /// From the function to the operation.
     path: Vec<String>,
-    /// The private functions that get it from this one and do not name it either.
+    /// The private functions whose calls lead to this one.
     heirs: Vec<String>,
+    /// The first exported function on each way from there to the callers.
+    exported: Vec<String>,
+}
+
+/// The names in a sentence. The data for a program holds all of them.
+fn named(names: &[String]) -> String {
+    let shown = names[..names.len().min(4)].join(", ");
+    match names.len().saturating_sub(4) {
+        0 => shown,
+        more => format!("{shown} and {more} more"),
+    }
 }
 
 impl Unnamed {
+    /// What the program does, whether its author wants that, and what to do in each case.
     /// `written` tells whether a build can write the headers.
     pub(crate) fn message(&self, written: bool) -> String {
-        let (name, path) = (&self.path[0], self.path.join(" → "));
-        let effect = &self.effect;
-        let mut text =
-            format!("{name} has the effect {effect} ({path}), and its header does not name it.");
-        let heirs = self.heirs.join(", ");
-        text += &match self.heirs.len() {
-            0 => String::new(),
-            1 => format!(" {heirs} inherits it."),
-            _ => format!(" {heirs} inherit it."),
+        let (name, effect) = (&self.path[0], &self.effect);
+        let has = if self.heirs.len() == 1 { "has" } else { "have" };
+        let heirs = format!("{} {has} it too", named(&self.heirs));
+        let verb = match self.exported.len() {
+            1 => "performs",
+            _ => "perform",
         };
-        text += match (written, self.heirs.is_empty()) {
-            (false, _) => "",
-            (_, true) => " aivk build writes it in the header.",
-            (_, false) => " aivk build writes it in each header.",
+        let exported = format!("the exported {} {verb} it", named(&self.exported));
+        let so = match (self.heirs.is_empty(), self.exported.is_empty()) {
+            (true, true) => String::new(),
+            (false, true) => format!(" So {heirs}."),
+            (true, false) => format!(" So {exported}."),
+            (false, false) => format!(" So {heirs}, and {exported}."),
         };
-        text
+        let keep = match written {
+            true => "do nothing, because aivk build writes it in the headers, or name it there",
+            false => "do nothing, or name it in the headers",
+        };
+        format!(
+            "{name} has the effect {effect} ({}), and its header does not name it.{so} Is this intended? If it is, {keep}. If it is not, remove the call {name} → {}.",
+            self.path.join(" → "),
+            self.path[1]
+        )
     }
 
     pub(crate) fn report(&self, written: bool) -> serde_json::Value {
         serde_json::json!({"code":UNNAMED,"function":self.path[0],"effect":self.effect,
-            "path":self.path,"inherited_by":self.heirs,"message":self.message(written)})
+            "path":self.path,"inherited_by":self.heirs,"exported":self.exported,
+            "message":self.message(written)})
     }
 }
 
@@ -713,20 +733,26 @@ fn infer(
         let Some(source) = own.map(|(_, origin, _)| origin).or_else(named) else {
             continue;
         };
-        let mut heirs = vec![name];
+        let (mut heirs, mut exported) = (vec![name], Vec::new());
         let mut next = 0;
         while let Some(&heir) = heirs.get(next) {
-            for (caller, _) in callers.get(heir).into_iter().flatten() {
-                if lacks(caller, effect) && !heirs.contains(caller) {
-                    heirs.push(caller);
+            for &(caller, _) in callers.get(heir).into_iter().flatten() {
+                let found = match functions[caller].public {
+                    true => &mut exported,
+                    false => &mut heirs,
+                };
+                if !found.contains(&caller) {
+                    found.push(caller);
                 }
             }
             next += 1;
         }
+        let owned = |names: &[&str]| names.iter().map(|name| name.to_string()).collect();
         unnamed.push(Unnamed {
             effect: effect.into(),
             path: path(name, source, effect, &causes),
-            heirs: heirs[1..].iter().map(|heir| heir.to_string()).collect(),
+            heirs: owned(&heirs[1..]),
+            exported: owned(&exported),
         });
     }
     Ok((effects, reachable, unnamed))

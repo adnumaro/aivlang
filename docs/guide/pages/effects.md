@@ -140,11 +140,11 @@ aivk check shop
 ```
 
 ```output
-E208 · main.keep has the effect Write (main.keep → aiv/store.put), and its header does not name it. main.remember inherits it. aivk build writes it in each header.
+E208 · main.keep has the effect Write (main.keep → aiv/store.put), and its header does not name it. So main.remember has it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.keep → aiv/store.put.
 OK · 1 module · 3 functions · types, architecture, and effects
 ```
 
-The first line is a notice and not an error. It tells us where the effect comes from and which functions have it because of that. If we did not want `keep` to write, this is the moment to remove the call. If we did, `aivk build` completes both first lines:
+The first line is a notice and not an error. It tells us what the program does because of that one call: not only `keep` writes, but also `remember` and in the end `main`. Then it asks whether we want that, because a change in a small function can reach further than we think. If we did not want `keep` to write, this is the moment to remove the call. If we did, there is nothing to do, and `aivk build` completes both first lines:
 
 ```run
 aivk build shop
@@ -153,7 +153,7 @@ aivk check shop
 ```
 
 ```output
-E208 · main.keep has the effect Write (main.keep → aiv/store.put), and its header does not name it. main.remember inherits it. aivk build writes it in each header.
+E208 · main.keep has the effect Write (main.keep → aiv/store.put), and its header does not name it. So main.remember has it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.keep → aiv/store.put.
 Corrected src/main.aivl · 2 lines · headers of remember, keep
 Built · …
 main!Print,Write =

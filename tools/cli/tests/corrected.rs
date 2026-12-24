@@ -1159,7 +1159,7 @@ const CHAIN: &str = "a t = b(t)\nb t = c(t)\nc t = d(t)\nd t = trace(t)\n";
 fn a_private_function_inherits_an_effect_and_the_kit_says_so_until_the_header_names_it() {
     let source = format!("main!Print,Trace = \"x\" |> a print\n{CHAIN}");
     let dir = traced(&source);
-    let notice = "E208 · main.d has the effect Trace (main.d → trace), and its header does not name it. main.c, main.b, main.a inherit it. aivk build writes it in each header.\n";
+    let notice = "E208 · main.d has the effect Trace (main.d → trace), and its header does not name it. So main.c, main.b, main.a have it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.d → trace.\n";
     let [out, err] = noticed(&dir, &["check"]);
     assert!(out.starts_with("OK · 1 module · 5 functions"), "{out}");
     assert_eq!(err, notice);
@@ -1171,7 +1171,7 @@ fn a_private_function_inherits_an_effect_and_the_kit_says_so_until_the_header_na
     assert_eq!(
         report["notices"],
         json!([{"code":"E208","function":"main.d","effect":"Trace","path":["main.d","trace"],
-            "inherited_by":["main.c","main.b","main.a"],"message":message}])
+            "inherited_by":["main.c","main.b","main.a"],"exported":["main.main"],"message":message}])
     );
     assert_eq!(text(&dir, "src/main.aivl"), source);
 
@@ -1230,13 +1230,24 @@ fn a_notice_stands_where_the_effect_enters() {
     // It enters at the first function that does not name it.
     assert_eq!(
         says("b t = c(t)\nc t!Print = d(t)\nd t!Trace = trace(t)\n"),
-        "E208 · main.c has the effect Trace (main.c → main.d → trace), and its header does not name it. main.b inherits it. aivk build writes it in each header.\n"
+        "E208 · main.c has the effect Trace (main.c → main.d → trace), and its header does not name it. So main.b has it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.c → main.d.\n"
     );
     // A function that names it does not count if it only gets it back from there.
     let err = says("b t =\n  t == \"\" -> c(t)\n  _ -> d(t)\nc t!Trace = b(t)\nd t = trace(t)\n");
     assert_eq!(
         err,
-        "E208 · main.d has the effect Trace (main.d → trace), and its header does not name it. main.b inherits it. aivk build writes it in each header.\n"
+        "E208 · main.d has the effect Trace (main.d → trace), and its header does not name it. So main.b, main.c have it too, and the exported main.main performs it. Is this intended? If it is, do nothing, because aivk build writes it in the headers, or name it there. If it is not, remove the call main.d → trace.\n"
+    );
+    // Nothing calls it, or more functions than a line should name.
+    let dir = traced("main!Print = print(\"x\")\nd t = trace(t)\n");
+    let alone = "and its header does not name it. Is this intended?";
+    assert!(noticed(&dir, &["check"])[1].contains(alone));
+    let callers = "bcefgh".chars().map(|name| format!("{name} t = d(t)\n"));
+    let rows = callers.collect::<String>() + "d t = trace(t)\n";
+    let err = says(&rows);
+    assert!(
+        err.contains(" and 2 more have it too, and the exported"),
+        "{err}"
     );
     // One for each effect, also around a cycle, and one function can have both parts.
     let err = says(
@@ -1244,8 +1255,8 @@ fn a_notice_stands_where_the_effect_enters() {
     );
     let all: Vec<_> = err.lines().collect();
     assert_eq!(all.len(), 2, "{err}");
-    let print = "E208 · main.b has the effect Print (main.b → print), and its header does not name it. main.c inherits it.";
-    let trace = "E208 · main.c has the effect Trace (main.c → trace), and its header does not name it. main.b inherits it.";
+    let print = "E208 · main.b has the effect Print (main.b → print), and its header does not name it. So main.c has it too, and the exported main.main performs it.";
+    let trace = "E208 · main.c has the effect Trace (main.c → trace), and its header does not name it. So main.b has it too, and the exported main.main performs it.";
     assert!(all.iter().any(|line| line.starts_with(print)), "{err}");
     assert!(all.iter().any(|line| line.starts_with(trace)), "{err}");
 }
@@ -1260,7 +1271,7 @@ fn a_name_without_parameters_that_gets_an_effect_gets_parentheses_too() {
         "{out}"
     );
     assert!(
-        err.ends_with(" aivk build writes it in the header.\n"),
+        err.contains("its header does not name it. So the exported main.main performs it. Is this"),
         "{err}"
     );
     assert_eq!(
@@ -1327,7 +1338,7 @@ fn a_program_from_stdin_is_corrected_too() {
     assert!(err.contains("<stdin>:3:9"), "{err}");
     // No build writes these headers, so the notice does not speak of one.
     let helper = "main!Print = say(\"x\")\nsay t = print(t)\n";
-    let said = "main.say has the effect Print (main.say → print), and its header does not name it.";
+    let said = "main.say has the effect Print (main.say → print), and its header does not name it. So the exported main.main performs it. Is this intended? If it is, do nothing, or name it in the headers. If it is not, remove the call main.say → print.";
     let [out, err] = single(&["single"], helper);
     assert_eq!((out, err), ("x\n".into(), format!("E208 · {said}\n")));
     let [out, err] = single(&["single", "--check", "--json"], helper);
