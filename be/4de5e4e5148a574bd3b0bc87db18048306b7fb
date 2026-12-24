@@ -1,0 +1,166 @@
+bench/escapes/outcome/one_path/contracts/outbound/shop.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1-8
+tools/cli/tests/outbound.rs
+  s_8556525fa5ece8::t_01de685b3844a6 14-16,23,84,135,139-140,142,146,152-155,210,374-376
+tools/cli/src/runtime.rs
+  s_8556525fa5ece8::t_7ddefc875c95a0 585
+examples/payments/samples/gateway.toml
+  s_8556525fa5ece8::t_db9f415e6417dc 5,22,29,36,43,49,60
+tools/cli/src/effects.rs
+  s_8556525fa5ece8::t_7ddefc875c95a0 572
+tools/cli/src/contract/judge.rs
+  s_8556525fa5ece8::t_7ddefc875c95a0 133
+bench/escapes/outcome/base/src/orders.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 3
+  s_8556525fa5ece8::t_1f5bb69aeda085 1
+tools/cli/tests/delivery_postgres/promises.rs
+  s_8556525fa5ece8::t_2d39242d47cdbe 276
+  s_8556525fa5ece8::t_80e3791a2d3c4c 71
+examples/checkout/samples/gateway.toml
+  s_8556525fa5ece8::t_db9f415e6417dc 5,22,29,36,43,49,60
+bench/escapes/samples/dotted.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+bench/escapes/samples/framing.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+tools/cli/src/delivery.rs
+  s_8556525fa5ece8::t_7ddefc875c95a0 169
+bench/escapes/outcome/guard/contracts/outbound/shop.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1-8
+bench/escapes/samples/headers.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+bench/escapes/queue/beside_effect/contracts/outbound/gateway.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1-10
+tools/cli/tests/contracts.rs
+  s_8556525fa5ece8::t_00f5daff1780f6 262,268-272,274,278-279,281,3808,3812-3816,3818-3819
+bench/escapes/outcome/base/contracts/outbound/shop.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1-8
+bench/escapes/samples/unseen.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+examples/checkout/contracts/outbound/gateway.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1-10
+examples/payments/src/adapter.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1,9
+tools/cli/src/outbound.rs
+  s_8556525fa5ece8::t_7ddefc875c95a0 55,78,91
+bench/escapes/outcome/tuple/src/orders.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 3
+  s_8556525fa5ece8::t_1f5bb69aeda085 1
+bench/escapes/samples/good.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+tools/cli/src/teach.rs
+  s_8556525fa5ece8::t_7ddefc875c95a0 215,255,777,780
+tools/cli/tests/delivery_postgres/sequence.rs
+  s_8556525fa5ece8::t_80e3791a2d3c4c 155,250,283,326,367,415,593
+compiler/transition/src/manifest.rs
+  s_8556525fa5ece8::t_7ddefc875c95a0 663-684
+tools/cli/tests/delivery_postgres/served.rs
+  s_8556525fa5ece8::t_80e3791a2d3c4c 358,685,687
+bench/escapes/samples/optional.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+bench/escapes/samples/state.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+bench/escapes/samples/forged.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+bench/escapes/samples/request_key.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+bench/escapes/samples/renamed.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+examples/outbound/samples/shop.toml
+  s_8556525fa5ece8::t_db9f415e6417dc 5,20,27,33,39
+tools/cli/tests/delivery_postgres/routes.rs
+  s_8556525fa5ece8::t_80e3791a2d3c4c 9,16-36,155
+bench/escapes/samples/answered.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+bench/escapes/samples/length.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+tools/cli/src/samples.rs
+  s_8556525fa5ece8::t_b26e331f891c48 538-540
+  s_8556525fa5ece8::t_7ddefc875c95a0 14,138,202-203,205,222,336-337,351,361-367,370-372,418,511
+examples/outbound/src/orders.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 3
+  s_8556525fa5ece8::t_1f5bb69aeda085 1
+tools/cli/src/contract.rs
+  s_8556525fa5ece8::t_7ddefc875c95a0 22,593-594,599,606-607,750,754
+  s_8556525fa5ece8::t_00f5daff1780f6 1320-1353,1412,1414
+tools/cli/tests/outbound_tls.rs
+  s_8556525fa5ece8::t_44d234b26815dd 103,161-162,189,195,203,206,210-220,226,425,458-459,461,465-467,469,473,583,669-670,672,675-676,714
+  s_8556525fa5ece8::t_45838dfd15dfdb 12-13,599,693-695
+tools/cli/tests/projects/mod.rs
+  s_8556525fa5ece8::t_80e3791a2d3c4c 56-94
+  s_8556525fa5ece8::t_00f5daff1780f6 1-55
+examples/checkout/src/adapter.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1,9
+runtime/beam/samples.escript
+  s_8556525fa5ece8::t_b26e331f891c48 63,77-78,83,85,87-88,92,94,148
+compiler/transition/src/lib.rs
+  s_8556525fa5ece8::t_7ddefc875c95a0 21,24
+bench/escapes/samples/length_text.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+bench/escapes/samples/nothing.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+tools/cli/tests/delivery_postgres/review.rs
+  s_8556525fa5ece8::t_80e3791a2d3c4c 56,166
+tools/cli/tests/delivery.rs
+  s_8556525fa5ece8::t_4dde273d8e7dc7 16-18,28-32,58,60,124-125,1020,1022
+  s_8556525fa5ece8::t_80e3791a2d3c4c 711,716,852,866
+bench/escapes/samples/nobody.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+bench/escapes/samples/null.toml
+  s_8556525fa5ece8::t_45838dfd15dfdb 3
+bench/escapes/queue/beside_effect/src/adapter.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1,9
+examples/payments/contracts/outbound/gateway.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1-10
+tools/cli/tests/outbound_samples.rs
+  s_8556525fa5ece8::t_01de685b3844a6 7-9,13-18,21-27,30-43,45-50,52-54,62-64,75-76,89-91,110,125,139,157,161,173,200-201,203,205-213,215-218,228,231,233-242,255,258,300,304,326,355,381,392,404,668,676,694,701,746,760,762,805,855,864,870,890,899-903,996,1051,1057,1062,1064-1065,1069-1070,1074-1075,1079-1080,1084-1085,1089-1090,1094-1095,1099-1101,1103-1107,1116,1121-1129,1131,1141,1146,1151,1156,1161,1169,1178,1187,1207,1233,1238,1252,1283,1300,1306,1308,1316-1336,1345,1402,1406,1429-1430,1479-1480,1526,1542,1564,1583-1584,1601-1602,1675,1708-1709
+  s_8556525fa5ece8::t_b26e331f891c48 1395,1412-1421
+examples/feed/contracts/outbound/library.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1-6
+docs/guide/pages/aiv-toml.md
+  s_8556525fa5ece8::t_45838dfd15dfdb 158
+bench/escapes/README.md
+  s_8556525fa5ece8::t_45838dfd15dfdb 90,93,95,98,120
+bench/escapes/outcome/one_path/src/orders.aivl
+  s_8556525fa5ece8::t_1f5bb69aeda085 1
+  s_8556525fa5ece8::t_db9f415e6417dc 3,12
+bench/escapes/outcome/tuple/contracts/outbound/shop.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1-8
+examples/feed/src/reading.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1
+tools/cli/tests/verdicts.rs
+  s_8556525fa5ece8::t_01de685b3844a6 98-100,106
+  s_8556525fa5ece8::t_b26e331f891c48 14-15
+tools/cli/tests/delivery_postgres.rs
+  s_8556525fa5ece8::t_2d39242d47cdbe 120-121
+  s_8556525fa5ece8::t_80e3791a2d3c4c 33-35,64-75,297-307,309,315-323,328-334,342,345,867,979-980,1694
+  s_8556525fa5ece8::t_65ecbd2b3c52c3 76-77
+examples/outbound/contracts/outbound/shop.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 1-8
+compiler/transition/src/outbound.rs
+  s_8556525fa5ece8::t_7ddefc875c95a0 35,37
+bench/escapes/replay.sh
+  s_8556525fa5ece8::t_45838dfd15dfdb 95-96,98,101,103-105,107-108,110-111,113-114,122,135,354,357,363,372-373,381-396,400,411,421,432,450,499,1137,1139-1143,1145-1148,1150,1166,1184
+bench/escapes/outcome/guard/src/orders.aivl
+  s_8556525fa5ece8::t_db9f415e6417dc 3
+  s_8556525fa5ece8::t_1f5bb69aeda085 1
+tools/cli/tests/delivery/oracle.aivl
+  s_8556525fa5ece8::t_80e3791a2d3c4c 53-54
+CHANGELOG.md
+  s_8556525fa5ece8::t_9908c7bf9fbabb 25-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be4de5e4e5148a574bd3b0bc87db18048306b7fb",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
