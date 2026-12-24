@@ -54,6 +54,28 @@ fn a_decimal_slot_builds() {
     assert!(out.status.success(), "{out:?}");
 }
 
+/// A kept value would be lost if the program reset the memory under it.
+/// bench/arm64/check.sh runs a program that keeps its values.
+#[test]
+fn a_program_keeps_its_values_unless_it_can_reset_the_memory() {
+    let source = "main!Print = print(name)\nname = \"A\" <> more(3)\nmore n = case n\n  0 -> \"\"\n  _ -> more(n - 1) <> \"x\"\nplain = \"B\"\n";
+    for grants in [false, true] {
+        let project = example(source, grants);
+        let out = Command::new(KIT)
+            .arg("build")
+            .arg(project.path())
+            .args(FLAGS)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        let code = fs::read_to_string(project.path().join("build/main.s")).unwrap();
+        assert_eq!(code.contains("\naiv_4_main_name.kept: .skip 8\n"), !grants);
+        assert_eq!(code.contains("\nbl aiv_4_main_name.compute\n"), !grants);
+        // A single string is ready, and a name of the runtime can read the machine.
+        assert!(!code.contains("aiv_4_main_plain.kept") && !code.contains("rt_3_mem_mark.kept"));
+    }
+}
+
 #[test]
 fn raw_memory_is_effect_checked() {
     rejects(

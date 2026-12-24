@@ -12,6 +12,8 @@ This version changes what a built program does with a definition without paramet
 
 - A JavaScript client computes such a definition once too, and also a list or a record that is written out. Every use gives the same object, so JavaScript code that calls the client has to leave that object as it is. Until now each use built a new one.
 
+- A program for Linux ARM64 computes such a definition once as well. It has 128 MiB of memory and gives none of it back, so a loop over a large value could stop it. A program with the grant `Machine` still computes the value at each use, because it can reset the memory where the value would be.
+
 - **After the upgrade, the owner of a service with `[web.ui]` has to activate its directory again** with `aivk grants` if the program has a value that it computes once. The grants of such a service are bound to its compiled code, and that code is now different. `policy` in the output of `aivk inspect PROJECT --json` changes with it. Until the owner activates the directory, the new program refuses every request.
 
 - A definition with an effect is never kept, also when it is private and its header does not name the effect. `aivk run`, `aivk build` and `aivk bundle` use the effects that the Kit works out.

@@ -290,9 +290,9 @@ left!Read = case store.get("seats")
 
 ## On the other targets
 
-In a program for [the browser](browser-clients.md), a definition without parameters is computed once too. The first use computes the value and keeps it as long as the page is open. That includes a list or a record that is written out, because JavaScript would build it again at each use.
+In a program for [the browser](browser-clients.md) or for [Linux ARM64](linux-arm64.md), a definition without parameters and without effects is computed once too. The first use computes the value, and the program keeps it until the page closes or the program ends. That includes a list or a record that is written out, because these targets would build it again at each use.
 
-A program for [Linux ARM64](linux-arm64.md) computes a value again at each use. There it helps to use the name once and to pass the value on as a parameter.
+There is one exception. If `aiv.toml` grants `Machine` to a module, a program for Linux ARM64 keeps no value and computes it at each use. Such a program can [give back memory](aiv-machine.md#reset) that a kept value still needs. The grant exists only for that target.
 
 ## In short
 

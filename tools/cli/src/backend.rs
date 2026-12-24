@@ -256,7 +256,7 @@ fn pure<'a>(
 
 /// Those that the other targets have to keep. They build a list or a record again at each
 /// use, also one that is written out. Only a single number or string is ready there.
-#[cfg(feature = "javascript")]
+#[cfg(any(feature = "javascript", feature = "native"))]
 pub(crate) fn values(module: &TypedModule, effects: &crate::Effects) -> HashSet<String> {
     use TypedExpr::{Float, Int, String};
     let kept = pure(module, effects).filter(|(_, f)| {

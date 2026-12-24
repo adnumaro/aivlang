@@ -1,0 +1,41 @@
+main!Print =
+  _ = 20000, 0 |> sum show
+  _ = both |> first show
+  _ = label |> found print
+  _ = label |> found print
+  _ = nothing
+  _ = nothing
+  print(f"kept $label")
+show n!Print = print(f"$n:d")
+
+table = count(1000, [])
+both = #(table, half)
+half = less(8.0, 3)
+label = "A" <> name(3)
+nothing = quiet(2)
+
+sum uses acc = case uses
+  0 -> acc
+  _ -> sum(uses - 1, acc + head(table))
+head items = case items
+  [n, .._] -> n
+  [] -> 0
+first pair = case pair
+  #(items, x) if x == 1.0 -> head(items) + list.length(items)
+  _ -> 0
+found text = case text.matches(text, "^A(x)+$")
+  True -> f"found $text"
+  False -> f"missed $text"
+
+count n acc = case n
+  0 -> acc
+  _ -> count(n - 1, [n, ..acc])
+less x n = case n
+  0 -> x
+  _ -> less(x /. 2.0, n - 1)
+name n = case n
+  0 -> ""
+  _ -> name(n - 1) <> "x"
+quiet n = case n
+  0 -> Nil
+  _ -> quiet(n - 1)

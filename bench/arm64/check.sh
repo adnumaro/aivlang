@@ -45,6 +45,13 @@ run_elf >"$stage/exhausted" || status=$?
 test "$status" = 120
 test ! -s "$stage/exhausted"
 echo 'Prefix bounds and arena exhaustion passed.'
+# A value without parameters is computed once. At each use it would fill the memory.
+sed 's/"aiv\/console"/"aiv\/list","aiv\/text","aiv\/console"/; s/"Machine",//' examples/arm64/aiv.toml > "$stage/aiv.toml"
+cp tools/cli/tests/fixtures/arm64/kept.aivl "$stage/src/main.aivl"
+compile
+test "$(run_elf)" = "$(printf '%s\n' 20000 1001 'found Axxx' 'found Axxx' 'kept Axxx')"
+echo 'Values are computed once.'
+cp examples/arm64/aiv.toml "$stage/aiv.toml"
 for expression in '9223372036854775807+1' '9223372036854775807*2' '(0-9223372036854775807-1)/(0-1)' '(0-9223372036854775807-1) - 1'; do
     printf 'main = %s\n' "$expression" >"$stage/src/main.aivl"
     compile

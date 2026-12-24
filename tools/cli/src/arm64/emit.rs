@@ -3,6 +3,7 @@
 //! The only foreign boundary in the output is Linux's syscall instruction.
 use aiv_transition::show::{Message};
 use super::{Checked, Diagnostic, Result};
+use crate::backend;
 use aiv_core::{
     analyse::Inferred,
     ast::{
@@ -11,7 +12,7 @@ use aiv_core::{
     },
     type_::{ModuleValueConstructor as MC, Type, ValueConstructorVariant as VC},
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 macro_rules! op {
@@ -258,7 +259,25 @@ bl rt_3_mem_main
 "#;
 
 pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
-    let mut assembly = BOOT.to_string();
+    // A program with the Machine grant cannot run on OTP and keeps binary32.
+    // Every other one gets the Float of OTP.
+    let wide = !app
+        .policies
+        .values()
+        .any(|policy| policy.grants.contains("Machine"));
+    // A program with that grant can also reset the memory under a value, so it keeps none.
+    // Neither does the runtime, where a name without parameters can read the machine.
+    let mut kept = BTreeSet::new();
+    for (name, ast) in app.modules.iter().filter(|_| wide) {
+        let values = backend::values(ast, &app.effects);
+        kept.extend(values.iter().map(|value| symbol(false, name, value)));
+    }
+    // Two words for each value tell whether it is there and hold it.
+    let places: String = kept
+        .iter()
+        .map(|label| format!("{label}.known: .skip 8\n{label}.kept: .skip 8\n"))
+        .collect();
+    let mut assembly = BOOT.replace("aiv_heap: .skip", &format!("{places}aiv_heap: .skip"));
     let main = app.modules[&app.entry]
         .definitions
         .functions
@@ -282,12 +301,6 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
         kernel.dot_function(mixed);
         assembly.push_str(&kernel.code);
     }
-    // A program with the Machine grant cannot run on OTP and keeps binary32.
-    // Every other one gets the Float of OTP.
-    let wide = !app
-        .policies
-        .values()
-        .any(|policy| policy.grants.contains("Machine"));
     let mut serial = 0;
     for (rt, project) in [(true, lib), (false, app)] {
         for (module, ast) in &project.modules {
@@ -327,6 +340,13 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
                     e.message = format!("{module}.{name} · {}", e.message).into();
                     e
                 })?;
+                let label = if kept.contains(&label) {
+                    let first = c.label();
+                    writeln!(assembly,".section .text.{label},\"ax\",@progbits\n.p2align 2\n.global {label}\n.type {label},%function\n{label}:\nadrp x9,{label}.known\nldr x10,[x9,:lo12:{label}.known]\ncbz x10,{first}\nadrp x9,{label}.kept\nldr x0,[x9,:lo12:{label}.kept]\nret\n{first}:\nstp x29,x30,[sp,#-16]!\nmov x29,sp\nbl {label}.compute\nadrp x9,{label}.kept\nstr x0,[x9,:lo12:{label}.kept]\nadrp x9,{label}.known\nmov x10,#1\nstr x10,[x9,:lo12:{label}.known]\nldp x29,x30,[sp],#16\nret\n.size {label},.-{label}").unwrap();
+                    format!("{label}.compute")
+                } else {
+                    label
+                };
                 let size = (c.high * 8).next_multiple_of(16);
                 if size > 4080 {
                     return Err(error(format!("Stack frame too large in {module}.{name}")));
