@@ -1,0 +1,19 @@
+tools/cli/tests/javascript.rs
+  s_db30dbace71d59::t_650fa7e0bad2f9 238,289
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7eed842cb467fe4032e10aafb43f2b44b4464a61",
+  "prompts": {},
+  "sessions": {
+    "s_db30dbace71d59": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_db30dbace71d59",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
