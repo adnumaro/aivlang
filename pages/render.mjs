@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.22',
+  version: '0.3.0-dev.23',
   status: 'Development build',
-  notesDigest: '0b84f53aeeaf71382974f6fe7951f707e9b7458be671918084d9ab566363b683'
+  notesDigest: 'a54aa46a228a107c2c3b4777d89c7427a472a0e29aae8dc27a1575af2b7e07a6'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Effects of private functions</h3>
-        <p>A private function is one that <code>aiv.toml</code> does not export. It no longer has to name its effects in its header, which is its first line. The Kit works the effects out from the calls, and <code>aivk build</code> writes them into the header. An exported function still has to name every effect. If a private function has an effect that its header does not name, the Kit accepts the program and asks the author whether the effect is intended, because it may be there by mistake.</p>
+        <h3>What is computed and when</h3>
+        <p>The documentation has a <a href="docs/what-is-computed-and-when.html">new page</a> about what a built program does with each definition. If the build can work out a value from what is written in its module, the built program holds the value, and a use computes nothing. A value that needs a function that calls itself, a long function of its own module or a function of another module is computed again at each use. The page names one exception. This version changes no command and no rule of the language.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>The Kit keeps no record of a program before a change, so it cannot tell an effect that a change gave to an existing function from the effect of a new function. It asks in both cases. The question does not stop a command, so an author can pass over it. A build takes the comments out of a file, and the Kit keeps no copy of them. No trial has measured yet whether the corrections or the question save an AI agent any attempts at correcting a program.</p>
+        <p>Nothing reports a costly value that a program computes many times. The new page describes only a program built for the Erlang virtual machine, and nobody has checked what the JavaScript and ARM64 targets do with a definition. The Erlang compiler decides which calls the build works out, and the test checks that only for the values of one example.</p>
       </div>
     </div>
   </div>
