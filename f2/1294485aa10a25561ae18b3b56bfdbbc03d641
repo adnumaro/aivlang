@@ -1,0 +1,41 @@
+tools/cli/src/equations/explain.rs
+  s_8f3ff5ff401ebc::t_fbeae5b2eb88f8 477-480
+tools/cli/tests/refusals.rs
+  s_8f3ff5ff401ebc::t_fbeae5b2eb88f8 628
+tools/cli/src/main.rs
+  s_8f3ff5ff401ebc::t_c8d89370e320f5 43,740
+tools/cli/src/discover.rs
+  s_8f3ff5ff401ebc::t_c8d89370e320f5 277-280,282
+tools/cli/tests/teaching.rs
+  s_8f3ff5ff401ebc::t_fbeae5b2eb88f8 111-159
+tools/cli/src/project.rs
+  s_8f3ff5ff401ebc::t_c8d89370e320f5 145-149,151
+CHANGELOG.md
+  s_8f3ff5ff401ebc::t_fbeae5b2eb88f8 24-27
+tools/cli/src/teach.rs
+  s_8f3ff5ff401ebc::t_c8d89370e320f5 33-36,44-45,48,51,53-60,62,68,72,77
+tools/cli/src/library.rs
+  s_8f3ff5ff401ebc::t_fbeae5b2eb88f8 11,13,34,39,100-108,114-116,118
+  s_8f3ff5ff401ebc::t_c8d89370e320f5 1-10,12,14-33,35-38,40-99,109-113,117,119-138
+docs/guide/pages/learning-on-demand.md
+  s_8f3ff5ff401ebc::t_fbeae5b2eb88f8 60-79
+tools/cli/src/context.rs
+  s_8f3ff5ff401ebc::t_fbeae5b2eb88f8 184-189
+  s_8f3ff5ff401ebc::t_c8d89370e320f5 26-44,61-81,177-183,190-193,348-352,354-357
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f21294485aa10a25561ae18b3b56bfdbbc03d641",
+  "prompts": {},
+  "sessions": {
+    "s_8f3ff5ff401ebc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d037ae46-ac74-4be1-8b72-733ce5f0ae79",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
