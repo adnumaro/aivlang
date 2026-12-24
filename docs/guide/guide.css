@@ -22,8 +22,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .name p { margin: 0 }
 .name a { display: block; font: 28px/1.1 var(--serif); letter-spacing: -.04em; color: var(--ink); text-decoration: none }
 .name span { display: block; margin-top: 7px; font: 12px/1.3 var(--mono); color: var(--muted); white-space: nowrap }
-#open { display: none }
-#lists { display: flex; flex-direction: column; min-height: 0; flex: 1 }
+#menu-open { display: none }
+#menu-lists { display: flex; flex-direction: column; min-height: 0; flex: 1 }
 .tabs { display: flex; gap: 26px; border-bottom: 1px solid var(--line); margin-right: 20px }
 .tabs a { font: 600 12px/1 var(--mono); letter-spacing: .085em; text-transform: uppercase; text-decoration: none; color: var(--muted); padding: 13px 2px 12px; border-bottom: 3px solid transparent; margin-bottom: -1px }
 .tabs a:hover { color: var(--green) }
@@ -35,7 +35,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #menu ul { list-style: none; margin: 0; padding: 0 }
 #menu li { font-size: 14px; line-height: 1.38 }
 #menu li > div { display: flex; align-items: stretch }
-#menu li a, .todo span { display: block; flex: 1; padding: 7px 9px; color: #314b45; text-decoration: none; border-radius: 6px }
+#menu li a { display: block; flex: 1; padding: 7px 9px; color: #314b45; text-decoration: none; border-radius: 6px }
 #menu li a:hover { background: var(--mint); color: var(--green) }
 #menu li a[aria-current] { background: var(--mint); color: var(--green); font-weight: 650; box-shadow: inset 3px 0 var(--green) }
 #menu li ul { margin: 2px 0 6px 13px; border-left: 1px solid var(--line) }
@@ -45,11 +45,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #menu li button:hover { color: var(--green); background: var(--mint) }
 #menu li button svg { width: 16px }
 #menu li button[aria-expanded="true"] svg { transform: rotate(180deg) }
-.todo span { color: #60726c; cursor: default }
 .miss { display: none !important }
 .filtering #tab-pages + #tab-modules { border-top: 1px solid var(--line); margin-top: 16px }
 #menu.filtering li ul { display: block !important }
-#none { font-size: 14px; color: var(--muted); padding: 0 9px }
+#menu-none { font-size: 14px; color: var(--muted); padding: 0 9px }
 
 main { padding: 34px 0 60px clamp(34px, 5vw, 68px); max-width: 856px; min-width: 0 }
 .trail { font: 600 11px/1.45 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: var(--green); margin: 0 }
@@ -109,8 +108,8 @@ td:first-child { min-width: 128px }
   .name { padding: 9px 0 }
   .name a { font-size: 21px }
   .name span { margin-top: 2px }
-  .ready #open { display: block; border: 1px solid #9db5aa; border-radius: 6px; padding: 5px 13px; font-size: 14px; font-weight: 560; color: var(--green) }
-  .ready #menu:not(.open) #lists { display: none }
+  .ready #menu-open { display: block; border: 1px solid #9db5aa; border-radius: 6px; padding: 5px 13px; font-size: 14px; font-weight: 560; color: var(--green) }
+  .ready #menu:not(.open) #menu-lists { display: none }
   #menu li { font-size: 16px }
   .tabs, .filter { margin-right: 0 }
   :root.ready { scroll-padding-top: calc(var(--aiv-site-height) + 78px) }

@@ -2,7 +2,7 @@
 const all = (selector, inside = document) => [...inside.querySelectorAll(selector)];
 const menu = document.querySelector('#menu');
 const lists = all('.list', menu), tabs = all('.tabs a', menu);
-const field = menu.querySelector('input'), none = menu.querySelector('#none');
+const field = menu.querySelector('input'), none = menu.querySelector('#menu-none');
 document.documentElement.classList.add('ready');
 field.parentElement.hidden = false;
 
@@ -38,7 +38,7 @@ field.addEventListener('input', () => {
   if (!field.value.trim()) choose(start);
 });
 
-const open = menu.querySelector('#open');
+const open = menu.querySelector('#menu-open');
 open.addEventListener('click', () => {
   open.setAttribute('aria-expanded', menu.classList.toggle('open'));
 });

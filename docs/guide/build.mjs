@@ -1,6 +1,7 @@
 // Run every program of the documentation, then write one HTML file per page.
-// Usage: node docs/guide/build.mjs [--check | --live]. It needs just build and Erlang.
+// Usage: node docs/guide/build.mjs [--check | --live | --to DIRECTORY]. It needs just build and Erlang.
 // --live runs the examples that need a service, with Docker, and records that they passed.
+// --to writes the pages to an empty directory. The build of the site uses it.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
@@ -12,9 +13,10 @@ import {aivk, declaration, each, extract, kits, library, programs, refused, sign
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const here = join(root, 'docs/guide');
-const target = join(root, 'pages/build/aivlang/docs');
-const checkOnly = process.argv[2] === '--check', live = process.argv[2] === '--live';
-assert(process.argv.length === (checkOnly || live ? 3 : 2), 'Usage: node docs/guide/build.mjs [--check | --live]');
+const [mode, stage, ...rest] = process.argv.slice(2);
+const checkOnly = mode === '--check', live = mode === '--live';
+assert(!rest.length && (mode === '--to' ? stage : !stage && (!mode || checkOnly || live)), 'Usage: node docs/guide/build.mjs [--check | --live | --to DIRECTORY]');
+const target = stage ?? join(root, 'pages/build/aivlang/docs');
 const read = file => readFileSync(join(root, file), 'utf8');
 const version = read('Cargo.toml').match(/\[workspace\.package\]\s+version\s*=\s*"([^"]+)"/)[1];
 const slug = title => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -39,14 +41,14 @@ for (const [tab, groups] of Object.entries(menu)) {
     assert(/^[a-z0-9-]+$/.test(id) && !pages.has(id), 'Bad or repeated page ' + id);
     const file = join(here, tab, id + '.md');
     pages.set(id, {id, title, tab, group: group || (tab === 'modules' ? 'Modules' : 'Pages'),
-      source: id === 'changelog' ? changelog() : existsSync(file) ? readFileSync(file, 'utf8').replaceAll('{{version}}', version) : null});
+      source: id === 'changelog' ? changelog() : readFileSync(file, 'utf8').replaceAll('{{version}}', version)});
   }
 }
 for (const tab of Object.keys(menu)) for (const file of readdirSync(join(here, tab))) {
   if (pages.get(file.replace(/\.md$/, ''))?.tab !== tab) problems.push(`${tab}/${file} is not in menu.json`);
 }
 const origins = ['principles', 'product'].map(name => read(`docs/research/${name}.md`)).join('\n').replaceAll('**', '');
-const written = [...pages.values()].filter(page => page.source);
+const written = [...pages.values()];
 
 assert.equal((await aivk(['--version'])).out.trim(), 'aivk ' + version, 'Run just build. The Kit has another version');
 
@@ -225,7 +227,7 @@ for (const page of written) {
 }
 for (const {id, links = []} of written) for (const [to, anchor, href] of links) {
   const page = pages.get(to);
-  if (!page?.source || anchor && !page.anchors.has(anchor)) problems.push(`${id} links to ${href}, which does not exist`);
+  if (!page || anchor && !page.anchors.has(anchor)) problems.push(`${id} links to ${href}, which does not exist`);
 }
 if (problems.length) {
   console.error(problems.join('\n'));
@@ -234,7 +236,6 @@ if (problems.length) {
 
 const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 function entry({title, href, children}, current, open) {
-  if (!href) return `<li class="todo"><span title="Not written yet">${escape(title)}</span></li>`;
   const mark = current ? ' aria-current="page"' : '';
   if (!children.length) return `<li><a href="${href}"${mark}>${escape(title)}</a></li>`;
   return `<li><div><a href="${href}"${mark}>${escape(title)}</a><button type="button" aria-expanded="${open}" aria-label="Sections of ${escape(title)}">${chevron}</button></div>` +
@@ -247,18 +248,14 @@ function sidebar(page) {
   const lists = Object.entries(menu).map(([tab, groups]) => `<div class="list" id="tab-${tab}"${tab === page.tab ? '' : ' hidden'}>` +
     groups.map(([group, items]) => `<section>${group ? `<h2>${group}</h2>` : ''}<ul>` + items.map(([id, title]) => {
       const item = pages.get(id);
-      return entry({title, href: item.source && id + '.html', children: item.sections ?? []}, id === page.id, id === page.id);
+      return entry({title, href: id + '.html', children: item.sections}, id === page.id, id === page.id);
     }).join('') + '</ul></section>').join('') + '</div>').join('');
   return `<aside id="menu"><div class="name"><p><a href="introduction.html">Documentation</a><span>v${version}</span></p>
-<button type="button" id="open" aria-expanded="false" aria-controls="lists">Menu</button></div>
-<div id="lists"><div class="tabs">${tabs}</div>
+<button type="button" id="menu-open" aria-expanded="false" aria-controls="menu-lists">Menu</button></div>
+<div id="menu-lists"><div class="tabs">${tabs}</div>
 <label class="filter" hidden><span class="sr">Filter the menu</span><input type="search" placeholder="Filter pages and sections" autocomplete="off"></label>
-<nav aria-label="Documentation">${lists}</nav><p id="none" hidden>Nothing in the menu has that name.</p></div></aside>`;
+<nav aria-label="Documentation">${lists}</nav><p id="menu-none" hidden>Nothing in the menu has that name.</p></div></aside>`;
 }
-// shortcut: this rewrites the header of the other pages, until the whole site links here.
-const header = siteHeader('pilot').replace(' aria-current="location"', '')
-  .replace(/<a href="[^"]*Aiv-tour[\s\S]*?Product book<\/a>/, '<a href="introduction.html" aria-current="page">Docs</a>');
-assert(header.includes('>Docs</a>'), 'The header of the site has changed');
 
 const html = new Map(written.map((page, i) => {
   const near = [written[i - 1], written[i + 1]].map(other => other?.tab === page.tab ? other : null);
@@ -277,7 +274,7 @@ ${siteStyles()}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-${header}
+${siteHeader('docs')}
 <div class="frame">
 ${sidebar(page)}
 <main id="main" class="${page.tab}">
@@ -290,9 +287,9 @@ ${page.body}
 `];
 }));
 if (!checkOnly) {
-  rmSync(target, {recursive: true, force: true});
+  if (!stage) rmSync(target, {recursive: true, force: true});
   mkdirSync(target, {recursive: true});
   for (const [name, text] of html) writeFileSync(join(target, name), text);
   for (const name of ['guide.css', 'guide.js']) writeFileSync(join(target, name), readFileSync(join(here, name)));
 }
-console.log(`OK · ${written.length} of ${pages.size} pages written · ${list.flatMap(item => item.steps?.filter(step => step.command) ?? item).length} examples run with aivk ${version}`);
+console.log(`OK · ${pages.size} pages · ${list.flatMap(item => item.steps?.filter(step => step.command) ?? item).length} examples run with aivk ${version}`);

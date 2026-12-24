@@ -1,6 +1,6 @@
 # Aiv on GitHub Pages
 
-The public site lives at [adnumaro.github.io/aivlang/](https://adnumaro.github.io/aivlang/). The home page highlights only the latest version and links to the [full changelog](https://adnumaro.github.io/aivlang/Aiv.html#changelog). The shared navigation connects the home page, [syntax review](https://adnumaro.github.io/aivlang/Aiv-tour.html#tour-syntax-review), [product book](https://adnumaro.github.io/aivlang/Aiv.html) and [research archive](https://adnumaro.github.io/aivlang/research.html). All local links are relative, including those from the pilot.
+The public site lives at [adnumaro.github.io/aivlang/](https://adnumaro.github.io/aivlang/). The home page leads to the [documentation](https://adnumaro.github.io/aivlang/docs/introduction.html), highlights the latest version and links to its [changelog](https://adnumaro.github.io/aivlang/docs/changelog.html). The shared navigation connects the home page, the documentation and the [research archive](https://adnumaro.github.io/aivlang/research.html). The [product book](https://adnumaro.github.io/aivlang/Aiv.html) and the [language tour](https://adnumaro.github.io/aivlang/Aiv-tour.html) keep their addresses, because the research records link to them. The footer leads to both. All local links are relative, including those from the pilot.
 
 The public documents use the reviewed **development checkout** with a site header and shared styling. The original book and tour remain unchanged on disk. The public copies have their own digests. Release tags also have their own assets and checksums.
 
@@ -8,7 +8,7 @@ The public documents use the reviewed **development checkout** with a site heade
 
 The builder searches its sources and every outgoing file for [private terms](../docs/research/terms.md), also with `--check`. It needs a built Kit and the list of the operator in `AIV_PRIVATE_TERMS`. It refuses `none`, and a book that was built with `none`.
 
-Use Node.js 22 in a **complete project checkout** with the corresponding Pages sources under `pages/`. The builder reads the current root changelog, the two complete HTML files and their matching SHA-256 files in `docs/research/`. Have the book maintainer supply a reviewed pair before packaging. The Pages scripts never run the compiler, execute studies, regenerate documentation, change branches or publish.
+Use Node.js 22 in a **complete project checkout** with the corresponding Pages sources under `pages/`. The builder reads the current root changelog, the two complete HTML files and their matching SHA-256 files in `docs/research/`. Have the book maintainer supply a reviewed pair before packaging. The builder also runs the generator of the [documentation](../docs/guide/README.md), which checks its new or changed examples with `bin/aivk` and Erlang. Run `just guide-live` first if it asks for it. The Pages scripts never execute studies, regenerate the book, change branches or publish.
 
 ```sh
 node pages/build.mjs
@@ -22,6 +22,7 @@ The only publishable directory is `pages/build/aivlang/`. The existing repositor
 The following files make up the complete public inventory.
 
 - `index.html`, `research.html`, `site.css`, `archive.js`
+- `docs/PAGE.html` for each page in `docs/guide/menu.json`, `docs/guide.css` and `docs/guide.js`
 - `Aiv.html`, `Aiv.sha256`, `Aiv-tour.html`, `Aiv-tour.sha256` generated from the verified documents
 - `branching-stories/index.html`, `branching-stories/meter.csv`, `branching-stories/prompt.txt`
 - empty `.nojekyll` and `SHA256SUMS`, which covers every other file including the dotfile
@@ -30,7 +31,7 @@ The normal build requires all three approved pilot inputs and verifies the froze
 
 ## Update the latest version
 
-The first numbered heading in `CHANGELOG.md` determines the home version. Keep its snapshot date in `versions.json`. Review the two highlights in `home()` and the `homeRelease` object in `render.mjs` together. Set the exact version, edition and build status. Keep the hero, featured research and direct link to `Aiv.html#changelog`. The version-specific notes link uses the book’s matching heading.
+The first numbered heading in `CHANGELOG.md` determines the home version. Keep its snapshot date in `versions.json`. Review the two highlights in `home()` and the `homeRelease` object in `render.mjs` together. Set the exact version, edition and build status. Keep the hero, the featured research and the link to `docs/changelog.html`. The refused program on the home page comes from the introduction of the documentation. The build stops if that program changes its error, so that somebody reviews the text beside it.
 
 The normal and preview builds stop if either the reviewed version or its changelog section changes. After reviewing the summary, set `homeRelease.notesDigest` to the SHA-256 printed by this command from the full checkout. It includes the version and the entire trimmed section without the opening heading marker.
 
@@ -48,7 +49,7 @@ Link directly to `research.html#study-revision-access`, `research.html#v-0-3-0-d
 
 ## Check the site in a browser
 
-Run `node pages/serve.mjs` after the normal build. It checks the package and serves an in-memory copy of only the verified files on loopback under `/aivlang/`. Restart it after changes. For manual review, follow the printed URL, open both documents, search a result, follow its evidence link and try a narrow viewport. Use Ctrl-C to stop the server. The server and browser checks need loopback sockets and are separate from the project's offline checks.
+Run `node pages/serve.mjs` after the normal build. It checks the package and serves an in-memory copy of only the verified files on loopback under `/aivlang/`. Restart it after changes. For manual review, follow the printed URL, open the documentation, the book and the tour, search a result, follow its evidence link and try a narrow viewport. Use Ctrl-C to stop the server. The server and browser checks need loopback sockets and are separate from the project's offline checks.
 
 With Playwright CLI and a compatible browser installed, run the following from the full checkout in a second terminal. Set `PREVIEW_URL` to the URL printed by the server. Run inside the ignored build directory to keep browser artifacts outside the publishable site.
 
@@ -59,7 +60,7 @@ playwright-cli --session aiv-pages run-code --filename=../browser-check.js
 playwright-cli --session aiv-pages close
 ```
 
-Look for a result with an empty errors array. The check covers widths from 320 to 1280 CSS pixels, shared navigation, topic wrapping, pagination, filters, keyboard expansion, old bookmarks, evidence links, both documents, pilot navigation and the archive without JavaScript. Building the site uses only Node standard modules. The browser check is optional tooling.
+Look for a result with an empty errors array. The check covers widths from 320 to 1280 CSS pixels, shared navigation, the menu and every page of the documentation, topic wrapping, pagination, filters, keyboard expansion, old bookmarks, evidence links, both documents, pilot navigation and the archive without JavaScript. Building the site uses only Node standard modules. The browser check is optional tooling.
 
 ## Add a public study
 

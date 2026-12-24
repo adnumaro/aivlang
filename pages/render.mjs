@@ -7,7 +7,6 @@ export const homeRelease = {
   notesDigest: '4382c7c42743c82a14d2920bc3028b2d8e3bc01f74220924b369ad08de8b1b02'
 }
 
-const tour = 'Aiv-tour.html#tour-syntax-review'
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const day = date => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date))
 const edition = version => 'v-' + version.replaceAll('.', '-')
@@ -91,7 +90,7 @@ function section(version, date, entries) {
   </section>`
 }
 
-function home(version, date, pilot) {
+function home(version, date, pilot, example) {
   if (version !== homeRelease.version) throw Error('Review the home page summary for ' + version)
   return `<section class="hero wrap" aria-labelledby="headline">
   <div>
@@ -99,29 +98,73 @@ function home(version, date, pilot) {
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
-      <a class="primary" href="${tour}">Explore the syntax ${arrow}</a>
-      <a class="book" href="Aiv.html">${book} Read the book</a>
+      <a class="primary" href="docs/introduction.html">${book} Read the documentation</a>
+      <a class="secondary" href="docs/introduction.html#installation">Install Aiv ${arrow}</a>
     </div>
   </div>
   ${figure()}
+</section>
+
+<section class="latest" aria-labelledby="example-title">
+  <div class="wrap sample">
+    <div>
+      <h2 id="example-title">A function says what it does</h2>
+      <p>In this program <code>greeting</code> prints, and its first line does not say so. Aiv refuses the program before it runs, and the message shows where the problem is.</p>
+      <p>The same check follows every call. An agent cannot hide a write to the database inside a helper, and nobody has to read all the code to find it.</p>
+      <a href="docs/effects.html">How effects work ${arrow}</a>
+    </div>
+    ${example}
+  </div>
+</section>
+
+<section class="wrap start" aria-labelledby="start-title">
+  <div class="intro">
+    <h2 id="start-title">Documentation</h2>
+    <a href="docs/introduction.html">Start with the introduction ${arrow}</a>
+  </div>
+  <div class="release">
+    <div>
+      <h3><a href="docs/basic-types.html">The language</a></h3>
+      <p>Types, functions, chains, decisions and effects, one idea at a time, with programs that you can run.</p>
+    </div>
+    <div>
+      <h3><a href="docs/introduction-to-the-kit.html">The Kit</a></h3>
+      <p>The command that checks, runs and repairs a program. It also teaches the language to the agent that writes it.</p>
+    </div>
+    <div>
+      <h3><a href="docs/first-web-service.html">Services on PostgreSQL</a></h3>
+      <p>From a rule in Aiv to a web service that encrypts its records and knows who may read each field.</p>
+    </div>
+    <div>
+      <h3><a href="docs/kernel.html">Modules</a></h3>
+      <p>Everything that a program can call, with its types and its effects.</p>
+    </div>
+    <div>
+      <h3><a href="docs/trust-and-known-limits.html">Known limits</a></h3>
+      <p>What Aiv does not check for you. Nobody has audited its security.</p>
+    </div>
+    <div>
+      <h3><a href="docs/what-counts-as-an-assumption.html">Assumptions</a></h3>
+      <p>What we think and have not shown yet, kept apart from the guides.</p>
+    </div>
+  </div>
 </section>
 
 <section class="latest" aria-labelledby="latest-title">
   <div class="wrap">
     <div class="intro">
       <h2 id="latest-title">What’s new in Aiv</h2>
-      <a href="Aiv.html#changelog">Full changelog ${out}</a>
+      <a href="docs/changelog.html">Changelog ${arrow}</a>
     </div>
     <div class="release">
       <div class="release-id">
         <h3>${version}</h3>
         <span>${escape(homeRelease.status)}</span>
         <time datetime="${date}">${day(date)}</time>
-        <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
         <h3>A real service needs a signed contract</h3>
-        <p>Before a program can call a real outside service, somebody other than its author has to agree. The author describes the service in a contract: the address, the name of the credential, what each call sends and what the program reads of a reply. An approver, a person or another agent, reads a review of the contract and the program, and signs both with a key that the author does not have. Contracts are an experiment.</p>
+        <p>Before a program can call a real outside service, somebody other than its author has to agree. The author describes the service in a <a href="docs/contracts.html">contract</a>: the address, the name of the credential, what each call sends and what the program reads of a reply. An approver, a person or another agent, reads a review of the contract and the program, and signs both with a key that the author does not have. Contracts are an experiment.</p>
       </div>
       <div>
         <h3>Limits of the experiment</h3>
@@ -205,7 +248,7 @@ export function render(page, data) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="${isHome ? 'Explore Aiv, an experimental language for coding agents. Read the latest changes, language tour and product book.' : 'Search Aiv research by date, version and topic. Explore the methods, results and limits of each study.'}">
+  <meta name="description" content="${isHome ? 'Explore Aiv, an experimental language for coding agents. Read the documentation, the latest changes and the research behind them.' : 'Search Aiv research by date, version and topic. Explore the methods, results and limits of each study.'}">
   <title>${isHome ? 'Aiv · A language for coding agents' : 'Research archive · Aiv'}</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="site.css">
@@ -216,11 +259,12 @@ export function render(page, data) {
 <a class="skip" href="#main">Skip to content</a>
 ${siteHeader(page)}
 <main id="main">
-${isHome ? home(version, data.versions[version], data.pilot) : research(data)}
+${isHome ? home(version, data.versions[version], data.pilot, data.example) : research(data)}
 </main>
 <footer><div class="wrap">
   <a href="index.html" class="brand" aria-label="Aiv home">Aiv</a>
-  <a href="Aiv-tour.html#tour-hello">First lesson</a>
+  <a href="Aiv.html">Product book</a>
+  <a href="Aiv-tour.html">Language tour</a>
   <a href="Aiv.html#archive">Source archive</a>
   <a href="SHA256SUMS" download>SHA-256 checksums</a>
   <a href="#top">Back to top ↑</a>

@@ -8,18 +8,22 @@ async page => {
   page.on('pageerror', error => errors.push(error.message))
   const widths = [320, 390, 565, 760, 768, 800, 801, 1280]
   const resize = width => page.setViewportSize({width, height: 844})
+  // The first link is the name of the language, which leads home too.
   const nav = page.locator('nav.aiv-site-nav')
-  const destinations = ['index.html', 'Aiv-tour.html#tour-syntax-review', 'Aiv.html', 'research.html']
+  const destinations = ['index.html', 'index.html', 'docs/introduction.html', 'research.html']
+  const [HOME, DOCS, RESEARCH] = [1, 2, 3]
   const visit = async index => {
     await nav.locator('a').nth(index).click()
     await page.waitForURL(home + destinations[index])
   }
+  // The book and the tour have no entry of their own, so nothing is highlighted there.
   async function checkHeader(active, pilot = false) {
     const expected = destinations.map(path => home + path)
     const actual = await nav.locator('a').evaluateAll(links => links.map(a => a.href))
-    verify(expected.every((url, i) => url === actual[i]), 'Check the four cross-page links')
+    verify(expected.every((url, i) => url === actual[i]), 'Check the cross-page links')
     const current = nav.locator('a[aria-current]')
-    verify(await current.getAttribute('aria-current') === (pilot ? 'location' : 'page') &&
+    verify(await current.count() === Number(!!active), 'Wrong number of highlighted entries')
+    if (active) verify(await current.getAttribute('aria-current') === (pilot ? 'location' : 'page') &&
       await current.evaluate(a => a.href) === expected[active], 'Wrong navigation highlight')
     for (const width of widths) {
       await resize(width)
@@ -44,27 +48,59 @@ async page => {
   }
 
   await page.goto(home)
-  await checkHeader(0)
+  await checkHeader(HOME)
   const latest = await page.locator('.latest .release-id h3').textContent()
   verify(!await page.locator('.study, .version').count(), 'Historical archive leaked onto home')
-  await page.locator('.latest a[href="Aiv.html#changelog"]').click()
-  await landed('#changelog h1')
-  const firstTitle = await page.locator('#changelog h2').first().textContent()
-  verify(firstTitle.includes(latest), 'Home and changelog disagree about the latest version')
+  verify((await page.locator('.example .result').textContent()).includes('E201'), 'Missing refused program on home')
+  await page.locator('.latest a[href="docs/changelog.html"]').click()
+  await landed('main h1')
+  verify((await page.locator('main h2').first().textContent()).startsWith(latest), 'Home and changelog disagree about the latest version')
+
+  await visit(DOCS)
+  await landed('main h1')
+  await checkHeader(DOCS)
+  await resize(1280)
+  await page.locator('#menu .tabs a[data-tab="modules"]').click()
+  verify(await page.locator('#tab-modules').isVisible() && await page.locator('#tab-pages').isHidden(), 'The tabs did not change the menu')
+  await page.locator('#menu input').fill('operators')
+  await page.locator('#menu li:not(.miss) > a[href="operators.html"]').click()
+  await landed('main h1')
+  verify(page.url() === home + 'docs/operators.html', 'The filtered menu led to another page')
+  await resize(390)
+  verify(await page.locator('#menu-lists').isHidden(), 'The menu covers the page on a phone')
+  await page.locator('#menu-open').click()
+  await page.locator('#tab-pages a[href="pattern-matching.html"]').click()
+  await landed('main h1')
+  await page.locator('.near a').last().click()
+  await landed('main h1')
+  const pages = await page.locator('#tab-pages li > a, #tab-pages li > div > a, #tab-modules li > a, #tab-modules li > div > a')
+    .evaluateAll(links => [...new Set(links.map(a => a.href.split('#')[0]))])
+  for (const url of pages) {
+    await page.goto(url)
+    for (const width of [320, 390, 801]) {
+      await resize(width)
+      verify(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Overflow at ' + width)
+    }
+  }
+  await resize(390)
+
+  await visit(HOME)
+  await page.locator('footer a[href="Aiv.html"]').click()
+  await landed('#current h1')
   const groups = await page.locator('#map > section > h2').allTextContents()
   verify(groups.length && new Set(groups).size === groups.length, 'Missing or repeated book topics')
-  await checkHeader(2)
+  await checkHeader()
   await page.locator('#menu').click()
-  await page.locator('#map a[href="#current"]').click()
-  await landed('#current h1')
+  await page.locator('#map a[href="#status"]').click()
+  await landed('#status h1')
   await page.locator('#findSmall').click()
   await page.locator('#q').fill('changelog')
   await page.locator('#q').press('Enter')
   await landed('#changelog h1')
 
-  await visit(1)
-  await landed('#tour-syntax-review h2')
-  await checkHeader(1)
+  await visit(HOME)
+  await page.locator('footer a[href="Aiv-tour.html"]').click()
+  await checkHeader()
   await resize(320)
   await page.locator('.open-index').click()
   await page.locator('#tour-index a[href="#tour-hello"]').click()
@@ -79,8 +115,8 @@ async page => {
   await page.locator('.tour-tabs a[href="#tour-inventory"]').click()
   await landed('#tour-inventory h1')
 
-  await visit(3)
-  await checkHeader(3)
+  await visit(RESEARCH)
+  await checkHeader(RESEARCH)
   const count = await page.locator('#count').textContent()
   const records = await page.locator('.study').count()
   const versions = await page.locator('.version').count()
@@ -132,12 +168,12 @@ async page => {
     if (id.startsWith('study-')) verify(await page.locator('#' + id + ' .expanded').isVisible(), 'Old study is closed')
   }
   await page.locator('#branching-stories a').click()
-  await checkHeader(3, true)
+  await checkHeader(RESEARCH, true)
   for (const id of ['method','pairs','meter','prompt']) {
     await page.locator('.links a[href="#' + id + '"]').click()
     await landed('#' + id)
   }
-  await visit(0)
+  await visit(HOME)
   await landed('#headline')
 
   const context = await page.context().browser().newContext({javaScriptEnabled:false})
@@ -152,5 +188,5 @@ async page => {
     await context.close()
   }
   verify(!errors.length, 'Browser errors: ' + errors.join(', '))
-  return {latest, count, pages: last, widths, pilot: true, scriptFree: true, errors}
+  return {latest, count, pages: last, documentation: pages.length, widths, pilot: true, scriptFree: true, errors}
 }
