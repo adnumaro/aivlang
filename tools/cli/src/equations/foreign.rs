@@ -33,8 +33,38 @@ fn comments(module: &str, source: &str, tokens: &[Spanned]) -> Option<Diagnostic
         .filter_map(|(at, token, end)| Some(*at as usize - slashes(token)?..*end as usize));
     let found: Vec<_> = found.collect();
     let first = found.first()?.start;
+    if let Some(at) = (0..tokens.len()).find(|i| divides(source, tokens, *i)) {
+        let at = tokens[at].0 - 2;
+        return Some(Diagnostic::at("P007", module, at, DIVIDES));
+    }
     let changes = without(source, found);
     Some(respelled("P007", module, source, first, COMMENTS, changes).known())
+}
+
+const DIVIDES: &str = "// starts a comment, and Aiv has none. / divides two Int values.";
+
+/// `n // 2` divides in Python, and nothing else tells it from a comment. So a comment after a
+/// value is one for certain only if its text is no expression with names of this module.
+fn divides(source: &str, tokens: &[Spanned], i: usize) -> bool {
+    use Token::*;
+    let (at, CommentNormal, end) = &tokens[i] else {
+        return false;
+    };
+    let value = i
+        .checked_sub(1)
+        .is_some_and(|i| super::rows::ends(&tokens[i].1));
+    let Ok(text) = scan("", &source[*at as usize..*end as usize]) else {
+        return false;
+    };
+    let apart = |pair: &[Spanned]| {
+        let call = pair[1].1 == LeftParen && pair[0].2 == pair[1].0;
+        super::rows::ends(&pair[0].1) && super::rows::starts(&pair[1].1) && !call
+    };
+    let known = |t: &Spanned| match &t.1 {
+        Name { .. } | UpName { .. } => tokens.iter().any(|other| other.1 == t.1),
+        _ => true,
+    };
+    value && !text.is_empty() && !text.windows(2).any(apart) && text.iter().all(known)
 }
 
 /// A row that only imports a module does nothing. Each name finds its module.
@@ -151,6 +181,16 @@ fn around(tokens: &[Spanned], i: usize) -> Option<usize> {
     })
 }
 
+/// Whether this module calls an equation or a parameter of this row by this word.
+fn named(source: &str, tokens: &[Spanned], i: usize) -> bool {
+    let word = &tokens[i].1;
+    super::declarations(source, tokens).iter().any(|line| {
+        let header = line.iter().take_while(|t| t.1 != Token::Equal);
+        let here = line[0].0 <= tokens[i].0 && tokens[i].0 < line[line.len() - 1].2;
+        line[0].1 == *word || here && header.into_iter().any(|t| t.1 == *word)
+    })
+}
+
 /// Whether this is the sign of a number and joins nothing.
 fn positive(tokens: &[Spanned], i: usize) -> bool {
     use Token::*;
@@ -211,6 +251,9 @@ fn token(source: &str, tokens: &[Spanned], i: usize) -> Option<Found> {
             Some(("A list writes its elements without a list inside.", changes))
         }
         VbarVbar => replace("A pattern joins its alternatives with |.", "|"),
+        Name { name } if matches!(name.as_str(), "when" | "rem") && named(source, tokens, i) => {
+            None
+        }
         Name { name } if name == "when" && operand => {
             replace("A pattern has its condition after if.", "if")
         }

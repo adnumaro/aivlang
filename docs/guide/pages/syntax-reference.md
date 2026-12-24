@@ -121,7 +121,7 @@ status minutes late =
 return_to place = "Go to the " <> place
 ```
 
-Other forms stay refused because they can mean two things. `n mod 3` and `n div 3` round a negative number in different ways, depending on the language. `a & b` can join conditions or bits. A `return` before the last line leaves the rest of the function, and Aiv has no such step.
+Other forms stay refused because they can mean two things. `n mod 3` and `n div 3` round a negative number in different ways, depending on the language. `a & b` can join conditions or bits. In `n // 2` the end of the line can be a comment or a division. A `return` before the last line leaves the rest of the function, and Aiv has no such step.
 
 ## Literals
 

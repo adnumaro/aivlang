@@ -725,6 +725,15 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
             "main!Print = print(\"a\")\nf a and b =\n  a and b -> 1\n  _ -> 2\n",
             "P003 · and cannot stand here.",
         ),
+        // In Python this divides.
+        (
+            "main!Print = print(\"a\")\nf n = n // 2\n",
+            "P007 · // starts a comment, and Aiv has none. / divides two Int values.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf a b =\n  m = a // (b + 1)\n  m\n",
+            "P007 · // starts a comment, and Aiv has none.",
+        ),
         // `div` and `mod` round a negative number in two ways, and `&` can join bits.
         ("main!Print = print(\"a\")\nf n = n mod 3\n", "P003 · "),
         (

@@ -65,6 +65,17 @@ fn refused(domain: &str, main: &str) -> (String, u64, String) {
     (text("code"), d["line"].as_u64().unwrap(), text("message"))
 }
 
+/// `f"total $n"` would do too, because the Kit can write the 3 as a String. The way that
+/// changes nothing else comes first.
+#[test]
+fn a_reading_that_needs_no_other_correction_comes_first() {
+    let main = "main!Print = 3 |> total print\ntotal n = \"total $n\"\n";
+    let (code, _, message) = refused(USER, main);
+    assert_eq!(code, "P007", "{message}");
+    let row = "For the value of n, write total n = f\"total $n:d\"";
+    assert!(message.contains(row), "{message}");
+}
+
 /// The two rows that a P012 offers.
 fn readings(message: &str) -> (&str, &str) {
     let (_, rest) = message.split_once("\n  To compare, write ").unwrap();

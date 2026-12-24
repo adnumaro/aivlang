@@ -514,7 +514,7 @@ fn shown(
         return error;
     };
     let place = |edits: &Vec<Edit>| placed(config, done, sources, target, &error.module, edits);
-    let worst = |placed: &Placed| (placed.here.is_some(), placed.faults.len());
+    let worst = |placed: &Placed| (placed.here.is_some(), placed.faults.len(), placed.converted);
     let best = |reading: &Reading| {
         let mut all: Vec<_> = reading.edits.iter().filter_map(place).collect();
         // The first one is the plainest, so it wins if another is as good.
@@ -567,6 +567,8 @@ struct Placed {
     here: Option<Message>,
     /// The place and the reason of every fault in another row.
     faults: Vec<(String, Message)>,
+    /// How many values had to change their type for it. Another way can need none.
+    converted: usize,
 }
 
 fn placed(
@@ -589,6 +591,7 @@ fn placed(
     };
     let mut here = None;
     let mut faults = Vec::new();
+    let mut converted = 0;
     for _ in 0..32 {
         for edit in edits.drain(..) {
             let source = next.get_mut(&edit.module)?;
@@ -614,6 +617,7 @@ fn placed(
         };
         if let Some(more) = mechanical(&error) {
             edits = more.to_vec();
+            converted += if error.code == "T001" { more.len() } else { 0 };
             continue;
         }
         let Some(source) = next.get_mut(&error.module) else {
@@ -652,6 +656,7 @@ fn placed(
         row: written(&next[module], at),
         here,
         faults,
+        converted,
     })
 }
 
