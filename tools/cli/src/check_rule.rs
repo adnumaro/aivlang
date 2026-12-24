@@ -145,7 +145,13 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
         toml::from_str::<Value>(text)
             .map_err(|e| invalid(Message::framed("".into(), &e.to_string())))
     };
-    flatten(&mut settings, String::new(), table(&manifest)?);
+    // Whoever reads a difference knows a contract by its form.
+    flatten(&mut settings, String::new(), table(beside.contracts.manifest())?);
+    settings.extend(beside.contracts.settings());
+    let outbound = table(&manifest)?["outbound"].take();
+    if !outbound.is_null() {
+        flatten(&mut settings, "outbound".into(), outbound);
+    }
     if product.is_some() {
         let text = fs::read_to_string(path.join("product.toml"))?;
         flatten(&mut settings, "product.toml".into(), table(&text)?);
@@ -301,7 +307,7 @@ fn adds_operation(
     covered: &BTreeSet<&str>,
 ) -> bool {
     let Some(after) = after else { return false };
-    if setting.starts_with("web.records.") && setting.contains(".update.") {
+    if setting.starts_with("records/") && setting.contains(".update.") {
         return before.is_none() && after.as_str().is_some_and(|name| covered.contains(name));
     }
     let module = setting.strip_prefix("modules.");
@@ -366,7 +372,7 @@ fn rule(
         Diagnostic::project(
             "K002",
             format!(
-                "Choose a record operation from [web.records] or an exported pure Bool function instead of {operation}."
+                "Choose an operation of a form in contracts/records/ or an exported pure Bool function instead of {operation}."
             ),
         )
     };

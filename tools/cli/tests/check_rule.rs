@@ -4,6 +4,8 @@ use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 use tempfile::TempDir;
 
+mod projects;
+
 const EXPENSES: &str = include_str!("fixtures/rule_expenses.json");
 const INVERTED: &str = include_str!("fixtures/expenses/inverted.aivl");
 const SENSIBLE: &str = include_str!("fixtures/expenses/sensible.aivl");
@@ -13,10 +15,10 @@ const RULE: &str = "entry = 'app'\n[modules.app]\nexports = ['main']\nimports = 
 fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
     for (name, source) in files {
         fs::write(dir.path().join(format!("src/{name}.aivl")), source).unwrap();
     }
+    projects::manifest(dir.path(), manifest);
     dir
 }
 
@@ -533,7 +535,7 @@ fn incomplete_or_ambiguous_cases_never_run() {
 mod records {
     use super::*;
 
-    const MANIFEST: &str = include_str!("../../../examples/records/aiv.toml");
+    const MANIFEST: &str = include_str!("projects/records.toml");
     const DOMAIN: &str = include_str!("../../../examples/records/src/domain.aivl");
     const RULES: &str = include_str!("../../../examples/records/src/project.aivl");
     const CASES: &str = include_str!("fixtures/rule_records.json");
@@ -725,17 +727,17 @@ mod records {
         }
         let read = |name: &str| fs::read_to_string(examples.join(name)).unwrap();
         let (manifest, domain, entry) = (
-            read("shipments/aiv.toml"),
+            include_str!("projects/shipments.toml"),
             read("shipments/src/domain.aivl"),
             read("shipments/src/shipment.aivl"),
         );
-        let base = project(&manifest, &[("domain", &domain), ("shipment", &entry)]);
+        let base = project(manifest, &[("domain", &domain), ("shipment", &entry)]);
         let nested = domain.replace("time Int", "time Int, driver String");
         let exposed = manifest.replace("notes = \"owner\"", "notes = \"owner Exp\"");
         assert!(nested != domain && exposed != manifest);
         for (manifest, domain, surface, field) in [
-            (&manifest, &nested, "read", "events.driver"),
-            (&exposed, &domain, "sql_plaintext", "notes"),
+            (manifest, &nested, "read", "events.driver"),
+            (&*exposed, &domain, "sql_plaintext", "notes"),
         ] {
             let new = project(manifest, &[("domain", domain), ("shipment", &entry)]);
             let error = check(new.path(), &absent, Some(base.path()), Some("K005"));
@@ -756,15 +758,15 @@ mod records {
         let absent = edit(EXPENSES, |v| v[0]["operation"] = json!("missing.main"));
         let app = tempfile::tempdir().unwrap();
         duplicate(tasks, app.path());
-        let domain = app.path().join("src/domain.aivl");
-        let text = fs::read_to_string(&domain).unwrap();
-        let wider = text.replace("Summary(effort Int", "Summary(title String, effort Int");
-        assert_ne!(text, wider);
-        fs::write(&domain, wider).unwrap();
+        let (from, to) = ("Summary(effort Int", "Summary(title String, effort Int");
+        projects::edit(app.path(), "src/domain.aivl", from, to);
+        projects::fill(app.path(), "queries/estimate", &["reads+=title"]);
         let error = check(app.path(), &absent, Some(tasks), Some("K005"));
         assert_eq!(
             error["details"]["changes"],
-            json!([{"setting":"query.estimate.read","before":["effort","status"],
+            json!([{"setting":"queries/estimate.reads","before":["effort","status"],
+                "after":["effort","status","title"]},
+                {"setting":"query.estimate.read","before":["effort","status"],
                 "after":["effort","status","title"]}])
         );
     }
@@ -1012,7 +1014,7 @@ mod records {
         let settings: Vec<_> = added.iter().map(|row| &row["setting"]).collect();
         assert_eq!(
             settings,
-            ["modules.project.exports", "web.records.tasks.update.reopen"]
+            ["modules.project.exports", "records/tasks.update.reopen"]
         );
     }
 
@@ -1020,11 +1022,11 @@ mod records {
     fn every_authority_setting_is_compared_by_name() {
         let base = approved();
         for (from, to, setting) in [
-            ("capacity = \"quota\"\n", "", "web.records.tasks.capacity"),
+            ("capacity = \"quota\"\n", "", "records/tasks.capacity"),
             (
                 "write = \"editor\"",
                 "write = \"owner\"",
-                "web.records.tasks.write",
+                "records/tasks.write",
             ),
             (
                 "imports = [\"domain\"]",
@@ -1059,7 +1061,7 @@ mod records {
             (
                 "edit = \"project.edit\"\napprove = \"project.approve\"",
                 "edit = \"project.approve\"\napprove = \"project.edit\"",
-                "web.records.tasks.update.edit",
+                "records/tasks.update.edit",
             ),
         ] {
             assert!(MANIFEST.contains(from), "{from}");
@@ -1076,7 +1078,6 @@ mod records {
         let review = Path::new("../../examples/review");
         let absent = edit(EXPENSES, |v| v[0]["operation"] = json!("missing.main"));
         for (file, from, to, setting) in [
-            ("aiv.toml", "minimum = 2", "minimum = 1", "access.minimum"),
             (
                 "product.toml",
                 "email = \"encrypted\"",
@@ -1098,6 +1099,12 @@ mod records {
             let error = check(app.path(), &absent, Some(review), Some("K005"));
             assert_eq!(error["details"]["changes"][0]["setting"], setting);
         }
+        let app = projects::example("review");
+        projects::fill(app.path(), "access/document", &["publish.minimum=1"]);
+        fs::copy(review.join("product.toml"), app.path().join("product.toml")).unwrap();
+        let error = check(app.path(), &absent, Some(review), Some("K005"));
+        let change = &error["details"]["changes"][0];
+        assert_eq!(change["setting"], "access/document.publish.minimum");
     }
 
     #[test]

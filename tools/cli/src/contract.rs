@@ -24,7 +24,7 @@ use aiv_transition::{
         self, DIR, OUTBOUND as KIND, Problem, Res,
         file::{self, Sheet},
         lower::{Forms, Wrong},
-        problem, quote,
+        problem, quote, split,
         store::{most, open, own, regular, text},
     },
     input_type,
@@ -36,6 +36,7 @@ use judge::{Fault, How, UNSEEN, field, judge, lower, under};
 use review::Said;
 use seal::{Row, Seal};
 use serde_json::json;
+use sha2::{Digest, Sha256};
 pub use merge::merge;
 pub use sheet::{beside, overview, sheet, shown, usage};
 use std::{
@@ -57,13 +58,26 @@ const SEAL: &str = "seal";
 pub const DOUBLE: &str = "aiv-test-credential";
 
 /// What to do about every problem of a kind, said once under all of them.
-fn repair(problem: &Problem) -> &'static str {
-    match problem.code.as_str() {
-        "U001" if problem.why.starts_with("Still open. It takes ") => "Fill it with aivk form.",
-        "U006" => "Undo what you did not mean. An operator decides on the rest.",
-        "U008" => "Inputs go by position, so a swap of two alike would compile.",
-        _ => "",
+fn repair(faults: &[Fault]) -> Option<Shown> {
+    let first = &faults[0].problem;
+    match first.code.as_str() {
+        "U001" if first.why.starts_with("Still open. It takes ") => Some(filling(faults)),
+        "U006" => Some("Undo what you did not mean. An operator decides on the rest.".into()),
+        "U008" => Some("Inputs go by position, so a swap of two alike would compile.".into()),
+        _ => None,
     }
+}
+
+/// The command that gives the open fields of the first form their values.
+fn filling(faults: &[Fault]) -> Shown {
+    const NAMED: usize = 4;
+    let file = &faults[0].file;
+    let whole = file.trim_start_matches(DIR).trim_start_matches('/');
+    let whole = whole.trim_end_matches(FORM).trim_end_matches('.');
+    let own = || faults.iter().filter(|fault| fault.file == *file && !fault.is_wrong());
+    let names = own().take(NAMED).map(|fault| shown![fault.problem.field.clone(), "=.."]);
+    let more = if own().count() > NAMED { " .." } else { "" };
+    shown!["Fill it with aivk form ", Name(whole), " ", Shown::list(names, " "), more]
 }
 
 /// Say where: in the text for a reader, and as data. The author pays for each
@@ -105,13 +119,14 @@ fn report(faults: &[Fault]) -> Diagnostic {
     if told.len() < faults.len() {
         lines.push(shown!["and ", faults.len() - told.len(), " more"]);
     }
-    match (repair(first), faults.len()) {
-        ("", _) => {}
-        (repair, 1) => {
+    match (repair(faults), faults.len()) {
+        (None, _) => {}
+        (Some(repair), 1) => {
             let line = lines.pop().unwrap_or_default();
-            lines.push(shown![line, " ", repair]);
+            let end = if first.why.ends_with('.') { " " } else { ". " };
+            lines.push(shown![line, end, repair]);
         }
-        (repair, _) => lines.push(repair.into()),
+        (Some(repair), _) => lines.push(repair),
     }
     let mut found = Diagnostic::project(&first.code, Message::lines(&lines));
     let row = |Fault { file, problem, how }: &Fault| {
@@ -461,6 +476,52 @@ fn reads(name: &str, lowered: &Lowered) -> Vec<Read> {
     all
 }
 
+/// Tables that follow what aiv.toml has.
+fn added(tables: Result<String, toml::ser::Error>) -> Result<String, Diagnostic> {
+    let tables = tables.map_err(|e| Diagnostic::project("U000", format!("{DIR}/ · {e}")))?;
+    Ok(format!("\n{tables}"))
+}
+
+/// aiv.toml with the tables of its forms. Those of the services outside need their
+/// types and recordings too, and are not among them.
+pub fn lowered(manifest: &str, forms: &Forms) -> Result<String, Diagnostic> {
+    aiv_transition::configuration(manifest)?;
+    let tables = forms.tables().map_err(|wrong| {
+        let fault = |wrong: Wrong| match wrong.open {
+            true => Fault::open(&wrong.file, wrong.problem),
+            false => Fault::wrong(&wrong.file, wrong.problem),
+        };
+        report(&wrong.into_iter().map(fault).collect::<Vec<_>>())
+    })?;
+    match tables.is_empty() {
+        true => Ok(manifest.into()),
+        false => Ok(manifest.to_owned() + &added(toml::to_string(&tables))?),
+    }
+}
+
+/// A form that the Kit fills by itself, for a project that it begins.
+pub fn begun(whole: &str, values: &[String]) -> (String, Sheet) {
+    let (kind, _) = form::find(whole).expect("a name of the Kit");
+    let mut sheet = Sheet::new(kind);
+    for value in values {
+        let (name, value) = value.split_once('=').expect("a value of the Kit");
+        assert!(sheet.set(name, value).is_ok(), "{whole} {name}={value}");
+    }
+    (whole.to_owned(), sheet)
+}
+
+/// Write such forms into a new project, and say which files they are.
+pub fn plant(root: &Path, forms: &Forms) -> Result<Vec<PathBuf>, Diagnostic> {
+    let held = hold(root)?;
+    let mut files = Vec::new();
+    for (whole, sheet) in forms.iter() {
+        let (_, name) = form::find(whole).expect("a name of the Kit");
+        held.put(&written(whole), file::write(name, sheet))?;
+        files.push(root.join(written(whole)));
+    }
+    Ok(files)
+}
+
 /// aiv.toml and contracts/ of a project, read once. The program is built from
 /// these bytes and judged by them, so no file can change in between.
 #[derive(Clone, Default)]
@@ -489,20 +550,52 @@ impl Contracts {
         })
     }
 
+    /// aiv.toml as it stands.
+    pub fn manifest(&self) -> &str {
+        &self.manifest
+    }
+
+    /// Every value of the forms under the name that a command takes, as
+    /// records/tasks.write. Each entry of a list of pairs has a name of its own.
+    pub fn settings(&self) -> Vec<(String, serde_json::Value)> {
+        let mut all = Vec::new();
+        for (whole, sheet) in self.forms.iter() {
+            for (name, field, value) in sheet.rows() {
+                let entries = || split(value.unwrap_or(""), ',').unwrap_or_default();
+                if field.pairs() && value != Some("none") {
+                    let pair = |entry: &str| {
+                        let (first, rest) = entry.split_once(' ')?;
+                        Some((format!("{whole}.{name}.{first}"), rest.into()))
+                    };
+                    all.extend(entries().into_iter().filter_map(pair));
+                } else if field.lists() && value != Some("none") {
+                    all.push((format!("{whole}.{name}"), entries().into()));
+                } else {
+                    all.push((format!("{whole}.{name}"), value.into()));
+                }
+            }
+        }
+        all
+    }
+
+    /// The forms that let SQL see a column, each file with its digest. A build carries
+    /// them, so nobody loads its plans after one of them changed.
+    pub fn visible(&self) -> BTreeMap<String, String> {
+        let all = self.forms.iter().filter_map(|(whole, sheet)| {
+            let name = whole.strip_prefix("visible/")?;
+            let digest = Sha256::digest(file::write(name, sheet));
+            let digest = digest.iter().map(|b| format!("{b:02x}")).collect();
+            Some((format!("{name}.{FORM}"), digest))
+        });
+        all.collect()
+    }
+
     /// The manifest of the project: aiv.toml, then the tables that the forms in
     /// contracts/ stand for. Without contracts/ it is aiv.toml byte for byte. `judged` refuses a statement about the provider without a basis.
     /// Every command reads its manifest here, so none can call such a project
     /// fine.
     pub fn config(&self, judged: bool) -> Result<String, Diagnostic> {
-        let mut config = self.manifest.clone();
-        aiv_transition::configuration(&config)?;
-        let tables = self.forms.tables(roles(&config)).map_err(|wrong| {
-            let fault = |wrong: Wrong| match wrong.open {
-                true => Fault::open(&wrong.file, wrong.problem),
-                false => Fault::wrong(&wrong.file, wrong.problem),
-            };
-            report(&wrong.into_iter().map(fault).collect::<Vec<_>>())
-        })?;
+        let mut config = lowered(&self.manifest, &self.forms)?;
         for (name, parts) in self.parts.iter().filter(|_| judged) {
             Basis::of(self, name, parts)?;
         }
@@ -513,17 +606,9 @@ impl Contracts {
             destination.samples = parts.samples.as_deref().map(crate::runtime::shape_id);
             destinations.insert(name, destination);
         }
-        let written = |tables: Result<String, toml::ser::Error>| {
-            tables.map_err(|e| Diagnostic::project("U000", format!("{DIR}/ · {e}")))
-        };
-        if !tables.is_empty() {
-            config.push('\n');
-            config.push_str(&written(toml::to_string(&tables))?);
-        }
         if !destinations.is_empty() {
             let tables = BTreeMap::from([("outbound", destinations)]);
-            config.push('\n');
-            config.push_str(&written(toml::to_string(&tables))?);
+            config += &added(toml::to_string(&tables))?;
         }
         Ok(config)
     }
@@ -779,12 +864,6 @@ fn written(whole: &str) -> String {
     format!("{DIR}/{whole}.{FORM}")
 }
 
-/// Whether people reach the records of a program with a role.
-fn roles(manifest: &str) -> bool {
-    let manifest = manifest.parse::<toml::Table>().unwrap_or_default();
-    manifest.contains_key("access")
-}
-
 /// What runs, file by file. A contract counts by the client that the Kit makes
 /// from it, so a claim that a recording proves changes nothing here.
 fn program(
@@ -907,10 +986,10 @@ fn approved(name: &str, parts: &Parts) -> Result<Seal, Diagnostic> {
 }
 
 /// Take away what an earlier build of this project left, when a build is refused
-/// for what the program may send. A project with contracts/ loses it for every
-/// refusal. Any other keeps its file when it only does not compile.
+/// for what the program may send. A project with a service outside loses it for
+/// every refusal. Any other keeps its file when it only does not compile.
 pub fn withdraw(root: &Path, why: &Diagnostic) {
-    if !why.code.starts_with('U') && !root.join(DIR).is_dir() {
+    if !why.code.starts_with('U') && !root.join(DIR).join(OUTBOUND).is_dir() {
         return;
     }
     let manifest = manifest(root).unwrap_or_default();
@@ -1407,7 +1486,7 @@ reply = "Page"
         let found = || complete("gateway", &parts).map(|lowered| lowered.destination);
         let why = said(found(), "U001", FORM, "port");
         assert!(why.contains("Still open. It takes 1..65535"), "{why}");
-        assert!(why.ends_with("\nFill it with aivk form."), "{why}");
+        assert!(why.contains("\nFill it with aivk form outbound/gateway "), "{why}");
         said(found(), "U001", FORM, "charge.reply");
         // A draft can do without what comes back, and not without a port.
         let why = draft("gateway", &parts).err().expect("a refusal").message;

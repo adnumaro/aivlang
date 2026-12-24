@@ -39,7 +39,7 @@ trap 'exit 129' HUP
 
 project=$work/editor
 mkdir "$project"
-cp -R "$source_dir/aiv.toml" "$source_dir/src" "$project/"
+cp -R "$source_dir/aiv.toml" "$source_dir/src" "$source_dir/contracts" "$project/"
 "$kit" inspect "$project" --json > "$work/inspect.json"
 # The local seed, login and launch route belong to this starter only.
 policy=$(jq -er 'select(.web.ui.path == "/pages/{key}/ui" and

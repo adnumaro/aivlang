@@ -18,15 +18,3 @@ key_env = "AIV_EDITORIAL_KEY"
 
 [postgres]
 role = "aiv_editorial"
-
-[access]
-read = { title = "member", body = "member", stage = "member", notes = "owner" }
-
-[web]
-base = "/pages"
-
-[web.ui]
-view = "screen.view"
-update = "screen.update"
-shared = true
-multiline = ["body"]

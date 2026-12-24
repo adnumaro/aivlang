@@ -28,7 +28,8 @@ finish() {
 trap finish EXIT
 mkdir -p "$app/src"
 cp examples/documents/src/*.aivl "$app/src/"
-awk '{print} $0=="[web]"{print "shards = [\"east\", \"west\"]"}' examples/documents/aiv.toml > "$app/aiv.toml"
+cp -R examples/documents/contracts "$app/"
+awk '{print} $0=="[postgres]"{print "shards = [\"east\", \"west\"]"}' examples/documents/aiv.toml > "$app/aiv.toml"
 policy=$("$kit" inspect "$app" --json | jq -er .access.policy)
 "$kit" placement "$app" --postgres studio --key harbour | jq -e '.shard=="east"' >/dev/null
 token=$(openssl rand -hex 32)

@@ -17,21 +17,9 @@ const TITLE: &str = r#"<script>titleMarker</script> "quoted" & O'Brien + SELECT 
 const ENCODED: &str = "%3Cscript%3EtitleMarker%3C%2Fscript%3E+%22quoted%22+%26+O%27Brien+%2B+SELECT+%27blue%27+FROM+pages";
 
 fn editor(f: &Fixture, customize: impl FnOnce(&Path)) -> PathBuf {
-    let source = Path::new("../../examples/editor");
     let project = f.root.path().join("editor");
-    fs::create_dir_all(project.join("src")).unwrap();
-    for file in fs::read_dir(source.join("src")).unwrap() {
-        let file = file.unwrap();
-        fs::copy(file.path(), project.join("src").join(file.file_name())).unwrap();
-    }
-    let mut manifest: toml::Table =
-        toml::from_str(&fs::read_to_string(source.join("aiv.toml")).unwrap()).unwrap();
-    manifest["postgres"]["role"] = f.login.clone().into();
-    fs::write(
-        project.join("aiv.toml"),
-        toml::to_string(&manifest).unwrap(),
-    )
-    .unwrap();
+    projects::place("editor", &project);
+    projects::edit(&project, "aiv.toml", "\"aiv_editorial\"", &format!("{:?}", f.login));
     customize(&project);
     let policy = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
@@ -457,17 +445,7 @@ fn exercise_editor(bundled: bool) {
     // The opt-in must not change who can submit an existing owner-only form.
     let project = editor(&f, |root| {
         if !bundled {
-            let path = root.join("aiv.toml");
-            let manifest = fs::read_to_string(&path).unwrap();
-            let mut config: toml::Table = toml::from_str(&manifest).unwrap();
-            assert!(
-                config["web"]["ui"]
-                    .as_table_mut()
-                    .unwrap()
-                    .remove("shared")
-                    .is_some()
-            );
-            fs::write(path, toml::to_string(&config).unwrap()).unwrap();
+            projects::fill(root, "pages/pages", &["shared=false"]);
         }
     });
     let (config, _) = https_config(&f);

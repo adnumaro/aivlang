@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.28",
-  "fingerprint": "ddaa0bbab38fd51307e2b2f006eae80ea60f4880107db38410c147353a34fef3",
+  "fingerprint": "c89540124b0627a603e87332a2705f81082a6477fe147f1a72d88b3469186698",
   "check": {
     "ok": true,
     "operation": "stock.step",

@@ -31,7 +31,7 @@ It returns `Commit` or `Reject` with a reason. These two come from [aiv/tx](aiv-
 
 Let's read the rule. A new task has to be open. A task that exists can only go from open to done, with all its other fields as they were. `Task(..old, status: Done)` is the only version that it accepts, so nobody can change the title along the way.
 
-There is a shorter form for a service with the table `access`, when the rule needs only the new record. `main next Task = next.title != ""` returns `True` to accept. Some of the next guides use it.
+There is a shorter form for a service with [roles](access-and-roles.md), when the rule needs only the new record. `main next Task = next.title != ""` returns `True` to accept. Some of the next guides use it.
 
 ## Trying it
 

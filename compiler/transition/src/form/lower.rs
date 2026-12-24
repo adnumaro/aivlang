@@ -5,9 +5,10 @@
 //! checker for a contract, and no person writes the tables. A service outside the
 //! program needs its types and its recordings too, and `aivk` lowers it.
 use super::{
-    KINDS, OUTBOUND, Problem, QUEUE,
+    ACCESS, COLLECTIONS, KINDS, Kind, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS, VISIBLE,
+    WEB,
     file::{AIVF, Sheet},
-    problem, store,
+    problem, split, store,
 };
 use crate::Diagnostic;
 use std::{collections::BTreeMap, path::Path};
@@ -29,6 +30,12 @@ pub struct Wrong {
 impl<const N: usize> From<[(String, Sheet); N]> for Forms {
     fn from(all: [(String, Sheet); N]) -> Self {
         Self(all.into())
+    }
+}
+
+impl FromIterator<(String, Sheet)> for Forms {
+    fn from_iter<T: IntoIterator<Item = (String, Sheet)>>(all: T) -> Self {
+        Self(all.into_iter().collect())
     }
 }
 
@@ -60,9 +67,13 @@ impl Forms {
         self.iter().filter_map(move |(name, sheet)| Some((own(folder, name)?, sheet)))
     }
 
-    /// The tables of every contract, or everything that is open or wrong. `roles` says
-    /// whether people reach the records of this program with a role.
-    pub fn tables(&self, roles: bool) -> Result<Table, Vec<Wrong>> {
+    /// Whether people reach the records of the program with a role.
+    pub fn roles(&self) -> bool {
+        self.of(ACCESS.folder).next().is_some()
+    }
+
+    /// The tables of every contract, or everything that is open or wrong.
+    pub fn tables(&self) -> Result<Table, Vec<Wrong>> {
         let mut wrong = Vec::new();
         for (name, sheet) in self.iter() {
             let (_, own) = name.split_once('/').expect("a whole name");
@@ -81,15 +92,50 @@ impl Forms {
             }
         }
         let mut tables = Table::new();
-        if let Some((name, sheet)) = self.only(QUEUE.folder, &mut wrong) {
-            match queue(name, sheet, roles) {
-                Ok(table) => drop(tables.insert("dispatch".into(), table.into())),
-                Err(problem) => wrong.push(Wrong {
-                    file: QUEUE.place(name, AIVF),
-                    problem,
-                    open: false,
-                }),
+        let mut refuse = |kind: &Kind, name: &str, problem| {
+            wrong.push(Wrong {
+                file: kind.place(name, AIVF),
+                problem,
+                open: false,
+            });
+        };
+        if let Some((name, sheet)) = self.only(&ACCESS, &mut refuse) {
+            tables.insert("access".into(), access(name, sheet).into());
+        }
+        if let Some((name, sheet)) = self.only(&WEB, &mut refuse) {
+            if !self.roles() {
+                let why = "A web service needs the roles of its record. Fill them with aivk form access/RECORD, as access/page for a record Page.";
+                refuse(&WEB, name, problem("U001", 0, "", why));
             }
+            for (own, _) in self.of(PAGES.folder).filter(|(own, _)| *own != name) {
+                let why = format!("A page has the name of its web service, and that is {name}.");
+                refuse(&PAGES, own, problem("U002", 0, "", why));
+            }
+            if self.of(RECORDS.folder).nth(1).is_some() {
+                self.only(&RECORDS, &mut refuse);
+            }
+            tables.insert("web".into(), self.web(name, sheet).into());
+        } else {
+            for kind in [&QUERIES, &COLLECTIONS, &RECORDS, &PAGES] {
+                for (own, _) in self.of(kind.folder) {
+                    let why = "It belongs to a web service, and the project has none. Fill one with aivk form web/NAME list=false.";
+                    refuse(kind, own, problem("U001", 0, "", why));
+                }
+            }
+        }
+        if let Some((name, sheet)) = self.only(&QUEUE, &mut refuse) {
+            match queue(name, sheet, self.roles()) {
+                Ok(table) => drop(tables.insert("dispatch".into(), table.into())),
+                Err(problem) => refuse(&QUEUE, name, problem),
+            }
+        }
+        let visible: Table = self
+            .of(VISIBLE.folder)
+            .map(|(name, sheet)| (name.to_owned(), list(sheet, "columns").join(" ").into()))
+            .collect();
+        if !visible.is_empty() {
+            let visible = table([("visible", visible.into())]);
+            tables.insert("encryption".into(), visible.into());
         }
         match wrong.is_empty() {
             true => Ok(tables),
@@ -98,21 +144,100 @@ impl Forms {
     }
 
     /// The form of a kind of which a program has one.
-    fn only(&self, folder: &str, wrong: &mut Vec<Wrong>) -> Option<(&str, &Sheet)> {
+    fn only(
+        &self,
+        kind: &Kind,
+        refuse: &mut impl FnMut(&Kind, &str, Problem),
+    ) -> Option<(&str, &Sheet)> {
+        let folder = kind.folder;
         let mut all = self.of(folder);
         let first = all.next()?;
-        for (name, sheet) in all {
+        for (name, _) in all {
             let why = format!(
                 "A program has one form in contracts/{folder}/, and {folder}/{} is there already.",
                 first.0
             );
-            wrong.push(Wrong {
-                file: sheet.kind().place(name, AIVF),
-                problem: problem("U002", 0, "", why),
-                open: false,
-            });
+            refuse(kind, name, problem("U002", 0, "", why));
         }
         Some(first)
+    }
+
+    /// A web service with everything that it offers.
+    fn web(&self, name: &str, sheet: &Sheet) -> Table {
+        let mut all = table([
+            ("form", format!("web/{name}").into()),
+            ("base", format!("/{name}").into()),
+            ("collection", is(sheet, "list").into()),
+        ]);
+        let mut add = |key: &str, value: Table| {
+            if !value.is_empty() {
+                all.insert(key.into(), value.into());
+            }
+        };
+        let queries = || self.of(QUERIES.folder);
+        add(
+            "post",
+            queries()
+                .map(|(name, sheet)| (name.to_owned(), text(sheet, "operation").into()))
+                .collect(),
+        );
+        add(
+            "reads",
+            queries()
+                .map(|(name, sheet)| (name.to_owned(), list(sheet, "reads").into()))
+                .collect(),
+        );
+        let lists = || self.of(COLLECTIONS.folder);
+        add(
+            "collections",
+            lists()
+                .map(|(name, sheet)| {
+                    let mut own = table([
+                        ("limit", number(sheet, "limit")),
+                        ("write", text(sheet, "write").into()),
+                        ("refs", pairs(sheet, "refs", |name| name.into()).into()),
+                    ]);
+                    given(&mut own, sheet, &["within"]);
+                    (name.to_owned(), own.into())
+                })
+                .collect(),
+        );
+        add(
+            "records",
+            self.of(RECORDS.folder)
+                .map(|(name, sheet)| {
+                    let mut own = table([
+                        ("create", text(sheet, "create").into()),
+                        ("write", text(sheet, "write").into()),
+                        ("test_clock", is(sheet, "test_clock").into()),
+                        ("nullable", list(sheet, "nullable").into()),
+                        ("update", pairs(sheet, "update", |name| name.into()).into()),
+                        ("defaults", pairs(sheet, "defaults", literal).into()),
+                    ]);
+                    given(&mut own, sheet, &["capacity", "units"]);
+                    (name.to_owned(), own.into())
+                })
+                .collect(),
+        );
+        if let Some((_, page)) = self.of(PAGES.folder).next() {
+            let mut own = table([
+                ("shared", is(page, "shared").into()),
+                ("multiline", list(page, "multiline").into()),
+            ]);
+            given(&mut own, page, &["view", "update", "row"]);
+            add("ui", own);
+        }
+        for (key, field) in [("documents", "document"), ("collaborate", "rooms")] {
+            let own = lists().filter(|(_, sheet)| is(sheet, field));
+            let own: Vec<_> = own.map(|(name, _)| Value::from(name)).collect();
+            if !own.is_empty() {
+                all.insert(key.into(), own.into());
+            }
+        }
+        if sheet.get("owned") != Some("none") {
+            all.insert("owned".into(), number(sheet, "owned"));
+        }
+        all
     }
 }
 
@@ -128,7 +253,45 @@ fn text(sheet: &Sheet, name: &str) -> String {
 fn list(sheet: &Sheet, name: &str) -> Vec<String> {
     match sheet.get(name) {
         None | Some("none") => Vec::new(),
-        Some(all) => all.split(", ").map(str::to_owned).collect(),
+        Some(all) => {
+            let all = split(all, ',').unwrap_or_default();
+            all.into_iter().map(str::to_owned).collect()
+        }
+    }
+}
+
+fn is(sheet: &Sheet, name: &str) -> bool {
+    sheet.get(name) == Some("true")
+}
+
+/// The names of a list with what belongs to each.
+fn pairs(sheet: &Sheet, name: &str, own: fn(&str) -> Value) -> Table {
+    let all = list(sheet, name);
+    let pair = |item: &String| {
+        let (name, value) = item.split_once(' ')?;
+        Some((name.to_owned(), own(value)))
+    };
+    all.iter().filter_map(pair).collect()
+}
+
+/// A text in quotes, a number or a truth value, as it was judged.
+fn literal(text: &str) -> Value {
+    match text {
+        "true" => true.into(),
+        "false" => false.into(),
+        text => match text.parse::<i64>() {
+            Ok(number) => number.into(),
+            Err(_) => text.trim_matches('"').into(),
+        },
+    }
+}
+
+/// The names that somebody gave, and none that says none.
+fn given(own: &mut Table, sheet: &Sheet, names: &[&str]) {
+    for name in names {
+        if let Some(value) = sheet.get(name).filter(|value| *value != "none") {
+            own.insert((*name).to_owned(), value.into());
+        }
     }
 }
 
@@ -142,12 +305,37 @@ fn table(rows: impl IntoIterator<Item = (&'static str, Value)>) -> Table {
     rows.map(|(name, value)| (name.to_owned(), value)).collect()
 }
 
+/// Who may read each field of the record. One in plain text has a mark.
+fn access(name: &str, sheet: &Sheet) -> Table {
+    let plain = list(sheet, "sql.plaintext");
+    let role = |field: &str| sheet.get(field).unwrap_or("owner").to_owned();
+    let mut read: BTreeMap<String, String> = sheet
+        .places()
+        .keys()
+        .map(|field| (field.clone(), role(field)))
+        .collect();
+    for field in plain {
+        let own = role(&field);
+        read.insert(field, own + " Exp");
+    }
+    let read: Table = read.into_iter().map(|(k, v)| (k, v.into())).collect();
+    let mut all = table([
+        ("form", format!("access/{name}").into()),
+        ("read", read.into()),
+    ]);
+    if let Some(field) = sheet.get("publish.field").filter(|field| *field != "none") {
+        all.insert("publish".into(), field.into());
+        all.insert("minimum".into(), number(sheet, "publish.minimum"));
+    }
+    all
+}
+
 /// The queue of the records of a program. The first state is the one that a person
 /// may always write, so in a service with roles it has to be among `people`.
 fn queue(name: &str, sheet: &Sheet, roles: bool) -> Result<Table, Problem> {
     let mut people = list(sheet, "people");
     if !roles && !people.is_empty() {
-        let why = "This program has no roles, so it cannot tell a person from the queue. Write people=none, or give the record its roles in [access].";
+        let why = "This program has no roles, so it cannot tell a person from the queue. Write people=none, or give the record its roles with aivk form access/RECORD.";
         return Err(problem("U003", 0, "people", why));
     }
     let states = sheet.parts();

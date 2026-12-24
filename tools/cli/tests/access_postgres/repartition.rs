@@ -32,19 +32,9 @@ impl Pair {
         drop(host);
 
         let documents = new.root.path().join("documents");
-        fs::create_dir_all(documents.join("src")).unwrap();
-        for file in ["src/domain.aivl", "src/project.aivl"] {
-            fs::copy(
-                Path::new("../../examples/documents").join(file),
-                documents.join(file),
-            )
-            .unwrap();
-        }
-        let config = fs::read_to_string("../../examples/documents/aiv.toml")
-            .unwrap()
-            .replace("aiv_documents", &new.login)
-            .replace("AIV_DOCUMENTS_KEY", "AIV_EDITORIAL_KEY");
-        fs::write(documents.join("aiv.toml"), config).unwrap();
+        projects::place("documents", &documents);
+        projects::edit(&documents, "aiv.toml", "aiv_documents", &new.login);
+        projects::edit(&documents, "aiv.toml", "AIV_DOCUMENTS_KEY", "AIV_EDITORIAL_KEY");
         let policy = output(
             Command::new(KIT)
                 .arg("inspect")
@@ -66,14 +56,8 @@ impl Pair {
         // The two service fixtures both use AIV_EDITORIAL_KEY. Give the
         // old environment reference a separate name for the combined tool.
         let from = self.old.root.path().join("original");
-        fs::create_dir_all(from.join("src")).unwrap();
-        for file in ["src/domain.aivl", "src/project.aivl"] {
-            fs::copy(self.aggregate.join(file), from.join(file)).unwrap();
-        }
-        let config = fs::read_to_string(self.aggregate.join("aiv.toml"))
-            .unwrap()
-            .replace("AIV_EDITORIAL_KEY", "AIV_ORIGINAL_KEY");
-        fs::write(from.join("aiv.toml"), config).unwrap();
+        projects::copy(&self.aggregate, &from);
+        projects::edit(&from, "aiv.toml", "AIV_EDITORIAL_KEY", "AIV_ORIGINAL_KEY");
         let mut cmd = Command::new(KIT);
         cmd.arg("repartition")
             .arg(from)

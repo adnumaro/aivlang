@@ -5,6 +5,8 @@ use serde_json::{Value, json};
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 
+mod projects;
+
 const MANIFEST: &str = "entry='main'\n[modules.main]\nexports=['main']\n";
 const CONTRACT: &str = "infra/entities.aivl";
 const DOCUMENT: &str = "entity Document
@@ -345,13 +347,9 @@ fn projected_indexes_require_a_bounded_key_and_generated_names_stay_reserved() {
 fn entity_visibility_cannot_be_combined_with_legacy_plans_or_a_second_policy() {
     let dir = project();
     let root = dir.path();
-    fs::write(
-        root.join("aiv.toml"),
-        format!("{MANIFEST}[encryption.visible]\ndocument='id title'\n"),
-    )
-    .unwrap();
+    projects::fill(root, "visible/document", &["columns=id, title"]);
     kit(&dir, "inspect", false);
-    fs::write(root.join("aiv.toml"), MANIFEST).unwrap();
+    fs::remove_dir_all(root.join("contracts")).unwrap();
     fs::write(
         root.join("infra/storage.toml"),
         "[[table]]\nname='users'\nprimary='id'\ncolumns=['Int id']\n",

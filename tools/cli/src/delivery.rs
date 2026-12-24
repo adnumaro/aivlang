@@ -258,7 +258,7 @@ pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic
 fn fits(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic> {
     if app.vote_shape.is_none() || !app.canonical {
         return Err(invalid(
-            "A queue requires a typed transaction main(String, T, Result(T, Nil)), or main(T) -> Bool with [access].",
+            "A queue requires a typed transaction main(String, T, Result(T, Nil)), or main(T) -> Bool with a form in contracts/access/.",
         ));
     }
     if app
@@ -267,7 +267,7 @@ fn fits(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic> {
         .is_some_and(|gate| gate.policy.publish.is_some())
     {
         return Err(invalid(
-            "A namespace has one queue. Omit publish and minimum from [access], or take the form of the queue out.",
+            "A namespace has one queue. Take publish.field out of the form in contracts/access/, or the form of the queue.",
         ));
     }
     if !(1..=2_592_000).contains(&delivery.deadline_seconds) {
@@ -296,7 +296,7 @@ fn fits(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic> {
             || selector(app, &format!("{field}={tag}")).is_none()
         {
             return Err(invalid(format!(
-                "people names states of {field} that a person may write in a service with [access], and {tag} is none, or this service has no roles."
+                "people names states of {field} that a person may write in a service with roles, and {tag} is none, or this service has no roles."
             )));
         }
     }
@@ -336,7 +336,7 @@ pub(crate) fn served(web: &aiv_transition::Web) -> Result<(), Diagnostic> {
     ];
     match extra.iter().find(|(_, used)| *used) {
         Some((name, _)) => Err(invalid(format!(
-            "The queue works with a [web] service of independent records. Omit web.{name}. Its commits keep rules between records that the queue does not apply."
+            "The queue works with a web service of independent records, and this one has {name}. Take it out. Its commits keep rules between records that the queue does not apply."
         ))),
         None => Ok(()),
     }

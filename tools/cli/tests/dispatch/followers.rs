@@ -64,6 +64,13 @@ impl Followers {
         fx
     }
 
+    /// Change the form of the record and nothing else.
+    fn policy(&self, values: &[&str]) {
+        let root = self.f.project.path();
+        let forms = projects::forms(root);
+        projects::fill(root, &forms[0], values);
+    }
+
     fn grant(&self, expected: &str, owner: &str, approvals: [&str; 2]) {
         let f = &self.f;
         let mut inspect = f.cmd("inspect");
@@ -448,9 +455,7 @@ fn rollback_leaves_no_obligation_and_a_follow_waiting_on_the_writer_is_late() {
     assert_eq!(publish(false)["commit"], true);
 
     // Today's stricter quorum must not invalidate an authenticated publication.
-    let manifest = fx.f.project.path().join("aiv.toml");
-    let original = fs::read_to_string(&manifest).unwrap();
-    fs::write(&manifest, original.replace("minimum=2", "minimum=3")).unwrap();
+    fx.policy(&["publish.minimum=3"]);
     fx.grant("1", "alice", ["bob", "cam"]);
     let published = fx.run("deliver");
     check_observations(
@@ -468,13 +473,7 @@ fn rollback_leaves_no_obligation_and_a_follow_waiting_on_the_writer_is_late() {
 fn a_plain_replacement_by_a_new_owner_is_not_a_publication_after_policy_restore() {
     let fx = Followers::new();
     fx.request("follow", "existing");
-    let manifest = fx.f.project.path().join("aiv.toml");
-    let original = fs::read_to_string(&manifest).unwrap();
-    fs::write(
-        &manifest,
-        original.replace("publish='status'\nminimum=2\n", ""),
-    )
-    .unwrap();
+    fx.policy(&["publish.field=none", "publish.minimum=none"]);
     fx.grant("1", "bob", ["bob", "cam"]);
     // Same actor, id, revision and value as the authorized publication path.
     // This owner replacement lacks the protected writer's sealed intent.
@@ -484,7 +483,7 @@ fn a_plain_replacement_by_a_new_owner_is_not_a_publication_after_policy_restore(
     forged["publication"] = json!("status");
     assert_ne!(fx.write(&fx.editor, forged)["commit"], true);
     assert_eq!(fx.write(&fx.editor, replacement)["commit"], true);
-    fs::write(&manifest, original).unwrap();
+    fx.policy(&["publish.field=status", "publish.minimum=2"]);
     fx.grant("2", "alice", ["bob", "cam"]);
     assert_eq!(fx.publish()["error"], "denied");
     fx.f.exec(fx.command("deliver"), false);
@@ -523,9 +522,7 @@ fn publication_and_notification_keep_their_identity_across_ledger_rotation() {
     let report = fx.run("deliver");
     assert_eq!(report["sent"], 1);
     assert_eq!(report["inserted"], 0);
-    let manifest = fx.f.project.path().join("aiv.toml");
-    let current = fs::read_to_string(&manifest).unwrap();
-    fs::write(&manifest, current.replace("member Exp", "editor Exp")).unwrap();
+    fx.policy(&["status=editor"]);
     let hidden = fx.f.exec(fx.command("deliver"), false);
     assert!(String::from_utf8_lossy(&hidden.stderr).contains("Q501"));
 }

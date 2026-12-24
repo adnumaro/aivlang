@@ -1,6 +1,7 @@
 //! A project goes through every command of this Kit, and each one ends as its step says.
 //! A new command fails here until it has a step. `cargo test` runs this for the features of one Kit, so
 //! the console, server, native and JavaScript Kits each have their own list.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeSet,
@@ -178,6 +179,7 @@ fn project(kind: &str) -> tempfile::TempDir {
         for file in ["aiv.toml", "src/domain.aivl", "src/project.aivl"] {
             fs::copy(root.join(file), approved.join(file)).unwrap();
         }
+        projects::copy(&root.join("contracts"), &approved.join("contracts"));
         return dir;
     }
     let (domain, main) = SOURCES;

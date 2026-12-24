@@ -9,12 +9,7 @@ pub(super) fn project(f: &Fixture) -> (PathBuf, Value) {
 
 fn project_with_quota(f: &Fixture, quota: u8) -> (PathBuf, Value) {
     deploy_tasks(f, |root| {
-        let path = root.join("aiv.toml");
-        let text = fs::read_to_string(&path).unwrap().replace(
-            "[web]",
-            &format!("[web]\ncollection = true\nowned = {quota}"),
-        );
-        fs::write(path, text).unwrap();
+        projects::fill(root, "web/tasks", &["list=true", &format!("owned={quota}")]);
     })
 }
 

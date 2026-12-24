@@ -17,21 +17,11 @@ fn records(f: &Fixture) -> (PathBuf, Value) {
 }
 
 fn records_with(f: &Fixture, configure: impl FnOnce(&Path)) -> (PathBuf, Value) {
-    let source = Path::new("../../examples/records");
     let project = f.root.path().join("records");
-    fs::create_dir_all(project.join("src")).unwrap();
-    for file in ["src/project.aivl", "src/domain.aivl"] {
-        fs::copy(source.join(file), project.join(file)).unwrap();
-    }
-    let config = fs::read_to_string(source.join("aiv.toml"))
-        .unwrap()
-        .replace(
-            "[web.records.tasks]",
-            "[web.records.tasks]\ntest_clock = true",
-        )
-        .replace("aiv_records", &f.login)
-        .replace("AIV_RECORDS_KEY", "AIV_EDITORIAL_KEY");
-    fs::write(project.join("aiv.toml"), config).unwrap();
+    projects::place("records", &project);
+    projects::edit(&project, "aiv.toml", "aiv_records", &f.login);
+    projects::edit(&project, "aiv.toml", "AIV_RECORDS_KEY", "AIV_EDITORIAL_KEY");
+    projects::fill(&project, "records/tasks", &["test_clock=true"]);
     configure(&project);
     deploy_records(f, project)
 }
@@ -166,12 +156,7 @@ fn root_with_matching_intent_and_reply_cannot_supply_a_child_receipt() {
              Reply(commit Bool, key String)",
         );
         fs::write(domain, types).unwrap();
-        let manifest = path.join("aiv.toml");
-        let config = fs::read_to_string(&manifest).unwrap().replace(
-            "read = {",
-            r#"read = { intent = "editor", reply = "editor","#,
-        );
-        fs::write(manifest, config).unwrap();
+        projects::fill(path, "access/project", &["intent=editor", "reply=editor"]);
     });
     let host = launch(&f, &project, 101);
     let url = &host.address;
@@ -453,14 +438,13 @@ fn activated_defaults_apply_even_to_untouched_projects_and_cannot_be_replaced() 
         r#"{"id":"init_a_0","input":{"title":"conflict"}}"#,
         403,
     );
-    let file = project.join("aiv.toml");
-    let originals = ["aiv.toml", "src/domain.aivl", "src/project.aivl"]
+    let form = "contracts/records/tasks.aivf";
+    let originals = [form, "src/domain.aivl", "src/project.aivl"]
         .map(|p| (p, fs::read(project.join(p)).unwrap()));
     scale::upgrade(&f, &project, &policy);
     let activated = fs::read(f.root.path().join("directory")).unwrap();
     let reader = launch(&f, &project, 202);
-    let text = fs::read_to_string(&file).unwrap();
-    fs::write(&file, text.replace("priority = 3", "priority = 4")).unwrap();
+    projects::fill(&project, "records/tasks", &["defaults=priority 4"]);
     let changed = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
         true,

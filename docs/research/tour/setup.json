@@ -2,21 +2,22 @@
   {
     "id": "server-setup",
     "title": "Configure a server in aiv.toml",
-    "intro": "Save these three files in one project. The manifest connects a pure vote to a resource, an access policy and a PostgreSQL login. Inspect the result without a running database.",
+    "intro": "Save these files in one project and run the commands of contracts.sh there. They connect a pure vote to a resource and an access policy. The manifest names a PostgreSQL login. Inspect the result without a running database.",
     "focus": "aiv.toml",
-    "manifest": "[web]\nservice = \"main\"\nbase = \"/pages\"\n\n[access]\nmember = [\"title\"]\nowner = [\"notes\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"",
     "files": {
-      "src/domain.aivl": "Page(title String, notes String)"
+      "src/domain.aivl": "Page(title String, notes String)",
+      "contracts.sh": "aivk form access/page title=member\naivk form web/pages list=false"
     },
     "source": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit",
     "route": "PUT /pages/{key}",
     "lines": [
       [
-        "[web]",
-        "service = \"main\" selects src/main.aivl and the adjacent domain module. The base path gives a GET and a versioned PUT for each key."
+        "web/pages",
+        "The service has the name of its address. This one gives a GET and a versioned PUT for each key under /pages."
       ],
       [
-        "[access]",
+        "access/page",
         "Members see title. Owners can see notes and submit a full replacement. The trusted directory assigns people to record keys."
       ],
       [
@@ -32,20 +33,20 @@
       {
         "id": "resource-path",
         "title": "Set the base path",
-        "canonical": "base = \"/pages\"",
-        "note": "A resource starts with a slash. Give it a path independent of the module name.",
-        "file": "aiv.toml",
+        "canonical": "aivk form web/pages",
+        "note": "The name of the form is the address. It does not depend on the name of the module.",
+        "file": "contracts.sh",
         "variants": [
           {
-            "code": "base = \"pages\"",
             "kind": "rejected",
-            "error": "H001"
+            "code": "aivk form web//pages",
+            "error": "U000"
           },
           {
-            "code": "port = 8443\nbase = \"/pages\"",
-            "note": "The port belongs to the serve command.",
             "kind": "rejected",
-            "error": "A000"
+            "code": "aivk form web/pages port=8443",
+            "error": "U002",
+            "note": "The port belongs to the serve command."
           }
         ]
       },
@@ -95,9 +96,10 @@
     "id": "publication",
     "title": "Require independent approval",
     "intro": "The write vote checks content. A separate access rule governs publication of the exact draft revision. Reading the draft, approving it and publishing it are separate capabilities.",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/protocol\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[access]\npublish = \"status\"\nminimum = 2\nmember = [\"title\", \"status\"]\neditor = [\"notes\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/protocol\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"",
     "files": {
-      "src/domain.aivl": "Status = Draft | Published\nPage(title String, notes String, status Status)"
+      "src/domain.aivl": "Status = Draft | Published\nPage(title String, notes String, status Status)",
+      "contracts.sh": "aivk form access/page title=member status=member notes=editor publish.field=status publish.minimum=2\naivk form web/pages list=false"
     },
     "source": "main key next Page prior =\n  t = protocol.begin(next)\n  next.title == \"\" -> protocol.cancel(t,\"empty\")\n  _ -> protocol.commit(t)",
     "route": "POST /pages/{key}/publish",
@@ -107,7 +109,7 @@
         "Each path resolves the same transaction handle. Returning a decision without consuming the handle leaves it open."
       ],
       [
-        "minimum = 2",
+        "publish.minimum=2",
         "The host counts distinct approved editors for this revision, excluding the draft author and current owner. An eligible editor publishes without supplying a new title."
       ],
       [
@@ -119,19 +121,19 @@
       {
         "id": "minimum-review",
         "title": "Set a quorum",
-        "canonical": "minimum = 2",
+        "canonical": "publish.minimum=2",
         "note": "A quorum belongs to a publication field with Draft and Published tags.",
-        "file": "aiv.toml",
+        "file": "contracts.sh",
         "variants": [
           {
-            "code": "minimum = 0",
             "kind": "rejected",
-            "error": "P420"
+            "code": "publish.minimum=0",
+            "error": "U003"
           },
           {
-            "code": "minimum = 1",
-            "note": "One eligible approval would now suffice. Review and reactivate the changed policy.",
-            "kind": "different"
+            "kind": "different",
+            "code": "publish.minimum=1",
+            "note": "One eligible approval would now suffice. Review and reactivate the changed policy."
           }
         ]
       },

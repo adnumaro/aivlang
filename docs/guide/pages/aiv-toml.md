@@ -155,17 +155,17 @@ Declared {"goal":"Write the amount that a group pays","params":{"seats":"people 
 
 ## A service
 
-A service on PostgreSQL has more tables. Its guides explain them. A service outside the program has [a contract](contracts.md) in files of its own.
+A service on PostgreSQL has more tables:
 
 | Table | Says |
 |---|---|
 | `encryption` | the cipher, a name for the key, and the variable that holds it. The key itself never goes into the file |
 | `postgres` | the role of the database that the service uses |
-| `access` | which readers see each field, and how many reviews a publication needs |
-| `web` | the address of the service and what it offers there |
-| `web.ui` | the page that the server renders |
-| `web.records` | the operations on the records of a project |
-| `web.collections` | the lists that belong to a record |
+| `ui` | with `compatibility`, for which browsers the page of the service is made: `baseline` or `modern` |
+
+`postgres` can also name [several servers](deployment.md), with `shards` and `rebalance`.
+
+Who may see what, and what the service offers, is no setting. It is in [forms](#forms-in-contracts) that only the Kit writes.
 
 A transaction needs the first two, and Aiv refuses a project that leaves them out:
 
@@ -200,3 +200,19 @@ P401 · Transactions and protected replies require [encryption] cipher, key_id, 
 |---|---|
 | `external` | with `policy`, how strictly to check the published warnings about the Gleam and Elixir packages that Aiv can use: `strict`, `warn` or `skip` |
 | `transitions` | for a function that moves amounts between balances, the names of its balances, of its other numbers and of its inputs. The command `aivc` compiles such a function to a native program. The repository has one in `examples/transfer` |
+
+## Forms in contracts
+
+Who sees what, what a program offers and what it calls outside are contracts. Each of them has a form in the folder `contracts`, and only the command `aivk form` writes one. `aivk form` without a name lists the forms of a project and what is still open in them.
+
+| Form | Says |
+|---|---|
+| [`access/RECORD`](access-and-roles.md) | who may read each field of a record, and how many people approve a publication |
+| [`web/NAME`](first-web-service.md) | that the program answers under this address, and whether it lists its records |
+| [`queries/NAME`](access-and-roles.md) | a function that the service offers, and the fields that it reads |
+| [`collections/NAME`](lists-and-documents.md) | a list inside a record, with its size and who changes it |
+| [`records/NAME`](records.md) | child records that only operations of the program create and change |
+| [`pages/NAME`](server-rendered-pages.md) | the functions that draw and change the page of a service |
+| [`outbound/NAME`](contracts.md) | a service outside the program, with its address and its calls |
+| [`queue/RECORD`](delivery-and-recovery.md) | which call a record asks for in each state |
+| `visible/TABLE` | the columns of a table that SQL can show |

@@ -193,22 +193,22 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
     let app = project::check(root, sources)?;
     if runtime::has_ui(&app) {
         return Err(fail(
-            "A [web.ui] service requires HTTPS. Use serve with --https or run just editor for the local example.",
+            "A service with a page requires HTTPS. Use serve with --https or run just editor for the local example.",
         ));
     }
     if !app.shards().is_empty() {
         return Err(fail(
-            "Development mode starts one temporary database. Use deploy, grants and serve for web.shards.",
+            "Development mode starts one temporary database. Use deploy, grants and serve for postgres.shards.",
         ));
     }
     let (Some(web), Some(gate)) = (&app.web, &app.gate) else {
         return Err(fail(
-            "Use a guarded [web] project. Start one with aivk new NAME --web.",
+            "Use a project with a form in contracts/web/. Start one with aivk new NAME --web.",
         ));
     };
     if !infra::inputs(root)?.is_empty() {
         return Err(fail(
-            "Development mode requires a single [web] service without separate infrastructure.",
+            "Development mode requires a single web service without separate infrastructure.",
         ));
     }
     let base = web.report["base"]

@@ -22,7 +22,7 @@ ledger(postgres, [Location, "--port", Number, "--https", File]) ->
     ledger_port(postgres, Location, Number, https_listener(File));
 ledger(_, _) -> halt(64).
 
-%% Only the checked [web] wrapper includes the HTTPS implementation.
+%% Only the checked wrapper of a web service includes the HTTPS implementation.
 -ifndef(AIV_WEB).
 https_listener(_) -> halt(64).
 web_start(_, _) -> ok.

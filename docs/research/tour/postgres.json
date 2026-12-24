@@ -4,9 +4,10 @@
     "title": "Append a revision",
     "intro": "A meter can start at any nonnegative reading and must never decrease. Aiv compares the proposal with the last committed reading. The host appends the accepted proposal.",
     "source": "main key next Meter prior =\n  floor = case prior\n    Error(Nil) -> 0\n    Ok(old) -> old.reading\n  next.reading < floor -> Reject(\"decrease\")\n  _ -> Commit\n",
-    "manifest": "[web]\nservice = \"main\"\nbase = \"/meters\"\n\n[access]\nmember = [\"reading\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "Meter(reading Int)\n"
+      "src/domain.aivl": "Meter(reading Int)\n",
+      "contracts.sh": "aivk form access/meter reading=member\naivk form web/meters list=false\n"
     },
     "route": "PUT /meters/{key}",
     "lines": [
@@ -42,20 +43,20 @@
     "operations": [
       {
         "id": "postgres-service-graph",
-        "title": "Select a two-module service",
-        "file": "aiv.toml",
-        "canonical": "[web]\nservice = \"main\"\nbase = \"/meters\"",
-        "note": "The service shortcut derives the entry, modules, imports and exports. The base path stays explicit.",
+        "title": "Give the service its address",
+        "file": "contracts.sh",
+        "canonical": "aivk form web/meters list=false",
+        "note": "The form has the name of the address, so this service answers under /meters. list=true would add a route with every key that a reader may see.",
         "variants": [
           {
-            "kind": "sugar",
-            "code": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"domain\", \"aiv/tx\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/meters\"",
-            "note": "The expanded graph selects the same transaction, routes and access policy."
+            "kind": "different",
+            "code": "aivk form web/meters list=true",
+            "note": "Adds GET /meters, which lists the keys that the reader may see."
           },
           {
             "kind": "rejected",
-            "code": "entry = \"main\"\n\n[web]\nservice = \"main\"\nbase = \"/meters\"",
-            "error": "H003"
+            "code": "aivk form web/meters base=/meters",
+            "error": "U002"
           }
         ]
       },
@@ -116,9 +117,10 @@
     "title": "Choose what each reader sees",
     "intro": "Members may read a ticket title and its open flag. The note stays with the owner. Only the flag also gets a plaintext SQL copy.",
     "source": "main ticket Ticket = ticket.title != \"\"\n",
-    "manifest": "[web]\nservice = \"main\"\nbase = \"/tickets\"\n\n[access]\nmember = [\"title\", \"open\"]\nowner = [\"note\"]\nsql_plaintext = [\"open\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "Ticket(title String, open Bool, note String)\n"
+      "src/domain.aivl": "Ticket(title String, open Bool, note String)\n",
+      "contracts.sh": "aivk form access/ticket title=member open=member sql.plaintext=open\naivk form web/tickets list=false\n"
     },
     "route": "GET /tickets/{key}",
     "lines": [
@@ -131,7 +133,7 @@
         "Editors also see member fields. Owners can see every field. The checked predicate sees the complete proposal during a write."
       ],
       [
-        "sql_plaintext",
+        "sql.plaintext",
         "The ledger keeps the complete encrypted record. A separate visible column contains only the approved field as JSON text. A database reader can see this flag across revisions."
       ],
       [
@@ -146,39 +148,39 @@
     "operations": [
       {
         "id": "postgres-read-map",
-        "file": "aiv.toml",
-        "title": "Group reader permissions",
-        "canonical": "member = [\"title\", \"open\"]\nowner = [\"note\"]\nsql_plaintext = [\"open\"]",
-        "note": "Grouped lists expand to the field map before checking. This ordinary service preserves the same access policy in both forms.",
+        "file": "contracts.sh",
+        "title": "Choose the readers of a field",
+        "canonical": "title=member open=member",
+        "note": "A field that nobody mentions belongs to the owner. The form shows every field with its reader.",
         "variants": [
           {
-            "code": "read = { title = \"member\", open = \"member Exp\", note = \"owner\" }",
-            "kind": "sugar",
-            "note": "The explicit map stores each role beside its field. Exp approves the SQL copy."
+            "kind": "equivalent",
+            "code": "title=member open=member note=owner",
+            "note": "It says the same, and the Kit writes the same file."
           },
           {
-            "code": "member = [\"title\", \"open\"]\nread = { note = \"owner\" }",
             "kind": "rejected",
-            "error": "P427"
+            "code": "title=member open=reader",
+            "error": "U003"
           }
         ]
       },
       {
         "id": "postgres-sql-exposure",
-        "file": "aiv.toml",
+        "file": "contracts.sh",
         "title": "Approve a SQL projection",
-        "canonical": "sql_plaintext = [\"open\"]",
+        "canonical": "sql.plaintext=open",
         "note": "Read access and database disclosure are separate decisions.",
         "variants": [
           {
-            "code": "sql_plaintext = [\"title\"]",
             "kind": "different",
+            "code": "sql.plaintext=title",
             "note": "Changes the plaintext field and the storage contract."
           },
           {
-            "code": "sql_plaintext = [\"status\"]",
             "kind": "rejected",
-            "error": "P427"
+            "code": "sql.plaintext=status",
+            "error": "P420"
           }
         ]
       }
@@ -192,9 +194,10 @@
     "title": "Scope creation to an owner",
     "intro": "A private collection gives each approved owner two note slots. The application validates the text. The host allocates a key for that subject.",
     "source": "main note Note = note.text != \"\"\n",
-    "manifest": "[web]\nservice = \"main\"\nbase = \"/notes\"\ncollection = true\nowned = 2\n\n[access]\nowner = [\"text\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "Note(text String)\n"
+      "src/domain.aivl": "Note(text String)\n",
+      "contracts.sh": "aivk form access/note text=owner\naivk form web/notes list=true owned=2\n"
     },
     "route": "POST /notes",
     "lines": [
@@ -222,43 +225,43 @@
     "operations": [
       {
         "id": "postgres-private-limit",
-        "file": "aiv.toml",
+        "file": "contracts.sh",
         "title": "Limit private records",
-        "canonical": "owned = 2",
+        "canonical": "owned=2",
         "note": "The quota is an integer from 1 through 64 per owner.",
         "variants": [
           {
-            "code": "owned = 3",
             "kind": "different",
+            "code": "owned=3",
             "note": "Allocates one more slot per owner in a fresh namespace."
           },
           {
-            "code": "owned = 0",
             "kind": "rejected",
-            "error": "H001"
+            "code": "owned=0",
+            "error": "U003"
           },
           {
-            "code": "owned = true",
             "kind": "rejected",
-            "error": "A000"
+            "code": "owned=true",
+            "error": "U003"
           }
         ]
       },
       {
         "id": "postgres-private-route",
-        "file": "aiv.toml",
+        "file": "contracts.sh",
         "title": "Enable private listing",
-        "canonical": "collection = true",
-        "note": "Private allocation requires the collection route.",
+        "canonical": "list=true",
+        "note": "Private records need the list, because a person finds their own there.",
         "variants": [
           {
-            "code": "collection=true",
-            "kind": "spacing"
+            "kind": "spacing",
+            "code": "list='true'"
           },
           {
-            "code": "collection = false",
             "kind": "rejected",
-            "error": "H001"
+            "code": "list=false",
+            "error": "U003"
           }
         ]
       }
@@ -272,9 +275,10 @@
     "title": "Reserve units under a parent",
     "intro": "A load belongs to one trip. Accept positive weights before closing time. The host checks the total against the trip quota in the same PostgreSQL transaction.",
     "source": "main trip Trip = trip.quota >= 0\n\npack clock trip input =\n  clock.now >= trip.closes -> Error(Nil)\n  input.kg <= 0 -> Error(Nil)\n  _ -> Ok(Load(input.kg))\n",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"pack\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.pack\" = [\n  \"clock:domain.Clock\", \"trip:domain.Trip\",\n  \"input:domain.Request\"\n]\n\n[web]\nbase = \"/trips\"\n\n[web.records.loads]\ncreate = \"main.pack\"\nwrite = \"editor\"\ncapacity = \"quota\"\nunits = \"weight\"\n\n[access]\neditor = [\"quota\", \"closes\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"pack\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.pack\" = [\n  \"clock:domain.Clock\", \"trip:domain.Trip\",\n  \"input:domain.Request\"\n]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "Trip(quota Int, closes Int)\nClock(now Int)\nRequest(kg Int)\nLoad(weight Int)\n"
+      "src/domain.aivl": "Trip(quota Int, closes Int)\nClock(now Int)\nRequest(kg Int)\nLoad(weight Int)\n",
+      "contracts.sh": "aivk form access/trip quota=editor closes=editor\naivk form web/trips list=false\naivk form records/loads create=main.pack write=editor capacity=quota units=weight\n"
     },
     "route": "POST /trips/{key}/loads",
     "lines": [
@@ -291,7 +295,7 @@
         "An editor or owner can submit {\"id\":\"p1\",\"input\":{\"kg\":4}}. The host assigns the child key and position. The trip owner sets the quota."
       ],
       [
-        "capacity + units",
+        "capacity and units",
         "With quota 10, loads of 4 and 6 fill the trip. The balance uses the accepted Load.weight. Omitting units counts children instead."
       ],
       [
@@ -300,25 +304,25 @@
       ],
       [
         "Policy changes",
-        "Use a fresh namespace for this layout. A record rule binds the exact manifest bytes. Even a reformat can require reactivation."
+        "Use a fresh namespace for this layout. A record rule binds the exact bytes of aiv.toml and every value of the forms. Even a reformat of aiv.toml can require reactivation."
       ]
     ],
     "operations": [
       {
         "id": "postgres-units",
-        "file": "aiv.toml",
+        "file": "contracts.sh",
         "title": "Charge by weight",
-        "canonical": "capacity = \"quota\"\nunits = \"weight\"",
+        "canonical": "capacity=quota units=weight",
         "note": "Name the parent limit and the child field to sum. Both must be Int.",
         "variants": [
           {
-            "code": "capacity = \"quota\"",
             "kind": "different",
+            "code": "capacity=quota",
             "note": "Each created load uses one slot, whatever its weight."
           },
           {
-            "code": "capacity = \"quota\"\nunits = \"kg\"",
             "kind": "rejected",
+            "code": "capacity=quota units=kg",
             "error": "H001"
           }
         ]
@@ -373,9 +377,10 @@
     "title": "Restrict an edit to its author",
     "intro": "Editors and owners can submit edits. The update checks the original creator too. Changing the title must preserve the task’s position.",
     "source": "main board Board = board.limit > 0\n\nadd ctx board input =\n  input.title == \"\" -> Error(Nil)\n  _ -> Ok(Task(title: input.title, rank: ctx.position))\n\nrename ctx board old input =\n  ctx.actor == ctx.author && input.title != \"\" -> old,input.title |> set Ok\n  _ -> Error(Nil)\n\nset old title = Task(..old, title)\n",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"add\", \"rename\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.add\" = [\n  \"ctx:domain.Slot\", \"board:domain.Board\",\n  \"input:domain.Title\"\n]\n\"main.rename\" = [\n  \"ctx:domain.Who\", \"board:domain.Board\",\n  \"old:domain.Task\", \"input:domain.Title\"\n]\n\n[web]\nbase = \"/boards\"\n\n[web.records.tasks]\ncreate = \"main.add\"\nwrite = \"editor\"\ncapacity = \"limit\"\n\n[web.records.tasks.update]\nrename = \"main.rename\"\n\n[access]\neditor = [\"limit\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"add\", \"rename\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.add\" = [\n  \"ctx:domain.Slot\", \"board:domain.Board\",\n  \"input:domain.Title\"\n]\n\"main.rename\" = [\n  \"ctx:domain.Who\", \"board:domain.Board\",\n  \"old:domain.Task\", \"input:domain.Title\"\n]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "Board(limit Int)\nSlot(position Int)\nWho(actor String, author String)\nTitle(title String)\nTask(title String, rank Int)\n"
+      "src/domain.aivl": "Board(limit Int)\nSlot(position Int)\nWho(actor String, author String)\nTitle(title String)\nTask(title String, rank Int)\n",
+      "contracts.sh": "aivk form access/board limit=editor\naivk form web/boards list=false\naivk form records/tasks create=main.add write=editor capacity=limit update='rename main.rename'\n"
     },
     "route": "POST /boards/{key}/tasks/{record}/rename",
     "lines": [
@@ -455,20 +460,20 @@
       },
       {
         "id": "postgres-writer",
-        "file": "aiv.toml",
+        "file": "contracts.sh",
         "title": "Select a child writer role",
-        "canonical": "write = \"editor\"",
+        "canonical": "write=editor",
         "note": "The family threshold covers reads and writes. Writers need access to every parent field.",
         "variants": [
           {
-            "code": "write = \"owner\"",
             "kind": "different",
+            "code": "write=owner",
             "note": "Restricts this family to the board owner. The author check still applies."
           },
           {
-            "code": "write = \"member\"",
             "kind": "rejected",
-            "error": "H001"
+            "code": "write=member",
+            "error": "U003"
           }
         ]
       },

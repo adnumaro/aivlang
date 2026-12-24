@@ -11,7 +11,7 @@ The database does learn some things:
 - how many records and versions there are, how large they are and when each one is used
 - which rows belong to the same record, without knowing which record it is
 - the name of the key, but not the key
-- the fields that `aiv.toml` lists in `sql_plaintext`, in the table `access`. Without that list, every field is encrypted
+- the fields that the form of [access](access-and-roles.md) lists in `sql.plaintext`. Without that list, every field is encrypted
 
 A project that forgets the encryption does not compile, as we saw in [aiv.toml](aiv-toml.md#a-service).
 
@@ -37,7 +37,7 @@ aivk serve shop --postgres shop --port 8080
 
 The name after `--postgres` is the *namespace*, the part of the database that belongs to this service. You choose it for the first `deploy`, and the other commands have to repeat it. The address of the database is not in the command. It comes in a variable, as the guide on [deployment](deployment.md#what-the-service-needs) explains.
 
-`aivk deploy` generates the tables and their permissions from `aiv.toml` and the types. With `--dry-run` it prints the SQL and changes nothing.
+`aivk deploy` generates the tables and their permissions from the forms, `aiv.toml` and the types. With `--dry-run` it prints the SQL and changes nothing.
 
 ## Checking
 

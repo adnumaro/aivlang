@@ -1,5 +1,6 @@
 #![cfg(feature = "server")]
 //! Exercise the generated listener and the contract/worker publication boundary.
+mod projects;
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 
@@ -27,6 +28,7 @@ fn project() -> TempDir {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::copy(sample.join(name), path).unwrap();
     }
+    projects::copy(&sample.join("contracts"), &dir.path().join("contracts"));
     dir
 }
 

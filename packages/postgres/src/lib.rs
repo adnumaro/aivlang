@@ -47,6 +47,28 @@ fn checked(path: &Path) -> Result<String> {
     Ok(fs::read_to_string(path)?)
 }
 
+/// The names that SQL may show have forms, and only the Kit reads those. So this
+/// compares their bytes with the ones that it built from.
+fn visible(root: &Path, expected: &Value) -> Result<bool> {
+    let folder = root.join("contracts/visible");
+    let mut found = serde_json::Map::new();
+    if folder.is_symlink() || root.join("contracts").is_symlink() {
+        return Ok(false);
+    }
+    for entry in fs::read_dir(folder).into_iter().flatten() {
+        let entry = entry?;
+        let name = entry.file_name().into_string().map_err(|_| "Invalid filename")?;
+        if name != ".DS_Store" {
+            let digest: String = Sha256::digest(fs::read(entry.path())?)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            found.insert(name, json!(digest));
+        }
+    }
+    Ok(expected.as_object().unwrap_or(&serde_json::Map::new()) == &found)
+}
+
 // Omitted fields leave no trace in the DDL. Pin their PII classification
 // across rebuilds without storing an inventory of private names in PostgreSQL.
 fn contract_digest(schema: &str, entities: Option<&str>) -> Result<String> {
@@ -89,7 +111,9 @@ impl Plans {
         if manifest["generator"] != "aivk" || manifest["version"] != env!("CARGO_PKG_VERSION") {
             return Err("Incompatible bundle".into());
         }
-        if manifest["project"] != hash(&checked(&root.join("aiv.toml"))?) {
+        if manifest["project"] != hash(&checked(&root.join("aiv.toml"))?)
+            || !visible(root, &manifest["visible"])?
+        {
             return Err("Stale visibility policy. Rebuild with aivk.".into());
         }
         let mut files = std::collections::BTreeMap::new();

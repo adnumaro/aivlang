@@ -52,12 +52,12 @@ pub(super) fn check(
     } = ui;
     let bad_view = || {
         invalid(
-            "web.ui.view requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
+            "view in the form of the page requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
         )
     };
     let bad_update = || {
         invalid(
-            "web.ui.update requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as web.ui.view.",
+            "update in the form of the page requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as view.",
         )
     };
     let (render, render_target) = operation_target(app, view).ok_or_else(bad_view)?;
@@ -85,7 +85,7 @@ pub(super) fn check(
                 return Err(Diagnostic::project(
                     "H002",
                     format!(
-                        "web.ui cannot select {field}. Use a member field with the same nominal type as the stored record."
+                        "The page cannot select {field}. Use a member field with the same nominal type as the stored record."
                     ),
                 ));
             }
@@ -102,7 +102,7 @@ pub(super) fn check(
             .any(|(name, t)| !input_name(name) || !matches!(builtin(t, "String"), Some([])))
     {
         return Err(invalid(
-            "Use 1 to 16 String fields in the web.ui form. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
+            "Use 1 to 16 String fields in the form of the page. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
         ));
     }
 
@@ -114,7 +114,7 @@ pub(super) fn check(
     let mut areas = BTreeMap::new();
     for name in multiline {
         let Some(t) = inputs.get(name) else {
-            return Err(invalid("Choose only form fields for web.ui.multiline."));
+            return Err(invalid("multiline in the form of the page names only inputs of its form."));
         };
         if areas.insert(name.clone(), t.clone()).is_some() {
             return Err(invalid("Declare each multiline form field once."));
@@ -143,7 +143,7 @@ ssr_update(Value, Form) ->
         Some(operation) => {
             let bad_row = || {
                 invalid(
-                    "web.ui.row requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
+                    "row in the form of the page requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
                 )
             };
             let (handler, target) = operation_target(app, operation).ok_or_else(bad_row)?;
@@ -262,7 +262,10 @@ mod tests {
     use super::*;
     use crate::project;
 
-    const TASKS: &str = include_str!("../../../../examples/tasks/aiv.toml");
+    /// The service of the example as the Kit joins its forms.
+    fn tasks() -> String {
+        project::config(std::path::Path::new("../../examples/tasks")).unwrap()
+    }
     const HANDLERS: &str = r#"
 [modules.helper]
 exports = ["label"]
@@ -321,16 +324,16 @@ Plain(style String, value String)";
 
     #[test]
     fn only_a_guarded_single_resource_can_reserve_the_ui_routes() {
-        let config = format!("{TASKS}{HANDLERS}");
+        let config = tasks() + HANDLERS;
         for invalid in [
             config.replace("[postgres]\nrole = \"aiv_tasks\"", ""),
             config.replace("[access]", "[access]\npublish = 'status'\nminimum = 2"),
             config.replace("[web.post]", "[web.post]\nui = 'task.estimate'"),
-            config.replace("[web]", "[web]\ncollection = true"),
-            config.replace("[web]", "[web]\nowned = 2\ncollection = true"),
+            config.replace("collection = false", "collection = true"),
+            config.replace("collection = false", "collection = true\nowned = 2"),
             config.replace("[web]", "[web]\nrecords.entry.create = 'task.create'"),
             config.replace("[web]", "[web]\ncollections.notes.limit = 8"),
-            config.replace("[web]", "[web]\nshards = ['a', 'b']"),
+            config.replace("[postgres]", "[postgres]\nshards = ['a', 'b']"),
             config.replace("screen.view", "screen.missing"),
             config.replace("screen.update", "screen.update/other"),
             config.replace("screen.view", "screen.view'"),
@@ -347,8 +350,8 @@ Plain(style String, value String)";
         ] {
             reject(&invalid, TYPES, SCREEN, "A000");
         }
-        // A pre-existing query named ui stays available without [web.ui].
-        let legacy = TASKS.replace("estimate =", "ui =");
+        // A pre-existing query named ui stays available without a page.
+        let legacy = tasks().replace("estimate =", "ui =");
         let mut sources = project::load(std::path::Path::new("../../examples/tasks")).unwrap();
         let app = project::check_config(&legacy, &mut sources, &Default::default()).unwrap();
         let web = app.web.as_ref().unwrap();
@@ -361,7 +364,7 @@ Plain(style String, value String)";
 
     #[test]
     fn page_requires_exact_nominal_types_and_member_visibility() {
-        let config = format!("{TASKS}{HANDLERS}");
+        let config = tasks() + HANDLERS;
         for screen in [
             SCREEN.replace("Text", "Plain"),
             SCREEN.replace("update item Projection", "update item Alternate"),
@@ -405,7 +408,7 @@ Plain(style String, value String)";
 
     #[test]
     fn form_is_closed_bounded_and_excludes_browser_and_host_controls() {
-        let config = format!("{TASKS}{HANDLERS}");
+        let config = tasks() + HANDLERS;
         let fixed = SCREEN.replace("Projection(form.caption)", "item");
         let fields = |s: &str| TYPES.replace("caption String", s);
         for name in [
@@ -455,7 +458,7 @@ Plain(style String, value String)";
 
     #[test]
     fn editor_authority_and_line_breaks_are_explicit_and_bound_to_the_policy() {
-        let config = format!("{TASKS}{HANDLERS}");
+        let config = tasks() + HANDLERS;
         reject(&format!("{config}shared=true"), TYPES, SCREEN, "H001");
         for bad in ["['notes']", "['caption','caption']", "['csrf']"] {
             reject(&format!("{config}multiline={bad}"), TYPES, SCREEN, "H001");
@@ -485,7 +488,7 @@ Plain(style String, value String)";
 
     #[test]
     fn ui_code_including_helpers_changes_authority_but_preserves_storage() {
-        let config = format!("{TASKS}{HANDLERS}");
+        let config = tasks() + HANDLERS;
         let app = compile(&config, TYPES, SCREEN, HELPER).unwrap();
         let web = app.web.as_ref().unwrap();
         let page = &web.report["ui"];
@@ -534,7 +537,7 @@ Plain(style String, value String)";
 
     #[test]
     fn a_row_is_a_pure_member_view_bound_to_the_policy() {
-        let config = format!("{TASKS}{HANDLERS}")
+        let config = (tasks() + HANDLERS)
             .replace("[\"view\", \"update\"]", "[\"view\", \"update\", \"row\"]");
         let screen =
             format!("{SCREEN}\nrow item Alternate = Text(style: \"heading\", value: item.title)");
@@ -730,7 +733,7 @@ row entry Summary = case entry.title
     #[cfg(feature = "server")]
     #[test]
     fn generated_page_dispatch_projects_reads_and_writes_without_a_listener() {
-        let app = compile(&format!("{TASKS}{HANDLERS}"), TYPES, SCREEN, HELPER).unwrap();
+        let app = compile(&(tasks() + HANDLERS), TYPES, SCREEN, HELPER).unwrap();
         assert!(
             app.web
                 .as_ref()

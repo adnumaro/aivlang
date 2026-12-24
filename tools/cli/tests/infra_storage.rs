@@ -41,16 +41,17 @@ references.user_id = { to = "users.id", delete = "cascade", update = "cascade" }
 seed = [{token = "first", user_id = 1}]
 "#;
 
+mod projects;
+
 fn project() -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::create_dir(root.join("infra")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
+    projects::manifest(
+        root,
         "entry = \"main\"\n\n[encryption.visible]\nusers = 'id name'\nnotes = 'id owner position title body weight data'\nevents = 'id owner position label'\nsessions = 'token user_id'\n[modules.main]\nexports = [\"main\"]\n",
-    )
-    .unwrap();
+    );
     fs::write(root.join("src/main.aivl"), "main = Nil").unwrap();
     dir
 }

@@ -61,15 +61,6 @@ fn project_routing_preserves_history_roles_pages_and_cross_host_rooms() {
     let cluster = Cluster::start();
     let a = cluster.start_web();
     a.seed();
-    // Both primaries were activated from the flat contract. The second
-    // listener must serve the same projects and rooms with grouped reads.
-    let path = cluster.root.path().join("aiv.toml");
-    let mut config: Value = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-    config["access"] = json!({
-        "member": ["title", "sheets", "flows", "nodes", "connections", "scenes", "layers", "pins"],
-        "owner": ["notes"]
-    });
-    fs::write(path, toml::to_string(&config).unwrap()).unwrap();
     let b = cluster.start_web();
     for db in &cluster.primaries {
         // Four metadata frames, four documents and four catalogs.

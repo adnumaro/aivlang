@@ -208,7 +208,7 @@ fn a_new_form_does_not_build_until_it_is_filled() {
         ("a.b.c", "Name a form by its folder and its name, as outbound/gateway."),
         ("outbound/Gateway", "Name a form"),
         ("gateway", "aivk form outbound/gateway is one."),
-        ("inbound/gateway", "The folders are outbound"),
+        ("inbound/gateway", "The folders are "),
         (FORM, "This one is outbound/gateway."),
         ("outbound/gateway.Charge", "gateway.aivl declares no Charge."),
     ] {

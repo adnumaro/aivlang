@@ -1,6 +1,7 @@
 //! check-targets without a Linux ARM64 to run on. These cases end before any
 //! program starts, so they need no Docker, socket or database. The runs on
 //! both targets are replayed by bench/arm64/targets/check.sh.
+mod projects;
 use std::{fs, path::Path, process::Command};
 
 /// How many files a build left. The Kit keeps its record of the last check there too.
@@ -38,7 +39,7 @@ fn the_console_and_server_kits_have_no_such_command() {
 
 #[cfg(feature = "native")]
 mod native {
-    use super::check;
+    use super::{check, projects};
     use serde_json::Value;
     use std::{path::Path, process::Command};
 
@@ -145,6 +146,7 @@ mod native {
             );
             write(&format!("src/{name}.aivl"), read("src/domain.aivl"));
             write("src/project.aivl", read("src/project.aivl"));
+            projects::copy(&root.join("contracts"), &project.path().join("contracts"));
             let error = without_a_runner(project.path(), &root.join("plain.json"));
             assert_eq!(error["code"], "N007", "{name} · {error}");
         }

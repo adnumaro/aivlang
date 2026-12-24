@@ -9,6 +9,8 @@ use std::{
     process::{Command, Output},
 };
 
+mod projects;
+
 fn kit(dir: &Path) -> PathBuf {
     let binary = dir.join("aivk");
     fs::copy(env!("CARGO_BIN_EXE_aivk"), &binary).unwrap();
@@ -235,14 +237,9 @@ fn service_checks_reject_even_unused_machine_declarations_before_prepare() {
     let dir = tempfile::tempdir().unwrap();
     let binary = kit(dir.path());
     let app = tempfile::tempdir().unwrap();
-    let src = app.path().join("src");
-    fs::create_dir(&src).unwrap();
-    for name in ["domain.aivl", "task.aivl"] {
-        fs::copy(
-            Path::new("../../examples/tasks/src").join(name),
-            src.join(name),
-        )
-        .unwrap();
+    for folder in ["src", "contracts"] {
+        let from = Path::new("../../examples/tasks").join(folder);
+        projects::copy(&from, &app.path().join(folder));
     }
     let manifest = include_str!("../../../examples/tasks/aiv.toml");
     for changed in [

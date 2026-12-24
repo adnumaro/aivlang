@@ -5,7 +5,10 @@ use std::{
     process::{Command, Output},
 };
 use tempfile::tempdir;
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+
+mod projects;
+use projects::KIT;
+
 const SPEC: &str = include_str!("../../../examples/review/product.toml");
 
 fn run(args: &[&str], ok: bool) -> Output {
@@ -232,15 +235,19 @@ fn pinned_generation_rejects_stale_approval_drift_and_unresolved_changes() {
     fs::write(&file, format!("# whitespace\n{original}")).unwrap();
     parsed(&verify, true);
     let commented = evidence();
-    for bad in [
-        original.replace("minimum = 2", "minimum = 1"),
-        original.replace("member\"", "member Exp\""),
-        original.replace("[modules.review]", "[modules.review]\ngrants=['Print']"),
-    ] {
-        fs::write(&file, bad).unwrap();
-        run(&verify, false);
-    }
+    let bad = original.replace("[modules.review]", "[modules.review]\ngrants=['Print']");
+    assert_ne!(bad, original);
+    fs::write(&file, bad).unwrap();
+    run(&verify, false);
     fs::write(file, &original).unwrap();
+    let form = "contracts/access/document.aivf";
+    let filled = fs::read(root.join(form)).unwrap();
+    for bad in ["publish.minimum=1", "sql.plaintext=status, title"] {
+        projects::fill(&root, "access/document", &[bad]);
+        run(&verify, false);
+        fs::write(root.join(form), &filled).unwrap();
+    }
+    parsed(&verify, true);
     fs::write(root.join("src/review.aivl"), "main next = True\n").unwrap();
     run(&["check", path], true);
     run(&verify, false);
@@ -262,37 +269,32 @@ fn pinned_generation_rejects_stale_approval_drift_and_unresolved_changes() {
 
 #[test]
 fn access_binds_a_real_field_type_and_requires_a_pure_typed_vote() {
-    let dir = tempdir().unwrap();
-    let d = dir.path();
-    fs::create_dir(d.join("src")).unwrap();
-    let mut m = include_str!("../../../examples/review/aiv.toml")
-        .replace("domain\", \"aiv/protocol", "domain");
-    let rule = d.join("src/review.aivl");
-    fs::write(
-        d.join("src/domain.aivl"),
-        include_str!("../../../examples/review/src/domain.aivl"),
-    )
-    .unwrap();
-    fs::write(&rule, "main n Document = n.title != \"\"\n").unwrap();
-    let check = ["check", d.to_str().unwrap()];
+    // The form refuses what is no role, and the check what the record does not have.
     for bad in [
-        m.replace("minimum = 2", "minimum = 0"),
-        m.replace("minimum = 2", ""),
-        m.replace("title =", "typo ="),
-        m.replace("member Exp", "member Expose"),
-        m.replace("publish = \"status\"", "publish = \"title\""),
-        m.replace("member Exp", "public"),
+        "publish.minimum=0",
+        "publish.minimum=none",
+        "typo=member",
+        "publish.field=title",
+        "status=public",
     ] {
-        fs::write(d.join("aiv.toml"), bad).unwrap();
-        run(&check, false);
+        let dir = projects::example("review");
+        let root = dir.path().to_str().unwrap();
+        let kit = |args: &[&str]| {
+            let out = Command::new(KIT).args(args).output().unwrap();
+            out.status.success()
+        };
+        let filled = kit(&["form", "access/document", bad, "--project", root]);
+        assert!(!filled || !kit(&["check", root]), "{bad}");
     }
-    fs::write(d.join("aiv.toml"), &m).unwrap();
-    run(&check, true);
+    let dir = projects::example("review");
+    let check = ["check", dir.path().to_str().unwrap()];
+    let rule = dir.path().join("src/review.aivl");
     fs::write(&rule, "main n Document = n.title\n").unwrap();
     run(&check, false);
     fs::write(&rule, "main n Document = n.title != \"\"\n").unwrap();
-    m.truncate(m.find("[access]").unwrap());
-    fs::write(d.join("aiv.toml"), &m).unwrap();
+    projects::edit(dir.path(), "aiv.toml", "domain\", \"aiv/protocol", "domain");
+    run(&check, true);
+    fs::remove_dir_all(dir.path().join("contracts")).unwrap();
     run(&check, false);
 }
 
@@ -306,18 +308,12 @@ fn inspect_distinguishes_projected_fields_from_reader_roles_and_metadata() {
     assert_eq!(review["storage"]["sql_plaintext"], json!(["status"]));
     assert_eq!(review["access"]["read"]["title"], "member");
 
-    let dir = tempdir().unwrap();
-    let src = dir.path().join("src");
-    fs::create_dir(&src).unwrap();
-    for file in ["domain.aivl", "review.aivl"] {
-        fs::copy(format!("../../examples/review/src/{file}"), src.join(file)).unwrap();
-    }
-    let base = include_str!("../../../examples/review/aiv.toml").replace("member Exp", "member");
-    let expanded = base
-        .replace("title = \"member\"", "title = \"owner Exp\"")
-        .replace("content = \"editor\"", "content = \"editor Exp\"");
-    for (manifest, expected) in [(base, json!([])), (expanded, json!(["title", "content"]))] {
-        fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    let dir = projects::example("review");
+    for (plain, expected) in [
+        ("sql.plaintext=none", json!([])),
+        ("sql.plaintext=title, content", json!(["title", "content"])),
+    ] {
+        projects::fill(dir.path(), "access/document", &[plain]);
         let data = inspect(dir.path().to_str().unwrap());
         assert_eq!(data["access"]["sql_plaintext"], expected);
         assert_eq!(data["storage"]["sql_plaintext"], expected);

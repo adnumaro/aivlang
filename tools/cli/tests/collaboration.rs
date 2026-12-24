@@ -2,6 +2,8 @@
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 
+mod projects;
+
 const DOMAIN: &str = r#"Label(id String, name String)
 Point(x Int, y Int)
 Card(id String, title String, label Result(String, Nil), position Point, done Bool)
@@ -48,9 +50,12 @@ fn inspect_domain(config: &str, flag: &str, ok: bool, domain: &str) -> Value {
     let dir = tempfile::tempdir().unwrap();
     let src = dir.path().join("src");
     fs::create_dir(&src).unwrap();
-    fs::write(dir.path().join("aiv.toml"), config).unwrap();
     fs::write(src.join("domain.aivl"), domain).unwrap();
     fs::write(src.join("board.aivl"), SERVICE).unwrap();
+    if let Err(issue) = projects::offered(dir.path(), config) {
+        assert!(!ok, "{issue}\n{config}");
+        return issue;
+    }
     let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .env_clear()
         .current_dir(dir.path())
@@ -133,37 +138,18 @@ fn diagnostics_explain_invalid_room_selection_without_echoing_input() {
         assert_eq!(error["code"], code, "{error}");
         let message = error["message"].as_str().unwrap();
         assert!(
-            message.contains("collaborate") && message.contains(hint),
+            message.contains("rooms=true") && message.contains(hint),
             "{error}"
         );
         assert!(!message.contains("private_marker"));
     };
-    for (value, hint) in [
-        ("[]", "at least one"),
-        ("['cards','cards']", "duplicate"),
-        ("['cards','']", "Entry 2"),
-        ("['private_marker']", "declared"),
-        ("['cards/a']", "field name"),
-        ("['*']", "field name"),
-        ("['notes']", "Owner-only"),
-    ] {
-        reject(&rooms(value), "H001", hint);
-    }
+    reject(&rooms("['notes']"), "H001", "only the owner can read notes");
     let config = rooms("['cards']");
-    reject(
-        config.split("[web.collections.").next().unwrap(),
-        "H001",
-        "web.collections",
-    );
     reject(
         &config.replace("[web]", "[web]\nowned = 2"),
         "H001",
-        "web.owned",
+        "Take it out, or owned",
     );
-    for value in ["true", "'private_marker'", "['cards', 3]"] {
-        reject(&rooms(value), "A000", "array");
-    }
-    reject(&format!("{BASE}collaborate = ['labels']"), "A000", "Move");
 }
 
 #[test]

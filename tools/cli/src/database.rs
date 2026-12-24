@@ -80,7 +80,7 @@ pub(crate) fn storage(
         (
             Entry::Transaction | Entry::Private,
             Some(Encryption::Sealed(seal)),
-            Some(Postgres { role }),
+            Some(Postgres { role, .. }),
         ) => {
             if !matches!(seal.cipher.as_str(), "aes-256-gcm" | "chacha20-poly1305") {
                 return Err(invalid(
@@ -143,7 +143,7 @@ pub(crate) fn storage(
             Ok(Some(Storage::Visible(visible)))
         }
         _ => Err(invalid(
-            "Only transaction entries use a sealed ledger and PostgreSQL role. SQL projections require explicit [encryption.visible] columns.",
+            "Only transaction entries use a sealed ledger and PostgreSQL role. SQL projections require a form in contracts/visible/ for each table.",
         )),
     }
 }

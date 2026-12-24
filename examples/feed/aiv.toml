@@ -18,9 +18,3 @@ key_env = "AIV_FEED_KEY"
 
 [postgres]
 role = "aiv_feed"
-
-[access]
-read = { stage = "member", source = "member", cursor = "owner", titles = "member" }
-
-[web]
-base = "/feeds"

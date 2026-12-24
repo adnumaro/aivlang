@@ -6,15 +6,6 @@ entry = "parcel"
 imports = ["domain", "aiv/tx"]
 exports = ["main", "quote"]
 
-[access]
-read = { destination = "member", weight = "member" }
-
-[web]
-base = "/parcels"
-
-[web.post]
-quote = "parcel.quote"
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

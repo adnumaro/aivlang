@@ -25,6 +25,11 @@ const ORACLE: &str = include_str!("delivery/oracle.aivl");
 fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
+    for (name, source) in files {
+        fs::write(dir.path().join(format!("src/{name}.aivl")), source).unwrap();
+    }
+    // The form of a record has the name that the sources give it.
+    projects::manifest(dir.path(), manifest);
     // Both examples have the same contract with the gateway.
     projects::copy(
         Path::new("../../examples/payments/contracts"),
@@ -33,10 +38,6 @@ fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
     // A console program has no queue.
     if !manifest.contains("[postgres]") {
         fs::remove_dir_all(dir.path().join("contracts/queue")).unwrap();
-    }
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
-    for (name, source) in files {
-        fs::write(dir.path().join(format!("src/{name}.aivl")), source).unwrap();
     }
     dir
 }
@@ -408,7 +409,7 @@ fn asked(root: &Path, values: &[&str]) {
     projects::fill(root, "queue/payment", values);
 }
 
-const CHECKOUT: &str = include_str!("../../../examples/checkout/aiv.toml");
+const CHECKOUT: &str = include_str!("projects/checkout.toml");
 
 /// What the queue does not support in a guarded service, `aivk check` says.
 /// Each refusal names the setting. None of them is discovered later.
@@ -512,7 +513,7 @@ fn check_names_each_setting_that_a_served_queue_cannot_have() {
         let text = String::from_utf8(out.stderr).unwrap();
         assert!(!out.status.success(), "{name}");
         assert!(
-            text.contains(&format!("web.{name}")) && text.contains("N201"),
+            text.contains(&format!("this one has {name}")) && text.contains("N201"),
             "{name} {text}"
         );
     }

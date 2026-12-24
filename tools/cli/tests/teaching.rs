@@ -4,6 +4,8 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+mod projects;
+
 fn run(root: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_aivk"))
         .current_dir(root)
@@ -174,7 +176,7 @@ fn the_syntax_combines_with_other_topics() {
 
 #[test]
 fn storage_lessons_stay_separate_and_predict_the_document_owner() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = projects::example("documents");
     let root = dir.path();
     let placement = success(root, &["teach", "--shards"]);
     let pg = success(root, &["teach", "--postgres"]);
@@ -188,20 +190,7 @@ fn storage_lessons_stay_separate_and_predict_the_document_owner() {
     assert!(split.contains("--expect-documents") && !split.contains("AIV_DATABASE_URL_EAST"));
     assert!(placement.contains("AIV_DATABASE_URL_WEST") && !placement.contains("--rollback"));
     let line = placement.lines().nth(1).unwrap();
-    let manifest = include_str!("../../../examples/documents/aiv.toml")
-        .replace("[web]", &format!("[web]\n{line}"));
-    fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), manifest).unwrap();
-    fs::write(
-        root.join("src/domain.aivl"),
-        include_str!("../../../examples/documents/src/domain.aivl"),
-    )
-    .unwrap();
-    fs::write(
-        root.join("src/project.aivl"),
-        include_str!("../../../examples/documents/src/project.aivl"),
-    )
-    .unwrap();
+    projects::edit(root, "aiv.toml", "[postgres]", &format!("[postgres]\n{line}"));
     #[cfg(not(feature = "server"))]
     {
         let out = run(
@@ -223,7 +212,7 @@ fn storage_lessons_stay_separate_and_predict_the_document_owner() {
     let flag = lesson.lines().nth(1).unwrap();
     let path = root.join("aiv.toml");
     let fixed = fs::read_to_string(&path).unwrap();
-    let mobile = fixed.replace("[web]", &format!("[web]\n{flag}"));
+    let mobile = fixed.replace("[postgres]", &format!("[postgres]\n{flag}"));
     fs::write(&path, &mobile).unwrap();
     #[cfg(feature = "server")]
     {
@@ -236,19 +225,10 @@ fn storage_lessons_stay_separate_and_predict_the_document_owner() {
             "initial"
         );
     }
-    for bad in [
-        mobile.replace(line, ""),
-        mobile.replace(flag, "rebalance=false"),
-    ] {
-        fs::write(&path, bad).unwrap();
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_aivk"))
-            .arg("check")
-            .arg(root)
-            .output()
-            .unwrap();
-        assert!(!output.status.success());
-        assert!(String::from_utf8_lossy(&output.stderr).contains("H001"));
-    }
+    fs::write(&path, mobile.replace(line, "")).unwrap();
+    let output = run(root, &["check"]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("H001"));
 }
 
 #[test]
@@ -263,11 +243,11 @@ fn web_lifecycle_cards_are_separate_and_composable() {
     assert!(ui.contains("aiv/ui") && ui.contains("HTTPS") && !ui.contains("aivk dev"));
     assert!(ui.contains("compatibility=\"modern\"") && ui.contains("baseline"));
     let pages = read(&["teach", "--collection"]);
-    assert!(pages.contains("collection") && !pages.contains("aivk dev"));
+    assert!(pages.contains("list=true") && !pages.contains("aivk dev"));
     assert!(pages.contains("--collaborate"));
     let related = read(&["teach", "--related"]);
-    assert!(related.contains("refs={flow='flows'}"));
-    assert!(!related.contains("presence") && !related.contains("documents="));
+    assert!(related.contains("refs='flow flows'"));
+    assert!(!related.contains("presence") && !related.contains("document="));
     assert_eq!(
         read(&["teach", "--collection", "--related"]),
         format!("{pages}{related}")
@@ -294,11 +274,25 @@ fn the_web_hint_stays_short() {
     let dir = tempfile::tempdir().unwrap();
     let current = success(dir.path(), &["teach", "--web"]);
     for (encoder, expected) in [
-        (tiktoken_rs::o200k_base_singleton(), 49),
-        (tiktoken_rs::cl100k_base_singleton(), 48),
+        (tiktoken_rs::o200k_base_singleton(), 76),
+        (tiktoken_rs::cl100k_base_singleton(), 75),
     ] {
         assert_eq!(encoder.encode_ordinary(&current).len(), expected);
     }
+}
+
+/// The configuration of a program about the record Project, which `main` judges.
+fn record_service(root: &Path) {
+    let encryption = success(root, &["teach", "--encryption"]);
+    let modules = "entry='project'\n[modules.project]\nexports=['main']\nimports=['domain']\n[modules.domain]\nexports=[]\n";
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(root.join("aiv.toml"), format!("{modules}{encryption}")).unwrap();
+}
+
+/// Run each command of a lesson about forms, as an author would.
+fn fill(root: &Path, forms: &str) {
+    let commands = forms.lines().filter(|line| line.starts_with("aivk form "));
+    assert!(commands.map(|line| projects::command(root, line)).count() > 0);
 }
 
 #[test]
@@ -306,11 +300,8 @@ fn collaboration_card_declares_rooms_and_edits_a_related_list() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let lesson = teaching(root, &["teach", "--collaborate", "--json"], None);
-    let encryption = success(root, &["teach", "--encryption"]);
-    let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
-    let (manifest, usage) = card.split_once("\n\n").unwrap();
-    fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), format!("{manifest}\n{encryption}")).unwrap();
+    let (forms, usage) = lesson.split_once("\n\n").unwrap();
+    record_service(root);
     fs::write(
         root.join("src/domain.aivl"),
         "Flow(id String)
@@ -325,6 +316,7 @@ Project(title String, flows List(Flow), scenes List(Scene), nodes List(Node))
         "main next Project = next.title != \"\"\n",
     )
     .unwrap();
+    fill(root, forms);
     let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();
     let rooms = &report["web"]["collaborate"];
     assert_eq!(rooms["rooms"], serde_json::json!(["flows", "scenes"]));
@@ -348,10 +340,10 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     let lesson = success(root, &["teach", "--service"]);
     let encryption = success(root, &["teach", "--encryption"]);
     let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
-    let (manifest, sources) = card.split_once("src/domain.aivl\n").unwrap();
+    let (card, sources) = card.split_once("src/domain.aivl\n").unwrap();
+    let (manifest, forms) = card.split_once("Then the forms:\n").unwrap();
     let web = success(root, &["teach", "--web"]);
-    assert!(web.contains("service=") && web.contains("queries.estimate="));
-    assert!(!web.contains("[web.post]"));
+    assert!(web.contains("aivk form web/tasks") && web.contains("aivk form queries/estimate"));
     let (domain, service) = sources.split_once("src/item.aivl\n").unwrap();
     let header = "main key next Item prior =";
     assert!(service.starts_with(header));
@@ -365,6 +357,7 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     fs::write(root.join("aiv.toml"), format!("{manifest}{encryption}")).unwrap();
     fs::write(root.join("src/domain.aivl"), domain).unwrap();
     fs::write(root.join("src/item.aivl"), service).unwrap();
+    fill(root, forms);
     let schema = success(root, &["inspect", "--web"]);
     let document: Value = serde_json::from_str(&schema).unwrap();
     let add = &document["paths"]["/items/{key}/add"]["post"];
@@ -375,8 +368,7 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
         "Issue(String)->Issue\n"
     );
     assert!(success(root, &["teach", "--error", "H003"]).contains("--service"));
-    assert!(success(root, &["teach", "--error", "H004"]).contains("owner-only"));
-    assert!(success(root, &["teach", "--error", "H005"]).contains("approved field list"));
+    assert!(success(root, &["teach", "--error", "H005"]).contains("approved fields"));
 }
 
 #[test]
@@ -792,11 +784,8 @@ fn document_card_infers_the_root_and_routes_the_create_to_its_own_revision() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let lesson = teaching(root, &["teach", "--documents", "--json"], None);
-    let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
-    let (manifest, usage) = card.split_once("\n\n").unwrap();
-    let encryption = success(root, &["teach", "--encryption"]);
-    fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), format!("{manifest}\n{encryption}")).unwrap();
+    let (forms, usage) = lesson.split_once("\n\n").unwrap();
+    record_service(root);
     fs::write(
         root.join("src/domain.aivl"),
         "Flow(id String, name String)
@@ -807,6 +796,7 @@ Project(flows List(Flow), nodes List(Node), sheets List(Sheet))
     )
     .unwrap();
     fs::write(root.join("src/project.aivl"), "main next Project = True\n").unwrap();
+    fill(root, forms);
     let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();
     assert_eq!(report["web"]["collections"]["nodes"]["within"], "flow");
     let body = usage

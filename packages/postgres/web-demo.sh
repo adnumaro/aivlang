@@ -37,7 +37,7 @@ trap 'exit 129' HUP
 project=$work/tasks
 mkdir "$project"
 cp "$demo/aiv.toml" "$project/"
-cp -R "$demo/src" "$project/"
+cp -R "$demo/src" "$demo/contracts" "$project/"
 "$kit" inspect "$project" --json > "$work/inspect.json"
 policy=$(jq -er '.access.policy' "$work/inspect.json")
 

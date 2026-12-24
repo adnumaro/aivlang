@@ -2,11 +2,7 @@
 use super::*;
 
 fn enable_collection(project: &Path) {
-    let path = project.join("aiv.toml");
-    let config = fs::read_to_string(&path)
-        .unwrap()
-        .replace("[web]", "[web]\ncollection = true");
-    fs::write(path, config).unwrap();
+    projects::fill(project, "web/tasks", &["list=true"]);
 }
 
 fn check_inputs(url: &str, owner: &str) {

@@ -326,17 +326,14 @@ pub(super) fn upgrade(f: &Fixture, path: &Path, prior: &Value) {
             "Task(title: input.title, approved: False)",
             "Task(title: input.title, approved: False, note: Error(Nil), priority: 3)",
         ),
-        (
-            "aiv.toml",
-            "[web.records.tasks]",
-            "[web.records.tasks]\nnullable = ['note']\ndefaults = { priority = 3 }",
-        ),
     ] {
         let file = path.join(file);
         let text = fs::read_to_string(&file).unwrap();
         assert_eq!(text.matches(from).count(), 1);
         fs::write(file, text.replace(from, to)).unwrap();
     }
+    let values = ["nullable=note", "defaults=priority 3"];
+    projects::fill(path, "records/tasks", &values);
     let next = output(
         Command::new(KIT).arg("inspect").arg(path).arg("--json"),
         true,

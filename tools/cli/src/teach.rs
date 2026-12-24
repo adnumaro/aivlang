@@ -197,7 +197,7 @@ topics! {
     discover => "aivk discover MODULE.FUNCTION --from arg.field | --args arg,Int --to Bool. none = no authorized match.",
     repair => "aivk repair PROJECT lists each diagnostic with its expected contract and one action. ok:false and exit 1 mean the project still fails, as in check. On repair, run aivk repair PROJECT --base BASE --apply ID to write that edit and print the next preview. On decide, edit the sources. Never edit aiv.toml. Ask its operator for a missing entry.",
     vote => "Start with main. Imports implicit. Use this body shape, && || !, no if:\n  ok = case prior\n    Error(Nil) -> next.n == 1\n    Ok(old) -> old.n < next.n\n  key == \"\" -> Reject(\"key\")\n  !ok -> Reject(\"order\")\n  _ -> Commit",
-    access => "[access]\npublish='status'\nminimum=2\nmember=['status','title']\neditor=['content']\nsql_plaintext=['status']\nOwner writes. Omitted fields owner only. Publish by id, key, version, publish:true.",
+    access => "aivk form access/page lists each field of the record Page of main, with owner for one that nobody mentions.\naivk form access/page title=member content=editor status=member publish.field=status publish.minimum=2 sql.plaintext=status\nOwner writes. Publish by id, key, version, publish:true.",
     document => "[document]\n# Review read roles. status_exp exposes status to SQL.\ntitle='member'\ncontent='editor'\nstatus='member'\nstatus_exp=true\nlocal_inbox=true\nnonempty_title=true\nnonempty_content=true\n# Nonempty accepts spaces. To reject whitespace-only values:\n# reject_blank=['title','content']",
     transaction => "main key next Item prior = Commit\nError(Nil) = absent. Return Reject(reason) to refuse.",
     entity => "infra/entities.aivl\nentity Document\n  id Id\n  title String(160) Exp\n  body String PII\nExp = SQL plaintext. PII and unmarked data omitted. PII classifies only. No private storage, access rules or audit.",
@@ -229,77 +229,47 @@ For each operation with both identities, include one action allowed for one acto
     call => "add(2,3)",
     pipe => "main!Print = [1,2],0 |> sum label print\nWhole result. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. print and constructors with one field are stages too.",
     starter => "aivk new app --web\naivk prepare app\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
-    ui => "aivk new app --ui\naivk prepare app --plan\naivk inspect app --web\n[web.ui] view: member projection -> Node, update: (same projection, form) -> same projection. Pure. Import aiv/ui. One guarded PostgreSQL resource, HTTPS only. shared=true lets editors submit matching String fields. Shared views stream committed edits and UTF-16 cursors, and restore encrypted drafts in the same authenticated tab. Declare multiline=[\"body\"] for Area. Optional row=\"screen.row\", a member projection -> Node of text, meters and boxes, lists readable records at the web base in pages of 20. Layout adapts automatically. Optional compatibility=\"modern\" adds CSS container queries to the baseline layout. Preview from the checkout with just editor app.",
+    ui => "aivk new app --ui\naivk prepare app --plan\naivk inspect app --web\naivk form pages/pages view=screen.view update=screen.update # the name of the form in contracts/web/\nview: member projection -> Node, update: (same projection, form) -> same projection. Pure. Import aiv/ui. One guarded PostgreSQL resource, HTTPS only. shared=true lets editors submit matching String fields. Shared views stream committed edits and UTF-16 cursors, and restore encrypted drafts in the same authenticated tab. Give multiline=body for Area. Optional row=screen.row, a member projection -> Node of text, meters and boxes, lists readable records at the web base in pages of 20. Layout adapts automatically. Optional compatibility=\"modern\" under [ui] in aiv.toml adds CSS container queries to the baseline layout. Preview from the checkout with just editor app.",
     bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime. The operator sets AIV_PRIVATE_TERMS.",
-    collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. Lists: --related. Rooms: --collaborate. Independent revisions: --documents.",
-    related => r#"[web]
-collection=true
-[web.collections.flows]
-limit=64
-[web.collections.nodes]
-limit=128
-write='editor'
-refs={flow='flows'}
+    collection => "aivk form web/pages list=true\nGET /pages?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. Lists: --related. Rooms: --collaborate. Independent revisions: --documents.",
+    related => r#"aivk form web/projects list=true
+aivk form collections/flows limit=64
+aivk form collections/nodes limit=128 write=editor refs='flow flows'
 
 Extend an existing web service in a new namespace. Use List records with id String. Reference fields: String or Result(String,Nil). Writers need read access. Default writer: owner. PUT the full project first.
 POST /base/{key}/changes
 {"id":"r1","version":1,"changes":[{"collection":"nodes","remove":"a"}]}
 Use the current project version. One complete put or remove per item. All references must resolve after the batch. GET /base/{key}/nodes?flow=main or /base/{key}/flows/main/references."#,
-    shards => r#"[web] # with documents
+    shards => r#"[postgres] # in aiv.toml, with documents
 shards=['east','west']
 One owner per project. Use a fresh namespace. Deploy and activate grants separately on each AIV_SHARD. Serve with AIV_DATABASE_URL_EAST and AIV_DATABASE_URL_WEST. Predict initial placement with aivk placement PATH --postgres NS --key ID. For online moves see --rebalance."#,
-    rebalance => r#"[web] # with shards, fresh namespace
+    rebalance => r#"[postgres] # in aiv.toml, with shards and a fresh namespace
 rebalance=true
 aivk rebalance PATH --postgres NS --watch-seconds 30
 Use the same service URLs, key and directory as serve. Omit --watch-seconds for one pass. Balances grant counts. Rerun after interruption. Never promote a stale copy."#,
     repartition => r#"Stop writers. Back up the aggregate. Disable grants on SOURCE. Keep its receipts.
 aivk repartition AGGREGATE DOCUMENTS --postgres SOURCE --into FRESH --expect DISABLED_EPOCH
 Audit both before activating only one. Roll back an unchanged split with the same command using current disabled epochs and --rollback --expect-documents EPOCH. One PostgreSQL primary."#,
-    documents => r#"aiv.toml (+ --encryption)
-[access]
-member=['flows','nodes','sheets']
-[web]
-service='project'
-base='/projects'
-collection=true
-documents=['flows','sheets']
-collaborate=['flows']
-[web.collections.flows]
-limit=64
-write='editor'
-[web.collections.nodes]
-limit=128
-write='editor'
-refs={flow='flows',speaker='sheets'}
-[web.collections.sheets]
-limit=64
-write='editor'
+    documents => r#"With --encryption:
+aivk form access/project flows=member nodes=member sheets=member
+aivk form web/projects list=true
+aivk form collections/flows limit=64 write=editor document=true rooms=true
+aivk form collections/nodes limit=128 write=editor refs='flow flows, speaker sheets'
+aivk form collections/sheets limit=64 write=editor document=true
 
-Use a new namespace. Each root item has its own version. Each list item has id String. A single required reference to a root determines ownership. With several, set within='flow' on the child list. Use identical roles inside each document. Keep optional links like speaker Result(String, Nil) in refs.
+Use a new namespace. Each root item has its own version. Each list item has id String. A single required reference to a root determines ownership. With several, give within=flow in the form of the child list. Use identical roles inside each document. Keep optional links like speaker Result(String, Nil) in refs.
 PUT /projects/demo once as owner at version 0 with metadata only. Omit lists. main checks metadata plus one document at a time. Other lists are empty.
 POST /projects/demo/flows/main/changes
 {"id":"create","version":0,"changes":[{"collection":"flows","put":{"id":"main","name":"Opening"}},{"collection":"nodes","put":{"id":"a","flow":"main","text":"Hello","speaker":null}}]}
 GET the document before editing. On 409 reload just that document. GET /projects/demo/sheets/captain/references lists visible links from other documents. See examples/documents and aivk inspect --web."#,
-    collaborate => r#"aiv.toml (+ --encryption)
-[access]
-member=['flows','scenes','nodes']
-[web]
-service='project'
-base='/projects'
-collection=true
-collaborate=['flows','scenes']
-[web.collections.flows]
-limit=64
-write='editor'
-[web.collections.scenes]
-limit=64
-write='editor'
-[web.collections.nodes]
-limit=64
-write='editor'
-refs={flow='flows'}
+    collaborate => r#"With --encryption:
+aivk form access/project flows=member scenes=member nodes=member
+aivk form web/projects list=true
+aivk form collections/flows limit=64 write=editor rooms=true
+aivk form collections/scenes limit=64 write=editor rooms=true
+aivk form collections/nodes limit=64 write=editor refs='flow flows'
 
-Use List records with id String. Rooms apply to selected lists. Partial edits apply to all writable lists. Omit owned, publish and Exp.
+Use List records with id String. Rooms apply to selected lists. Partial edits apply to all writable lists. Omit owned, publish.field and sql.plaintext.
 aivk dev examples/narrative prints owner, editor and member config paths. First PUT the full project as owner at version 0.
 GET /projects/{key}/flows/{item}/presence for an existing flow. Readers can POST {"session":"tab1","cursor":{"x":1,"y":2}} there. Use a distinct session per tab and integer coordinates or a null cursor. Renew before 15s. POST {"session":"tab1","leave":true} to exit.
 GET /projects/{key}/flows/{item}/events streams SSE snapshots of key, version, self and peers. Reread the project when version changes.
@@ -348,15 +318,19 @@ approvals 1
 4. The author chooses what to read. Review and sign again.
 Where a trust file is set, nothing is sent and no program is made without the approval. A changed file needs a new one. A new recording does not."#,
     outbound => "A form in contracts/ describes the service, see --contract. Grant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns Outcome(Order,Problem):\n  Answered(reply: order, kept)\n  Refused(status, refusal: problem, kept)\n  Unsent(_) nothing left the host\n  Unknown(..) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nWrite replies by hand in samples/shop.toml until an operator records some:\n[place.paid]\norigin='written'\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\naivk check reads each reply with the host's client and reports the first place that disagrees (N104). aivk inspect --samples lists every value of them.",
-    queue => "The form queue/RECORD, for the record of main. With --contract and --encryption:\naivk form queue/order on=stage deadline_seconds=86400 Pending.send=shop.place Pending.key=key Pending.request=order.place Pending.settle=order.placed\nA lookup is optional and uses GET: Pending.lookup=shop.search Pending.lookup_key=delivery Pending.lookup_request=order.search Pending.lookup_settle=order.found\nAnother state of the same field can ask for another call: Paid.send=.. aivk form queue/order Pending.key tells about one field.\nrequest: (String,T)->PlaceInput. settle: (T,Outcome(Order,Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\nWith [access] and [web] people=Draft,Pending lists the states that a person may write, with the one that asks for the call. Only the queue writes any other. Omit publish, web.owned, web.collections and web.records.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. Each pass lists what a person has to look at, answers first, and more counts the rest. --cancel TICKET closes an entry. settle must leave the state that asked, or ask for the next call after Answered or Refused. sequence=5 on the approved call lets one decision lead to it five times. Then settle gets Unsent(Exhausted). If the record would pass 1 MiB it gets Unknown(cause: RecordFull, ..) and the record as it was. Only the current revision is sent.\nA new selector, call, dispatch key or record type needs --install again. It replaces the queue, or names the open deliveries and what closes them (Q504). --include-history also sends what waits. What was sent or closed stays closed. A new dispatch key needs the former one as AIV_DISPATCH_PREVIOUS_KEY. If that is lost, --unread-to-review sends nothing of the past and leaves each unread delivery in the review.",
-    web => "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nPure (generated member view,request)->reply or Result(reply,reason). Public records. Keep [access].\naivk inspect --web",
+    queue => "The form queue/RECORD, for the record of main. With --contract and --encryption:\naivk form queue/order on=stage deadline_seconds=86400 Pending.send=shop.place Pending.key=key Pending.request=order.place Pending.settle=order.placed\nA lookup is optional and uses GET: Pending.lookup=shop.search Pending.lookup_key=delivery Pending.lookup_request=order.search Pending.lookup_settle=order.found\nAnother state of the same field can ask for another call: Paid.send=.. aivk form queue/order Pending.key tells about one field.\nrequest: (String,T)->PlaceInput. settle: (T,Outcome(Order,Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\nIn a web service people=Draft,Pending lists the states that a person may write, with the one that asks for the call. Only the queue writes any other. Omit publish.field and owned, and the forms of collections and records.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. Each pass lists what a person has to look at, answers first, and more counts the rest. --cancel TICKET closes an entry. settle must leave the state that asked, or ask for the next call after Answered or Refused. sequence=5 on the approved call lets one decision lead to it five times. Then settle gets Unsent(Exhausted). If the record would pass 1 MiB it gets Unknown(cause: RecordFull, ..) and the record as it was. Only the current revision is sent.\nA new selector, call, dispatch key or record type needs --install again. It replaces the queue, or names the open deliveries and what closes them (Q504). --include-history also sends what waits. What was sent or closed stays closed. A new dispatch key needs the former one as AIV_DISPATCH_PREVIOUS_KEY. If that is lost, --unread-to-review sends nothing of the past and leaves each unread delivery in the review.",
+    web => "aivk form web/tasks list=false # serves /tasks\naivk form queries/estimate operation=task.estimate reads=effort,status\nPure (view,request)->reply or Result(reply,reason). The Kit makes the type of the view from reads. Public records. Needs a form in contracts/access/, see --access.\naivk inspect --web",
     service => r#"aiv.toml (+ --encryption)
-[web]
-service='item'
-base='/items'
-queries.add=['n']
-[access]
-member=['n'] # Use approved fields. Omitted=owner. Owner writes. No write key.
+entry='item'
+[modules.item]
+exports=['main','add']
+imports=['aiv/tx','domain']
+[modules.domain]
+exports=[]
+Then the forms:
+aivk form access/item n=member # Approved fields. Any other is the owner's. The owner writes.
+aivk form web/items list=false
+aivk form queries/add operation=item.add reads=n
 src/domain.aivl
 Item(n Int, note String)
 Issue(field String)
@@ -440,16 +414,12 @@ step rest n v =
     },
     records {
         start => "aivk new app --records\naivk prepare app\naivk dev app\nDocker, temporary PostgreSQL. Read url, owner, editor and member from stdout. Stop resets data.",
-        types => r#"[web.records.tasks]
-create='project.create'
-write='editor'
-capacity='quota'
-update={edit='project.edit',approve='project.approve'}
-Explicit modules, [access], web.base only. Export pure create(ctx,parent,input) and edit(ctx,parent,old,input) returning Result(Task,Nil). Use public records. Parent matches main. Writer reads parent and tasks. quota is a parent Int."#,
+        types => r#"aivk form records/tasks create=project.create write=editor capacity=quota update='approve project.approve, edit project.edit'
+With a form in contracts/access/ and in contracts/web/ and no other. Export pure create(ctx,parent,input) and edit(ctx,parent,old,input) returning Result(Task,Nil). Use public records. Parent matches main. Writer reads parent and tasks. quota is a parent Int."#,
         context => r#"Review(now Int, actor String, author String)
 Select only needed context fields. actor, author, key are String. now, created, position are Int. For creator edits use ctx.actor == ctx.author. For independent approval use ctx.actor != ctx.author. Keep context out of client input. inspect --web may infer x-aiv-requires. Absence means unknown."#,
-        capacity => "capacity='quota' counts child records against parent Int quota. Add units='weight' to sum the stored child Int weight (0..2^63-1) after each whole batch. A weighted layout requires a fresh namespace.",
-        clock => "ctx.now is Unix seconds, fixed per batch. For an isolated fixture set test_clock=true under [web.records.tasks], activate its own grants and serve with AIV_TEST_RECORD_TIME=64800. Omit both settings in production.",
+        capacity => "capacity=quota counts child records against parent Int quota. Add units=weight to sum the stored child Int weight (0..2^63-1) after each whole batch. A weighted layout requires a fresh namespace.",
+        clock => "ctx.now is Unix seconds, fixed per batch. For an isolated fixture give test_clock=true in records/tasks, activate its own grants and serve with AIV_TEST_RECORD_TIME=64800. Omit both settings in production.",
         request => r#"POST /projects/{key}/tasks {"id":"a","input":{"title":"First"}}
 GET /projects/{key}/tasks/{record}
 POST /projects/{key}/tasks/{record}/edit {"id":"b","version":1,"input":{"title":"Second"}}
@@ -457,9 +427,7 @@ Copy the returned key as a string. Retry with the identical ID and payload. Pare
         batch => r#"POST /projects/{key}/tasks {"id":"a","items":[{"title":"First"},{"title":"Next"}]}
 POST /projects/{key}/tasks/edit {"id":"b","items":[{"key":"7","version":1,"input":{"title":"Edited"}}]}
 One atomic operation for 1–512 items. Update each key once. Use returned keys and current child versions."#,
-        evolve => r#"Extend [web.records.tasks]
-nullable=['note']
-defaults={priority=3}
+        evolve => r#"aivk form records/tasks nullable+=note defaults+='priority 3'
 Add note Result(String, Nil) and priority Int to Task. Supply both in new constructors. Activate the new policy with grants. Keep every previously adopted addition and default."#,
     },
 }
@@ -878,7 +846,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A compiled module calls something that no checked source can express. Do not change the source to avoid it. Report the module to the maintainer of the Kit. Rebuild the Kit if it was changed locally."
         }
         "N201" => {
-            "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure. With [access], people lists the states that a person may write."
+            "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure. In a web service, people lists the states that a person may write."
         }
         "U000" => {
             "contracts/outbound/ holds NAME.aivf, NAME.aivl with the types and the Kit's NAME.seal. aivk form outbound/NAME lists and fills the first, which has the calls too. No other tool writes it. Move no file."
@@ -1086,13 +1054,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Use a view containing only member-readable fields with their original types. Keep access policy fixed."
         }
         "H003" => {
-            "Use [web] service with distinct queries and no entry, modules or post. Preserve the approved access policy. See aivk teach --service."
-        }
-        "H004" => {
-            "Owner writes are built in. Remove access.write only if this matches the requirement. List approved read roles in [access]. Omitted fields are owner-only."
+            "A service has at most 32 queries, each with a form in contracts/queries/. Preserve the approved access policy. See aivk teach --service."
         }
         "H005" => {
-            "web.service generates a fresh domain record per query. Name it on the first parameter. Keep the approved field list fixed. See aivk teach --service."
+            "A query gets a view with the fields that its form reads. Name that type on the first parameter, and the Kit makes it in domain. Keep the approved fields fixed. See aivk teach --service."
         }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."
@@ -1156,7 +1121,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Have the case author fix the file or add the named operation. Give every argument except the named actor and author. Expect the stored value, null, true or false. See aivk teach --rule."
         }
         "K002" => {
-            "Select an operation listed in [web.records] or an exported pure Bool function, both outside generated transitions."
+            "Select an operation of a form in contracts/records/ or an exported pure Bool function, both outside generated transitions."
         }
         "K003" => {
             "Compare the acting identity directly with the author using == or !=. A name for it, a record field or a named function also works. Keep the actor out of lists and text functions."
@@ -1207,13 +1172,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Use a running local Docker engine with a Unix socket and the PostgreSQL 19 image. Retry aivk dev. Keep deployment credentials separate."
         }
         "P425" => {
-            "Run aivk dev on one guarded [web] project with the server Kit. Create a fresh project with aivk new NAME --web."
+            "Run aivk dev on a project with one form in contracts/web/ and the server Kit. Create a fresh project with aivk new NAME --web."
         }
         "P426" => {
             "Check both layouts, votes, disabled grant epochs and keys. Rollback requires the exact original copy. Audit both namespaces before retrying. See aivk teach --repartition."
-        }
-        "P427" => {
-            "Restore approved member, editor and owner lists. Each field occurs once. Check sql_plaintext separately. Do not mix with access.read."
         }
         "P428" => {
             "Remove each private term at the named place, or rename the file. The number is a line of the operator's list. Never change the list to pass, and never publish what the search refused."
@@ -1247,7 +1209,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Accept Principal and Email and return only Reply. Remove all effects. See aivk teach --privacy."
         }
         "P401" => {
-            "Transactions need an approved key reference and dedicated role. See aivk teach --encryption. Existing SQL plans require explicit per-column visibility."
+            "Transactions need an approved key reference and dedicated role. See aivk teach --encryption. SQL plans show only the columns of a form, as aivk form visible/books columns=id,title."
         }
         "P402" => {
             "Use the restricted app login for audit and serving. Use a separate deployment login for deploy and migrate. See aivk teach --postgres."

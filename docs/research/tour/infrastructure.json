@@ -69,18 +69,19 @@
     "id": "native-reads",
     "title": "Compile a native read plan",
     "intro": "This separate read-only prototype uses a generated SQL plan and a pure JSON worker. The worker selects a declared public action. It receives no database login.",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]\n\n[encryption.visible]\nbooks = \"id title\"",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]",
     "source": "main req =\n  req@path(\"\") == \"books\" -> #{action:\"list\"}\n  _ -> #{action:\"missing\"}",
     "files": {
       "infra/storage.toml": "[[table]]\nname = \"books\"\nprimary = \"id\"\ncolumns = [\"String id title\"]",
       "infra/reads.toml": "[read.books]\nfields = \"id name=title\"\nfilter = { id = \"id\", search = \"like title\" }",
-      "infra/http.toml": "mount = \"/api\"\nschema = \"books\"\n\n[public]\nlist = { view = \"books\", limit = 20 }"
+      "infra/http.toml": "mount = \"/api\"\nschema = \"books\"\n\n[public]\nlist = { view = \"books\", limit = 20 }",
+      "contracts.sh": "aivk form visible/books columns=id,title"
     },
     "generate": "routes.json",
     "lines": [
       [
         "infra/storage.toml",
-        "Declare the books table and its primary key. The manifest approves these columns for the SQL projection."
+        "Declare the books table and its primary key. The form visible/books approves these columns for the SQL projection."
       ],
       [
         "infra/reads.toml",

@@ -11,7 +11,7 @@ mod followers;
 pub(crate) struct Args {
     #[command(flatten)]
     pub(crate) db: database::Target,
-    /// Top-level enum field and tag. Omit for an approved [access] publication.
+    /// Top-level enum field and tag. Omit for an approved publication.
     #[arg(long)]
     on: Option<String>,
     /// Install an isolated inbox as the deployment owner for this existing login.
@@ -109,7 +109,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
         else {
             return Err(Diagnostic::project(
                 "Q501",
-                "Protected dispatch only supports the approved [access] publication. Declare publish and omit --on.",
+                "Protected dispatch only supports the approved publication. Name its field, as aivk form access/RECORD publish.field=FIELD, and omit --on.",
             ));
         };
         approved

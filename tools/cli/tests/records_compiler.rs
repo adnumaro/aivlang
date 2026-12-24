@@ -2,7 +2,9 @@
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 
-const MANIFEST: &str = include_str!("../../../examples/records/aiv.toml");
+mod projects;
+
+const MANIFEST: &str = include_str!("projects/records.toml");
 const DOMAIN: &str = include_str!("../../../examples/records/src/domain.aivl");
 const PROJECT: &str = include_str!("../../../examples/records/src/project.aivl");
 
@@ -10,9 +12,12 @@ fn cli(manifest: &str, domain: &str, program: &str, mode: &str, success: bool) -
     let dir = tempfile::tempdir().unwrap();
     let src = dir.path().join("src");
     fs::create_dir(&src).unwrap();
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
     fs::write(src.join("domain.aivl"), domain).unwrap();
     fs::write(src.join("project.aivl"), program).unwrap();
+    if let Err(issue) = projects::offered(dir.path(), manifest) {
+        assert!(!success, "{issue}\n{manifest}");
+        return issue;
+    }
     let output = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .env_clear()
         .current_dir(dir.path())
@@ -91,26 +96,6 @@ fn signatures_select_context_and_bound_requests() {
             json!(["input", "key", "version"])
         );
     }
-}
-
-#[test]
-fn regrouping_record_reads_preserves_roles_but_requires_rule_activation() {
-    let grouped = MANIFEST.replace(
-        r#"read = { archived = "editor", quota = "editor", closes_at = "editor" }"#,
-        r#"editor = ["quota", "closes_at", "archived"]"#,
-    );
-    let flat = inspect(MANIFEST, DOMAIN, PROJECT);
-    let lists = inspect(&grouped, DOMAIN, PROJECT);
-    assert_eq!(flat["access"]["read"], lists["access"]["read"]);
-    assert_eq!(
-        flat["transaction"]["namespace_shape"],
-        lists["transaction"]["namespace_shape"]
-    );
-    assert_ne!(
-        flat["web"]["records"]["tasks"]["rule"],
-        lists["web"]["records"]["tasks"]["rule"]
-    );
-    assert_ne!(flat["access"]["policy"], lists["access"]["policy"]);
 }
 
 #[test]
@@ -200,11 +185,12 @@ fn storage_is_stable_only_for_declared_additions() {
         config.replace("priority = 3", "priority = '3'"),
         config.replace("priority = 3", "unknown = 3"),
         config.replace("priority = 3", "note = 3"),
-        config.replace("['note']", "['note','note']"),
         config.replace("['note']", "['approved']"),
     ] {
         reject(&bad, &expanded, &program, "H001");
     }
+    let twice = config.replace("['note']", "['note','note']");
+    reject(&twice, &expanded, &program, "U003");
 }
 
 #[test]
@@ -235,21 +221,27 @@ fn upgrades_never_omit_nested_fields_with_the_same_name() {
 
 #[test]
 fn reject_ambiguous_authority_and_invalid_commands() {
+    // A role that writes and a name that the Kit takes are refused by the form.
+    for bad in [
+        MANIFEST.replace("write = \"editor\"", "write = \"member\""),
+        MANIFEST.replace("edit = \"project.edit\"", "create = \"project.edit\""),
+    ] {
+        reject(&bad, DOMAIN, PROJECT, "U003");
+    }
     for bad in [
         MANIFEST.replace("base =", "collection = true\nbase ="),
-        MANIFEST.replace("base =", "post = {}\nbase ="),
+        MANIFEST.replace("base =", "post = { open = \"project.open\" }\nbase ="),
         MANIFEST.replace("quota = \"editor\"", "quota = \"owner\""),
         MANIFEST.replace("quota = \"editor\"", "quota = \"editor Exp\""),
-        MANIFEST.replace("write = \"editor\"", "write = \"member\""),
         MANIFEST.replace("capacity = \"quota\"", "capacity = \"archived\""),
         MANIFEST.replace("project.create", "project.open"),
         MANIFEST.replace("project.edit", "project.create"),
-        MANIFEST.replace("edit = \"project.edit\"", "create = \"project.edit\""),
         MANIFEST.replace("project.approve", "project.missing"),
-        format!("{MANIFEST}\n[web.records.extra]\ncreate = 'project.create'"),
     ] {
         reject(&bad, DOMAIN, PROJECT, "H001");
     }
+    let two = format!("{MANIFEST}\n[web.records.extra]\ncreate = 'project.create'");
+    reject(&two, DOMAIN, PROJECT, "U002");
 }
 
 #[test]
@@ -330,7 +322,7 @@ fn record_lessons_are_selective_composable_and_match_the_compiler() {
     assert!(clock.contains("test_clock=true") && clock.contains("AIV_TEST_RECORD_TIME="));
     assert!(request.contains("/{record}/edit"));
     assert!(batch.contains("1–512") && batch.contains("/tasks/edit"));
-    assert!(evolve.contains("priority=3"));
+    assert!(evolve.contains("priority 3"));
     for (card, marker) in cards.iter().zip([
         "new app --records",
         "project.create",
@@ -339,7 +331,7 @@ fn record_lessons_are_selective_composable_and_match_the_compiler() {
         "AIV_TEST_RECORD_TIME",
         "/{record}/edit",
         "512",
-        "defaults=",
+        "defaults+=",
     ]) {
         assert!(card.contains(marker));
         assert_eq!(
@@ -347,9 +339,14 @@ fn record_lessons_are_selective_composable_and_match_the_compiler() {
             1
         );
     }
-    let base = MANIFEST.split_once("[web.records.tasks]").unwrap().0;
-    let declaration = types.lines().take(5).collect::<Vec<_>>().join("\n");
-    let sample = inspect(&format!("{base}{declaration}\n"), DOMAIN, PROJECT);
+    // The command of the lesson fills the form of the example.
+    let example = projects::example("records");
+    let form = "contracts/records/tasks.aivf";
+    let filled = fs::read(example.path().join(form)).unwrap();
+    fs::remove_file(example.path().join(form)).unwrap();
+    projects::command(example.path(), types.lines().next().unwrap());
+    assert_eq!(fs::read(example.path().join(form)).unwrap(), filled);
+    let sample = inspect(MANIFEST, DOMAIN, PROJECT);
     let operations = &sample["web"]["records"]["tasks"]["operations"];
     assert_eq!(operations["edit"]["operation"], "project.edit");
     assert_eq!(operations["approve"]["operation"], "project.approve");
@@ -392,18 +389,25 @@ fn units_bind_the_original_weight_and_capacity_fields_to_the_storage_contract() 
         );
     }
     for bad in [
-        config.replace("capacity = \"quota\"", ""),
         config.replace("weight", "approved"),
         config.replace("weight", "missing"),
         config.replace("units =", "defaults={weight=0}\nunits ="),
     ] {
         reject(&bad, &domain, &program, "H001");
     }
+    let alone = config.replace("capacity = \"quota\"", "");
+    reject(&alone, &domain, &program, "U003");
 }
 
 #[test]
 fn only_emitted_alias_guards_change_the_source_based_rule_version() {
     use sha2::{Digest, Sha256};
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("src")).unwrap();
+    fs::write(dir.path().join("src/domain.aivl"), DOMAIN).unwrap();
+    fs::write(dir.path().join("src/project.aivl"), PROJECT).unwrap();
+    projects::manifest(dir.path(), MANIFEST);
+    let config = projects::joined(dir.path());
     let baseline = inspect(MANIFEST, DOMAIN, PROJECT);
     for (guard, changed) in [
         ("prefix <> tail == s", true),
@@ -418,7 +422,7 @@ fn only_emitted_alias_guards_change_the_source_based_rule_version() {
         let report = inspect(MANIFEST, DOMAIN, &program);
         // Recreate the dev.33 fingerprint with the same manifest and raw source bytes.
         let sources = json!({"domain": DOMAIN, "project": program});
-        let bytes = serde_json::to_vec(&("aiv/records/v1", MANIFEST, sources)).unwrap();
+        let bytes = serde_json::to_vec(&("aiv/records/v1", &config, sources)).unwrap();
         let previous: String = Sha256::digest(bytes)
             .iter()
             .map(|b| format!("{b:02x}"))

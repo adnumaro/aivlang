@@ -398,7 +398,7 @@ impl Target {
     pub fn rebalance(&self, app: &Checked, interval: Option<u64>) -> Result<()> {
         if !name(&self.postgres) || !app.movable() {
             return Err(invalid(
-                "Rebalance requires a valid namespace and web.rebalance = true.",
+                "Rebalance requires a valid namespace and postgres.rebalance = true.",
             ));
         }
         let seal = contract(app)?.0;
@@ -462,7 +462,7 @@ impl Target {
             .max_by_key(|id| {
                 runtime::shape_id(&format!("aiv/shards/v1\0{}\0{key}\0{id}", self.postgres))
             })
-            .ok_or_else(|| invalid("Placement requires web.shards."))?;
+            .ok_or_else(|| invalid("Placement requires postgres.shards."))?;
         let mut result =
             json!({"namespace":self.postgres, "shard":owner, "algorithm":"aiv/shards/v1"});
         if app.movable() {
@@ -570,7 +570,7 @@ impl Target {
         }
         if upgrade && app.gate.is_none() {
             return Err(invalid(
-                "--upgrade-access requires an existing [access] ledger.",
+                "--upgrade-access requires an existing ledger with roles.",
             ));
         }
         if dry {
@@ -673,7 +673,7 @@ impl Target {
     /// an overlapping grant interval. History is still sampled per primary.
     pub(crate) fn observe_cluster(&self, app: &Checked, deep: bool, active: bool) -> Result<Value> {
         if app.shards().is_empty() {
-            return Err(invalid("Cluster observation requires web.shards."));
+            return Err(invalid("Cluster observation requires postgres.shards."));
         }
         let shape = runtime::contract_shape(app);
         self.plan(app, &shape, "")?;
@@ -877,7 +877,7 @@ impl Target {
             if path.is_symlink() || !path.is_file() {
                 return Err(invalid("--from requires the previous regular aiv.toml."));
             }
-            let m = aiv_transition::manifest(&fs::read_to_string(path)?)?;
+            let m = aiv_transition::manifest(&alone(fs::read_to_string(path)?))?;
             let Some(Storage::Transaction(prior, login, _)) = storage(
                 &app.mode,
                 m.encryption,
@@ -926,10 +926,39 @@ impl Target {
     }
 }
 
+/// A previous aiv.toml without the settings that mean something only beside a form. The
+/// forms of its time are not in it, and a new key needs none of them.
+fn alone(config: String) -> String {
+    let Ok(mut own) = config.parse::<toml::Table>() else {
+        return config;
+    };
+    own.remove("ui");
+    if let Some(postgres) = own.get_mut("postgres").and_then(|own| own.as_table_mut()) {
+        postgres.remove("shards");
+        postgres.remove("rebalance");
+    }
+    toml::to_string(&own).unwrap_or(config)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{audit_samples, db_policy::GrantState};
+    use super::{alone, audit_samples, db_policy::GrantState};
     use std::cell::{Cell, RefCell};
+
+    #[test]
+    fn a_previous_file_is_read_without_the_forms_of_its_time() {
+        let own = "entry = 'board'\n[modules.board]\nexports = ['main']\n[encryption]\ncipher = 'aes-256-gcm'\nkey_id = 'v1'\nkey_env = 'AIV_KEY'\n[postgres]\nrole = 'aiv_board'\n";
+        let shards = format!("{own}shards = ['east', 'west']\nrebalance = true\n[ui]\ncompatibility = 'modern'\n");
+        assert!(aiv_transition::manifest(&shards).is_err());
+        let read = |text: &str| aiv_transition::manifest(&alone(text.into())).unwrap();
+        for text in [own, &shards] {
+            let old = read(text);
+            assert_eq!((old.entry.as_str(), old.encryption.is_some()), ("board", true));
+            assert_eq!(old.postgres.unwrap().role, "aiv_board");
+        }
+        // What is no TOML keeps its own refusal.
+        assert_eq!(alone("entry = ".into()), "entry = ");
+    }
 
     #[test]
     fn file_reads_are_inside_the_catalog_samples_even_without_history() {

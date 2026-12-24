@@ -166,6 +166,11 @@ fn owner(
         let message = format!("{why} Give {name} to an equation whose parameter names the type.");
         return Some(Diagnostic::at("T001", module, at as u32, message));
     };
+    // It has a type already, and that one lacks the field.
+    let own = tokens.iter().skip_while(|t| t.0 != parameter.0).nth(1);
+    if own.is_some_and(|t| matches!(t.1, UpName { .. })) {
+        return None;
+    }
     match owners.as_slice() {
         [only] => {
             let end = parameter.2 as usize;

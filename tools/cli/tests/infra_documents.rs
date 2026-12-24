@@ -18,17 +18,18 @@ kinds = ["posts"]
 references.posts = ["units label retired", "fixed =item retired"]
 "#;
 
+mod projects;
+
 fn project() -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::create_dir(root.join("infra")).unwrap();
     fs::write(root.join("src/main.aivl"), "main = Nil").unwrap();
-    fs::write(
-        root.join("aiv.toml"),
+    projects::manifest(
+        root,
         "entry = \"main\"\n\n[encryption.visible]\narticles = 'slug category working version published created updated edited'\nunits = 'id label retired'\nfixed = 'id retired'\n[modules.main]\nexports = [\"main\"]\n",
-    )
-    .unwrap();
+    );
     fs::write(
         root.join("infra/storage.toml"),
         r#"

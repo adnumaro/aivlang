@@ -751,7 +751,7 @@ pub(crate) fn serve(
     if has_ui(app) && https.is_none() {
         return Err(Diagnostic::project(
             "H001",
-            "A [web.ui] server requires HTTPS. Supply --https with a private listener configuration.",
+            "A server with a page requires HTTPS. Supply --https with a private listener configuration.",
         ));
     }
     let urls = database_inputs(app);

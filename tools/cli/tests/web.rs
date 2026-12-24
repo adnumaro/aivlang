@@ -8,8 +8,10 @@ use std::{
     process::{Command, Stdio},
 };
 
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const MANIFEST: &str = include_str!("../../../examples/tasks/aiv.toml");
+mod projects;
+use projects::KIT;
+
+const MANIFEST: &str = include_str!("projects/tasks.toml");
 const DOMAIN: &str = include_str!("../../../examples/tasks/src/domain.aivl");
 const TASK: &str = include_str!("../../../examples/tasks/src/task.aivl");
 
@@ -17,9 +19,9 @@ fn project(config: &str, domain: &str, task: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path();
     fs::create_dir(path.join("src")).unwrap();
-    fs::write(path.join("aiv.toml"), config).unwrap();
     fs::write(path.join("src/domain.aivl"), domain).unwrap();
     fs::write(path.join("src/task.aivl"), task).unwrap();
+    projects::manifest(path, config);
     dir
 }
 
@@ -271,26 +273,29 @@ fn web_document_is_derived_from_the_nominal_types_and_evidence_uses_only_a_diges
 
 #[test]
 fn reject_implicit_exposure_reserved_routes_and_missing_or_wrong_handlers() {
-    for s in [
-        "tasks",
-        "/tasks/",
-        "/tasks/%61",
-        "/x?y",
-        "/../x",
-        "/a.b",
-        "//nested",
-    ] {
-        error(&MANIFEST.replace("/tasks", s), DOMAIN, TASK, "H001");
+    // The address is the name of the form, so another path is no form at all.
+    let dir = projects::example("tasks");
+    for name in ["", "tasks/", "tasks/%61", "x?y", "../x", "a.b", "/nested"] {
+        let form = format!("web/{name}");
+        let mut kit = Command::new(KIT);
+        kit.current_dir(dir.path()).args(["form", &form, "list=false"]);
+        assert!(!kit.output().unwrap().status.success(), "{form}");
     }
     for config in [
-        MANIFEST.replace("estimate =", "publish ="),
-        MANIFEST.replace("task.estimate", "task.missing"),
         MANIFEST.replace("task.estimate", "task.main"),
         MANIFEST.replace("\"main\", \"estimate\"", "\"main\""),
-        MANIFEST.split("[access]").next().unwrap().to_owned() + "[web]\nbase='/tasks'",
     ] {
         error(&config, DOMAIN, TASK, "H001");
     }
+    let missing = MANIFEST.replace("task.estimate", "task.missing");
+    error(&missing, DOMAIN, TASK, "H005");
+    let alone = MANIFEST.split("[access]").next().unwrap().to_owned() + "[web]\nbase='/tasks'";
+    error(&alone, DOMAIN, TASK, "U001");
+    // The Kit has a route publish itself.
+    let mut kit = Command::new(KIT);
+    kit.current_dir(dir.path()).args(["form", "queries/publish"]);
+    let said = String::from_utf8(kit.output().unwrap().stderr).unwrap();
+    assert!(said.starts_with("U000"), "{said}");
     error(
         MANIFEST,
         DOMAIN,

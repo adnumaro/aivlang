@@ -222,7 +222,10 @@ mod tests {
             )
             .unwrap();
         }
-        let config = project::config(Path::new("../../examples/documents")).unwrap();
+        let documents = Path::new("../../examples/documents");
+        let forms = aiv_transition::form::lower::Forms::read(documents).unwrap();
+        crate::contract::plant(root, &forms).unwrap();
+        let config = fs::read_to_string(documents.join("aiv.toml")).unwrap();
         fs::write(
             root.join("aiv.toml"),
             config.replace("aiv_documents", "aiv_narrative"),
@@ -279,7 +282,7 @@ mod tests {
         ] {
             assert_ne!(original, layout(&check(changed), true).unwrap());
         }
-        let sharded = check(config.replace("[web]", "[web]\nshards = ['east', 'west']"));
+        let sharded = check(config.replace("[postgres]", "[postgres]\nshards = ['east', 'west']"));
         assert!(layout(&sharded, true).is_err());
     }
 }

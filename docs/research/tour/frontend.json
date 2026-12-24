@@ -7,7 +7,7 @@
     "lines": [
       [
         "Summary",
-        "Only fields marked member in [access] may appear here. The service supplies this smaller record to the view."
+        "Only fields that a member may read, by the form access/page, may appear here. The service supplies this smaller record to the view."
       ],
       [
         "Text",
@@ -19,10 +19,11 @@
       ]
     ],
     "route": "GET /pages/{key}/ui",
-    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { title = \"member\", note = \"owner\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Page(title String, note String)\nSummary(title String)\nEdit(title String)\n",
-      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n"
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form access/page title=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update\n"
     },
     "operations": [
       {
@@ -86,7 +87,7 @@
   {
     "id": "ui-multiline",
     "title": "Edit a paragraph",
-    "intro": "An area accepts line breaks. Declare its form key in the manifest and use the same key on the control.",
+    "intro": "An area accepts line breaks. Declare its form key in the form of the page and use the same key on the control.",
     "source": "view page Summary =\n  body = Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [body,save])\n\nupdate _page Summary edit Edit = Summary(edit.body)\n",
     "lines": [
       [
@@ -103,10 +104,11 @@
       ]
     ],
     "route": "POST /pages/{key}/ui",
-    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\nmultiline = [\"body\"]\n\n[access]\nread = { body = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Page(body String)\nSummary(body String)\nEdit(body String)\n",
-      "src/page.aivl": "main key next Page prior =\n  next.body == \"\" -> Reject(\"empty_body\")\n  _ -> Commit\n"
+      "src/page.aivl": "main key next Page prior =\n  next.body == \"\" -> Reject(\"empty_body\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form access/page body=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update multiline=body\n"
     },
     "operations": [
       {
@@ -135,23 +137,23 @@
       {
         "id": "area-policy",
         "title": "Allow line breaks",
-        "canonical": "multiline = [\"body\"]",
-        "note": "Declare each multiline form key once under [web.ui].",
-        "file": "aiv.toml",
+        "canonical": "multiline=body",
+        "note": "Name each multiline form key once in the form of the page.",
+        "file": "contracts.sh",
         "variants": [
           {
-            "code": "multiline = [\"story\"]",
             "kind": "rejected",
+            "code": "multiline=story",
             "error": "H001"
           },
           {
-            "code": "multiline = [\"body\",\"body\"]",
             "kind": "rejected",
-            "error": "H001"
+            "code": "multiline=body,body",
+            "error": "U003"
           },
           {
-            "code": "multiline=[\"body\"]",
-            "kind": "spacing"
+            "kind": "spacing",
+            "code": "multiline='body'"
           }
         ]
       },
@@ -200,10 +202,11 @@
       ]
     ],
     "route": "POST /pages/{key}/ui",
-    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { stage = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Page(stage String)\nSummary(stage String)\nEdit(stage String)\n",
-      "src/page.aivl": "main key next Page prior =\n  next.stage != \"draft\" && next.stage != \"ready\" -> Reject(\"unknown_stage\")\n  _ -> Commit\n"
+      "src/page.aivl": "main key next Page prior =\n  next.stage != \"draft\" && next.stage != \"ready\" -> Reject(\"unknown_stage\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form access/page stage=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update\n"
     },
     "operations": [
       {
@@ -297,10 +300,11 @@
       ]
     ],
     "route": "GET /pages/{key}/ui",
-    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { stage = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Page(stage String)\nSummary(stage String)\nEdit(stage String)\n",
-      "src/page.aivl": "main key next Page prior =\n  next.stage != \"draft\" && next.stage != \"ready\" -> Reject(\"unknown_stage\")\n  _ -> Commit\n"
+      "src/page.aivl": "main key next Page prior =\n  next.stage != \"draft\" && next.stage != \"ready\" -> Reject(\"unknown_stage\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form access/page stage=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update\n"
     },
     "operations": [
       {
@@ -388,10 +392,11 @@
       ]
     ],
     "route": "POST /pages/{key}/ui",
-    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\nshared = false\n\n[access]\nread = { title = \"member\", section = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Page(title String, section String)\nSummary(title String, section String)\nEdit(title String)\n",
-      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n"
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form access/page title=member section=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update shared=false\n"
     },
     "operations": [
       {
@@ -456,18 +461,18 @@
       {
         "id": "owner-only-form",
         "title": "Keep saves owner-only",
-        "canonical": "update = \"main.update\"\nshared = false",
+        "canonical": "update=main.update shared=false",
         "note": "An owner-only form can have fewer inputs than the projection.",
-        "file": "aiv.toml",
+        "file": "contracts.sh",
         "variants": [
           {
-            "code": "update = \"main.update\"",
             "kind": "equivalent",
-            "note": "Omitting shared also selects owner-only saves."
+            "code": "update=main.update",
+            "note": "Without shared only the owner saves."
           },
           {
-            "code": "update = \"main.update\"\nshared = true",
             "kind": "rejected",
+            "code": "update=main.update shared=true",
             "error": "H001"
           }
         ]
@@ -481,7 +486,7 @@
     "source": "view page Summary =\n  name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  body = Area(style: \"area\", name: \"body\", label: \"Body\", value: page.body, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [name,body,save])\n\nupdate _page Summary edit Edit = Summary(title: edit.title, body: edit.body)\n",
     "lines": [
       [
-        "shared = true",
+        "shared=true",
         "The projection and form must have exactly the same named string fields. The presenter checks that each initial control value matches the projection."
       ],
       [
@@ -494,10 +499,11 @@
       ]
     ],
     "route": "POST /pages/{key}/ui/live",
-    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\nshared = true\nmultiline = [\"body\"]\n\n[access]\nread = { title = \"member\", body = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Page(title String, body String)\nSummary(title String, body String)\nEdit(title String, body String)\n",
-      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n"
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form access/page title=member body=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update shared=true multiline=body\n"
     },
     "operations": [
       {
@@ -521,18 +527,18 @@
       {
         "id": "shared-wiring",
         "title": "Connect the pure handlers",
-        "canonical": "view = \"main.view\"\nupdate = \"main.update\"",
+        "canonical": "view=main.view update=main.update",
         "note": "View receives one projection. Update receives the projection and submitted form.",
-        "file": "aiv.toml",
+        "file": "contracts.sh",
         "variants": [
           {
-            "code": "view = \"main.update\"\nupdate = \"main.view\"",
             "kind": "rejected",
+            "code": "view=main.update update=main.view",
             "error": "H001"
           },
           {
-            "code": "view = \"main.view\"\nupdate = \"main.missing\"",
             "kind": "rejected",
+            "code": "view=main.view update=main.missing",
             "error": "H001"
           }
         ]
@@ -540,24 +546,24 @@
       {
         "id": "live-policy",
         "title": "Enable the live stream",
-        "canonical": "shared = true",
-        "note": "Use a Boolean in [web.ui]. This switch gives editors write access to the shared form and adds the live and cursor routes.",
-        "file": "aiv.toml",
+        "canonical": "shared=true",
+        "note": "It is true or false. This switch gives editors write access to the shared form and adds the live and cursor routes.",
+        "file": "contracts.sh",
         "variants": [
           {
-            "code": "shared = \"true\"",
             "kind": "rejected",
-            "error": "A000"
+            "code": "shared=yes",
+            "error": "U003"
           },
           {
-            "code": "shared = True",
             "kind": "rejected",
-            "note": "Aiv expressions use True. The TOML manifest uses lowercase true.",
-            "error": "A000"
+            "code": "shared=True",
+            "error": "U003",
+            "note": "Aiv expressions use True. A form uses lowercase true."
           },
           {
-            "code": "shared=true",
-            "kind": "spacing"
+            "kind": "spacing",
+            "code": "shared='true'"
           }
         ]
       }

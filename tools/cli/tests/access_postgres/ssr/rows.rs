@@ -26,18 +26,10 @@ struct Catalog {
 impl Catalog {
     fn new(extra: &[(&str, &str)]) -> Self {
         let f = Fixture::new();
-        let source = Path::new("../../examples/catalog");
         let project = f.root.path().join("catalog");
-        fs::create_dir_all(project.join("src")).unwrap();
-        for file in ["domain", "entry", "screen"] {
-            let file = format!("src/{file}.aivl");
-            fs::copy(source.join(&file), project.join(&file)).unwrap();
-        }
-        let manifest = fs::read_to_string(source.join("aiv.toml")).unwrap();
-        let manifest = manifest
-            .replace("aiv_catalog", &f.login)
-            .replace("AIV_CATALOG_KEY", "AIV_EDITORIAL_KEY");
-        fs::write(project.join("aiv.toml"), manifest).unwrap();
+        projects::place("catalog", &project);
+        projects::edit(&project, "aiv.toml", "aiv_catalog", &f.login);
+        projects::edit(&project, "aiv.toml", "AIV_CATALOG_KEY", "AIV_EDITORIAL_KEY");
         let report = output(
             Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
             true,

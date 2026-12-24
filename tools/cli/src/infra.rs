@@ -12,6 +12,7 @@ use aiv_transition::show::{Message, Name};
 use aiv_transition::shown;
 use crate::{
     Diagnostic,
+    contract::Contracts,
     project::{Checked, Entry},
 };
 use sha2::{Digest, Sha256};
@@ -103,7 +104,11 @@ fn hash(source: &str) -> String {
     value
 }
 
-pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
+pub fn compile(
+    inputs: &Inputs,
+    app: &Checked,
+    contracts: &Contracts,
+) -> Result<Bundle, Diagnostic> {
     let mut bundle = Bundle::default();
     if inputs.is_empty() {
         if matches!(app.storage, Some(crate::database::Storage::Visible(_))) {
@@ -225,7 +230,7 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
             {
                 return Err(Diagnostic::project(
                     "P401",
-                    "SQL visibility differs from the declared storage columns. Review [encryption.visible] in aiv.toml. No implicit new fields.",
+                    "SQL visibility differs from the declared storage columns. Name every column of the table, as aivk form visible/TABLE columns=id,title.",
                 ));
             }
         }
@@ -238,7 +243,7 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
         (_, false) => {
             return Err(Diagnostic::project(
                 "P401",
-                "SQL projections require explicit [encryption.visible] columns. Use an encrypted transaction for private data.",
+                "SQL projections require a form for each table, as aivk form visible/TABLE columns=id,title. Use an encrypted transaction for private data.",
             ));
         }
         (_, true) => {}
@@ -252,7 +257,8 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
         .map(|(k, v)| (k, hash(v)))
         .collect::<BTreeMap<_, _>>();
     let manifest = serde_json::json!({"generator":"aivk","version":env!("CARGO_PKG_VERSION"),
-        "contracts":bundle.contracts, "outputs":outputs,"project":app.manifest_hash});
+        "contracts":bundle.contracts, "outputs":outputs,
+        "project":hash(contracts.manifest()),"visible":contracts.visible()});
     bundle.files.insert(
         "manifest.json".into(),
         format!("{}\n", serde_json::to_string_pretty(&manifest).unwrap()),

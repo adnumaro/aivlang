@@ -9,43 +9,39 @@ mod documents;
 mod repartition;
 
 const ROOT: &str = "/projects/a";
-const COLLABORATE: &str = r#"collaborate = ["flows", "scenes"]"#;
 const CHANGES: &str = "/projects/a/changes";
 const CAPTAIN_USES: &str = "/projects/a/sheets/captain/references";
 const NODE_USES: &str = "/projects/a/nodes/a/references";
 
 fn deploy_narrative(f: &Fixture, private: bool) -> (PathBuf, Value) {
-    deploy_with(f, "narrative", |config| {
+    deploy_with(f, "narrative", |project| {
         if private {
-            config
-                .replace(COLLABORATE, "")
-                .replace("[web]", "[web]\nowned = 1")
-                .replace("write = \"editor\"", "write = \"owner\"")
-        } else {
-            config
+            lists(project, &["rooms=false", "write=owner"]);
+            projects::fill(project, "web/projects", &["owned=1"]);
         }
     })
+}
+
+/// Give each list of the record the same values.
+fn lists(project: &Path, values: &[&str]) {
+    for form in projects::forms(project) {
+        if form.starts_with("collections/") {
+            projects::fill(project, &form, values);
+        }
+    }
 }
 
 fn deploy_with(
     f: &Fixture,
     example: &str,
-    configure: impl FnOnce(String) -> String,
+    configure: impl FnOnce(&Path),
 ) -> (PathBuf, Value) {
-    let source = Path::new("../../examples").join(example);
     let project = f.root.path().join(example);
-    fs::create_dir_all(project.join("src")).unwrap();
-    for file in ["src/domain.aivl", "src/project.aivl"] {
-        fs::copy(source.join(file), project.join(file)).unwrap();
-    }
-    let config = fs::read_to_string(source.join("aiv.toml"))
-        .unwrap()
-        .replace(&format!("aiv_{example}"), &f.login)
-        .replace(
-            &format!("AIV_{}_KEY", example.to_ascii_uppercase()),
-            "AIV_EDITORIAL_KEY",
-        );
-    fs::write(project.join("aiv.toml"), configure(config)).unwrap();
+    projects::place(example, &project);
+    let key = format!("AIV_{}_KEY", example.to_ascii_uppercase());
+    projects::edit(&project, "aiv.toml", &format!("aiv_{example}"), &f.login);
+    projects::edit(&project, "aiv.toml", &key, "AIV_EDITORIAL_KEY");
+    configure(&project);
     let policy = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
         true,
@@ -58,16 +54,6 @@ fn deploy_with(
 fn narrative(f: &Fixture) -> (PathBuf, Value) {
     let (project, policy) = deploy_narrative(f, false);
     activate_narrative(f, project, policy)
-}
-
-// Keep the directory and database deployed from the flat contract. Serve
-// the same grants from independently specified lists without reactivation.
-fn regroup(project: &Path, lists: Value) {
-    let path = project.join("aiv.toml");
-    let mut config: Value = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-    assert!(config["access"]["read"].is_object());
-    config["access"] = lists;
-    fs::write(path, toml::to_string(&config).unwrap()).unwrap();
 }
 
 fn activate_narrative(f: &Fixture, project: PathBuf, policy: Value) -> (PathBuf, Value) {
@@ -252,13 +238,6 @@ fn check_references(url: &str, member: &str) {
 fn connected_edits_are_atomic_local_to_one_project_and_recoverable() {
     let f = Fixture::new();
     let (project, _) = narrative(&f);
-    regroup(
-        &project,
-        json!({
-            "member": ["title", "sheets", "flows", "nodes", "connections", "scenes", "layers", "pins"],
-            "owner": ["notes"]
-        }),
-    );
     let host = f.start(&project);
     let url = &host.address;
     let create = json!({"id":"start","version":0,"value":seed()});
@@ -637,18 +616,22 @@ fn structural_binding_survives_rotation_and_private_uses_never_affect_cursors() 
     let host = f.start(&project);
     let url = &host.address;
     assert_eq!(change(url, &f.editor, &batch, 200), receipt);
-    let path = project.join("aiv.toml");
-    let config = fs::read_to_string(&path).unwrap();
+    let contracts = project.join("contracts");
+    let kept = f.root.path().join("contracts");
+    projects::copy(&contracts, &kept);
+    let restore = || {
+        fs::remove_dir_all(&contracts).unwrap();
+        projects::copy(&kept, &contracts);
+    };
     // Swapping targets or removing collections must not reopen an existing ledger.
-    for incompatible in [
-        config.replace("speaker = \"sheets\"", "speaker = \"scenes\""),
-        config
-            .split("[web.collections.")
-            .next()
-            .unwrap()
-            .replace(COLLABORATE, ""),
-    ] {
-        fs::write(&path, incompatible).unwrap();
+    for removed in [false, true] {
+        restore();
+        if removed {
+            fs::remove_dir_all(contracts.join("collections")).unwrap();
+        } else {
+            let refs = "refs=flow flows, speaker scenes";
+            projects::fill(&project, "collections/nodes", &[refs]);
+        }
         let other = output(
             Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
             true,
@@ -660,10 +643,9 @@ fn structural_binding_survives_rotation_and_private_uses_never_affect_cursors() 
     }
 
     // Restrict read and write roles without changing the structural contract.
-    let restricted = config
-        .replace("pins = \"member\"", "pins = \"editor\"")
-        .replace("write = \"editor\"", "write = \"owner\"");
-    fs::write(&path, restricted).unwrap();
+    restore();
+    projects::fill(&project, "access/project", &["pins=editor"]);
+    lists(&project, &["write=owner"]);
     let other = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
         true,

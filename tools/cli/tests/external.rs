@@ -7,7 +7,9 @@ use std::{
 };
 use tempfile::TempDir;
 
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+mod projects;
+use projects::KIT;
+
 const MANIFEST: &str = include_str!("../../../examples/external/aiv.toml");
 const SOURCE: &str = include_str!("../../../examples/external/src/main.aivl");
 
@@ -136,13 +138,9 @@ fn skip_cannot_reclassify_an_aiv_dependency_or_silence_its_type_error() {
 #[test]
 fn even_an_unused_adapter_is_outside_the_guarded_service() {
     let root = tempfile::tempdir().unwrap();
-    fs::create_dir(root.path().join("src")).unwrap();
-    for file in ["task.aivl", "domain.aivl"] {
-        fs::copy(
-            Path::new("../../examples/tasks/src").join(file),
-            root.path().join("src").join(file),
-        )
-        .unwrap();
+    for folder in ["src", "contracts"] {
+        let from = Path::new("../../examples/tasks").join(folder);
+        projects::copy(&from, &root.path().join(folder));
     }
     let manifest = include_str!("../../../examples/tasks/aiv.toml").replace(
         "imports = [\"aiv/tx\", \"domain\"]",

@@ -1,3 +1,12 @@
+entry = "project"
+
+[modules.project]
+exports = ["main", "dialogue"]
+imports = ["aiv/tx", "domain"]
+
+[modules.domain]
+exports = []
+
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -5,48 +14,3 @@ key_env = "AIV_NARRATIVE_KEY"
 
 [postgres]
 role = "aiv_narrative"
-
-[access]
-read = { title = "member", sheets = "member", flows = "member", nodes = "member", connections = "member", scenes = "member", layers = "member", pins = "member", notes = "owner" }
-
-[web]
-service = "project"
-queries = ["dialogue"]
-base = "/projects"
-collection = true
-collaborate = ["flows", "scenes"]
-
-[web.collections.sheets]
-limit = 64
-write = "editor"
-
-[web.collections.flows]
-limit = 64
-write = "editor"
-
-[web.collections.nodes]
-limit = 64
-write = "editor"
-refs = { flow = "flows", speaker = "sheets" }
-
-[web.collections.connections]
-limit = 64
-write = "editor"
-refs = { flow = "flows", source = "nodes", target = "nodes" }
-
-[web.collections.scenes]
-limit = 64
-write = "editor"
-
-[web.collections.layers]
-limit = 64
-write = "editor"
-refs = { scene = "scenes" }
-
-[web.collections.pins]
-limit = 64
-write = "editor"
-refs = { scene = "scenes", layer = "layers", sheet = "sheets", flow = "flows" }
-
-[web.collections.notes]
-limit = 64

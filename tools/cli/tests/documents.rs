@@ -2,9 +2,11 @@
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 
+mod projects;
+
 const DOMAIN: &str = include_str!("../../../examples/narrative/src/domain.aivl");
 const PROJECT: &str = include_str!("../../../examples/narrative/src/project.aivl");
-const MANIFEST: &str = include_str!("../../../examples/narrative/aiv.toml");
+const MANIFEST: &str = include_str!("projects/narrative.toml");
 const ROOTS: &str = r#"documents = ["flows", "scenes", "sheets", "notes"]"#;
 
 fn config() -> String {
@@ -29,9 +31,12 @@ fn inspect_domain(manifest: &str, domain: &str, ok: bool) -> Value {
     let home = tempfile::tempdir().unwrap();
     let src = home.path().join("src");
     fs::create_dir(&src).unwrap();
-    fs::write(home.path().join("aiv.toml"), manifest).unwrap();
     fs::write(src.join("domain.aivl"), domain).unwrap();
     fs::write(src.join("project.aivl"), PROJECT).unwrap();
+    if let Err(issue) = projects::offered(home.path(), manifest) {
+        assert!(!ok, "{issue}\n{manifest}");
+        return issue;
+    }
     let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .env_clear()
         .current_dir(home.path())
@@ -67,7 +72,7 @@ fn automatic_placement_minimizes_moves_and_recovers_cold_routes() {
 #[test]
 fn primary_names_are_canonical_bound_and_limited_to_documents() {
     let contract = config();
-    let nodes = |s: &str| contract.replace("[web]", &format!("[web]\nshards = {s}"));
+    let nodes = |s: &str| contract.replace("[postgres]", &format!("[postgres]\nshards = {s}"));
     let report = inspect(&nodes("['east', 'west']"), true);
     assert_eq!(
         report["web"]["distribution"],
@@ -83,7 +88,6 @@ fn primary_names_are_canonical_bound_and_limited_to_documents() {
     );
     assert_ne!(report["access"]["policy"], movable["access"]["policy"]);
     for bad in [
-        "[]",
         "['a']",
         "['east', 'east']",
         "['a', 'West']",
@@ -92,12 +96,12 @@ fn primary_names_are_canonical_bound_and_limited_to_documents() {
         "['a', 'postgres://private_marker']",
         "['a', 'private_marker_longer_than_24']",
     ] {
-        reject(&nodes(bad), "H001", "web.shards");
+        reject(&nodes(bad), "H001", "postgres.shards");
     }
     reject(
-        &MANIFEST.replace("[web]", "[web]\nshards=['a','b']"),
+        &MANIFEST.replace("[postgres]", "[postgres]\nshards=['a','b']"),
         "H001",
-        "web.shards",
+        "postgres.shards",
     );
     for name in ["AIV_DATABASE_URL_EAST", "AIV_SHARD"] {
         let changed = nodes("['east','west']")
@@ -122,7 +126,7 @@ fn document_vote_omits_joins_enforced_by_ownership() {
     // Keep the new contract fixed and exclude the aggregate's dialogue query.
     let (aggregate, _) = PROJECT.split_once("\nfind_name ").unwrap();
     let local = include_str!("../../../examples/documents/src/project.aivl");
-    let contract = include_str!("../../../examples/documents/aiv.toml");
+    let contract = include_str!("projects/documents.toml");
     let domain = include_str!("../../../examples/documents/src/domain.aivl");
     for (name, encoder) in [
         ("o200k_base", tiktoken_rs::o200k_base_singleton()),
@@ -275,59 +279,20 @@ fn changing_document_ownership_rebinds_storage_but_role_and_room_changes_only_re
 #[test]
 fn document_selection_is_explicit_closed_and_incompatible_with_private_allocation_and_queries() {
     let config = config();
-    reject(
-        config.split("[web.collections.").next().unwrap(),
-        "H001",
-        "web.collections",
-    );
-    for (value, hint) in [
-        ("[]", "at least one"),
-        ("['flows', 'flows']", "duplicate"),
-        ("['private_marker']", "declared"),
-        ("['*']", "declared"),
-    ] {
-        reject(
-            &config.replace(ROOTS, &format!("documents = {value}")),
-            "H001",
-            hint,
-        );
-    }
     for (from, to, hint) in [
-        (ROOTS, "", "web.documents"),
-        (
-            "collection = true",
-            "collection = false",
-            "collection = true",
-        ),
-        ("[web]", "[web]\nowned = 2", "web.owned"),
-        ("[web]", "[web]\nqueries = ['dialogue']", "web.queries"),
+        (ROOTS, "", "no list has document=true"),
+        ("collection = true", "collection = false", "list=true"),
+        ("[web]", "[web]\nowned = 2", "Take it out, or owned"),
+        ("[web]", "[web]\nqueries = ['dialogue']", "contracts/queries/"),
         (
             r#"collaborate = ["flows", "scenes"]"#,
             "collaborate = ['nodes']",
-            "web.collaborate",
+            "rooms=true",
         ),
         ("title = \"member\"", "title = \"member Exp\"", "Exp"),
     ] {
         reject(&config.replace(from, to), "H001", hint);
     }
-    for value in ["true", "'private_marker'", "['flows', 7]"] {
-        reject(
-            &config.replace(ROOTS, &format!("documents = {value}")),
-            "A000",
-            "array",
-        );
-    }
-    reject(
-        &config.replace("within = 'flow'", "within = 9"),
-        "A000",
-        "within",
-    );
-    reject(&format!("{config}\ndocuments = ['notes']"), "A000", "Move");
-    reject(
-        &config.replace("[web]", "[web]\nwithin = 'private_marker'"),
-        "A000",
-        "within",
-    );
 }
 
 #[test]
@@ -337,24 +302,24 @@ fn every_child_requires_one_nonnullable_local_owner_and_matching_read_and_write_
         (
             "[web.collections.flows]",
             "[web.collections.flows]\nwithin = 'flow'",
-            "root",
+            "within=none",
         ),
-        ("within = 'scene'", "", "web.collections.pins.within"),
+        ("within = 'scene'", "", "collections/pins within=FIELD"),
         (
             "within = 'flow'\nlimit = 64\nwrite = \"editor\"\nrefs = { flow = \"flows\", speaker = \"sheets\" }",
             "limit = 64\nwrite = \"editor\"\nrefs = { speaker = \"sheets\" }",
-            "web.collections.nodes.within",
+            "collections/nodes within=FIELD",
         ),
         ("within = 'flow'", "within = 'private_marker'", "within"),
         (
             "[web.collections.nodes]\nwithin = 'flow'",
             "[web.collections.nodes]\nwithin = 'speaker'",
-            "non-null String",
+            "a String and always there",
         ),
         (
             "[web.collections.connections]\nwithin = 'flow'",
             "[web.collections.connections]\nwithin = 'source'",
-            "directly",
+            "points to a list with document=true",
         ),
         (
             "speaker = \"sheets\"",

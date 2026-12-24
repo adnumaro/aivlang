@@ -211,46 +211,52 @@ impl Index {
         Ok(())
     }
 
-    /// web.service generates one domain record per query. Its author names it on
-    /// the first parameter of the query, or in [inputs].
-    pub(crate) fn views(
+    /// A query that reads some fields gets a record of them in domain, unless the
+    /// program declares one. Its author names it on the first parameter of the
+    /// operation, or in [inputs].
+    pub(crate) fn view(
         &mut self,
-        entry: &str,
+        module: &str,
         source: &str,
-        projections: &BTreeMap<String, Vec<String>>,
+        function: &str,
+        selection: &[String],
         inputs: Option<&inputs::ModuleInputs>,
     ) -> Result<(), Diagnostic> {
-        let tokens = scan(entry, source)?;
+        let tokens = scan(module, source)?;
         let lines = declarations(source, &tokens);
-        for (route, selection) in projections {
-            let written = lines
-                .iter()
-                .find(|line| matches!(&line[0].1, Token::Name { name } if name == route))
-                .and_then(|line| {
-                    let header = line.iter().take_while(|t| t.1 != Token::Equal);
-                    header.into_iter().find_map(|t| match &t.1 {
-                        Token::UpName { name } => Some(name.as_str()),
-                        _ => None,
-                    })
-                });
-            let approved = || Some(inputs?.get(route)?.first()?.ty.as_str());
-            let Some(view) = written.or_else(approved) else {
-                continue;
-            };
-            let names = self.0.entry("domain".into()).or_default();
-            let fields: Fields = selection
-                .iter()
-                .map(|label| {
-                    let known = names.values().flatten().find(|(name, _)| name == label);
-                    (
-                        label.clone(),
-                        known.map_or("_".into(), |(_, ty)| ty.clone()),
-                    )
+        let written = lines
+            .iter()
+            .find(|line| matches!(&line[0].1, Token::Name { name } if name == function))
+            .and_then(|line| {
+                let header = line.iter().take_while(|t| t.1 != Token::Equal);
+                header.into_iter().find_map(|t| match &t.1 {
+                    Token::UpName { name } => Some(name.as_str()),
+                    _ => None,
                 })
-                .collect();
-            names.entry(view.into()).or_insert(fields);
-            self.2.insert(("domain".into(), view.into()));
+            });
+        let approved = || Some(inputs?.get(function)?.first()?.ty.as_str());
+        let Some(view) = written.or_else(approved) else {
+            return Ok(());
+        };
+        let mixed = self.1.values().any(|own| own.types.contains_key(view));
+        if mixed || self.0.values().any(|names| names.contains_key(view)) {
+            return Ok(());
         }
+        let Some(names) = self.0.get_mut("domain") else {
+            return Ok(());
+        };
+        let fields: Fields = selection
+            .iter()
+            .map(|label| {
+                let known = names.values().flatten().find(|(name, _)| name == label);
+                (
+                    label.clone(),
+                    known.map_or("_".into(), |(_, ty)| ty.clone()),
+                )
+            })
+            .collect();
+        names.insert(view.into(), fields);
+        self.2.insert(("domain".into(), view.into()));
         Ok(())
     }
 

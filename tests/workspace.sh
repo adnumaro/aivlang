@@ -68,12 +68,14 @@ for name in hello worker tasks records booking privacy documents entities; do
     mkdir "$name"
     cp "$root/examples/$name/aiv.toml" "$name/"
     cp -R "$root/examples/$name/src" "$name/"
+    if [ -d "$root/examples/$name/contracts" ]; then cp -R "$root/examples/$name/contracts" "$name/"; fi
 done
 # The console Kit writes the complete starter without any external tool.
 # No compiler checkout, package tool or network installer is on PATH.
 PATH="$PWD/empty" console/aivk new editor --ui >created
 cmp "$root/examples/editor/aiv.toml" editor/aiv.toml
 diff -r "$root/examples/editor/src" editor/src
+diff -r "$root/examples/editor/contracts" editor/contracts
 test ! -e editor/src/ui.aivl
 cp -R "$root/examples/entities/infra" entities/
 printf '%s\n' '{"page":1}' '{"page":0}' >worker.input

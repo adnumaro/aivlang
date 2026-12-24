@@ -41,6 +41,8 @@ impl Served {
         let app = trial.copy(example, "app", edit);
         if let Some(screen) = screen {
             fs::write(app.join("src/screen.aivl"), screen).unwrap();
+            let page = ["row=screen.row", "view=screen.view", "update=screen.update"];
+            projects::fill(&app, &format!("pages{base}"), &page);
             certificate(trial.dir.path());
         }
         trial.operator("deploy", &app, &[]);
@@ -331,7 +333,7 @@ fn a_rule_without_history_keeps_the_same_walls() {
         Some(_) => "main p Payment = p.order != \"\" && p.amount > 0 && (p.stage != Confirmed || p.reference != \"\")\n".into(),
         None => text
             .swap("\"aiv/tx\", ", "")
-            .swap("base = \"/payments\"\n", "base = \"/payments\"\ncollection = true\n"),
+            .swap("list=false\n", "list=true\n"),
     }
     });
     served.decide("p1", "good-1");
@@ -936,8 +938,7 @@ fn a_button_on_a_page_decides_and_the_page_shows_the_answer() {
         "checkout",
         "/payments",
         |text| {
-            text.swap("base = \"/payments\"\n", "base = \"/payments\"\n\n[web.ui]\nrow = \"screen.row\"\nview = \"screen.view\"\nupdate = \"screen.update\"\n")
-            .swap("[modules.payment]", "[modules.screen]\nimports = [\"domain\", \"aiv/ui\"]\nexports = [\"row\", \"view\", \"update\"]\n\n[modules.payment]")
+            text.swap("[modules.payment]", "[modules.screen]\nimports = [\"domain\", \"aiv/ui\"]\nexports = [\"row\", \"view\", \"update\"]\n\n[modules.payment]")
             .swap("Payment(stage", "Summary(order String, stage Stage)\nEdit(order String)\nPayment(stage")
         },
         Some(include_str!("screen.aivl")),

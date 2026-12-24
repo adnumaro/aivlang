@@ -6,7 +6,8 @@ use super::*;
 const MOVE: &str = "move units by action invalid 10 short 11\n";
 const TRANSFER: &str = "move units by action invalid 10 short 11\n1: free -> queued\n";
 
-const SERVICE: &str = "[access]\n[web]\nbase='/tasks'\nservice='task'\n";
+/// A service as the Kit writes it from its forms.
+const SERVICE: &str = "entry='task'\n[modules.task]\nexports=['main']\n[modules.domain]\nexports=[]\n[access]\n[web]\nform='web/tasks'\nbase='/tasks'\n";
 
 fn manifest_error(config: &str, code: &str) -> Diagnostic {
     let error = manifest(config)
@@ -17,128 +18,52 @@ fn manifest_error(config: &str, code: &str) -> Diagnostic {
 }
 
 #[test]
-fn service_declares_exactly_two_modules_and_only_named_routes() {
-    for (queries, names) in [
-        ("", vec![]),
-        ("queries=[]", vec![]),
-        (
-            "queries=['estimate','module_info']",
-            vec!["estimate", "module_info"],
-        ),
-    ] {
-        let m = manifest(&format!("{SERVICE}{queries}")).unwrap();
-        assert_eq!(m.entry, "task");
-        assert_eq!(m.modules.len(), 2);
-        assert!(m.access.unwrap().read.is_empty());
-        assert!(m.encryption.is_none() && m.postgres.is_none());
-        let domain = &m.modules["domain"];
-        assert!(domain.imports.is_empty() && domain.exports.is_empty() && domain.grants.is_empty());
-        let policy = &m.modules["task"];
-        assert!(policy.grants.is_empty());
-        assert_eq!(
-            policy.imports,
-            BTreeSet::from(["domain".into(), "aiv/tx".into()])
-        );
-        assert_eq!(
-            policy.exports,
-            std::iter::once("main")
-                .chain(names.iter().copied())
-                .map(str::to_string)
-                .collect()
-        );
-        let web = m.web.unwrap();
-        assert_eq!(web.base, "/tasks");
-        assert_eq!(
-            web.post,
-            names
-                .into_iter()
-                .map(|name| (name.into(), format!("task.{name}")))
-                .collect()
-        );
-    }
-}
-
-#[test]
-fn service_wiring_cannot_override_or_merge_explicit_configuration() {
-    for config in [
-        format!("entry='task'\n{SERVICE}"),
-        format!("modules={{}}\n{SERVICE}"),
-        format!("{SERVICE}[modules.other]\ngrants=['Print']"),
-        format!("{SERVICE}[web.post]"),
-        format!("{SERVICE}post={{estimate='task.estimate'}}"),
-        SERVICE.replace("service='task'", "queries=[]"),
-        format!(
-            "entry='task'\nmodules={{}}\n{}",
-            SERVICE.replace("service='task'", "queries=['estimate']")
-        ),
-    ] {
-        manifest_error(&config, "H003");
-    }
-    manifest_error(&SERVICE.replace("[access]", ""), "H001");
+fn a_service_needs_its_roles_its_modules_and_few_queries() {
+    let m = manifest(SERVICE).unwrap();
+    assert_eq!((&*m.entry, m.modules.len()), ("task", 2));
+    assert!(m.access.unwrap().read.is_empty());
+    assert_eq!(m.web.unwrap().base, "/tasks");
+    manifest_error(&SERVICE.replace("[access]\n", ""), "H001");
+    manifest_error("[access]\n[web]\nform='web/tasks'\nbase='/tasks'", "A000");
+    manifest_error("[modules.task]", "A000");
+    manifest_error("entry='task'", "A000");
     let old = manifest_error(&format!("edition=5\n{SERVICE}"), "A000");
     assert_eq!(
         &*old.message,
         "Aiv has one syntax. Remove the edition line from aiv.toml."
     );
-    manifest_error("[access]\n[web]\nbase='/tasks'", "A000");
-    manifest_error("[modules.task]", "A000");
-    manifest_error("entry='task'", "A000");
+    let queries = |count: usize| {
+        let all: Vec<_> = (0..count).map(|id| format!("q{id}='task.q{id}'")).collect();
+        format!("{SERVICE}post={{{}}}", all.join(","))
+    };
+    assert_eq!(manifest(&queries(32)).unwrap().web.unwrap().post.len(), 32);
+    manifest_error(&queries(33), "H003");
 }
 
 #[test]
-fn service_identifiers_are_bounded_and_queries_must_be_unique() {
-    for name in [
-        "domain",
-        "aiv",
-        "gleam",
-        "aiv_json",
-        "aiv_search",
-        "aiv_value",
-        "aiv_rt",
-        "aiv_entry",
-        "case",
-        "x/y",
-        "Task",
-        "",
-        &"a".repeat(65),
+fn a_contract_in_aiv_toml_names_its_form() {
+    for (table, form) in [
+        ("[outbound.shop]", "outbound/NAME"),
+        ("[dispatch]", "queue/RECORD"),
+        ("[access]", "access/RECORD"),
+        ("[web.post]", "web/NAME"),
+        ("[encryption.visible]", "visible/TABLE"),
     ] {
-        manifest_error(&SERVICE.replace("'task'", &format!("'{name}'")), "H003");
+        let why = configuration(&format!("entry='task'\n{table}\n")).unwrap_err();
+        let command = format!("Fill its form with aivk form {form} ");
+        assert!(why.code == "A000" && why.message.contains(&command), "{why:?}");
     }
-    for name in [
-        "main",
-        "publish",
-        "case",
-        "x/y",
-        ".quote",
-        "",
-        "a-b",
-        &"a".repeat(65),
-    ] {
-        manifest_error(&format!("{SERVICE}queries=['{name}']"), "H003");
-    }
-    manifest_error(&format!("{SERVICE}queries=['quote','quote']"), "H003");
-    let names = (0..32)
-        .map(|id| format!("'q{id}'"))
-        .collect::<Vec<_>>()
-        .join(",");
-    assert!(manifest(&format!("{SERVICE}queries=[{names}]")).is_ok());
-    manifest_error(&format!("{SERVICE}queries=[{names},'extra']"), "H003");
+    assert!(configuration("entry='task'\n[encryption]\nkey_id='v1'\n[postgres]\nrole='a'").is_ok());
 }
 
 #[test]
-fn invalid_service_fields_and_values_do_not_echo_credentials() {
+fn a_message_about_a_secret_shows_no_value() {
     let m = "credential-marker";
-    let writing = SERVICE.replace("[access]", &format!("[access]\nwrite='{m}'"));
-    let issue = manifest_error(&writing, "H004");
-    assert!(!issue.message.contains(m));
-    for (extra, code) in [
-        (format!("secret='{m}'"), "A000"),
-        (format!("queries='{m}'"), "A000"),
-        (format!("queries=['{m}']"), "H003"),
-        (format!("[encryption]\nkey='{m}'"), "A000"),
-        (format!("[postgres]\npassword='{m}'"), "A000"),
+    for extra in [
+        format!("[encryption]\nkey='{m}'"),
+        format!("[postgres]\npassword='{m}'"),
     ] {
-        let issue = manifest_error(&format!("{SERVICE}{extra}"), code);
+        let issue = manifest_error(&format!("{SERVICE}{extra}"), "A000");
         assert!(!issue.message.contains(m));
     }
 }
@@ -294,41 +219,4 @@ fn rejects_both_deep_input_and_deep_generated_trees() {
     for term in [nested, format!("units{}", " + units".repeat(128))] {
         reject(&format!("{TRANSFER}set epoch = {term}"), "R004");
     }
-}
-
-#[test]
-fn selected_queries_approve_exactly_the_named_exports_and_fields() {
-    let selection = "queries.estimate=['effort','status']";
-    let config = format!("{SERVICE}{selection}");
-    let m = manifest(&config).unwrap();
-    let web = m.web.unwrap();
-    assert_eq!(web.projections["estimate"], ["effort", "status"]);
-    assert_eq!(web.post["estimate"], "task.estimate");
-    assert_eq!(
-        m.modules["task"].exports,
-        BTreeSet::from(["main".into(), "estimate".into()])
-    );
-    assert!(m.modules["task"].grants.is_empty());
-    for (extra, code) in [
-        ("queries={}", "H005"),
-        ("queries.estimate=[]", "H005"),
-        ("queries.estimate=['effort','effort']", "H005"),
-        ("queries.estimate=['*']", "H005"),
-        ("queries.estimate=['a/b']", "H005"),
-        ("queries.estimate=['a.b']", "H005"),
-        ("queries.estimate=['credential-marker']", "H005"),
-        ("queries.estimate='credential-marker'", "A000"),
-        ("queries.estimate=['effort',1]", "A000"),
-        ("queries.main=['title']", "H003"),
-        ("queries.publish=['title']", "H003"),
-        ("queries.bad=['title']\n[web.post]", "H003"),
-    ] {
-        let issue = manifest_error(&format!("{SERVICE}{extra}"), code);
-        assert!(!issue.message.contains("credential-marker"));
-    }
-    let many = (0..256)
-        .map(|id| format!("'f{id}'"))
-        .collect::<Vec<_>>()
-        .join(",");
-    manifest_error(&format!("{SERVICE}queries.large=[{many}]"), "H005");
 }

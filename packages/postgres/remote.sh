@@ -54,7 +54,7 @@ certificate() (
 certificate db 'DNS:db.test,DNS:localhost'
 certificate app 'DNS:app.test'
 mkdir "$work/project"
-cp -R examples/tasks/src examples/tasks/aiv.toml "$work/project/"
+cp -R examples/tasks/src examples/tasks/contracts examples/tasks/aiv.toml "$work/project/"
 policy=$("$kit" inspect "$work/project" --json | jq -er .access.policy)
 "$kit" bundle "$work/project" --out "$work/service"
 token=$(openssl rand -hex 32)

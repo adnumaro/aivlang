@@ -27,12 +27,6 @@ key_env = "AIV_SHOP_KEY"
 
 [postgres]
 role = "aiv_shop"
-
-[access]
-member = ["stage", "amount"]
-
-[web]
-base = "/payments"
 ```
 
 The bank is described in [a contract](contracts.md) called `gateway`, with one call:
@@ -53,6 +47,19 @@ aivk form outbound/gateway charge.method=POST charge.path=/v1/charges charge.rep
 ```output
 outbound/gateway · 10 of 10 filled.
 outbound/gateway · 17 of 17 filled.
+```
+
+[Two more forms](access-and-roles.md) make it a service with roles:
+
+```run
+cd shop
+aivk form access/payment stage=member amount=member
+aivk form web/payments list=false
+```
+
+```output
+access/payment · 3 of 3 filled.
+web/payments · 2 of 2 filled.
 ```
 
 Another form connects the two steps, the *queue*. It has the name of the record, `payment`. Each state that asks for a call has fields of its own, with the name of the state in front:

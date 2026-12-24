@@ -32,17 +32,10 @@ fn tasks_with(f: &Fixture, customize: impl FnOnce(&Path)) -> (PathBuf, Value) {
 }
 
 fn deploy_tasks(f: &Fixture, customize: impl FnOnce(&Path)) -> (PathBuf, Value) {
-    let source = Path::new("../../examples/tasks");
     let project = f.root.path().join("tasks");
-    fs::create_dir_all(project.join("src")).unwrap();
-    for file in ["src/task.aivl", "src/domain.aivl"] {
-        fs::copy(source.join(file), project.join(file)).unwrap();
-    }
-    let config = fs::read_to_string(source.join("aiv.toml"))
-        .unwrap()
-        .replace("aiv_tasks", &f.login)
-        .replace("AIV_TASKS_KEY", "AIV_EDITORIAL_KEY");
-    fs::write(project.join("aiv.toml"), config).unwrap();
+    projects::place("tasks", &project);
+    projects::edit(&project, "aiv.toml", "aiv_tasks", &f.login);
+    projects::edit(&project, "aiv.toml", "AIV_TASKS_KEY", "AIV_EDITORIAL_KEY");
     customize(&project);
     let policy = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
@@ -266,11 +259,7 @@ fn article_publish_is_a_status_only_operation_bound_to_current_access() {
     const SUBMIT: &str = r#"{"id":"approve","version":1}"#;
     let mut f = Fixture::new();
     let (project, original) = f.generate(2);
-    let mut manifest = OpenOptions::new()
-        .append(true)
-        .open(project.join("aiv.toml"))
-        .unwrap();
-    writeln!(manifest, "\n[web]\nbase = \"/articles\"\ncollection = true").unwrap();
+    projects::fill(&project, "web/articles", &["list=true"]);
     let policy = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
         true,

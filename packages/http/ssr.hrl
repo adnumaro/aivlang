@@ -1,4 +1,4 @@
-%% Linked only for a checked [web.ui] service. A single listener owns
+%% Linked only for a checked service with a page. A single listener owns
 %% its sessions. All form destinations and media types are host constants.
 -define(SSR_LOGIN, <<"__Host-aiv-login">>).
 -define(SSR_SESSION, <<"__Host-aiv-session">>).

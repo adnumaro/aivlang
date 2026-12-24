@@ -18,15 +18,3 @@ key_env = "AIV_CATALOG_KEY"
 
 [postgres]
 role = "aiv_catalog"
-
-[access]
-member = ["title", "stage"]
-owner = ["notes"]
-
-[web]
-base = "/entries"
-
-[web.ui]
-row = "screen.row"
-view = "screen.view"
-update = "screen.update"

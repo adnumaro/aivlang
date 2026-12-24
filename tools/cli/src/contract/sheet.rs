@@ -11,7 +11,7 @@ use super::{
     FORM, Fault, Held, KIND, OUTBOUND, Parts, Problem, Sheet, TYPES, complete, evidence,
     evidence::Survey,
     file, files, fill,
-    form::{self, Kind, lower::Forms},
+    form::{self, ACCESS, Kind, lower::Forms},
     hold, judge, place, problem, regular, report, say, say_lines,
     seal::Seal,
     types::{self, Decl, Item},
@@ -245,6 +245,7 @@ fn other(
         say(format!("{whole} · removed."));
         return Ok(());
     }
+    let fields = (*kind == ACCESS).then(|| recorded(root, name)).flatten();
     if let Some(held) = &held {
         if part.is_some() {
             return Err(wrong(format!(
@@ -255,6 +256,15 @@ fn other(
         let mut taken = take(&mut sheet, given, &at);
         let fits = (kind.fits)(&sheet).into_iter();
         taken.refused.extend(fits.map(|why| Fault::wrong(&at, why)));
+        // The program says which fields there are, as soon as it declares them.
+        if let Some(fields) = &fields {
+            let named = sheet.places().keys().filter(|own| !fields.contains(own));
+            let why = |own: &String| {
+                let why = format!("The record has no such field. It has {}.", fields.join(", "));
+                Fault::wrong(&at, problem("U002", 0, own, why))
+            };
+            taken.refused.extend(named.map(why));
+        }
         if !taken.refused.is_empty() {
             say(format!(
                 "{own} · Nothing was written. Correct what is wrong, and give every value again."
@@ -266,6 +276,12 @@ fn other(
         }
         left(own, &sheet, &[], true, true);
         first(kind, own, &sheet);
+        let alone = fields.iter().flatten();
+        let alone: Vec<_> = alone.filter(|own| !sheet.places().contains_key(*own)).collect();
+        if !alone.is_empty() {
+            let alone: Vec<_> = alone.iter().map(|own| own.as_str()).collect();
+            say(format!("Only the owner reads {}.", alone.join(", ")));
+        }
         return Ok(());
     }
     if !given.is_empty() {
@@ -280,6 +296,23 @@ fn other(
     }
     let mine = |name: &str| part.is_none_or(|part| kind.owner(name) == part);
     list(&sheet, mine, &BTreeMap::new(), &BTreeMap::new());
+    if *kind == ACCESS {
+        match fields {
+            Some(fields) => {
+                for own in fields.iter().filter(|own| !sheet.places().contains_key(*own)) {
+                    say(format!("{own}=owner"));
+                }
+                say(format!(
+                    "Give each field of the record its lowest reader, as aivk form {own} {}=member. It takes {}. The owner reads everything.",
+                    fields.first().map_or("FIELD", String::as_str),
+                    ACCESS.places[0].takes()
+                ));
+            }
+            None => say(format!(
+                "No module of src/ that holds only types declares the record of {name} yet, so its fields are not here."
+            )),
+        }
+    }
     let rows = sheet.rows();
     let open = rows.iter().find(|(name, _, value)| value.is_none() && mine(name));
     if let Some((open, ..)) = open {
@@ -289,6 +322,27 @@ fn other(
     }
     first(kind, own, &sheet);
     Ok(())
+}
+
+/// The fields of the record that a form is about, in their order. A module that
+/// holds only types declares it.
+fn recorded(root: &Path, name: &str) -> Option<Vec<String>> {
+    let sources = crate::project::load(root).ok()?;
+    let types = sources.iter();
+    let types = types.filter_map(|(module, text)| crate::equations::data(module, text).ok());
+    let all: Vec<_> = types.flat_map(|module| module.definitions).collect();
+    all.iter().find_map(|item| match &item.definition {
+        aiv_core::ast::Definition::CustomType(own) if form::text_of(&own.name) == name => {
+            let [one] = &own.constructors[..] else {
+                return None;
+            };
+            let label = |field: &aiv_core::ast::RecordConstructorArg<()>| {
+                Some(field.label.as_ref()?.1.to_string())
+            };
+            one.arguments.iter().map(label).collect()
+        }
+        _ => None,
+    })
 }
 
 /// How somebody names the first part of a form that needs one.

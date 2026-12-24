@@ -1,6 +1,6 @@
 # Your first web service
 
-In this guide we start a service that keeps tasks in PostgreSQL and talk to it with `curl`. We write no server and no SQL. An Aiv service consists of types, a rule and the file `aiv.toml`, and the Kit generates the rest.
+In this guide we start a service that keeps tasks in PostgreSQL and talk to it with `curl`. We write no server and no SQL. An Aiv service consists of types, a rule, a few settings and some forms, and the Kit generates the rest.
 
 > **Preview.** Nobody has audited the security of these services. Use them with data that you can afford to lose.
 
@@ -18,7 +18,7 @@ aivk new shop --web
 Created a task service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API. Its lessons: aivk teach --syntax --library --service --access --encryption --starter
 ```
 
-The project has three files. `src/domain.aivl` holds only types:
+The file `src/domain.aivl` holds only types:
 
 ```run
 cat shop/src/domain.aivl
@@ -32,37 +32,42 @@ Plan(days Int, completed Bool)
 InvalidCapacity(field String)
 ```
 
-`aiv.toml` says what the service offers and who may see what:
+Who may see what, and what the service offers, is in [forms](contracts.md), one file for each. Only the Kit writes them. This one says who can read each field of a task:
 
 ```run
-cat shop/aiv.toml
+aivk form access/task --project shop
 ```
 
 ```output
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_TASKS_KEY"
-
-[postgres]
-role = "aiv_tasks"
-
-[access]
-member = ["title", "status", "effort"]
-owner = ["notes"]
-
-[web]
-base = "/tasks"
-service = "task"
-queries.estimate = ["effort", "status"]
+publish.field=none
+publish.minimum=none
+sql.plaintext=none
+effort=member
+status=member
+title=member
+notes=owner
+Give each field of the record its lowest reader, as aivk form access/task title=member. It takes owner | editor | member. The owner reads everything.
 ```
 
-- `encryption` names the cipher and the variable that will hold the key. The key itself is never in the project.
-- `postgres` names the role that the service uses in the database.
-- `access` says who can read each field. A `member` can read the title, the status and the effort. The `notes` are only for the `owner`.
-- `web` gives the service its address, `/tasks`, and one question that it can answer, `estimate`.
+A `member` can read the title, the status and the effort. The `notes` are only for the `owner`. The first three lines are for [publications](access-and-roles.md#approving-a-publication) and [reports](storage-keys-and-audit.md).
 
-The third file, `src/task.aivl`, has the rule that accepts or refuses a change. We look at it in the [next guide](transactions-and-votes.md).
+Two more forms say what the service offers: its address, `/tasks`, and one question that it can answer, `estimate`:
+
+```run
+aivk form web/tasks --project shop
+aivk form queries/estimate --project shop
+```
+
+```output
+list=false
+owned=none
+operation=task.estimate
+reads=effort, status
+```
+
+`aiv.toml` holds the settings. They name the modules, the cipher, the variable that will hold the key, and the role that the service uses in the database. The key itself is never in the project.
+
+The file `src/task.aivl` has the rule that accepts or refuses a change. We look at it in the [next guide](transactions-and-votes.md).
 
 ## Starting it
 
@@ -108,7 +113,7 @@ curl -q --config $member $url
 {"key":"demo","value":{"effort":9,"status":"Open","title":"Build shelves"},"version":1}
 ```
 
-Nobody wrote code to hide the notes. The service leaves out every field that `access` does not give to that person.
+Nobody wrote code to hide the notes. The service leaves out every field that the form does not give to that person.
 
 A member cannot write, and somebody without a token cannot do anything:
 
@@ -126,7 +131,7 @@ Both refusals look the same. The answer does not say whether the task exists, or
 
 ## Asking a question
 
-`estimate` is an ordinary function of the program. Its two parameters are the fields that `aiv.toml` lists for it, and the request:
+`estimate` is an ordinary function of the program. Its two parameters are the fields that its form lists, and the request:
 
 ```run
 sed -n '/^estimate/,$p' shop/src/task.aivl

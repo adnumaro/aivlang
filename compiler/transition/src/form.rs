@@ -9,6 +9,7 @@
 //! A form is a file `contracts/FOLDER/NAME.aivf`. The folder says which kind of form
 //! it is, so no line of a file can say another one.
 pub mod file;
+mod kinds;
 pub mod lower;
 pub mod merge;
 pub mod store;
@@ -19,6 +20,7 @@ use crate::{
     show::{Foreign, Message, Name, Shown},
     shown, text_name, type_name, valid_name,
 };
+pub use kinds::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The folder of a project that holds them all.
@@ -132,7 +134,17 @@ impl PartialEq for Kind {
 }
 
 /// Every kind of form that the Kit defines.
-pub static KINDS: &[&Kind] = &[&OUTBOUND, &QUEUE];
+pub static KINDS: &[&Kind] = &[
+    &ACCESS,
+    &WEB,
+    &QUERIES,
+    &COLLECTIONS,
+    &RECORDS,
+    &PAGES,
+    &QUEUE,
+    &OUTBOUND,
+    &VISIBLE,
+];
 
 /// The kind of a form and its own name, from the name that a command takes, as
 /// outbound/gateway.
@@ -427,123 +439,6 @@ fn operation(name: &str) -> bool {
 
 const NONE: &str = "none";
 
-/// The calls that wait in the database until something sends them.
-pub static QUEUE: Kind = Kind {
-    folder: "queue",
-    about: "the calls that a record asks for, one for each state",
-    fields: &[
-        field(
-            "on",
-            "field",
-            "?",
-            Take::One(service_name),
-            "Name a field of the record whose type is a set of states.",
-        )
-        .told(
-            "The field that says what a record waits for. A record waits for one call at a time.",
-            "stage",
-        ),
-        field(
-            "deadline_seconds",
-            "1..2592000",
-            "?",
-            Take::Number,
-            "After it a person takes over a delivery that nobody knows anything about.",
-        )
-        .told(
-            "How long the lookup may ask about an unknown delivery before a person has to look.",
-            "86400",
-        ),
-        field(
-            "people",
-            "State, .. | none",
-            NONE,
-            Take::Each(nominal),
-            "Name states of the field in `on`. Every other one records an outcome, and only the queue writes it.",
-        )
-        .told(
-            "The states that a person may write in a service with roles, with the one that asks for the call. Without roles every client is trusted, and it stays none.",
-            "Draft, Pending",
-        ),
-    ],
-    part: Part {
-        fields: &[
-            field(
-                "send",
-                "service.call",
-                "?",
-                Take::One(operation),
-                "Name a call of a form in contracts/outbound.",
-            )
-            .told(
-                "The call that a record in this state asks for. One decision sends it once at most.",
-                "gateway.charge",
-            ),
-            field(
-                "key",
-                "input",
-                "?",
-                Take::One(service_name),
-                "Name an input of the call that is a text.",
-            )
-            .told(
-                "The input in which the host puts the key of the delivery. The provider sees by it that two requests are one.",
-                "key",
-            ),
-            field("request", "module.function", "?", Take::One(operation), "It is a pure function of the project.").told(
-                "The function that builds the request from the key and the record: (String, Payment) -> ChargeInput.",
-                "adapter.charge",
-            ),
-            field("settle", "module.function", "?", Take::One(operation), "It is a pure function of the project.").told(
-                "The function that says what the record is after the outcome: (Payment, Outcome(Charge, Problem)) -> Payment.",
-                "adapter.charged",
-            ),
-            field(
-                "lookup",
-                "service.call | none",
-                NONE,
-                Take::One(operation),
-                "Name a call with GET, which changes nothing.",
-            )
-            .told(
-                "A call that asks the provider about a delivery of which nobody knows the outcome. Each pass makes it until there is an answer.",
-                "gateway.search",
-            ),
-            field("lookup_key", "input | none", NONE, Take::One(service_name), "Name an input of the lookup that is a text.").told(
-                "The input of the lookup in which the host puts the key of the delivery.",
-                "delivery",
-            ),
-            field("lookup_request", "module.function | none", NONE, Take::One(operation), "It is a pure function of the project.").told(
-                "The function that builds the request of the lookup.",
-                "adapter.search",
-            ),
-            field("lookup_settle", "module.function | none", NONE, Take::One(operation), "It is a pure function of the project.").told(
-                "The function that says what the record is after the answer to the lookup.",
-                "adapter.found",
-            ),
-        ],
-        named: nominal,
-        word: "state",
-        example: "Pending.send",
-    },
-    fits: |sheet| {
-        let mut found = Vec::new();
-        for state in sheet.parts() {
-            let own = |field: &str| sheet.get(&format!("{state}.{field}"));
-            let asks = own("lookup") != Some(NONE);
-            for field in ["lookup_key", "lookup_request", "lookup_settle"] {
-                if asks != (own(field) != Some(NONE)) {
-                    let name = format!("{state}.{field}");
-                    let why = format!("Give lookup, lookup_key, lookup_request and lookup_settle together, or none of them. {state}.lookup is {}.", own("lookup").unwrap_or("open"));
-                    found.push(problem("U003", 0, &name, why));
-                }
-            }
-        }
-        found
-    },
-    ..PLAIN
-};
-
 const SERVICE: &[Field] = &[
     sealed(
         "host",
@@ -662,7 +557,7 @@ const CALL: &[Field] = &[
         )
     }
     .told(
-        "Only the delivery queue of [dispatch] reads it. An answer can ask for the next call, as for the next page of a list, until one decision has led to this many. After that the program reads outbound.Unsent(Exhausted).",
+        "Only the delivery queue reads it. An answer can ask for the next call, as for the next page of a list, until one decision has led to this many. After that the program reads outbound.Unsent(Exhausted).",
         "5",
     ),
     open(

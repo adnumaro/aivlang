@@ -584,7 +584,7 @@ These replays measure fixed text and behavior on public fixtures. They exclude p
 
 ### Record services on dev.34
 
-A [separate compiler test](../../tools/cli/tests/records_compiler.rs) regroups the three editor fields in the [record service](../../examples/records/aiv.toml). The effective read roles and storage shape stay the same. The rule fingerprint covers the exact manifest bytes, so the rule and directory policy both change. [Activate the revised rule](records.md#activate-a-new-rule) before deployment.
+A separate compiler test regrouped the three editor fields in the [record service](../../examples/records/aiv.toml), as long as `aiv.toml` had two notations for them. The effective read roles and storage shape stayed the same. The rule fingerprint covers the exact manifest bytes, so the rule and directory policy both changed. [Activate the revised rule](records.md#activate-a-new-rule) before deployment.
 
 ## Generating query records
 

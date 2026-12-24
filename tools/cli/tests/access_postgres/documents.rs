@@ -12,10 +12,10 @@ const FLOWS: &str = "/projects/a/flows";
 const MAIN_USES: &str = "/projects/a/flows/main/references";
 
 fn documents(f: &Fixture) -> (PathBuf, Value) {
-    documents_with(f, |config| config)
+    documents_with(f, |_| ())
 }
 
-fn documents_with(f: &Fixture, configure: impl FnOnce(String) -> String) -> (PathBuf, Value) {
+fn documents_with(f: &Fixture, configure: impl FnOnce(&Path)) -> (PathBuf, Value) {
     let (project, policy) = deploy_with(f, "documents", configure);
     activate_narrative(f, project, policy)
 }
@@ -228,14 +228,7 @@ fn independent_versions_links_and_rebased_receipts_survive_key_rotation() {
 
     // Even after key rotation, the same Aiv record cannot be reopened as
     // a single aggregate by changing the manifest and approving new grants.
-    let manifest = project.join("aiv.toml");
-    let config = fs::read_to_string(&manifest).unwrap();
-    let aggregate = config
-        .lines()
-        .filter(|line| !line.starts_with("documents =") && !line.starts_with("within ="))
-        .collect::<Vec<_>>()
-        .join("\n");
-    fs::write(manifest, aggregate).unwrap();
+    lists(&project, &["document=false", "within=none"]);
     let report = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
         true,
@@ -258,11 +251,8 @@ fn history_rows(f: &mut Fixture) -> i64 {
 #[test]
 fn deletion_checks_incoming_links_and_releases_only_the_active_slot() {
     let f = Fixture::new();
-    let (project, _) = documents_with(&f, |config| {
-        config.replace(
-            "[web.collections.flows]\nlimit = 64",
-            "[web.collections.flows]\nlimit = 2",
-        )
+    let (project, _) = documents_with(&f, |project| {
+        projects::fill(project, "collections/flows", &["limit=2"]);
     });
     let host = f.start(&project);
     let url = &host.address;
@@ -325,23 +315,10 @@ fn deletion_checks_incoming_links_and_releases_only_the_active_slot() {
 #[test]
 fn grants_filter_documents_and_reverse_indexes_before_pagination_and_replay() {
     let f = Fixture::new();
-    let (project, mut grants) = documents_with(&f, |mut config| {
-        for field in ["scenes", "layers", "pins"] {
-            config = config.replace(
-                &format!(r#"{field} = "member""#),
-                &format!(r#"{field} = "editor""#),
-            );
-        }
-        config
+    let (project, mut grants) = documents_with(&f, |project| {
+        let stricter = ["scenes=editor", "layers=editor", "pins=editor"];
+        projects::fill(project, "access/project", &stricter);
     });
-    regroup(
-        &project,
-        json!({
-            "member": ["title", "sheets", "flows", "nodes", "connections"],
-            "editor": ["scenes", "layers", "pins"],
-            "owner": ["notes"]
-        }),
-    );
     let host = f.start(&project);
     let url = &host.address;
     init(&f, url, "a");

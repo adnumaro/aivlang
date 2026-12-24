@@ -73,6 +73,8 @@ fn compose(root: &Path, allow: &[&str], batch: Value) -> Output {
     run(root, &args, &batch.to_string())
 }
 
+mod projects;
+
 fn unchanged(root: &Path) {
     assert_eq!(fs::read_to_string(root.join("aiv.toml")).unwrap(), POLICY);
     assert_eq!(fs::read_to_string(root.join("src/app.aivl")).unwrap(), APP);
@@ -451,13 +453,7 @@ fn a_query_body_cannot_expand_its_view_or_follow_a_changed_selection() {
     let wider = body.replace("task.effort == 0", "task.title == \"\"");
     rejected(submit(&wider), "T001");
 
-    let manifest = root.join("aiv.toml");
-    let data = fs::read_to_string(&manifest).unwrap();
-    fs::write(
-        &manifest,
-        data.replace("[\"effort\",", "[\"title\", \"effort\","),
-    )
-    .unwrap();
+    projects::fill(&root, "queries/estimate", &["reads+=title"]);
     rejected(submit(&wider), "C006");
     let fresh = ticket(&root, op);
     success(&compose(

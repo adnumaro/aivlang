@@ -1,0 +1,375 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+
+//! What each form of a project holds, except that of a service outside. A field
+//! that grants something starts as a hole, or with the value that grants least.
+use super::*;
+
+const TRUTH: &str = "false | true";
+
+/// A text in quotes, a whole number or a truth value.
+fn literal(text: &str) -> bool {
+    let quoted = text.strip_prefix('"').and_then(|text| text.strip_suffix('"'));
+    let number = || text.parse::<i64>().is_ok_and(|n| n.to_string() == text);
+    matches!(text, "true" | "false")
+        || quoted.is_some_and(|text| !text.contains(['"', '\\']))
+        || number()
+}
+
+/// Who may read each field of the record that a program decides about.
+pub static ACCESS: Kind = Kind {
+    folder: "access",
+    about: "who may read each field of a record, and how many people approve it",
+    fields: &[
+        field(
+            "publish.field",
+            "field | none",
+            NONE,
+            Take::One(service_name),
+            "Name a field whose type has the states Draft and Published and no other.",
+        )
+        .told(
+            "The field that a publication changes. With it the service has the route publish, and nobody else writes Published.",
+            "status",
+        ),
+        field("publish.minimum", "1..64 | none", NONE, Take::Number, "It goes with publish.field.").told(
+            "How many editors have to approve the exact version before it can be published. Its author and the owner do not count.",
+            "2",
+        ),
+        field(
+            "sql.plaintext",
+            "field, .. | none",
+            NONE,
+            Take::Each(service_name),
+            "Name fields that hold a text, a number, a truth value or one of a set of states.",
+        )
+        .told(
+            "The fields that the database holds as they are, so that a report can read them. Every other field is encrypted.",
+            "status",
+        ),
+    ],
+    places: &[
+        field("read", "owner | editor | member", "", Take::Word, "").told(
+            "The lowest role that may read this field of the record. The owner reads everything. A field that nobody mentions is for the owner alone.",
+            "member",
+        ),
+    ],
+    placed: |name| service_name(name).then_some(0),
+    said: |_| Some("owner".into()),
+    fits: |sheet| {
+        let given = |name: &str| sheet.get(name) != Some(NONE);
+        match (given("publish.field"), given("publish.minimum")) {
+            (true, false) => vec![problem("U003", 0, "publish.minimum", "Give the number of approvals with publish.field, or neither of them.")],
+            (false, true) => vec![problem("U003", 0, "publish.field", "Name the field that a publication changes with publish.minimum, or give neither of them.")],
+            _ => Vec::new(),
+        }
+    },
+    ..PLAIN
+};
+
+/// The address of a service, which is the name of the form.
+pub static WEB: Kind = Kind {
+    folder: "web",
+    about: "a web service, whose address is the name of the form",
+    fields: &[
+        field("list", TRUTH, "false", Take::Word, "").told(
+            "true lets a person list the keys of the records that they may read. Without it they have to know a key.",
+            "true",
+        ),
+        field("owned", "1..64 | none", NONE, Take::Number, "It goes with list=true.").told(
+            "Each person creates records of their own, up to this number, and nobody else sees them.",
+            "2",
+        ),
+    ],
+    fits: |sheet| {
+        if sheet.get("owned") != Some(NONE) && sheet.get("list") == Some("false") {
+            let why = "Give list=true with it. A person finds their own records in the list.";
+            return vec![problem("U003", 0, "owned", why)];
+        }
+        Vec::new()
+    },
+    ..PLAIN
+};
+
+/// A question that a member may ask about one record.
+pub static QUERIES: Kind = Kind {
+    folder: "queries",
+    about: "one route that answers a question about a record",
+    fields: &[
+        field(
+            "operation",
+            "module.function",
+            "?",
+            Take::One(operation),
+            "It is an exported pure function (view, request) -> answer, or -> Result(answer, reason).",
+        )
+        .told("The function that answers.", "page.length"),
+        field(
+            "reads",
+            "field, ..",
+            "?",
+            Take::Each(service_name),
+            "Name fields that a member may read.",
+        )
+        .told(
+            "The fields of the record that the function gets, and no other. The Kit makes the type of its first parameter from them. If the program declares that type itself, it has exactly these fields.",
+            "title",
+        ),
+    ],
+    named: |name| plain(name) && !matches!(name, "main" | "publish"),
+    ..PLAIN
+};
+
+/// A list of the record that has rows of its own.
+pub static COLLECTIONS: Kind = Kind {
+    folder: "collections",
+    about: "a list of the record whose items people edit one by one",
+    fields: &[
+        field("limit", "1..256", "?", Take::Number, "").told("How many items the list holds at most.", "64"),
+        field("write", "owner | editor", "owner", Take::Word, "").told("The lowest role that may change an item.", "editor"),
+        field(
+            "refs",
+            "field list, .. | none",
+            NONE,
+            Take::Pairs(service_name, service_name),
+            "Write a field of the item and the list whose id it holds, as speaker sheets.",
+        )
+        .told(
+            "The fields of an item that hold the id of an item of another list. The service refuses an id that is not there.",
+            "flow flows, speaker sheets",
+        ),
+        field("within", "field | none", NONE, Take::One(service_name), "Name a field from refs.").told(
+            "The reference to the document that owns the item, if several could.",
+            "scene",
+        ),
+        field("document", TRUTH, "false", Take::Word, "").told(
+            "true gives each item a version of its own, with everything that lies within it.",
+            "true",
+        ),
+        field("rooms", TRUTH, "false", Take::Word, "").told(
+            "true lets the people who look at one item see each other.",
+            "true",
+        ),
+    ],
+    ..PLAIN
+};
+
+/// Child records that only the operations of the program create and change.
+pub static RECORDS: Kind = Kind {
+    folder: "records",
+    about: "child records that operations of the program create and change",
+    fields: &[
+        field(
+            "create",
+            "module.function",
+            "?",
+            Take::One(operation),
+            "It is an exported pure function (context, parent, input) -> Result(item, Nil).",
+        )
+        .told("The operation that makes a record.", "project.create"),
+        field("write", "owner | editor", "owner", Take::Word, "").told("The lowest role that may use the operations.", "editor"),
+        field(
+            "update",
+            "name module.function, .. | none",
+            NONE,
+            Take::Pairs(|name| service_name(name) && name != "create", operation),
+            "Write the name of the route and an exported pure function (context, parent, item, input) -> Result(item, Nil).",
+        )
+        .told("The operations that change a record.", "approve project.approve, edit project.edit"),
+        field("capacity", "field | none", NONE, Take::One(service_name), "Name a field of the parent that is an Int.").told(
+            "The field of the parent that says how many records it can have.",
+            "quota",
+        ),
+        field("units", "field | none", NONE, Take::One(service_name), "Name a field of the record that is an Int. It goes with capacity.").told(
+            "The field of a record that says how much of the capacity it takes. Without it each record takes one.",
+            "seats",
+        ),
+        field("nullable", "field, .. | none", NONE, Take::Each(service_name), "Name fields whose type is Result(T, Nil).").told(
+            "Fields that stored records do not have yet. They read as Error(Nil).",
+            "due",
+        ),
+        field(
+            "defaults",
+            "field value, .. | none",
+            NONE,
+            Take::Pairs(service_name, literal),
+            "Write a number, true, false or a text in quotes.",
+        )
+        .told("The value of a field that stored records do not have yet.", "effort 1, tag \"none\""),
+        field("test_clock", TRUTH, "false", Take::Word, "").told(
+            "true takes the time from AIV_TEST_RECORD_TIME, for a test on a database of its own. A real service has false.",
+            "false",
+        ),
+    ],
+    fits: |sheet| match (sheet.get("units"), sheet.get("capacity")) {
+        (Some(units), Some(NONE)) if units != NONE => {
+            vec![problem("U003", 0, "units", "Name the capacity of the parent with it.")]
+        }
+        _ => Vec::new(),
+    },
+    ..PLAIN
+};
+
+/// The page that the server renders for a web service of the same name.
+pub static PAGES: Kind = Kind {
+    folder: "pages",
+    about: "the page that the server renders for a web service of the same name",
+    fields: &[
+        field(
+            "view",
+            "module.function",
+            "?",
+            Take::One(operation),
+            "It is an exported pure function from fields that a member may read to a Node of aiv/ui.",
+        )
+        .told("The function that draws a record.", "screen.view"),
+        field(
+            "update",
+            "module.function",
+            "?",
+            Take::One(operation),
+            "It is an exported pure function (view, form) -> view.",
+        )
+        .told("The function that says what the record is after a form was sent.", "screen.update"),
+        field("row", "module.function | none", NONE, Take::One(operation), "It is an exported pure function from the same fields to a Node.").told(
+            "The function that draws a record in the list of all that a person may read.",
+            "screen.row",
+        ),
+        field("shared", TRUTH, "false", Take::Word, "").told("true lets an editor send the form. Without it only the owner can.", "true"),
+        field("multiline", "input, .. | none", NONE, Take::Each(service_name), "Name inputs of the form.").told(
+            "The inputs that take more than one line of text.",
+            "body",
+        ),
+    ],
+    ..PLAIN
+};
+
+/// The columns of a table that SQL shows as they are.
+pub static VISIBLE: Kind = Kind {
+    folder: "visible",
+    about: "the columns of a table of infra/ that the database holds in plain text",
+    fields: &[
+        field("columns", "column, ..", "?", Take::Each(service_name), "Name every column of the table. There is no wildcard.").told(
+            "A table of infra/storage.toml is not encrypted, and this names what anybody with the database can read.",
+            "id, title",
+        ),
+    ],
+    ..PLAIN
+};
+
+/// The calls that wait in the database until something sends them.
+pub static QUEUE: Kind = Kind {
+    folder: "queue",
+    about: "the calls that a record asks for, one for each state",
+    fields: &[
+        field(
+            "on",
+            "field",
+            "?",
+            Take::One(service_name),
+            "Name a field of the record whose type is a set of states.",
+        )
+        .told(
+            "The field that says what a record waits for. A record waits for one call at a time.",
+            "stage",
+        ),
+        field(
+            "deadline_seconds",
+            "1..2592000",
+            "?",
+            Take::Number,
+            "After it a person takes over a delivery that nobody knows anything about.",
+        )
+        .told(
+            "How long the lookup may ask about an unknown delivery before a person has to look.",
+            "86400",
+        ),
+        field(
+            "people",
+            "State, .. | none",
+            NONE,
+            Take::Each(nominal),
+            "Name states of the field in `on`. Every other one records an outcome, and only the queue writes it.",
+        )
+        .told(
+            "The states that a person may write in a service with roles, with the one that asks for the call. Without roles every client is trusted, and it stays none.",
+            "Draft, Pending",
+        ),
+    ],
+    part: Part {
+        fields: &[
+            field(
+                "send",
+                "service.call",
+                "?",
+                Take::One(operation),
+                "Name a call of a form in contracts/outbound.",
+            )
+            .told(
+                "The call that a record in this state asks for. One decision sends it once at most.",
+                "gateway.charge",
+            ),
+            field(
+                "key",
+                "input",
+                "?",
+                Take::One(service_name),
+                "Name an input of the call that is a text.",
+            )
+            .told(
+                "The input in which the host puts the key of the delivery. The provider sees by it that two requests are one.",
+                "key",
+            ),
+            field("request", "module.function", "?", Take::One(operation), "It is a pure function of the project.").told(
+                "The function that builds the request from the key and the record: (String, Payment) -> ChargeInput.",
+                "adapter.charge",
+            ),
+            field("settle", "module.function", "?", Take::One(operation), "It is a pure function of the project.").told(
+                "The function that says what the record is after the outcome: (Payment, Outcome(Charge, Problem)) -> Payment.",
+                "adapter.charged",
+            ),
+            field(
+                "lookup",
+                "service.call | none",
+                NONE,
+                Take::One(operation),
+                "Name a call with GET, which changes nothing.",
+            )
+            .told(
+                "A call that asks the provider about a delivery of which nobody knows the outcome. Each pass makes it until there is an answer.",
+                "gateway.search",
+            ),
+            field("lookup_key", "input | none", NONE, Take::One(service_name), "Name an input of the lookup that is a text.").told(
+                "The input of the lookup in which the host puts the key of the delivery.",
+                "delivery",
+            ),
+            field("lookup_request", "module.function | none", NONE, Take::One(operation), "It is a pure function of the project.").told(
+                "The function that builds the request of the lookup.",
+                "adapter.search",
+            ),
+            field("lookup_settle", "module.function | none", NONE, Take::One(operation), "It is a pure function of the project.").told(
+                "The function that says what the record is after the answer to the lookup.",
+                "adapter.found",
+            ),
+        ],
+        named: nominal,
+        word: "state",
+        example: "Pending.send",
+    },
+    fits: |sheet| {
+        let mut found = Vec::new();
+        for state in sheet.parts() {
+            let own = |field: &str| sheet.get(&format!("{state}.{field}"));
+            let asks = own("lookup") != Some(NONE);
+            for field in ["lookup_key", "lookup_request", "lookup_settle"] {
+                if asks != (own(field) != Some(NONE)) {
+                    let name = format!("{state}.{field}");
+                    let why = format!("Give lookup, lookup_key, lookup_request and lookup_settle together, or none of them. {state}.lookup is {}.", own("lookup").unwrap_or("open"));
+                    found.push(problem("U003", 0, &name, why));
+                }
+            }
+        }
+        found
+    },
+    ..PLAIN
+};

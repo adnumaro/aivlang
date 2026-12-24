@@ -1,50 +1,13 @@
-//! Compare the two declarations through the CLI without a database or credentials.
+//! What a web service offers, through the CLI and without a database or credentials.
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 
-const TASKS: &str = r#"[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_TASKS_KEY"
+mod projects;
 
-[postgres]
-role = "aiv_tasks"
-
-[access]
-read = { title = "member", status = "member", effort = "member", notes = "owner" }
-
-[web]
-base = "/tasks"
-service = "task"
-queries = ["estimate"]
-"#;
-
-const PARCELS: &str = r#"[access]
-read = { destination = "member", weight = "member" }
-
-[web]
-base = "/parcels"
-service = "parcel"
-queries = ["quote"]
-
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_PARCELS_KEY"
-
-[postgres]
-role = "aiv_parcels"
-"#;
-
-fn project(root: &str, config: &str) -> tempfile::TempDir {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("aiv.toml"), config).unwrap();
-    let src = dir.path().join("src");
-    fs::create_dir(&src).unwrap();
-    for file in fs::read_dir(Path::new(root).join("src")).unwrap() {
-        let file = file.unwrap();
-        fs::copy(file.path(), src.join(file.file_name())).unwrap();
-    }
+/// The service of the example with some values of its form changed.
+fn tasks(web: &[&str]) -> tempfile::TempDir {
+    let dir = projects::example("tasks");
+    projects::fill(dir.path(), "web/tasks", web);
     dir
 }
 
@@ -65,49 +28,23 @@ fn read(root: &Path, args: &[&str], success: bool) -> Value {
     serde_json::from_slice(&json).unwrap()
 }
 
-#[test]
-fn service_and_explicit_modules_agree_on_policy_storage_effects_and_http() {
-    for (root, config) in [
-        ("../../examples/tasks", TASKS),
-        ("tests/fixtures/parcels", PARCELS),
-    ] {
-        let short = project(root, config);
-        for args in [
-            ["check", "--json"],
-            ["inspect", "--json"],
-            ["inspect", "--web"],
-        ] {
-            assert_eq!(
-                read(short.path(), &args, true),
-                read(Path::new(root), &args, true),
-                "{root} {args:?}"
-            );
-        }
-    }
-}
-
-fn inspect(config: &str) -> (Value, Value) {
-    let dir = project("../../examples/tasks", config);
+fn reports(root: &Path) -> (Value, Value) {
     (
-        read(dir.path(), &["inspect", "--json"], true),
-        read(dir.path(), &["inspect", "--web"], true),
+        read(root, &["inspect", "--json"], true),
+        read(root, &["inspect", "--web"], true),
     )
 }
 
+fn inspect(web: &[&str]) -> (Value, Value) {
+    reports(tasks(web).path())
+}
+
 #[test]
-fn collection_is_an_explicit_grant_in_both_manifest_forms() {
-    let setting = |config: &str, value: &str| {
-        config.replace("[web]", &format!("[web]\ncollection = {value}"))
-    };
-    let original = inspect(TASKS);
+fn a_list_of_the_records_is_an_explicit_grant() {
+    let original = inspect(&[]);
     assert!(original.0["web"].get("collection").is_none());
     assert!(original.1["paths"].get("/tasks").is_none());
-    assert_eq!(inspect(&setting(TASKS, "false")), original);
-
-    let explicit = include_str!("../../../examples/tasks/aiv.toml");
-    let enabled = inspect(&setting(TASKS, "true"));
-    assert_eq!(inspect(&setting(explicit, "true")), enabled);
-    let (report, doc) = enabled;
+    let (report, doc) = inspect(&["list=true"]);
     assert_ne!(report["access"]["policy"], original.0["access"]["policy"]);
     assert_eq!(report["transaction"], original.0["transaction"]);
     assert_eq!(report["web"]["queries"], original.0["web"]["queries"]);
@@ -154,13 +91,7 @@ fn collection_is_an_explicit_grant_in_both_manifest_forms() {
 
 #[test]
 fn owned_mode_and_quota_bind_storage_separately_from_routes() {
-    let collection = format!("{TASKS}collection = true\n");
-    let config = format!("{collection}owned = 2");
-    let explicit = include_str!("../../../examples/tasks/aiv.toml")
-        .replace("[web]", "[web]\ncollection = true\nowned = 2");
-    let private = inspect(&config);
-    assert_eq!(inspect(&explicit), private);
-    let (report, _) = private;
+    let (report, _) = inspect(&["list=true", "owned=2"]);
     assert_eq!(report["access"]["identity"], "operator_owners");
     assert_eq!(report["access"]["delivery"], "owner_only");
     assert_eq!(report["web"]["get"], "owner");
@@ -169,14 +100,14 @@ fn owned_mode_and_quota_bind_storage_separately_from_routes() {
         report["web"]["owned"],
         json!({"method":"POST","path":"/tasks","quota":2,"key":"host","request_ids":"per_owner"})
     );
-    let (ordinary, doc) = inspect(&collection);
+    let (ordinary, doc) = inspect(&["list=true"]);
     assert!(ordinary["web"].get("owned").is_none());
     assert!(doc["paths"]["/tasks"].get("post").is_none());
     assert_eq!(report["web"]["queries"], ordinary["web"]["queries"]);
     for other in [
         ordinary,
-        inspect(&format!("{collection}owned = 1")).0,
-        inspect(&format!("{collection}owned = 64")).0,
+        inspect(&["list=true", "owned=1"]).0,
+        inspect(&["list=true", "owned=64"]).0,
     ] {
         assert_ne!(other["access"]["policy"], report["access"]["policy"]);
         assert_ne!(
@@ -184,14 +115,18 @@ fn owned_mode_and_quota_bind_storage_separately_from_routes() {
             report["transaction"]["namespace_shape"]
         );
     }
-    let (renamed, _) = inspect(&config.replace("/tasks", "/private_tasks"));
+    // The form has the name of the address.
+    let dir = projects::example("tasks");
+    fs::remove_file(dir.path().join("contracts/web/tasks.aivf")).unwrap();
+    projects::fill(dir.path(), "web/private_tasks", &["list=true", "owned=2"]);
+    let (renamed, _) = reports(dir.path());
     assert_ne!(renamed["access"]["policy"], report["access"]["policy"]);
     assert_eq!(renamed["transaction"], report["transaction"]);
 }
 
 #[test]
 fn owned_openapi_has_host_assigned_keys_and_exact_creation_receipts() {
-    let (_, doc) = inspect(&format!("{TASKS}collection = true\nowned = 2"));
+    let (_, doc) = inspect(&["list=true", "owned=2"]);
     let routes = &doc["paths"];
     let collection = &routes["/tasks"];
     let record = &routes["/tasks/{key}"];
@@ -241,152 +176,67 @@ fn owned_openapi_has_host_assigned_keys_and_exact_creation_receipts() {
     assert_ne!(collection["get"]["parameters"][1]["schema"], *key);
 }
 
-#[test]
-fn owned_rejects_implicit_quotas_publication_and_plaintext_projections() {
-    let reject = |root, config: &str, code: &str| {
-        let dir = project(root, config);
-        let issue = read(dir.path(), &["check", "--json"], false);
-        assert_eq!(issue["code"], code, "{issue}");
-        assert!(issue["message"].as_str().unwrap().contains("web.owned"));
-        assert!(!issue.to_string().contains("private_marker"));
-    };
-    for (setting, code) in [
-        ("owned = 2", "H001"),
-        ("collection = false\nowned = 2", "H001"),
-        ("collection = true\nowned = 0", "H001"),
-        ("collection = true\nowned = 65", "H001"),
-        ("collection = true\nowned = 256", "A000"),
-        ("collection = true\nowned = -1", "A000"),
-        ("collection = true\nowned = true", "A000"),
-        ("collection = true\nowned = 'private_marker'", "A000"),
-    ] {
-        reject("../../examples/tasks", &format!("{TASKS}{setting}"), code);
-    }
-    let quota = "collection = true\nowned = 2";
-    let projected = TASKS.replace("notes = \"owner\"", "notes = \"owner Exp\"");
-    reject(
-        "../../examples/tasks",
-        &format!("{projected}{quota}"),
-        "H001",
-    );
-    let publishing =
-        include_str!("../../../examples/review/aiv.toml").replace("member Exp", "member");
-    reject(
-        "../../examples/review",
-        &format!("{publishing}\n[web]\nbase = '/docs'\n{quota}"),
-        "H001",
-    );
+fn refused(root: &Path, code: &str, hint: &str) {
+    let issue = read(root, &["check", "--json"], false);
+    assert_eq!(issue["code"], code, "{issue}");
+    assert!(issue["message"].as_str().unwrap().contains(hint), "{issue}");
 }
 
 #[test]
-fn collection_rejects_non_boolean_settings_and_unguarded_access() {
-    for (config, code) in [
-        (format!("{TASKS}collection = 'true'"), "A000"),
-        (format!("{TASKS}collection = 'private_marker'"), "A000"),
-        (format!("{TASKS}collection = 1"), "A000"),
-        (format!("{TASKS}collection = {{ limit = 100 }}"), "A000"),
-        (
-            "[web]\nbase = '/tasks'\nservice = 'task'\ncollection = true".into(),
-            "H001",
-        ),
-    ] {
-        let dir = project("../../examples/tasks", &config);
-        let issue = read(dir.path(), &["check", "--json"], false);
-        assert_eq!(issue["code"], code, "{issue}");
-        if code == "A000" {
-            assert!(
-                issue["message"]
-                    .as_str()
-                    .unwrap()
-                    .contains("web.collection")
-            );
-            assert!(!issue.to_string().contains("private_marker"));
-        }
-    }
+fn owned_rejects_publication_and_plaintext_projections() {
+    let dir = tasks(&["list=true", "owned=2"]);
+    projects::fill(dir.path(), "access/task", &["sql.plaintext=notes"]);
+    refused(dir.path(), "H001", "owned");
+    let dir = projects::example("review");
+    projects::fill(dir.path(), "access/document", &["sql.plaintext=none"]);
+    projects::fill(dir.path(), "web/docs", &["list=true", "owned=2"]);
+    refused(dir.path(), "H001", "owned");
 }
 
 #[test]
-fn omitted_queries_leave_helpers_private_and_storage_unchanged() {
-    let short = project(
-        "../../examples/tasks",
-        TASKS.split_once("queries").unwrap().0,
-    );
-    let args = ["inspect", "--json"];
-    let report = read(short.path(), &args, true);
-    let original = read(Path::new("../../examples/tasks"), &args, true);
+fn a_helper_stays_private_without_a_form_of_a_query() {
+    let dir = projects::example("tasks");
+    let (original, _) = reports(dir.path());
+    fs::remove_dir_all(dir.path().join("contracts/queries")).unwrap();
+    let (report, doc) = reports(dir.path());
     assert_eq!(report["web"]["queries"], json!({}));
-    assert_eq!(report["modules"]["task"]["exports"], json!(["main"]));
+    assert!(doc["paths"].get("/tasks/{key}/estimate").is_none());
     assert_eq!(report["transaction"], original["transaction"]);
     assert_ne!(report["access"]["policy"], original["access"]["policy"]);
 }
 
 #[test]
-fn service_never_infers_authority_from_application_code() {
-    let reject = |dir: &tempfile::TempDir, code: &str| {
-        let issue = read(dir.path(), &["check", "--json"], false);
-        assert_eq!(issue["code"], code, "{issue}");
-    };
-    for (section, code) in [
-        ("access", "H001"),
-        ("postgres", "P401"),
-        ("encryption", "P401"),
-    ] {
-        let mut config: toml::Table = TASKS.parse().unwrap();
+fn a_service_never_infers_authority_from_application_code() {
+    let dir = projects::example("tasks");
+    fs::remove_dir_all(dir.path().join("contracts/access")).unwrap();
+    refused(dir.path(), "U001", "aivk form access/RECORD");
+    for (section, code) in [("postgres", "P401"), ("encryption", "P401")] {
+        let dir = projects::example("tasks");
+        let file = dir.path().join("aiv.toml");
+        let mut config: toml::Table = fs::read_to_string(&file).unwrap().parse().unwrap();
         config.remove(section).unwrap();
-        reject(&project("../../examples/tasks", &config.to_string()), code);
+        fs::write(file, config.to_string()).unwrap();
+        refused(dir.path(), code, "");
     }
-    let dir = project("../../examples/tasks", TASKS);
-    let src = dir.path().join("src");
     for (file, before, after, code) in [
         (
-            "domain.aivl",
+            "src/domain.aivl",
             "Summary(effort ",
             "Summary(notes String, effort ",
-            "H002",
+            "H005",
         ),
         (
-            "task.aivl",
+            "src/task.aivl",
             "hours =",
             "_ = print(\"leak\")\n  hours =",
             "A002",
         ),
     ] {
-        let path = src.join(file);
-        let original = fs::read_to_string(&path).unwrap();
-        fs::write(&path, original.replace(before, after)).unwrap();
-        reject(&dir, code);
-        fs::write(path, original).unwrap();
+        let dir = projects::example("tasks");
+        projects::edit(dir.path(), file, before, after);
+        refused(dir.path(), code, "");
     }
-    fs::write(src.join("rogue.aivl"), "extra = 1\n").unwrap();
-    reject(&dir, "A001");
-}
-
-#[test]
-fn compare_complete_programs_with_identical_sources() {
-    let o = tiktoken_rs::o200k_base_singleton();
-    let c = tiktoken_rs::cl100k_base_singleton();
-    for (root, service, config, expected) in [
-        (
-            "../../examples/tasks",
-            "task",
-            TASKS,
-            ((316, 316), (280, 280)),
-        ),
-        (
-            "tests/fixtures/parcels",
-            "parcel",
-            PARCELS,
-            ((248, 247), (215, 214)),
-        ),
-    ] {
-        let source = fs::read_to_string(format!("{root}/src/domain.aivl")).unwrap()
-            + &fs::read_to_string(format!("{root}/src/{service}.aivl")).unwrap();
-        let count = |s: &str| (o.encode_ordinary(s).len(), c.encode_ordinary(s).len());
-        let full = fs::read_to_string(format!("{root}/aiv.toml")).unwrap();
-        let explicit = count(&format!("{full}{source}"));
-        let compact = count(&format!("{config}{source}"));
-        println!("{service} (o200k_base, cl100k_base) {explicit:?} -> {compact:?}");
-        println!("manifest alone {:?} -> {:?}", count(&full), count(config));
-        assert_eq!((explicit, compact), expected, "{service}");
-    }
+    let dir = projects::example("tasks");
+    fs::write(dir.path().join("src/rogue.aivl"), "extra = 1\n").unwrap();
+    refused(dir.path(), "A001", "");
 }

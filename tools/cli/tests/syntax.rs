@@ -21,6 +21,8 @@ const DOMAIN: &str = "Point(x Int, y Int)
 Shape = Empty | Circle(center Point, radius Int) | Named(label String)
 Problem = Missing | Error(field String, reason String)
 ";
+mod projects;
+
 fn files(policy: &str, sources: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     let write = |file: String, text: String| {
@@ -805,8 +807,9 @@ member = ['n', 'step']
         )
     };
     let check = |source: &str| {
-        let sources = [("domain", domain), ("item", source)];
-        kit(files(policy, &sources).path(), &["check"], "")
+        let app = files(policy, &[("domain", domain), ("item", source)]);
+        projects::manifest(app.path(), policy);
+        kit(app.path(), &["check"], "")
     };
     success(check(&item("View")));
     success(check(&item("domain.View")));
@@ -927,9 +930,11 @@ fn the_service_lesson_is_a_complete_project() {
     let teach = |topic: &str| success(kit(dir.path(), &["teach", topic], ""));
     let service = teach("--service");
     let (_, rest) = service.split_once('\n').unwrap();
-    let (config, rest) = rest.split_once("src/domain.aivl\n").unwrap();
+    let (config, rest) = rest.split_once("Then the forms:\n").unwrap();
+    let (forms, rest) = rest.split_once("src/domain.aivl\n").unwrap();
     let (domain, item) = rest.split_once("src/item.aivl\n").unwrap();
     let config = config.to_owned() + &teach("--encryption");
     let app = files(&config, &[("domain", domain), ("item", item)]);
+    projects::command(app.path(), forms);
     success(kit(app.path(), &["check"], ""));
 }

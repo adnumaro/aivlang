@@ -14,12 +14,3 @@ key_env = "AIV_TASKS_KEY"
 
 [postgres]
 role = "aiv_tasks"
-
-[access]
-read = { title = "member", status = "member", effort = "member", notes = "owner" }
-
-[web]
-base = "/tasks"
-
-[web.post]
-estimate = "task.estimate"

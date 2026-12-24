@@ -30,6 +30,8 @@ enum Starter {
     Records,
 }
 
+mod projects;
+
 fn kit(root: &Path) -> Command {
     let mut cmd = Command::new(root.join("aivk"));
     cmd.current_dir(root).env_clear().stdin(Stdio::null());
@@ -163,11 +165,7 @@ fn launch(root: &Path, starter: Starter) -> (Service, Ready) {
             .success()
     );
     if matches!(starter, Starter::Owned) {
-        let manifest = app.join("aiv.toml");
-        let config = fs::read_to_string(&manifest)
-            .unwrap()
-            .replace("[web]", "[web]\ncollection = true\nowned = 1");
-        fs::write(manifest, config).unwrap();
+        projects::fill(&app, "web/tasks", &["list=true", "owned=1"]);
     }
     let log = root.join("readiness");
     let mut service = Service(

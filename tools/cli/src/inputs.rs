@@ -298,7 +298,7 @@ fn generated_vote_matches_explicit_erlang_and_keeps_source_offsets() {
         ]);
         // P010 refuses the long header of an author. The program is the same.
         let app = crate::project::check_given(
-            include_str!("../../../examples/tasks/aiv.toml"),
+            &crate::project::config(std::path::Path::new("../../examples/tasks")).unwrap(),
             &mut sources,
             &Default::default(),
         )

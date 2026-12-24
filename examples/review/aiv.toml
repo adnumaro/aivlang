@@ -14,8 +14,3 @@ key_env = "AIV_EDITORIAL_KEY"
 
 [postgres]
 role = "aiv_review"
-
-[access]
-publish = "status"
-minimum = 2
-read = { status = "member Exp", title = "member", content = "editor" }

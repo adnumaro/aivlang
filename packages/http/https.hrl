@@ -1,4 +1,4 @@
-%% Only a guarded [web] escript links this listener. Read private deployment
+%% Only the escript of a guarded web service links this listener. Read private deployment
 %% inputs once, after PostgreSQL and the identity directory have opened.
 -include_lib("public_key/include/public_key.hrl").
 

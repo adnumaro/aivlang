@@ -307,12 +307,13 @@ pub fn check_without_samples(
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
     let files = files(sources);
+    let contracts = read(root)?;
     let mut app =
-        check_target(&read(root)?.config(false)?, sources, Target::Erlang)?.finished(sources)?;
+        check_target(&contracts.config(false)?, sources, Target::Erlang)?.finished(sources)?;
     let infra = crate::infra::inputs(root)?;
     app.files = files;
     app.files.extend(crate::infra::files(&infra));
-    app.bundle = crate::infra::compile(&infra, &app)?;
+    app.bundle = crate::infra::compile(&infra, &app, &contracts)?;
     Ok(app)
 }
 
@@ -381,7 +382,7 @@ pub fn check_open(
 
 pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagnostic> {
     app.files.extend(crate::infra::files(&beside.infra));
-    app.bundle = crate::infra::compile(&beside.infra, &app)?;
+    app.bundle = crate::infra::compile(&beside.infra, &app, &beside.contracts)?;
     app.replies = crate::samples::check(&beside.samples, &app.outbound)?;
     app.contracts = beside.contracts.verdict(&app)?;
     Ok(app)
@@ -1407,8 +1408,10 @@ fn infer_modules(
     let mut names = Index::default();
     if !is_gleam {
         names = Index::build(sources, &policies, destinations)?;
-        if let (Some(config), Some(source)) = (web, sources.get(&entry)) {
-            names.views(&entry, source, &config.projections, inputs.get(&entry))?;
+        for (module, function, selection) in web.iter().flat_map(|web| web.routes()) {
+            if let Some(source) = sources.get(module) {
+                names.view(module, source, function, selection, inputs.get(module))?;
+            }
         }
     }
     let mut parsed = BTreeMap::new();
@@ -1600,8 +1603,8 @@ fn infer_modules(
         }
     }
 
-    if let Some(config) = web.filter(|w| !w.projections.is_empty()) {
-        crate::web::project(&entry, &mut parsed, &config.projections)?;
+    if let Some(config) = web.filter(|w| !w.reads.is_empty()) {
+        crate::web::project(&entry, &mut parsed, &config.routes())?;
     }
     let order = order(&parsed, target)?;
     let bare = names.bare(&parsed, &policies);

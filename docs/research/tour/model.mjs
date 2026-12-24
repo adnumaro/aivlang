@@ -17,7 +17,9 @@ export const labels = {
 };
 export const counted = v => ['equivalent', 'sugar'].includes(v.kind);
 export const main = 'src/main.aivl';
-export const surface = op => op.file === 'aiv.toml' ? 'Manifest' : op.file?.startsWith('infra/') ? 'Infrastructure' : 'Aiv source';
+// What an author runs to fill the forms in contracts/. Only the Kit writes those files.
+export const forms = 'contracts.sh';
+export const surface = op => op.file === 'aiv.toml' ? 'Manifest' : op.file === forms ? 'Contracts' : op.file?.startsWith('infra/') ? 'Infrastructure' : 'Aiv source';
 export const projectFiles = l => ({[main]:l.source, ...l.files, ...(l.manifest ? {'aiv.toml':l.manifest} : {})});
 export const withLF = s => s.endsWith('\n') ? s : s + '\n';
 
@@ -52,7 +54,7 @@ export function loadTour(read) {
     }
     if (!lesson.manifest) assert(!lesson.files && typeof lesson.output === 'string', lesson.id);
     for (const file of Object.keys(lesson.files || {}))
-      assert(file !== main && /^(src\/[a-z][a-z0-9_]*\.aivl|infra\/(entities\.aivl|(storage|reads|http)\.toml))$/.test(file), file);
+      assert(file !== main && (file === forms || /^(src\/[a-z][a-z0-9_]*\.aivl|infra\/(entities\.aivl|(storage|reads|http)\.toml))$/.test(file)), file);
     const files = projectFiles(lesson);
     if (lesson.focus) assert(files[lesson.focus],lesson.focus);
     if (lesson.generate) assert(['schema.sql','routes.json'].includes(lesson.generate));

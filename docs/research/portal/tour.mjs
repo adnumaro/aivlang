@@ -1,6 +1,6 @@
 // Static examples and probes work offline. The client only handles navigation and filtering.
 import {escape as h} from './current.mjs';
-import {cases, counted, directory, groups, labels, loadTour, main, projectFiles, surface} from '../tour/model.mjs';
+import {cases, counted, directory, forms, groups, labels, loadTour, main, projectFiles, surface} from '../tour/model.mjs';
 import {guides} from './tour-guide.mjs';
 
 const two = n => String(n).padStart(2, '0');
@@ -60,7 +60,7 @@ function lessonBlock(l, i, proof) {
     ${l.id==='server-setup' ? '<a href="#tour-deployment">From deployment to a member’s first read →</a>' : ''}
     ${l.id==='policy-module' ? `<p>Replace only the policy file. The same caller now prints ${text(proof['policy-implementation/0'].stdout.trimEnd())}.</p>${source('src/policy.aivl',l.operations[0].variants[0].code)}` : ''}
     <div class="lesson-end"><details><summary>${out === undefined?'Check':'Run'} locally</summary>
-      <p>${l.manifest ? 'Put the files at the paths shown under PROJECT.' : 'Save the program as main.aivl.'}${l.stdin?' Keep input.jsonl in the working directory.':''} From the checkout with a built Kit${out === undefined?'':' and OTP'}, use</p>${source('Shell',command)}</details>
+      <p>${l.manifest ? 'Put the files at the paths shown under PROJECT.' + (files[forms] ? ' Run contracts.sh there.' : '') : 'Save the program as main.aivl.'}${l.stdin?' Keep input.jsonl in the working directory.':''} From the checkout with a built Kit${out === undefined?'':' and OTP'}, use</p>${source('Shell',command)}</details>
       ${list(l.operations,op=>`<a href="#tour-op-${op.id}">${h(op.title)} <b>${form(hits(op))} ↗</b></a>`)}
     </div>
   </section>`;
@@ -120,7 +120,7 @@ export function renderTour(read,version) {
   const bad = count('rejected');
   const ran = Object.values(proof).filter(r=>r.stdout!==undefined).length;
   const generated = Object.values(proof).filter(r=>r.generated).length;
-  const surfaces = ['Aiv source','Manifest','Infrastructure'].map(name=>{
+  const surfaces = ['Aiv source','Manifest','Contracts','Infrastructure'].map(name=>{
     const subset = ops.filter(o=>surface(o)===name);
     return {name,total:subset.length,multiple:subset.filter(o=>hits(o)>1).length};
   });
@@ -173,7 +173,7 @@ export function renderTour(read,version) {
         <p>Exclude ${count('spacing')} spacing changes, ${count('grouping')} redundant groups, ${count('different')} programs with different meaning and ${count('corrected')} spellings that the Kit accepts and corrects, so aivk build leaves the canonical one. Equivalent means the same operation in the stated context. Running a sample alone cannot prove equivalence for every input.</p>
         <p>${lessons.length} base programs plus ${all.length-lessons.length} single replacements give ${all.length} checks. ${ran} ran on BEAM, ${all.length-ran-bad-generated} passed service inspection, ${generated} generated infrastructure and ${bad} failed.</p>
         <p>Replace the exact canonical fragment once in the linked lesson. Diagnostics show the first Kit error and separate project results. Single input has extra restrictions. Use the canonical column for the repair, even when a lower-level message suggests another language’s syntax.</p>
-        <p>The breakdown shows rows with multiple forms over all rows for that file family. Manifest means aiv.toml. Infrastructure means files under infra/. Source covers program modules. The ${extras.length} field guides, arbitrary rewrites, combinations, other profiles and live service behavior are outside the counts. Replay with <code>just tour-check</code>.</p>
+        <p>The breakdown shows rows with multiple forms over all rows for that file family. Manifest means aiv.toml. Contracts are the commands that fill the forms. Infrastructure means files under infra/. Source covers program modules. The ${extras.length} field guides, arbitrary rewrites, combinations, other profiles and live service behavior are outside the counts. Replay with <code>just tour-check</code>.</p>
       </details>
       <div class="filters">
         <input aria-label="Search operations, spellings or diagnostics" type="search" placeholder="Search code, title or error…" autocomplete="off">

@@ -1,20 +1,29 @@
 # Access and roles
 
-In this guide we decide who can read, write and find each record. The rules are in `aiv.toml`, so a person can approve them without reading the program. Who has which role is in [a file of its own](#where-people-come-from).
+In this guide we decide who can read, write and find each record. The rules are in [forms](contracts.md), so a person can approve them without reading the program. Who has which role is in [a file of its own](#where-people-come-from).
 
-This is not the job of a [contract](contracts.md). A contract describes a service outside our program. The table `access` describes our own, and a person confirms it when they [activate the roles](#where-people-come-from).
+A contract about [a service outside](contracts.md) needs a signature. These rules describe our own service, and a person confirms them when they [activate the roles](#where-people-come-from).
 
 ## Three roles
 
 A person has a role for each record, and not one for the whole service:
 
 - The **owner** reads everything and writes the record.
-- An **editor** reads the fields listed for editors and members, and writes where `aiv.toml` says so.
-- A **member** reads the fields listed for members.
+- An **editor** reads the fields that are for editors and members, and writes where a form says so.
+- A **member** reads the fields that are for members.
 
-The table `access` puts each field under the lowest role that may read it:
+We keep pages. Each one has a title, a draft and some notes:
 
 ```toml
+entry = "page"
+
+[modules.page]
+exports = ["main", "length"]
+imports = ["aiv/tx", "domain"]
+
+[modules.domain]
+exports = []
+
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -22,16 +31,6 @@ key_env = "AIV_SHOP_KEY"
 
 [postgres]
 role = "aiv_shop"
-
-[access]
-member = ["title"]
-editor = ["draft"]
-owner = ["notes"]
-
-[web]
-service = "page"
-base = "/pages"
-queries.length = ["title"]
 ```
 
 ```aiv domain
@@ -45,19 +44,55 @@ main next Page = next.title != ""
 length page Heading ask Ask = Length(page.title != "" && ask.limit > 0)
 ```
 
+The form `access/page` has the name of the record. It lists every field of it, and the owner is the only reader of a field until somebody says otherwise:
+
 ```run
-aivk check shop
+cd shop
+aivk form access/page
 ```
 
 ```output
-OK · 2 modules · 2 functions · types, architecture, and effects
+publish.field=none
+publish.minimum=none
+sql.plaintext=none
+title=owner
+draft=owner
+notes=owner
+Give each field of the record its lowest reader, as aivk form access/page title=member. It takes owner | editor | member. The owner reads everything.
 ```
 
-A field that no list mentions is for the owner alone. If you add a field and forget to say who can read it, nobody else sees it.
+We give the title to members and the draft to editors:
+
+```run
+cd shop
+aivk form access/page title=member draft=editor
+```
+
+```output
+access/page · 3 of 3 filled.
+Only the owner reads notes.
+```
+
+If you add a field to the record and forget to say who can read it, nobody else sees it.
 
 ## What a function can read
 
-`queries.length = ["title"]` gives the function `length` one field. The Kit creates the type `Heading` with that field and no other. If the function reads something else, it does not compile:
+A service has a form for its address and one for each question that it answers. Here `length` gets one field, the title:
+
+```run
+cd shop
+aivk form web/pages list=false
+aivk form queries/length operation=page.length reads=title
+aivk check
+```
+
+```output
+web/pages · 2 of 2 filled.
+queries/length · 2 of 2 filled.
+OK · 2 modules · 2 functions · types, architecture, and effects
+```
+
+The Kit creates the type `Heading` with that field and no other. If the function reads something else, it does not compile:
 
 ```aiv page
 main next Page = next.title != ""
@@ -65,7 +100,8 @@ length page Heading ask Ask = Length(page.draft != "" && ask.limit > 0)
 ```
 
 ```run
-aivk check shop
+cd shop
+aivk check
 ```
 
 ```output
@@ -74,70 +110,38 @@ T001 · Unknown record field
 ...
 ```
 
-`aiv.toml` does not let us give the draft to that function either, because every query is open to members:
-
-```toml
-[encryption]
-cipher = "aes-256-gcm"
-key_id = "v1"
-key_env = "AIV_SHOP_KEY"
-
-[postgres]
-role = "aiv_shop"
-
-[access]
-member = ["title"]
-editor = ["draft"]
-owner = ["notes"]
-
-[web]
-service = "page"
-base = "/pages"
-queries.length = ["draft"]
-```
-
-```aiv domain
-Page(title String, draft String, notes String)
-Ask(limit Int)
-Length(fits Bool)
-```
-
-```aiv page
-main next Page = next.title != ""
-length page Heading ask Ask = Length(page.draft != "" && ask.limit > 0)
-```
+The form does not let us give the draft to that function either, because every query is open to members:
 
 ```run
-aivk check shop
+cd shop
+aivk form queries/length reads=draft
+aivk check
+cd ..
 ```
 
 ```output
-H002 · Route length cannot select draft. Use a member field with the same nominal type as the stored record.
+queries/length · 2 of 2 filled.
+H002 · Route length cannot select draft. Use a field that a member may read, with the same nominal type as the stored record.
 ```
 
 ## Finding records
 
-By default a person has to know the key of a record. With `collection = true` they can list the keys of the records that they may read. With `owned` as well, each person creates records of their own. Here everybody can have two:
+By default a person has to know the key of a record. With `list=true` they can list the keys of the records that they may read. With `owned` as well, each person creates records of their own. Here everybody can have two:
 
 ```run
 rm -r shop
 aivk new shop --web > new.txt
-sed -i.old 's/^service = "task"/service = "task"\ncollection = true\nowned = 2/' shop/aiv.toml
-sed -n '/^\[web\]/,$p' shop/aiv.toml
+aivk form web/tasks list=true owned=2 --project shop
 ```
 
 ```output
-[web]
-base = "/tasks"
-service = "task"
-collection = true
-owned = 2
-queries.estimate = ["effort", "status"]
+web/tasks · 2 of 2 filled.
 ```
 
 Now the service chooses the keys. With `aivk dev shop`, there are two people, `owner` and `second_owner`:
 
 ```live
+cd shop
 curl -q --config $owner $url --data '{"id": "a", "value": {"title": "First", "status": "Open", "effort": 9, "notes": "Mine"}}'
 ```
 
@@ -146,6 +150,7 @@ curl -q --config $owner $url --data '{"id": "a", "value": {"title": "First", "st
 ```
 
 ```live
+cd shop
 curl -q --config $owner "$url?limit=1"
 curl -q --config $second_owner $url
 curl -q --config $second_owner $url/KEY
@@ -169,9 +174,18 @@ Aiv does not check passwords, and it does not offer a page to sign up. Who a per
 
 ## Approving a publication
 
-`access` can also ask for reviews before something is published. `publish` names the field with the state, and `minimum` how many people have to agree:
+The form of access can also ask for reviews before something is published. `publish.field` names the field with the state, and `publish.minimum` how many people have to agree:
 
 ```toml
+entry = "chapter"
+
+[modules.chapter]
+exports = ["main"]
+imports = ["aiv/tx", "domain"]
+
+[modules.domain]
+exports = []
+
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -179,16 +193,6 @@ key_env = "AIV_SHOP_KEY"
 
 [postgres]
 role = "aiv_shop"
-
-[access]
-publish = "status"
-minimum = 2
-member = ["status", "title"]
-editor = ["content"]
-
-[web]
-service = "chapter"
-base = "/chapters"
 ```
 
 ```aiv domain
@@ -201,11 +205,15 @@ main next Chapter = next.title != "" && next.content != ""
 ```
 
 ```run
+aivk form access/chapter publish.field=status publish.minimum=2 status=member title=member content=editor --project shop
+aivk form web/chapters list=false --project shop
 aivk check shop
 aivk inspect shop --web | jq -c '.paths | keys'
 ```
 
 ```output
+access/chapter · 3 of 3 filled.
+web/chapters · 2 of 2 filled.
 OK · 2 modules · 1 function · types, architecture, and effects
 ["/chapters/{key}","/chapters/{key}/publish"]
 ```

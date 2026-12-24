@@ -12,17 +12,10 @@ fn votes(domain: &str, task: &str, cases: &[Value]) -> Vec<Value> {
     fs::create_dir(&src).unwrap();
     fs::write(src.join("domain.aivl"), domain).unwrap();
     fs::write(src.join("task.aivl"), task).unwrap();
-    // The guarded service has no raw vote channel. Select the local typed
-    // transaction adapter only in this temporary copy.
-    let mut manifest: toml::Table =
-        toml::from_str(include_str!("../../../examples/tasks/aiv.toml")).unwrap();
-    manifest.remove("web").unwrap();
-    manifest.remove("access").unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        toml::to_string(&manifest).unwrap(),
-    )
-    .unwrap();
+    // The guarded service has no raw vote channel. Without its forms the program
+    // has the local typed transaction adapter.
+    let manifest = include_str!("../../../examples/tasks/aiv.toml");
+    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
 
     let mut child = aivlang::beam_command(env!("CARGO_BIN_EXE_aivk"), &[])
         .env("ERL_FLAGS", "+S 1:1 +A 1")

@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.28",
-  "fingerprint": "15e5982fd243744175d22a592aee6d2a3d89de307c420e2386cbaf27158f9ff5",
+  "fingerprint": "7bda2ff9b511020e889b3774e6f623fe4b91f39a8a7ab85e6f2fd03056df49ee",
   "reference": {
     "api": {
       "available": {
@@ -3003,10 +3003,10 @@
     "query-view/0": {
       "diagnostic": {
         "code": "H005",
-        "column": 6,
-        "file": "src/main.aivl",
-        "line": 5,
-        "message": "Route fits generates domain.Room. Choose a fresh name outside the domain and prelude. Omit the manual declaration.",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "queries/fits reads seats, and the type of the first parameter of main.fits has note, seats. Give both the same fields.",
         "ok": false
       }
     },
@@ -3016,7 +3016,7 @@
         "column": 6,
         "file": "src/main.aivl",
         "line": 5,
-        "message": "Name a fresh domain record on the first query parameter. Keep its fields in web.queries.",
+        "message": "Name a fresh domain record on the first query parameter. Keep its fields in the form of the query.",
         "ok": false
       }
     },
@@ -3105,7 +3105,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "web.ui.view requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
+        "message": "view in the form of the page requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
         "ok": false
       }
     },
@@ -3137,7 +3137,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "web.ui.update requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as web.ui.view.",
+        "message": "update in the form of the page requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as view.",
         "ok": false
       }
     },
@@ -3150,22 +3150,16 @@
     },
     "resource-path/0": {
       "diagnostic": {
-        "code": "H001",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "Use one /resource base and at most 32 named POST queries.",
-        "ok": false
+        "ok": false,
+        "code": "U000",
+        "message": "Name a form by its folder and its name, as outbound/gateway. A name has at most 48 lowercase letters, digits and _ and is no word of the language. For a part of it add a call, as outbound/gateway.charge, or a type, as outbound/gateway.Charge."
       }
     },
     "resource-path/1": {
       "diagnostic": {
-        "code": "A000",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "Invalid aiv.toml near byte 23. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material.",
-        "ok": false
+        "ok": false,
+        "code": "U002",
+        "message": "contracts/web/pages.aivf · port · There is no such field. The fields are list, owned."
       }
     },
     "data-key/0": {
@@ -3185,7 +3179,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Invalid aiv.toml near byte 87. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material.",
+        "message": "Invalid aiv.toml near byte 113. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
         "ok": false
       }
     },
@@ -3217,12 +3211,9 @@
     },
     "minimum-review/0": {
       "diagnostic": {
-        "code": "P420",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "Pair publish with minimum between 1 and 64, or omit both for owner writes.",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/access/page.aivf · publish.minimum · This value is not accepted. publish.minimum takes 1..64 | none. It goes with publish.field.\n    publish.minimum · Give the number of approvals with publish.field, or neither of them."
       }
     },
     "minimum-review/1": {
@@ -3270,18 +3261,16 @@
     "postgres-service-graph/0": {
       "checked": true,
       "routes": [
+        "GET /meters",
         "GET /meters/{key}",
         "PUT /meters/{key}"
       ]
     },
     "postgres-service-graph/1": {
       "diagnostic": {
-        "code": "H003",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "With web.service omit entry, modules and web.post. Use web.queries for named routes.",
-        "ok": false
+        "ok": false,
+        "code": "U002",
+        "message": "contracts/web/meters.aivf · base · There is no such field. The fields are list, owned."
       }
     },
     "postgres-role/0": {
@@ -3290,7 +3279,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Invalid aiv.toml near byte 159. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material.",
+        "message": "Invalid aiv.toml near byte 200. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
         "ok": false
       }
     },
@@ -3348,12 +3337,9 @@
     },
     "postgres-read-map/1": {
       "diagnostic": {
-        "code": "P427",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "Do not mix role lists or sql_plaintext with access.read.",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/access/ticket.aivf · open · This value is not accepted. read takes owner | editor | member."
       }
     },
     "postgres-sql-exposure/0": {
@@ -3365,11 +3351,11 @@
     },
     "postgres-sql-exposure/1": {
       "diagnostic": {
-        "code": "P427",
+        "code": "P420",
         "column": null,
         "file": null,
         "line": null,
-        "message": "Entry 1 in access.sql_plaintext needs an explicit read role.",
+        "message": "contracts/access/ticket.aivf · The record Ticket has no field status. It has note, open, title.",
         "ok": false
       }
     },
@@ -3396,22 +3382,16 @@
     },
     "postgres-private-limit/1": {
       "diagnostic": {
-        "code": "H001",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "web.owned requires collection = true and a quota of 1 to 64 records per owner. Omit owned for per-record grants.",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/web/notes.aivf · owned · This value is not accepted. owned takes 1..64 | none. It goes with list=true."
       }
     },
     "postgres-private-limit/2": {
       "diagnostic": {
-        "code": "A000",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "web.owned requires an integer quota from 1 to 64. Omit it for per-record grants.",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/web/notes.aivf · owned · This value is not accepted. owned takes 1..64 | none. It goes with list=true."
       }
     },
     "postgres-private-route/0": {
@@ -3425,12 +3405,9 @@
     },
     "postgres-private-route/1": {
       "diagnostic": {
-        "code": "H001",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "web.owned requires collection = true and a quota of 1 to 64 records per owner. Omit owned for per-record grants.",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/web/notes.aivf · owned · Give list=true with it. A person finds their own records in the list."
       }
     },
     "postgres-capacity": {
@@ -3600,12 +3577,9 @@
     },
     "postgres-writer/1": {
       "diagnostic": {
-        "code": "H001",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "Use owner or editor for record write. The writer must also be allowed to read every parent field used by the operation.",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/records/tasks.aivf · write · This value is not accepted. write takes owner | editor."
       }
     },
     "postgres-edit-input/0": {
@@ -3660,12 +3634,9 @@
     },
     "linked-reference/1": {
       "diagnostic": {
-        "code": "H001",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "Reference talks.track requires a declared collection as its target.",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/collections/talks.aivf · refs · Item 1. refs takes field list, .. | none. Write a field of the item and the list whose id it holds, as speaker sheets."
       }
     },
     "linked-reference/2": {
@@ -3761,7 +3732,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "web.collections.talks.within requires a non-null String reference on the item.",
+        "message": "within in collections/talks needs a field of the item that is a String and always there.",
         "ok": false
       }
     },
@@ -3771,7 +3742,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Set web.collections.talks.within to the name of a refs field pointing directly to a root in web.documents.",
+        "message": "within in collections/talks has to name a field from its refs that points to a list with document=true.",
         "ok": false
       }
     },
@@ -3781,7 +3752,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Several required references on talks point to document roots. Set web.collections.talks.within to the field that owns the item.",
+        "message": "Several required references on talks point to document roots. Name the one that owns the item, as aivk form collections/talks within=FIELD.",
         "ok": false
       }
     },
@@ -3838,22 +3809,16 @@
     },
     "track-room/0": {
       "diagnostic": {
-        "code": "A000",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "web.collaborate requires an array of collection names. Use collaborate = ['flows', 'scenes'] under [web] or omit it.",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/collections/tracks.aivf · rooms · This value is not accepted. rooms takes false | true."
       }
     },
     "track-room/1": {
       "diagnostic": {
-        "code": "H001",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "Entry 1 in web.collaborate must name a declared web.collections field. Use the field name without a path.",
-        "ok": false
+        "ok": false,
+        "code": "U002",
+        "message": "contracts/collections/tracks.aivf · room · There is no such field. The fields are limit, write, refs, within, document, rooms."
       }
     },
     "track-placement/0": {
@@ -3877,7 +3842,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "web.shards requires web.documents and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
+        "message": "postgres.shards needs a collection with document=true and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
         "ok": false
       }
     },
@@ -3887,7 +3852,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "web.shards requires web.documents and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
+        "message": "postgres.shards needs a collection with document=true and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
         "ok": false
       }
     },
@@ -3933,7 +3898,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "web.ui cannot select note. Use a member field with the same nominal type as the stored record.",
+        "message": "The page cannot select note. Use a member field with the same nominal type as the stored record.",
         "ok": false
       }
     },
@@ -3943,7 +3908,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "web.ui cannot select tag. Use a member field with the same nominal type as the stored record.",
+        "message": "The page cannot select tag. Use a member field with the same nominal type as the stored record.",
         "ok": false
       }
     },
@@ -4050,18 +4015,15 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Choose only form fields for web.ui.multiline.",
+        "message": "multiline in the form of the page names only inputs of its form.",
         "ok": false
       }
     },
     "area-policy/1": {
       "diagnostic": {
-        "code": "H001",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "Declare each multiline form field once.",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/pages/pages.aivf · multiline · List each entry once."
       }
     },
     "area-policy/2": {
@@ -4382,7 +4344,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Use 1 to 16 String fields in the web.ui form. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
+        "message": "Use 1 to 16 String fields in the form of the page. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
         "ok": false
       }
     },
@@ -4392,7 +4354,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Use 1 to 16 String fields in the web.ui form. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
+        "message": "Use 1 to 16 String fields in the form of the page. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
         "ok": false
       }
     },
@@ -4402,7 +4364,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Use 1 to 16 String fields in the web.ui form. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
+        "message": "Use 1 to 16 String fields in the form of the page. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
         "ok": false
       }
     },
@@ -4471,7 +4433,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "web.ui.view requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
+        "message": "view in the form of the page requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
         "ok": false
       }
     },
@@ -4481,28 +4443,22 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "web.ui.update requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as web.ui.view.",
+        "message": "update in the form of the page requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as view.",
         "ok": false
       }
     },
     "live-policy/0": {
       "diagnostic": {
-        "code": "A000",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "Declare view and update in [web.ui]. Optional shared is a boolean, multiline is an array of input names and compatibility accepts \"baseline\" (default) or \"modern\".",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/pages/pages.aivf · shared · This value is not accepted. shared takes false | true."
       }
     },
     "live-policy/1": {
       "diagnostic": {
-        "code": "A000",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "Invalid aiv.toml near byte 272. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material.",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/pages/pages.aivf · shared · This value is not accepted. shared takes false | true."
       }
     },
     "live-policy/2": {

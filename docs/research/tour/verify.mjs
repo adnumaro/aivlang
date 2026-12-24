@@ -4,7 +4,7 @@ import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {join, resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
-import {cases, directory, loadTour, main, withLF} from './model.mjs';
+import {cases, directory, forms, loadTour, main, withLF} from './model.mjs';
 
 const read = file => readFileSync(file, 'utf8');
 const {lessons, fingerprint} = loadTour(read);
@@ -63,6 +63,16 @@ for (const {id,lesson,v,files} of cases(lessons)) {
   const input = lesson.manifest ? undefined : withLF(files[main]);
   const check = () => {
     if (lesson.manifest) writeFileSync(join(cwd,'aiv.toml'), manifest);
+    // The form says what is wrong with a value before a check does.
+    for (const line of (files[forms] || '').split('\n').filter(Boolean)) {
+      const r = spawnSync('sh',['-c',line],{cwd,env:{...env,PATH:resolve('bin')+':'+env.PATH},encoding:'utf8',timeout:45000});
+      if (r.error) throw r.error;
+      if (r.status !== 0) {
+        const [code,...message] = r.stderr.trim().split(' · ');
+        assert(/^[A-Z]\d{3}$/.test(code), r.stderr);
+        return {ok:false,code,message:message.join(' · ')};
+      }
+    }
     const r = lesson.manifest ? run(['check','--json'],cwd) : run(['single','--check','--json'],cwd,input);
     const report = JSON.parse(r.status === 0 ? r.stdout : r.stderr);
     assert.equal(report.ok,r.status === 0, id);

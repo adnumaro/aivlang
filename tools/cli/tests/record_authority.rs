@@ -2,7 +2,9 @@
 use serde_json::Value;
 use std::{fs, process::Command};
 
-const MANIFEST: &str = include_str!("../../../examples/records/aiv.toml");
+mod projects;
+
+const MANIFEST: &str = include_str!("projects/records.toml");
 const DOMAIN: &str = include_str!("../../../examples/records/src/domain.aivl");
 const RULES: &str = include_str!("../../../examples/records/src/project.aivl");
 const TASKS: &str = "/projects/{key}/tasks";
@@ -11,9 +13,9 @@ fn inspect(manifest: &str, domain: &str, rules: &str) -> Value {
     let dir = tempfile::tempdir().unwrap();
     let src = dir.path().join("src");
     fs::create_dir(&src).unwrap();
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
     fs::write(src.join("domain.aivl"), domain).unwrap();
     fs::write(src.join("project.aivl"), rules).unwrap();
+    projects::manifest(dir.path(), manifest);
     let output = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .env_clear()
         .current_dir(dir.path())

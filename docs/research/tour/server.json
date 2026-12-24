@@ -113,9 +113,10 @@
     "title": "Vote on a write",
     "intro": "The host proposes a record. Return a vote to accept it or explain the refusal. Only the host writes to PostgreSQL.",
     "source": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n",
-    "manifest": "[web]\nservice = \"main\"\nbase = \"/pages\"\n\n[access]\nread = { title = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "Page(title String)\n"
+      "src/domain.aivl": "Page(title String)\n",
+      "contracts.sh": "aivk form access/page title=member\naivk form web/pages list=false\n"
     },
     "operations": [
       {
@@ -168,11 +169,12 @@
     "id": "projected-query",
     "route": "POST /rooms/{key}/fits",
     "title": "Limit an HTTP query",
-    "intro": "POST /rooms/{key}/fits checks capacity. The Kit builds RoomView from the seats field selected in the manifest. The query cannot read the owner note.",
+    "intro": "POST /rooms/{key}/fits checks capacity. The Kit builds RoomView from the seats field selected in the form queries/fits. The query cannot read the owner note.",
     "source": "main key next Room prior =\n  next.seats < 0 -> Reject(\"negative_seats\")\n  _ -> Commit\n\nfits room RoomView ask Request =\n  ask.count <= 0 -> Error(Invalid(\"count\"))\n  _ -> Ok(Answer(ask.count <= room.seats))\n",
-    "manifest": "[web]\nservice = \"main\"\nbase = \"/rooms\"\nqueries.fits = [\"seats\"]\n\n[access]\nread = { seats = \"member\", note = \"owner\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"fits\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "Room(seats Int, note String)\nRequest(count Int)\nAnswer(allowed Bool)\nInvalid(field String)\n"
+      "src/domain.aivl": "Room(seats Int, note String)\nRequest(count Int)\nAnswer(allowed Bool)\nInvalid(field String)\n",
+      "contracts.sh": "aivk form access/room seats=member\naivk form web/rooms list=false\naivk form queries/fits operation=main.fits reads=seats\n"
     },
     "operations": [
       {
@@ -232,10 +234,11 @@
     "title": "Render a form and apply an edit",
     "intro": "The view builds UI nodes for /pages/{key}/ui. The update returns a new view of the record. The transaction still gets the final vote.",
     "source": "view page Summary =\n  name = page.title\n  title = Field(style: \"field\", name: \"title\", label: \"Title\", value: name, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [title, save])\n\nupdate page edit = Summary(edit.title)\n",
-    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.update\" = [\n  \"page:domain.Summary\", \"edit:domain.Edit\"\n]\n\n[web]\nbase = \"/pages\"\n\n[web.ui]\nview = \"main.view\"\nupdate = \"main.update\"\n\n[access]\nread = { title = \"member\" }\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"page\"\n\n[modules.page]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.main]\nexports = [\"view\", \"update\"]\nimports = [\"domain\", \"aiv/ui\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.update\" = [\n  \"page:domain.Summary\", \"edit:domain.Edit\"\n]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Page(title String)\nSummary(title String)\nEdit(title String)\n",
-      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n"
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form access/page title=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update\n"
     },
     "operations": [
       {

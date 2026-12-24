@@ -6,21 +6,18 @@ In this guide a project holds many tasks. People say what they want to do, such 
 
 ```run
 aivk new shop --records > new.txt
-sed -n '/^\[web\]/,$p' shop/aiv.toml
+aivk form records/tasks --project shop
 ```
 
 ```output
-[web]
-base = "/projects"
-
-[web.records.tasks]
-create = "project.create"
-write = "editor"
-capacity = "quota"
-
-[web.records.tasks.update]
-edit = "project.edit"
-approve = "project.approve"
+create=project.create
+write=editor
+update=approve project.approve, edit project.edit
+capacity=quota
+units=none
+nullable=none
+defaults=none
+test_clock=false
 ```
 
 `tasks` is a family of records under each project. `create` names the function that makes one, and `update` lists what can happen to it later. An editor or the owner may use them.

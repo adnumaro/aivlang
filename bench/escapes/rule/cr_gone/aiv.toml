@@ -14,18 +14,3 @@ key_env = "AIV_RECORDS_KEY"
 
 [postgres]
 role = "aiv_records"
-
-[access]
-read = { archived = "editor", quota = "editor", closes_at = "editor", boss = "editor" }
-
-[web]
-base = "/projects"
-
-[web.records.tasks]
-create = "project.create"
-write = "editor"
-capacity = "quota"
-
-[web.records.tasks.update]
-edit = "project.edit"
-approve = "project.approve"

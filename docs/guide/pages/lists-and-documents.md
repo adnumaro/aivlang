@@ -7,6 +7,15 @@ In this guide a project holds several lists whose items refer to each other, suc
 A board has columns, and each card is in one of them. The types are ordinary lists, and every item has an `id`:
 
 ```toml
+entry = "board"
+
+[modules.board]
+exports = ["main"]
+imports = ["aiv/tx", "domain"]
+
+[modules.domain]
+exports = []
+
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -14,23 +23,6 @@ key_env = "AIV_BOARD_KEY"
 
 [postgres]
 role = "aiv_board"
-
-[access]
-member = ["title", "columns", "cards"]
-
-[web]
-service = "board"
-base = "/boards"
-collection = true
-
-[web.collections.columns]
-limit = 8
-write = "editor"
-
-[web.collections.cards]
-limit = 64
-write = "editor"
-refs = { column = "columns" }
 ```
 
 ```aiv domain
@@ -41,6 +33,24 @@ Card(id String, column String, text String)
 
 ```aiv board
 main next Board = next.title != ""
+```
+
+Each list gets a form of its own, with the name of the list:
+
+```run
+cd shop
+aivk form access/board title=member columns=member cards=member | head -1
+aivk form web/boards list=true
+aivk form collections/columns limit=8 write=editor
+aivk form collections/cards limit=64 write=editor refs="column columns"
+cd ..
+```
+
+```output
+access/board · 3 of 3 filled.
+web/boards · 2 of 2 filled.
+collections/columns · 6 of 6 filled.
+collections/cards · 6 of 6 filled.
 ```
 
 `refs` says that the field `column` of a card names an item of `columns`. The service checks that on every change. `limit` is the largest number of items, and `write` says who may change them.
@@ -89,9 +99,18 @@ The whole board is one record with one version. It is simple, and every change s
 
 ## Documents with a version of their own
 
-`documents` gives some items a version of their own. Here each column becomes a document, together with its cards. We also say with `collaborate` that people work on them together:
+`document=true` gives each item of a list a version of its own. Here each column becomes a document, together with its cards. We also say with `rooms=true` that people work on them together. The rest of the project is as before:
 
 ```toml
+entry = "board"
+
+[modules.board]
+exports = ["main"]
+imports = ["aiv/tx", "domain"]
+
+[modules.domain]
+exports = []
+
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -99,25 +118,6 @@ key_env = "AIV_BOARD_KEY"
 
 [postgres]
 role = "aiv_board"
-
-[access]
-member = ["title", "columns", "cards"]
-
-[web]
-service = "board"
-base = "/boards"
-collection = true
-documents = ["columns"]
-collaborate = ["columns"]
-
-[web.collections.columns]
-limit = 8
-write = "editor"
-
-[web.collections.cards]
-limit = 64
-write = "editor"
-refs = { column = "columns" }
 ```
 
 ```aiv domain
@@ -128,6 +128,22 @@ Card(id String, column String, text String)
 
 ```aiv board
 main next Board = next.title != ""
+```
+
+```run
+cd shop
+aivk form access/board title=member columns=member cards=member | head -1
+aivk form web/boards list=true
+aivk form collections/columns limit=8 write=editor document=true rooms=true
+aivk form collections/cards limit=64 write=editor refs="column columns"
+cd ..
+```
+
+```output
+access/board · 3 of 3 filled.
+web/boards · 2 of 2 filled.
+collections/columns · 6 of 6 filled.
+collections/cards · 6 of 6 filled.
 ```
 
 The program is the same. `main` now receives the title of the board and one column with its cards, instead of the whole board. So its rule has to make sense for each document alone.

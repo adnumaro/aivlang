@@ -64,15 +64,24 @@ The connection to a database on another machine has to be encrypted as well, and
 
 ## Changing the program
 
-If only the functions change, replace the file and start the new version. When `aiv.toml` changes, for example who can read a field, the directory has to be activated again for the new version. Until then the new service refuses every request. That is on purpose: a person confirms each change of who can see what.
+If only the functions change, replace the file and start the new version. When a form changes that says who can read or do something, the directory has to be activated again for the new version. Until then the new service refuses every request. That is on purpose: a person confirms each change of who can see what.
 
 If the shape of the records changes, the new version needs tables of its own. There is no general way to change stored records while the service runs.
 
 ## Several databases
 
-A service with [documents](lists-and-documents.md#documents-with-a-version-of-their-own) can divide its records, such as the boards of this example, among 2 to 8 PostgreSQL servers. Each board lives in one of them. `aiv.toml` names them:
+A service with [documents](lists-and-documents.md#documents-with-a-version-of-their-own) can divide its records, such as the boards of this example, among 2 to 8 PostgreSQL servers. Each board lives in one of them. `aiv.toml` names them, because that is a setting and no contract:
 
 ```toml
+entry = "board"
+
+[modules.board]
+exports = ["main"]
+imports = ["aiv/tx", "domain"]
+
+[modules.domain]
+exports = []
+
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -80,20 +89,7 @@ key_env = "AIV_BOARD_KEY"
 
 [postgres]
 role = "aiv_board"
-
-[access]
-member = ["title", "columns"]
-
-[web]
-service = "board"
-base = "/boards"
-collection = true
-documents = ["columns"]
 shards = ["east", "west"]
-
-[web.collections.columns]
-limit = 8
-write = "editor"
 ```
 
 ```aiv domain
@@ -103,6 +99,20 @@ Column(id String, name String)
 
 ```aiv board
 main next Board = next.title != ""
+```
+
+```run
+cd shop
+aivk form access/board title=member columns=member | head -1
+aivk form web/boards list=true
+aivk form collections/columns limit=8 write=editor document=true
+cd ..
+```
+
+```output
+access/board · 3 of 3 filled.
+web/boards · 2 of 2 filled.
+collections/columns · 6 of 6 filled.
 ```
 
 The Kit can tell where a board will go, without connecting to any of them:

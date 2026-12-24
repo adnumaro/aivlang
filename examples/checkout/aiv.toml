@@ -18,9 +18,3 @@ key_env = "AIV_CHECKOUT_KEY"
 
 [postgres]
 role = "aiv_checkout"
-
-[access]
-read = { stage = "member", order = "member", amount = "member", currency = "member", reason = "member", reference = "owner" }
-
-[web]
-base = "/payments"

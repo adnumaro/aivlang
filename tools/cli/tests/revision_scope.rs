@@ -21,6 +21,8 @@ fn specification(root: &Path, file: &str, minimum: i64, content: &str, sql: bool
     fs::write(root.join(file), toml::to_string(&spec).unwrap()).unwrap();
 }
 
+mod projects;
+
 fn kit(root: &Path, args: &[&str], error: Option<&str>) -> Value {
     let out = Command::new(KIT)
         .env_clear()
@@ -237,7 +239,7 @@ fn a_quorum_revision_cannot_add_disclosure_or_remove_approved_reads() {
         .unwrap();
         if name != "quorum" {
             // Replaying the trusted approval cannot disguise a different
-            // manifest. Repair only that file, keeping the requested quorum.
+            // contract. Repair only that one, keeping the requested quorum.
             let error = verify_quorum(root, pin, name, Some("S004"));
             assert!(
                 error["message"]
@@ -245,7 +247,8 @@ fn a_quorum_revision_cannot_add_disclosure_or_remove_approved_reads() {
                     .unwrap()
                     .contains("Contract differs")
             );
-            fs::copy(root.join("approved/aiv.toml"), dest.join("aiv.toml")).unwrap();
+            fs::remove_dir_all(dest.join("contracts")).unwrap();
+            projects::copy(&root.join("approved/contracts"), &dest.join("contracts"));
         }
         let restored = verify_quorum(root, pin, name, None);
         let checked = kit(root, &["inspect", name, "--json"], None);

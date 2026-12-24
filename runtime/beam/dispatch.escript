@@ -4,7 +4,7 @@
 -compile(nowarn_unused_function).
 -define(MAX_FRAME, 1048576).
 
-%% A project with [dispatch] packages the code below with its checked program
+%% A project with a queue packages the code below with its checked program
 %% and the approved call. Every other command runs without application code.
 -ifndef(AIV_DELIVERY).
 main(Args) -> dispatch_main(Args).

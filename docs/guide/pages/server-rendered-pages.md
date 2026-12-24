@@ -14,19 +14,19 @@ Created a server-rendered Aiv UI editor. Inside the project, run aivk prepare --
 OK · 3 modules · 3 functions · types, architecture, and effects
 ```
 
-It is a service with one more module, `screen`, and a table that says which functions make the page:
+It is a service with one more module, `screen`, and a form that says which functions make the page:
 
 ```run
-sed -n '/^\[web.ui\]/,/^$/p' shop/aiv.toml
+aivk form pages/pages --project shop
 cat shop/src/screen.aivl
 ```
 
 ```output
-[web.ui]
-view = "screen.view"
-update = "screen.update"
-shared = true
-multiline = ["body"]
+view=screen.view
+update=screen.update
+row=none
+shared=true
+multiline=body
 view page Summary =
   title = Field(style: "field", name: "title", label: "Page title", value: page.title, hint: "")
   body = Area(style: "area", name: "body", label: "Page text", value: page.body, hint: "Up to 4,096 UTF-8 bytes")
@@ -44,7 +44,7 @@ view page Summary =
 update page Summary edit Edit = Summary(title: edit.title, body: edit.body, stage: edit.stage)
 ```
 
-`view` receives the fields that a member can read, and returns the page. The values that it builds come from the module [aiv/ui](aiv-ui.md): `Box`, `Text`, `Field` and so on. `update` receives the page as it was and what the person wrote, and returns the new one. Both functions are pure.
+The form has the name of the service, `pages`. `view` receives the fields that a member can read, and returns the page. The values that it builds come from the module [aiv/ui](aiv-ui.md): `Box`, `Text`, `Field` and so on. `update` receives the page as it was and what the person wrote, and returns the new one. Both functions are pure.
 
 You do not write HTML. The service does, so a title with `<script>` in it is shown as text and never runs.
 
@@ -81,7 +81,7 @@ When two people save different fields, both changes stay. When they save the sam
 
 ## A list of pages
 
-If you add `row = "screen.row"` to `[web.ui]`, the service also shows a list of the records that the person may read, 20 at a time. `row` is a function that builds one line of that list.
+If you fill in `aivk form pages/pages row=screen.row`, the service also shows a list of the records that the person may read, 20 at a time. `row` is a function that builds one line of that list.
 
 ## What it does not do
 

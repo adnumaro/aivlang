@@ -4,6 +4,8 @@ use std::{fs, path::Path, process::Command};
 
 const CANARY: &str = "never-copy-an-operator-setting";
 
+mod projects;
+
 fn run(dir: &Path, args: &[&str], success: bool) -> String {
     let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .current_dir(dir)
@@ -64,7 +66,7 @@ fn count_the_request_separately_from_the_generated_program() {
         let generated = encoder.encode_ordinary(&source).len();
         let annotated = encoder.encode_ordinary(&explicit).len();
         println!("{name} new={generate} dev={start} explicit={annotated} generated={generated}");
-        assert_eq!((generate, start, annotated, generated), (8, 6, 276, 270));
+        assert_eq!((generate, start, annotated, generated), (8, 6, 267, 261));
     }
 }
 
@@ -76,20 +78,23 @@ fn web_starter_is_a_checked_two_module_application() {
     let app = dir.path().join(name);
     let manifest = fs::read_to_string(app.join("aiv.toml")).unwrap();
     let config = manifest.parse::<toml::Table>().unwrap();
-    for key in ["entry", "modules"] {
+    assert_eq!(config["entry"].as_str(), Some("task"));
+    // Who sees what is a contract, and the starter fills its forms.
+    for key in ["access", "web"] {
         assert!(!config.contains_key(key), "{key}");
     }
-    assert_eq!(config["web"]["service"].as_str(), Some("task"));
     assert_eq!(
-        json!(config["web"]["queries"]["estimate"]),
-        json!(["effort", "status"])
+        projects::forms(&app),
+        ["access/task", "queries/estimate", "web/tasks"]
     );
+    let reads = projects::listing(&app, "queries/estimate");
+    assert!(reads.contains("\nreads=effort, status\n"), "{reads}");
     assert!(
         !fs::read_to_string(app.join("src/domain.aivl"))
             .unwrap()
             .contains("Summary")
     );
-    assert_eq!(fs::read_dir(&app).unwrap().count(), 7);
+    assert_eq!(fs::read_dir(&app).unwrap().count(), 8);
     assert_eq!(fs::read_dir(app.join("src")).unwrap().count(), 2);
     for file in [
         "aiv.toml",
@@ -183,7 +188,7 @@ fn ui_starter_matches_the_editor_and_needs_no_optional_packages() {
         assert!(!fs::read_to_string(app.join(file)).unwrap().contains(CANARY));
     }
     // The Kit provides aiv/ui. The starter needs no local copy or deployment inputs.
-    assert_eq!(fs::read_dir(&app).unwrap().count(), common.len() + 2);
+    assert_eq!(fs::read_dir(&app).unwrap().count(), common.len() + 3);
     assert_eq!(
         fs::read_dir(app.join("src")).unwrap().count(),
         sources.len() - 1
@@ -221,7 +226,7 @@ fn ui_compatibility_is_closed_and_only_changes_presentation() {
     let manifest = root.join("aiv.toml");
     let config = fs::read_to_string(&manifest).unwrap();
     let set = |value: &str| {
-        fs::write(&manifest, format!("{config}\ncompatibility = {value}\n")).unwrap();
+        fs::write(&manifest, format!("{config}\n[ui]\ncompatibility = {value}\n")).unwrap();
     };
     let mut report = inspect(&root, "--json");
     assert_eq!(report["web"]["ui"]["compatibility"], "baseline");

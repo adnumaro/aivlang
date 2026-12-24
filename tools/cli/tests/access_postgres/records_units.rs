@@ -42,11 +42,6 @@ test_clock = true
 change = "pool.change"
 "#;
     fs::write(
-        project.join("aiv.toml"),
-        manifest.replace("aiv_pool", &f.login),
-    )
-    .unwrap();
-    fs::write(
         src.join("domain.aivl"),
         "Pool(quota Int)
 Load(weight Int)
@@ -71,6 +66,7 @@ change slot Slot pool Pool old Load input Amount =
 "#,
     )
     .unwrap();
+    projects::manifest(&project, &manifest.replace("aiv_pool", &f.login));
     deploy_records(f, project).0
 }
 

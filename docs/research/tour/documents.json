@@ -4,9 +4,10 @@
     "title": "Connect two lists in a single change",
     "intro": "A conference has tracks and talks. Every talk needs a track and a positive duration. The host checks links. Aiv decides whether the duration is valid.",
     "source": "main event Event = valid(event.talks)\n\nvalid talks List(Talk) = case talks\n  [] -> True\n  [t, ..rest] -> t.minutes > 0 && valid(rest)\n",
-    "manifest": "[web]\nservice = \"main\"\nbase = \"/events\"\ncollection = true\n\n[web.collections.tracks]\nlimit = 8\nwrite = \"editor\"\n\n[web.collections.talks]\nlimit = 32\nwrite = \"editor\"\nrefs = { track = \"tracks\" }\n\n[access]\nmember = [\"name\", \"tracks\", \"talks\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "Track(id String, name String)\nTalk(id String, track String, minutes Int)\nEvent(name String, tracks List(Track), talks List(Talk))\n"
+      "src/domain.aivl": "Track(id String, name String)\nTalk(id String, track String, minutes Int)\nEvent(name String, tracks List(Track), talks List(Talk))\n",
+      "contracts.sh": "aivk form access/event name=member tracks=member talks=member\naivk form web/events list=true\naivk form collections/tracks limit=8 write=editor\naivk form collections/talks limit=32 write=editor refs='track tracks'\n"
     },
     "route": "POST /events/{key}/changes",
     "lines": [
@@ -34,24 +35,24 @@
     "operations": [
       {
         "id": "linked-reference",
-        "file": "aiv.toml",
+        "file": "contracts.sh",
         "title": "Declare a required reference",
-        "canonical": "refs = { track = \"tracks\" }",
-        "note": "Map the source field on Talk to a declared collection on Event.",
+        "canonical": "refs='track tracks'",
+        "note": "Name the field of Talk and then the list of Event that it points to.",
         "variants": [
           {
-            "code": "refs = { track = \"talks\" }",
             "kind": "different",
+            "code": "refs='track talks'",
             "note": "The target is now a talk ID in the same list."
           },
           {
-            "code": "refs = { track = \"Track\" }",
             "kind": "rejected",
-            "error": "H001"
+            "code": "refs='track Track'",
+            "error": "U003"
           },
           {
-            "code": "refs = { minutes = \"tracks\" }",
             "kind": "rejected",
+            "code": "refs='minutes tracks'",
             "error": "H001"
           }
         ]
@@ -101,14 +102,15 @@
     "title": "Give each track its own revision",
     "intro": "Add speaker profiles. A talk belongs to one track and can link to a speaker. Two tracks can change independently while sharing a speaker.",
     "source": "main event Event = fits(event.talks,90)\n\nfits talks List(Talk) left = case talks\n  [] -> True\n  [t, ..rest] if t.minutes > 0 && t.minutes <= left -> fits(rest,left - t.minutes)\n  _ -> False\n",
-    "manifest": "[web]\nservice = \"main\"\nbase = \"/events\"\ncollection = true\ndocuments = [\"tracks\", \"speakers\"]\n\n[web.collections.tracks]\nlimit = 8\nwrite = \"editor\"\n\n[web.collections.speakers]\nlimit = 64\nwrite = \"editor\"\n\n[web.collections.talks]\nlimit = 32\nwrite = \"editor\"\nrefs = { track = \"tracks\", speaker = \"speakers\" }\n\n[access]\nmember = [\"name\", \"tracks\", \"talks\", \"speakers\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
-      "src/domain.aivl": "Track(id String, name String)\nSpeaker(id String, name String)\nTalk(id String, track String, speaker Result(String, Nil), minutes Int)\nEvent(name String, tracks List(Track), talks List(Talk), speakers List(Speaker))\n"
+      "src/domain.aivl": "Track(id String, name String)\nSpeaker(id String, name String)\nTalk(id String, track String, speaker Result(String, Nil), minutes Int)\nEvent(name String, tracks List(Track), talks List(Talk), speakers List(Speaker))\n",
+      "contracts.sh": "aivk form access/event name=member tracks=member talks=member speakers=member\naivk form web/events list=true\naivk form collections/tracks limit=8 write=editor document=true\naivk form collections/speakers limit=64 write=editor document=true\naivk form collections/talks limit=32 write=editor refs='speaker speakers, track tracks'\n"
     },
     "route": "POST /events/{key}/tracks/{item}/changes",
     "lines": [
       [
-        "documents",
+        "document=true",
         "Start in a fresh namespace. Create event metadata first. Then create each root at version zero with its local children."
       ],
       [
@@ -131,24 +133,24 @@
     "operations": [
       {
         "id": "document-owner",
-        "file": "aiv.toml",
+        "file": "contracts.sh",
         "title": "Choose the owning document",
-        "canonical": "refs = { track = \"tracks\", speaker = \"speakers\" }",
+        "canonical": "refs='speaker speakers, track tracks'",
         "note": "The compiler infers the owner from the sole required reference to a root.",
         "variants": [
           {
-            "code": "refs = { track = \"tracks\", speaker = \"speakers\" }\nwithin = \"track\"",
             "kind": "sugar",
+            "code": "refs='speaker speakers, track tracks' within=track",
             "note": "Explicit within names the same required field on Talk."
           },
           {
-            "code": "refs = { track = \"tracks\", speaker = \"speakers\" }\nwithin = \"speaker\"",
             "kind": "rejected",
+            "code": "refs='speaker speakers, track tracks' within=speaker",
             "error": "H001"
           },
           {
-            "code": "refs = { track = \"tracks\", speaker = \"speakers\" }\nwithin = \"tracks\"",
             "kind": "rejected",
+            "code": "refs='speaker speakers, track tracks' within=tracks",
             "error": "H001"
           }
         ]
@@ -197,9 +199,10 @@
     "title": "Share a live editing room",
     "intro": "In this smaller project each track has a name and a venue. The room reports presence and revisions. The application still validates each proposed change.",
     "source": "main event Event = case event.tracks\n  [] -> True\n  [track] -> track.name != \"\" && track.venue != \"\"\n  _ -> False\n",
-    "manifest": "[web]\nservice = \"main\"\nbase = \"/events\"\ncollection = true\ndocuments = [\"tracks\"]\ncollaborate = [\"tracks\"]\nshards = [\"east\", \"west\"]\n\n[web.collections.tracks]\nlimit = 8\nwrite = \"editor\"\n\n[access]\nmember = [\"name\", \"tracks\"]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\nshards = [\"east\", \"west\"]\n",
     "files": {
-      "src/domain.aivl": "Track(id String, name String, venue String)\nEvent(name String, tracks List(Track))\n"
+      "src/domain.aivl": "Track(id String, name String, venue String)\nEvent(name String, tracks List(Track))\n",
+      "contracts.sh": "aivk form access/event name=member tracks=member\naivk form web/events list=true\naivk form collections/tracks limit=8 write=editor document=true rooms=true\n"
     },
     "route": "GET /events/{key}/tracks/{item}/events",
     "lines": [
@@ -232,19 +235,19 @@
       {
         "id": "track-room",
         "title": "Enable presence for tracks",
-        "file": "aiv.toml",
-        "canonical": "collaborate = [\"tracks\"]",
-        "note": "Select a list of document roots for rooms. Read access controls presence. Writes still need the declared role.",
+        "file": "contracts.sh",
+        "canonical": "rooms=true",
+        "note": "Give each list its own rooms. Read access controls presence. Writes still need the declared role.",
         "variants": [
           {
-            "code": "collaborate = true",
             "kind": "rejected",
-            "error": "A000"
+            "code": "rooms=yes",
+            "error": "U003"
           },
           {
-            "code": "collaborate = [\"venue\"]",
             "kind": "rejected",
-            "error": "H001"
+            "code": "room=true",
+            "error": "U002"
           }
         ]
       },

@@ -4,6 +4,8 @@ use std::{fs, path::Path, process::Command};
 
 const CANARY: &str = "synthetic-bundle-secret";
 
+mod projects;
+
 fn bundle(project: impl AsRef<Path>, dest: &Path) -> Command {
     let mut cmd = aivlang::beam_command(env!("CARGO_BIN_EXE_aivk"), &[]);
     cmd.arg("bundle")
@@ -50,14 +52,9 @@ fn requires_postgres_and_a_new_destination() {
 
 #[test]
 fn ui_archive_contains_only_the_selected_stylesheet() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = projects::example("editor");
     let root = dir.path();
-    let source = Path::new("../../examples/editor");
-    fs::create_dir(root.join("src")).unwrap();
-    for file in ["src/page.aivl", "src/domain.aivl", "src/screen.aivl"] {
-        fs::copy(source.join(file), root.join(file)).unwrap();
-    }
-    let config = fs::read_to_string(source.join("aiv.toml")).unwrap();
+    let config = fs::read_to_string(root.join("aiv.toml")).unwrap();
     let probe = r#"
         {ok, Sections} = escript:extract("app.escript", []),
         {archive, Archive} = lists:keyfind(archive, 1, Sections),
@@ -71,7 +68,7 @@ fn ui_archive_contains_only_the_selected_stylesheet() {
         Modern = binary:match(Css, <<"@container">>) =/= nomatch,
         Modern = binary:match(Css, <<"container-type: inline-size">>) =/= nomatch,
         halt()."#;
-    for (profile, setting) in [("baseline", ""), ("modern", "compatibility = 'modern'")] {
+    for (profile, setting) in [("baseline", ""), ("modern", "[ui]\ncompatibility = 'modern'")] {
         fs::write(root.join("aiv.toml"), format!("{config}\n{setting}\n")).unwrap();
         let dest = root.join(profile);
         let built = bundle(root, &dest).output().unwrap();
@@ -135,16 +132,8 @@ fn linker_accepts_otp_but_refuses_a_dependency_available_only_on_the_builder() {
 
 #[test]
 fn relocated_service_needs_no_project_files_or_external_libraries() {
-    let source = tempfile::tempdir().unwrap();
+    let source = projects::example("tasks");
     let root = source.path();
-    fs::create_dir(root.join("src")).unwrap();
-    for file in ["aiv.toml", "src/task.aivl", "src/domain.aivl"] {
-        fs::copy(
-            Path::new("../../examples/tasks").join(file),
-            root.join(file),
-        )
-        .unwrap();
-    }
     fs::create_dir(root.join("build")).unwrap();
     for file in [
         ".env",

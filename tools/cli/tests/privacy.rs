@@ -61,7 +61,7 @@ fn protected_entries_require_both_encryption_and_a_postgres_login() {
     let path = dir.path().join("aiv.toml");
     let manifest = fs::read_to_string(&path).unwrap();
     let base = manifest.split_once("[encryption]").unwrap().0;
-    for incomplete in ["", SEAL, LOGIN, "[encryption.visible]\nsubjects='email'\n"] {
+    for incomplete in ["", SEAL, LOGIN] {
         fs::write(&path, format!("{base}{incomplete}")).unwrap();
         let out = kit(&dir, "check").arg("--json").output().unwrap();
         assert!(

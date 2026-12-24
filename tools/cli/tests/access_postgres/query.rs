@@ -10,9 +10,10 @@ fn add_preview(project: &Path) {
         .replace(
             r#""main", "estimate""#,
             r#""main", "estimate", "module_info""#,
-        )
-        .replace("[web.post]", "[web.post]\npreview = \"task.module_info\"");
+        );
     fs::write(manifest, config).unwrap();
+    let values = ["operation=task.module_info", "reads=effort, status"];
+    projects::fill(project, "queries/preview", &values);
     let append = |file: &str, text: &str| {
         let mut f = OpenOptions::new()
             .append(true)

@@ -18,6 +18,17 @@ This is the canonical version history for the language, compiler, Kit and runtim
   - A lookup has the fields `Pending.lookup`, `Pending.lookup_key`, `Pending.lookup_request` and `Pending.lookup_settle`.
   - The signature of an outside service covers every form of the project. The review shows what changed in one.
 
+- Who reads a field and what a web service offers are contracts with forms, and `aiv.toml` holds none of it. The Kit refuses `[access]`, `[web]` and `[encryption.visible]` and names the form that takes the place of each.
+  - `aivk form access/page title=member content=editor` names the lowest reader of each field of the record `Page`. Without a value the form lists every field, and one that nobody mentions belongs to the owner. The fields that SQL sees in plain text are a list of their own, as in `sql.plaintext=status`. A publication is `publish.field=status publish.minimum=2`.
+  - `aivk form web/pages list=false` offers the record under `/pages`. `list=true` adds the list of keys, and `owned=2` gives each person two records of their own.
+  - `aivk form queries/length operation=page.length reads=title` offers a function. `reads` names the fields that the function gets, and the Kit makes their type unless the program declares one.
+  - `aivk form collections/nodes limit=64 write=editor refs='flow flows'`, `aivk form records/tasks create=project.create` and `aivk form pages/pages view=screen.view update=screen.update` hold what the tables with these names held. A list says `document=true` and `rooms=true` in its own form.
+  - `aivk form visible/books columns=id,title` names the columns that SQL may show.
+  - The short entry `web.service` is gone, so every project names `entry` and `[modules]`. The servers of a service with several of them are `shards` and `rebalance` under `[postgres]`, and `compatibility` stands under `[ui]`.
+  - `aivk check-rule` names a changed setting by its form, as in `records/tasks.write`.
+
+- If a form is still open, the message has the command that fills it, as in `Fill it with aivk form collections/books limit=..`
+
 ## 0.3.0-dev.28
 
 - `aivk check` also refuses definitions without parameters that need each other through a condition, with the code `T006`. For `tide = "tide of " <> moon` and a `moon` that uses `tide` in one of its rows it says `tide always uses moon, and moon uses tide behind a condition. A definition without parameters takes the same rows each time. So either moon never uses tide, or neither ever gives a value. Remove one of these uses.` Until now the check accepted such a program. If the row applied, the run failed with `needs_itself`. If it did not apply, the program worked, and now it needs the row taken out.

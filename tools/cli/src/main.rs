@@ -585,7 +585,7 @@ enum Action {
         /// Transaction namespace in AIV_DATABASE_URL. Uses the BEAM connection pool.
         #[arg(long, conflicts_with = "workers")]
         postgres: Option<String>,
-        /// Private HTTPS deployment file (absolute path). Only for guarded [web] services.
+        /// Private HTTPS deployment file (absolute path). Only for guarded web services.
         #[arg(long, requires = "postgres", value_name = "FILE")]
         https: Option<PathBuf>,
         #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(1..=64))]
@@ -1186,7 +1186,7 @@ let row = row.iter().map(|effect| Name(effect).into());
             {
                 return Err(Diagnostic::project(
                     "I004",
-                    "--https requires a guarded [web] service and an absolute deployment file path.",
+                    "--https requires a web service with roles and an absolute deployment file path.",
                 ));
             }
             let artifact = bundle.build(root, &app)?;

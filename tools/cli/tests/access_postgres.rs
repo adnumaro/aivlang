@@ -6,6 +6,7 @@ mod grant_load;
 #[path = "access_postgres/issuer.rs"]
 mod issuer;
 mod observer;
+mod projects;
 #[path = "access_postgres/publication.rs"]
 mod publication;
 #[path = "access_postgres/recipient.rs"]

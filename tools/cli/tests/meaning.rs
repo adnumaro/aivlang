@@ -1,5 +1,6 @@
 //! A program that checks means what its author reads, and a finished line never picks
 //! one of two readings.
+mod projects;
 use serde_json::Value;
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -924,6 +925,7 @@ fn the_host_keeps_an_annotation_that_the_equation_does_without() {
     for file in ["aiv.toml", "src/domain.aivl", "src/task.aivl"] {
         fs::copy(deadlock.join(file), dir.path().join(file)).unwrap();
     }
+    projects::copy(&deadlock.join("contracts"), &dir.path().join("contracts"));
     let path = dir.path().join("src/task.aivl");
     let source = fs::read_to_string(&path).unwrap();
     let source = source.replace(
