@@ -1,0 +1,23 @@
+tools/cli/src/runtime.rs
+  s_6078c3192aa5e3::t_29ae49854b5438 356
+runtime/beam/worker.erl
+  s_6078c3192aa5e3::t_29ae49854b5438 8,14-15,21-22
+runtime/beam/src/lib.rs
+  s_6078c3192aa5e3::t_29ae49854b5438 41-46,51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "420c9e2f327cbc0c0f72902f98dd25a3f64ea099",
+  "prompts": {},
+  "sessions": {
+    "s_6078c3192aa5e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03d07baa-62a8-44d6-b6ae-fdc57a35bafc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
