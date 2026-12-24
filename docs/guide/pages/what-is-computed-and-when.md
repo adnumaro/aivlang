@@ -290,7 +290,9 @@ left!Read = case store.get("seats")
 
 ## On the other targets
 
-A program for [the browser](browser-clients.md) or for [Linux ARM64](linux-arm64.md) computes a value again at each use. There it helps to use the name once and to pass the value on as a parameter.
+In a program for [the browser](browser-clients.md), a definition without parameters is computed once too. The first use computes the value and keeps it as long as the page is open. That includes a list or a record that is written out, because JavaScript would build it again at each use.
+
+A program for [Linux ARM64](linux-arm64.md) computes a value again at each use. There it helps to use the name once and to pass the value on as a parameter.
 
 ## In short
 

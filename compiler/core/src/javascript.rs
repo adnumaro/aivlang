@@ -106,6 +106,7 @@ pub struct Generator<'a> {
     /// Relative path to the module, surrounded in `"`s to make it a string, and with `\`s escaped
     /// to `\\`.
     src_path: EcoString,
+    kept: &'a HashSet<String>,
 }
 
 impl<'a, 'doc> Generator<'a> {
@@ -119,6 +120,7 @@ impl<'a, 'doc> Generator<'a> {
             src: _,
             path: _,
             project_root,
+            kept,
         } = config;
         let current_module_name_segments_count = module.name.split('/').count();
 
@@ -148,6 +150,7 @@ impl<'a, 'doc> Generator<'a> {
                 None
             },
             stdlib_package,
+            kept,
         }
     }
 
@@ -1226,8 +1229,37 @@ impl<'a, 'doc> Generator<'a> {
             function.arguments.as_slice(),
         );
 
+        // The first use computes the value and leaves a function that returns it. No name
+        // of a program has a `$` at the start or before a letter.
+        let (once, body) = if self.kept.contains(name.as_str()) {
+            let once = docvec![
+                arena,
+                eco_format!("let {name}$once = () => {{"),
+                docvec![
+                    arena,
+                    LINE_DOCUMENT,
+                    "const $value = (() => {",
+                    docvec![arena, LINE_DOCUMENT, body].nest(arena, INDENT),
+                    LINE_DOCUMENT,
+                    "})();",
+                    LINE_DOCUMENT,
+                    eco_format!("{name}$once = () => $value;"),
+                    LINE_DOCUMENT,
+                    "return $value;",
+                ]
+                .nest(arena, INDENT),
+                LINE_DOCUMENT,
+                "};",
+                LINE_DOCUMENT,
+            ];
+            (once, eco_format!("return {name}$once();").to_doc(arena))
+        } else {
+            (EMPTY_DOCUMENT, body)
+        };
+
         Some(docvec![
             arena,
+            once,
             function_doc,
             function_source_mapping,
             head,
@@ -1346,6 +1378,8 @@ pub struct ModuleConfig<'a> {
     pub stdlib_package: StdlibPackage,
     pub path: &'a Utf8Path,
     pub project_root: &'a Utf8Path,
+    /// The functions without parameters whose value the program computes once.
+    pub kept: &'a HashSet<String>,
 }
 
 pub fn module(config: ModuleConfig<'_>) -> (String, Option<SourceMap>) {

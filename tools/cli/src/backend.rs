@@ -2,12 +2,13 @@
 //! so Aiv can verify the typed tree before generating code.
 use crate::{
     Diagnostic,
+    effects::is_constructor,
     equations::{annotations, names, owned},
 };
 use aiv_core::{
     Error,
     analyse::{ModuleAnalyzerConstructor, TargetSupport},
-    ast::{Statement, TypedExpr, TypedModule, UntypedModule},
+    ast::{Statement, TypedExpr, TypedFunction, TypedModule, UntypedModule},
     build::{Origin, Outcome, Target},
     config::PackageConfig,
     error::FailedModule,
@@ -16,7 +17,6 @@ use aiv_core::{
     warning::{TypeWarningEmitter, WarningEmitter},
 };
 use aiv_transition::show::Message;
-use crate::effects::is_constructor;
 use camino::{Utf8Path, Utf8PathBuf};
 use erlang_generation::{ErlangModuleName, ErlangSourceBuilder};
 use src_span::LineNumbers;
@@ -241,16 +241,41 @@ pub fn generate(module: &TypedModule, effects: &crate::Effects) -> String {
     generate_with_features(module, effects).0
 }
 
-/// The definitions whose value a program computes once: without parameters, without
-/// effects and not written out. Aiv's own modules have no entry in the effects.
-pub(crate) fn kept(module: &TypedModule, effects: &crate::Effects) -> HashSet<String> {
-    let kept = module.definitions.functions.iter().filter_map(|f| {
+/// The definitions without parameters and without effects, which a program computes at
+/// most once. Aiv's own modules have no entry in the effects.
+fn pure<'a>(
+    module: &'a TypedModule,
+    effects: &crate::Effects,
+) -> impl Iterator<Item = (&'a str, &'a TypedFunction)> {
+    module.definitions.functions.iter().filter_map(|f| {
         let (_, name) = f.name.as_ref()?;
-        let pure = effects.get(&format!("{}.{name}", module.name))?.is_empty();
-        let out = matches!(f.body.as_slice(), [Statement::Expression(e)] if written_out(e));
-        (pure && f.arguments.is_empty() && !out).then(|| name.to_string())
+        let row = effects.get(&format!("{}.{name}", module.name))?;
+        (row.is_empty() && f.arguments.is_empty()).then_some((name.as_str(), f))
+    })
+}
+
+/// Those that the other targets have to keep. They build a list or a record again at each
+/// use, also one that is written out. Only a single number or string is ready there.
+#[cfg(feature = "javascript")]
+pub(crate) fn values(module: &TypedModule, effects: &crate::Effects) -> HashSet<String> {
+    use TypedExpr::{Float, Int, String};
+    let kept = pure(module, effects).filter(|(_, f)| {
+        !matches!(
+            f.body.as_slice(),
+            [Statement::Expression(
+                Int { .. } | Float { .. } | String { .. }
+            )]
+        )
     });
-    kept.collect()
+    kept.map(|(name, _)| name.to_owned()).collect()
+}
+
+/// Those that a program for the Erlang virtual machine has to keep. The others are literals.
+pub(crate) fn kept(module: &TypedModule, effects: &crate::Effects) -> HashSet<String> {
+    let kept = pure(module, effects).filter(
+        |(_, f)| !matches!(f.body.as_slice(), [Statement::Expression(e)] if written_out(e)),
+    );
+    kept.map(|(name, _)| name.to_owned()).collect()
 }
 
 /// Whether a value names no definition and calls nothing. The Erlang compiler makes a
@@ -310,9 +335,14 @@ mod tests {
             .map(|(name, code)| (name.clone(), parse(name, code).unwrap()))
             .collect();
         let (modules, _) = infer(&names, parsed, &sources, Target::Erlang, None).unwrap();
-        assert!(generate(&modules["domain/item"], &Default::default()).contains("-module(aivapp@@domain@item)."));
+        assert!(
+            generate(&modules["domain/item"], &Default::default())
+                .contains("-module(aivapp@@domain@item).")
+        );
         assert!(generate(&modules["app"], &Default::default()).contains("-export([main/0])."));
-        assert!(generate(&modules["app"], &Default::default()).contains("aivapp@@domain@item:item()"));
+        assert!(
+            generate(&modules["app"], &Default::default()).contains("aivapp@@domain@item:item()")
+        );
     }
 
     #[test]

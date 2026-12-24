@@ -328,3 +328,56 @@ fn a_private_term_that_only_the_output_holds_is_refused() {
         assert_eq!(fs::read_dir(dir.path().join("build")).unwrap().count(), 0);
     }
 }
+
+/// The first use computes the value, and every later one returns the same object. Node runs
+/// the client here, as for the site.
+#[cfg(feature = "javascript")]
+#[test]
+fn a_client_computes_a_value_once() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("src/shared")).unwrap();
+    fs::write(
+        root.join("aiv.toml"),
+        "entry='app'\n[modules.app]\nexports=['main','value','delete','pair','nothing','deep','title','of']\nimports=['shared/seats']\n[modules.'shared/seats']\nexports=['all']\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/shared/seats.aivl"),
+        "all = count(1000, [])\ncount n acc = case n\n  0 -> acc\n  _ -> count(n - 1, [n, ..acc])\n",
+    )
+    .unwrap();
+    // `value` and `delete` are names that the generated code or JavaScript could take.
+    fs::write(
+        root.join("src/app.aivl"),
+        "main = #(value, seats.all)\nvalue = title <> \"!\"\ndelete = #(value, 1)\npair = #(\"A\", 1)\nnothing = none(3)\nnone n = case n\n  0 -> Nil\n  _ -> none(n - 1)\ndeep = down(1000000)\ndown n = case n\n  0 -> 0\n  _ -> 1 + down(n - 1)\ntitle = \"Board\"\nof n = #(title, n)\n",
+    )
+    .unwrap();
+    success(root);
+    fs::write(
+        root.join("try.mjs"),
+        r#"import assert from "node:assert/strict";
+import * as app from "./build/js/app.mjs";
+import * as seats from "./build/js/shared/seats.mjs";
+const once = name => assert.equal(app[name](), app[name]());
+assert.equal(app.value(), "Board!");
+assert.deepEqual(app.pair(), ["A", 1]);
+const [remove] = Object.keys(app).filter(name => name.startsWith("delete"));
+assert.deepEqual(app[remove](), ["Board!", 1]);
+["main", "pair", remove].forEach(once);
+assert.equal(app.main()[1], seats.all());
+assert.equal(app.nothing(), undefined);
+// A function with a parameter builds its result in each call.
+assert.notEqual(app.of(1), app.of(1));
+// A value that fails is not kept.
+for (const _ of [1, 2]) assert.throws(() => app.deep(), RangeError);
+console.log("ok");
+"#,
+    )
+    .unwrap();
+    let run = Command::new("node").arg("try.mjs").current_dir(root).output();
+    let run = run.unwrap();
+    assert!(run.status.success(), "{run:?}");
+    let code = fs::read_to_string(root.join("build/js/app.mjs")).unwrap();
+    assert_eq!(code.matches("$once = () => {").count(), 6, "{code}");
+}

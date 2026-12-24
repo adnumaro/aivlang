@@ -8,6 +8,7 @@ use aiv_core::{
     type_::Warning,
 };
 use camino::Utf8Path;
+use std::collections::HashSet;
 
 pub use aiv_core::javascript::PRELUDE;
 
@@ -29,7 +30,12 @@ pub struct UnsafeInteger {
 }
 
 /// Emit a module checked for the JavaScript target, preserving source locations.
-pub fn emit(module: &TypedModule, source: &str) -> Result<String, UnsafeInteger> {
+/// `kept` names the functions without parameters whose value is computed once.
+pub fn emit(
+    module: &TypedModule,
+    source: &str,
+    kept: &HashSet<String>,
+) -> Result<String, UnsafeInteger> {
     for warning in &module.type_info.warnings {
         if let Warning::JavaScriptIntUnsafe { location }
         | Warning::JavaScriptBitArrayUnsafeInt { location, .. } = warning
@@ -49,6 +55,7 @@ pub fn emit(module: &TypedModule, source: &str) -> Result<String, UnsafeInteger>
         stdlib_package: StdlibPackage::Missing,
         path: &module.type_info.src_path,
         project_root: Utf8Path::new(""),
+        kept,
     });
 
     Ok(link_runtime(&module.name, &output))

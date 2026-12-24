@@ -107,6 +107,7 @@ fn compile(source: &str) -> Result<String, Diagnostic> {
         stdlib_package: StdlibPackage::Missing,
         path: &module.type_info.src_path,
         project_root: Utf8Path::new(""),
+        kept: &Default::default(),
     });
     if js
         .lines()
