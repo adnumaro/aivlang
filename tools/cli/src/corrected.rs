@@ -244,6 +244,13 @@ impl Corrections {
         }
     }
 
+    /// A refusal that comes after the check, while the files still have their own text.
+    #[cfg(any(feature = "native", feature = "javascript"))]
+    pub(crate) fn refused(&self, error: Diagnostic, sources: &mut Sources) -> Diagnostic {
+        self.undo(sources);
+        self.on_disk(error)
+    }
+
     pub(crate) fn undo(&self, sources: &mut Sources) {
         if self.any() {
             sources.extend(self.written.clone());

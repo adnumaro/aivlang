@@ -12,6 +12,7 @@ use std::{
 const APP: &str = "app.escript";
 
 pub(crate) fn build(
+    root: &Path,
     app: &Checked,
     plans: &infra::Bundle,
     out: &Path,
@@ -29,6 +30,7 @@ pub(crate) fn build(
             "Choose a new directory for --out. Existing paths will not be replaced.",
         ));
     }
+    app.corrections.write(root)?;
     let parent = out
         .parent()
         .filter(|p| !p.as_os_str().is_empty())

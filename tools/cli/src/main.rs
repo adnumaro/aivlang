@@ -906,9 +906,6 @@ fn execute(
             show::warn(note);
         }
     }
-    if matches!(cmd, Build { .. } | Bundle { .. }) {
-        app.corrections.write(root)?;
-    }
     #[cfg(feature = "server")]
     if matches!(
         cmd,
@@ -1099,16 +1096,19 @@ let row = row.iter().map(|effect| Name(effect).into());
                     "Native builds cannot include infrastructure plans.",
                 ));
             }
-            let dest = arm64::build(root, &app)?;
+            let dest = arm64::build(root, &app).map_err(|error| app.corrections.refused(error, sources))?;
+            app.corrections.write(root)?;
             show::whole(shown!["Built Linux ARM64 · ", at(&dest)]);
         }
         Build { .. } => {
+            runtime::portable(&app)?;
+            app.corrections.write(root)?;
             let dest = bundle.build(root, &app)?;
             show::whole(shown!["Built · ", at(&dest)]);
         }
         #[cfg(feature = "server")]
         Bundle { out, .. } => {
-            let dest = bundle::build(&app, bundle, out)?;
+            let dest = bundle::build(root, &app, bundle, out)?;
             show::whole(shown!["Bundled · ", at(&dest)]);
         }
         Run { postgres, .. } => runtime::run(&app, postgres.as_deref(), false)?,

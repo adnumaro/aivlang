@@ -13,7 +13,6 @@ type Result<T> = std::result::Result<T, Diagnostic>;
 
 pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<PathBuf> {
     let app = project::check_client(root, sources)?;
-    app.corrections.write(root)?;
     let dir = root.join("build");
     let dest = dir.join("js");
     if dir.is_symlink() || dest.is_symlink() {
@@ -30,18 +29,17 @@ pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Resu
     fs::write(next.join(javascript::RUNTIME), javascript::PRELUDE)?;
     fs::write(next.join("LICENCE"), javascript::LICENCE)?;
     for (name, module) in &app.modules {
-        let output = javascript::emit(module, &sources[name]).map_err(|error| {
-            Diagnostic::at(
-                "J002",
-                name,
-                error.offset,
-                "This integer exceeds JavaScript's safe precision.",
-            )
+        let output = javascript::emit(module, &sources[name]);
+        let output = output.map_err(|error| {
+            let why = "This integer exceeds JavaScript's safe precision.";
+            let error = Diagnostic::at("J002", name, error.offset, why);
+            app.corrections.refused(error, sources)
         })?;
         let path = next.join(format!("{name}.mjs"));
         fs::create_dir_all(path.parent().expect("module has an output directory"))?;
         fs::write(path, output)?;
     }
+    app.corrections.write(root)?;
     terms::directory(&next, "build/js")?;
     fs::write(next.join(MARKER), inventory(&next)?)?;
     let replace = dest.try_exists()?;

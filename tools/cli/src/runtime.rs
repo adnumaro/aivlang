@@ -486,17 +486,23 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
 }
 
 /// Extra maintenance entry points belong only in temporary operator workers.
+/// Whether this program runs on OTP.
+pub(crate) fn portable(app: &Checked) -> Result<(), Diagnostic> {
+    match crate::project::declares_machine(&app.policies) {
+        true => Err(Diagnostic::project(
+            "N001",
+            "Machine requires build --target aarch64-linux --freestanding.",
+        )),
+        false => Ok(()),
+    }
+}
+
 pub(crate) fn compile_with_admin(
     app: &Checked,
     dir: &Path,
     admin: &str,
 ) -> Result<PathBuf, Diagnostic> {
-    if crate::project::declares_machine(&app.policies) {
-        return Err(Diagnostic::project(
-            "N001",
-            "Machine requires build --target aarch64-linux --freestanding.",
-        ));
-    }
+    portable(app)?;
     let entry = backend::beam_name(&app.entry);
     let wrapper = match app.mode {
         Entry::Worker => aiv_runtime::worker(&entry),

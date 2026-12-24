@@ -236,7 +236,7 @@ fn types_spelling_and_effects_are_checked_before_publishing() {
     let root = dir.path();
     for (body, code) in [
         ("main = Model(3)", "T001"),
-        ("main =\n  True", "P007"),
+        ("main = true", "P007"),
         ("main!Print = 1", "J001"),
         ("main = 9007199254740993", "J002"),
     ] {
@@ -244,6 +244,26 @@ fn types_spelling_and_effects_are_checked_before_publishing() {
         refused(build(root).output().unwrap(), code);
     }
     assert!(!root.join("build/js").exists());
+}
+
+#[cfg(feature = "javascript")]
+#[test]
+fn a_build_leaves_the_corrections_only_if_the_client_can_run() {
+    let dir = client();
+    let root = dir.path();
+    let app = root.join("src/app.aivl");
+    // This refusal comes after the check, with the place in the file as it is.
+    let wrong = "main =\n  let n = 9007199254740993\n  n\n";
+    fs::write(&app, wrong).unwrap();
+    let out = build(root).output().unwrap();
+    let said = String::from_utf8_lossy(&out.stderr).into_owned();
+    refused(out, "J002");
+    assert!(said.contains("src/app.aivl:2:11\n"), "{said}");
+    assert!(said.contains("|   let n = 9007199254740993"), "{said}");
+    assert_eq!(fs::read_to_string(&app).unwrap(), wrong);
+    fs::write(&app, wrong.replace("9007199254740993", "7")).unwrap();
+    success(root);
+    assert_eq!(fs::read_to_string(&app).unwrap(), "main =\n  n = 7\n  n\n");
 }
 
 #[test]
