@@ -2,19 +2,21 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.19
 
-- The Kit accepts an `Int` where a `Float` or a `String` is expected, and `aivk build` writes it in that type. Until now it refused such a program with `T001`. `2 * 1.5` becomes `2.0 *. 1.5`, and `board("Lima", 2)` becomes `board("Lima", "2")` if `board` takes a string there. An `Int` that is no number in the source goes into a template, as in `f"$gate:d"`. It does not become a `Float`. Only native programs have a function for that, and a `Float` has 32 bits there. So `gate * 1.5` stays refused.
+In this version the Kit also accepts an `Int` where a `Float` or a `String` is expected.
 
-  An operator for `Int` with a `Float` beside it gets its point, so `2.5 * 2.0` becomes `2.5 *. 2.0`.
+- The Kit accepts an `Int` where a `Float` or a `String` is expected, and `aivk build` writes it in that type. Until now it refused such a program with `T001`. `2 * 1.5` becomes `2.0 *. 1.5`, and `board("Lima", 2)` becomes `board("Lima", "2")` if `board` takes a string there. Some `Int` values are not written as a number in the source, such as the variable `gate`. Where a `String` is expected, the Kit puts such a value into a template, as in `f"$gate:d"`. Where a `Float` is expected, the Kit does not convert it, so `gate * 1.5` stays refused. Only native programs have a function that converts an `Int` to a `Float`, and a `Float` has only 32 bits in those programs.
 
-  A program stays refused if something would get lost or if two corrections are possible. A `Float` never becomes an `Int` or a `String`, a `String` never becomes an `Int`, and a `Bool` becomes nothing else. In `2 *. 3` either the numbers or the operator can be wrong. If the function puts the value into a template of its own, as in `f"at $gate"`, either the call or the template can be. An `Int` inside a list or another type, as `[1, 2]` for a `List(Float)`, is not converted.
+  Operators for `Float` end in a point. If an operator for `Int` has a `Float` beside it, the Kit adds the point, so `2.5 * 2.0` becomes `2.5 *. 2.0`.
+
+  A program stays refused if something would get lost or if two corrections are possible. A `Float` never becomes an `Int` or a `String`, a `String` never becomes an `Int`, and a `Bool` becomes nothing else. In `2 *. 3`, either the numbers or the operator can be wrong. A call can also pass an `Int` to a function that puts it into a template, as in `f"at $gate"`. Then either the call or the template can be wrong. An `Int` inside a list or another type, as `[1, 2]` for a `List(Float)`, is not converted.
 
 - `aivk build` also writes the corrections of a program that only lacks the signature on a [contract](docs/guide/pages/contracts.md). It then refuses the program as before. So the operator signs the corrected files, and later builds have nothing left to correct in them. Any other refusal still means that a build writes nothing.
 
-- `a <> b` with two `Int` values has a message of its own, because its author can also mean `!=`.
+- `a <> b` with two `Int` values now has its own message, because the author may have meant `!=`.
 
-- Two texts are clearer. `P003` for a row that names a value now says how to write a function. The explanation of `F001` says what to do if `aivk build` prints it.
+- Two messages of the Kit are clearer. When a row can only name a value, `P003` now says how to write a function instead. The explanation of `F001` now says what to do if `aivk build` prints it.
 
 ## 0.3.0-dev.18
 

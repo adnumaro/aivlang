@@ -52,7 +52,7 @@ An underscore can separate digits. The prefixes `0x`, `0o` and `0b` write a numb
 
 Numbers with a fractional part. The point is required, so `2` is an `Int` and `2.0` is a `Float`.
 
-Where a program needs a `Float`, an integer that stands in the source becomes one if a `Float` can hold it exactly. The operator gets its point too:
+Where a program needs a `Float`, an integer written in the source becomes one if a `Float` can hold it exactly. The Kit also adds the point to the operator:
 
 ```aiv
 main!Print =
@@ -70,7 +70,7 @@ main!Print =
   _ -> print("no")
 ```
 
-A value that the program computes stays an `Int`, and a `Float` never becomes an `Int`:
+An `Int` that the program computes never becomes a `Float`, and a `Float` never becomes an `Int`:
 
 ```aiv
 main!Print =

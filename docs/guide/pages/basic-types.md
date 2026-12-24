@@ -89,7 +89,7 @@ main!Print =
   _ -> print("no")
 ```
 
-That works only for a number that stands in the program. A value that the program works out keeps its type:
+That works only for a number written in the program. The Kit does not turn a computed `Int` into a `Float`:
 
 ```aiv
 main!Print =
@@ -103,7 +103,7 @@ T001 · * takes two Int values, and *. two Float values. Write seats *. 1.5 == 4
   Then T001 at 2: Expected Float and found Int.
 ```
 
-A float never becomes an integer or a string by itself, because its fraction could get lost on the way.
+A float never becomes an integer by itself, because its fraction could get lost. It never becomes a string by itself either.
 
 Use `Int` for anything you count and for money in cents. A `Float` is not exact, as in most languages:
 

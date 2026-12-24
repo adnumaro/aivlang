@@ -1,10 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.18 · 24 December 2026**
+**0.3.0-dev.19 · 24 December 2026**
 
-**Unreleased work** · The Kit also accepts an `Int` where a `Float` or a `String` is expected, and `aivk build` writes it in that type.
-
-**New in this build** · The Kit accepts a program with a mistake if it knows the complete correction, no other one is possible and the correction does not decide what the program does. `aivk check` and `aivk run` say nothing about it, and `aivk build` writes the correction into the source files. A line that starts with `let` is corrected in this way. The [changelog](../../CHANGELOG.md) lists each change.
+**New in this build** · The Kit also accepts an `Int` where a `Float` or a `String` is expected, and `aivk build` writes it in that type: `2 * 1.5` becomes `2.0 *. 1.5`. A build now writes its corrections also when a program only lacks the signature on a contract. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
