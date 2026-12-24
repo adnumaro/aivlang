@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.20",
-  "fingerprint": "84a84765aeed8e85fb0b7ead51f2bb3c2fc805cb5dd197b21479650d3c8df300",
+  "fingerprint": "b8acff8a5a5c3a637472da2fb6f396ebaa942bfd77c429da4d6a72992e6c0652",
   "reference": {
     "api": {
       "available": {
@@ -885,8 +885,9 @@
         "code": "P003",
         "column": 3,
         "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
         "line": 4,
-        "message": "A row names one value, as in total = n + 1. Write a function as an equation of its own, from column one. Write label = \"Gate \" <> gate",
+        "message": "label has the type of its value. Leave String out if that is the type.",
         "ok": false
       }
     },
@@ -1660,14 +1661,7 @@
       "stdout": "Seat B7, gate 4 · $5\n"
     },
     "embed-name/2": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 16,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "This input is String. A slot takes a String, or an Int with :d. Write print(f\"Seat $seat, gate $gate:d\" <> \" · $5\")",
-        "ok": false
-      }
+      "stdout": "Seat B7, gate 4 · $5\n"
     },
     "embed-name/3": {
       "stdout": "Seat B7, gate 4 · $5\n"
@@ -1690,8 +1684,9 @@
         "code": "P003",
         "column": 10,
         "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
         "line": 4,
-        "message": "A template names a value as $seat. Write print(f\"Seat $seat, gate $gate:d\" <> \" · $5\")",
+        "message": "A template names a value as $seat. A String without f keeps {seat} as text.",
         "ok": false
       }
     },

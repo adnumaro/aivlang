@@ -490,12 +490,13 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
         let Some(rows) = readings else {
             return Err(Diagnostic::at("P012", module, *at, why));
         };
-        let below = rows.below.into_iter().map(|at| (at, rows.fresh.clone()));
+        let below = rows.below.iter();
+        let below = below.map(|at| (at.clone(), rows.fresh.clone()));
         let changes = std::iter::once((rows.row, rows.bind))
             .chain(below)
             .collect();
         let at = *at as usize;
-        return Err(respelled("P012", module, source, at, why, changes));
+        return Err(respelled("P012", module, source, at, why, changes).proposes(&rows.fresh));
     }
     let why = format!(
         "{value} {owner}. A pattern does not compare with it: here {value} is a new name that takes anything."

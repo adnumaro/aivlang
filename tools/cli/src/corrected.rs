@@ -137,7 +137,8 @@ fn rounds(
                     .iter()
                     .any(|edit| meets(&done.text, (module, *at), (&edit.module, edit.start)))
         };
-        if error.code == "T001" && likely.iter().any(joins) {
+        let text = error.code == "T001" && error.message.contains("String");
+        if text && likely.iter().any(joins) {
             return Err(None);
         }
         for edit in edits {
@@ -145,7 +146,8 @@ fn rounds(
                 *at = moved(*at, &edit);
             }
             if sure == Known::Likely {
-                let typed = error.code == "T001" || matches!(edit.to.as_str(), "<>" | "print");
+                let typed = matches!(error.code.as_str(), "T001" | "P004")
+                    || matches!(edit.to.as_str(), "<>" | "print");
                 let from = typed.then(|| edit.from.clone());
                 likely.push((edit.module.clone(), edit.start, from));
             }

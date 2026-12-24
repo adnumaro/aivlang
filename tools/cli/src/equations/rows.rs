@@ -310,7 +310,8 @@ impl<'a> Reader<'a> {
         Some(out)
     }
 
-    fn body(&self, range: Range<usize>) -> Option<Body> {
+    /// The same range without the braces around all of it.
+    fn unbraced(&self, range: Range<usize>) -> Range<usize> {
         use Token::*;
         let mut range = self.trim(range);
         let object = |i: usize| i > 0 && self.tokens[i - 1].1 == Hash;
@@ -321,39 +322,50 @@ impl<'a> Reader<'a> {
         {
             range = self.trim(range.start + 1..range.end - 1);
         }
+        range
+    }
+
+    /// `last` tells that the equation ends with this value.
+    fn body(&self, range: Range<usize>, last: bool) -> Option<Body> {
+        use Token::*;
+        let mut range = self.unbraced(range);
         if range.is_empty() {
             return None;
         }
-        // The last expression is the result, so `return` says nothing.
+        // The equation gives its last value, so `return` says nothing there. Before that it
+        // would leave out the rest.
         if word(&self.tokens[range.start]) == "return" && range.len() > 1 {
+            if !last {
+                return None;
+            }
             range = self.trim(range.start + 1..range.end);
         }
         match &self.tokens[range.start].1 {
-            Let => self.bindings(range),
+            Let => self.bindings(range, last),
             // `y = x + 1` beside the header or an arrow.
             Name { .. } | DiscardName { .. }
                 if matches!(self.tokens.get(range.start + 1), Some((_, Equal, _)))
                     && !self.compares(range.start + 1) =>
             {
-                self.bindings(range)
+                self.bindings(range, last)
             }
             // `if x > 1 -> "a"` is a row with a word too much.
-            If if self.row_arrow(range.clone()) => self.rows(range),
-            If => self.choice(range),
-            Case => self.case(range),
+            If if self.row_arrow(range.clone()) => self.rows(range, last),
+            If => self.choice(range, last, last),
+            Case => self.case(range, last),
             Name { name }
                 if matches!(name.as_str(), "match" | "switch")
                     && self.seam(range.start, range.start + 1) =>
             {
-                self.case(range)
+                self.case(range, last)
             }
             _ if self
                 .find(range.clone(), |i| self.tokens[i].1 == RArrow)
                 .is_some() =>
             {
-                self.rows(range)
+                self.rows(range, last)
             }
-            _ => match self.ternary(range.clone()) {
+            _ => match self.ternary(range.clone(), last) {
                 Some(body) => Some(body),
                 None => self.expression(range).map(Body::Expression),
             },
@@ -371,7 +383,7 @@ impl<'a> Reader<'a> {
     }
 
     /// `a ? b : c`. A `?` after a value is no hole.
-    fn ternary(&self, range: Range<usize>) -> Option<Body> {
+    fn ternary(&self, range: Range<usize>, last: bool) -> Option<Body> {
         use Token::*;
         let sign = self.find(range.clone(), |i| self.tokens[i].1 == Todo)?;
         let value = sign > range.start && ends(&self.tokens[sign - 1].1);
@@ -379,7 +391,7 @@ impl<'a> Reader<'a> {
         let condition = self.expression(range.start..sign).filter(|_| value)?;
         let first = self.expression(sign + 1..other)?;
         let mut rows = vec![(Some(condition), Body::Expression(first))];
-        match self.body(other + 1..range.end)? {
+        match self.body(other + 1..range.end, last)? {
             Body::Conditions(more) => rows.extend(more),
             last => rows.push((None, last)),
         }
@@ -407,7 +419,7 @@ impl<'a> Reader<'a> {
         next.is_some_and(|i| self.tokens[i].1 != NewLine)
     }
 
-    fn bindings(&self, range: Range<usize>) -> Option<Body> {
+    fn bindings(&self, range: Range<usize>, last: bool) -> Option<Body> {
         use Token::*;
         let start = range.start;
         let equal = self.find(start..range.end, |i| self.tokens[i].1 == Equal)?;
@@ -430,8 +442,8 @@ impl<'a> Reader<'a> {
                 && !continues(&self.tokens[next.start])
                 && self.column(next.start) <= column
         })?;
-        let value = self.body(equal + 1..end)?;
-        let (mut bindings, last) = match self.body(end..range.end)? {
+        let value = self.body(equal + 1..end, false)?;
+        let (mut bindings, last) = match self.body(end..range.end, last)? {
             Body::Bindings(bindings, last) => (bindings, last),
             last => (vec![], Box::new(last)),
         };
@@ -439,14 +451,17 @@ impl<'a> Reader<'a> {
         Some(Body::Bindings(bindings, last))
     }
 
-    /// `if a then b else c`, or with braces.
-    fn choice(&self, range: Range<usize>) -> Option<Body> {
+    /// `if a then b else c`, or with braces. `leaves` tells that every branch before this one
+    /// ends with a `return`, so the rest of the body can stand for the `else`.
+    fn choice(&self, range: Range<usize>, last: bool, leaves: bool) -> Option<Body> {
         use Token::*;
         let then = self.find(range.start + 1..range.end, |i| {
-            word(&self.tokens[i]) == "then" || self.tokens[i].1 == LeftBrace
+            matches!(word(&self.tokens[i]), "then" | "return")
+                || self.tokens[i].1 == LeftBrace
+                || self.starts_block(i)
         })?;
         let condition = self.expression(range.start + 1..then)?;
-        let from = then + usize::from(self.tokens[then].1 != LeftBrace);
+        let from = then + usize::from(word(&self.tokens[then]) == "then");
         let mut nested = 0;
         let mut other = None;
         let mut i = from;
@@ -464,16 +479,69 @@ impl<'a> Reader<'a> {
             }
             i = self.step(i);
         }
-        let other = other?;
-        let mut rows = vec![(Some(condition), self.body(from..other)?)];
-        match self.body(other + 1..range.end)? {
+        let end = match other {
+            Some(other) => other,
+            None => self.block(from..range.end)?,
+        };
+        let leaves = leaves && self.returns(from..end);
+        let mut rows = vec![(Some(condition), self.body(from..end, last)?)];
+        let rest = match other {
+            // Only an `else` can take this value, or it would get lost.
+            None if !leaves => return None,
+            None => self.trim(end..range.end),
+            Some(other) => other + 1..range.end,
+        };
+        let more = match self.tokens.get(rest.start).map(|t| &t.1) {
+            Some(If) if !rest.is_empty() && !self.row_arrow(rest.clone()) => {
+                self.choice(rest, last, leaves)?
+            }
+            _ => self.body(rest, last)?,
+        };
+        match more {
             Body::Conditions(more) => rows.extend(more),
             last => rows.push((None, last)),
         }
         Some(Body::Conditions(rows))
     }
 
-    fn case(&self, range: Range<usize>) -> Option<Body> {
+    /// Whether the rows below this one hold the result of its `if`, without a word before them.
+    fn starts_block(&self, i: usize) -> bool {
+        let next = self.tokens[i..].iter().find(|t| t.1 != Token::NewLine);
+        self.tokens[i].1 == Token::NewLine
+            && next.is_some_and(|t| !continues(t) && t.1 != Token::LeftBrace)
+    }
+
+    /// The end of the block that starts here: its brace, or its first row without one.
+    fn block(&self, range: Range<usize>) -> Option<usize> {
+        if self.tokens[range.start].1 == Token::LeftBrace {
+            return Some(self.partner[range.start]? + 1);
+        }
+        self.find(self.trim(range.clone()), |i| {
+            let next = self.trim(i..range.end);
+            self.tokens[i].1 == Token::NewLine
+                && !next.is_empty()
+                && !continues(&self.tokens[next.start])
+        })
+    }
+
+    /// Whether the last row of a block starts with `return` and a value.
+    fn returns(&self, range: Range<usize>) -> bool {
+        let range = self.unbraced(range);
+        let mut last = range.start;
+        let mut i = range.start;
+        while i < range.end {
+            let token = &self.tokens[i];
+            if self.first_in_row(i) && token.1 != Token::NewLine && !continues(token) {
+                last = i;
+            }
+            i = self.step(i);
+        }
+        // Alone in its row it gives no value.
+        let value = (last + 1..range.end).next().map(|i| &self.tokens[i].1);
+        word(&self.tokens[last]) == "return" && value.is_some_and(|t| *t != Token::NewLine)
+    }
+
+    fn case(&self, range: Range<usize>, last: bool) -> Option<Body> {
         use Token::*;
         let start = range.start + 1;
         let end = self.find(start..range.end, |i| {
@@ -497,7 +565,7 @@ impl<'a> Reader<'a> {
         for (pattern, result) in self.items(arms)? {
             let pattern = pattern?;
             let pattern = self.pattern(pattern)?;
-            found.push((pattern, self.body(result)?));
+            found.push((pattern, self.body(result, last)?));
         }
         Some(Body::Case(subject, found))
     }
@@ -601,7 +669,7 @@ impl<'a> Reader<'a> {
         Some(items)
     }
 
-    fn rows(&self, range: Range<usize>) -> Option<Body> {
+    fn rows(&self, range: Range<usize>, result: bool) -> Option<Body> {
         use Token::*;
         let whole = range.clone();
         let mut items = self.items(range)?;
@@ -624,7 +692,7 @@ impl<'a> Reader<'a> {
         let below = binding.map(|i| items[i].1.start);
         items.truncate(binding.unwrap_or(items.len()));
         let below = match below {
-            Some(start) => Some(self.body(start..whole.end)?),
+            Some(start) => Some(self.body(start..whole.end, result)?),
             None => None,
         };
         let last = items.len().checked_sub(1)?;
@@ -647,13 +715,13 @@ impl<'a> Reader<'a> {
                 return None;
             };
             let mut arms = Vec::new();
-            for (head, result) in items {
-                arms.push((self.pattern(head?)?, self.body(result)?));
+            for (head, row) in items {
+                arms.push((self.pattern(head?)?, self.body(row, result)?));
             }
             return Some(Body::Case((*only).to_owned(), arms));
         }
         let mut rows = Vec::new();
-        for (i, (head, result)) in items.into_iter().enumerate() {
+        for (i, (head, row)) in items.into_iter().enumerate() {
             let fallback = match &head {
                 Some(head) => {
                     let head = &self.tokens[self.trim(head.clone())];
@@ -664,24 +732,11 @@ impl<'a> Reader<'a> {
             if fallback && (i != last || below.is_some()) {
                 return None;
             }
-            let mut condition = match head.filter(|_| !fallback) {
+            let condition = match head.filter(|_| !fallback) {
                 Some(head) => Some(self.expression(head)?),
                 None => None,
             };
-            let mut body = self.body(result)?;
-            // `a -> b -> c` can only mean that both must hold.
-            if let (Some(outer), Body::Conditions(inner)) = (&mut condition, &mut body)
-                && let [(Some(also), only), (None, Body::Expression(rest))] = inner.as_mut_slice()
-                && rest == OPEN
-            {
-                let grouped = |text: &str| match text.contains("||") {
-                    true => format!("({text})"),
-                    false => text.to_owned(),
-                };
-                *outer = format!("{} && {}", grouped(outer), grouped(also));
-                body = std::mem::replace(only, Body::Expression(Text::new()));
-            }
-            rows.push((condition, body));
+            rows.push((condition, self.body(row, result)?));
         }
         if let Some(below) = below {
             rows.push((None, below));
@@ -803,30 +858,88 @@ pub(super) fn fallback(source: &str, at: usize) -> Option<(Range<usize>, Text)> 
 /// still does. A name in `own` is a name of this module and no such word.
 fn same(from: &str, to: &str, own: &BTreeSet<&str>) -> bool {
     use Token::*;
-    let (Ok(from), Ok(to)) = (scan("", from), scan("", to)) else {
+    let (Ok(written), Ok(to)) = (scan("", from), scan("", to)) else {
         return false;
     };
-    let start = from.iter().position(|t| t.1 != NewLine).unwrap_or(0);
-    let from = &from[start..];
-    let choices = Plain::new(from, own, false).choices();
-    let (from, closed) = Plain::new(from, own, choices).read();
-    let (to, _) = Plain::new(&to, own, choices).read();
-    let count = |select: fn(&Token) -> bool| to.iter().filter(|t| select(t)).count();
+    let start = written.iter().position(|t| t.1 != NewLine).unwrap_or(0);
+    let written = &written[start..];
+    let choices = Plain::new(written, own, false).choices();
+    // A decision inside a row becomes a case, which its author did not write.
+    let cases = |tokens: &[Spanned]| tokens.iter().filter(|t| t.1 == Case).count();
+    let answers = |t: &Spanned| matches!(&t.1, UpName { name } if name == "True");
+    let inside = !choices && to.iter().any(answers) && !written.iter().any(answers);
+    let (plain, closed) = Plain::new(written, own, choices).with(inside).read();
+    let (mut found, _) = Plain::new(&to, own, choices).with(inside).read();
     // Without braces only the indentation says which case a row belongs to, or whether it
     // follows a name for a value.
-    let cases = count(|t| *t == Case);
-    if closed < cases && (cases > 1 || count(|t| *t == Equal) > 0) {
+    let open = !choices && closed < cases(&to);
+    let mixed = choices && written.iter().any(|t| t.1 == RArrow);
+    let nested = inside || mixed || open && (cases(&to) > 1 || found.contains(&Equal));
+    if nested && !stepped(from, written) {
         return false;
     }
-    let mut from = from.iter().peekable();
-    for token in &to {
-        match from.next_if(|next| *next == token) {
+    // Rows with patterns lack the case on the only parameter.
+    if let ([Case, Name { name }, ..], false) = (found.as_slice(), plain.first() == Some(&Case))
+        && own.contains(name.as_str())
+    {
+        found.drain(..2);
+    }
+    let (mut plain, mut found) = (plain.iter().peekable(), found.iter().peekable());
+    let rest = |t: &Token| matches!(t, DiscardName { name } if name == "_");
+    // The last row can lack its `_ ->`. It has to stand under the others then, and a
+    // comparison there can be a condition without its result.
+    let compares = |t: &&Token| {
+        let signs = matches!(t, EqualEqual | NotEqual | Less | LessEqual | Bang);
+        signs || matches!(t, Greater | GreaterEqual | AmperAmper | VbarVbar)
+    };
+    let (mut row, mut bare) = (false, false);
+    while let Some(token) = found.next() {
+        match plain.next_if(|next| *next == token) {
             Some(_) => {}
             None if *token == NewLine => {}
+            None if row && rest(token) && found.next_if_eq(&&RArrow).is_some() => {
+                let last = || found.clone().take_while(|t| **t != NewLine);
+                if last().any(|t| compares(&t)) && !last().any(|t| *t == RArrow) {
+                    return false;
+                }
+                bare = true;
+            }
             None => return false,
         }
+        row = *token == NewLine;
     }
-    from.next().is_none()
+    plain.next().is_none() && (!bare || stepped(from, written))
+}
+
+/// Whether each row goes deeper than the one above it or back to the column of an earlier one,
+/// so that its indentation says for certain what it belongs to.
+fn stepped(source: &str, tokens: &[Spanned]) -> bool {
+    use Token::*;
+    // The rows between two delimiters have their own steps.
+    let mut blocks: Vec<Vec<usize>> = vec![Vec::new()];
+    for token in tokens {
+        let row = source[..token.0 as usize].rsplit_once('\n');
+        let row = row.map(|(_, row)| row).filter(|row| row.trim().is_empty());
+        if let (Some(row), Some(open)) = (row, blocks.last_mut())
+            && token.1 != NewLine
+            && !continues(token)
+        {
+            let above = open.len();
+            open.retain(|column| *column <= row.len());
+            if open.last() != Some(&row.len()) {
+                if open.len() < above || row.contains('\t') {
+                    return false;
+                }
+                open.push(row.len());
+            }
+        }
+        match token.1 {
+            LeftParen | LeftSquare | LeftBrace => blocks.push(Vec::new()),
+            RightParen | RightSquare | RightBrace => _ = blocks.pop(),
+            _ => {}
+        }
+    }
+    true
 }
 
 /// The words and signs that decide what an equation does, as Aiv writes them, and a
@@ -836,11 +949,15 @@ struct Plain<'a> {
     own: &'a BTreeSet<&'a str>,
     /// The author chooses with `if`, so every `case` on a condition says the same.
     choices: bool,
+    /// The same without an `if`, for a decision inside a row.
+    inside: bool,
     found: Vec<Token>,
     /// What closes each open delimiter. Braces that only hold rows close with nothing.
     open: Vec<Close>,
     /// An `if` before its result.
     asks: bool,
+    /// The branch of an `if` ends here, and the next row can stand for its `else`.
+    left: bool,
 }
 
 #[derive(PartialEq)]
@@ -849,6 +966,8 @@ enum Close {
     /// The parentheses of `!(x == 1)`.
     Group,
     Rows,
+    /// The rows of an `if`.
+    Branch,
 }
 
 impl<'a> Plain<'a> {
@@ -858,10 +977,16 @@ impl<'a> Plain<'a> {
             tokens,
             own,
             choices,
+            inside: false,
             found,
             open,
             asks: false,
+            left: false,
         }
+    }
+
+    fn with(self, inside: bool) -> Self {
+        Self { inside, ..self }
     }
 
     /// The next token on this row or a later one.
@@ -871,7 +996,8 @@ impl<'a> Plain<'a> {
     }
 
     fn is(&self, i: Option<usize>, token: &Token) -> bool {
-        i.is_some_and(|i| self.tokens[i].1 == *token)
+        i.and_then(|i| self.tokens.get(i))
+            .is_some_and(|t| t.1 == *token)
     }
 
     /// The word of another language here, unless it is a name of this module.
@@ -881,7 +1007,8 @@ impl<'a> Plain<'a> {
     }
 
     fn top(&self) -> bool {
-        self.open.iter().all(|close| *close == Close::Rows)
+        let rows = |close| matches!(close, &Close::Rows | &Close::Branch);
+        self.open.iter().all(rows)
     }
 
     /// Whether an expression starts here.
@@ -910,6 +1037,14 @@ impl<'a> Plain<'a> {
             }
         }
         false
+    }
+
+    /// Whether a chain starts before the next arrow, as in `a, b |> f`.
+    fn fed(&self, i: usize) -> bool {
+        use Token::*;
+        let row = self.tokens[i..].iter();
+        let mut row = row.take_while(|t| !matches!(t.1, RArrow | NewLine));
+        row.any(|t| t.1 == Pipe)
     }
 
     /// Whether the author chooses with `if` or with `a ? b : c`.
@@ -951,14 +1086,33 @@ impl<'a> Plain<'a> {
                     UpName { name } if name == "False" => false,
                     _ => return None,
                 };
-                (self.choices && self.is(Some(i + 1), &RArrow)).then_some(yes)
+                let row = self.choices || self.inside;
+                (row && self.is(Some(i + 1), &RArrow)).then_some(yes)
             };
             let kept = match &self.tokens[i].1 {
+                NewLine if self.asks && top => {
+                    // The condition ends with its row, unless a brace or a word follows.
+                    let ends = next.is_some_and(|i| {
+                        !continues(&self.tokens[i]) && self.tokens[i].1 != LeftBrace
+                    });
+                    self.asks = !ends;
+                    self.left = next.is_some_and(|i| ends && self.word(i) == "return");
+                    ends.then_some(RArrow)
+                }
                 NewLine => {
-                    let apart = top
-                        && next.is_some_and(|i| !continues(&self.tokens[i]) && answer(i).is_none())
-                        && self.operand();
+                    let apart =
+                        top && next.is_some_and(|i| {
+                            !continues(&self.tokens[i]) && answer(i) != Some(true)
+                        }) && self.operand();
                     piped &= !apart;
+                    if apart && std::mem::take(&mut self.left) {
+                        // What follows is the next condition, or what the other cases give.
+                        again = self.is(next, &If);
+                        if !again && !next.is_some_and(|i| self.condition(i)) {
+                            self.found.extend([fallback(), RArrow]);
+                        }
+                        continue;
+                    }
                     apart.then_some(NewLine)
                 }
                 Let => None,
@@ -980,7 +1134,7 @@ impl<'a> Plain<'a> {
                         }
                         _ if self.asks && top => {
                             self.asks = false;
-                            self.open.push(Close::Rows);
+                            self.open.push(Close::Branch);
                             Some(RArrow)
                         }
                         _ if top && (subject || self.fresh()) => {
@@ -1013,13 +1167,18 @@ impl<'a> Plain<'a> {
                 }
                 RightParen | RightSquare | RightBrace => match self.open.pop() {
                     Some(Close::With(token)) => Some(token),
+                    Some(Close::Branch) => {
+                        self.left = true;
+                        None
+                    }
                     _ => None,
                 },
                 Comma => {
                     // A comma can also end a row, as in the match of another language.
                     let row = self.found.iter().rev().take_while(|t| **t != NewLine);
-                    let result = top && row.into_iter().any(|t| *t == RArrow);
-                    let ends_row = next.is_none_or(|i| self.condition(i));
+                    let block = i > 0 && self.tokens[i - 1].1 == RightBrace;
+                    let result = top && (block || row.into_iter().any(|t| *t == RArrow));
+                    let ends_row = next.is_none_or(|i| self.condition(i) && !self.fed(i));
                     let last = next.is_none_or(closes) && self.operand();
                     (!last && !(result && ends_row)).then_some(Comma)
                 }
@@ -1036,6 +1195,17 @@ impl<'a> Plain<'a> {
                 }
                 // `a ? b : c`
                 Todo if self.choices && top && self.operand() => Some(RArrow),
+                // `Stage::Paid` is `Paid`, and `store::find` is `store.find`.
+                Colon if self.is(Some(i + 1), &Colon) => {
+                    skip = i + 2;
+                    match self.found.last() {
+                        Some(UpName { .. }) => {
+                            self.found.pop();
+                            None
+                        }
+                        _ => Some(Dot),
+                    }
+                }
                 Colon if self.choices && top => match self.condition(i) {
                     true => None,
                     false => {
@@ -1047,7 +1217,10 @@ impl<'a> Plain<'a> {
                     (self.asks, again) = (true, false);
                     None
                 }
+                // `match xs with`, and `| [] -> 0` in the rows below it.
+                Vbar if matches!(self.found.last(), Some(NewLine)) => None,
                 Else => {
+                    self.left = false;
                     let block = next.filter(|i| self.tokens[*i].1 == LeftBrace);
                     let inner = block.and_then(|block| self.next(block));
                     if self.is(next, &If) {
@@ -1066,7 +1239,7 @@ impl<'a> Plain<'a> {
                 }
                 Case => {
                     subject = true;
-                    (!self.choices).then_some(Case)
+                    (!self.choices && !(self.inside && self.asked(i))).then_some(Case)
                 }
                 UpName { .. } if answer(i).is_some() => (answer(i) == Some(false)).then(fallback),
                 token @ Name { .. } => match self.word(i) {
@@ -1083,7 +1256,21 @@ impl<'a> Plain<'a> {
                         subject = true;
                         Some(Case)
                     }
-                    "return" if self.fresh() && self.seam(i) && self.last(i) => None,
+                    "with" | "of" if top && subject => {
+                        subject = false;
+                        None
+                    }
+                    // The reader takes it only from the last value of an equation.
+                    "return" if self.asks && top => {
+                        self.asks = false;
+                        self.left = true;
+                        Some(RArrow)
+                    }
+                    "return" if self.fresh() && self.seam(i) => {
+                        let before = self.tokens[..i].iter().rfind(|t| t.1 != NewLine);
+                        self.left |= before.is_some_and(|t| word(t) == "then");
+                        None
+                    }
                     _ => Some(token.clone()),
                 },
                 token => Some(token.clone()),
@@ -1099,18 +1286,11 @@ impl<'a> Plain<'a> {
         next.is_some_and(|t| starts(&t.1) && (t.1 != Token::LeftParen || t.0 > self.tokens[i].2))
     }
 
-    /// Whether this row is the last one of the body and no result of a condition.
-    fn last(&self, i: usize) -> bool {
-        use Token::*;
-        let rest = &self.tokens[i..];
-        let apart = |(k, t): (usize, &Spanned)| match t.1 {
-            RArrow | Else | If | Case | Equal => true,
-            NewLine => self
-                .next(i + k)
-                .is_some_and(|i| !continues(&self.tokens[i])),
-            _ => false,
-        };
-        self.found.last() != Some(&RArrow) && !rest.iter().enumerate().any(apart)
+    /// Whether the rows of this case answer with True or False.
+    fn asked(&self, i: usize) -> bool {
+        let row = self.tokens[i..].iter().position(|t| t.1 == Token::NewLine);
+        let first = row.and_then(|row| self.next(i + row));
+        first.is_some_and(|i| matches!(&self.tokens[i].1, Token::UpName { name } if name == "True"))
     }
 }
 
@@ -1150,7 +1330,7 @@ pub(super) fn rewrite(source: &str, at: usize) -> Option<(Range<usize>, Text, bo
         partner,
         parameters,
     };
-    let body = reader.body(equal + 1..line.len())?;
+    let body = reader.body(equal + 1..line.len(), true)?;
     let range = line[equal].2 as usize..line[line.len() - 1].2 as usize;
     let text = equation(body)?;
     let names = lines.iter().filter_map(|line| match &line[0].1 {
@@ -1161,6 +1341,15 @@ pub(super) fn rewrite(source: &str, at: usize) -> Option<(Range<usize>, Text, bo
     own.extend(&reader_parameters);
     let bound = line.windows(2).filter(|pair| pair[0].1 == Let);
     own.extend(bound.map(|pair| word(&pair[1])));
-    let sure = same(&source[range.clone()], &text, &own);
+    // `Stage::Paid` is `Paid` only if this module declares it so.
+    let kind = |t: &Spanned| matches!(t.1, UpName { .. });
+    let paths = line.windows(4).filter(|path| {
+        kind(&path[0]) && path[1].1 == Colon && path[2].1 == Colon && kind(&path[3])
+    });
+    let declared = |path: &[Spanned]| {
+        let mut kinds = lines.iter().filter(|line| line[0].1 == path[0].1);
+        kinds.any(|line| line.iter().any(|t| t.1 == path[3].1))
+    };
+    let sure = paths.into_iter().all(declared) && same(&source[range.clone()], &text, &own);
     (source[range.clone()] != *text).then_some((range, text, sure))
 }

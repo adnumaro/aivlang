@@ -208,19 +208,19 @@ fn only_supported_values_can_be_formatted_and_names_keep_string_types() {
 
 #[test]
 fn decimal_is_explicit_in_both_value_and_print_templates() {
-    // The Kit writes the one of an Int itself.
+    // The Kit writes the slot that the type of the input needs.
     for value in ["8 |> f\"value $0\"", "#(\"eight\",8) |> f\"value $0.1\""] {
         let source = format!("main!Print = {value} print");
         assert_eq!(console(&source).run(""), "value 8\n");
     }
+    for value in [
+        "\"eight\" |> f\"value $0:d\"",
+        "#(\"eight\",8) |> f\"value $0.0:d\"",
+    ] {
+        let source = format!("main!Print = {value} print");
+        assert_eq!(console(&source).run(""), "value eight\n");
+    }
     for (header, stage) in [("main", ""), ("main!Print", " print")] {
-        for expression in [
-            "\"eight\" |> f\"value $0:d\"",
-            "#(\"eight\",8) |> f\"value $0.0:d\"",
-        ] {
-            let source = format!("{header} = {expression}{stage}");
-            console(&source).reject(&["T001"], 1);
-        }
         for unknown in [":x", ":D", ":s", ":unsupported"] {
             let source = format!("{header} = \"x\" |> f\"value $0{unknown}\"{stage}");
             console(&source).reject(&["P004"], 1);

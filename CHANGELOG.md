@@ -2,6 +2,28 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+This version accepts what the Kit already knew how to correct. Until now it refused many of these programs and printed the complete correction in the message, so the author only had to copy it.
+
+- An `if` may have a `return` in each branch. An `if` that returns needs no `else`, because the lines below it say what happens otherwise. `aivk build` writes both as rows. The page [Decision rows and case](docs/guide/pages/decision-rows-and-case.md) has an example.
+
+- The Kit accepts these forms too, and the page [Syntax reference](docs/guide/pages/syntax-reference.md#forms-of-other-languages) lists them with what `aivk build` writes:
+  - `Stage::Paid` and `store::find(x)`.
+  - `match names with`, and rows such as `[] -> 0` without a `case` in a function with one parameter.
+  - Conditions below the arrow of another row, and a last row without its `_ ->`.
+  - A `case` inside another one with four spaces for each level.
+  - `import store.{find}`, which a build takes away like any other import line.
+  - `req@rows([])` for a list in JSON, and `f"$town:d"` for a string.
+
+- A message prints a complete line to write only if the Kit is certain of it. If the author has to decide something, the message says what. For a parameter called `type`, it now says `Choose another one, such as type_.` and no longer prints the line with that name. `aivk repair` still writes it.
+
+- `"a" + 1` no longer prints a line that turns the number into text, because the author may have wanted to add. The message says that a string is expected there and how a template writes an `Int`.
+
+- Five messages are clearer. An `if` that stays refused now gets the real reason, for example `This if has no else.` The messages for adding to a list, for a stage of a chain with the wrong type and for a copy of a record in a pattern say what to write instead.
+
+- These forms stay refused. In `f"/orders/{id}"` the braces can be text or the value of `id`. In `n: Int = 1` inside a function, the type can contradict the value. A `return` inside the value of a name would leave out the lines below it.
+
 ## 0.3.0-dev.20
 
 This version accepts more code that is written in the style of another language.

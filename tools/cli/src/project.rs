@@ -470,7 +470,10 @@ pub(crate) fn drop_needless(config: &str, sources: &mut BTreeMap<String, String>
 /// The one rewrite of a refusal that leaves nothing to decide.
 pub(crate) fn mechanical(error: &Diagnostic) -> Option<&[Edit]> {
     match error.cause.as_ref()?.evidence.as_ref()? {
-        Evidence::Edits { options, .. } if options.len() == 1 => Some(&options[0].1),
+        Evidence::Edits { options, .. } => match options.as_slice() {
+            [(name, edits)] if name.is_empty() => Some(edits),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -708,6 +711,7 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
         return first;
     };
     let certain = mechanical(&first).is_some();
+    let plus = mechanical(&first).is_some_and(|all| all.iter().any(|edit| edit.from == "+"));
     let mut after = written.clone();
     // The same text with a hole for each equation at fault. Every place stays the same.
     let mut open = written.clone();
@@ -768,7 +772,7 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
         }
         // It is a place in the finished text, so its own edits do not move it.
         rewrite = rewrite.or(written_at.take());
-        let error = match check_rules(config, &mut open.clone(), target) {
+        let mut error = match check_rules(config, &mut open.clone(), target) {
             Ok(app) => {
                 if closed.is_empty() {
                     promised = broken_promise(&written, &app);
@@ -781,7 +785,19 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
                 None => error,
             },
         };
+        // + joins text only if both sides are Strings. What an Int beside it means is a fault.
+        let joins = |edit: &Edit| {
+            named.iter().any(|(module, at)| {
+                after[module][at.clone()] == *"<>"
+                    && corrected::meets(&after, (module, at.start), (&edit.module, edit.start))
+            })
+        };
         edits = mechanical(&error).map(<[Edit]>::to_vec);
+        let text = plus && error.code == "T001" && error.message.contains("String");
+        if text && edits.iter().flatten().any(joins) {
+            edits = None;
+            error.message = error.message.more(crate::equations::explain::TEMPLATE);
+        }
         if edits.is_some() {
             silent = !first.is_known() && error.how_known() == Known::Yes;
             hidden |= silent;
@@ -943,9 +959,13 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
     };
     // A line has no spaces before it, so it says nothing about a row that only moves.
     let old = crate::position(before, first.offset as usize).0;
-    let moves = before.lines().nth(old - 1).is_some_and(|old| old.trim() == line);
+    let moves = before
+        .lines()
+        .nth(old - 1)
+        .is_some_and(|old| old.trim() == line);
     let alone = before.lines().count() == source.lines().count();
-    if certain && changed(row) && !(moves && alone) {
+    // The header says another type than the body gives, and only the author knows which is right.
+    if certain && changed(row) && !(moves && alone) && promised.is_empty() {
         first.message = first.message.more(finished);
     }
     if more {
@@ -1047,7 +1067,7 @@ fn broken_promise(written: &BTreeMap<String, String>, app: &Checked) -> Vec<Mess
             };
             let variable = expected.trim().bytes().all(|b| b.is_ascii_lowercase());
             if !variable && plain(&given) != plain(&expected) {
-                let line = format!("Then {name} gives {given}, and its header says {expected}.");
+                let line = format!("{name} gives {given}, and its header says {expected}.");
                 out.push(line.into());
             }
         }

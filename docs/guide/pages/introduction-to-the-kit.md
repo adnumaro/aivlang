@@ -55,14 +55,15 @@ aivk check shop
 ```
 
 ```output
-P003 · type is a reserved word, so it is no name. Write next type_ = type_ + 1
+P003 · type is a reserved word, so it is no name. Choose another one, such as type_.
   Then T001 at 2: nme does not exist. If it is a missing equation, aivk skeleton main.nme writes it.
+  Run aivk teach --error P003 for equation syntax.
   src/main.aivl:3:6
   | next type = type + 1
   |      ^
 ```
 
-The first line has a code, what is wrong and, if the Kit can propose one, the finished line. The other mistake is there too, so you do not have to correct one to see the next. The place and an arrow come last. A mistake that [the Kit corrects itself](repairing-a-project.md#what-the-kit-corrects-itself) is not in the message.
+The first line has a code, what is wrong and what you can do about it. The other mistake is there too, so you do not have to correct one to see the next. The place and an arrow come last. A mistake that [the Kit corrects itself](repairing-a-project.md#what-the-kit-corrects-itself) is not in the message.
 
 The code leads to an explanation, with `aivk teach --error P003`. The page [Diagnostics](diagnostics.md) has them all.
 

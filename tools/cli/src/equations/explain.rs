@@ -588,13 +588,7 @@ pub(crate) fn explain(
         };
         let why = format!("This input is {given}. A slot takes a String, or an Int with :d.");
         return match change {
-            Some(change) => {
-                let refused = respelled("T001", &error.module, source, at, why, vec![change]);
-                match given.as_str() {
-                    "Int" => refused.known(),
-                    _ => refused,
-                }
-            }
+            Some(change) => respelled("T001", &error.module, source, at, why, vec![change]).known(),
             None => {
                 error.message = why.into();
                 error
@@ -645,7 +639,7 @@ pub(crate) fn explain(
         }
         if let Some(why) = slotted(source, &tokens, at, &wanted, &given) {
             let first = match wanted.starts_with("fn(") {
-                true => "This stage gets another type than it takes.".to_owned(),
+                true => "This stage gets a different type from the one it takes.".to_owned(),
                 false => format!("Expected {wanted} and found {given}."),
             };
             error.message = format!("{first} {why}").into();

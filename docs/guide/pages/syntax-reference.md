@@ -87,12 +87,17 @@ The Kit also understands these forms, because each one can mean only one thing. 
 | `n = 1 -> "one"`, `n === 1`, `n !== 1` | `n == 1 -> "one"`, `n == 1`, `n != 1` |
 | `n rem 3` | `n % 3` |
 | `if n > 1 then "a" else "b"`, `n > 1 ? "a" : "b"` | two rows |
-| `match n { ... }`, `switch n { ... }` | `case n` with its rows |
+| `if n > 1 { return "a" }` with more lines below it | a row for `n > 1`, and a row `_` with the rest |
+| `match n { ... }`, `switch n { ... }`, `match n with` | `case n` with its rows |
+| `[] -> 0` and `[x, ..rest] -> x` below `f names =`, without a `case` | `f names = case names` with its rows |
+| conditions below the arrow of another row | a `case` on each condition, with `True` and `False` |
 | `1 || 2 ->` and `m when m > 4 ->` in a `case` | `1 | 2 ->` and `m if m > 4 ->` |
-| `return line` in the last line of a function | `line` |
+| `return line` where the function ends, also in a branch | `line` |
 | `[x | rest]`, `[x, ...rest]`, `["Ada"] ++ names` | `[x, ..rest]`, `["Ada", ..names]` |
 | `Order { id: "a", total: 3 }` | `Order(id: "a", total: 3)` |
 | `Error "missing"`, `Err("missing")` | `Error("missing")` |
+| `Stage::Paid`, `store::find(x)` | `Paid`, `store.find(x)` |
+| `req@rows([])` for a list in JSON | `json.items(req@rows)` |
 | `("a", 1)` | `#("a", 1)` |
 | `List<String>`, `[String]` and `Boolean` as a type | `List(String)`, `Bool` |
 | `board(town: "Lima", gate: "B2")`, in the order of the parameters | `board("Lima", "B2")` |
@@ -121,7 +126,7 @@ status minutes late =
 return_to place = "Go to the " <> place
 ```
 
-Other forms stay refused. Most of them can mean two things. `n mod 3` and `n div 3` round a negative number in different ways, depending on the language. `a & b` can join conditions or bits. In `n // 2` the end of the line can be a comment or a division. A `return` before the last line leaves the rest of the function, and Aiv has no such step.
+Other forms stay refused. Most of them can mean two things. `n mod 3` and `n div 3` round a negative number in different ways, depending on the language. `a & b` can join conditions or bits. In `n // 2` the end of the line can be a comment or a division. In `f"/orders/{id}"` the braces can be text or the value of `id`. An `if` with neither an `else` nor a `return` does not say what the other result is. A `return` inside the value of a name, as in `total = if n > 1 { return 0 } else { n }`, would leave out the lines below it, and Aiv has no such step.
 
 ## Literals
 

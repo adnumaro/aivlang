@@ -56,7 +56,29 @@ status minutes =
   _ -> "Wait"
 ```
 
-An `if` without its `else` is refused, because only its author knows the other result:
+It may also have a `return` in each branch. An `if` that ends with a `return` needs no `else`, because the lines below it say what happens otherwise:
+
+```aiv
+main!Print = 6 |> status print
+status minutes =
+  if minutes < 10 {
+    return "Board"
+  }
+  return "Wait"
+```
+
+```output
+Board
+```
+
+```built
+main!Print = 6 |> status print
+status minutes =
+  minutes < 10 -> "Board"
+  _ -> "Wait"
+```
+
+An `if` with neither an `else` nor a `return` is refused, because only its author knows the other result:
 
 ```aiv
 main!Print = 6 |> status print
@@ -65,7 +87,7 @@ status minutes =
 ```
 
 ```output
-P007 · There is no if. Write one row for each condition, as in x > 1 -> "a", and end with _ -> for the rest.
+P007 · This if has no else. Write one row for each condition, as in x > 1 -> "a", and end with _ -> for the rest.
 ```
 
 ## A condition is already a value

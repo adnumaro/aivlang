@@ -193,6 +193,19 @@ impl Diagnostic {
         self
     }
 
+    /// The Kit made up this name, and its author can want another one. So no message prints
+    /// the row, and only `aivk repair` writes it.
+    pub(crate) fn proposes(mut self, name: &str) -> Self {
+        let evidence = self
+            .cause
+            .as_mut()
+            .and_then(|cause| cause.evidence.as_mut());
+        if let Some(Evidence::Edits { options, .. }) = evidence {
+            options.iter_mut().for_each(|(own, _)| *own = name.into());
+        }
+        self
+    }
+
     /// Without its other errors, for whoever only asks what the Kit would say.
     pub(crate) fn copy(&self) -> Self {
         let copy = Self::at(&self.code, &self.module, self.offset, self.message.clone());

@@ -318,8 +318,8 @@ fn template_syntax_is_local_and_checked_before_execution() {
         );
         assert_eq!(d["column"], 23, "{d}");
     }
-    let d = reject("main!Print = \"text\" |> f\"$0:d\" print", PRINT, "T001");
-    assert!(d["message"].as_str().unwrap().contains(":d"), "{d}");
+    // The type of the input tells which slot it needs.
+    run("main!Print = \"text\" |> f\"$0:d\" print", "text\n");
     run("main!Print = 8 |> f\"$0\" print", "8\n");
     reject(r#"main!Print = print(f"$0:d")"#, PRINT, "P004");
     reject(r#"main!Print = print("x" <> True)"#, PRINT, "T001");

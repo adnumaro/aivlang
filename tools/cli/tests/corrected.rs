@@ -358,6 +358,83 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "shown = say(\"5\")\nsay s = other(s) <> f\"<$s>\"\nother s String = s\n",
         "5<5>",
     ),
+    // An `if` that returns.
+    (
+        "shown = say(7)\nsay n =\n  if n > 5 {\n    return \"Wait\"\n  } else {\n    return \"Go\"\n  }\n",
+        "shown = say(7)\nsay n =\n  n > 5 -> \"Wait\"\n  _ -> \"Go\"\n",
+        "Wait",
+    ),
+    (
+        "shown = say(2)\nsay n =\n  if (n > 5) return \"Wait\"\n  if n > 3 then\n    return \"Soon\"\n  return \"Go\"\n",
+        "shown = say(2)\nsay n =\n  (n > 5) -> \"Wait\"\n  n > 3 -> \"Soon\"\n  _ -> \"Go\"\n",
+        "Go",
+    ),
+    (
+        "shown = say(4)\nsay n =\n  if n > 5\n    return \"Wait\"\n  else if n > 3\n    \"Soon\"\n  else\n    return \"Go\"\n",
+        "shown = say(4)\nsay n =\n  n > 5 -> \"Wait\"\n  n > 3 -> \"Soon\"\n  _ -> \"Go\"\n",
+        "Soon",
+    ),
+    (
+        "shown = say(3)\nsay n =\n  if n > 5 { return \"Wait\" } else if n < 0 { return \"None\" }\n  m = n + 1\n  if m > 3 {\n    s = f\"$m:d\"\n    return s <> \"!\"\n  }\n  case m\n    1 -> return \"One\"\n    _ -> \"Go\"\n",
+        "shown = say(3)\nsay n =\n  n > 5 -> \"Wait\"\n  n < 0 -> \"None\"\n  _ ->\n    m = n + 1\n    case m > 3\n      True ->\n        s = f\"$m:d\"\n        s <> \"!\"\n      False -> case m\n        1 -> \"One\"\n        _ -> \"Go\"\n",
+        "4!",
+    ),
+    (
+        "shown = say(Ok(7))\nsay r = case r\n  Ok(n) ->\n    if n > 9 { return \"Wait\" }\n    \"Go\"\n  Error(_) -> \"\"\n",
+        "shown = 7 |> Ok say\nsay r = case r\n  Ok(n) -> case n > 9\n    True -> \"Wait\"\n    False -> \"Go\"\n  Error(_) -> \"\"\n",
+        "Go",
+    ),
+    // Rows that lack a word, or stand in another layout.
+    (
+        "shown = say([\"a\", \"b\"])\nsay xs =\n  [] -> \"none\"\n  [x, ..rest] -> x\n",
+        "shown = say([\"a\", \"b\"])\nsay xs = case xs\n  [] -> \"none\"\n  [x, ..rest] -> x\n",
+        "a",
+    ),
+    (
+        "shown = say([\"a\"])\nsay xs =\n  match xs with\n  | [] -> \"none\"\n  | [x, ..rest] -> x\n",
+        "shown = say([\"a\"])\nsay xs = case xs\n  [] -> \"none\"\n  [x, ..rest] -> x\n",
+        "a",
+    ),
+    (
+        "shown = say(1)\nsay n =\n  n > 1 -> \"a\"\n  n < 0 -> \"b\"\n  \"c\"\n",
+        "shown = say(1)\nsay n =\n  n > 1 -> \"a\"\n  n < 0 -> \"b\"\n  _ -> \"c\"\n",
+        "c",
+    ),
+    (
+        "shown = say(3)\nsay n =\n  n > 1 ->\n    m = n + 1\n    m > 5 -> \"a\"\n    _ -> \"b\"\n  _ -> \"c\"\n",
+        "shown = say(3)\nsay n =\n  n > 1 ->\n    m = n + 1\n    case m > 5\n      True -> \"a\"\n      False -> \"b\"\n  _ -> \"c\"\n",
+        "b",
+    ),
+    (
+        "shown = say(1, 3)\nsay a b = case a\n    1 -> case b\n        2 -> \"x\"\n        _ -> \"y\"\n    _ -> \"z\"\n",
+        "shown = say(1, 3)\nsay a b = case a\n  1 -> case b\n    2 -> \"x\"\n    _ -> \"y\"\n  _ -> \"z\"\n",
+        "y",
+    ),
+    (
+        "shown = say(\"x\")\nadd a b = a <> b\nsay s = s == \"x\" -> s,\"y\" |> add add(\"z\") _ -> s\n",
+        "shown = say(\"x\")\nadd a b = a <> b\nsay s =\n  s == \"x\" -> s,\"y\" |> add add(\"z\")\n  _ -> s\n",
+        "xyz",
+    ),
+    (
+        "shown = say(1)\nsay n = match n {\n  1 => {\n    let m = n + 1;\n    f\"$m:d\"\n  },\n  _ => \"\",\n}\n",
+        "shown = say(1)\nsay n = case n\n  1 ->\n    m = n + 1\n    f\"$m:d\"\n  _ -> \"\"\n",
+        "2",
+    ),
+    (
+        "Stage = Paid | Held\nshown = say(Stage::Paid)\nsay s = case s\n  Stage::Paid -> \"p\"\n  Stage::Held -> \"h\"\n",
+        "Stage = Paid | Held\nshown = say(Paid)\nsay s = case s\n  Paid -> \"p\"\n  Held -> \"h\"\n",
+        "p",
+    ),
+    (
+        "import aiv/json.{type Value, kind}\nshown = #{a: json.array([json.num(1)])} |> rows json.kind\nrows r = json.array(r@a([]))\n",
+        "shown = #{a: json.array([json.num(1)])} |> rows json.kind\nrows r = r@a |> json.items json.array\n",
+        "array",
+    ),
+    (
+        "shown = \"a\" |> f\"<$0:d>\"\n",
+        "shown = \"a\" |> f\"<$0>\"\n",
+        "<a>",
+    ),
     // Fields.
     (
         "Item(id String, size Int)\nBox(item Item)\nshown = say(\"a\")\nsay id = open(Box(item: Item(id: id, size: 1)))\nopen b = case b\n  Box(item: Item(id, _)) -> id\n",
@@ -599,15 +676,15 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
         // Both sides have to be Strings, and `print` takes one.
         (
             "main!Print = print(add(1))\nadd n = \"a\" + n\n",
-            "T001 · + adds numbers. <> joins text. Write add n = \"a\" <> n",
+            "T001 · + adds numbers. <> joins text.\n  Then T001 at 1: Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
         ),
         (
             "main!Print = print(\"a\" + 1)\n",
-            "T001 · + adds numbers. <> joins text. Write main!Print = print(\"a\" <> \"1\")",
+            "T001 · + adds numbers. <> joins text.\n  Then T001 in this row\n    Expected String and found Int. A template writes an Int",
         ),
         (
             "main!Print = print(add(1))\nadd s = s + \"a\"\n",
-            "T001 · + adds numbers. <> joins text. Write add s = s <> \"a\"",
+            "T001 · + adds numbers. <> joins text.\n  Then T001 at 1: Expected String and found Int.",
         ),
         // Only a literal can become a Float, and no Float can be printed.
         (
@@ -648,7 +725,7 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
         // The header says another type than the body gives.
         (
             "main!Print = print(\"a\")\nf n Int -> String = n + 1\n",
-            "P007 · The type of the result is inferred. Write f n = n + 1\n  Then f gives Int, and its header says String.",
+            "P007 · The type of the result is inferred.\n  f gives Int, and its header says String.",
         ),
     ] {
         let dir = alone(main);
@@ -664,7 +741,7 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
     for (main, first) in [
         (
             "main!Print = print(\"a\")\nf type = type + 1\n",
-            "P003 · type is a reserved word",
+            "P003 · type is a reserved word, so it is no name. Choose another one, such as type_.\n",
         ),
         (
             "main!Print = print(\"a\")\nf n = todo\n",
@@ -672,27 +749,19 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
         ),
         (
             "main!Print = print(\"a\")\nf n = f\"to {n}\"\n",
-            "P003 · A template names a value as $n.",
+            "P003 · A template names a value as $n. A String without f keeps {n} as text.\n",
         ),
         (
             "main!Print = print(\"a\")\nf n =\n  n > 1 -> 2\n",
             "P003 · Finish the decision with '_ -> result'.",
         ),
         (
-            "main!Print = print(\"a\")\nf r Value = r@rows([])\n",
-            "P004 · A field without a fallback gives its value",
-        ),
-        (
             "main!Print = print(\"a\"); print(\"b\")\n",
-            "P001 · A row ends without a sign.",
+            "P001 · A row ends without a sign.\n",
         ),
         (
             "main!Print = print(\"a\")\nf x x' = x + x'\n",
-            "P001 · A String stands in double quotes.",
-        ),
-        (
-            "main!Print = print(\"a\")\nf s = s <> \"!\" |> f\"$0:d\"\n",
-            "T001 · This input is String.",
+            "P001 · A String stands in double quotes.\n",
         ),
         // Something would get lost, or another type would do.
         (
@@ -734,22 +803,81 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
             "main!Print = print(\"a\")\nf n default =\n  n > 1 -> 1\n  default -> 2\n",
             "P003 · Finish the decision with '_ -> result'.",
         ),
-        // A choice without its other branch, and a `return` that leaves the rest of the body.
+        // A choice without its other branch.
         (
             "main!Print = print(\"a\")\nf n =\n  if n > 1 then\n    2\n",
-            "P007 · There is no if.",
+            "P007 · This if has no else. Write one row for each condition, as in x > 1 -> \"a\", and end with _ -> for the rest.\n",
         ),
         (
             "main!Print = print(\"a\")\nf n =\n  if n > 1 then\n    if n > 2 then 3\n  else\n    2\n",
-            "P007 · There is no if.",
+            "P007 · This if does not fit into rows as it stands.",
+        ),
+        // The value of the first branch would get lost.
+        (
+            "main!Print = print(\"a\")\nf n =\n  if n > 1 { 2 }\n  3\n",
+            "P007 · This if has no else.",
         ),
         (
-            "main!Print = print(\"a\")\nf n =\n  n > 1 -> return 2\n  _ -> 3\n",
-            "P003 · ",
+            "main!Print = print(\"a\")\nf n =\n  if n > 5 { 1 } else if n > 3 { return 2 }\n  3\n",
+            "P007 · This if does not fit into rows as it stands.",
         ),
         (
-            "main!Print = print(\"a\")\nf n =\n  if n > 1 { return 2 }\n  return 3\n",
-            "P007 · There is no if.",
+            "main!Print = print(\"a\")\nf n =\n  if n > 5 {\n    if n > 7 { return 1 }\n  }\n  3\n",
+            "P007 · This if does not fit into rows as it stands.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf n =\n  if n > 1 { return }\n  3\n",
+            "P007 · This if does not fit into rows as it stands.",
+        ),
+        (
+            "main!Print = print(if True then \"a\" else \"b\")\n",
+            "P003 · An if cannot stand inside another expression.",
+        ),
+        // A `return` that would leave out the rest of the body.
+        (
+            "main!Print = print(\"a\")\nf n =\n  x = case n\n    1 -> return 2\n    _ -> 3\n  x + 1\n",
+            "P003 · 2 cannot stand here.\n",
+        ),
+        (
+            "main!Print = print(\"a\")\nf n =\n  return n\n  n + 1\n",
+            "P007 · Put the expression or case header on the same line as '='.\n",
+        ),
+        // The value of a name can have another type than the one beside it.
+        (
+            "main!Print = print(\"a\")\nf =\n  n: String = 1\n  n\n",
+            "P003 · n has the type of its value. Leave String out if that is the type.\n",
+        ),
+        // Nobody wrote what happens if the second condition does not hold.
+        (
+            "main!Print = print(\"a\")\nf x =\n  x > 1 -> x < 9 -> \"a\"\n  _ -> \"c\"\n",
+            "P003 · Write one condition -> result per line. Write\n    x > 1 -> case x < 9\n      True -> \"a\"\n      False -> ?\n  instead of 3\n",
+        ),
+        (
+            "main!Print = print(\"a\")\nf x =\n  x > 1 -> \"a\"\n  x < 0\n",
+            "P003 · Write one condition -> result per line.\n",
+        ),
+        // Only the indentation says which decision a row belongs to, and here it says nothing.
+        (
+            "main!Print = print(\"a\")\nf a b =\n  a > 1 ->\n      b > 1 -> 1\n    _ -> 2\n  _ -> 4\n",
+            "P007 · Write the result after its arrow, on the same row.\n",
+        ),
+        (
+            "main!Print = print(\"a\")\nf a b =\n  if a > 9 { return 0 }\n  a > 1 ->\n      b > 1 -> 1\n    _ -> 2\n  _ -> 4\n",
+            "P007 · ",
+        ),
+        // Patterns below two parameters, and a constructor of another type.
+        (
+            "main!Print = print(\"a\")\nf xs ys =\n  [] -> 0\n  [x, ..rest] -> x\n",
+            "P003 · Finish the decision with '_ -> result'.\n",
+        ),
+        (
+            "Stage = Paid | Held\nLate = Yes | No\nmain!Print = print(\"a\")\nf = Stage::Yes\n",
+            "P003 · There is no ::.",
+        ),
+        // A new name is for its author, as every other name.
+        (
+            "main!Print = print(\"a\")\nf r = case r\n  Ok(r) -> case r\n    \"x\" -> r <> \"y\"\n    _ -> r\n  Error(Nil) -> \"\"\n",
+            "P012 · r already has a value here. Choose another name for the new one.\n",
         ),
         // These words have the name of an equation or of a parameter.
         (
@@ -775,6 +903,11 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
             "main!Print = print(\"a\")\nf a b = a & b\n",
             "P001 · & means nothing in an equation.",
         ),
+        // The list is no Value, which this function takes.
+        (
+            "main!Print = print(\"a\")\nf r = json.items(r@rows([]))\n",
+            "P004 · A field without a fallback gives its value, or null if it is absent.\n",
+        ),
         // Two inputs or one tuple, and a list that only an equation can join.
         (
             "main!Print = (\"a\", \"b\") |> f print\nf a b = a <> b\n",
@@ -782,15 +915,23 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
         ),
         (
             "main!Print = print(\"a\")\nf xs = [..xs, 1]\n",
-            "P003 · A list ends with ..rest.",
+            "P003 · A list ends with ..rest. Elements go before it, as in [x, ..rest]. To add an element at the end, write an equation that calls itself.\n",
+        ),
+        (
+            "main!Print = print(\"a\")\nf xs = xs ++ [1]\n",
+            "P001 · A List takes new elements at its start, as in [x, ..rest]. To join two Lists, write an equation that calls itself.\n",
+        ),
+        (
+            "Order(id String, total Int)\nmain!Print = print(\"a\")\nf o = case o\n  Order(..o) -> 1\n",
+            "P003 · ",
         ),
         (
             "main!Print = print(\"a\")\nf name = f\"{name}\"\n",
             "P003 · A template names a value as $name.",
         ),
         (
-            "import aiv/console.{print}\nmain!Print = print(\"a\")\n",
-            "P007 · Omit import lines.",
+            "import aiv/console as out\nmain!Print = print(\"a\")\n",
+            "P007 · Omit import lines. Each name selects its authorised module.\n",
         ),
         // The names are not in their places.
         (

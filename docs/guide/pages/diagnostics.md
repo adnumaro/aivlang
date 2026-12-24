@@ -2,7 +2,7 @@
 
 Every error message of the Kit begins with a code. This page lists them all, with the explanation that `aivk teach --error CODE` prints in version {{version}}.
 
-The message itself says more than the explanation. It has the place, the names of your program and often the finished line. Read it first, and come here when it is not enough.
+The message itself says more than the explanation. It has the place, the names of your program and often a line to write. Read it first, and come here when it is not enough.
 
 The explanations are short because agents read them while they work. They call a function an *equation*, and the person who decides about permissions the *operator*.
 

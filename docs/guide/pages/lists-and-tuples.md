@@ -43,7 +43,7 @@ team = ["Ada", "Bo"]
 ```
 
 ```output
-P003 · A list ends with ..rest. Elements go before it, as in [x, ..rest]. An equation that calls itself puts one at the end.
+P003 · A list ends with ..rest. Elements go before it, as in [x, ..rest]. To add an element at the end, write an equation that calls itself.
 ```
 
 If all the values are in the source, there is nothing to add. The Kit writes them as one list:

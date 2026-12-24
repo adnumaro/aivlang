@@ -56,6 +56,7 @@ A few more examples:
 | `n > 1 => "many"` | `n > 1 -> "many"` |
 | `else -> "one"` | `_ -> "one"` |
 | `if n > 1 then "many" else "one"` | a row for each result |
+| `f"$town:d"` for a string | `f"$town"` |
 | `// a comment` | nothing |
 | `Order(id: id, total: 3)` | `Order(id, total: 3)` |
 

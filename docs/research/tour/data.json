@@ -24,9 +24,8 @@
           },
           {
             "code": "f\"Seat $seat:d, gate $gate:d\"",
-            "kind": "rejected",
-            "error": "T001",
-            "note": "The format :d writes an Int, and the seat is a String."
+            "kind": "corrected",
+            "note": "A String needs no format."
           },
           {
             "code": "\"Seat \" <> seat <> \", gate \" <> gate",

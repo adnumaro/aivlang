@@ -63,14 +63,22 @@ fn no_let(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnost
     Err(respelled("P007", module, source, at, why, changes).known())
 }
 
+/// What only the author of a source can say.
+enum Asks {
+    Name(std::string::String),
+    Hole,
+    /// Whether braces in a template are text.
+    Text,
+}
+
 /// Refuse the signs and words of other languages, and a reserved word that the author used
 /// as a name, with every use renamed. The Kit knows what the first ones mean. A name, a hole
 /// and a brace in a template are for the author.
 pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
     use Token::*;
     no_let(module, source, tokens)?;
-    let mut changes = Vec::new();
-    let mut first: Option<(u32, std::string::String)> = None;
+    let (mut names, mut holes) = (Vec::new(), Vec::new());
+    let mut first: Option<(u32, std::string::String, Asks)> = None;
     let mut known = Vec::new();
     let mut sure: Option<(u32, std::string::String)> = None;
     let lines = declarations(source, tokens);
@@ -108,15 +116,14 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
                 };
                 let name = &source[open + 1..close];
                 if bound.contains(name.split('.').next().unwrap_or(name)) {
-                    let dollar = usize::from(source[..open].ends_with('$'));
-                    let (first, changes) = match dollar {
-                        1 => (&mut sure, &mut known),
-                        _ => (&mut first, &mut changes),
-                    };
-                    first.get_or_insert_with(|| {
-                        (token.0, format!("A template names a value as ${name}."))
-                    });
-                    changes.push((open - dollar..close + 1, format!("${name}")));
+                    let why = format!("A template names a value as ${name}.");
+                    if source[..open].ends_with('$') {
+                        sure.get_or_insert((token.0, why));
+                        known.push((open - 1..close + 1, format!("${name}")));
+                    } else {
+                        let why = format!("{why} A String without f keeps {{{name}}} as text.");
+                        first.get_or_insert((token.0, why, Asks::Text));
+                    }
                 }
             }
             let arrow = |i: usize| {
@@ -145,15 +152,21 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
             };
             // Gleam writes todo where Aiv writes a hole.
             if token.1 == Todo && i > equal && !matches!(line[i - 1].1, Let | Dot) {
-                first.get_or_insert_with(|| (token.0, "A missing expression is a hole.".into()));
-                changes.push((token.0 as usize..token.2 as usize, "?".into()));
+                let why = "A missing expression is a hole.";
+                first.get_or_insert_with(|| (token.0, why.into(), Asks::Hole));
+                holes.push((token.0 as usize..token.2 as usize, "?".into()));
                 continue;
             }
             let before = i.checked_sub(1).map(|i| &line[i].1);
             let after = line.get(i + 1).map(|t| &t.1);
             let named = matches!(before, Some(Let | Dot))
                 || matches!(before, Some(LeftParen | Comma))
-                    && matches!(after, Some(Colon | UpName { .. }))
+                    && match after {
+                        Some(Colon) => true,
+                        // `print(if True then "a" else "b")` asks here.
+                        Some(UpName { .. }) => !matches!(token.1, If | Case),
+                        _ => false,
+                    }
                 || kind && matches!(before, Some(LeftParen | Comma)) && after != Some(&LeftParen);
             // These words mean nothing inside an equation.
             let alien = matches!(token.1, Type | Use | Const | Opaque | Assert | Import | Pub);
@@ -166,12 +179,12 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
             let head = i == 0 && token.1 == Pub;
             if taken && !head {
                 first.get_or_insert_with(|| {
-                    (
-                        token.0,
-                        format!("{name} is a reserved word, so it is no name."),
-                    )
+                    let why = format!(
+                        "{name} is a reserved word, so it is no name. Choose another one, such as {name}_."
+                    );
+                    (token.0, why, Asks::Name(format!("{name}_")))
                 });
-                changes.push((token.0 as usize..token.2 as usize, format!("{name}_")));
+                names.push((token.0 as usize..token.2 as usize, format!("{name}_")));
             }
         }
     }
@@ -179,7 +192,16 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
         return Err(respelled("P003", module, source, at as usize, why, known).likely());
     }
     match first {
-        Some((at, why)) => Err(respelled("P003", module, source, at as usize, why, changes)),
+        Some((at, why, asks)) => {
+            let start = at as usize;
+            Err(match asks {
+                Asks::Hole => respelled("P003", module, source, start, why, holes),
+                Asks::Name(name) => {
+                    respelled("P003", module, source, start, why, names).proposes(&name)
+                }
+                Asks::Text => Diagnostic::at("P003", module, at, why),
+            })
+        }
         None => Ok(()),
     }
 }

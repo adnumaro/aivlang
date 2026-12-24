@@ -73,48 +73,6 @@ fn corrected(main: &str, line: &str) {
     accepted(&text[TYPES.len()..]);
 }
 
-/// Rows of the message, the first one without its explanation.
-fn finished(message: &str) -> (String, Vec<(usize, String)>) {
-    let (first, rest) = message
-        .split_once("\nAlso replace\n")
-        .unwrap_or((message, ""));
-    let line = first.rsplit_once(" Write ").expect("a line to write").1;
-    let rows = rest.lines().map(|row| {
-        let (number, text) = row.trim_start().split_once(": ").unwrap();
-        (number.parse().unwrap(), text.to_owned())
-    });
-    (line.to_owned(), rows.collect())
-}
-
-/// One round: write what the refusal says, and the program checks.
-#[track_caller]
-fn one_round(code: &str, main: &str, line: &str) {
-    let d = refused(main);
-    assert_eq!(d["code"], code, "{main}\n{d}");
-    let (first, rows) = finished(d["message"].as_str().unwrap());
-    assert_eq!(first, line, "{main}\n{d}");
-    let source = format!("{TYPES}{main}");
-    let mut text: Vec<_> = source.lines().map(str::to_owned).collect();
-    for (number, row) in rows {
-        text[number - 1] = row;
-    }
-    // The first line replaces the row at fault, or the header that it needs.
-    let at = d["line"].as_u64().unwrap() as usize - 1;
-    let name = line.split(' ').next().unwrap();
-    let header = text
-        .iter()
-        .position(|row| row.starts_with(name) && !line.contains(" |> "));
-    let at = match text[at].starts_with(' ') {
-        true if header.is_none_or(|row| row == at) => at,
-        true => header.unwrap(),
-        false => at,
-    };
-    let indent = text[at].len() - text[at].trim_start().len();
-    text[at] = format!("{}{line}", " ".repeat(indent));
-    let fixed = text[TYPES.lines().count()..].join("\n");
-    accepted(&fixed);
-}
-
 #[test]
 fn an_int_or_a_field_in_a_string_prints_its_template() {
     for (main, line) in [
@@ -148,11 +106,7 @@ fn an_int_or_a_field_in_a_string_prints_its_template() {
             "o.id,o.total |> f\"$0 $1:d\" print",
         ),
     ] {
-        // Only an Int is written as text.
-        match main.contains("$0:d") {
-            true => one_round("T001", main, line),
-            false => corrected(main, line),
-        }
+        corrected(main, line);
     }
     // Any other text after the colon is text.
     accepted("main!Print =\n  host = \"h\"\n  print(f\"$host:port $host:data\")");
@@ -208,26 +162,34 @@ fn a_reserved_word_is_named_and_renamed_everywhere() {
         ));
         accepted(&format!("main = {word}(1)\n{word} n = n + 1"));
     }
-    one_round(
-        "P003",
-        "main =\n  type = \"a\"\n  type <> \"b\"",
-        "type_ = \"a\"",
-    );
-    one_round("P003", "main = f(1)\nf use = use + 1", "f use_ = use_ + 1");
-    one_round("P003", "type = 3\nmain = type + 1", "type_ = 3");
-    one_round(
-        "P003",
-        "main = Event(type: \"a\", at: 1).type\nEvent(type String, at Int)",
-        "main = Event(type_: \"a\", at: 1).type_",
-    );
-    let d = refused("main = 1\nEvent(type String, at Int)");
-    assert!(
-        d["message"]
-            .as_str()
-            .unwrap()
-            .starts_with("type is a reserved word"),
-        "{d}"
-    );
+    // The Kit makes up a name, so it asks for one. `aivk repair` writes its own everywhere.
+    for (from, to) in [
+        (
+            "main =\n  type = \"a\"\n  type <> \"b\"\n",
+            "main =\n  type_ = \"a\"\n  type_ <> \"b\"\n",
+        ),
+        (
+            "main =\n  let type = \"a\"\n  type <> \"b\"\n",
+            "main =\n  type_ = \"a\"\n  type_ <> \"b\"\n",
+        ),
+        (
+            "main = f(1)\nf type = type + 1\n",
+            "main = f(1)\nf type_ = type_ + 1\n",
+        ),
+        (
+            "type = 3\nmain = type + 1\n",
+            "type_ = 3\nmain = type_ + 1\n",
+        ),
+        (
+            "main = Event(type: \"a\", at: 1).type\nEvent(type String, at Int)\n",
+            "main = Event(type_: \"a\", at: 1).type_\nEvent(type_ String, at Int)\n",
+        ),
+    ] {
+        let d = refused(from);
+        let says = "type is a reserved word, so it is no name. Choose another one, such as type_.";
+        assert!(d["message"].as_str().unwrap().starts_with(says), "{d}");
+        assert_eq!(rewritten(from), to);
+    }
 }
 
 #[test]
@@ -286,7 +248,7 @@ fn a_reason_and_its_correction_are_of_one_row() {
     let told = message(&dir, "P003");
     assert_eq!(
         told,
-        "use is a reserved word, so it is no name. Write use_ = n + 1\nAlso replace\n  5:   use_ * 2"
+        "use is a reserved word, so it is no name. Choose another one, such as use_."
     );
 }
 
@@ -461,10 +423,12 @@ fn a_body_in_another_layout_prints_its_rows() {
         rewritten(split),
         "main = f(1)\nf x =\n  x > 1 || x < 0 -> \"a\"\n  _ -> \"c\"\n"
     );
-    let chained = "main = f(1)\nf x =\n  x > 1 -> x < 9 -> \"a\"\n  _ -> \"c\"\n";
-    assert_eq!(
-        rewritten(chained),
-        "main = f(1)\nf x =\n  x > 1 && x < 9 -> \"a\"\n  _ -> \"c\"\n"
+    // Only the author knows what happens if the second condition does not hold.
+    let chained = refused("main = f(1)\nf x =\n  x > 1 -> x < 9 -> \"a\"\n  _ -> \"c\"\n");
+    let message = chained["message"].as_str().unwrap();
+    assert!(
+        message.contains("x > 1 -> case x < 9\n    True -> \"a\"\n    False -> ?"),
+        "{message}"
     );
 }
 
@@ -544,12 +508,7 @@ fn skipped_fields_and_empty_fallbacks_print_the_short_form() {
     ] {
         let main = format!("main r =\n  v = {read}\n  {last}\n");
         let dir = project(json, &[("main", &main)]);
-        if read.ends_with("(null)") {
-            assert_eq!(build(&dir), main.replace(read, written));
-            continue;
-        }
-        let text = message(&dir, "P004");
-        assert!(text.ends_with(&format!(" Write v = {written}")), "{text}");
+        assert_eq!(build(&dir), main.replace(read, written));
     }
 }
 
@@ -689,10 +648,6 @@ fn a_row_with_a_second_fault_names_it() {
 fn a_form_of_another_language_prints_the_row_of_this_one() {
     for (from, to) in [
         (
-            "main = f(1)\nf x =\n  let y: Int = x + 1\n  y\n",
-            "main = f(1)\nf x =\n  y = x + 1\n  y\n",
-        ),
-        (
             "main = f(1)\nfn f(x: Int) -> Int { x + 1 }\n",
             "main = f(1)\nf x = x + 1\n",
         ),
@@ -713,7 +668,7 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
             "main = f(1)\nf n =\n  n > 2 -> \"big\"\n  _ -> \"small\"\n",
         ),
         (
-            "main!Print = \"a\" |> hi print\nhi s = f\"id {s} or ${s}\"\n",
+            "main!Print = \"a\" |> hi print\nhi s = f\"id $s or ${s}\"\n",
             "main!Print = \"a\" |> hi print\nhi s = f\"id $s or $s\"\n",
         ),
         (
@@ -750,6 +705,11 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
     }
     for (main, says) in [
         ("main = Order::new(1)", "There is no ::."),
+        // The value can have another type.
+        (
+            "main = f(1)\nf x =\n  let y: Int = x + 1\n  y",
+            "y has the type of its value. Leave Int out if that is the type.",
+        ),
         ("main = f(1)\nf n = n + ", "no value on its right side"),
         (
             "main = f(1)\nf n = case n\n  1 ->\n  _ -> 2",
@@ -765,7 +725,7 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
             "A body ends with its result",
         ),
         (
-            "main = f(1)\nf n =\n  n > 1 ->\n    y = n + 1\n    y > 2 -> 1\n    _ -> 2\n  _ -> 0",
+            "main = f(1)\nf n =\n  n > 1 ->\n    y = n + 1\n    y > 2 -> 1\n  _ -> 0",
             "Choose with case",
         ),
         (
@@ -776,10 +736,10 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
             "main = f(fn(x) { x + 1 })\nf g = g(1)",
             "A function is no value.",
         ),
-        ("main = f(1)\nf x = if x > 1", "There is no if."),
+        ("main = f(1)\nf x = if x > 1", "This if has no else."),
         (
             "main = f(1)\nf x =\n  if x > 1\n    \"a\"\n  \"b\"",
-            "There is no if.",
+            "This if has no else.",
         ),
         ("main = f(1)\nf x = x + 1 2 =", "cannot stand here"),
     ] {
@@ -799,7 +759,7 @@ fn a_refusal_names_the_fault_behind_the_rows_that_it_prints() {
     assert_eq!(d["code"], "P003");
     assert_eq!(
         d["message"],
-        "type is a reserved word, so it is no name. Write size type_ = type_ + 1
+        "type is a reserved word, so it is no name. Choose another one, such as type_.
 Then T001 at 3: Expected String and found Bool."
     );
 }
@@ -826,11 +786,6 @@ fn a_word_before_a_name_goes_and_a_second_name_for_a_type_is_explained() {
 fn a_name_in_a_body_needs_no_let() {
     accepted("main =\n  q = \"a\"\n  q = q <> \"b\"\n  q");
     corrected("main =\n  let q = \"a\"\n  let _ = q\n  q", "q = \"a\"");
-    one_round(
-        "P003",
-        "main =\n  let type = \"a\"\n  type <> \"b\"",
-        "type_ = \"a\"",
-    );
     for (main, says) in [
         ("main = f(1)\nf n =\n  n = 1", "or == to compare."),
         (

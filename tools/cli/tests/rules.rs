@@ -150,7 +150,7 @@ fn errors_point_into_the_source_as_it_was_written() {
         let dir = project(&format!("main = case 1\r\n{arms}"), "", &[]);
         assert_eq!(place(&reject(&dir, code)), at, "{arms}");
     }
-    let import = "import aiv/console.{print}\nmain!Print = print(\"ok\")";
+    let import = "import aiv/console as out\nmain!Print = print(\"ok\")";
     let import = project(import, PRINT, &[]);
     assert_eq!(place(&reject(&import, "P007")), (1, 1));
 }

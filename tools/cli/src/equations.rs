@@ -196,6 +196,16 @@ fn grouped(out: &mut Vec<Spanned>, expression: &[Spanned]) {
     out.push((end, Token::RightParen, end));
 }
 
+/// The type in `n: Int = 1` or `n Int = 1`, where a body names a value.
+fn typed<'a>(source: &'a str, line: &[Spanned]) -> Option<&'a str> {
+    use Token::*;
+    let start = 2 + usize::from(matches!(line.get(2), Some((_, Colon, _))));
+    let equal = line.iter().position(|t| t.1 == Equal)?;
+    let ty = line.get(start..equal)?;
+    let named = matches!(ty.first(), Some((_, UpName { .. }, _)));
+    named.then(|| &source[ty[0].0 as usize..ty[ty.len() - 1].2 as usize])
+}
+
 pub(crate) fn binding_line(line: &[Spanned]) -> bool {
     use Token::*;
     matches!(
@@ -248,10 +258,14 @@ fn equation_body(
         if !binding_line(line) || !arrows(module, &line[3..])?.is_empty() {
             let message = match line.get(1) {
                 Some((_, Token::DiscardName { name }, _)) if name != "_" => {
-                    "A value that nothing reads has no name. Write _ = before it."
+                    "A value that nothing reads has no name. Write _ = before it.".to_owned()
+                }
+                // `n: Int = 1`
+                Some((_, Token::Name { name }, _)) if let Some(ty) = typed(source, line) => {
+                    format!("{name} has the type of its value. Leave {ty} out if that is the type.")
                 }
                 _ => {
-                    "A row names one value, as in total = n + 1. Write a function as an equation of its own, from column one."
+                    "A row names one value, as in total = n + 1. Write a function as an equation of its own, from column one.".to_owned()
                 }
             };
             return Err(error(module, line[0].0, message));
@@ -671,7 +685,7 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
                     .trim_start()
                     .starts_with('[') =>
         {
-            let why = "No sign joins two Lists. [x, ..rest] puts one element before a List.";
+            let why = "A List takes new elements at its start, as in [x, ..rest]. To join two Lists, write an equation that calls itself.";
             if let Some(changes) = foreign::joined(source, at) {
                 return words::respelled("P001", &error.module, source, at, why, changes).known();
             }
@@ -690,16 +704,15 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
         None => return error,
     };
     match change {
-        Some((len, text)) => {
+        Some((len, text)) if sure => {
             let start = match text.is_empty() {
                 true => source[..at].trim_end_matches(' ').len(),
                 false => at,
             };
             let change = vec![(start..at + len, text)];
-            let refused = words::respelled("P001", &error.module, source, at, why, change);
-            if sure { refused.likely() } else { refused }
+            words::respelled("P001", &error.module, source, at, why, change).likely()
         }
-        None => {
+        _ => {
             error.message = why.into();
             error
         }
@@ -981,8 +994,12 @@ fn finished_rows(
             source[change.0.clone()].starts_with(&change.1),
         );
         let refused = words::respelled("P004", &error.module, source, at, why, vec![change]);
-        // An empty list as the fallback asks for the items, which is another function.
-        return if same { refused.known() } else { refused };
+        // With an empty list the author wants the items, unless their place takes a Value.
+        return if same {
+            refused.known()
+        } else {
+            refused.likely()
+        };
     }
     if crate::project::mechanical(&error).is_some()
         || !matches!(error.code.as_str(), "P003" | "P004" | "P006" | "P007")
@@ -1022,6 +1039,15 @@ fn finished_rows(
         return error;
     }
     let (code, why) = (error.code.clone(), error.message.clone());
+    // The author decides what stands in a hole. Without one, rows that can say something else
+    // are only a guess, so no message prints them.
+    let holes = |text: &str| {
+        let tokens = scan(&error.module, text).unwrap_or_default();
+        tokens.iter().filter(|t| t.1 == Token::Todo).count()
+    };
+    if !sure && holes(&text) <= holes(&source[range.clone()]) {
+        return error;
+    }
     let refused = words::respelled(&code, &error.module, source, at, why, vec![(range, text)]);
     if sure { refused.known() } else { refused }
 }
@@ -1038,7 +1064,7 @@ const PLAIN: &[(&str, &str)] = &[
     ),
     (
         "expecting elements after",
-        "A list ends with ..rest. Elements go before it, as in [x, ..rest]. An equation that calls itself puts one at the end.",
+        "A list ends with ..rest. Elements go before it, as in [x, ..rest]. To add an element at the end, write an equation that calls itself.",
     ),
     (
         "expecting a second list",
@@ -1073,7 +1099,7 @@ const PLAIN: &[(&str, &str)] = &[
     ("`(` here", "( is missing here."),
     (
         "a record update",
-        "A pattern copies no record. Name the fields, as in Order(id, ..).",
+        "A pattern cannot copy a record. Name the fields, as in Order(id, ..).",
     ),
 ];
 
@@ -1083,6 +1109,26 @@ fn plain(text: &str) -> Option<&'static str> {
         let known = PLAIN.iter().find(|(said, _)| text.contains(said));
         known.map_or("This cannot stand here.", |(_, ours)| ours)
     })
+}
+
+/// Why the Kit cannot write the rows of the `if` at this place.
+fn no_rows(source: &str, at: usize) -> &'static str {
+    use Token::*;
+    let tokens = scan("", source).unwrap_or_default();
+    let lines = declarations(source, &tokens);
+    let line = lines.iter().rfind(|line| line[0].0 as usize <= at);
+    let (before, rest) = line.map_or((&[][..], &[][..]), |line| {
+        line.split_at(line.partition_point(|t| (t.0 as usize) < at))
+    });
+    let value = |t: &Spanned| matches!(t.1, NewLine | Equal | RArrow | Else | LeftBrace);
+    let leaves = |t: &Spanned| matches!(&t.1, Name { name } if name == "return");
+    if before.last().is_some_and(|t| !value(t)) {
+        "An if cannot stand inside another expression."
+    } else if !rest.iter().any(|t| t.1 == Else || leaves(t)) {
+        "This if has no else."
+    } else {
+        "This if does not fit into rows as it stands."
+    }
 }
 
 /// The parser of the core lists the signs that it could read next. They belong to the
@@ -1096,7 +1142,15 @@ fn said(mut error: Diagnostic, source: &str) -> Diagnostic {
     let row = source[..at].rsplit('\n').next().unwrap_or_default();
     let ternary = source[at..].starts_with(':') && row.contains(" ? ");
     if error.message.contains("if expressions") || source[at..].starts_with("if ") || ternary {
-        error.message = "There is no if. Write one row for each condition, as in x > 1 -> \"a\", and end with _ -> for the rest.".into();
+        let why = if ternary {
+            "This ? and its : do not fit into rows as they stand."
+        } else {
+            no_rows(source, at)
+        };
+        error.message = format!(
+            "{why} Write one row for each condition, as in x > 1 -> \"a\", and end with _ -> for the rest."
+        )
+        .into();
     } else if source[at..].starts_with('{') && row.contains("fn(") {
         error.message = NO_LAMBDA.into();
     } else if error.message.contains("There must be a 'let'") {

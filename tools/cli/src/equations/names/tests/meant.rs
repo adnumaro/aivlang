@@ -899,9 +899,10 @@ fn a_printed_row_is_accepted_at_its_place() {
                 let text = format!(
                     "f u User n xs!Print =\n  s = case {subject}\n    {pattern}{guard} ->{result}\n    _ -> two(xs) <> u.by\n  print(s)\ntwo xs = case xs\n  [x, ..] -> x\n  [] -> \"\"\n"
                 );
-                // The type of the whole record is no String, so only one reading is left.
+                // The type of the whole record is no String. So this can only be a new name,
+                // and its author chooses another one.
                 let apart = pattern.ends_with("as id") && subject == "u";
-                try_one(&text, if apart { 1 } else { 2 });
+                try_one(&text, if apart { 0 } else { 2 });
             }
         }
     }

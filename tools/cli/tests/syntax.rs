@@ -222,11 +222,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "Name each one",
         "R = A | Range(low Int, Int)\nmain = 1",
     ),
-    (
-        "P007",
-        "Omit import lines",
-        "import domain.{Point}\nmain = 1",
-    ),
+    ("P007", "Omit import lines", "import domain as d\nmain = 1"),
 ];
 
 /// A program and the row that the build leaves instead of its own.
@@ -346,6 +342,10 @@ const CORRECTED: &[(&str, &str)] = &[
     // A row that only imports a module does nothing.
     (
         "import domain\nmain = domain.Named(\"a\")",
+        "main = Named(\"a\")",
+    ),
+    (
+        "import domain.{type Named, Named}\nmain = Named(\"a\")",
         "main = Named(\"a\")",
     ),
     // One field stays positional.
@@ -759,7 +759,7 @@ imports = ['orders/types']
     prints(&dir, "a\n");
     let selected = "import orders/types.{type Order}\n";
     fs::write(path, format!("{selected}{billing}")).unwrap();
-    refused(&dir, "P007", "Omit import lines");
+    prints(&dir, "a\n");
     fs::write(
         dir.path().join("src/billing/types.aivl"),
         "Invoice(Order, Int)\n",

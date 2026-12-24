@@ -76,14 +76,31 @@ fn imports(module: &str, source: &str, tokens: &[Spanned]) -> Option<Diagnostic>
         let [(at, Import, _), path @ ..] = row else {
             continue;
         };
+        // `.{print}` lists names, and each of them finds its module too.
+        let (path, names) =
+            path.split_at(path.iter().position(|t| t.1 == Dot).unwrap_or(path.len()));
         plain &= path.iter().all(|t| matches!(t.1, Name { .. } | Slash));
-        found.push(*at as usize..path.last().unwrap_or(&row[0]).2 as usize);
+        plain &= match names {
+            [] => true,
+            [
+                (_, Dot, _),
+                (_, LeftBrace, _),
+                names @ ..,
+                (_, RightBrace, _),
+            ] => {
+                let name = |t: &Spanned| matches!(t.1, Name { .. } | UpName { .. } | Comma | Type);
+                names.iter().all(name)
+            }
+            _ => false,
+        };
+        found.push(*at as usize..row[row.len() - 1].2 as usize);
     }
     let first = tokens.iter().find(|t| t.1 == Import)?.0 as usize;
     let why = "Omit import lines. Each name selects its authorised module.";
-    let changes = without(source, found);
-    let refused = respelled("P007", module, source, first, why, changes);
-    Some(if plain { refused.known() } else { refused })
+    Some(match plain {
+        true => respelled("P007", module, source, first, why, without(source, found)).known(),
+        false => Diagnostic::at("P007", module, first as u32, why),
+    })
 }
 
 /// Take these parts away, with their rows if nothing else is in them.
