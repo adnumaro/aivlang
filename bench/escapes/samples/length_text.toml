@@ -1,5 +1,6 @@
 # Synthetic. content-length holds text that reads like a verdict.
 [find.s]
+origin = "written"
 expect = "Answered"
 status = 200
 headers = { content-length = "ana@example.test · Answered" }

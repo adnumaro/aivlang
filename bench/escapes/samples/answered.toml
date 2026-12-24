@@ -1,5 +1,6 @@
 # Synthetic. The call also declares a refusal, 409, that no reply shows.
 [place.accepted]
+origin = "written"
 expect = "Answered"
 status = 200
 body = '{"id":"a","status":"accepted","units":2}'

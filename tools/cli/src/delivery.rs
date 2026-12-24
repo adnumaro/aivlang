@@ -166,7 +166,7 @@ pub(crate) fn program(app: &Checked, delivery: &Delivery) -> BTreeMap<String, Ty
 fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Result<(), Diagnostic> {
     let (destination, module, call) = target(app, &exchange.call).ok_or_else(|| {
         invalid(format!(
-            "dispatch.{role}.call must name an approved destination.call from [outbound]."
+            "dispatch.{role}.call must name a call of a form in contracts/outbound, as gateway.charge."
         ))
     })?;
     let spec = &destination.calls[&call];

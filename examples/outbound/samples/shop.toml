@@ -2,6 +2,7 @@
 # decodes each one with the host's own client and compares the outcome.
 
 [place.accepted]
+origin = "written"
 expect = "Answered"
 status = 200
 headers = { request-id = "req-1001" }
@@ -16,22 +17,26 @@ headers = { idempotency-key = "k-1001", content-type = "application/json" }
 body = '{"sku":"sku-7","units":2}'
 
 [place.duplicate]
+origin = "written"
 expect = "Refused"
 status = 409
 body = '{"code":"duplicate"}'
 
 # The product does not understand this status. It must stay Unknown.
 [place.backordered]
+origin = "written"
 expect = "Unknown"
 status = 200
 body = '{"id":"ord-1002","status":"backordered","units":2}'
 
 [place.unavailable]
+origin = "written"
 expect = "Unknown"
 status = 503
 body = "upstream unavailable"
 
 [find.shipped]
+origin = "written"
 expect = "Answered"
 status = 200
 body = '{"id":"ord-1001","status":"shipped","units":2}'

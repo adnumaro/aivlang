@@ -10,6 +10,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A list in a form changes by one entry. `aivk form outbound/gateway charge.refuse+=409` adds one and `charge.refuse-=409` takes one out.
 
+- `aiv.toml` holds no contract with an outside service. The Kit refuses the table `[outbound.NAME]` and names the form that takes its place, `contracts/outbound/NAME.aivf` with the types in `NAME.aivl`. `aivk form outbound/shop host=localhost port=8443` begins one. A test server on the same machine still needs no signature. If two inputs of a call are both a `String`, each gets a type of its own, as in `PlaceInput(key Key, sku String)`.
+  - The line `samples = { replies, sha256 }` goes with the table. The seal of a contract lists each stored reply. A field that no stored reply shows is a claim that `aivk check` names, and it is no longer refused.
+
 ## 0.3.0-dev.28
 
 - `aivk check` also refuses definitions without parameters that need each other through a condition, with the code `T006`. For `tide = "tide of " <> moon` and a `moon` that uses `tide` in one of its rows it says `tide always uses moon, and moon uses tide behind a condition. A definition without parameters takes the same rows each time. So either moon never uses tide, or neither ever gives a value. Remove one of these uses.` Until now the check accepted such a program. If the row applied, the run failed with `needs_itself`. If it did not apply, the program worked, and now it needs the row taken out.

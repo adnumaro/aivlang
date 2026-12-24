@@ -50,8 +50,8 @@ payload =
   expect(!order && !amount && !currency,"payload") <> expect(!unproven,"unproven") <> expect(!empty,"empty")
 
 requests =
-  charge = adapter.charge("key-1",sample) == ChargeInput(key: "key-1",amount: 1200,currency: "eur",order: "order-1",delivery: "key-1")
-  expect(charge && adapter.search("key-1",sample) == SearchInput("key-1"),"request")
+  charge = adapter.charge("key-1",sample) == ChargeInput(key: Ticket("key-1"),amount: 1200,currency: "eur",order: Order("order-1"),delivery: Ticket("key-1"))
+  expect(charge && adapter.search("key-1",sample) == SearchInput(Ticket("key-1")),"request")
 
 refusals =
   coded = adapter.charged(sample,Refused(status: 402,refusal: ApiError(kind: "card_error",code: Ok("card_declined")),kept: [])) == record(domain.Failed,"","card_declined")

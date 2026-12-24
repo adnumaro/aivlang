@@ -6,23 +6,34 @@ fn shop(text: String) -> String {
     text.swap("Stage = Pending | Unknown | Confirmed | Failed", "Stage = Pending | Unknown | Confirmed | Failed | Shipping | Shipped | Lost")
     // The entry: a paid order may ask for its shipment, once.
     .swap("follows old next =\n", "follows old next = case old\n  Confirmed -> next == Shipping\n  Shipping -> next == Shipped || next == Lost\n  Shipped -> False\n  Lost -> False\n  _ -> pays(old,next)\n\npays old next =\n")
-    .swap("search key _p Payment", "ship key p Payment = PlaceInput(key,order: p.order,units: 1)\n\nshipped p result Outcome(Order,Nil) = case result\n  Answered(reply: Order(id, ..), ..) -> Payment(..p, stage: Shipped, reason: id)\n  Refused(..) -> Payment(..p, stage: Lost)\n  Unsent(_) -> Payment(..p, stage: Lost)\n  outbound.Unknown(..) -> Payment(..p, stage: Lost)\n\nsearch key _p Payment")
+    .swap("search key _p Payment", "ship key p Payment = PlaceInput(key: Key(key),order: Slip(p.order),units: 1)\n\nshipped p result Outcome(Parcel,Nil) = case result\n  Answered(reply: Parcel(id, ..), ..) -> Payment(..p, stage: Shipped, reason: id)\n  Refused(..) -> Payment(..p, stage: Lost)\n  Unsent(_) -> Payment(..p, stage: Lost)\n  outbound.Unknown(..) -> Payment(..p, stage: Lost)\n\nsearch key _p Payment")
     .swap("imports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\",", "imports = [\"aiv/outbound/gateway\", \"aiv/outbound/warehouse\", \"domain\"]\nexports = [\"ship\", \"shipped\", \"charge\",")
     .swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Shipping]\nsend = { call = \"warehouse.place\", key = \"key\", request = \"adapter.ship\", settle = \"adapter.shipped\" }\n")
 }
 
 /// The second destination, at the port of the first.
 fn warehouse(trial: &Trial, root: &Path) {
-    let path = root.join("aiv.toml");
-    let text = fs::read_to_string(&path).unwrap();
-    fs::write(
-        path,
-        format!(
-            "{text}\n[outbound.warehouse]\nhost = \"localhost\"\nport = {}\ntimeout_ms = 20000\nmax_bytes = 4096\nsecret_env = \"WAREHOUSE_KEY\"\ntest_loopback = true\n\n[outbound.warehouse.types]\nOrder = [\"id:String\", \"units:Int\"]\n\n[outbound.warehouse.calls.place]\nmethod = \"POST\"\npath = \"/v1/orders\"\nheaders = {{ idempotency-key = \"key\" }}\ninputs = [\"key:String\", \"order:String\", \"units:Int\"]\nreply = \"Order\"\n",
-            trial.port
-        ),
-    )
-    .unwrap();
+    let types = "Key(String)\nSlip(String)\nPlaceInput(key Key, order Slip, units Int)\nParcel(id String, units Int)\n";
+    fs::write(root.join("contracts/outbound/warehouse.aivl"), types).unwrap();
+    let port = format!("port={}", trial.port);
+    let form = [
+        "host=localhost",
+        &port,
+        "timeout_ms=20000",
+        "max_bytes=4096",
+        "secret_env=WAREHOUSE_KEY",
+        "test_loopback=true",
+        "body=json",
+        "fixed=none",
+        "error=none",
+        "place.method=POST",
+        "place.path=/v1/orders",
+        "place.reply=Parcel",
+        "place.accept=200",
+        "place.refuse=none",
+        "PlaceInput.key=header idempotency-key",
+    ];
+    projects::fill(root, "outbound/warehouse", &form);
 }
 
 struct Shop {
@@ -141,11 +152,7 @@ fn one_provider_that_is_down_does_not_hold_the_other() {
     shop.trial.commit(&[("p1", "good-1")]);
     shop.pass();
     shop.ship("p1", "good-1");
-    let path = shop.app.join("aiv.toml");
-    let text = fs::read_to_string(&path).unwrap();
-    let at = text.find("[outbound.warehouse]").unwrap();
-    let down = text[at..].swap(&format!("port = {}", shop.trial.port), "port = 1");
-    fs::write(&path, format!("{}{down}", &text[..at])).unwrap();
+    projects::fill(&shop.app, "outbound/warehouse", &["port=1"]);
     for (i, order) in ["good-2", "good-3", "good-4"].into_iter().enumerate() {
         let key = format!("p{}", i + 2);
         shop.trial.commit(&[(&key, order)]);

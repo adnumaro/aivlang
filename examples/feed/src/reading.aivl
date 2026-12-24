@@ -1,4 +1,4 @@
-ask key f Feed = PageInput(key,source: f.source,cursor: f.cursor)
+ask key f Feed = PageInput(key: Key(key),source: Source(f.source),cursor: f.cursor)
 
 took f result Outcome(Page,Nil) = case result
   Answered(reply: Page(entries, next: Ok(next)), ..) -> Feed(..f, stage: Reading, cursor: next, titles: joined(f.titles,entries))

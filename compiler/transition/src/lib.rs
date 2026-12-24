@@ -18,10 +18,10 @@ use expression::{Boolean, Integer};
 use lexer::{Spanned, Token};
 pub use manifest::{
     Access, Encryption, Intent, Manifest, Policy, Postgres, Records, Seal, Ui, UiCompatibility,
-    Web, manifest, service_name, valid_name,
+    Web, configuration, manifest, service_name, valid_name,
 };
 pub use outbound::{
-    Approval, At, Call, Case, Choice, Destination, Fault, Field, Kind, Piece, Samples, Shape,
+    At, Call, Case, Choice, Destination, Fault, Field, Kind, Piece, Shape,
     Template, Text, body_place, dns_name, fixed_headers, header_name, header_text, input_type, kept_headers,
     limit, pascal, path_fault, request_header, rule, secret_name, text_name, type_name,
 };

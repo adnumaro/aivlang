@@ -1,4 +1,4 @@
-charge key p Payment = ChargeInput(key,amount: util.same(p.amount),currency: p.currency,order: p.order,delivery: key)
+charge key p Payment = ChargeInput(key: Ticket(key),amount: util.same(p.amount),currency: p.currency,order: Order(p.order),delivery: Ticket(key))
 
 charged p result = case result
   Answered(reply: charge, ..) -> settle(p,charge)
@@ -6,7 +6,7 @@ charged p result = case result
   Unsent(_) -> failed(p,"not_sent")
   outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)
 
-search key _p Payment = SearchInput(key)
+search key _p Payment = SearchInput(Ticket(key))
 
 found p result = case result
   Answered(reply: Page([charge]), ..) -> settle(p,charge)

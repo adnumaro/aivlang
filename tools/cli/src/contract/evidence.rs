@@ -75,7 +75,12 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
     let Some(text) = text else {
         return Ok(Vec::new());
     };
-    let invalid = || Diagnostic::project("N104", format!("{file} · Invalid sample."));
+    // A review shows whatever stands there. What is no sample at all is refused with
+    // the words of `samples`, which judges the rest later.
+    let invalid = || {
+        let why = crate::samples::parsed(&format!("{name}.toml"), text).err();
+        why.unwrap_or_else(|| Diagnostic::project("N104", format!("{file} · Invalid sample.")))
+    };
     let calls: BTreeMap<String, BTreeMap<String, Value>> =
         toml::from_str(text).map_err(|_| invalid())?;
     let here = here(d);

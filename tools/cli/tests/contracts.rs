@@ -259,44 +259,26 @@ fn a_new_form_does_not_build_until_it_is_filled() {
 
 #[cfg(feature = "server")]
 #[test]
-fn filled_contracts_report_what_the_manifest_reported() {
+fn filled_contracts_are_reported() {
     let dir = project();
     let out = kit(&["check"], dir.path());
     assert!(out.status.success(), "{out:?}");
     assert!(String::from_utf8_lossy(&out.stdout).contains("8 outbound samples"));
     assert!(!String::from_utf8_lossy(&out.stderr).contains("Unsealed"));
-    // aiv.toml can declare the same destination. Only the names that
-    // keep two inputs apart are new.
-    let inspect = |root: &Path| -> Value {
-        let out = kit(&["inspect", "--json"], root);
-        assert!(out.status.success(), "{out:?}");
-        serde_json::from_slice(&out.stdout).unwrap()
-    };
-    let mut old = inspect(Path::new("../../examples/payments"));
-    let mut report = inspect(dir.path());
-    // Each project has its own samples.
-    for report in [&mut old, &mut report] {
-        let gateway = report["outbound"]["gateway"].as_object_mut().unwrap();
-        let samples = gateway.remove("samples").unwrap();
-        assert_eq!(samples["sha256"].as_str().unwrap().len(), 64);
-    }
-    let calls = &mut report["outbound"]["gateway"]["calls"];
-    let distinct = calls["charge"].as_object_mut().unwrap().remove("distinct");
+    let out = kit(&["inspect", "--json"], dir.path());
+    assert!(out.status.success(), "{out:?}");
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let gateway = &report["outbound"]["gateway"];
+    assert_eq!(gateway["samples"].as_str().unwrap().len(), 64);
     assert_eq!(
-        distinct.unwrap(),
+        gateway["calls"]["charge"]["distinct"],
         json!({"key":"Ticket","order":"Order","delivery":"Ticket"})
     );
-    calls["search"].as_object_mut().unwrap().remove("distinct");
-    let gateway = report["outbound"]["gateway"].as_object_mut().unwrap();
     assert_eq!(
-        gateway.remove("constructors"),
-        Some(json!({"Status.failed":"Failed","Status.succeeded":"Succeeded"}))
+        gateway["constructors"],
+        json!({"Status.failed":"Failed","Status.succeeded":"Succeeded"})
     );
-    assert_eq!(report, old);
-    assert_eq!(
-        report["outbound"]["gateway"]["calls"]["charge"]["method"],
-        "POST"
-    );
+    assert_eq!(gateway["calls"]["charge"]["method"], "POST");
     for args in [
         &["context", "adapter", "--types", "--json"][..],
         &["describe", "adapter.charged", "--json"],
@@ -1426,21 +1408,6 @@ fn entries_and_choices_have_one_spelling() {
     fs::write(dir.path().join("src/main.aivl"), main + "\nbatch = 1\n").unwrap();
     let said = fill(dir.path());
     assert!(said.contains("Found(parts List(Parts))"), "{said}");
-    // aiv.toml gains neither.
-    let table = "\n[outbound.gateway.types]\nPart = ['id:String@{key}']\n";
-    let choice = "\n[outbound.gateway.choices.Datum]\nby = 'type'\ncases = []\n";
-    let item = "\n[outbound.gateway.types]\nPart = ['ids:List(String~)']\n";
-    let names = "\n[outbound.gateway.constructors]\n'Status.failed' = 'Succeeded'\n";
-    for more in [table, choice, item, names] {
-        let dir = project();
-        fs::remove_dir_all(dir.path().join("contracts")).unwrap();
-        fs::write(dir.path().join("aiv.toml"), format!("{}{more}", FILES[0].1)).unwrap();
-        assert!(said_n101(dir.path()).contains("declares no choice"));
-    }
-}
-
-fn said_n101(root: &Path) -> String {
-    said(root, "N101")
 }
 
 /// Change a form behind the back of the Kit and give it a right mark. The keys
@@ -1746,21 +1713,6 @@ fn no_two_inputs_of_a_call_can_change_places() {
     let all = issue["details"]["all"].as_array().unwrap();
     assert_eq!(all.iter().filter(|one| one["open"] == false).count(), 2);
     assert_eq!(issue["details"]["field"], "ChargeInput.currency");
-}
-
-/// aiv.toml has no such key.
-#[test]
-fn the_manifest_declares_no_distinct_inputs() {
-    let dir = tempdir().unwrap();
-    let example = Path::new("../../examples/payments");
-    fs::create_dir(dir.path().join("src")).unwrap();
-    for file in ["src/adapter.aivl", "src/domain.aivl", "src/payment.aivl"] {
-        fs::copy(example.join(file), dir.path().join(file)).unwrap();
-    }
-    let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
-    let table = "\n[outbound.gateway.calls.charge.distinct]\norder = 'Order'\n";
-    fs::write(dir.path().join("aiv.toml"), manifest + table).unwrap();
-    assert!(said(dir.path(), "N101").contains("declares no distinct input types"));
 }
 
 /// An author sees the fields of a form and gives values. The file is none that
@@ -3313,7 +3265,7 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
         assert!(text.contains(from), "{from}");
         fs::write(root.join(file), text.replace(from, to)).unwrap();
     }
-    let places: [(&str, Plant); 17] = [
+    let places: [(&str, Plant); 16] = [
         ("a form", |r, x| fs::write(r.join(FORM), x).unwrap()),
         ("a file", |r, x| {
             let name = format!("contracts/outbound/a{}.aivf", x.replace('/', "_"));
@@ -3392,13 +3344,6 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
                 toml(x)
             );
             edit(r, "aiv.toml", "[dispatch]", &module);
-        }),
-        ("a destination", |r, x| {
-            let table = format!(
-                "[outbound.{}]\nhost = \"a.example.test\"\n\n[dispatch]",
-                toml(x)
-            );
-            edit(r, "aiv.toml", "[dispatch]", &table);
         }),
     ];
     let key = operator.file("alice");
@@ -3702,86 +3647,6 @@ fn a_forged_recording_proves_nothing_to_an_operator() {
     held(operator.run(root, &SEND), why);
 }
 
-/// Nobody can approve a destination of aiv.toml. It reaches a test double where
-/// no key is trusted, and a real place nowhere.
-#[cfg(feature = "server")]
-#[test]
-fn the_manifest_is_no_way_around_a_key() {
-    let operator = Operator::new();
-    let example = Path::new("../../examples/payments");
-    // The queue goes on to its database, which is absent here.
-    held(environment(example, &SEND, None), "Q502");
-    let (ok, said) = operator.run(example, &["check"]);
-    let advice = "Advisory · aiv.toml · outbound.gateway · Nobody can sign for a destination";
-    assert!(
-        ok && said.contains(advice) && !said.contains("Your part is done"),
-        "{said}"
-    );
-    let dir = tempdir().unwrap();
-    let root = dir.path();
-    fs::create_dir(root.join("src")).unwrap();
-    for file in [
-        "aiv.toml",
-        "src/adapter.aivl",
-        "src/domain.aivl",
-        "src/payment.aivl",
-    ] {
-        fs::copy(example.join(file), root.join(file)).unwrap();
-    }
-    edit(root, "aiv.toml", "samples = ", "# samples = ");
-    let out = operator.dir.path().join("out");
-    let commands = [
-        &["build"][..],
-        &["bundle", ".", "--out", out.to_str().unwrap()],
-        &["run"],
-        &SEND,
-    ];
-    // Without a key here a table reaches a double, and nothing of the program's
-    // environment.
-    let (ok, said) = environment(root, &["check"], None);
-    assert!(
-        ok && said.contains("Advisory · gateway · aiv.toml declares it"),
-        "{said}"
-    );
-    for real in [false, true] {
-        if real {
-            edit(root, "aiv.toml", "\"localhost\"", "\"pay.example.test\"");
-            edit(
-                root,
-                "aiv.toml",
-                "test_loopback = true",
-                "test_loopback = false",
-            );
-        }
-        for args in commands {
-            held(
-                operator.run(root, args),
-                "Nobody can sign for a destination",
-            );
-            assert!(left(root) == 0 && !out.exists(), "{args:?}");
-        }
-    }
-    // The author's own check passes and says what is missing. No other command
-    // makes a program for a real place, also where no key is trusted.
-    let (ok, said) = environment(root, &["check"], None);
-    let advice: Vec<_> = said.lines().filter(|l| l.starts_with("Advisory")).collect();
-    assert!(ok && advice.len() == 1, "{said}");
-    assert!(
-        advice[0].contains("A real place needs contracts/"),
-        "{said}"
-    );
-    let (_, said) = environment(root, &["check", "--json"], None);
-    let report: Value = serde_json::from_str(&said).unwrap();
-    assert_eq!(report["contracts"]["gateway"]["may"], "nothing");
-    for args in commands {
-        let (ok, said) = environment(root, args, None);
-        assert!(
-            !ok && said.contains("U011") && left(root) == 0,
-            "{args:?} {said}"
-        );
-    }
-}
-
 /// Whatever makes or starts a program that could reach a real place asks for
 /// the approval, and an artifact without one holds no address.
 #[cfg(feature = "server")]
@@ -3940,23 +3805,18 @@ fn looking_at_the_queue_needs_no_approval() {
 }
 
 #[test]
-fn a_destination_has_one_declaration_and_the_folder_holds_only_contracts() {
-    // Beside contracts, aiv.toml declares no destination, of this name or another.
+fn aiv_toml_holds_no_contract_and_the_folder_holds_only_contracts() {
     for name in ["gateway", "other"] {
         let dir = project();
         let table = format!("\n[outbound.{name}]\nhost = 'pay.example.test'\n");
-        fs::write(
-            dir.path().join("aiv.toml"),
-            format!("{}{table}", FILES[0].1),
-        )
-        .unwrap();
-        let message = said(dir.path(), "U000");
-        assert!(
-            message.starts_with(&format!(
-                "aiv.toml · outbound.{name} · A project with contracts/ declares"
-            )),
-            "{message}"
+        let manifest = format!("{}{table}", FILES[0].1);
+        fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+        assert_eq!(
+            said(dir.path(), "A000"),
+            "aiv.toml · [outbound] is a contract, and this file holds none. Fill its form with aivk form outbound/NAME and take the table out."
         );
+        // Whoever follows that can fill the form first.
+        set(dir.path(), &["port=8444"]);
     }
 
     // The folder says what a file is. A file elsewhere, or of another kind, is
@@ -4130,10 +3990,6 @@ fn a_fill_fits_what_lies_beside_the_form() {
     assert_ne!(key, manifest);
     let why = "gateway.aivf · secret_env · aiv.toml names this variable in [encryption]. It holds the key of the database";
     refuses(&key, "secret_env=PAY_KEY", "U003", why);
-    let table = format!("{manifest}\n[outbound.other]\nhost = 'pay.example.test'\n");
-    let why =
-        "aiv.toml · outbound.other · A project with contracts/ declares every destination there.";
-    refuses(&table, "port=8444", "U000", why);
     let broken = format!("{manifest}\n[broken");
     refuses(&broken, "port=8444", "A001", "aiv.toml · Invalid TOML.");
     // The recorded reply has the order under metadata.

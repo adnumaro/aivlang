@@ -53,7 +53,7 @@ fn outage(trial: &Trial, dead: usize) {
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = closed.local_addr().unwrap().port();
     drop(closed);
-    let (here, there) = (format!("port = {}", trial.port), format!("port = {port}"));
+    let (here, there) = (format!("port={}", trial.port), format!("port={port}"));
     let down = trial.variant("down", |text| text.swap(&here, &there));
     commits(trial, "d", "good", dead);
     for _ in 0..3 {
@@ -163,11 +163,7 @@ fn whatever_an_installation_names_can_be_closed_for_good() {
         assert_eq!(first["more"], 10, "{first}");
         let shown: BTreeSet<_> = tickets(&first).into_iter().collect();
         // It has no call for the tag that the dead ones have now.
-        let next = trial.variant("renamed", |text| {
-            text.swap("calls.charge]", "calls.pay]")
-                .swap("gateway.charge\"", "gateway.pay\"")
-                .swap("ChargeInput", "PayInput")
-        });
+        let next = trial.variant("renamed", renamed);
         let former = trial.dispatch_key.clone();
         let later = random();
         let mut closed = BTreeSet::new();

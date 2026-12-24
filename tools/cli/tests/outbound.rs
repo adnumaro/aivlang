@@ -11,21 +11,16 @@ use tempfile::{TempDir, tempdir};
 #[path = "delivery/fault.rs"]
 mod fault;
 
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+mod projects;
+use projects::KIT;
+
 const SECRET: &str = "synthetic-credential-7f3a";
 const MANIFEST: &str = include_str!("../../../examples/outbound/aiv.toml");
 const ORDERS: &str = include_str!("../../../examples/outbound/src/orders.aivl");
 const MAIN: &str = include_str!("../../../examples/outbound/src/main.aivl");
 
 fn project(manifest: &str, orders: &str, main: &str) -> TempDir {
-    let dir = tempdir().unwrap();
-    fs::create_dir(dir.path().join("src")).unwrap();
-    // These projects carry no samples, so their manifest states none.
-    let manifest = manifest
-        .lines()
-        .filter(|line| !line.starts_with("samples = "))
-        .map(|line| format!("{line}\n"))
-        .collect::<String>();
+    let dir = projects::example("outbound");
     fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
     fs::write(dir.path().join("src/orders.aivl"), orders).unwrap();
     fs::write(dir.path().join("src/main.aivl"), main).unwrap();
@@ -86,7 +81,7 @@ fn only_a_granted_operation_reaches_a_declared_call() {
     let undeclared = swap(ORDERS, "shop.find", "shop.cancel");
     refused(MANIFEST, &undeclared, MAIN, "T001");
     // A misplaced input is a type error before it is a request.
-    let shifted = swap(ORDERS, "key,sku,units |>", "key,units,sku |>");
+    let shifted = swap(ORDERS, "shop.place(sku,units)", "shop.place(units,sku)");
     refused(MANIFEST, &shifted, MAIN, "T001");
     // A closed set gives the program constructors, not text.
     let text = swap(
@@ -137,27 +132,27 @@ fn no_row_can_absorb_an_unknown_outcome() {
         format!("guard a {kind} = case True\n  _ if a == Unsent(Denied) -> \"a\"\n  _ -> \"failed\""),
         format!("unlike a {kind} = case True\n  _ if a != Unsent(Denied) -> \"paid\"\n  _ -> \"failed\""),
         // A helper that accepts any value.
-        "sink a = \"failed\"\n\ngone key!Http<shop> = key |> shop.find sink".into(),
+        "sink a = \"failed\"\n\ngone key!Http<shop> = key |> Key shop.find sink".into(),
         // Dropped without any use.
         format!("lost a {kind} = \"failed\""),
         format!("blank _a {kind} = \"failed\""),
-        "gone key!Http<shop> =\n  a = shop.find(key)\n  \"failed\"".into(),
-        "gone key!Http<shop> =\n  _ = shop.find(key)\n  \"failed\"".into(),
+        "gone key!Http<shop> =\n  a = shop.find(Key(key))\n  \"failed\"".into(),
+        "gone key!Http<shop> =\n  _ = shop.find(Key(key))\n  \"failed\"".into(),
         // Used on one path and ignored on another.
-        "rush key units!Http<shop> =\n  r = shop.place(key,\"s\",units)\n  units > 5 -> \"failed\"\n  _ -> describe(r)".into(),
+        "rush key units!Http<shop> =\n  r = shop.place(Key(key),\"s\",units)\n  units > 5 -> \"failed\"\n  _ -> describe(r)".into(),
         format!("half a {kind} n = case n\n  0 -> describe(a)\n  _ -> \"failed\""),
         format!("short a {kind} n = n > 5 && describe(a) == \"unknown\""),
         // A second call hides the first name.
-        "twice key!Http<shop> =\n  r = shop.find(key)\n  r = shop.find(key)\n  describe(r)".into(),
+        "twice key!Http<shop> =\n  r = shop.find(Key(key))\n  r = shop.find(Key(key))\n  describe(r)".into(),
     ] {
         absorbed(&format!("{ORDERS}\n{extra}\n"));
     }
     // The allowed uses, on every path.
     for extra in [
-        "fetch key!Http<shop> = shop.find(key)".to_owned(),
-        "late key units!Http<shop> =\n  r = shop.place(key,\"s\",units)\n  units > 5 -> describe(r)\n  _ -> describe(r)".into(),
-        "renamed key!Http<shop> =\n  a = shop.find(key)\n  b = a\n  describe(b)".into(),
-        "first key units!Http<shop> =\n  units > 5 -> \"too many\"\n  _ -> key,\"s\",units |> shop.place describe".into(),
+        "fetch key!Http<shop> = shop.find(Key(key))".to_owned(),
+        "late key units!Http<shop> =\n  r = shop.place(Key(key),\"s\",units)\n  units > 5 -> describe(r)\n  _ -> describe(r)".into(),
+        "renamed key!Http<shop> =\n  a = shop.find(Key(key))\n  b = a\n  describe(b)".into(),
+        "first key units!Http<shop> =\n  units > 5 -> \"too many\"\n  _ -> key |> Key shop.place(\"s\",units) describe".into(),
         format!("named a = case a\n  Unknown(..) -> \"unknown\"\n  other -> describe(other)"),
     ] {
         let dir = project(MANIFEST, &format!("{ORDERS}\n{extra}\n"), MAIN);
@@ -208,28 +203,11 @@ fn source_and_grants_cannot_introduce_a_destination() {
 }
 
 #[test]
-fn a_destination_cannot_name_another_secret() {
-    for env in [
-        "AIV_DATABASE_URL",
-        "AIV_ADMIN_DATABASE_URL",
-        "AIV_OUTBOUND_CA_FILE",
-        "ERL_FLAGS",
-        "PATH",
-        "HOME",
-        "payments_token",
-        SECRET,
-    ] {
-        let message = refused(&swap(MANIFEST, "SHOP_TOKEN", env), ORDERS, MAIN, "N101");
-        assert!(!message.contains(env), "{message}");
-    }
-}
-
-#[test]
 fn kit_output_never_contains_the_credential() {
     let dir = project(MANIFEST, ORDERS, MAIN);
     let broken = project(
         MANIFEST,
-        &swap(ORDERS, "key |> shop.find", "True |> shop.find"),
+        &swap(ORDERS, "key |> Key shop.find", "True |> shop.find"),
         MAIN,
     );
     let quiet = |args: &[&str], root: &Path, success: bool| {
@@ -393,9 +371,9 @@ const PROBING: &str = "-export([place/3, find/1]).\nplace(_, _, _) -> probe(), <
 fn a_faulty_module_finds_no_credential_in_a_console_program() {
     use std::os::unix::fs::PermissionsExt;
     // A destination without a credential starts the same host with nothing to take.
-    let open = swap(MANIFEST, "secret_env = \"SHOP_TOKEN\"\n", "");
-    for manifest in [MANIFEST, &open] {
-        let dir = project(manifest, ORDERS, MAIN);
+    for secret in ["secret_env=SHOP_TOKEN", "secret_env=none"] {
+        let dir = project(MANIFEST, ORDERS, MAIN);
+        projects::fill(dir.path(), "outbound/shop", &[secret]);
         let (path, seen) = fault::plant(dir.path(), "aivapp@@orders", PROBING);
         let escript = std::env::split_paths(&path)
             .map(|folder| folder.join("escript"))

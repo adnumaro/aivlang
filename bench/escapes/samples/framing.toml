@@ -1,5 +1,6 @@
 # Synthetic. Two answers about the length are not a valid response.
 [find.both]
+origin = "written"
 expect = "Answered"
 status = 200
 headers = { content-length = "46", transfer-encoding = "chunked" }

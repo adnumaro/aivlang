@@ -1,5 +1,6 @@
 # Synthetic. The provider sends state and the manifest declares status.
 [find.s]
+origin = "written"
 expect = "Answered"
 status = 200
 body = '{"id":"a","state":"shipped","units":2}'

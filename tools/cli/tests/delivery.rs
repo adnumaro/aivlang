@@ -13,7 +13,9 @@ use tempfile::{TempDir, tempdir};
 #[path = "delivery/fault.rs"]
 mod fault;
 
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+mod projects;
+use projects::KIT;
+
 const MANIFEST: &str = include_str!("../../../examples/payments/aiv.toml");
 const DOMAIN: &str = include_str!("../../../examples/payments/src/domain.aivl");
 const PAYMENT: &str = include_str!("../../../examples/payments/src/payment.aivl");
@@ -23,12 +25,11 @@ const ORACLE: &str = include_str!("delivery/oracle.aivl");
 fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    // These projects carry no samples, so their manifest states none.
-    let manifest = manifest
-        .lines()
-        .filter(|line| !line.starts_with("samples = "))
-        .map(|line| format!("{line}\n"))
-        .collect::<String>();
+    // Both examples have the same contract with the gateway.
+    projects::copy(
+        Path::new("../../examples/payments/contracts"),
+        &dir.path().join("contracts"),
+    );
     fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
     for (name, source) in files {
         fs::write(dir.path().join(format!("src/{name}.aivl")), source).unwrap();
@@ -54,11 +55,9 @@ fn swap(text: &str, from: &str, to: &str) -> String {
 
 /// The same modules under a console entry that only prints a verdict.
 fn judge(payment: &str, adapter: &str) -> String {
-    let (head, rest) = MANIFEST.split_once("[encryption]").unwrap();
-    let (_, outbound) = rest.split_once("[outbound.gateway]").unwrap();
+    let (head, _) = MANIFEST.split_once("[encryption]").unwrap();
     let manifest = swap(head, "entry = \"payment\"", "entry = \"oracle\"")
-        + "[modules.oracle]\nexports = ['main']\ngrants = ['Print']\nimports = ['aiv/console', 'aiv/tx', 'aiv/outbound/gateway', 'domain', 'payment', 'adapter']\n[outbound.gateway]"
-        + outbound;
+        + "[modules.oracle]\nexports = ['main']\ngrants = ['Print']\nimports = ['aiv/console', 'aiv/tx', 'aiv/outbound/gateway', 'domain', 'payment', 'adapter']\n";
     // The entry of a console program gets no types from the host.
     let payment = swap(
         payment,
@@ -122,8 +121,8 @@ fn the_oracle_detects_each_planted_defect() {
         ),
         (
             "adapter",
-            "ChargeInput(key,amount: p.amount,currency: p.currency,order: p.order,delivery: key)",
-            "ChargeInput(key,amount: p.amount,currency: p.currency,order: key,delivery: p.order)",
+            "order: Order(p.order),delivery: Ticket(key))",
+            "order: Order(key),delivery: Ticket(p.order))",
             "request",
         ),
         (
@@ -165,17 +164,25 @@ fn the_oracle_detects_each_planted_defect() {
     });
 }
 
-#[track_caller]
-fn refused(manifest: &str, adapter: &str, code: &str) -> String {
-    let dir = project(
+fn queued(manifest: &str, adapter: &str) -> TempDir {
+    project(
         manifest,
         &[
             ("domain", DOMAIN),
             ("payment", PAYMENT),
             ("adapter", adapter),
         ],
-    );
-    let out = kit(dir.path(), &["check", "--json"]);
+    )
+}
+
+#[track_caller]
+fn refused(manifest: &str, adapter: &str, code: &str) -> String {
+    refusal(queued(manifest, adapter).path(), code)
+}
+
+#[track_caller]
+fn refusal(root: &Path, code: &str) -> String {
+    let out = kit(root, &["check", "--json"]);
     assert!(!out.status.success(), "expected {code}: {out:?}");
     let issue: Value = serde_json::from_slice(&out.stderr).unwrap();
     assert_eq!(issue["code"], code, "{issue}");
@@ -197,12 +204,10 @@ fn a_wildcard_cannot_turn_a_lost_reply_into_a_failure() {
         "{message}"
     );
     // A status that the operator adds later needs its own decision.
-    let extended = swap(
-        MANIFEST,
-        r#"["succeeded", "failed"]"#,
-        r#"["succeeded", "failed", "disputed"]"#,
-    );
-    let message = refused(&extended, ADAPTER, "T001");
+    let dir = queued(MANIFEST, ADAPTER);
+    let types = "contracts/outbound/gateway.aivl";
+    projects::edit(dir.path(), types, "Succeeded | Failed", "Succeeded | Failed | Disputed");
+    let message = refusal(dir.path(), "T001");
     assert!(message.contains("  Disputed -> ?"), "{message}");
 }
 
@@ -284,12 +289,6 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
         "imports = [\"aiv/outbound/gateway\", \"aiv/external/decimal\", \"domain\"]\ngrants = [\"External\"]",
     );
     refused(&external, ADAPTER, "X105");
-    // The storage key can never become a provider credential.
-    refused(
-        &swap(MANIFEST, "\"GATEWAY_KEY\"", "\"AIV_PAYMENTS_KEY\""),
-        ADAPTER,
-        "N101",
-    );
 }
 
 /// Values that a dispatcher holds. The process that starts the child keeps all
@@ -659,7 +658,7 @@ hangs(_, _) ->
     ok = file:write_file("ROOT/pid", os:getpid()),
     [erlang:suspend_process(Pid) || Pid <- processes(), Pid =/= self()],
     receive after infinity -> ok end.
-wrong(Key, _) -> {charge_input, Key, <<"1200">>, <<"eur">>, <<"o-1">>, Key}.
+wrong(Key, _) -> {charge_input, {ticket, Key}, <<"1200">>, <<"eur">>, {order, <<"o-1">>}, {ticket, Key}}.
 forged(_, _) ->
     Port = open_port({fd, 0, 1}, [binary, out]),
     port_command(Port, <<10:32, "not a term">>),
@@ -718,12 +717,12 @@ fn the_child_computes_the_request_of_the_checked_program() {
 #[test]
 fn a_pure_operation_may_use_the_library_and_other_modules() {
     let charge =
-        "ChargeInput(key,amount: p.amount,currency: p.currency,order: p.order,delivery: key)";
+        "ChargeInput(key: Ticket(key),amount: p.amount,currency: p.currency,order: Order(p.order),delivery: Ticket(key))";
     let imports = "imports = [\"aiv/outbound/gateway\", \"domain\"]";
     assert!(ADAPTER.contains(charge) && MANIFEST.contains(imports));
     let adapter = ADAPTER.replace(
         charge,
-        "ChargeInput(key,amount: total(p.amount),currency: text.trim(p.currency),order: p.order,delivery: key)\n\ntotal n = case flow.run([n],0,sums.part,sums.gate,sums.add,sums.show,Codes(success: 0, conflict: 11, stale: 12))\n  [sum] -> sum\n  _ -> 0",
+        "ChargeInput(key: Ticket(key),amount: total(p.amount),currency: text.trim(p.currency),order: Order(p.order),delivery: Ticket(key))\n\ntotal n = case flow.run([n],0,sums.part,sums.gate,sums.add,sums.show,Codes(success: 0, conflict: 11, stale: 12))\n  [sum] -> sum\n  _ -> 0",
     );
     let manifest = MANIFEST.replace(
         imports,
@@ -859,7 +858,7 @@ fn an_operation_that_acts_is_refused_with_the_way_to_the_effect() {
 /// The example, with an amount that comes from the module util.
 fn with_util(util: &str, amount: &str, effect: &str) -> TempDir {
     let imports = "imports = [\"aiv/outbound/gateway\", \"domain\"]";
-    let call = "charge key p Payment = ChargeInput(key,amount: p.amount,";
+    let call = "charge key p Payment = ChargeInput(key: Ticket(key),amount: p.amount,";
     assert!(MANIFEST.contains(imports) && ADAPTER.contains(call));
     project(
         &(MANIFEST.replace(
@@ -873,7 +872,7 @@ fn with_util(util: &str, amount: &str, effect: &str) -> TempDir {
                 "adapter",
                 &ADAPTER.replace(
                     call,
-                    &format!("charge key p Payment{effect} = ChargeInput(key,amount: {amount},"),
+                    &format!("charge key p Payment{effect} = ChargeInput(key: Ticket(key),amount: {amount},"),
                 ),
             ),
             ("util", util),
@@ -988,8 +987,8 @@ fn an_operation_may_search_a_text_in_the_child() {
     };
     let (dir, _) = prepared(
         with(
-            "currency: p.currency,order: p.order,",
-            "currency: said(5651),order: said(5652),",
+            "currency: p.currency,order: Order(p.order),",
+            "currency: said(5651),order: Order(said(5652)),",
             "",
         ),
         None,
@@ -1043,11 +1042,9 @@ fn an_operation_may_search_a_text_in_the_child() {
 /// the credential of its calls.
 #[test]
 fn a_console_program_with_outbound_calls_may_search_a_text() {
-    let (head, rest) = MANIFEST.split_once("[encryption]").unwrap();
-    let (_, outbound) = rest.split_once("[outbound.gateway]").unwrap();
+    let (head, _) = MANIFEST.split_once("[encryption]").unwrap();
     let manifest = swap(head, "entry = \"payment\"", "entry = \"oracle\"")
-        + "[modules.oracle]\nexports = ['main']\ngrants = ['Print']\nimports = ['aiv/console', 'aiv/json', 'aiv/text']\n[outbound.gateway]"
-        + outbound;
+        + "[modules.oracle]\nexports = ['main']\ngrants = ['Print']\nimports = ['aiv/console', 'aiv/json', 'aiv/text']\n";
     let payment = swap(
         PAYMENT,
         "main key next Payment prior =",

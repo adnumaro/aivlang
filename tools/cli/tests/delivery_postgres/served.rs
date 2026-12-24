@@ -355,7 +355,7 @@ fn a_rule_without_history_keeps_the_same_walls() {
 #[test]
 fn a_withdrawal_during_the_call_ends_with_a_person() {
     // The provider charges and then says nothing until the call times out.
-    let mut served = Served::with(|text| text.swap("timeout_ms = 20000", "timeout_ms = 12000"));
+    let mut served = Served::with(|text| text.swap("timeout_ms=20000", "timeout_ms=12000"));
     served.decide("p1", "held-1");
     let pass = served
         .trial
@@ -682,12 +682,13 @@ fn closing_does_not_cover_an_answer_that_no_review_has_shown() {
 /// so the delivery stays open for the next one.
 #[test]
 fn a_lookup_that_finds_nothing_closes_nothing() {
-    let mut served = Served::with(|text| text.swap("timeout_ms = 20000", "timeout_ms = 12000"));
+    let mut served = Served::with(|text| text.swap("timeout_ms=20000", "timeout_ms=12000"));
     let hidden = served.trial.copy("checkout", "hidden", |text| {
-        text.swap("timeout_ms = 20000", "timeout_ms = 12000").swap(
-            "path = \"/v1/charges?delivery={delivery}\"\n",
-            "path = \"/v1/charges/hidden?delivery={delivery}\"\nrefuse = [404]\n",
+        text.swap("timeout_ms=20000", "timeout_ms=12000").swap(
+            "=/v1/charges?delivery={delivery}\n",
+            "=/v1/charges/hidden?delivery={delivery}\n",
         )
+        .swap("search.refuse=none", "search.refuse=404")
     });
     served.decide("p1", "held-1");
     let pass = served.trial.command("dispatch", &hidden).spawn().unwrap();

@@ -1,5 +1,6 @@
 # Synthetic. The documentation shows no body. The host sends one.
 [place.s]
+origin = "written"
 expect = "Answered"
 status = 200
 body = '{"id":"ord-1001","status":"accepted","units":2}'

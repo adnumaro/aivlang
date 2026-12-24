@@ -60,7 +60,7 @@ gone(Folder, Left) ->
 %% The heap of one process. A file can hold any reply, also one that no program
 %% would accept. This is enough to compare most of 1 MiB, the largest that a
 %% declaration allows. The book has those that need more. The process that waits
-%% for the others has the same limit, for what it keeps of all replies.
+%% for the others keeps nothing of them.
 -define(MOST, 268435456).
 
 bounded(Work) ->
@@ -74,24 +74,24 @@ answer(M) ->
     {ok, In} = file:open("request.json", [raw, binary, read, {read_ahead, 65536}]),
     {ok, First} = file:read_line(In),
     #{<<"list">> := List} = json:decode(First),
-    Noted = replies(M, List, In, 0, 0, #{}),
-    part(json:encode(#{unseen => unseen(Noted)})),
+    replies(M, List, In, 0, 0),
+    part("{}"),
     exit(answered).
 
 part(Text) -> ok = file:write_file("results.json", Text, [append]).
 
-replies(M, List, In, I, Written, Noted) ->
+replies(M, List, In, I, Written) ->
     case file:read_line(In) of
-        eof -> Noted;
+        eof -> ok;
         {ok, Line} ->
-            {Size, New} = alone(I, fun() ->
-                {Result, Rows, Notes} = sample(M, List, json:decode(Line)),
+            Size = alone(I, fun() ->
+                {Result, Rows} = sample(M, List, json:decode(Line)),
                 All = Written + byte_size(Rows),
                 All =< ?MOST div 2 orelse exit({stopped, I, listing}),
                 part([json:encode(Result), Rows, $\n]),
-                {All, Notes}
+                All
             end),
-            replies(M, List, In, I + 1, Size, maps:merge_with(fun noted/3, Noted, New))
+            replies(M, List, In, I + 1, Size)
     end.
 
 alone(I, Work) ->
@@ -137,12 +137,6 @@ sample(M, List, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := H
                   ["The host refuses the status line or the headers. The sample has ",
                    integer_to_list(map_size(Headers)), " header lines."])}
     end,
-    [To, _] = binary:split(Call, <<".">>),
-    Notes = case Result of
-        {answered, _, _} -> notes(M, To, maps:get(reply, Plan), M:out_json(Body), #{});
-        {refused, _, _, _} -> notes(M, To, maps:get(error, Plan), M:out_json(Body), #{});
-        _ -> #{}
-    end,
     %% Only somebody who reads the replies gets every value of them.
     {Count, Rows} = case Result of
         _ when not List -> {0, <<>>};
@@ -151,7 +145,7 @@ sample(M, List, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := H
         _ -> shown(M, none, Body)
     end,
     {Difference, Built} = request(M, Plan, Request),
-    {#{outcome => Outcome, why => say(Why), request => Difference, built => Built, rows => Count}, Rows, Notes}.
+    {#{outcome => Outcome, why => say(Why), request => Difference, built => Built, rows => Count}, Rows}.
 
 %% The words of this script as they are, and everything else marked.
 say(Text) when is_binary(Text) -> [#{f => Text}];
@@ -242,69 +236,6 @@ named(Keys) ->
     {Words, Others} = lists:partition(fun word/1, Keys),
     lists:join(", ", lists:sublist(Words, 8)
                ++ [[integer_to_list(length(Others)), " that a declaration cannot name"] || Others =/= []]).
-
-%% What the declared records that the host read from an accepted reply say about
-%% each of their fields: that it has a value, that this is an empty list, or which
-%% keys stand there that no field reads. out_at finds each value, as it does for
-%% the host. No record is kept, for a reply can have 350,000 of them.
-notes(M, To, {record, Tag, Fields}, Object, Noted) ->
-    Found = [{Keys, Type, M:out_at(Keys, Object)} || {Keys, Type} <- Fields],
-    New = #{Keys => case Value of
-                        {ok, []} -> empty;
-                        {ok, _} -> filled;
-                        %% A long key as decoded holds the whole reply.
-                        none -> {none, #{binary:copy(Key) => []
-                                         || Key <- unread(Keys, Object, [K || {K, _} <- Fields])}}
-                    end || {Keys, _, Value} <- Found},
-    lists:foldl(fun({_, Type, {ok, Value}}, Before) -> notes(M, To, Type, Value, Before);
-                   (_, Before) -> Before
-                end, maps:merge_with(fun noted/3, Noted, #{{To, Tag} => {Fields, New}}), Found);
-notes(M, To, {optional, Type}, Value, Noted) -> notes(M, To, Type, Value, Noted);
-notes(M, To, {list, Type}, Values, Noted) ->
-    lists:foldl(fun(Value, Before) -> notes(M, To, Type, Value, Before) end, Noted, Values);
-notes(_, _, _, _, Noted) -> Noted.
-
-noted(_, {Fields, Old}, {_, New}) -> {Fields, maps:merge_with(fun(_, One, Two) -> both(One, Two) end, Old, New)}.
-
-both(filled, _) -> filled;
-both(_, filled) -> filled;
-both(empty, _) -> empty;
-both(_, empty) -> empty;
-both({none, One}, {none, Two}) -> {none, maps:merge(One, Two)}.
-
-%% A field that no accepted reply fills passes every sample, whatever its path
-%% says. So does the item type of a list that is always empty.
-unseen(Noted) ->
-    [#{destination => To, type => Tag, why => say(Why)}
-     || {To, Tag} := {Fields, Notes} <- maps:iterator(Noted, ordered),
-        {Keys, Type} <- Fields,
-        Why <- claim(Noted, To, Keys, Type, maps:get(Keys, Notes))].
-
-claim(_, _, Keys, _, {none, Found}) ->
-    Unread = lists:sort(maps:keys(Found)),
-    [["No recorded reply has a value at ", name(Keys), ".",
-      [[" Keys there that the declaration does not read: ",
-        named(Unread), "."] || Unread =/= []],
-      " Correct the path, record a reply that has it or remove the field."]];
-claim(Noted, To, Keys, Type, Note) ->
-    Item = item(Type),
-    Known = case Item of {record, Inner, _} -> is_map_key({To, Inner}, Noted); _ -> false end,
-    [["No recorded reply has an item in ", name(Keys),
-      ". Record a reply that has one or remove the field."]
-     || Item =/= none, not Known, Note =:= empty].
-
-item({optional, Type}) -> item(Type);
-item({list, Type}) -> Type;
-item(_) -> none.
-
-%% Keys beside the one that is missing, without those that another field reads.
-unread([Key | Rest], Object, Fields) when is_map(Object) ->
-    Here = [Keys || [First | Keys] <- Fields, First =:= Key, Keys =/= []],
-    case Object of
-        #{Key := Next} when Rest =/= [], is_map(Next) -> unread(Rest, Next, Here);
-        _ -> maps:keys(Object) -- [First || [First | _] <- Fields]
-    end;
-unread(_, _, _) -> [].
 
 %% The response as a provider sends it. A recording keeps a chunked body
 %% without its chunk sizes, so it leaves as one chunk.

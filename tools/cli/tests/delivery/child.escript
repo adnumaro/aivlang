@@ -44,7 +44,7 @@ steps(Steps) ->
 one(Function, Number) ->
     Payment = {payment, pending, <<"o-1">>, 1200, <<"eur">>, <<>>, <<>>},
     Check = fun(Input) ->
-        delivery_input(charge_input, [string, int, string, string, string], Input)
+        delivery_input(charge_input, [{own, ticket, string}, int, string, {own, order, string}, {own, ticket, string}], Input)
     end,
     Ticket = <<"t-", (integer_to_binary(Number))/binary>>,
     delivery_apply({'aivapp@@adapter', list_to_atom(Function)}, [Ticket, Payment], Check).

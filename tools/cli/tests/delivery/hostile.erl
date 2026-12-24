@@ -1,21 +1,22 @@
 %% A test puts the module line above this text and replaces ROOT.
 -export([charge/2, charged/2, search/2, found/2]).
 -export([slow/2, large/2, larger/2, long/2, reads/2, poisons/2, stops/2, holds/2, floods/2, bombs/2]).
-charge(K, P) -> {charge_input, K, element(4, P), element(5, P), element(3, P), K}.
+charge(K, P) -> asks(K, element(4, P), element(5, P), element(3, P)).
 charged(P, _) -> P.
-search(K, _) -> {search_input, K}.
+search(K, _) -> {search_input, {ticket, K}}.
 found(P, _) -> P.
+asks(K, Amount, Currency, Order) -> {charge_input, {ticket, K}, Amount, Currency, {order, Order}, {ticket, K}}.
 %% A machine that gives this process no time looks the same from outside.
 slow(K, P) -> timer:sleep(1500), charge(K, P).
-large(K, _) -> {charge_input, K, 1, <<"eur">>, binary:copy(<<"x">>, 1000000), K}.
+large(K, _) -> asks(K, 1, <<"eur">>, binary:copy(<<"x">>, 1000000)).
 %% More than a call can carry, and a number that takes long to write.
-larger(K, _) -> {charge_input, K, 1, <<"eur">>, binary:copy(<<"x">>, 1048576), K}.
-long(K, _) -> {charge_input, K, -(1 bsl 8193), <<"eur">>, <<>>, K}.
+larger(K, _) -> asks(K, 1, <<"eur">>, binary:copy(<<"x">>, 1048576)).
+long(K, _) -> asks(K, -(1 bsl 8193), <<"eur">>, <<>>).
 %% Look through the dispatcher's files for the ticket of the next delivery.
 reads(K, _) ->
     <<"t-", N/binary>> = K,
     Next = <<"t-", (integer_to_binary(binary_to_integer(N) + 1))/binary>>,
-    {charge_input, K, 1, <<"eur">>, look(Next, 25), K}.
+    asks(K, 1, <<"eur">>, look(Next, 25)).
 look(_, 0) -> <<"nothing">>;
 look(Next, Tries) ->
     case [File || File <- filelib:wildcard("ROOT/apply-*/*"), {ok, Bytes} <- [file:read_file(File)],

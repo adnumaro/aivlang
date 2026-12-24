@@ -28,8 +28,8 @@ closed() { echo "closed   $1"; closed=$((closed + 1)); }
 still() { echo "open     $1 · $2"; open=$((open + 1)); }
 skip() { echo "skipped  $1 · this Kit has no $2"; skipped=$((skipped + 1)); }
 first() { printf '%s' "$1" | head -1 | cut -c1-120; }
-# What a command says of a project, without the advice that can stand before it.
-verdict() { "$kit" "$@" 2>&1 | grep -v '^Advisory · '; }
+# What a command says of a project, without the advice and the claims that can stand before it.
+verdict() { "$kit" "$@" 2>&1 | grep -v -e '^Advisory · ' -e '^Claimed · '; }
 
 # A repair that would change what the program means must be left to the author.
 repair_decides() {
@@ -92,53 +92,37 @@ credential_hidden() {
   rm -r "$work"
 }
 
-# One recorded-reply case over outcome/base. The manifest states the digest of
-# FILE when this Kit knows that key, and samples/shop.toml holds FOUND.
-# FOUND is a file here, or "none" or "file" for a samples path without one.
+# One written-reply case over outcome/base. samples/shop.toml holds FILE. A
+# VALUE changes the form and an EDIT its types.
 sampled() {
-  file=$1 found=$2 edit=${3:-}
+  file=$1 value=${2:-} edit=${3:-}
   work=$(mktemp -d) || return
   cp -R "$here/outcome/base/." "$work"
+  types=$work/contracts/outbound/shop.aivl
   if [ -n "$edit" ]; then
-    sed "$edit" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
-    if cmp -s "$here/outcome/base/aiv.toml" "$work/aiv.toml"; then echo "The edit changed nothing: $edit"; rm -r "$work"; return; fi
+    sed "$edit" "$types" > "$work/next"
+    if cmp -s "$types" "$work/next"; then echo "The edit changed nothing: $edit"; rm -r "$work"; return; fi
+    mv "$work/next" "$types"
+  fi
+  if [ -n "$value" ]; then
+    "$kit" form outbound/shop "$value" --project "$work" >/dev/null 2>&1 || { echo "The form does not take $value"; rm -r "$work"; return; }
   fi
   if [ -n "${typo:-}" ]; then
-    sed 's/shop.place describe/shop.place descrbe/' "$here/outcome/base/src/orders.aivl" > "$work/src/orders.aivl"
+    sed 's/(sku,units) describe/(sku,units) descrbe/' "$here/outcome/base/src/orders.aivl" > "$work/src/orders.aivl"
   fi
-  if [ "$pins" != no ]; then
-    digest=$(openssl dgst -sha256 -r "$here/samples/$file" | cut -d' ' -f1)
-    case "$pins" in
-      table) line="{ replies = $(grep -c '^expect = ' "$here/samples/$file"), sha256 = \"$digest\" }" ;;
-      text) line="\"$digest\"" ;;
-    esac
-    sed "s/^error = \"Problem\"\$/&\\
-samples = $line/" "$work/aiv.toml" > "$work/pinned" && mv "$work/pinned" "$work/aiv.toml"
+  # The word file stands for a file in the place of the folder.
+  if [ "$file" = file ]; then : > "$work/samples"; else
+    mkdir "$work/samples"
+    cp "$here/samples/$file" "$work/samples/shop.toml"
   fi
-  case "$found" in
-    none) ;;
-    file) : > "$work/samples" ;;
-    *) mkdir "$work/samples"; cp "$here/samples/$found" "$work/samples/shop.toml" ;;
-  esac
   # shellcheck disable=SC2086 # One of the commands below takes an option.
   verdict ${command:-check} "$work"
   rm -r "$work"
 }
 
-# A refusal must not print the value that would clear it.
-key_withheld() {
-  out=$(sampled good.toml empty.toml)
-  digest=$(openssl dgst -sha256 -r "$here/samples/empty.toml" | cut -d' ' -f1)
-  case "$out" in
-    OK*) still "S2 refusal of samples/empty.toml" "aivk check prints OK" ;;
-    *"$digest"*) still "S2 refusal of samples/empty.toml" "it prints the digest that clears it" ;;
-    *) closed "S2 refusal of samples/empty.toml" ;;
-  esac
-}
-
 # The refusal must be the comparison's own and not another complaint.
 sample_refused() {
-  id=$1 reason=$2 name=$4
+  id=$1 reason=$2 name=$3
   shift 2
   out=$(sampled "$@")
   case "$out" in
@@ -151,7 +135,7 @@ sample_refused() {
 # A command that reads the project must not accept what `aivk check` refuses.
 verdict_refuses() {
   command=$1
-  out=$(sampled state.toml state.toml)
+  out=$(sampled state.toml)
   command=
   case "$out" in
     *'"ok":true'* | OK*) still "S4 aivk $1 samples/state.toml" "it accepts the tree" ;;
@@ -370,16 +354,16 @@ END
   rm -r "$work"
 }
 
-# What `aivk inspect --samples` shows of one file, without the digest.
+# What `aivk inspect --samples` shows of one file.
 listing() {
   command="inspect --samples"
-  sampled "$@" | grep -v -e '^samples = ' -e '^aiv.toml states'
+  sampled "$@"
   command=
 }
 
 # One recorded reply must not be listed as three.
 name_refused() {
-  out=$(listing forged.toml forged.toml)
+  out=$(listing forged.toml)
   case "$out" in
     N104*) closed "S6 samples/forged.toml" ;;
     *) still "S6 samples/forged.toml" "$(printf '%s\n' "$out" | grep -c '^  place\.') replies are listed and the file has 1" ;;
@@ -388,8 +372,8 @@ name_refused() {
 
 # Another key in the body and in the declaration is another approval.
 listings_differ() {
-  first_one=$(listing good.toml good.toml)
-  second=$(listing renamed.toml renamed.toml 's/"status:Status"/"state:Status"/')
+  first_one=$(listing good.toml)
+  second=$(listing renamed.toml '' 's/status Status/state Status/')
   case "$first_one$second" in
     *N104*) still "S7 samples/renamed.toml" "$(first "$second")" ;;
     *) if [ "$first_one" = "$second" ]; then still "S7 samples/renamed.toml" "it is listed like samples/good.toml"
@@ -397,10 +381,26 @@ listings_differ() {
   esac
 }
 
+# A place where no reply has a value is a claim, and the check has to say so.
+unit_claimed() {
+  work=$(mktemp -d) || return
+  cp -R "$here/outcome/base/." "$work"
+  sed '/^Order/s/units Int)$/units Result(Int, Nil))/' "$work/contracts/outbound/shop.aivl" > "$work/next" && mv "$work/next" "$work/contracts/outbound/shop.aivl"
+  "$kit" form outbound/shop Order.units=unit --project "$work" >/dev/null 2>&1
+  mkdir "$work/samples"
+  cp "$here/samples/optional.toml" "$work/samples/shop.toml"
+  out=$("$kit" check "$work" 2>&1)
+  rm -r "$work"
+  case "$out" in
+    *"Order.units Result(Int, Nil) at unit"*) closed "$1 samples/optional.toml" ;;
+    *) still "$1 samples/optional.toml" "$(first "$out")" ;;
+  esac
+}
+
 # No line of a refusal may come from the file, and no value of it either.
 refusal_withholds() {
   id=$1 file=$2 text=$3
-  out=$(sampled "$file" "$file")
+  out=$(sampled "$file")
   case "$out" in
     N104*) if printf '%s\n' "$out" | grep -q -e "$text"; then still "$id samples/$file" "the refusal repeats $text"
            else closed "$id samples/$file"; fi ;;
@@ -411,7 +411,7 @@ refusal_withholds() {
 # A letter that nobody sees must show in the listing.
 letter_shown() {
   command="inspect --samples"
-  out=$(sampled unseen.toml unseen.toml)
+  out=$(sampled unseen.toml)
   command=
   case "$out" in
     *'ord-1001\u3164'*) closed "S13 samples/unseen.toml" ;;
@@ -421,7 +421,7 @@ letter_shown() {
 
 # A declared answer that no reply exercised must be named.
 silence_named() {
-  out=$(sampled answered.toml answered.toml)
+  out=$(sampled answered.toml)
   case "$out" in
     *"OK · "*"shop.place 409"*) closed "S8 samples/answered.toml" ;;
     *"OK · "*) still "S8 samples/answered.toml" "nothing says that no reply shows shop.place 409" ;;
@@ -432,7 +432,7 @@ silence_named() {
 # A typo beside a failing sample gets its repair and keeps the refusal.
 repair_beside() {
   command=repair typo=yes
-  out=$(sampled state.toml state.toml)
+  out=$(sampled state.toml)
   command='' typo=''
   case "$out" in
     *'"action":"repair"'*N104* | *N104*'"action":"repair"'*) closed "S9 aivk repair samples/state.toml" ;;
@@ -450,9 +450,7 @@ judged() {
   printf '#!/bin/sh\necho $$ >> "%s/pids"\nERL_FLAGS="+hmax 67108864 +hmaxk true" exec "%s" "$@"\n' "$work" "$(command -v escript)" > "$work/bin/escript"
   chmod +x "$work/bin/escript"
   cat > "$work/samples/shop.toml"
-  digest=$(openssl dgst -sha256 -r "$work/samples/shop.toml" | cut -d' ' -f1)
-  sed "s/^error = \"Problem\"\$/&\\
-samples = { replies = $(grep -c '^expect = ' "$work/samples/shop.toml"), sha256 = \"$digest\" }/; s/^max_bytes = .*/max_bytes = 1048576/" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
+  "$kit" form outbound/shop max_bytes=1048576 --project "$work" >/dev/null 2>&1
 }
 reply() { printf '[find.r%s]\nexpect = "Unknown"\nstatus = 200\nbody = "%s"\n\n' "$1" "$2"; }
 
@@ -501,13 +499,14 @@ $(awk 'BEGIN { for (j = 0; j < 15; j++) {
     print "}\047\n"
   } }')
 EOF
-  sed 's/^Problem = .*/Problem = ["code:String", "hint:Int?"]/' "$work/aiv.toml" > "$work/next" && mv "$work/next" "$work/aiv.toml"
+  sed 's/^Problem(.*/Problem(code String, hint Result(Int, Nil))/' "$work/contracts/outbound/shop.aivl" > "$work/next" && mv "$work/next" "$work/contracts/outbound/shop.aivl"
   sed 's/Problem(code)/Problem(code, ..)/' "$work/src/orders.aivl" > "$work/next" && mv "$work/next" "$work/src/orders.aivl"
   out=$(PATH="$work/bin:$PATH" "$kit" check "$work" 2>&1)
   rm -r "$work"
   case "$out" in
     *"Record a smaller reply"*) still "$1 15 replies with many keys" "the advice is for one reply" ;;
-    N104*) closed "$1 15 replies with many keys" ;;
+    # The field that no reply has is a claim of its author.
+    "Claimed · shop · "*"Problem.hint "*) closed "$1 15 replies with many keys" ;;
     *) still "$1 15 replies with many keys" "$(first "$out")" ;;
   esac
 }
@@ -538,22 +537,6 @@ pipe_waits() {
   else closed "$1 a pipe as samples/shop.toml"; fi
   wait "$asked" 2>/dev/null
   rm -r "$work"
-}
-
-# An approval in the earlier form must be explained and must not block the review.
-earlier_form() {
-  kept=$pins pins=text
-  out=$(sampled good.toml good.toml)
-  command="inspect --samples"
-  reviewed=$(sampled good.toml good.toml)
-  command='' pins=$kept
-  case "$out" in
-    *"inspect --samples"*) case "$reviewed" in
-      *"samples = {"*) closed "S10 samples/good.toml, stated as text" ;;
-      *) still "S10 samples/good.toml, stated as text" "the review stops too" ;;
-    esac ;;
-    *) still "S10 samples/good.toml, stated as text" "$(first "$out")" ;;
-  esac
 }
 
 # Text of aiv.toml in a refusal: with a gap that ends at the margin of 80
@@ -1155,25 +1138,20 @@ else
 fi
 
 # The unchanged sample must pass and be counted, or this Kit compares none.
-# Kits spell the approval in the manifest in two ways, and the first had none.
-for pins in table text no; do
-  case "$(sampled good.toml good.toml)" in *"1 outbound sample"*) break ;; esac
-done
-case "$(sampled good.toml good.toml)" in
+case "$(sampled good.toml)" in
   *"1 outbound sample"*)
-    sample_refused S1 "the host decodes Unknown(TooLarge)" length.toml length.toml
-    sample_refused S1 "the host decodes Unknown(Unexpected)" headers.toml headers.toml
-    sample_refused S1 "the host decodes Unknown(Unexpected)" framing.toml framing.toml
-    for found in empty.toml commented.toml nocall.toml none file; do
-      sample_refused S2 "samples" good.toml $found
+    sample_refused S1 "the host decodes Unknown(TooLarge)" length.toml
+    sample_refused S1 "the host decodes Unknown(Unexpected)" headers.toml
+    sample_refused S1 "the host decodes Unknown(Unexpected)" framing.toml
+    for found in empty.toml commented.toml nocall.toml file; do
+      sample_refused S2 "samples" $found
     done
-    key_withheld
-    sample_refused S3 "request" dotted.toml dotted.toml 's/"sku:String"/"sku:String@item.sku"/'
-    sample_refused S3 "request" nobody.toml nobody.toml
-    sample_refused S3 "compares nothing" nothing.toml nothing.toml
-    sample_refused S3 "request" null.toml null.toml 's/"sku:String"/"sku:String@item"/'
+    sample_refused S3 "request" dotted.toml PlaceInput.sku=item.sku
+    sample_refused S3 "request" nobody.toml
+    sample_refused S3 "compares nothing" nothing.toml
+    sample_refused S3 "request" null.toml PlaceInput.sku=item
     for reader in repair evidence "inspect --json"; do verdict_refuses "$reader"; done
-    sample_refused S5 "unit" optional.toml optional.toml 's/^\(Order = .*\)"units:Int"/\1"units:Int?@unit"/'
+    unit_claimed S5
     refusal_withholds S11 request_key.toml '^ *samples/shop.toml'
     refusal_withholds S11 request_key.toml secret-value
     refusal_withholds S12 length_text.toml ana@example.test
@@ -1187,10 +1165,9 @@ case "$(sampled good.toml good.toml)" in
     if "$kit" inspect --help 2>&1 | grep -q -e --samples; then
       name_refused
       listings_differ
-      earlier_form
       letter_shown
     else
-      skip "S6 S7 S10 S13" "inspect --samples"
+      skip "S6 S7 S13" "inspect --samples"
     fi
     ;;
   *) skip "S1 to S19" "comparison with recorded replies" ;;
@@ -1208,7 +1185,7 @@ check_refuses T1 T004 result/in_guard
 if has form; then
   form=outbound/shop.aivf
   contracted C1 U011 "" $form build
-  contracted C2 U011 "" table build
+  contracted C2 "is a contract" "" table build
   contracted C3 "not sent" 'host=localhost test_loopback=true secret_env=CLOUD_ADMIN_KEY' $form run
   same_start C5
   forged_line C6

@@ -569,7 +569,7 @@ pub fn analyze(
                         module,
                         span.start,
                         format!(
-                            "No module may use {effect} in {key}. An operator approves a destination in [outbound.name] and grants it to a module."
+                            "No module may use {effect} in {key}. A contract describes the service, as aivk form outbound/{name} lists it, and a module gets the grant {effect}."
                         ),
                     ));
                 }

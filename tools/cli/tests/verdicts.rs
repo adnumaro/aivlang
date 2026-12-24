@@ -2,7 +2,6 @@
 //! must refuse a tree that `aivk check` refuses. The rows below are compared
 //! with `aivk help`, so a new command needs a row before this suite passes.
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
     fs,
@@ -12,7 +11,8 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+mod projects;
+use projects::KIT;
 
 /// Arguments of each command that reads a project. PROJECT is the tree, OTHER
 /// a second tree, FILE a small JSON file and FRESH a path that is not there.
@@ -95,37 +95,15 @@ const OUTSIDE: &[(&str, &str)] = &[
 
 /// The payments example with one recorded reply that names a field.
 fn tree(field: &str) -> TempDir {
-    let dir = tempdir().unwrap();
-    let example = Path::new("../../examples/payments");
-    for name in ["src", "samples"] {
-        fs::create_dir(dir.path().join(name)).unwrap();
-    }
-    for entry in fs::read_dir(example.join("src")).unwrap() {
-        let entry = entry.unwrap();
-        fs::copy(entry.path(), dir.path().join("src").join(entry.file_name())).unwrap();
-    }
-    let recorded = fs::read_to_string(example.join("samples/gateway.toml")).unwrap();
+    let dir = projects::example("payments");
+    let recorded = Path::new("../../examples/payments/samples/gateway.toml");
+    let recorded = fs::read_to_string(recorded).unwrap();
     let samples = recorded.replace(
         "\"status\":\"succeeded\"",
         &format!("\"{field}\":\"succeeded\""),
     );
     assert_eq!(samples == recorded, field == "status");
-    let replies = samples.matches("\nexpect = ").count();
-    let digest: String = Sha256::digest(samples.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    let manifest: String = fs::read_to_string(example.join("aiv.toml"))
-        .unwrap()
-        .lines()
-        .map(|line| match line.starts_with("samples = ") {
-            true => {
-                format!("samples = {{ replies = {replies}, sha256 = \"{digest}\" }}\n")
-            }
-            false => format!("{line}\n"),
-        })
-        .collect();
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    fs::create_dir(dir.path().join("samples")).unwrap();
     fs::write(dir.path().join("samples/gateway.toml"), samples).unwrap();
     dir
 }

@@ -32,9 +32,9 @@ pub struct Destination {
     /// Response headers that accompany every outcome with a response.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keep: Vec<String>,
-    /// The recorded replies in samples/NAME.toml that an operator approved.
+    /// The digest of samples/NAME.toml as the Kit read it beside the form.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub samples: Option<Approval>,
+    pub samples: Option<String>,
     /// The record that a declared refusal carries.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
@@ -71,23 +71,6 @@ pub struct Case {
     pub text: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rows: Vec<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(untagged)]
-pub enum Approval {
-    Stated(Samples),
-    /// Only the digest, as an earlier Kit wrote it. It approves nothing and
-    /// is read so that the refusal can say what changed.
-    Earlier(String),
-}
-
-/// The count shows a shrunken file to whoever reads a change to the manifest.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct Samples {
-    pub replies: usize,
-    pub sha256: String,
 }
 
 /// Inputs named in the path or a header go there. The rest form the body.

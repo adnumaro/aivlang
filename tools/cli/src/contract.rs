@@ -19,7 +19,7 @@ mod types;
 
 use crate::{Diagnostic, MANIFEST};
 use aiv_transition::{
-    Approval, Destination, Samples, body_place,
+    Destination, body_place,
     form::{
         self, DIR, OUTBOUND as KIND, Problem, Res,
         file::{self, Sheet},
@@ -278,8 +278,6 @@ struct Beside {
     broken: bool,
     /// The variable with the key of the database.
     key_env: Option<String>,
-    /// A destination that it declares itself.
-    table: Option<String>,
 }
 
 impl Beside {
@@ -291,11 +289,9 @@ impl Beside {
             };
         };
         let key = manifest.get("encryption").and_then(|e| e.get("key_env"));
-        let tables = manifest.get("outbound").and_then(|own| own.as_table());
         Self {
             broken: false,
             key_env: key.and_then(|key| key.as_str()).map(str::to_owned),
-            table: tables.and_then(|own| own.keys().next()).cloned(),
         }
     }
 }
@@ -568,37 +564,6 @@ fn reads(name: &str, lowered: &Lowered) -> Vec<Read> {
     all
 }
 
-/// A destination of aiv.toml that uses the key which only a contract lowers to.
-/// It has no such key.
-fn named_inputs(manifest: &toml::Table) -> Option<String> {
-    using(manifest, |destination| {
-        let calls = destination.get("calls").and_then(|calls| calls.as_table());
-        calls.is_some_and(|calls| calls.values().any(|c| c.get("distinct").is_some()))
-    })
-}
-
-/// The same for the forms of a reply that only a contract declares.
-fn chosen(manifest: &toml::Table) -> Option<String> {
-    using(manifest, |destination| {
-        let types = destination.get("types").and_then(|types| types.as_table());
-        let rows = types.into_iter().flat_map(|types| types.values());
-        let mut rows = rows.filter_map(|rows| rows.as_array()).flatten();
-        ["choices", "constructors"]
-            .iter()
-            .any(|key| destination.get(key).is_some())
-            || rows.any(|row| {
-                row.as_str()
-                    .is_some_and(|row| row.contains("@{") || row.contains('~'))
-            })
-    })
-}
-
-fn using(manifest: &toml::Table, uses: impl Fn(&toml::Value) -> bool) -> Option<String> {
-    let outbound = manifest.get("outbound")?.as_table()?;
-    let found = outbound.iter().find(|(_, destination)| uses(destination));
-    found.map(|(name, _)| Name(name).to_string())
-}
-
 /// aiv.toml and contracts/ of a project, read once. The program is built from
 /// these bytes and judged by them, so no file can change in between.
 #[derive(Clone, Default)]
@@ -625,46 +590,21 @@ impl Contracts {
         })
     }
 
-    /// The manifest of the project: aiv.toml, then one table for each
-    /// destination in contracts/. Without contracts/ it is aiv.toml byte for
-    /// byte. `judged` refuses a statement about the provider without a basis.
+    /// The manifest of the project: aiv.toml, then the tables that the forms in
+    /// contracts/ stand for. Without contracts/ it is aiv.toml byte for byte. `judged` refuses a statement about the provider without a basis.
     /// Every command reads its manifest here, so none can call such a project
     /// fine.
     pub fn config(&self, judged: bool) -> Result<String, Diagnostic> {
         let mut config = self.manifest.clone();
-        let declared = config.parse::<toml::Table>().ok();
-        if let Some(name) = declared.as_ref().and_then(named_inputs) {
-            return Err(Diagnostic::project(
-                "N101",
-                format!(
-                    "outbound.{name} · {MANIFEST} declares no distinct input types. Declare them in {}.",
-                    place(&name, TYPES)
-                ),
-            ));
-        }
-        if let Some(name) = declared.as_ref().and_then(chosen) {
-            return Err(Diagnostic::project(
-                "N101",
-                format!(
-                    "outbound.{name} · {MANIFEST} declares no choice, no object whose keys are data and no item that can be lost alone. {} does.",
-                    place(&name, TYPES)
-                ),
-            ));
-        }
+        aiv_transition::configuration(&config)?;
         for (name, parts) in self.parts.iter().filter(|_| judged) {
             Basis::of(&self.manifest, name, parts)?;
         }
         let mut destinations = BTreeMap::new();
         for (name, parts) in &self.parts {
             let mut destination = complete(name, parts)?.destination;
-            // aiv.toml states which samples were approved. Here the seal lists
-            // each one, so the file that is present speaks for itself.
-            destination.samples = parts.samples.as_deref().map(|text| {
-                Approval::Stated(Samples {
-                    replies: crate::samples::count(text),
-                    sha256: crate::runtime::shape_id(text),
-                })
-            });
+            // The seal lists each sample. This only says which file was judged here.
+            destination.samples = parts.samples.as_deref().map(crate::runtime::shape_id);
             destinations.insert(name, destination);
         }
         if !destinations.is_empty() {
@@ -684,25 +624,6 @@ impl Contracts {
         }
         let trust = Trust::here(&self.root)?;
         let mut standings = BTreeMap::new();
-        for (name, d) in app.outbound.iter().filter(|_| self.parts.is_empty()) {
-            let nobody = Err(trust::wrong(format!(
-                "{MANIFEST} · outbound.{name} · Nobody can sign for a destination that is declared here. A real place needs {DIR}/, see aivk teach --contract."
-            )));
-            standings.insert(
-                name.clone(),
-                Standing {
-                    may: May::of(&nobody, trust.as_ref(), d),
-                    table: true,
-                    claims: Vec::new(),
-                    elsewhere: None,
-                    unsealed: Vec::new(),
-                    lost: Vec::new(),
-                    by: Vec::new(),
-                    why: nobody.err(),
-                    sealed: false,
-                },
-            );
-        }
         let program = program(&self.manifest, &app.files, &app.outbound);
         for (name, parts) in &self.parts {
             let basis = Basis::read(&self.manifest, name, parts, false)?;
@@ -723,7 +644,6 @@ impl Contracts {
                 name.clone(),
                 Standing {
                     may,
-                    table: false,
                     claims: basis.claims.iter().map(Row::text).collect(),
                     elsewhere: evidence::elsewhere(&basis.samples).map(str::to_owned),
                     unsealed,
@@ -782,8 +702,6 @@ impl May {
 /// One destination of a checked program, and on whose word it stands.
 struct Standing {
     may: May,
-    /// Declared in aiv.toml, where nobody can sign.
-    table: bool,
     /// Statements about the provider that no recording shows.
     claims: Vec<String>,
     /// The place of the recordings, if the contract names another one.
@@ -829,12 +747,11 @@ impl Verdict {
         self.standings.values().filter(|s| s.may == May::Nothing)
     }
 
-    /// Whether an operator only has to sign: no contract differs from its seal, and no
-    /// destination is declared where nobody can.
+    /// Whether an operator only has to sign: no contract differs from its seal.
     pub fn signable(&self) -> bool {
         let moved = |why: &Diagnostic| why.code == "U011";
         self.closed()
-            .all(|s| !s.table && (!s.sealed || s.why.as_ref().is_some_and(moved)))
+            .all(|s| !s.sealed || s.why.as_ref().is_some_and(moved))
     }
 
     /// What a reader has to know beside the result.
@@ -865,15 +782,6 @@ impl Verdict {
                 )));
                 continue;
             };
-            if standing.table {
-                notes.push(Message::from(match standing.may {
-                    May::Rehearse => format!(
-                        "Advisory · {name} · {MANIFEST} declares it, so nobody can sign for it. It reaches only a test double, with the credential {DOUBLE}. A real place needs {DIR}/, see aivk teach --contract."
-                    ),
-                    _ => format!("Advisory · {}", why.message),
-                }));
-                continue;
-            }
             // Without a seal, or a key to trust, there is nothing to compare.
             if standing.sealed && (self.trust.is_some() || why.code != "U011") {
                 notes.push(why.message.clone());
@@ -1409,7 +1317,40 @@ fn given(values: &[(&str, &str)]) -> Sheet {
 mod tests {
     use super::*;
 
-    const PAYMENTS: &str = include_str!("../../../examples/payments/aiv.toml");
+    /// What the Kit writes for the form below, without the names that keep two inputs
+    /// apart. No person writes it.
+    const PAYMENTS: &str = r#"entry = "main"
+[modules.main]
+exports = ["main"]
+[outbound.gateway]
+host = "localhost"
+port = 8443
+timeout_ms = 3000
+max_bytes = 16384
+secret_env = "GATEWAY_KEY"
+test_loopback = true
+body = "form"
+fixed = { gateway-version = "2026-11-01" }
+keep = ["request-id"]
+error = "ApiError"
+[outbound.gateway.types]
+Status = ["succeeded", "failed"]
+Charge = ["id:String", "status:Status", "amount:Int", "currency:String", "order:String@metadata.order"]
+Page = ["charges:List(Charge)@data"]
+ApiError = ["kind:String@error.type", "code:String?@error.code"]
+[outbound.gateway.calls.charge]
+method = "POST"
+path = "/v1/charges"
+headers = { idempotency-key = "key" }
+inputs = ["key:String", "amount:Int", "currency:String", "order:String@metadata.order", "delivery:String@metadata.delivery"]
+reply = "Charge"
+refuse = [400, 402]
+[outbound.gateway.calls.search]
+method = "GET"
+path = "/v1/charges?delivery={delivery}"
+inputs = ["delivery:String"]
+reply = "Page"
+"#;
     const FORMS: &[u8] = include_bytes!("../tests/contracts/outbound/gateway.aivf");
     const DATA: &str = include_str!("../tests/contracts/outbound/gateway.aivl");
 
@@ -1468,12 +1409,9 @@ mod tests {
 
     /// The same destination and host plan. Only the program sees the new types.
     #[test]
-    fn contracts_lower_to_the_destination_of_the_manifest() {
+    fn a_form_and_its_types_make_one_destination() {
         let manifest = aiv_transition::manifest(PAYMENTS).unwrap();
-        // The seal takes the place of the digest that aiv.toml states.
-        let mut old = manifest.outbound["gateway"].clone();
-        assert!(old.samples.take().is_some());
-        let old = &old;
+        let old = &manifest.outbound["gateway"];
         // The queue takes the number that the form approves.
         let five = lowered(&[("charge.sequence", "5")], "", "");
         let five = five.ok().expect("accepted");
@@ -1927,40 +1865,6 @@ mod tests {
         let app = crate::project::check_config(&other, &mut sources, &beside);
         let app = app.ok().expect("a program");
         assert!(app.contracts.may("gateway") == May::Nothing);
-    }
-
-    /// Nobody can sign for a table of aiv.toml, so it reaches a test double and
-    /// never a real place.
-    #[test]
-    fn a_table_reaches_a_test_double_and_no_real_place() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        fs::create_dir(root.join("src")).unwrap();
-        let example = Path::new("../../examples/outbound");
-        for file in ["src/main.aivl", "src/orders.aivl"] {
-            fs::copy(example.join(file), root.join(file)).unwrap();
-        }
-        let table = fs::read_to_string(example.join("aiv.toml")).unwrap();
-        let table = table.replace("samples = ", "# samples = ");
-        let real = table
-            .replace("host = \"localhost\"", "host = \"pay.example.test\"")
-            .replace("test_loopback = true", "test_loopback = false");
-        assert_ne!(table, real);
-        for (table, may, says) in [
-            (&table, May::Rehearse, "It reaches only a test double"),
-            (&real, May::Nothing, "A real place needs contracts/"),
-        ] {
-            fs::write(root.join(MANIFEST), table).unwrap();
-            let mut sources = crate::project::load(root).unwrap();
-            let app = crate::project::check(root, &mut sources).ok().unwrap();
-            assert!(app.contracts.may("shop") == may, "{says}");
-            assert_eq!(app.contracts.release().is_err(), may == May::Nothing);
-            let notes = app.contracts.notes();
-            assert!(
-                notes.len() == 1 && notes[0].as_str().contains(says),
-                "{notes:?}"
-            );
-        }
     }
 
     /// The client is made from one verdict, so this holds for every artifact.

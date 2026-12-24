@@ -54,7 +54,7 @@ pub fn install(
                 return Err(Diagnostic::project(
                     "N102",
                     format!(
-                        "{module} refers to {dep}, which aiv.toml does not declare. An operator must approve the destination in [outbound.name] first."
+                        "{module} refers to {dep}, and no contract describes {name}. Fill one with aivk form outbound/{name} host=VALUE. An operator approves it."
                     ),
                 ));
             }
@@ -77,7 +77,7 @@ pub fn validate(
     if *mode != Entry::Console && !queued {
         return Err(Diagnostic::project(
             "N101",
-            "Outbound calls run from a console entry or through [dispatch]. Keep workers, transactions and protected replies pure.",
+            "Outbound calls run from a console entry or through the queue. Keep workers, transactions and protected replies pure.",
         ));
     }
     for (name, destination) in destinations {
@@ -90,7 +90,7 @@ pub fn validate(
             return Err(Diagnostic::project(
                 "N101",
                 format!(
-                    "outbound.{name} · Set secret_env to a dedicated uppercase environment variable name outside AIV_ and ERL_. Never include a credential in aiv.toml."
+                    "outbound.{name} · Set secret_env to a dedicated uppercase environment variable name outside AIV_ and ERL_. Never include a credential in a project."
                 ),
             ));
         }

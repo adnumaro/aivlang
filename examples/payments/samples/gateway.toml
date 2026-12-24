@@ -2,6 +2,7 @@
 # and a request identifier. No real provider produced them.
 
 [charge.succeeded]
+origin = "written"
 expect = "Answered"
 status = 200
 headers = { request-id = "req_3f1" }
@@ -18,29 +19,34 @@ headers = { idempotency-key = "d-17", gateway-version = "2026-11-01" }
 body = "amount=1250&currency=eur&metadata[order]=order-17&metadata[delivery]=d-17"
 
 [charge.declined]
+origin = "written"
 expect = "Refused"
 status = 402
 body = '{"error":{"type":"card_error","code":"card_declined"}}'
 
 # The code is optional in the declaration.
 [charge.invalid]
+origin = "written"
 expect = "Refused"
 status = 400
 body = '{"error":{"type":"invalid_request_error"}}'
 
 # An undeclared status value. The charge may exist, so the outcome is Unknown.
 [charge.processing]
+origin = "written"
 expect = "Unknown"
 status = 200
 body = '{"id":"ch_3f2","status":"processing","amount":1250,"currency":"eur","metadata":{"order":"order-17"}}'
 
 # A proxy answers 402 with its own page. That is not the declared error.
 [charge.proxy]
+origin = "written"
 expect = "Unknown"
 status = 402
 body = "<html>Payment Required</html>"
 
 [search.one]
+origin = "written"
 expect = "Answered"
 status = 200
 body = '{"data":[{"id":"ch_3f1","status":"succeeded","amount":1250,"currency":"eur","metadata":{"order":"order-17"}}]}'
@@ -51,6 +57,7 @@ method = "GET"
 path = "/v1/charges?delivery=d-17"
 
 [search.none]
+origin = "written"
 expect = "Answered"
 status = 200
 body = '{"data":[]}'

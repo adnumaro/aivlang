@@ -1,6 +1,6 @@
-place key sku units!Http<shop> = key,sku,units |> shop.place describe
+place key sku units!Http<shop> = key |> Key shop.place(sku,units) describe
 
-find key!Http<shop> = key |> shop.find describe
+find key!Http<shop> = key |> Key shop.find describe
 
 describe result = case result
   Answered(reply: Order(id, ..), ..) -> f"order $id"
@@ -9,6 +9,6 @@ describe result = case result
   Unknown(..) -> "unknown"
 
 rush key units!Http<shop> =
-  r = shop.place(key,"s",units)
+  r = shop.place(Key(key),"s",units)
   units > 5 -> "failed"
   _ -> describe(r)

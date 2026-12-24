@@ -1,7 +1,6 @@
 //! Exercise the restricted client against a local TLS provider that misbehaves.
 //! These tests open loopback sockets. Run them with `just outbound-check`.
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use std::{
     fs,
     io::{BufRead, BufReader, Write},
@@ -10,7 +9,8 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+mod projects;
+use projects::KIT;
 const SECRET: &str = "synthetic-credential-7f3a";
 /// A credential that a reply can repeat as a number.
 const DIGITS: &str = "902107712340";
@@ -100,7 +100,7 @@ fn fill_form(root: &Path, name: &str, text: &str) {
     assert!(out.status.success(), "{out:?}");
 }
 
-/// The same destination as the table below, as filled contract files.
+/// The contract of every destination below. They differ in the place.
 const CONTRACTS: [(&str, &str); 7] = [
     (
         "",
@@ -158,9 +158,8 @@ SendInput(target String, key Key, order Order, amount Int)
 ];
 
 /// One destination per transport condition. All share the reply projection.
-/// aiv.toml declares those of the test double. Contract files declare the same
-/// and the real places, which only an approval reaches.
-fn project(root: &Path, ports: &Value, contracts: bool) {
+/// `real` adds the places that are no test double. Only an approval reaches those.
+fn project(root: &Path, ports: &Value, real: bool) {
     let destinations = [
         ("honest", "localhost", "honest", 10_000, true),
         ("hasty", "localhost", "honest", 3_000, true),
@@ -187,13 +186,13 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
         ("mixed", "mixed.example.test", "refused", 10_000, false),
         ("unknown", "unknown.example.test", "refused", 10_000, false),
     ];
-    let destinations = destinations.into_iter().filter(|d| contracts || d.4);
+    let destinations = destinations.into_iter().filter(|d| real || d.4);
     let destinations: Vec<_> = destinations.collect();
     let grants: Vec<_> = destinations
         .iter()
         .map(|d| format!("Http<{}>", d.0))
         .collect();
-    let mut manifest = format!(
+    let manifest = format!(
         "entry = 'main'\n[modules.main]\nexports = ['main']\n[modules.gateway]\nexports = {:?}\ngrants = {grants:?}\n",
         destinations
             .iter()
@@ -201,46 +200,30 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
             .collect::<Vec<_>>()
     );
     let mut source = String::new();
-    if contracts {
-        fs::create_dir_all(root.join("contracts/outbound")).unwrap();
-    }
+    fs::create_dir_all(root.join("contracts/outbound")).unwrap();
     for (name, host, port, timeout, loopback) in destinations.iter().copied() {
         // The types give the two texts one each. The provider sees no change.
-        let (key, order) = if contracts {
-            (format!("{name}.Key(key)"), format!("{name}.Order(order)"))
-        } else {
-            ("key".into(), "order".into())
-        };
+        let (key, order) = (format!("{name}.Key(key)"), format!("{name}.Order(order)"));
         source.push_str(&format!(
             "{name} id!Http<{name}> = {name}.probe(id)\n{name}_write id key order amount!Http<{name}> = {name}.send(id,{key},{order},amount)\n"
         ));
-        if contracts {
-            for (file, text) in CONTRACTS {
-                let filled = text
-                    .replace("$host", host)
-                    .replace("$port", &ports[port].to_string())
-                    .replace("$timeout", &timeout.to_string())
-                    .replace("$loopback", &loopback.to_string());
-                if file == ".aivl" {
-                    let to = root.join(format!("contracts/outbound/{name}{file}"));
-                    fs::write(to, filled).unwrap();
-                } else {
-                    fill_form(root, &format!("{name}{file}"), &filled);
-                }
+        for (file, text) in CONTRACTS {
+            let filled = text
+                .replace("$host", host)
+                .replace("$port", &ports[port].to_string())
+                .replace("$timeout", &timeout.to_string())
+                .replace("$loopback", &loopback.to_string());
+            if file == ".aivl" {
+                let to = root.join(format!("contracts/outbound/{name}{file}"));
+                fs::write(to, filled).unwrap();
+            } else {
+                fill_form(root, &format!("{name}{file}"), &filled);
             }
-            continue;
         }
-        manifest.push_str(&format!(
-            "[outbound.{name}]\nhost = '{host}'\nport = {}\ntimeout_ms = {timeout}\nmax_bytes = 4096\nsecret_env = 'PAYMENTS_TOKEN'\ntest_loopback = {loopback}\nkeep = ['request-id', 'x-echo']\nerror = 'Problem'\n\
-             [outbound.{name}.types]\nStatus = ['paid']\nLine = ['n:Int']\nShort = ['id:String', 'amount:Int']\nProblem = ['code:String@error.code']\nCharge = ['id:String', 'status:Status', 'amount:Int', 'note:String?@extra.note', 'lines:List(Line)@extra.lines']\n\
-             [outbound.{name}.calls.probe]\nmethod = 'GET'\npath = '/v1/{{target}}'\ninputs = ['target:String']\nreply = 'Charge'\nrefuse = [402]\n\
-             [outbound.{name}.calls.send]\nmethod = 'POST'\npath = '/v1/{{target}}'\nheaders = {{ idempotency-key = 'key' }}\ninputs = ['target:String', 'key:String', 'order:String@meta.order', 'amount:Int']\nreply = 'Short'\n",
-            ports[port]
-        ));
     }
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("aiv.toml"), manifest).unwrap();
-    for (name, ..) in destinations.iter().filter(|_| contracts) {
+    for (name, ..) in &destinations {
         let out = Command::new(KIT)
             .args(["contract", "seal", name])
             .arg(root)
@@ -419,11 +402,6 @@ fn recorded_like_live(root: &Path, live: &Value) {
     ];
     let mut samples = String::new();
     let mut landed = Vec::new();
-    // A contract says of each reply that nobody recorded it.
-    let origin = match root.join("contracts").exists() {
-        true => "origin = \"written\"\n",
-        false => "",
-    };
     for (name, (status, headers, body)) in &replies {
         let result = &live[format!("honest:{name}")];
         let outcome = match &result["unknown"] {
@@ -444,7 +422,7 @@ fn recorded_like_live(root: &Path, live: &Value) {
             "Answered"
         };
         samples += &format!(
-            "[probe.{name}]\n{origin}expect = \"{expect}\"\nstatus = {status}\nheaders = {{ {headers} }}\nbody = {}\n",
+            "[probe.{name}]\norigin = \"written\"\nexpect = \"{expect}\"\nstatus = {status}\nheaders = {{ {headers} }}\nbody = {}\n",
             json!(body)
         );
         landed.push(format!(
@@ -452,20 +430,6 @@ fn recorded_like_live(root: &Path, live: &Value) {
         ));
     }
     landed.sort();
-    let digest: String = Sha256::digest(samples.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    let manifest = fs::read_to_string(root.join("aiv.toml")).unwrap();
-    let stated = manifest.replacen(
-        "[outbound.honest]\n",
-        &format!(
-            "[outbound.honest]\nsamples = {{ replies = {}, sha256 = '{digest}' }}\n",
-            replies.len()
-        ),
-        1,
-    );
-    fs::write(root.join("aiv.toml"), stated).unwrap();
     fs::create_dir(root.join("samples")).unwrap();
     fs::write(root.join("samples/honest.toml"), samples).unwrap();
     let out = Command::new(KIT)
@@ -491,21 +455,22 @@ fn every_refusal_and_failure_is_typed_and_no_request_is_repeated() {
     exact(false);
 }
 
-/// The same outcomes when each destination is a set of contract files.
+/// The same outcomes when an operator approved each destination, and those of the
+/// places that no test double has.
 #[test]
-fn contract_files_give_the_same_outcomes() {
+fn an_approval_gives_the_same_outcomes() {
     exact(true);
 }
 
-fn exact(contracts: bool) {
-    // Nobody can sign for a table, so the host makes a credential up.
-    let mut provider = Provider::expecting(if contracts { SECRET } else { DOUBLE });
+fn exact(approved: bool) {
+    // Without an approval the host makes a credential up.
+    let mut provider = Provider::expecting(if approved { SECRET } else { DOUBLE });
     let temp = tempdir().unwrap();
-    project(temp.path(), &provider.ports, contracts);
+    project(temp.path(), &provider.ports, approved);
     // The artifact names the variable and is independent of its value.
     let artifact = temp.path().join("build/main.escript");
     let other = temp.path().join("other.escript");
-    let operator = contracts.then(|| {
+    let operator = approved.then(|| {
         // Some of these destinations are real places. Without an approval there
         // is no program that could reach them.
         for command in ["run", "build"] {
@@ -615,7 +580,7 @@ fn exact(contracts: bool) {
     let real = |name: &str| real.contains(&name.split(':').next().unwrap());
     let cases: Vec<_> = cases
         .into_iter()
-        .filter(|(name, _)| contracts || !real(name))
+        .filter(|(name, _)| approved || !real(name))
         .collect();
     let observed = provider.host(
         Command::new("escript")
@@ -631,7 +596,7 @@ fn exact(contracts: bool) {
         assert_eq!(&results[*name], expected, "{name}");
     }
     recorded_like_live(temp.path(), &results);
-    if contracts {
+    if approved {
         // A malformed credential denies the call before a connection.
         let mut command = Command::new("escript");
         command.arg("tests/outbound_tls/observe.escript");
@@ -701,23 +666,14 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
     let mut provider = Provider::expecting(DOUBLE);
     let temp = tempdir().unwrap();
     let example = Path::new("../../examples/outbound");
-    for dir in ["src", "samples"] {
-        fs::create_dir(temp.path().join(dir)).unwrap();
+    for folder in ["src", "samples", "contracts"] {
+        projects::copy(&example.join(folder), &temp.path().join(folder));
     }
-    for file in ["src/main.aivl", "src/orders.aivl", "samples/shop.toml"] {
-        fs::copy(example.join(file), temp.path().join(file)).unwrap();
-    }
-    let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
-    let port = format!("port = {}", provider.ports["honest"]);
+    fs::copy(example.join("aiv.toml"), temp.path().join("aiv.toml")).unwrap();
     // The two seconds of the example include the handshake, which takes longer
     // on a loaded machine. This test is not about the deadline.
-    let manifest = manifest.replacen("port = 8443", &port, 1).replacen(
-        "timeout_ms = 2000",
-        "timeout_ms = 20000",
-        1,
-    );
-    assert!(manifest.contains(&port) && manifest.contains("timeout_ms = 20000"));
-    fs::write(temp.path().join("aiv.toml"), manifest).unwrap();
+    let port = format!("port={}", provider.ports["honest"]);
+    projects::fill(temp.path(), "outbound/shop", &[&port, "timeout_ms=20000"]);
     let run = |trace: &str| {
         provider.host(
             Command::new(KIT)
@@ -734,7 +690,9 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
         );
         let said = String::from_utf8_lossy(&out.stderr);
         assert!(
-            said.starts_with("Advisory · shop · ") && said.lines().count() == 1,
+            said.starts_with("Claimed · shop · ")
+                && said.contains("\nAdvisory · shop · ")
+                && said.lines().count() == 2,
             "{said}"
         );
         silent_about_the_credential(&out);
@@ -753,7 +711,7 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
     );
     silent_about_the_credential(&untrusted);
     // Nobody signed for this place, so the host never reads what the environment
-    // holds under the name that the table gives.
+    // holds under the name that the form gives.
     let out = provider.host(
         Command::new(KIT)
             .arg("run")

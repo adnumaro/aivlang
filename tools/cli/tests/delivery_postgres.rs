@@ -5,7 +5,6 @@
 //! All payments, credentials and certificates are synthetic.
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
@@ -31,7 +30,9 @@ mod sequence;
 #[path = "delivery_postgres/served.rs"]
 mod served;
 
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+mod projects;
+use projects::KIT;
+
 const TOKEN: &str = "synthetic-gateway-key";
 /// What the host sends to a provider that aiv.toml declares, where no approval
 /// can stand.
@@ -58,6 +59,20 @@ impl Swap for str {
         });
         self.replace(from, to)
     }
+}
+
+/// The call of the example under another name, in its form and its types.
+fn renamed(text: String) -> String {
+    let fields = [
+        "method", "path", "sequence", "inputs", "reply", "accept", "refuse",
+    ];
+    fields
+        .iter()
+        .fold(text, |text, field| {
+            text.swap(&format!("\ncharge.{field}="), &format!("\npay.{field}="))
+        })
+        .swap("gateway.charge\"", "gateway.pay\"")
+        .swap("ChargeInput", "PayInput")
 }
 
 fn random() -> String {
@@ -102,8 +117,8 @@ impl Drop for Trial {
 }
 
 impl Trial {
-    /// aiv.toml declares the provider of most trials. Nobody can sign for it,
-    /// so the host makes a credential up and never reads the one that it names.
+    /// Nobody signs for the provider of most trials, so the host makes a credential
+    /// up and never reads the one that the form names.
     fn new() -> Self {
         let trial = Self::empty();
         let app = trial.variant("app", |text| text);
@@ -279,29 +294,43 @@ impl Trial {
         let example = Path::new("../../examples").join(example);
         let mut edited = name == "app";
         LOOKED.take();
-        let sources = fs::read_dir(example.join("src")).unwrap();
-        let sources = sources.map(|f| format!("src/{}", f.unwrap().file_name().to_str().unwrap()));
-        for file in sources.chain(["aiv.toml".to_owned()]) {
-            let text = fs::read_to_string(example.join(&file)).unwrap();
-            let text = text
-                .replacen("port = 8443", &format!("port = {}", self.port), 1)
+        projects::copy(&example.join("contracts"), &root.join("contracts"));
+        // Nobody signed for a copy.
+        let _ = fs::remove_file(root.join("contracts/outbound/gateway.seal"));
+        let named = |folder: &str, end: &str| -> Vec<String> {
+            let files = fs::read_dir(example.join(folder)).unwrap();
+            let files = files.map(|f| f.unwrap().file_name().into_string().unwrap());
+            let files = files.filter(|file| file.ends_with(end));
+            files.map(|file| format!("{folder}/{file}")).collect()
+        };
+        let own = |text: String| {
+            text.replacen("port=8443", &format!("port={}", self.port), 1)
                 // A loaded machine must not turn a slow handshake into Unsent.
-                .replacen("timeout_ms = 3000", "timeout_ms = 20000", 1)
+                .replacen("timeout_ms=3000", "timeout_ms=20000", 1)
                 .replacen("\"aiv_payments\"", &format!("{:?}", self.service), 1)
                 .replacen("\"aiv_checkout\"", &format!("{:?}", self.service), 1)
                 .replacen("\"aiv_feed\"", &format!("{:?}", self.service), 1)
                 .replacen("LIBRARY_KEY", "GATEWAY_KEY", 1)
                 .replacen("AIV_FEED_KEY", "AIV_PAYMENTS_KEY", 1)
-                .replacen("AIV_CHECKOUT_KEY", "AIV_PAYMENTS_KEY", 1);
-            // Only `sampled` writes samples, so only it states them.
-            let text = text
-                .lines()
-                .filter(|line| !line.starts_with("samples = "))
-                .map(|line| format!("{line}\n"))
-                .collect::<String>();
+                .replacen("AIV_CHECKOUT_KEY", "AIV_PAYMENTS_KEY", 1)
+        };
+        let types = named("contracts/outbound", ".aivl");
+        for file in named("src", ".aivl")
+            .into_iter()
+            .chain(types)
+            .chain(["aiv.toml".to_owned()])
+        {
+            let text = own(fs::read_to_string(example.join(&file)).unwrap());
             let changed = edit(text.clone());
             edited |= changed != text;
             fs::write(root.join(file), changed).unwrap();
+        }
+        // An edit sees a form as the Kit lists it, and the Kit fills it again.
+        for form in projects::forms(&root) {
+            let text = own(projects::listing(&root, &form));
+            let changed = edit(text.clone());
+            edited |= changed != text;
+            projects::refill(&root, &form, &changed);
         }
         assert!(edited, "{name} is the example itself");
         for (text, found) in LOOKED.take() {
@@ -310,17 +339,10 @@ impl Trial {
         root
     }
 
-    /// The example with this text as its approved samples.
+    /// The example with this text as its samples.
     fn sampled(&self, name: &str, samples: &str) -> PathBuf {
-        let digest: String = Sha256::digest(samples.as_bytes())
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        let replies = samples.matches("\nexpect = ").count();
         let root = self.variant(name, |text| {
-            text.swap("[outbound.gateway]\n", &format!(
-                    "[outbound.gateway]\nsamples = {{ replies = {replies}, sha256 = \"{digest}\" }}\n"
-                ))
+            text.swap("max_bytes=16384", "max_bytes=16385")
         });
         fs::create_dir(root.join("samples")).unwrap();
         fs::write(root.join("samples/gateway.toml"), samples).unwrap();
@@ -842,7 +864,7 @@ fn a_delivery_that_never_left_can_be_tried_again() {
         .port();
     let current = trial.port.clone();
     let down = trial.variant("down", |text| {
-        text.swap(&format!("port = {current}"), &format!("port = {port}"))
+        text.swap(&format!("port={current}"), &format!("port={port}"))
     });
     // One attempt per pass, so a short outage cannot use up all three.
     let first = trial.dispatch(&down);
@@ -955,8 +977,8 @@ fn only_the_current_revision_is_sent_with_the_ticket_as_its_key() {
     // This program puts the order where the key belongs.
     let swapped = trial.variant("swapped", |text| {
         text.swap(
-            "ChargeInput(key,amount: p.amount",
-            "ChargeInput(key: p.order,amount: p.amount",
+            "ChargeInput(key: Ticket(key),amount: p.amount",
+            "ChargeInput(key: Ticket(p.order),amount: p.amount",
         )
     });
     let report = trial.dispatch(&swapped);
@@ -1430,7 +1452,7 @@ fn a_lost_conclusion_leaves_the_delivery_unknown() {
     let (path, _) = fault::plant(
         trial.dir.path(),
         "aivapp@@adapter",
-        "-export([charge/2, charged/2, search/2, found/2]).\ncharge(K, P) -> {charge_input, K, element(4, P), element(5, P), element(3, P), K}.\ncharged(_, _) -> binary:copy(<<0>>, 3000000).\nsearch(K, _) -> {search_input, K}.\nfound(_, _) -> binary:copy(<<0>>, 3000000).\n",
+        "-export([charge/2, charged/2, search/2, found/2]).\ncharge(K, P) -> {charge_input, {ticket, K}, element(4, P), element(5, P), {order, element(3, P)}, {ticket, K}}.\ncharged(_, _) -> binary:copy(<<0>>, 3000000).\nsearch(K, _) -> {search_input, {ticket, K}}.\nfound(_, _) -> binary:copy(<<0>>, 3000000).\n",
     );
     let flood = "{Port,{data,_}} -> large;";
     assert!(include_str!("../../../packages/server/apply.hrl").contains(flood));
@@ -1670,7 +1692,7 @@ fn a_huge_number_ends_only_its_own_delivery() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "good-1"), ("p2", "good-2"), ("p3", "good-3")]);
     let huge = trial.variant("huge", |text| {
-        text.swap("charge key p Payment = ChargeInput(key,amount: p.amount", "charge key p = ChargeInput(key,amount: asked(p)")
+        text.swap("charge key p Payment = ChargeInput(key: Ticket(key),amount: p.amount", "charge key p = ChargeInput(key: Ticket(key),amount: asked(p)")
         .swap("Answered(reply: charge, ..) -> settle(p,charge)", "Answered(reply: charge, ..) -> kept(p,settle(p,charge))")
         .swap("\nsearch key", "\nasked p Payment = case p.order\n  \"good-2\" -> power(10,20)\n  _ -> p.amount\n\nkept p Payment next = case p.order\n  \"good-1\" -> Payment(..next, amount: power(10,20))\n  _ -> next\n\npower base times = case times\n  0 -> base\n  _ -> power(base * base,times - 1)\n\nsearch key")
         .swap("Payment(..old, stage: next.stage,", "Payment(..old, amount: next.amount, stage: next.stage,")

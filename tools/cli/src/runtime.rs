@@ -584,7 +584,7 @@ pub(crate) fn compile_with_admin(
     let (held, secret) = match app.mode {
         Entry::Transaction if !admin.is_empty() && app.dispatch.is_some() => ("dispatch", ""),
         Entry::Transaction | Entry::Private => ("shared", "the ledger and its keys"),
-        Entry::Console if !app.outbound.is_empty() => ("shared", "the credential of [outbound]"),
+        Entry::Console if !app.outbound.is_empty() => ("shared", "the credential of its calls"),
         Entry::Console | Entry::Worker => ("", ""),
     };
     if !held.is_empty() {

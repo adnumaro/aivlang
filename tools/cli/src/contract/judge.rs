@@ -6,7 +6,7 @@
 //! A value that nobody has given yet is replaced by a neutral one, which breaks
 //! no rule. So no rule is left out because something else is open.
 use super::{
-    Beside, DIR, FORM, Lowered, OUTBOUND, Parts, Problem, Row, Sheet, TYPES, evidence,
+    Beside, FORM, Lowered, OUTBOUND, Parts, Problem, Row, Sheet, TYPES, evidence,
     evidence::Sample,
     form::{Place, Slot},
     granted, opened, place, problem, sent, statements,
@@ -130,11 +130,7 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
     };
     let mut found = Vec::new();
     // What aiv.toml says is no part of a form, and a value has to fit it.
-    let Beside {
-        broken,
-        key_env,
-        table,
-    } = &parts.beside;
+    let Beside { broken, key_env } = &parts.beside;
     if *broken {
         let why = "Invalid TOML. Nobody can say whether a contract fits it.";
         found.push(Fault::wrong(MANIFEST, problem("A001", 0, "", why)));
@@ -145,14 +141,6 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
         );
         let own = problem("U003", 0, "secret_env", why);
         found.push(Fault::wrong(&file, own));
-    }
-    if let Some(table) = table {
-        // Two spellings of one thing would need two sets of rules.
-        let why = format!(
-            "A project with {DIR}/ declares every destination there. Move this one to {DIR}/{OUTBOUND}/."
-        );
-        let own = problem("U000", 0, &format!("outbound.{table}"), why);
-        found.push(Fault::wrong(MANIFEST, own));
     }
     let slots = sheet.slots("");
     let calls = sheet.parts().iter();

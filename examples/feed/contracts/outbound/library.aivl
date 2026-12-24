@@ -1,0 +1,6 @@
+Key(String)
+Source(String)
+
+Page(entries List(String), next Result(String, Nil))
+
+PageInput(key Key, source Source, cursor String)

@@ -920,7 +920,6 @@ fn stories(seed: u64) -> [usize; 3] {
                         "",
                         "",
                         "\n[encryption]\nkey_env = \"SHOP_KEY\"\n",
-                        "\n[outbound.x]\nhost = \"a.example.test\"\n",
                         "\n[broken",
                     ]);
                     fs::write(root.join("aiv.toml"), format!("{MANIFEST}{beside}")).unwrap();

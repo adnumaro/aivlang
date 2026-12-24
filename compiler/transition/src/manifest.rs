@@ -660,6 +660,28 @@ impl Source {
     }
 }
 
+/// The tables of aiv.toml that are contracts now, and the form that holds each.
+const MOVED: &[(&str, &str)] = &[("outbound", "outbound/NAME")];
+
+/// What a person writes in aiv.toml. Only the Kit writes the tables of a contract,
+/// from the forms, and `manifest` reads both.
+pub fn configuration(config: &str) -> Result<(), Diagnostic> {
+    // A text that is no TOML is refused where it is read.
+    let Ok(table) = config.parse::<toml::Table>() else {
+        return Ok(());
+    };
+    let moved = MOVED.iter().find(|(name, _)| table.contains_key(*name));
+    let Some((name, form)) = moved else {
+        return Ok(());
+    };
+    Err(Diagnostic::project(
+        "A000",
+        format!(
+            "aiv.toml · [{name}] is a contract, and this file holds none. Fill its form with aivk form {form} and take the table out."
+        ),
+    ))
+}
+
 pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
     let m = toml::from_str::<Source>(config)
         .map_err(|error| {

@@ -1,6 +1,6 @@
-place key sku units!Http<shop> = key,sku,units |> shop.place describe
+place key sku units!Http<shop> = key |> Key shop.place(sku,units) describe
 
-find key!Http<shop> = key |> shop.find describe
+find key!Http<shop> = key |> Key shop.find describe
 
 describe result = case True
   _ if result == Unsent(Denied) -> "a"

@@ -68,10 +68,7 @@ fn project(name: &str, text: String) -> String {
         "blind" => without_lookup(text),
         "stubborn" => without_lookup(text).swap("outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)", "outbound.Unknown(..) -> Payment(..p, reason: \"again\")"),
         "idle" => text.swap("on = \"stage=Pending\"", "on = \"stage=Parked\""),
-        "renamed" => text
-            .swap("calls.charge]", "calls.pay]")
-            .swap("gateway.charge\"", "gateway.pay\"")
-            .swap("ChargeInput", "PayInput"),
+        "renamed" => renamed(text),
         "retry" => text.swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Unknown]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n"),
         _ => text,
     }
@@ -276,7 +273,7 @@ impl World {
         );
         drop(closed);
         served.trial.copy("checkout", "down", |text| {
-            project("app", text).swap(&format!("port = {here}"), &format!("port = {there}"))
+            project("app", text).swap(&format!("port={here}"), &format!("port={there}"))
         });
         let path = (seed > 4000).then(|| {
             let path = std::env::var("PATH").unwrap();

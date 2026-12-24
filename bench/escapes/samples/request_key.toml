@@ -1,5 +1,6 @@
 # Synthetic. A key of the request body holds a line break and a forged row.
 [place.s]
+origin = "written"
 expect = "Answered"
 status = 200
 body = '{"id":"a","status":"accepted","units":2}'

@@ -10,9 +10,8 @@ use crate::{
     project::Checked,
     runtime,
 };
-use aiv_core::strings::to_snake_case;
 use aiv_transition::{
-    Approval, Kind, Shape,
+    Kind, Shape,
     show::{self, Foreign, Listing, Message, Name, Shown},
     shown,
 };
@@ -32,7 +31,7 @@ const SOCKET: &str = include_str!("../../../runtime/beam/samples_socket.erl");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Sample {
+pub struct Sample {
     expect: String,
     status: u16,
     #[serde(default)]
@@ -136,14 +135,7 @@ const MOST: u64 = 64 << 20;
 const LARGE: &str = "This file has more than 64 MiB. Record fewer or smaller replies.";
 
 const NAMED: &str =
-    "Name each file after a destination declared in [outbound.name], as samples/name.toml.";
-
-/// How many replies a file records. The comparison reports a file that does not
-/// parse.
-pub fn count(text: &str) -> usize {
-    let calls: Option<BTreeMap<String, BTreeMap<String, toml::Value>>> = toml::from_str(text).ok();
-    calls.map_or(0, |calls| calls.values().map(BTreeMap::len).sum())
-}
+    "Name each file after a service in contracts/outbound/, as samples/name.toml.";
 
 /// `samples/shop.toml`, or a quoted name that says no more than it has to.
 fn file(name: &str) -> Shown {
@@ -171,6 +163,27 @@ fn bare(name: &str) -> bool {
 
 fn invalid(at: impl Into<Shown>, message: impl Into<Shown>) -> Diagnostic {
     Diagnostic::project("N104", shown![at.into(), " · ", message.into()])
+}
+
+/// The samples of one file, as `shop.toml`. A serde message can quote a value, so
+/// a refusal only says where it is.
+pub fn parsed(
+    name: &str,
+    text: &str,
+) -> Result<BTreeMap<String, BTreeMap<String, Sample>>, Diagnostic> {
+    toml::from_str(text).map_err(|error| {
+        let line = error
+            .span()
+            .map_or(1, |span| crate::position(text, span.start).0);
+        invalid(
+            file(name),
+            shown![
+                "Write each sample as [call.name] with expect, status, headers, body and an optional [call.name.request] with inputs, method, path, headers and body. See line ",
+                line,
+                "."
+            ],
+        )
+    })
 }
 
 /// What the recorded replies showed about the declaration.
@@ -203,16 +216,14 @@ impl Replies {
 }
 
 /// What an operator reads: every value of every reply, also of one that fails.
-/// The line for the manifest follows only if none does, and nothing else
-/// prints it. A refusal that did would hand the author the way past itself.
 pub fn review(root: &Path, app: &Checked) -> Result<(), Diagnostic> {
     let files = inputs(root)?;
     let (replies, issues) = compare(&files, &app.outbound, false)?;
     let mut list = Listing::default();
-    for (name, destination) in &app.outbound {
-        let Some(content) = files.get(&format!("{name}.toml")) else {
+    for name in app.outbound.keys() {
+        if !files.contains_key(&format!("{name}.toml")) {
             continue;
-        };
+        }
         let count = replies.of(name).count();
         list.line(shown![
             DIR,
@@ -229,47 +240,13 @@ pub fn review(root: &Path, app: &Checked) -> Result<(), Diagnostic> {
         for answer in silent.filter_map(|answer| answer.strip_prefix('.')) {
             list.line(shown!["  ", Name(answer), " · no recorded reply"]);
         }
-        if !issues.is_empty() {
-            continue;
-        }
-        if destination.constructors.is_some() {
-            // A contract file declares it, and nobody states anything by hand.
+        if issues.is_empty() {
             list.line(shown![
                 "An operator approves these replies with aivk contract seal ",
                 Name(name),
                 " --key FILE."
             ]);
-            continue;
         }
-        let digest = runtime::shape_id(content);
-        list.line(match &destination.samples {
-            Some(Approval::Stated(old)) if old.replies == count && old.sha256 == digest => {
-                list.line("aiv.toml states this file.".into());
-                continue;
-            }
-            Some(Approval::Stated(old)) => {
-                shown![
-                    "aiv.toml states another file, recorded replies: ",
-                    old.replies
-                ]
-            }
-            Some(Approval::Earlier(old)) if *old == digest => {
-                "aiv.toml states this file in the form of an earlier Kit.".into()
-            }
-            Some(Approval::Earlier(_)) => {
-                "aiv.toml states another file in the form of an earlier Kit.".into()
-            }
-            None => "aiv.toml states no replies.".into(),
-        });
-        list.line("An operator who has read every value above states this file in".into());
-        list.line(shown!["[outbound.", Name(name), "]:"]);
-        list.whole(shown![
-            "samples = { replies = ",
-            count,
-            ", sha256 = \"",
-            Name(&digest),
-            "\" }"
-        ]);
     }
     if list.is_empty() {
         return Err(invalid(
@@ -377,9 +354,8 @@ fn show(
     Ok(())
 }
 
-/// Compare every sample with the declaration. The manifest states each sample
-/// file, so a sample cannot be edited or removed without a change that the
-/// operator approves. Without samples no BEAM is started.
+/// Compare every sample with the contract of its service. Without samples no BEAM
+/// is started.
 ///
 /// It takes no checked project, because it says nothing about the sources and
 /// they say nothing about it.
@@ -393,7 +369,7 @@ pub fn check(files: &Inputs, declared: &Destinations) -> Result<Replies, Diagnos
 fn compare(
     files: &Inputs,
     declared: &Destinations,
-    approved: bool,
+    judged: bool,
 ) -> Result<(Replies, Vec<Shown>), Diagnostic> {
     let mut silent: BTreeSet<_> = declared
         .iter()
@@ -403,71 +379,32 @@ fn compare(
             statuses.map(move |status| format!("{name}.{call} {status}"))
         })
         .collect();
+    // The contracts were judged by the same files, read a moment before.
+    let moved = |name: &str| {
+        invalid(
+            file(name),
+            "This file changed while the Kit read the project. Run the command again.",
+        )
+    };
     for (name, destination) in declared {
         let wanted = format!("{name}.toml");
-        if destination.samples.is_some() && !files.contains_key(&wanted) {
-            return Err(invalid(
-                file(&wanted),
-                shown![
-                    "[outbound.",
-                    Name(name),
-                    "] states recorded replies and this file is missing. Restore it."
-                ],
-            ));
+        let now = files.get(&wanted).map(|text| runtime::shape_id(text));
+        if now != destination.samples {
+            return Err(moved(&wanted));
         }
     }
     let mut expected = Vec::new();
     let mut requests = Vec::new();
     for (name, text) in files {
-        let file = file(name);
+        let (file, whole) = (file(name), name);
         let name = name.strip_suffix(".toml");
         // An unmatched file would never be compared. Refuse it instead.
         let Some((name, destination)) = name.and_then(|n| Some((n, declared.get(n)?))) else {
             return Err(invalid(file, NAMED));
         };
-        let refused =
-            |why: &'static str| invalid(file.clone(), shown!["[outbound.", Name(name), "] ", why]);
-        let unstated = || {
-            refused(
-                "does not state this file. Restore the approved one. An operator reviews a new recording with aivk inspect --samples.",
-            )
-        };
-        let digest = runtime::shape_id(text);
-        let stated = match &destination.samples {
-            Some(Approval::Stated(stated)) => Some(stated),
-            Some(Approval::Earlier(old)) if approved => {
-                return Err(refused(if *old == digest {
-                    "states this file in the form of an earlier Kit, which held only a digest. The form now also holds the number of replies. An operator reviews the file and gets the new line with aivk inspect --samples."
-                } else {
-                    "states another file, in the form of an earlier Kit, which held only a digest. Restore the approved file. An operator reviews a new recording with aivk inspect --samples."
-                }));
-            }
-            _ => None,
-        };
-        if approved && stated.is_none_or(|stated| stated.sha256 != digest) {
-            return Err(unstated());
-        }
-        // A serde message can quote a value. Report only where it is.
-        let calls: BTreeMap<String, BTreeMap<String, Sample>> =
-            toml::from_str(text).map_err(|error| {
-                let line = error
-                    .span()
-                    .map_or(1, |span| crate::position(text, span.start).0);
-                invalid(
-                    file.clone(),
-                    shown![
-                        "Write each sample as [call.name] with expect, status, headers, body and an optional [call.name.request] with inputs, method, path, headers and body. See line ",
-                        line,
-                        "."
-                    ],
-                )
-            })?;
+        let calls = parsed(whole, text)?;
         if calls.is_empty() {
             return Err(invalid(file, "Record at least one reply."));
-        }
-        let count: usize = calls.values().map(BTreeMap::len).sum();
-        if approved && stated.is_none_or(|stated| stated.replies != count) {
-            return Err(unstated());
         }
         let shapes = destination.shapes().expect("validated types");
         // A name draws the lines that approve it. Refuse one that could draw more.
@@ -485,7 +422,7 @@ fn compare(
             let Some(spec) = destination.calls.get(&call) else {
                 return Err(invalid(
                     at,
-                    shown!["Name a call declared in [outbound.", Name(name), ".calls]."],
+                    shown!["Name a call of the form outbound/", Name(name), "."],
                 ));
             };
             if samples.is_empty() {
@@ -578,7 +515,7 @@ fn compare(
         return Ok((replies, Vec::new()));
     }
     // A line for each reply, then one about all of them or only the reason to stop.
-    let mut asked = json!({"list": !approved}).to_string();
+    let mut asked = json!({"list": !judged}).to_string();
     for request in requests {
         asked = asked + "\n" + &request.to_string();
     }
@@ -605,7 +542,9 @@ fn compare(
             },
         ));
     }
-    let unseen = end["unseen"].as_array().ok_or_else(incomplete)?;
+    if !end.is_object() {
+        return Err(incomplete());
+    }
     let mut lines = results.lines();
     let mut issues = Vec::new();
     let mut landed = BTreeMap::new();
@@ -647,26 +586,6 @@ fn compare(
     }
     if lines.next().is_some() {
         return Err(incomplete());
-    }
-    // A required field that no reply has fails above. These would pass, and the
-    // program would read them as absent.
-    for claim in unseen {
-        let text = |name: &str| claim[name].as_str().unwrap_or_default();
-        let (destination, tag) = (text("destination"), text("type"));
-        // In a contract such a field is marked as a claim, and an approver
-        // decides on it.
-        if declared[destination].constructors.is_some() {
-            continue;
-        }
-        let mut types = declared[destination].types.keys();
-        let name = types.find(|name| to_snake_case(name) == tag);
-        issues.push(shown![
-            file(&format!("{destination}.toml")),
-            " · ",
-            Name(name.map_or(tag, |name| name)),
-            " · ",
-            Shown::parts(&claim["why"])
-        ]);
     }
     let replies = Replies {
         landed,
