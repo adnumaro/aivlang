@@ -44,11 +44,12 @@ ls shop/build/js
 ```output
 Built JavaScript · shop/build/js
 aiv-runtime.mjs
+aiv-value.mjs
 LICENCE
 main.mjs
 ```
 
-Each module of the program becomes a file that JavaScript can import. `aiv-runtime.mjs` holds the few things that they all need, and it does not depend on any package.
+Each module of the program becomes a file that JavaScript can import. `aiv-runtime.mjs` holds the few things that they all need, and it does not depend on any package. `aiv-value.mjs` keeps the values that the program [computes once](what-is-computed-and-when.md#on-the-other-targets). A program without such a value does not have this file.
 
 We can try it with Node.js. A value without parameters, such as `empty`, is a function in JavaScript:
 

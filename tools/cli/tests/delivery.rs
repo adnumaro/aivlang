@@ -627,6 +627,14 @@ fn dispatch(root: &Path, path: &str) -> String {
 /// The answer of the dispatcher's code for one operation of the program.
 #[cfg(unix)]
 fn applied(root: &Path, steps: &[&str]) -> String {
+    let (answer, said) = applied_and_said(root, steps);
+    assert!(said.is_empty(), "{said}");
+    answer
+}
+
+/// The same, and what the child wrote for the operator.
+#[cfg(unix)]
+fn applied_and_said(root: &Path, steps: &[&str]) -> (String, String) {
     let out = Command::new("escript")
         .arg(root.join("prepared/host.escript"))
         .args(steps)
@@ -634,8 +642,9 @@ fn applied(root: &Path, steps: &[&str]) -> String {
         .env("ERL_CRASH_DUMP_SECONDS", "0")
         .output()
         .unwrap();
-    assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
-    String::from_utf8(out.stdout).unwrap()
+    assert!(out.status.success(), "{out:?}");
+    let text = |bytes| String::from_utf8(bytes).unwrap();
+    (text(out.stdout), text(out.stderr))
 }
 
 #[cfg(unix)]
@@ -1012,6 +1021,22 @@ fn an_operation_may_search_a_text_in_the_child() {
         true,
     );
     assert_eq!(applied(dir.path(), &["charge"]), "failed\n");
+    // A value that needs itself fails this delivery, and the operator reads why.
+    let (dir, _) = prepared(
+        with(
+            "currency: p.currency,",
+            "currency: euros,",
+            "\neuros = pick(9)\npick n =\n  n > 5 -> cents\n  _ -> \"eur\"\ncents = euros <> \"!\"\n",
+        ),
+        None,
+        true,
+    );
+    let (answer, said) = applied_and_said(dir.path(), &["charge"]);
+    assert_eq!(answer, "failed\n");
+    assert_eq!(
+        said,
+        "adapter.euros needs adapter.cents, and adapter.cents needs adapter.euros, so neither can be computed. Remove one of these uses.\n"
+    );
 }
 
 /// The same two texts in a console program, whose modules share a process with

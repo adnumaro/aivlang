@@ -339,7 +339,7 @@ fn a_client_computes_a_value_once() {
     fs::create_dir_all(root.join("src/shared")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "entry='app'\n[modules.app]\nexports=['main','value','delete','pair','nothing','deep','title','of']\nimports=['shared/seats']\n[modules.'shared/seats']\nexports=['all']\n",
+        "entry='app'\n[modules.app]\nexports=['main','value','delete','pair','nothing','deep','title','of','tide']\nimports=['shared/seats']\n[modules.'shared/seats']\nexports=['all']\n",
     )
     .unwrap();
     fs::write(
@@ -350,7 +350,7 @@ fn a_client_computes_a_value_once() {
     // `value` and `delete` are names that the generated code or JavaScript could take.
     fs::write(
         root.join("src/app.aivl"),
-        "main = #(value, seats.all)\nvalue = title <> \"!\"\ndelete = #(value, 1)\npair = #(\"A\", 1)\nnothing = none(3)\nnone n = case n\n  0 -> Nil\n  _ -> none(n - 1)\ndeep = down(1000000)\ndown n = case n\n  0 -> 0\n  _ -> 1 + down(n - 1)\ntitle = \"Board\"\nof n = #(title, n)\n",
+        "main = #(value, seats.all)\nvalue = title <> \"!\"\ndelete = #(value, 1)\npair = #(\"A\", 1)\nnothing = none(3)\nnone n = case n\n  0 -> Nil\n  _ -> none(n - 1)\ndeep = down(1000000)\ndown n = case n\n  0 -> 0\n  _ -> 1 + down(n - 1)\ntitle = \"Board\"\nof n = #(title, n)\ntide = pick(9)\npick n =\n  n > 5 -> moon\n  _ -> \"x\"\nmoon = tide <> \"!\"\n",
     )
     .unwrap();
     success(root);
@@ -371,6 +371,10 @@ assert.equal(app.nothing(), undefined);
 assert.notEqual(app.of(1), app.of(1));
 // A value that fails is not kept.
 for (const _ of [1, 2]) assert.throws(() => app.deep(), RangeError);
+// The stack was full, and no value counts as being computed after that.
+assert.equal(app.value(), "Board!");
+const message = "app.tide needs app.moon, and app.moon needs app.tide, so neither can be computed. Remove one of these uses.";
+for (const _ of [1, 2]) assert.throws(() => app.tide(), { message });
 console.log("ok");
 "#,
     )
@@ -379,5 +383,5 @@ console.log("ok");
     let run = run.unwrap();
     assert!(run.status.success(), "{run:?}");
     let code = fs::read_to_string(root.join("build/js/app.mjs")).unwrap();
-    assert_eq!(code.matches("$once = () => {").count(), 6, "{code}");
+    assert_eq!(code.matches("$once = ").count(), 8, "{code}");
 }

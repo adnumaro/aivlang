@@ -4,7 +4,7 @@
 
 The [Kit](../../tools/cli/src/javascript.rs) checks the client manifest, types, imports and effects before emission. It reports unsafe integers as J002 and replaces a managed `build/js` directory only after all modules succeed. Service code, grants, infrastructure plans and external adapters are rejected. Keep the whole client safe to distribute, including private helpers.
 
-The [emitter](src/lib.rs) uses the Gleam-derived generator. It links static imports of the root prelude at the depth of each module. Write `PRELUDE` to `aiv-runtime.mjs` (the `RUNTIME` constant) and include `LICENCE` with the generated modules. The prelude and [upstream license](../../compiler/LICENCE) retain their original bytes. See the [origin and modifications](../../compiler/README.md#origin-and-modifications).
+The [emitter](src/lib.rs) uses the Gleam-derived generator. It links static imports of the root prelude at the depth of each module. Write `PRELUDE` to `aiv-runtime.mjs` (the `RUNTIME` constant) and include `LICENCE` with the generated modules. If a module keeps a value, also write `VALUES` to `aiv-value.mjs` (the `VALUE` constant). The prelude and [upstream license](../../compiler/LICENCE) retain their original bytes. See the [origin and modifications](../../compiler/README.md#origin-and-modifications).
 
 ## Build and check
 

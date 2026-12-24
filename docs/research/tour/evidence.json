@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.27",
-  "fingerprint": "bc0cd0a9c98cd71c14a886f7201a1018d501f5af812206b23698b148f8964760",
+  "fingerprint": "511d17ba0e37b14a82f84826094fc79c0b9f3e2b5cf1d1ce542fb16f88b4fce2",
   "reference": {
     "api": {
       "available": {
@@ -1082,7 +1082,7 @@
         "column": 21,
         "file": "<stdin>",
         "line": 1,
-        "message": "Expected Int and found Float.\nAlso T001 in row 4: Expected Float and found Int. Only a number in the source becomes a Float.",
+        "message": "Expected Int and found Float.\nAlso T001 on line 4: Expected Float and found Int. Only a number in the source becomes a Float.",
         "ok": false
       }
     },
@@ -1279,7 +1279,7 @@
         "column": 14,
         "file": "<stdin>",
         "line": 6,
-        "message": "Expected Result(Nil, Seat) and found Result(Seat, a).\nAlso T001 in row 9: Unknown record field\n  This field does not exist\n  The value being accessed has this type:\n  \n      Nil\n  \n  It does not have any fields.",
+        "message": "Expected Result(Nil, Seat) and found Result(Seat, a).\nAlso T001 on line 9: Unknown record field\n  This field does not exist\n  The value being accessed has this type:\n  \n      Nil\n  \n  It does not have any fields.",
         "ok": false
       }
     },
@@ -1367,7 +1367,7 @@
         "column": 8,
         "file": "src/main.aivl",
         "line": 5,
-        "message": "next takes a Dict(String, Passenger), and the chain gives it a Dict(String, List(Passenger)). What stands before next has to give a Dict(String, Passenger), or next has to take a Dict(String, List(Passenger)).\nAlso T001 in row 8: Expected Passenger and found List(a).",
+        "message": "next takes a Dict(String, Passenger), and the chain gives it a Dict(String, List(Passenger)). What stands before next has to give a Dict(String, Passenger), or next has to take a Dict(String, List(Passenger)).\nAlso T001 on line 8: Expected Passenger and found List(a).",
         "ok": false
       }
     },
@@ -1377,7 +1377,7 @@
         "column": 8,
         "file": "src/main.aivl",
         "line": 5,
-        "message": "next takes a Dict(Int, List(Passenger)), and the chain gives it a Dict(String, List(Passenger)). What stands before next has to give a Dict(Int, List(Passenger)), or next has to take a Dict(String, List(Passenger)).\nAlso T001 in row 7: Expected Int and found String.",
+        "message": "next takes a Dict(Int, List(Passenger)), and the chain gives it a Dict(String, List(Passenger)). What stands before next has to give a Dict(Int, List(Passenger)), or next has to take a Dict(String, List(Passenger)).\nAlso T001 on line 7: Expected Int and found String.",
         "ok": false
       }
     },
@@ -1450,7 +1450,7 @@
         "column": 25,
         "file": "src/main.aivl",
         "line": 3,
-        "message": "Expected Bool and found Mode.\nAlso T001 in row 7: the same.",
+        "message": "Expected Bool and found Mode.\nAlso T001 on line 7: the same.",
         "ok": false
       }
     },
@@ -1460,7 +1460,7 @@
         "column": 25,
         "file": "src/main.aivl",
         "line": 3,
-        "message": "Expected String and found Mode.\nAlso T001 in row 7: the same.",
+        "message": "Expected String and found Mode.\nAlso T001 on line 7: the same.",
         "ok": false
       }
     },
@@ -1515,7 +1515,7 @@
         "column": 30,
         "file": "<stdin>",
         "line": 1,
-        "message": "code takes a String, and the chain gives it a BitArray. What stands before code has to give a String, or code has to take a BitArray.\nAlso T001 in row 4: Expected String and found BitArray.",
+        "message": "code takes a String, and the chain gives it a BitArray. What stands before code has to give a String, or code has to take a BitArray.\nAlso T001 on line 4: Expected String and found BitArray.",
         "ok": false
       }
     },
@@ -1538,7 +1538,7 @@
         "column": 36,
         "file": "<stdin>",
         "line": 4,
-        "message": "Expected Int and found UtfCodepoint.\nAlso T001 in row 8: Expected UtfCodepoint and found Int.",
+        "message": "Expected Int and found UtfCodepoint.\nAlso T001 on line 8: Expected UtfCodepoint and found Int.",
         "ok": false
       }
     },
@@ -4276,7 +4276,7 @@
         "column": 40,
         "file": "src/main.aivl",
         "line": 8,
-        "message": "Expected Node and found Nil.\nAlso T001 in row 12: Expected Nil and found Node.",
+        "message": "Expected Node and found Nil.\nAlso T001 on line 12: Expected Nil and found Node.",
         "ok": false
       }
     },

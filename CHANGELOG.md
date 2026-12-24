@@ -14,6 +14,12 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Two limits remain. A program cannot tell whether anybody read what the pipe had already taken, so it can end with 0 although its reader left early. A program has no way to finish its work without printing.
 
+- If values need each other when the program runs, the program says it in one sentence, as in `tide needs moon, and moon needs tide, so neither can be computed. Remove one of these uses.` It names every value of the circle.
+  - A console program ends with the status 1, and `aivk run` adds `R001` as for any failed program. Until now Erlang printed `{needs_itself,aivapp@@main,tide}` and a list of calls, and the status was 127.
+  - A worker, a service and a dispatcher write the sentence to their error output. The line, the request or the delivery fails as before, and they go on. Until now they gave no reason.
+  - JavaScript throws an `Error` with the sentence, where it threw `Maximum call stack size exceeded`. The code that keeps a value is in a new file, `aiv-value.mjs`.
+  - A program for Linux ARM64 prints the sentence and ends with the status 117, where it crashed with 139. With the `Machine` grant it keeps no values, so it still crashes.
+
 - Three messages are clearer. `Also T001 in row 3:` is now `Also T001 on line 3:`, because the number is a line of the file and not a row of a decision. The question `E208` ends with `If it is not intended, remove the call`, where it said `If it is not`. The help text of `E208` says that the message shows the calls that lead to the effect, and the other functions that now have it.
 
 ## 0.3.0-dev.27

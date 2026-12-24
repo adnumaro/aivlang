@@ -1229,27 +1229,18 @@ impl<'a, 'doc> Generator<'a> {
             function.arguments.as_slice(),
         );
 
-        // The first use computes the value and leaves a function that returns it. No name
-        // of a program has a `$` at the start or before a letter.
+        // The first use computes the value. The host links `$once`, and no name of a program
+        // has a `$` at the start or before a letter.
         let (once, body) = if self.kept.contains(name.as_str()) {
+            let module = &self.module.name;
             let once = docvec![
                 arena,
-                eco_format!("let {name}$once = () => {{"),
-                docvec![
-                    arena,
-                    LINE_DOCUMENT,
-                    "const $value = (() => {",
-                    docvec![arena, LINE_DOCUMENT, body].nest(arena, INDENT),
-                    LINE_DOCUMENT,
-                    "})();",
-                    LINE_DOCUMENT,
-                    eco_format!("{name}$once = () => $value;"),
-                    LINE_DOCUMENT,
-                    "return $value;",
-                ]
-                .nest(arena, INDENT),
+                eco_format!(
+                    "const {name}$once = /* @__PURE__ */ $once(\"{module}\", \"{name}\", () => {{"
+                ),
+                docvec![arena, LINE_DOCUMENT, body].nest(arena, INDENT),
                 LINE_DOCUMENT,
-                "};",
+                "});",
                 LINE_DOCUMENT,
             ];
             (once, eco_format!("return {name}$once();").to_doc(arena))

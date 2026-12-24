@@ -64,6 +64,13 @@ cp tools/cli/tests/fixtures/arm64/kept.aivl "$stage/src/main.aivl"
 compile
 test "$(run_elf)" = "$(printf '%s\n' 20000 1001 'found Axxx' 'found Axxx' 'kept Axxx')"
 echo 'Values are computed once.'
+# Two that need each other end the program with the same sentence as on OTP.
+sed 's/"Machine",//' examples/arm64/aiv.toml > "$stage/aiv.toml"
+printf '%s\n' 'main!Print = print(tide)' 'tide = pick(9)' 'pick n =' '  n > 5 -> moon' '  _ -> "x"' 'moon = tide <> "!"' > "$stage/src/main.aivl"
+compile
+status=0
+said=$(run_elf 2>&1) || status=$?
+test "$status $said" = '117 tide needs moon, and moon needs tide, so neither can be computed. Remove one of these uses.'
 cp examples/arm64/aiv.toml "$stage/aiv.toml"
 for expression in '9223372036854775807+1' '9223372036854775807*2' '(0-9223372036854775807-1)/(0-1)' '(0-9223372036854775807-1) - 1'; do
     printf 'main = %s\n' "$expression" >"$stage/src/main.aivl"

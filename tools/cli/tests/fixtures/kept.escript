@@ -121,12 +121,21 @@ cycles(_) ->
     [begin
         Use = Need(Names),
         Uses = use([fun() -> Use(Name) end || _ <- [1, 2, 3], Name <- Names]),
-        true = lists:all(fun({error, {needs_itself, m, Name}}) -> lists:member(Name, Names) end, answers(Uses))
+        %% Any value of the circle can be the one that finds it. The sentence starts there.
+        Says = [sentence(Tail ++ Head) || N <- lists:seq(1, length(Names)), {Head, Tail} <- [lists:split(N - 1, Names)]],
+        true = lists:all(fun({error, {needs_itself, Text}}) -> lists:member(Text, Says) end, answers(Uses))
     end || _ <- lists:seq(1, 300), Names <- [[a], [a, b], [a, b, c, d]]],
     %% Two values that need the same third one are no cycle.
     Both = fun(Name) -> aiv_value:kept({aiv_value, m, Name}, fun() -> value(fun() -> timer:sleep(5), 7 end) end) end,
     Sevens = lists:duplicate(6, {value, 7}),
     Sevens = answers(use([fun() -> Both(Name) end || Name <- [e, f, g, e, f, g]])).
+
+sentence([a]) -> <<"m.a needs itself, so it cannot be computed. Remove this use.">>;
+sentence([A, B]) ->
+    iolist_to_binary(io_lib:format("m.~s needs m.~s, and m.~s needs m.~s, so neither can be computed. Remove one of these uses.", [A, B, B, A]));
+sentence([A, B, C, D]) ->
+    iolist_to_binary(io_lib:format("m.~s needs m.~s, m.~s needs m.~s, m.~s needs m.~s, and m.~s needs m.~s, so none of them can be computed. Remove one of these uses.",
+        [A, B, B, C, C, D, D, A])).
 
 %% What the host stores has a key of another shape.
 keys(_) ->

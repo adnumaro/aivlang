@@ -16,14 +16,15 @@ kept({aiv_value, Module, Name} = Key, Compute) when is_atom(Module), is_atom(Nam
 %% callers, because a service ends a request after a second. The work would then start
 %% again in a caller with less time left. OTP frees the name when that process ends.
 first(Key, Compute, Lock, Tries) ->
-    waits(Lock),
+    waits(Key),
     {Pid, Ref} = case whereis(Lock) of
         undefined ->
             %% The value still has to fit where the caller would have computed it.
             {_, Heap} = process_info(self(), max_heap_size),
             spawn_opt(fun() -> compute(Key, Compute, Lock) end, [monitor, {max_heap_size, Heap}]);
         Running ->
-            needs_itself(Lock, []) andalso error({needs_itself, element(2, Key), element(3, Key)}),
+            Circle = circle(Key, []),
+            Circle =:= [] orelse needs_itself(Circle),
             {Running, monitor(process, Running)}
     end,
     Why = receive {'DOWN', Ref, process, Pid, Reason} -> Reason end,
@@ -60,19 +61,47 @@ lock(Key) ->
     binary_to_atom(<<"aiv_value ", Digest/binary>>).
 
 %% Only a process that computes a value can keep others waiting. It says what it waits for.
-waits(Lock) ->
-    get(aiv_value) =:= undefined orelse put(aiv_value, Lock).
+waits(Key) ->
+    get(aiv_value) =:= undefined orelse put(aiv_value, Key).
 
 %% Two values that need each other would wait for ever. The last one that says what it waits
-%% for finds itself at the end of the chain.
-needs_itself(Lock, Seen) ->
-    case whereis(Lock) of
-        undefined -> false;
-        Pid when Pid =:= self() -> true;
+%% for finds itself at the end of the chain, and the chain names every value of the circle.
+circle(Key, Seen) ->
+    case whereis(lock(Key)) of
+        undefined -> [];
+        Pid when Pid =:= self() -> lists:reverse(Seen, [Key]);
         Pid ->
             case process_info(Pid, {dictionary, aiv_value}) of
-                {_, Next} when is_atom(Next), Next =/= undefined, Next =/= none ->
-                    not lists:member(Next, Seen) andalso needs_itself(Next, [Next | Seen]);
-                _ -> false
+                {_, {aiv_value, _, _} = Next} ->
+                    case lists:member(Key, Seen) of
+                        true -> [];
+                        false -> circle(Next, [Key | Seen])
+                    end;
+                _ -> []
             end
     end.
+
+%% A service drops the failure of a request, so say it here, where every program does it.
+needs_itself(Circle) ->
+    Names = names(Circle),
+    Each = lists:zipwith(fun(Name, Next) -> [Name, <<" needs ">>, Next] end, Names, tl(Names) ++ [hd(Names)]),
+    Text = unicode:characters_to_binary(case Each of
+        [_] -> [Names, <<" needs itself, so it cannot be computed. Remove this use.">>];
+        _ ->
+            None = case Each of [_, _] -> <<"neither">>; _ -> <<"none of them">> end,
+            [lists:join(<<", ">>, lists:droplast(Each)), <<", and ">>, lists:last(Each), <<", so ">>, None,
+             <<" can be computed. Remove one of these uses.">>]
+    end),
+    try io:put_chars(standard_error, [Text, $\n]) catch _:_ -> ok end,
+    error({needs_itself, Text}).
+
+%% The names of the source. Only those of the module main stand alone.
+names(Circle) ->
+    Main = lists:all(fun({_, Module, _}) -> Module =:= 'aivapp@@main' end, Circle),
+    [case Main of
+        true -> atom_to_binary(Name);
+        false -> [source(atom_to_binary(Module)), $., atom_to_binary(Name)]
+    end || {_, Module, Name} <- Circle].
+
+source(<<"aivapp@@", Path/binary>>) -> binary:replace(Path, <<"@">>, <<"/">>, [global]);
+source(Module) -> Module.

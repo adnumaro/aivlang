@@ -802,7 +802,7 @@ fn ended(target: Target, status: &str) -> Option<End> {
     Some(match status.parse::<i32>().ok()? {
         // A halt or a fault of the ARM64 code. Halt 121 is a failed write, and
         // the programs write to one area.
-        own @ (118..=120 | 122 | 123 | 132 | 133 | 135 | 136 | 139) => End::Own(json!(own)),
+        own @ (117..=120 | 122 | 123 | 132 | 133 | 135 | 136 | 139) => End::Own(json!(own)),
         152 => End::Limit("limit of 60 seconds of CPU".into()),
         other => End::Outside(format!("exit {other}")),
     })
@@ -1385,7 +1385,7 @@ mod tests {
     fn only_the_rule_is_charged_with_a_stop() {
         let stopped = |status| Outcome::Stopped(status, String::new());
         let before = "aiv_targets\n";
-        for status in [118, 119, 120, 122, 123, 139] {
+        for status in [117, 118, 119, 120, 122, 123, 139] {
             let found = ran(Target::Arm64, before, &status.to_string());
             assert_eq!(found, stopped(json!(status)));
         }

@@ -58,22 +58,35 @@ pub fn emit(
         kept,
     });
 
-    Ok(link_runtime(&module.name, &output))
+    let linked = link_runtime(&module.name, &output);
+    Ok(match kept.is_empty() {
+        true => linked,
+        false => format!(
+            "import {{ once as $once }} from \"{}{VALUE}\";\n{linked}",
+            root(&module.name)
+        ),
+    })
 }
 
 /// A hyphen keeps the runtime filename distinct from all Aiv module names.
 pub const RUNTIME: &str = "aiv-runtime.mjs";
 
+/// A module that keeps a value imports this file.
+pub const VALUE: &str = "aiv-value.mjs";
+pub const VALUES: &str = include_str!("value.mjs");
+
+fn root(name: &str) -> String {
+    match name.matches('/').count() {
+        0 => "./".to_owned(),
+        depth => "../".repeat(depth),
+    }
+}
+
 // The core emits one contiguous block of static imports before any code.
 // Each declaration ends in a semicolon and newline, even if its bindings
 // span several lines. Link only the prelude at the project root.
 fn link_runtime(name: &str, mut code: &str) -> String {
-    let depth = name.matches('/').count();
-    let prefix = if depth == 0 {
-        "./".to_owned()
-    } else {
-        "../".repeat(depth)
-    };
+    let prefix = root(name);
     let specifier = format!(" from \"{prefix}gleam.mjs\"");
     let mut linked = String::with_capacity(code.len());
     while code.starts_with("import ")

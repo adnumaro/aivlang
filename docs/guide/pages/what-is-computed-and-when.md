@@ -187,12 +187,13 @@ aivk run shop
 ```
 
 ```output
-escript: exception error: {needs_itself,aivapp@@main,tide}
-...
-R001 · The program exited with exit status: 127.
+tide needs moon, and moon needs tide, so neither can be computed. Remove one of these uses.
+R001 · The program exited with exit status: 1.
 ```
 
-Such a circle shows only when the program runs. `aivapp@@main` is the name that the module `main` has in Erlang.
+Such a circle shows only when the program runs. The message names every value of the circle, and `pick` is missing because it is a function. If one of the values stands in another module than `main`, each name has its module before it, as in `price.fares`.
+
+A worker writes the message too, answers that line with an empty one and goes on with the next. A service refuses the request as after any other failure and goes on, and the message is in its error output.
 
 ## Where it counts
 
@@ -362,9 +363,9 @@ left!Read = case store.get("seats")
 
 ## On the other targets
 
-In a program for [the browser](browser-clients.md) or for [Linux ARM64](linux-arm64.md), a definition without parameters and without effects is computed once too. The first use computes the value, and the program keeps it until the page closes or the program ends. That includes a list or a record that is written out, because these targets would build it again at each use.
+In a program for [the browser](browser-clients.md) or for [Linux ARM64](linux-arm64.md), a definition without parameters and without effects is computed once too. The first use computes the value, and the program keeps it until the page closes or the program ends. That includes a list or a record that is written out, because these targets would build it again at each use. Values that need each other give the same message there. JavaScript has it in an `Error`, and a program for Linux ARM64 prints it and ends with the status 117.
 
-There is one exception. If `aiv.toml` grants `Machine` to a module, a program for Linux ARM64 keeps no value and computes it at each use. Such a program can [give back memory](aiv-machine.md#reset) that a kept value still needs. The grant exists only for that target.
+There is one exception. If `aiv.toml` grants `Machine` to a module, a program for Linux ARM64 keeps no value and computes it at each use. It has no message for values that need each other. It uses up its stack and crashes. Such a program can [give back memory](aiv-machine.md#reset) that a kept value still needs. The grant exists only for that target.
 
 ## In short
 

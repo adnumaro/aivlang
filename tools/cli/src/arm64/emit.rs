@@ -272,10 +272,14 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
         let values = backend::values(ast, &app.effects);
         kept.extend(values.iter().map(|value| symbol(false, name, value)));
     }
-    // Two words for each value tell whether it is there and hold it.
+    // Two words for each value tell whether it is there and hold it. Three more are for the
+    // time while it is computed. They have its name, the value that needed it and the one that
+    // it needs. The runtime (mem.aivl) links them, so it can name a circle as aiv_value.erl does.
     let places: String = kept
         .iter()
-        .map(|label| format!("{label}.known: .skip 8\n{label}.kept: .skip 8\n"))
+        .map(|label| {
+            format!("{label}.known: .skip 8\n{label}.kept: .skip 8\n{label}.open: .skip 24\n")
+        })
         .collect();
     let mut assembly = BOOT.replace("aiv_heap: .skip", &format!("{places}aiv_heap: .skip"));
     let main = app.modules[&app.entry]
@@ -342,7 +346,15 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
                 })?;
                 let label = if kept.contains(&label) {
                     let first = c.label();
-                    writeln!(assembly,".section .text.{label},\"ax\",@progbits\n.p2align 2\n.global {label}\n.type {label},%function\n{label}:\nadrp x9,{label}.known\nldr x10,[x9,:lo12:{label}.known]\ncbz x10,{first}\nadrp x9,{label}.kept\nldr x0,[x9,:lo12:{label}.kept]\nret\n{first}:\nstp x29,x30,[sp,#-16]!\nmov x29,sp\nbl {label}.compute\nadrp x9,{label}.kept\nstr x0,[x9,:lo12:{label}.kept]\nadrp x9,{label}.known\nmov x10,#1\nstr x10,[x9,:lo12:{label}.known]\nldp x29,x30,[sp],#16\nret\n.size {label},.-{label}").unwrap();
+                    let mut own = Code {
+                        serial: c.serial,
+                        ..Code::default()
+                    };
+                    own.literal(&format!("{module}.{name}"))?;
+                    c.serial = own.serial;
+                    let (own, literal) = (own.code, own.literals);
+                    let open = format!("adrp x0,{label}.open\nadd x0,x0,:lo12:{label}.open");
+                    writeln!(assembly,".section .text.{label},\"ax\",@progbits\n.p2align 2\n.global {label}\n.type {label},%function\n{label}:\nadrp x9,{label}.known\nldr x10,[x9,:lo12:{label}.known]\ncbz x10,{first}\nadrp x9,{label}.kept\nldr x0,[x9,:lo12:{label}.kept]\nret\n{first}:\nstp x29,x30,[sp,#-16]!\nmov x29,sp\n{own}mov x1,x0\n{open}\nbl rt_3_mem_open\nbl {label}.compute\nadrp x9,{label}.kept\nstr x0,[x9,:lo12:{label}.kept]\nadrp x9,{label}.known\nmov x10,#1\nstr x10,[x9,:lo12:{label}.known]\n{open}\nbl rt_3_mem_close\nadrp x9,{label}.kept\nldr x0,[x9,:lo12:{label}.kept]\nldp x29,x30,[sp],#16\nret\n.size {label},.-{label}\n{literal}").unwrap();
                     format!("{label}.compute")
                 } else {
                     label

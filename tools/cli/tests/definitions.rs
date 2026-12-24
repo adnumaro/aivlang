@@ -264,3 +264,61 @@ fn only_a_finished_value_is_kept_and_only_under_its_own_key() {
     let run = run.arg("kept.escript").current_dir(dir.path()).output();
     assert_eq!(text(&run.unwrap()), "ok\n");
 }
+
+/// A condition on a parameter hides a circle from the check. The program then says it in the
+/// names of the source, and Erlang adds nothing.
+#[test]
+fn a_program_says_which_values_need_each_other() {
+    const PRINTS: &str = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"sea/moon\"]\ngrants = [\"Print\"]\n[modules.\"sea/moon\"]\nexports = [\"pull\"]\n";
+    let two = "tide needs moon, and moon needs tide, so neither can be computed. Remove one of these uses.\n";
+    let pull = "pull = at(9)\nat n =\n  n > 5 -> ebb\n  _ -> \"x\"\nebb = pull <> \"!\"\n";
+    for (source, said) in [
+        (
+            "tide = pick(9)\npick n =\n  n > 5 -> moon\n  _ -> \"x\"\nmoon = tide <> \"!\"",
+            two,
+        ),
+        (
+            "tide = pick(9)\npick n =\n  n > 5 -> tide <> \"!\"\n  _ -> \"x\"",
+            "tide needs itself, so it cannot be computed. Remove this use.\n",
+        ),
+        (
+            "tide = pick(3)\nmoon = pick(2)\nsun = pick(1)\npick n =\n  n == 3 -> moon\n  n == 2 -> sun\n  n == 1 -> tide\n  _ -> \"x\"",
+            "tide needs moon, moon needs sun, and sun needs tide, so none of them can be computed. Remove one of these uses.\n",
+        ),
+        (
+            "tide = moon.pull",
+            "sea/moon.pull needs sea/moon.ebb, and sea/moon.ebb needs sea/moon.pull, so neither can be computed. Remove one of these uses.\n",
+        ),
+    ] {
+        let main = format!("main!Print =\n  _ = print(\"first\")\n  print(tide)\n{source}\n");
+        let dir = project(PRINTS, &main);
+        fs::create_dir(dir.path().join("src/sea")).unwrap();
+        fs::write(dir.path().join("src/sea/moon.aivl"), pull).unwrap();
+        text(&aivk("build", dir.path()));
+        let mut run = Command::new("escript");
+        let run = run.arg("build/main.escript").current_dir(dir.path());
+        ends(&run.output().unwrap(), "first\n", said);
+        let kit = format!("{said}R001 · The program exited with exit status: 1.\n");
+        ends(&aivk("run", dir.path()), "first\n", &kit);
+    }
+    // A worker answers with an empty line, as for any failure, and goes on.
+    let dir = project(
+        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]\n",
+        "main v Value = case v@n(0)\n  1 -> #{ok: True}\n  _ -> #{ok: tide == \"x\"}\ntide = pick(9)\npick n =\n  n > 5 -> moon\n  _ -> \"x\"\nmoon = tide <> \"!\"\n",
+    );
+    text(&aivk("build", dir.path()));
+    fs::write(dir.path().join("lines"), "{\"n\":2}\n{\"n\":1}\n").unwrap();
+    let mut run = Command::new("escript");
+    let run = run.arg("build/main.escript").current_dir(dir.path());
+    let run = run.stdin(fs::File::open(dir.path().join("lines")).unwrap());
+    let out = run.output().unwrap();
+    assert_eq!(text(&out), "\n{\"ok\":true}\n");
+    assert_eq!(String::from_utf8_lossy(&out.stderr), two);
+}
+
+/// A program that failed with the status 1, what it printed and what it said.
+fn ends(out: &Output, printed: &str, said: &str) {
+    assert_eq!(String::from_utf8_lossy(&out.stderr), said);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), printed);
+    assert_eq!(out.status.code(), Some(1));
+}

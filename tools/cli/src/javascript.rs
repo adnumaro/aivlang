@@ -28,8 +28,10 @@ pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Resu
     fs::create_dir(&next)?;
     fs::write(next.join(javascript::RUNTIME), javascript::PRELUDE)?;
     fs::write(next.join("LICENCE"), javascript::LICENCE)?;
+    let mut keeps = false;
     for (name, module) in &app.modules {
         let kept = backend::values(module, &app.effects);
+        keeps |= !kept.is_empty();
         let output = javascript::emit(module, &sources[name], &kept);
         let output = output.map_err(|error| {
             let why = "This integer exceeds JavaScript's safe precision.";
@@ -39,6 +41,9 @@ pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Resu
         let path = next.join(format!("{name}.mjs"));
         fs::create_dir_all(path.parent().expect("module has an output directory"))?;
         fs::write(path, output)?;
+    }
+    if keeps {
+        fs::write(next.join(javascript::VALUE), javascript::VALUES)?;
     }
     app.corrections.write(root)?;
     terms::directory(&next, "build/js")?;

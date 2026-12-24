@@ -401,4 +401,36 @@ mod tests {
         let args = ["-noshell".into(), "-eval".into(), probe.into()];
         crate::runtime::tool(&app, "erl", dir.path(), &args).unwrap();
     }
+
+    /// The vote fails as with any other failure, and the next one that needs no such value
+    /// still counts.
+    #[cfg(feature = "server")]
+    #[test]
+    fn a_service_goes_on_after_a_value_that_needs_itself() {
+        let source = "main intent state =\n  intent@quantity(0) > 5 && limit < state@available(0) -> Reject(\"short\")\n  _ -> Commit\nlimit = pick(9)\npick n =\n  n > 5 -> other\n  _ -> 1\nother = limit + 1\n";
+        let mut sources = BTreeMap::from([("main".to_owned(), source.to_owned())]);
+        let app = crate::project::check_config(
+            include_str!("../../../examples/reservation/aiv.toml"),
+            &mut sources,
+            &Default::default(),
+        )
+        .unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        crate::runtime::compile(&app, dir.path()).unwrap();
+        let probe = r#"
+            {ok,aiv_entry,Bin} = compile:file("aiv_entry.erl", [binary,export_all]),
+            {module,aiv_entry} = code:load_binary(aiv_entry, "aiv_entry.erl", Bin),
+            Vote = fun(N) -> aiv_entry:vote(#{<<"quantity">> => N}, #{<<"available">> => 2}) end,
+            [failed, commit, failed] = [Vote(9), Vote(1), Vote(9)],
+            halt().
+        "#;
+        let run = std::process::Command::new("erl")
+            .args(["-noshell", "-eval", probe])
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        assert!(run.status.success(), "{run:?}");
+        let said = "limit needs other, and other needs limit, so neither can be computed. Remove one of these uses.\n";
+        assert_eq!(String::from_utf8_lossy(&run.stderr), said.repeat(2));
+    }
 }
