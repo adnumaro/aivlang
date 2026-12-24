@@ -2,13 +2,15 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.15
 
-- The review of a [contract](docs/research/contracts.md#long-replies) shortens a long reply. `aivk contract seal --key` used to print each new reply whole, and one of 107 KB led an approver to skip it without saying so. Now a reply over 600 characters stands by its digest, which the signature covers, and by the values that the program reads. Each cut gives the full length, and one line says how many replies are shortened. `aivk contract show shop.place.paid PROJECT` prints one whole.
+This version makes the review of a contract short enough to read, and lets a fixed text with `:`, `,`, `@` or `|` stand in the path of a call. Both follow from the [trial with outside services](docs/research/evidence.md#nine-authors-and-three-outside-services).
+
+- The review of a [contract](docs/research/contracts.md#long-replies) shortens a long reply. `aivk contract seal --key` used to print each new reply in full. In the trial one review was 107 KB long, about 40,000 tokens, and an approver skipped the reply in it without saying so. Now, for a reply over 600 characters, the review shows the digest, which the signature covers, and a part of the values that the program reads. A value is cut after 80 characters, a list shows its first three items, and one reply gets about 2,000 characters. Each cut is marked, and one line says how many replies are shortened. `aivk contract show shop.place.paid PROJECT` prints one reply in full.
 
 - A path in a contract or in an `[outbound]` table can hold `:`, `,`, `@` and `|`, as in `/v1/Report:Daily`. Until now such a text had to be an input, so the contract allowed any text in its place. The host sends the first three as they stand and `|` as `%7C`. `%` stays refused, and the message says why. [Move a fixed text back into the path](docs/research/contracts.md#fill-in-the-form), and the approver sees it in the review.
 
-- T007, which refuses a row `_` that would hide a value the service adds later, always says what to write. If each constructor had a row already, it asked for names and gave none.
+- T007 is the error for a row `_` that would also take a value which the service adds later. Its message now always says what to write. If every value that exists had a row of its own already, the message asked the author for names and listed none.
 
 - `aivk teach --dict` is a new lesson about maps, and `aivk teach --text` also covers `text.trim`, `text.nonblank` and `text.matches`. `aivk teach --contract` says how to write a reply by hand.
 

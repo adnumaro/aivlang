@@ -16,7 +16,7 @@ Why the outcome is not known.
 - `Interrupted`: the connection broke after the request began to leave.
 - `TooLarge`: the answer was longer than the description allows.
 - `RecordFull`: the answer arrived, but the record that should keep it would be too large. This happens only in [a queue](delivery-and-recovery.md).
-- `Unexpected`: the answer does not have the shape that we described. A page instead of JSON is one example, also with a status code that the contract lists.
+- `Unexpected`: the answer does not have the shape that we described. One example is a web page where we described JSON. That holds also when the contract lists the status code of the answer.
 - `Status`: the service answered with a status code that the contract does not list.
 
 ### Outcome

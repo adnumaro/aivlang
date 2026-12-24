@@ -1,18 +1,16 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.14.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.15.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
-## New in 0.3.0-dev.14
+## New in 0.3.0-dev.15
 
-Aiv has [documentation](../guide/pages/introduction.md) that says what the current version does: 47 pages of guides and references, and 21 pages on the modules that a program can call. Its builder runs the programs of a page and refuses the page if one prints something else. This version changes nothing in the language, the compiler or the Kit.
+The review of a [contract](contracts.md#long-replies) is short enough to read. For a reply of a service over 600 characters the review shows the digest, which the signature covers, and a part of the values that the program reads. A value is cut after 80 characters, a list shows its first three items, and one reply gets about 2,000 characters. Each cut is marked, and `aivk contract show` prints one reply in full. In the [trial with outside services](evidence.md#nine-authors-and-three-outside-services) one review was about 40,000 tokens long, and an approver skipped the reply in it.
 
-The documentation is the source for what Aiv does. This book keeps the evidence, the decisions, the ideas and the roadmap. What we think and have not shown is on the pages under [Assumptions](../guide/pages/what-counts-as-an-assumption.md).
+A fixed text with `:`, `,`, `@` or `|` can stand in the path of a call, where the approver sees it. Until now such a text had to be an input, and the contract then allowed any text in its place. `%` stays refused.
 
-**Not released yet:** a review [shortens long replies](contracts.md#long-replies), and a fixed text with `:` or `|` can stand in the path of a call.
-
-**Open:** many chapters of this book still describe the same features as the documentation, and nobody has decided which of them stay. Nothing runs the shell commands that ten pages show to the reader, and nobody has tried the installation from a fresh copy of the repository. No approver has tried the shortened review. A refusal needs a JSON body, so a 404 with an HTML page arrives as `Unknown`. Nobody has decided who holds the keys of a real project.
+**Open:** no approver has tried the shortened review. It shows only a part of a long reply, so an approver who wants the rest has to print the reply. A refusal needs a JSON body, so a 404 with an HTML page arrives as `Unknown`. Nobody has decided who holds the signing keys of a real project. Many chapters of this book describe the same features as the [documentation](../guide/pages/introduction.md). For what Aiv does, the documentation is the one to trust.
 
 ## What runs now
 

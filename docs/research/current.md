@@ -1,10 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.14 · 24 December 2026**
+**0.3.0-dev.15 · 24 December 2026**
 
-**Unreleased work** · The [review of a contract](contracts.md#long-replies) stays short enough to read. A long reply of a service stands by its digest and by the values that the program reads, and the review says what it leaves out. A fixed text such as `Report:Daily` can stand in the path of a call, where the approver sees it.
-
-**New in this build** · Aiv has [documentation](../guide/pages/introduction.md) that says what the current version does: guides to the language, to the Kit and to services on PostgreSQL, a page for each module, and the known limits. Its builder runs the programs of a page and refuses the page if one prints something else. Nothing changed in the language, the compiler or the Kit. The [changelog](../../CHANGELOG.md) lists each change.
+**New in this build** · The [review of a contract](contracts.md#long-replies) stays short enough to read. For a long reply of a service the review shows the digest and a part of the values that the program reads, and it marks every cut. A fixed text such as `Report:Daily` can stand in the path of a call, where the approver sees it. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

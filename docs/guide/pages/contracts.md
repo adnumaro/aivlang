@@ -226,7 +226,7 @@ Shortened above: 1 of 1 replies. aivk contract show gateway.charge.paid prints o
 Nothing is signed. To approve exactly this, add --expect …
 ```
 
-A stored answer with up to 600 characters is in the review as it came. Ours is longer, so the review shows only what the program reads of it, and says so. Every cut is marked. The digest stands for the whole answer, and the signature covers it. This command prints an answer to the end:
+In its messages the Kit calls a stored answer a reply, and the service a provider. An answer with up to 600 characters is in the review as it came. Ours is longer, so the review shows only values that the program reads, and says so. It cuts a value after 80 characters, shows the first three items of a list, and gives one answer about 2,000 characters. Every cut is marked. The digest stands for the whole answer, and the signature covers it. This command prints an answer to the end:
 
 ```run
 aivk contract show gateway.charge.paid shop

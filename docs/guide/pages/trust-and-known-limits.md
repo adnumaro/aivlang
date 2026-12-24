@@ -62,7 +62,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - A contract cannot limit a value, such as the highest amount of a payment.
 - A refusal needs a body in JSON. If a service says no with a web page or with an empty body, the program gets `Unknown`.
 - The path of a call cannot hold some characters, such as a space. A text with one has to be an input, and the contract then allows any text there.
-- The review of a contract shortens a long answer. It says how many values the program does not read, and does not show them.
+- The review of a contract shortens a long answer. It says how many values the program does not read, and does not show them. It also cuts long values and long lists that the program reads, and marks each cut. `aivk contract show` prints the whole answer.
 - Restoring an old version of a project together with its signature is accepted.
 
 ### Other targets

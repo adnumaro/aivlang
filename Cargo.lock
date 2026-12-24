@@ -105,15 +105,15 @@ dependencies = [
 
 [[package]]
 name = "aiv-adapters"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 
 [[package]]
 name = "aiv-collections"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 
 [[package]]
 name = "aiv-core"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 dependencies = [
  "age",
  "askama",
@@ -171,7 +171,7 @@ dependencies = [
 
 [[package]]
 name = "aiv-frontend"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 dependencies = [
  "aiv-core",
  "aiv-transition",
@@ -179,11 +179,11 @@ dependencies = [
 
 [[package]]
 name = "aiv-http"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 
 [[package]]
 name = "aiv-javascript"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 dependencies = [
  "aiv-core",
  "camino",
@@ -191,19 +191,19 @@ dependencies = [
 
 [[package]]
 name = "aiv-json"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 
 [[package]]
 name = "aiv-native"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 
 [[package]]
 name = "aiv-outbound"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 
 [[package]]
 name = "aiv-postgres"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 dependencies = [
  "aiv-runtime",
  "libc",
@@ -217,19 +217,19 @@ dependencies = [
 
 [[package]]
 name = "aiv-runtime"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 
 [[package]]
 name = "aiv-server"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 
 [[package]]
 name = "aiv-standard"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 
 [[package]]
 name = "aiv-transition"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 dependencies = [
  "clap",
  "serde",
@@ -240,7 +240,7 @@ dependencies = [
 
 [[package]]
 name = "aivlang"
-version = "0.3.0-dev.14"
+version = "0.3.0-dev.15"
 dependencies = [
  "aiv-adapters",
  "aiv-collections",
