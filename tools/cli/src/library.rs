@@ -44,7 +44,8 @@ fn index() -> String {
 fn config(path: &str) -> String {
     let resource = path.strip_prefix(resources::PREFIX);
     let store = resource.map(|name| format!(", \"Read<{name}>\", \"Write<{name}>\""));
-    let native = if cfg!(feature = "native") { ", \"Machine\"" } else { "" };
+    // Only this module needs the grant, and a program that has it cannot import an adapter.
+    let native = if path == "aiv/machine" { ", \"Machine\"" } else { "" };
     let calls = match path.starts_with(once::PREFIX) {
         true => {
             let calls = ["request", "stage", "commit", "confirm"];
