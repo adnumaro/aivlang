@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_d592aee6f8e30d::t_245acb062b5d2d 5-6,24-26
+bench/arm64/pattern/sweep/src/main.aivl
+  s_d592aee6f8e30d::t_46a866075e53df 20,24,28,35,45,49
+bench/cold/oracle/Cargo.toml
+  s_d592aee6f8e30d::t_e4c289ac158c58 11-13
+justfile
+  s_d592aee6f8e30d::t_577f4d8bf6e384 46-47,49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "263c1b110b5fb6a74420aaba6b2b1d503c303e9f",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
