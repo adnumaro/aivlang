@@ -36,6 +36,7 @@ bench/escapes/replay.sh
 docs/research/escapes.md
   s_9fe5af6fc45430::t_a3c08f0f198ae5 22,760-761,763-778
   s_9fe5af6fc45430::t_2c2ec9e37480b5 779
+  s_9fe5af6fc45430::t_34adb1e76a2cf7 740
 docs/research/outbound.md
   s_9fe5af6fc45430::t_de82111a7b1d99 60
 tools/cli/src/main.rs
@@ -56,11 +57,13 @@ docs/research/contracts.md
   s_9fe5af6fc45430::t_0a64c51cfb5123 86-88,186,239-240,254-261,263-278,296,298-299,304,315-317
   s_9fe5af6fc45430::t_791a14f0170813 262
   s_9fe5af6fc45430::t_39f61b9d38dc6c 279
+  s_9fe5af6fc45430::t_34adb1e76a2cf7 312
 compiler/transition/src/outbound.rs
   s_9fe5af6fc45430::t_5fdfa365293509 278-279
   s_9fe5af6fc45430::t_10c9cd2fbadd81 277,519,521-524
 CHANGELOG.md
   s_9fe5af6fc45430::t_83f09197c22718 7-14
+  s_9fe5af6fc45430::t_34adb1e76a2cf7 5
 tools/cli/src/contract/form.rs
   s_9fe5af6fc45430::t_10c9cd2fbadd81 49
 bench/escapes/README.md
