@@ -1664,6 +1664,9 @@ fn infer_modules(
     let (effects, reachable, unnamed) = effects::analyze(&modules, &policies, &contracts, &stores)?;
     if !is_gleam {
         effects::uses(&modules, sources, &effects)?;
+        for (name, ast) in &modules {
+            crate::equations::endless::check(name, &sources[name], ast, &effects)?;
+        }
         crate::equations::endless::circles(&modules, &effects)?;
         *holes = crate::holes::find(&modules);
     }

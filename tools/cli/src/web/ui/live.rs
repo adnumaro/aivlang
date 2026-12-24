@@ -44,6 +44,7 @@ fn checked(source: &str) -> Result<TypedModule, Diagnostic> {
         .remove(MODULE)
         .ok_or_else(|| invalid("Missing Aiv UI policy."))?;
     equations::canonical::typed(MODULE, source, &module)?;
+    equations::endless::check(MODULE, source, &module, &rows)?;
     if module.definitions_len() != OPERATIONS.len()
         || module.definitions.functions.len() != OPERATIONS.len()
         || rows.values().any(|row| !row.is_empty())

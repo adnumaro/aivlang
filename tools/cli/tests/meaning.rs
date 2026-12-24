@@ -624,6 +624,27 @@ fn a_call_to_itself_that_ends_is_accepted() {
     }
 }
 
+/// What the clock answers changes, so this ends. A private header can leave its effects out.
+#[test]
+fn a_function_that_waits_for_the_clock_is_accepted_without_its_effect_in_the_header() {
+    let wait = "main!Clock,Print = 5 |> wait print\nwait limit =\n  clock.now() > limit -> \"done\"\n  _ -> wait(limit)\n";
+    let policy = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/clock\"]\ngrants = [\"Print\", \"Clock\"]\n";
+    let answer = |main: &str| {
+        let dir = project(&[("main", main)]);
+        fs::write(dir.path().join("aiv.toml"), policy).unwrap();
+        kit(dir.path(), &["run"])
+    };
+    for main in [wait, &wait.replace("wait limit =", "wait limit!Clock =")] {
+        let out = answer(main);
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(out.stdout, b"done\n");
+    }
+    // Without the clock, nothing changes from one call to the next.
+    let out = answer(&wait.replace("clock.now() > limit", "limit > 9"));
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(said.starts_with("T006 · wait(limit) never ends."), "{said}");
+}
+
 /// Equations without effects that always use each other never give a value.
 #[test]
 fn equations_that_always_use_each_other_are_refused() {

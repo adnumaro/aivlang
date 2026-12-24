@@ -467,6 +467,5 @@ pub(crate) fn typed(module: &str, source: &str, ast: &TypedModule) -> Result<(),
         return Err(respelled("P007", module, source, at, FIELD, forms.fields).known());
     }
     super::patterns::check(module, source, ast)?;
-    super::endless::check(module, source, ast)?;
     super::pipes::check_typed(module, source, ast)
 }

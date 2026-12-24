@@ -2,7 +2,7 @@
 //! for the same values. If a call to itself keeps every value that led to it, it takes the
 //! same way again and never ends. Equations that always use each other never end either.
 //! Anything else is left alone, so this never refuses a program that could end.
-use super::{Diagnostic, Token, canonical::ungroup, declarations, scan};
+use super::{Diagnostic, canonical::ungroup};
 use crate::Effects;
 use aiv_core::{
     ast::{
@@ -389,7 +389,13 @@ impl<'ast> Visit<'ast> for Guarded {
     }
 }
 
-pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(), Diagnostic> {
+/// `effects` holds what the Kit worked out, because a private header can leave it out.
+pub(crate) fn check(
+    module: &str,
+    source: &str,
+    ast: &TypedModule,
+    effects: &Effects,
+) -> Result<(), Diagnostic> {
     // Only the runtime inside the Kit can call the system without a declared effect.
     let mut imports = ast.definitions.imports.iter();
     if imports.any(|import| import.module == "aiv/internal/machine") {
@@ -417,25 +423,11 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
         }
         found.extend(walk.found.into_iter().map(|call| (fun, call)));
     }
-    if found.is_empty() {
-        return Ok(());
-    }
     // What the world answers can change, so an equation with effects can wait for it.
-    let tokens = scan(module, source)?;
-    let acts: BTreeSet<&str> = declarations(source, &tokens)
-        .iter()
-        .filter(|line| {
-            let header = line.iter().take_while(|t| t.1 != Token::Equal);
-            header.into_iter().any(|t| t.1 == Token::Bang)
-        })
-        .filter_map(|line| match &line[0].1 {
-            Token::Name { name } => Some(name.as_str()),
-            _ => None,
-        })
-        .collect();
     let pure = |fun: &TypedFunction| {
-        let name = fun.name.as_ref().map(|(_, name)| name.as_str());
-        name.is_some_and(|name| !acts.contains(name))
+        let name = fun.name.as_ref().map_or("", |(_, name)| name.as_str());
+        let own = effects.get(&format!("{module}.{name}"));
+        own.is_some_and(|own| own.is_empty())
     };
     found.retain(|(fun, _)| pure(fun));
     found.sort_by_key(|(_, call)| call.at.start);
