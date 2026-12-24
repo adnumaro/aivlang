@@ -1,0 +1,41 @@
+examples/values/src/shop/catalog.aivl
+  s_d592aee6f8e30d::t_9350608b792cdd 1-31
+examples/values/src/main.aivl
+  s_d592aee6f8e30d::t_9350608b792cdd 1-18
+CHANGELOG.md
+  s_d592aee6f8e30d::t_9350608b792cdd 5-16
+docs/guide/pages/modules-and-permissions.md
+  s_d592aee6f8e30d::t_9350608b792cdd 287
+docs/guide/pages/trust-and-known-limits.md
+  s_d592aee6f8e30d::t_9350608b792cdd 39
+docs/guide/pages/what-is-computed-and-when.md
+  s_d592aee6f8e30d::t_9350608b792cdd 1-285
+examples/values/aiv.toml
+  s_d592aee6f8e30d::t_9350608b792cdd 1-19
+examples/values/src/shop/prices.aivl
+  s_d592aee6f8e30d::t_9350608b792cdd 1-25
+docs/guide/menu.json
+  s_d592aee6f8e30d::t_9350608b792cdd 19
+examples/values/src/shop/visits.aivl
+  s_d592aee6f8e30d::t_9350608b792cdd 1-19
+tools/cli/tests/definitions.rs
+  s_d592aee6f8e30d::t_9350608b792cdd 1-108
+tools/cli/tests/fixtures/definitions.escript
+  s_d592aee6f8e30d::t_9350608b792cdd 1-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8217432c3500efef8a4e8e8e1abecf96ff342593",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
