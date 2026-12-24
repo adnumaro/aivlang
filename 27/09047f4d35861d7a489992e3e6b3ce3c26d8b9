@@ -1,0 +1,49 @@
+pages/shell.mjs
+  s_27c6fb9add026e::t_6c96df7d3e1e29 3,8-10,42-43,56,58
+pages/site.css
+  s_27c6fb9add026e::t_6c96df7d3e1e29 61-62,155,192-208,240-242,251
+docs/guide/guide.css
+  s_27c6fb9add026e::t_8275e172d4b99e 25-26,51,111-112
+  s_27c6fb9add026e::t_c881d8be04cc4c 38
+pages/README.md
+  s_27c6fb9add026e::t_96f0a9abce265e 3,11,25,34,52,63
+docs/guide/guide.js
+  s_27c6fb9add026e::t_8275e172d4b99e 5,41
+pages/browser-check.js
+  s_27c6fb9add026e::t_aca1c54d13207e 11,13-14,19,23,25-26,51,54-89,92,94-95,101-103,118-119,171,176,191
+README.md
+  s_27c6fb9add026e::t_bfa10ee1b73bf7 39
+  s_27c6fb9add026e::t_5d441a4446e676 30
+  s_27c6fb9add026e::t_15282ceb03d568 3,5,7,9,12-13,16,18-20,22,24-29,31,33,35,48,55,57,59,61,65,71,73,75,85,87,89,91,98,100,102,104,115,117,119,121-127,131,133,144,148
+  s_27c6fb9add026e::t_96f0a9abce265e 129
+pages/build.mjs
+  s_27c6fb9add026e::t_c881d8be04cc4c 2,4-5,19,89-99,104,189
+pages/render.mjs
+  s_27c6fb9add026e::t_c881d8be04cc4c 128
+  s_27c6fb9add026e::t_6c96df7d3e1e29 93,101-102,108-127,129-152,157,167,251,262,266-267
+docs/guide/build.mjs
+  s_27c6fb9add026e::t_8275e172d4b99e 254-255,257
+  s_27c6fb9add026e::t_c881d8be04cc4c 2,4,16-19,44,51,230,251,277,290,295
+AGENTS.md
+  s_27c6fb9add026e::t_96f0a9abce265e 5,7,11,13
+docs/guide/README.md
+  s_27c6fb9add026e::t_96f0a9abce265e 1-83
+tools/cli/tests/terms.rs
+  s_27c6fb9add026e::t_6ae4e910c14f55 513-519
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2709047f4d35861d7a489992e3e6b3ce3c26d8b9",
+  "prompts": {},
+  "sessions": {
+    "s_27c6fb9add026e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25a59ff0-11ba-4a33-9011-9068f5112026",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
