@@ -1,0 +1,25 @@
+compiler/transition/src/form/lower.rs
+  s_8556525fa5ece8::t_c17354090ddc9c 149-152
+tools/cli/src/contract.rs
+  s_8556525fa5ece8::t_3e342df7da106e 27
+tools/cli/tests/contracts.rs
+  s_8556525fa5ece8::t_80b6e295714210 211,2066-2067,2624-2628,3282,3872
+tools/cli/tests/delivery.rs
+  s_8556525fa5ece8::t_d27ef92bce0335 33-36,275-279,550,554,855
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8edce62c5e5ce5844fed5f5ca1620cc36873f9dd",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
