@@ -1,0 +1,58 @@
+docs/guide/pages/what-is-computed-and-when.md
+  s_6078c3192aa5e3::t_0c5c74b5388aa7 136,147,153-167,178
+tools/cli/src/equations/endless.rs
+  s_6078c3192aa5e3::t_f124772537ffc1 3-4,6,463-470,477-541,544-602
+  s_6078c3192aa5e3::t_6c8c03d907fd2c 471-476,542-543
+  s_6078c3192aa5e3::t_027482cfe7e47b 603
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 5,392-398,428-430
+tools/cli/src/equations.rs
+  s_6078c3192aa5e3::t_f124772537ffc1 7
+docs/guide/pages/learning-on-demand.md
+  s_6078c3192aa5e3::t_0c5c74b5388aa7 63
+CHANGELOG.md
+  s_6078c3192aa5e3::t_0c5c74b5388aa7 13-14
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 15-16
+docs/guide/pages/recursion.md
+  s_6078c3192aa5e3::t_175e36f2f2ccf7 108
+tools/cli/src/teach.rs
+  s_6078c3192aa5e3::t_f124772537ffc1 768
+docs/research/current.md
+  s_6078c3192aa5e3::t_0c5c74b5388aa7 7
+tools/cli/tests/meaning.rs
+  s_6078c3192aa5e3::t_0c5c74b5388aa7 648-718
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 627-647
+tools/cli/src/project.rs
+  s_6078c3192aa5e3::t_f124772537ffc1 1670
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 1667-1669
+docs/research/status.md
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 13
+tools/cli/src/web/ui/live.rs
+  s_6078c3192aa5e3::t_9891f58d2f0eb1 47
+docs/research/tour/evidence.json
+  s_6078c3192aa5e3::t_53dfac4853ba63 3
+tools/cli/tests/check_rule.rs
+  h_24ea677fe7e1e8 410,415,425
+bench/escapes/targets/src/project.aivl
+  h_24ea677fe7e1e8 49-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "54dc8cb6e9a8831c9cd7a9c373bd82344b7ccc85",
+  "prompts": {},
+  "humans": {
+    "h_24ea677fe7e1e8": {
+      "author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_6078c3192aa5e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03d07baa-62a8-44d6-b6ae-fdc57a35bafc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
