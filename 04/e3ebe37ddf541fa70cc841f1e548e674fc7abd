@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_8556525fa5ece8::t_ba4d84413bbaec 9
+compiler/transition/src/form/merge.rs
+  s_8556525fa5ece8::t_fc686cbed0a729 6-7,64-71,225,231-235,241,254,256-259,270,275-292
+docs/guide/pages/contracts.md
+  s_8556525fa5ece8::t_f9233edca6276c 304
+tools/cli/tests/form_merge.rs
+  s_8556525fa5ece8::t_316adc9ceda0e8 129-135,146-147,154-155,161,163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "04e3ebe37ddf541fa70cc841f1e548e674fc7abd",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
