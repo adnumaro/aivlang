@@ -377,6 +377,36 @@ fn a_decision_keeps_the_comparisons_of_the_approved_one() {
     assert_eq!(deleted["times"], json!({"approved":1,"here":0}));
 }
 
+/// The program computes `most` once. The observer runs the approved text in the same
+/// virtual machine, and there the value has to be the approved one.
+#[test]
+fn a_value_that_is_computed_once_is_computed_again_for_the_approved_text() {
+    let manifest = RULE.replace("['domain']", "['domain', 'limits']")
+        + "[modules.limits]\nexports = ['most']\n";
+    let rule = sensible("who.name == expense.author", "").replace("1000", "limits.most");
+    let with = |steps: u32| {
+        let limits = format!(
+            "most = climb({steps}, 0)\nclimb n sum = case n\n  0 -> sum\n  _ -> climb(n - 1, sum + 10)\n"
+        );
+        let app = "main!Print = print(\"never started\")\n";
+        project(
+            &manifest,
+            &[("app", app), ("rule", &rule), ("domain", PEOPLE), ("limits", &limits)],
+        )
+    };
+    let (app, base) = (with(100), with(50));
+    // Only an amount between the two limits tells them apart.
+    check(app.path(), EXPENSES, Some(base.path()), Some("K009"));
+    let between = edit(EXPENSES, |v| {
+        let cases = v[0]["cases"].as_array_mut().unwrap();
+        let mut case = cases[0].clone();
+        case["name"] = json!("a teammate approves one between the limits");
+        case["given"]["expense"]["amount"] = json!(700);
+        cases.push(case);
+    });
+    check(app.path(), &between, Some(base.path()), None);
+}
+
 #[test]
 fn a_rule_that_never_ends_stops_the_check() {
     let rule = sensible(

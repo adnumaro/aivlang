@@ -33,6 +33,7 @@ const COMMON: &[&str] = &[
     "packages/json/aiv_search.erl",
     "packages/core/protocol.gleam",
     "packages/collections/src/lib.rs",
+    "runtime/beam/aiv_value.erl",
     "runtime/beam/worker.erl",
     "runtime/beam/package.escript",
     "backends/beam/src/lib.rs",

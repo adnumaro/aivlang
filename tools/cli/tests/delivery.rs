@@ -924,8 +924,8 @@ fn no_module_can_take_a_name_that_the_kit_trusts() {
         .unwrap();
     let bin = root.join("planted");
     fs::create_dir(&bin).unwrap();
-    // aiv_bridge stays unused here, so nothing would write over it.
-    for name in ["aiv_search", "aiv_bridge"] {
+    // Nothing would write over aiv_bridge, which stays unused here.
+    for name in ["aiv_search", "aiv_value", "aiv_bridge"] {
         fs::write(
             bin.join("erlc"),
             format!(
@@ -989,6 +989,16 @@ fn an_operation_may_search_a_text_in_the_child() {
     assert_eq!(
         applied(dir.path(), &["check", "charge"]),
         "{ok,{charge_input,<<\"t-1\">>,1200,<<\"yes\">>,<<\"no\">>,<<\"t-1\">>}}\n"
+    );
+    // The Kit brings the module that keeps a value too, and the value can need a search.
+    let (dir, _) = prepared(
+        with("currency: p.currency,", "currency: euros,", "\neuros = said(5651)\n"),
+        None,
+        true,
+    );
+    assert_eq!(
+        applied(dir.path(), &["check", "charge"]),
+        "{ok,{charge_input,<<\"t-1\">>,1200,<<\"yes\">>,<<\"o-1\">>,<<\"t-1\">>}}\n"
     );
     // The searches work in processes of their own, and their work counts. If it
     // did not, this one would look like a slow machine.
@@ -1066,6 +1076,7 @@ fn a_hand_built_program_cannot_pass_the_gate() {
         for (program, why) in [
             ("shadow", "lists calls os:getenv/1"),
             ("taken", "aiv_search has the name of a module of the Kit"),
+            ("kept", "aiv_value has the name of a module of the Kit"),
             ("compressed", "aivapp@@adapter calls os:getenv/1"),
             ("renamed", "aivapp@@adapter cannot be read"),
             ("cut", "aivapp@@adapter cannot be read"),

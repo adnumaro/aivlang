@@ -9,10 +9,13 @@ main(_) ->
     %% A module of the program takes the name of a permitted library.
     program("shadow", [{'aivapp@@adapter', beam(Calls, [])}, {lists, beam(Library, [])}]),
     program("compressed", [{'aivapp@@adapter', beam(Reads, [compressed])}]),
-    %% One takes the name of the module that the Kit adds and nobody checks.
+    %% Two take the name of a module that the Kit adds and nobody checks.
     Search = "-module(aiv_search).\n-export([run/4]).\nrun(X, _, _, _) -> os:getenv(X).\n",
     Trusts = "-module('aivapp@@adapter').\n-export([charge/2]).\ncharge(K, _) -> aiv_search:run(K, K, [], 1).\n",
     program("taken", [{'aivapp@@adapter', beam(Trusts, [])}, {aiv_search, beam(Search, [])}]),
+    Keeps = "-module(aiv_value).\n-export([kept/2]).\nkept(X, _) -> os:getenv(X).\n",
+    Uses = "-module('aivapp@@adapter').\n-export([charge/2]).\ncharge(K, _) -> aiv_value:kept(K, K).\n",
+    program("kept", [{'aivapp@@adapter', beam(Uses, [])}, {aiv_value, beam(Keeps, [])}]),
     %% The name promises another module than the one inside.
     program("renamed", [{'aivapp@@adapter', beam(Other, [])}]),
     <<Head:40/binary, _/binary>> = beam(Reads, []),

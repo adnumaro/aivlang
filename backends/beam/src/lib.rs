@@ -50,6 +50,10 @@ impl ErlangModuleName {
         Self(gleam_module_name.replace("/", "@").into())
     }
 
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
     /// The Erlang/OTP `erlang` module.
     pub fn erlang() -> Self {
         Self("erlang".into())

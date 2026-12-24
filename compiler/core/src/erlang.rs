@@ -30,7 +30,11 @@ use regex::Regex;
 use src_span::{LineNumbers, SrcSpan};
 use std::collections::VecDeque;
 use std::sync::OnceLock;
-use std::{collections::HashMap, ops::Deref, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Deref,
+    sync::Arc,
+};
 
 /// This is an open runtime error to which more fields can still be added.
 #[must_use]
@@ -128,6 +132,9 @@ pub struct Generator<'a> {
     /// this in order to add the code needed by the pretty printing.
     echo_used: bool,
     features: EmissionFeatures,
+
+    /// The functions without parameters whose value the program computes once.
+    kept: &'a HashSet<String>,
 }
 
 /// This is a generator that takes care of generating the code for a single
@@ -208,6 +215,7 @@ impl<'a> Generator<'a> {
         module: &'a TypedModule,
         line_numbers: &'a LineNumbers,
         module_root: &'a Utf8Path,
+        kept: &'a HashSet<String>,
     ) -> Self {
         let module_source_path = module
             .type_info
@@ -224,6 +232,7 @@ impl<'a> Generator<'a> {
             line_numbers,
             echo_used: false,
             features: EmissionFeatures::default(),
+            kept,
             logical_name: ErlangModuleName::new,
         }
     }
@@ -679,7 +688,11 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                     arity,
                     arguments,
                 );
-                self.statement_sequence(builder, &function.body);
+                if self.module_generator.kept.contains(self.function_name) {
+                    self.kept_value(builder, function_full_location, &function.body);
+                } else {
+                    self.statement_sequence(builder, &function.body);
+                }
                 builder.end_function(open_function);
             }
 
@@ -707,6 +720,32 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 builder.end_function(open_function);
             }
         }
+    }
+
+    /// The first use computes the body, and every later one reads its value:
+    ///
+    /// ```erl
+    /// aiv_value:kept({aiv_value, module, name}, fun() -> ... end)
+    /// ```
+    ///
+    fn kept_value<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        location: SrcSpan,
+        body: &'a [TypedStatement],
+    ) {
+        let module = &self.module_generator.module.name;
+        let module = (self.module_generator.logical_name)(module);
+        let call = builder.start_remote_call(location, ErlangModuleName::new("aiv_value"), "kept");
+        let key = builder.start_tuple(location);
+        builder.atom_expression(location, "aiv_value");
+        builder.atom_expression(location, module.as_str());
+        builder.atom_expression(location, self.function_name);
+        builder.end_tuple(key);
+        let compute = builder.start_anonymous_function::<&str>(location, []);
+        self.statement_sequence(builder, body);
+        builder.end_function(compute);
+        builder.end_call(call);
     }
 
     /// This generates the `-spec` attribute for a function with the given name.
@@ -3612,7 +3651,14 @@ pub fn module<'a, Output>(
     line_numbers: &'a LineNumbers,
     root: &'a Utf8Path,
 ) -> Output {
-    module_with_names(builder, module, line_numbers, root, ErlangModuleName::new)
+    module_with_names(
+        builder,
+        module,
+        line_numbers,
+        root,
+        ErlangModuleName::new,
+        &HashSet::new(),
+    )
 }
 
 /// Keep source identities intact when a host needs its own BEAM namespace.
@@ -3622,8 +3668,9 @@ pub fn module_with_names<'a, Output>(
     line_numbers: &'a LineNumbers,
     root: &'a Utf8Path,
     logical_name: fn(&str) -> ErlangModuleName,
+    kept: &'a HashSet<String>,
 ) -> Output {
-    module_with_features(builder, module, line_numbers, root, logical_name).0
+    module_with_features(builder, module, line_numbers, root, logical_name, kept).0
 }
 
 /// Return the features used by this emission alongside the code they describe.
@@ -3633,8 +3680,9 @@ pub fn module_with_features<'a, Output>(
     line_numbers: &'a LineNumbers,
     root: &'a Utf8Path,
     logical_name: fn(&str) -> ErlangModuleName,
+    kept: &'a HashSet<String>,
 ) -> (Output, EmissionFeatures) {
-    let mut generator = Generator::new(module, line_numbers, root);
+    let mut generator = Generator::new(module, line_numbers, root, kept);
     generator.logical_name = logical_name;
     generator.module(&mut builder);
     (builder.into_output(), generator.features)

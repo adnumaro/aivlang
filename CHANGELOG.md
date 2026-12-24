@@ -2,6 +2,26 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+This version changes what a built program does with a definition without parameters. No source has to change.
+
+- On the Erlang virtual machine, a definition without parameters and without effects is computed at most once in a run of the program. The first use computes the value, and every later use in any process finds it. Until now the Erlang compiler decided which values it worked out, and the program computed the others again at each use. In `examples/values` a loop over a thousand orders uses a table of a thousand fares by its name. The program makes 1,000 insertions there, and it made 1,000,000. The page [What is computed and when](docs/guide/pages/what-is-computed-and-when.md) has the rule and the costs.
+
+- A definition that is written out stays a constant of its module. Such a definition names no other definition and calls nothing. It has only literals, constructors, tuples, records, lists and operators. A value such as `label = title <> " of the day"`, which the Erlang compiler joined during the build, is now computed at its first use.
+
+- **After the upgrade, the owner of a service with `[web.ui]` has to activate its directory again** with `aivk grants` if the program has a value that it computes once. The grants of such a service are bound to its compiled code, and that code is now different. `policy` in the output of `aivk inspect PROJECT --json` changes with it. Until the owner activates the directory, the new program refuses every request.
+
+- A definition with an effect is never kept, also when it is private and its header does not name the effect. `aivk run`, `aivk build` and `aivk bundle` use the effects that the Kit works out.
+
+- One function can name about a thousand of these values in the same list, tuple or call. The Erlang compiler refuses a longer one, and the Kit reports `B002`. Until now that happened only with values that the Erlang compiler could not work out.
+
+- `aiv_value` is a new module of the runtime, and it is the only one that reads and stores these values. A project cannot have a module with that name. The check of a program's compiled modules lets them call this module, and it still refuses a direct call of `persistent_term`, where a host keeps its own data.
+
+- `aivk check-rule` runs several versions of a rule in one virtual machine. It forgets the kept values between two versions, so no version answers with a value of another one.
+
+- `tools/cli/tests/fixtures/definitions.escript` has the new answer `is computed once`, and it can let many processes use a name at the same moment. `bench/values/check.sh` measures a use of a value and the first uses of 10,000 values.
+
 ## 0.3.0-dev.24
 
 - The Kit asks about an effect only when a change gave it to a private function that was there before and whose header does not name it. After `aivk check`, `aivk run`, `aivk build` or `aivk bundle` accepts a project, the Kit keeps in the `build` folder which effects each function has. The next of these commands compares the program with that. Until now it asked about every private function whose header did not name an effect, also about one that was just written.

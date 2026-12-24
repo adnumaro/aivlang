@@ -538,7 +538,7 @@ pub(crate) fn compile_with_admin(
         {
             fs::write(dir.join(&file), &web.record_sources[name])?;
         } else {
-            fs::write(dir.join(&file), backend::generate(module))?;
+            fs::write(dir.join(&file), backend::generate(module, &app.effects))?;
         }
         files.push(file);
     }
@@ -562,9 +562,10 @@ pub(crate) fn compile_with_admin(
     }
     for module in app.builtins.values() {
         let file = format!("{}.erl", backend::beam_name(&module.name));
-        fs::write(dir.join(file), backend::generate(module))?;
+        fs::write(dir.join(file), backend::generate(module, &app.effects))?;
     }
     fs::write(dir.join("aiv_rt.erl"), aiv_runtime::RUNTIME)?;
+    fs::write(dir.join("aiv_value.erl"), aiv_runtime::VALUE)?;
     fs::write(dir.join("aiv_json.erl"), aiv_json::BEAM)?;
     fs::write(dir.join("aiv_search.erl"), aiv_json::SEARCH)?;
     if !app.outbound.is_empty() {

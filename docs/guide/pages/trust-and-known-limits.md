@@ -36,7 +36,7 @@ None of this says that a program does what you wanted. A rule can have the right
 ### The language
 
 - A function cannot be passed to another one or stored in a variable.
-- A value that needs a function that calls itself, a long function of its own module or a function of another module is computed again at each use, with the one exception that [What is computed and when](what-is-computed-and-when.md#what-is-computed-at-each-use) names. Nothing reports a costly value that a program computes many times.
+- A program keeps the value of a definition without parameters until it ends, and the first use pays for it. A function with parameters computes its result in each call, and nothing reports one that computes the same result many times. A program for the browser or for Linux ARM64 computes such a value again at each use. [What is computed and when](what-is-computed-and-when.md#what-it-costs) has the costs.
 - The check for ignored results has a gap. We show it in [Results and errors](results-and-errors.md).
 - A string is a string. Aiv does not know that one of them holds a password or a name, unless the type of a field in a service [says so](aiv-privacy.md).
 

@@ -11,13 +11,21 @@ main([]) ->
     {archive, Archive} = lists:keyfind(archive, 1, Sections),
     {ok, Files} = zip:extract(Archive, [memory]),
     [load(list_to_atom(filename:rootname(Path)), Bytes) || {Path, Bytes} <- Files],
+    %% A variant can keep a value where the program keeps none.
+    lists:keymember("aiv_value.beam", 1, Files) orelse begin
+        {ok, aiv_value, Values} = compile:file("aiv_value.erl", [binary]),
+        load(aiv_value, Values)
+    end,
     {ok, Request} = file:read_file("request.json"),
     Results = [operation(Run, Files) || Run <- json:decode(Request)],
     ok = file:write_file("results.json", json:encode(Results), [exclusive]).
 
 load(Name, Bytes) ->
     code:purge(Name),
-    {module, Name} = code:load_binary(Name, "", Bytes).
+    {module, Name} = code:load_binary(Name, "", Bytes),
+    %% A value that the other code computed is no answer of this one.
+    [persistent_term:erase(Key) || {{aiv_value, _, _} = Key, _} <- persistent_term:get()],
+    ok.
 
 operation(#{<<"module">> := Module, <<"function">> := Function, <<"arguments">> := Arguments,
             <<"result">> := Result, <<"inputs">> := Inputs, <<"variants">> := Variants}, Files) ->

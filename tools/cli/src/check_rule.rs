@@ -758,7 +758,7 @@ fn unusable(e: Diagnostic) -> Diagnostic {
 /// What each of the application's own modules compiles to.
 fn compiled(app: &project::Checked) -> BTreeMap<String, String> {
     let own = app.modules.iter().filter(|(name, _)| !name.starts_with("aiv/"));
-    own.map(|(name, module)| (name.clone(), backend::generate(module)))
+    own.map(|(name, module)| (name.clone(), backend::generate(module, &app.effects)))
         .collect()
 }
 
@@ -1418,7 +1418,7 @@ fn review(args: &Args, new: &Snapshot) -> Result<(), Diagnostic> {
                 let file = format!("variant{}_{}", heads.len(), files.len());
                 modules.push((
                     format!("{file}.erl"),
-                    backend::generate(&app.modules[&target.module]),
+                    backend::generate(&app.modules[&target.module], &app.effects),
                 ));
                 files.push(vec![file]);
             }

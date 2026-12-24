@@ -93,6 +93,7 @@ fn service_identifiers_are_bounded_and_queries_must_be_unique() {
         "gleam",
         "aiv_json",
         "aiv_search",
+        "aiv_value",
         "aiv_rt",
         "aiv_entry",
         "case",

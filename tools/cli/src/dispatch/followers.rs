@@ -33,7 +33,10 @@ fn policy() -> Result<String, Diagnostic> {
         &mut BTreeMap::from([("notification".to_owned(), POLICY.to_owned())]),
         &Default::default(),
     )?;
-    Ok(backend::generate(&checked.modules["notification"]))
+    Ok(backend::generate(
+        &checked.modules["notification"],
+        &checked.effects,
+    ))
 }
 
 #[derive(serde::Deserialize)]

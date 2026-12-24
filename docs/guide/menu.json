@@ -16,8 +16,10 @@
       ["results-and-errors", "Results and errors"],
       ["effects", "Effects"],
       ["modules-and-permissions", "Modules and permissions"],
-      ["what-is-computed-and-when", "What is computed and when"],
       ["json-and-workers", "JSON and workers"]
+    ]],
+    ["How a program runs", [
+      ["what-is-computed-and-when", "What is computed and when"]
     ]],
     ["The Kit", [
       ["introduction-to-the-kit", "Introduction to the Kit"],

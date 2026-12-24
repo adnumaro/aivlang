@@ -1131,9 +1131,10 @@ fn build(program: &Program, stage: &Path, i: usize) -> Result<Built> {
     )?;
     let modules = app.modules.values().chain(app.builtins.values());
     let mut modules: Vec<_> = modules
-        .map(|module| (backend::beam_name(&module.name), backend::generate(module)))
+        .map(|module| (backend::beam_name(&module.name), backend::generate(module, &app.effects)))
         .collect();
     modules.push(("aiv_rt".into(), aiv_runtime::RUNTIME.into()));
+    modules.push(("aiv_value".into(), aiv_runtime::VALUE.into()));
     modules.push(("aiv_json".into(), aiv_json::BEAM.into()));
     modules.push(("aiv_search".into(), aiv_json::SEARCH.into()));
     Ok(Built {

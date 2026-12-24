@@ -193,7 +193,7 @@ ssr_row(Value) -> {target}(web_project({shape}, Value))."
     // signature. Bind the emitted code in stable module order to the grant.
     let mut authority = format!("aiv/ssr/v2\n{dispatch}");
     for (name, module) in app.modules.iter().chain(&app.builtins) {
-        let hash = runtime::shape_id(&backend::generate(module));
+        let hash = runtime::shape_id(&backend::generate(module, &app.effects));
         writeln!(authority, "{name} {hash}").unwrap();
     }
     // Without a list the grant above stays identical to earlier Kits.

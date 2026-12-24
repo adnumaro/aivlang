@@ -96,6 +96,7 @@ fn compile_old(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
             &module.type_info.line_numbers,
             Utf8Path::new(""),
             |name| ErlangModuleName::new(&old_name(name)),
+            &backend::kept(module, &app.effects),
         );
         fs::write(dir.join(&file), code)?;
         files.push(file);
@@ -104,7 +105,7 @@ fn compile_old(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
     for (name, module) in &app.builtins {
         fs::write(
             dir.join(format!("{}.erl", backend::beam_name(name))),
-            backend::generate(module),
+            backend::generate(module, &app.effects),
         )?;
     }
     runtime::tool(app, "erlc", dir, &files)

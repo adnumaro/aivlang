@@ -172,6 +172,7 @@ fn scan(
             || name == "aiv_rt"
             || name == "aiv_json"
             || name == "aiv_search"
+            || name == "aiv_value"
             || name == "aiv_entry"
             || name == "aiv_bridge"
             || name == "gleam"

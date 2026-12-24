@@ -71,9 +71,9 @@ finish(Pid, Ref, Limit) ->
 %% reference to a function outside the module and code that runs while loading
 %% have no entry in the import table, so the instructions are read as well.
 reach([], _, _, Loads, Refused) -> {Loads, Refused};
-%% The Kit brings this one itself and nothing checks it. Here it is a stranger.
-reach([aiv_search | Rest], Beams, Allowed, Loads, Refused) ->
-    reach(Rest, Beams, Allowed, Loads, [{aiv_search, "has the name of a module of the Kit"} | Refused]);
+%% The Kit brings these two itself and nothing checks them. Here they are strangers.
+reach([Module | Rest], Beams, Allowed, Loads, Refused) when Module =:= aiv_search; Module =:= aiv_value ->
+    reach(Rest, Beams, Allowed, Loads, [{Module, "has the name of a module of the Kit"} | Refused]);
 reach([Module | Rest], Beams, Allowed, Loads, Refused) when is_map_key(Module, Loads) ->
     reach(Rest, Beams, Allowed, Loads, Refused);
 reach([Module | Rest], Beams, Allowed, Loads, Refused) when not is_map_key(Module, Beams) ->
@@ -125,6 +125,8 @@ permitted({erlang, Name, Arity}) ->
         {error,1},{error,2},{throw,1},{raise,3},{get_module_info,1},{get_module_info,2}]);
 %% It starts processes, and only for a search that ends with its caller.
 permitted({aiv_search, run, 4}) -> true;
+%% It reads and stores only the values that the program computes once.
+permitted({aiv_value, kept, 2}) -> true;
 permitted({Module, _, _}) ->
     lists:member(Module, [lists, maps, binary, string, unicode, math, re]).
 

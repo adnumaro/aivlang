@@ -1,6 +1,6 @@
 # What is computed and when
 
-In this guide we look at what a built program does with each definition. Some values are ready before the program starts, others are computed at every use, and a name that changes cannot be written at all. The guide describes a program that `aivk build` makes for the Erlang virtual machine.
+In this guide we look at what a built program does with each definition. Some values are ready before the program starts, others are computed at their first use and kept, and a name that changes cannot be written at all. The guide describes a program that `aivk build` makes for the Erlang virtual machine, and one section says what is different on the other targets.
 
 ## A value is a function without parameters
 
@@ -60,66 +60,73 @@ Local functions
 
 `title` and `total` have the same shape in that list: `fn`, the types of the parameters, the type of the result, and the effects between braces. Aiv has one kind of definition, and a value is a function that takes nothing. So a use of `title` means a call.
 
-That does not mean that every use computes the value, or that the built program always makes the call.
+That does not mean that every use computes the value. The program computes it at most once.
 
-## What the build works out
+## A value that is written out
 
 The repository has a small program that asks a built project about a definition without parameters. We write `$AIV` for the folder of the repository:
 
 ```run
 aivk build shop
-escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escript price.title price.each price.label
+escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escript price.title price.each
 ```
 
 ```output
 Built · …
 price.title is a constant
 price.each is a constant
-price.label is a constant
 ```
 
-The build multiplied `4 * 2` and joined the two strings of `label`. The built module holds `8` and `Fares of the day`, and a use hands over what is there. It computes nothing and takes no memory, however often the program uses the name. That is what the answer calls a constant.
+The build multiplied `4 * 2`, and the built module holds `8`. A use hands over what is there. It computes nothing and takes no memory, however often the program uses the name. That is what the answer calls a constant.
 
-`note` is private and `title` is exported, and that makes no difference here. The build works out a value from what is written in its module: strings, numbers, `True` and `False`, tuples, records and lists, and what operators, [templates](strings-and-templates.md) and [decision rows](decision-rows-and-case.md) make of them. A short function of the same module that does not call itself is no obstacle either, because the build puts its body in the place of the call. The test at the end of this page has one value of each kind.
+You can see in the source which definitions are constants. Their value is written out: strings, numbers, `True` and `False`, constructors, tuples, records, lists, and operators between them. It names no other definition and calls nothing. Its length makes no difference, and neither does whether the definition is exported.
 
-## What is computed at each use
+## A value that is computed once
 
-`fares` is different:
+The other two values of `price` need something else:
 
 ```run
-escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escript price.fares price.fares=aiv/dict.insert/3
+escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escript price.label price.fares price.fares=aiv/dict.insert/3
 ```
 
 ```output
-price.fares is computed at each use
+price.label is computed once
+price.fares is computed once
 price.fares calls aiv/dict.insert 3 times
 ```
 
-The second question has a `=`. It counts how often one use of the name before the `=` calls the function after it. The `/3` is the number of parameters of `dict.insert`, and not a number of calls. `fares` builds its dictionary again every time the program uses the name.
+The first use computes the value and keeps it, and every later use finds it. `fares` needs a call. `label` only names two other definitions, and that is enough: a definition that names another one, calls a function or has a `case` is computed once.
 
-Three things keep the build from working out a value:
+A definition with an effect is not one of these values, and that is also true while its header does not say the effect. We look at one [below](#a-name-that-changes).
 
-- A function that calls itself, as `fill` does.
-- A function of another module. Aiv's own modules count too, and here it is `dict.insert`. We know one exception: the build works out `list.length` of a list that it has worked out.
-- A long function of the same module. The build puts the body of a short function in the place of the call, and it calls a long one. The Erlang compiler decides where short ends, and nothing in the program shows it. The question above answers it for one value.
+The last question has a `=`. It counts how often the first use of the name before the `=` calls the function after it. The `/3` is the number of parameters of `dict.insert`, and not a number of calls. A second use calls it 0 times.
 
-The build takes one module at a time. `label` joins the title to a string inside `price`, and `heading` does the same from `main`:
+The rule does not depend on the module. `heading` in `main` names the title of `price`, and it is computed once too:
 
 ```run
-escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escript price.label=price.title/0 main.heading main.heading=price.title/0
+escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escript main.heading main.heading=price.title/0
 ```
 
 ```output
-price.label calls price.title 0 times
-main.heading is computed at each use
+main.heading is computed once
 main.heading calls price.title 1 time
 ```
 
-Inside `price` the build knows what `title` is. From `main` it only knows that `price` has a function with that name. So `heading` calls it and joins the two strings at each use. The call is cheap, because `title` is a constant.
+All processes of the program share the value. If several of them reach the first use at the same moment, each one computes it, and then all of them go on with the same one. We let 100 processes ask for the dictionary at once:
+
+```run
+escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escript 'price.fares*100'
+```
+
+```output
+price.fares is one value in 100 of 100 processes
+```
+
+If the computation does not finish, for example because its process runs out of memory, the program keeps nothing. The next use starts again.
 
 ## Where it counts
 
-Used once, `fares` costs one dictionary. The cost grows when the use stands in a function that runs many times. This module adds up the fares of a thousand seats:
+The rule is about definitions without parameters. A function with parameters computes its result in each call, even if the values are the same as before. In this module the fares depend on the price of a seat:
 
 ```toml
 entry = "main"
@@ -135,17 +142,17 @@ imports = ["aiv/dict"]
 ```
 
 ```aiv price
-sum = add(1000, 0)
-add seat total = case seat
+sum = add(8, 1000, 0)
+add each seat total = case seat
   0 -> total
-  _ -> add(seat - 1, total + fare(seat))
-fare seat = case dict.get(fares, seat)
+  _ -> add(each, seat - 1, total + fare(each, seat))
+fare each seat = case dict.get(fares(each), seat)
   Ok(amount) -> amount
   Error(_) -> 0
-fares = fill(1000, dict.new)
-fill seat table = case seat
+fares each = fill(each, 1000, dict.new)
+fill each seat table = case seat
   0 -> table
-  _ -> fill(seat - 1, dict.insert(table, seat, seat * 8))
+  _ -> fill(each, seat - 1, dict.insert(table, seat, seat * each))
 ```
 
 ```aiv main
@@ -165,16 +172,16 @@ Built · …
 price.sum calls aiv/dict.insert 1000000 times
 ```
 
-`fare` uses `fares` once for each seat. So the program builds a thousand dictionaries of a thousand fares to add them up once. Aiv does not report this. The result is right, and only the work is wasted.
+`fare` calls `fares` once for each seat. So the program builds a thousand dictionaries of a thousand fares to add them up once. Aiv does not report this. The result is right, and only the work is wasted.
 
-The value of a parameter is computed once, before the call. So we hand the dictionary to the functions that need it:
+If the price is always the same, we take the parameter away. Then `fares` is a value, and we can use it by its name wherever we need it:
 
 ```aiv price
-sum = add(fares, 1000, 0)
-add table seat total = case seat
+sum = add(1000, 0)
+add seat total = case seat
   0 -> total
-  _ -> add(table, seat - 1, total + fare(table, seat))
-fare table seat = case dict.get(table, seat)
+  _ -> add(seat - 1, total + fare(seat))
+fare seat = case dict.get(fares, seat)
   Ok(amount) -> amount
   Error(_) -> 0
 fares = fill(1000, dict.new)
@@ -195,7 +202,7 @@ Built · …
 price.sum calls aiv/dict.insert 1000 times
 ```
 
-The value of a [name inside a function](functions.md#names-inside-a-function) is computed once in each call of that function. So a name for the dictionary in `sum`, on a line before the call of `add`, builds it once too. A name in `fare` would not help, because `fare` runs once for each seat.
+If the price does change, we build the dictionary once and hand it on. The value of a parameter is computed once, before the call, and so is the value of a [name inside a function](functions.md#names-inside-a-function) in each call of that function. In the first program, `sum` would build the dictionary and pass it to `add`, and `add` to `fare`.
 
 ## A name that changes
 
@@ -269,12 +276,28 @@ left!Read = case store.get("seats")
 
 `aivk` saw that `left` reads the store. So the build wrote `!Read` after the name and `()` at each use. If `left` had been a value at the last check, `aivk` would also have [asked whether we meant the change](effects.md#when-a-private-function-does-not-say-it). A definition with an effect is never a constant. Each `left()` reads the store again, and that is why the two uses give different answers.
 
+## What it costs
+
+- The first use pays for the whole computation. In a service, that is the first request that needs the value.
+- The value stays in memory until the program ends. Nothing removes it, and a value that is used once stays too.
+- A kept value that holds another one has a copy of it. If `pair` is `#(fares, 1)`, the program keeps the dictionary twice.
+- A later use looks the value up. On a Mac with OTP 29 that took between 25 and 30 nanoseconds, and a constant took 1. A loop that uses the name millions of times can give it a name of its own before it starts.
+- The first uses of 10,000 small values took 11 milliseconds together. The last one took 1 microsecond, as the first did, and the longest took less than half a millisecond.
+- OTP reserves 1 GB for the constants of all modules and the kept values together. A program that needs more stops. The option `+MIscs` of Erlang reserves more.
+- One function can name about a thousand kept values in the same list, tuple or call. Above that, the Erlang compiler refuses the program with `B002`. It does the same with a list of a thousand calls.
+
+`sh bench/values/check.sh` in the repository measures the times and the copy again.
+
+## On the other targets
+
+A program for [the browser](browser-clients.md) or for [Linux ARM64](linux-arm64.md) computes a value again at each use. There it helps to use the name once and to pass the value on as a parameter.
+
 ## In short
 
 | What you write | What it is in the built program | What a use does |
 |---|---|---|
-| A value that the build can work out | A function that returns a constant of its module | Takes the constant and computes nothing |
-| A value that needs a function that calls itself, a long function or a function of another module, apart from the exception above | A function that computes the value | Computes the value again |
+| A value that is written out | A constant of its module | Takes the constant and computes nothing |
+| Any other definition without parameters and without effects | A value that the program keeps | The first one computes the value, and the others look it up |
 | A definition with parameters | A function | Computes its result |
 | A definition with an effect and without parameters | A function that you call with `()` | Performs the effect again |
 | A name inside a function | The result of one line | Uses the result, which each call of the function computes once |
@@ -282,4 +305,4 @@ left!Read = case store.get("seats")
 
 @checks tools/cli/tests/definitions.rs
 
-In the last guide of this group we use what we know to write a program that answers requests.
+The next guide introduces the Kit, the program that checks, runs and builds what we write.

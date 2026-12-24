@@ -7,7 +7,7 @@ use crate::{
 use aiv_core::{
     Error,
     analyse::{ModuleAnalyzerConstructor, TargetSupport},
-    ast::{TypedModule, UntypedModule},
+    ast::{Statement, TypedExpr, TypedModule, UntypedModule},
     build::{Origin, Outcome, Target},
     config::PackageConfig,
     error::FailedModule,
@@ -16,6 +16,7 @@ use aiv_core::{
     warning::{TypeWarningEmitter, WarningEmitter},
 };
 use aiv_transition::show::Message;
+use crate::effects::is_constructor;
 use camino::{Utf8Path, Utf8PathBuf};
 use erlang_generation::{ErlangModuleName, ErlangSourceBuilder};
 use src_span::LineNumbers;
@@ -236,12 +237,49 @@ pub fn beam_name(logical: &str) -> String {
     }
 }
 
-pub fn generate(module: &TypedModule) -> String {
-    generate_with_features(module).0
+pub fn generate(module: &TypedModule, effects: &crate::Effects) -> String {
+    generate_with_features(module, effects).0
+}
+
+/// The definitions whose value a program computes once: without parameters, without
+/// effects and not written out. Aiv's own modules have no entry in the effects.
+pub(crate) fn kept(module: &TypedModule, effects: &crate::Effects) -> HashSet<String> {
+    let kept = module.definitions.functions.iter().filter_map(|f| {
+        let (_, name) = f.name.as_ref()?;
+        let pure = effects.get(&format!("{}.{name}", module.name))?.is_empty();
+        let out = matches!(f.body.as_slice(), [Statement::Expression(e)] if written_out(e));
+        (pure && f.arguments.is_empty() && !out).then(|| name.to_string())
+    });
+    kept.collect()
+}
+
+/// Whether a value names no definition and calls nothing. The Erlang compiler makes a
+/// literal of each of these forms.
+fn written_out(e: &TypedExpr) -> bool {
+    match e {
+        TypedExpr::Int { .. } | TypedExpr::Float { .. } | TypedExpr::String { .. } => true,
+        TypedExpr::Var { .. } | TypedExpr::ModuleSelect { .. } => is_constructor(e),
+        TypedExpr::Call { fun, arguments, .. } => {
+            is_constructor(fun) && arguments.iter().all(|a| written_out(&a.value))
+        }
+        TypedExpr::Tuple { elements, .. } => elements.iter().all(written_out),
+        TypedExpr::List { elements, tail, .. } => {
+            elements.iter().chain(tail.as_deref()).all(written_out)
+        }
+        TypedExpr::BinOp { left, right, .. } => written_out(left) && written_out(right),
+        TypedExpr::NegateInt { value, .. } | TypedExpr::NegateBool { value, .. } => {
+            written_out(value)
+        }
+        TypedExpr::Block { statements, .. } => {
+            matches!(statements.as_slice(), [Statement::Expression(e)] if written_out(e))
+        }
+        _ => false,
+    }
 }
 
 pub fn generate_with_features(
     module: &TypedModule,
+    effects: &crate::Effects,
 ) -> (String, aiv_core::erlang::EmissionFeatures) {
     aiv_core::erlang::module_with_features(
         ErlangSourceBuilder::default(),
@@ -249,6 +287,7 @@ pub fn generate_with_features(
         &module.type_info.line_numbers,
         Utf8Path::new(""),
         |name| ErlangModuleName::new(&beam_name(name)),
+        &kept(module, effects),
     )
 }
 
@@ -271,9 +310,9 @@ mod tests {
             .map(|(name, code)| (name.clone(), parse(name, code).unwrap()))
             .collect();
         let (modules, _) = infer(&names, parsed, &sources, Target::Erlang, None).unwrap();
-        assert!(generate(&modules["domain/item"]).contains("-module(aivapp@@domain@item)."));
-        assert!(generate(&modules["app"]).contains("-export([main/0])."));
-        assert!(generate(&modules["app"]).contains("aivapp@@domain@item:item()"));
+        assert!(generate(&modules["domain/item"], &Default::default()).contains("-module(aivapp@@domain@item)."));
+        assert!(generate(&modules["app"], &Default::default()).contains("-export([main/0])."));
+        assert!(generate(&modules["app"], &Default::default()).contains("aivapp@@domain@item:item()"));
     }
 
     #[test]

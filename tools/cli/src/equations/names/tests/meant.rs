@@ -78,12 +78,13 @@ fn put(source: &str, row: usize, text: &str) -> Text {
     lines.join("\n") + "\n"
 }
 
-/// Run equations that each give a String, all in one program.
+/// Run equations that each give a String, all in one program. One list of all of them
+/// would pass the number of values that Erlang can hold in one function.
 fn answers(domain: &str, declared: &str, equations: &[Text]) -> Vec<Text> {
-    let names: Vec<_> = (0..equations.len()).map(|i| format!("probe_{i}")).collect();
+    let rows = (0..equations.len()).map(|i| format!("  _ = print(probe_{i})\n"));
     let main = format!(
-        "{declared}main!Print = lines([{}])\nlines rows!Print = case rows\n  [] -> print(\"end\")\n  [row, ..rest] ->\n    _ = print(row)\n    lines(rest)\n",
-        names.join(", ")
+        "{declared}main!Print =\n{}  print(\"end\")\n",
+        rows.collect::<Text>()
     );
     run(domain, main, equations)
 }

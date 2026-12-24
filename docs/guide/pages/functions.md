@@ -60,6 +60,8 @@ group = "aboard"
 All aboard
 ```
 
+The guide [What is computed and when](what-is-computed-and-when.md) says what a built program does with such a value.
+
 There is nothing to call, so it needs no parentheses. If we write them, the program runs all the same:
 
 ```aiv

@@ -28,8 +28,10 @@ held(["dispatch"], Files) ->
     {Host, Rest} = lists:partition(fun(File) ->
         lists:member(File, ["aiv_entry.beam", "aiv_outbound.beam"])
     end, Files),
-    %% The one module of the Kit that the child loads without a check goes apart.
-    {Kit, Program} = lists:partition(fun(File) -> File =:= "aiv_search.beam" end, Rest),
+    %% The two modules of the Kit that the child loads without a check go apart.
+    {Kit, Program} = lists:partition(fun(File) ->
+        lists:member(File, ["aiv_search.beam", "aiv_value.beam"])
+    end, Rest),
     ok = file:write_file("child.bin", [[<<(byte_size(Part)):32>>, Part]
         || Part <- [checker(), term_to_binary(beams(Kit)), term_to_binary(beams(Program))]]),
     Host;
@@ -39,7 +41,7 @@ held(["dispatch"], Files) ->
 %% whatever its name.
 held(["shared"], Files) ->
     {module, aiv_apply} = code:load_binary(aiv_apply, "aiv_apply.erl", checker()),
-    Trusted = ["aiv_entry", "aiv_outbound", "aiv_rt", "aiv_search", "aiv_bridge", "gleam@string", "gleam_stdlib",
+    Trusted = ["aiv_entry", "aiv_outbound", "aiv_rt", "aiv_search", "aiv_value", "aiv_bridge", "gleam@string", "gleam_stdlib",
                "Elixir.Decimal", "Elixir.Decimal.Context", "Elixir.Process"],
     Checked = [File || File <- Files, not lists:member(filename:rootname(File), Trusted)],
     case aiv_apply:shared(maps:from_list(beams(Checked))) of
@@ -63,6 +65,7 @@ imports(File) ->
 builtin("aiv_rt") -> true;
 builtin("aiv_json") -> true;
 builtin("aiv_search") -> true;
+builtin("aiv_value") -> true;
 builtin("aiv_outbound") -> true;
 builtin("aiv@" ++ _) -> true;
 builtin(_) -> false.

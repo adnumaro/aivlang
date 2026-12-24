@@ -149,8 +149,9 @@ So the answers always line up with the requests. A line can also be valid JSON a
 
 ## Where to go next
 
-You now know the language. From here you can go in three directions:
+You now know the language. From here you can go in four directions:
 
-- The group **The Kit** in the menu explains the tools that an agent uses to write, repair and check a program.
+- The group **How a program runs** in the menu says what a built program does with each definition.
+- The group **The Kit** explains the tools that an agent uses to write, repair and check a program.
 - **Services on PostgreSQL** shows how to build a service that people use, with data that lasts.
 - The tab **Modules** describes everything a program can call.

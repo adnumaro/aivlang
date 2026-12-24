@@ -28,7 +28,13 @@ main(_) ->
         {"t(X) -> aiv_rt:observe_once(X).", "calls aiv_rt:observe_once/1"},
         {"t(X) -> aiv_rt:handle_call(X, X, X).", "calls aiv_rt:handle_call/3"},
         {"t(X) -> 'Elixir.Decimal':new(X).", "calls Elixir.Decimal:new/1"},
-        {"t(X) -> aiv_search:watch(X, X, X, X).", "calls aiv_search:watch/4"}
+        {"t(X) -> aiv_search:watch(X, X, X, X).", "calls aiv_search:watch/4"},
+        %% The terms that the host keeps, and the module that keeps those of a program.
+        {"t(X) -> persistent_term:get(X).", "calls persistent_term:get/1"},
+        {"t(X) -> persistent_term:get(X, X).", "calls persistent_term:get/2"},
+        {"t(X) -> persistent_term:put(X, X).", "calls persistent_term:put/2"},
+        {"t(_) -> [fun persistent_term:get/0].", "calls persistent_term:get/0"},
+        {"t(X) -> aiv_value:module_info(X).", "calls aiv_value:module_info/1"}
     ],
     Accepted = [
         "t(X) -> aiv_outbound:'shop@find'(X).",
@@ -38,6 +44,7 @@ main(_) ->
         "t(X) -> aiv_rt:commit_once(X, X, X, X).",
         "t(X) -> aiv_bridge:decimal_add(X, X).",
         "t(X) -> aiv_search:run(X, X, X, X).",
+        "t(_) -> aiv_value:kept({aiv_value, 'aivapp@@m', t}, fun() -> [1] end).",
         "t(X) -> lists:map(fun aiv@flow:step/1, maps:keys(X))."
     ],
     [differs(Code, Why, answer(Code)) || {Code, Why} <- Refused],

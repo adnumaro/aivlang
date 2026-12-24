@@ -31,6 +31,7 @@ pub const BEAM_ENV: &[&str] = &[
 ];
 
 pub const RUNTIME: &str = include_str!("../aiv_rt.erl");
+pub const VALUE: &str = include_str!("../aiv_value.erl");
 pub const WORKER: &str = include_str!("../worker.erl");
 pub const PACKAGE: &str = include_str!("../package.escript");
 pub const OBSERVER: &str = include_str!("../witness.escript");

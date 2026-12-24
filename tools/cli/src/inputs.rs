@@ -310,7 +310,7 @@ fn generated_vote_matches_explicit_erlang_and_keeps_source_offsets() {
             Some(source.find('=').unwrap() as u32),
         );
         (
-            crate::backend::generate(module),
+            crate::backend::generate(module, &app.effects),
             app.vote_shape,
             app.web.unwrap().host(),
         )
