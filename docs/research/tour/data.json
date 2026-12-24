@@ -30,9 +30,8 @@
           },
           {
             "code": "\"Seat \" <> seat <> \", gate \" <> gate",
-            "kind": "rejected",
-            "error": "T001",
-            "note": "<> never turns an Int into text."
+            "kind": "sugar",
+            "note": "This joins the parts explicitly. The Kit puts the Int into a template."
           },
           {
             "code": "\"Seat $seat, gate $gate:d\"",
@@ -246,8 +245,9 @@
           },
           {
             "code": "[\"Bo\",2]",
-            "kind": "rejected",
-            "error": "T001"
+            "kind": "different",
+            "output": "Ada",
+            "note": "The Kit writes this Int as \"2\", because the list holds Strings."
           }
         ]
       },
@@ -556,9 +556,9 @@
         "variants": [
           {
             "code": "7 |> Held",
-            "kind": "rejected",
-            "error": "T001",
-            "note": "The field is a String."
+            "kind": "different",
+            "output": "7",
+            "note": "The field is a String, so the Kit writes this Int as \"7\"."
           },
           {
             "code": "\"Ada\" |> Held()",
@@ -750,9 +750,9 @@
           },
           {
             "code": "seat.number",
-            "kind": "rejected",
-            "error": "T001",
-            "note": "The number is an Int, and print takes a String."
+            "kind": "different",
+            "output": "7",
+            "note": "The number is an Int. The Kit puts it into a template, because print takes a String."
           },
           {
             "code": "seat.name",

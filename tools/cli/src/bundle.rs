@@ -11,12 +11,8 @@ use std::{
 
 const APP: &str = "app.escript";
 
-pub(crate) fn build(
-    root: &Path,
-    app: &Checked,
-    plans: &infra::Bundle,
-    out: &Path,
-) -> Result<PathBuf, Diagnostic> {
+/// Whether this program can become a bundle in this directory.
+pub(crate) fn fits(app: &Checked, plans: &infra::Bundle, out: &Path) -> Result<(), Diagnostic> {
     database::contract(app)?;
     if !plans.files.is_empty() {
         return Err(Diagnostic::project(
@@ -30,6 +26,16 @@ pub(crate) fn build(
             "Choose a new directory for --out. Existing paths will not be replaced.",
         ));
     }
+    Ok(())
+}
+
+pub(crate) fn build(
+    root: &Path,
+    app: &Checked,
+    plans: &infra::Bundle,
+    out: &Path,
+) -> Result<PathBuf, Diagnostic> {
+    fits(app, plans, out)?;
     app.corrections.write(root)?;
     let parent = out
         .parent()

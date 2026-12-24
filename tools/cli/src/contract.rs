@@ -873,11 +873,22 @@ impl Verdict {
     /// For a command that starts a program or hands it over. Its client could
     /// send nothing, so say why before it does.
     pub fn release(&self) -> Result<(), Diagnostic> {
-        let mut closed = self.standings.values().filter(|s| s.may == May::Nothing);
-        match closed.find_map(|s| s.why.as_ref()) {
+        match self.closed().find_map(|s| s.why.as_ref()) {
             Some(why) => Err(Diagnostic::project(&why.code, why.message.clone())),
             None => Ok(()),
         }
+    }
+
+    fn closed(&self) -> impl Iterator<Item = &Standing> {
+        self.standings.values().filter(|s| s.may == May::Nothing)
+    }
+
+    /// Whether an operator only has to sign: no contract differs from its seal, and no
+    /// destination is declared where nobody can.
+    pub fn signable(&self) -> bool {
+        let moved = |why: &Diagnostic| why.code == "U011";
+        self.closed()
+            .all(|s| !s.table && (!s.sealed || s.why.as_ref().is_some_and(moved)))
     }
 
     /// What a reader has to know beside the result.

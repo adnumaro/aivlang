@@ -197,6 +197,16 @@ approver alice PUBLIC
 approvals 1
 ```
 
+The signature covers the program too, so its files should be final by now. `aivk build` refuses a program that nobody has signed for, but first it writes [its corrections](repairing-a-project.md#what-the-kit-corrects-itself) into the files. Ours needs none:
+
+```run
+aivk build shop
+```
+
+```output
+U006 · contracts/outbound/gateway.seal · Nobody has approved what gateway may send. An operator does.
+```
+
 The variable `AIV_TRUST_FILE` says where that file is. The next command does not sign yet. It shows everything that the signature would cover:
 
 ```run

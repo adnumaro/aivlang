@@ -227,7 +227,11 @@ fn diagnostics_refer_to_the_original_receiver_and_fallback() {
     let d = reject("main =\r\n  n = 7\r\n  n@id", JSON, "T001");
     assert_eq!(d["line"], 3);
     assert_eq!(d["column"], 3);
-    let d = reject("main req =\n  n = 1\n  json.str(req@qty(0))", JSON, "T001");
+    let d = reject(
+        "main req =\n  n = 1\n  json.str(req@paid(False))",
+        JSON,
+        "T001",
+    );
     assert_eq!(d["line"], 3);
     assert_eq!(d["column"], 12);
     let d = reject("main req =\n  n = 1\n  req@qty(\"x\", 0)", JSON, "P004");

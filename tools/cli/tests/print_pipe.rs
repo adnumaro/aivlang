@@ -232,7 +232,7 @@ fn bind_then_print_checks_each_source_binding_type_and_effect() {
         assert_eq!(d["column"], 14, "{d}");
     }
     reject(source, "imports=['aiv/console']", "E301");
-    reject("main!Print =\n  s = 1 |> print", PRINT, "T001");
+    reject("main!Print =\n  s = True |> print", PRINT, "T001");
     reject(
         "main!Print =\n  s = \"λ\" |> print\n  _ = Ok(1)\n  s",
         PRINT,
@@ -322,7 +322,7 @@ fn template_syntax_is_local_and_checked_before_execution() {
     assert!(d["message"].as_str().unwrap().contains(":d"), "{d}");
     run("main!Print = 8 |> f\"$0\" print", "8\n");
     reject(r#"main!Print = print(f"$0:d")"#, PRINT, "P004");
-    reject(r#"main!Print = print("x" <> 8)"#, PRINT, "T001");
+    reject(r#"main!Print = print("x" <> True)"#, PRINT, "T001");
 }
 
 #[test]

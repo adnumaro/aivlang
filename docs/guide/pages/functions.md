@@ -27,7 +27,23 @@ board town gate = town <> " at " <> gate
 ```
 
 ```output
-T001 · Expected String and found Int. A template writes an Int, as in f"$n:d".
+Next: Lima at 2
+```
+
+```built
+main!Print = print("Next: " <> board("Lima", "2"))
+board town gate = town <> " at " <> gate
+```
+
+`gate` is a string here, because `<>` joins strings. The Kit writes our `2` as one, and `aivk build` leaves it like that in the file. It does so only for an integer. Any other type that does not fit is refused:
+
+```aiv
+main!Print = print("Next: " <> board("Lima", True))
+board town gate = town <> " at " <> gate
+```
+
+```output
+T001 · Expected String and found Bool.
 ```
 
 ## Values

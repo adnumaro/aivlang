@@ -195,6 +195,73 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "Item(id String, size Int)\nshown = say(Item(id: \"a\", size: 1))\nsay i Item = i.id |> f\"<$0>\"\n",
         "<a>",
     ),
+    // An Int where a String is expected.
+    (
+        "shown!Print = print(-7)\n",
+        "shown!Print = print(\"-7\")\n",
+        "-7",
+    ),
+    (
+        "shown!Print = println(7)\n",
+        "shown!Print = print(\"7\")\n",
+        "7",
+    ),
+    (
+        "shown = \"a\" ++ 0x10\n",
+        "shown = \"a\" <> \"16\"\n",
+        "a16",
+    ),
+    (
+        "shown = board(\"Lima\", 1_000)\nboard town gate = town <> \" at \" <> gate\n",
+        "shown = board(\"Lima\", \"1000\")\nboard town gate = town <> \" at \" <> gate\n",
+        "Lima at 1000",
+    ),
+    (
+        "shown = board(\"Lima\", gate)\nboard town gate = town <> \" at \" <> gate\ngate = 2 + 1\n",
+        "shown = board(\"Lima\", f\"$gate:d\")\nboard town gate = town <> \" at \" <> gate\ngate = 2 + 1\n",
+        "Lima at 3",
+    ),
+    (
+        "shown = say(2)\nsay n =\n  n > 1 -> \"many\"\n  _ -> n\n",
+        "shown = say(2)\nsay n =\n  n > 1 -> \"many\"\n  _ -> f\"$n:d\"\n",
+        "many",
+    ),
+    (
+        "Item(id String, size Int)\nshown = say(Item(id: \"a\", size: 1))\nsay i Item = twice(i.size)\ntwice s = s <> s\n",
+        "Item(id String, size Int)\nshown = say(Item(id: \"a\", size: 1))\nsay i Item = i.size |> f\"$0:d\" twice\ntwice s = s <> s\n",
+        "11",
+    ),
+    (
+        "shown!Print = 3 |> next print\nnext n = n + 1\n",
+        "shown!Print = next(3) |> f\"$0:d\" print\nnext n = n + 1\n",
+        "4",
+    ),
+    (
+        "shown = say(\"2\")\nsay s String = case s\n  1 -> \"one\"\n  _ -> say_if(s == 2)\nsay_if b =\n  b -> \"two\"\n  _ -> \"\"\n",
+        "shown = say(\"2\")\nsay s = case s\n  \"1\" -> \"one\"\n  _ -> say_if(s == \"2\")\nsay_if b =\n  b -> \"two\"\n  _ -> \"\"\n",
+        "two",
+    ),
+    // An Int where a Float is expected.
+    (
+        "shown =\n  2 * 1.5 == 3.0 -> \"yes\"\n  _ -> \"no\"\n",
+        "shown =\n  2.0 *. 1.5 == 3.0 -> \"yes\"\n  _ -> \"no\"\n",
+        "yes",
+    ),
+    (
+        "shown =\n  1 + 2 * 1.5 >= 4 && 0x10 != 1.5 -> \"yes\"\n  _ -> \"no\"\n",
+        "shown =\n  1.0 +. 2.0 *. 1.5 >=. 4.0 && 16.0 != 1.5 -> \"yes\"\n  _ -> \"no\"\n",
+        "yes",
+    ),
+    (
+        "Point(x Float, y Float)\nshown = far(Point(x: 2, y: -1_000))\nfar p Point = case p.y * 1.5\n  -1500 -> \"far\"\n  _ -> \"near\"\n",
+        "Point(x Float, y Float)\nshown = far(Point(x: 2.0, y: -1_000.0))\nfar p Point = case p.y *. 1.5\n  -1500.0 -> \"far\"\n  _ -> \"near\"\n",
+        "far",
+    ),
+    (
+        "shown =\n  half(4) == 2 -> \"yes\"\n  _ -> \"no\"\nhalf x = x * 0.5\n",
+        "shown =\n  half(4.0) == 2.0 -> \"yes\"\n  _ -> \"no\"\nhalf x = x *. 0.5\n",
+        "yes",
+    ),
     // Fields.
     (
         "Item(id String, size Int)\nBox(item Item)\nshown = say(\"a\")\nsay id = open(Box(item: Item(id: id, size: 1)))\nopen b = case b\n  Box(item: Item(id, _)) -> id\n",
@@ -403,19 +470,37 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
         // Both sides have to be Strings, and `print` takes one.
         (
             "main!Print = print(add(1))\nadd n = \"a\" + n\n",
-            "T001 · + adds numbers. <> joins text. Write add n = \"a\" <> n\n  Then T001 at 1: Expected String and found Int.",
+            "T001 · + adds numbers. <> joins text. Write add n = \"a\" <> n",
         ),
         (
             "main!Print = print(\"a\" + 1)\n",
-            "T001 · + adds numbers. <> joins text. Write main!Print = print(\"a\" <> 1)",
+            "T001 · + adds numbers. <> joins text. Write main!Print = print(\"a\" <> \"1\")",
+        ),
+        (
+            "main!Print = print(add(1))\nadd s = s + \"a\"\n",
+            "T001 · + adds numbers. <> joins text. Write add s = s <> \"a\"",
+        ),
+        // Only a literal can become a Float, and no Float can be printed.
+        (
+            "main!Print = print(f(1))\nf n Int =\n  n * 1.5 > 2.0 -> \"a\"\n  _ -> \"b\"\n",
+            "T001 · * takes two Int values, and *. two Float values. Write n *. 1.5 >. 2.0 -> \"a\"\n  Then T001 at 3: Expected Float and found Int.",
+        ),
+        (
+            "main!Print = print(2 * 1.5)\n",
+            "T001 · * takes two Int values, and *. two Float values. Write main!Print = print(2.0 *. 1.5)\n  Then T001 at 1: Expected String and found Float.",
+        ),
+        // The name is an Int only because of the row above.
+        (
+            "main!Print = print(f(\"1\"))\nf s = case s\n  1 -> \"a\"\n  _ -> s\n",
+            "T001 · Expected String and found Int. Write _ -> f\"$s:d\"\n  Then T001 at 1: Expected Int and found String.",
         ),
         (
             "main!Print = print(\"a\" ++ f(1))\nf n = n + 1\n",
             "P001 · <> joins two Strings. Write main!Print = print(\"a\" <> f(1))",
         ),
         (
-            "main!Print = println(1)\n",
-            "T001 · print writes a String. Write main!Print = print(1)",
+            "main!Print = println(1.5)\n",
+            "T001 · print writes a String. Write main!Print = print(1.5)",
         ),
         // The row is no Aiv after it.
         (
@@ -473,6 +558,45 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
         (
             "main!Print = print(\"a\")\nf s = s <> \"!\" |> f\"$0:d\"\n",
             "T001 · This input is String.",
+        ),
+        // Something would get lost, or another type would do.
+        (
+            "main!Print = print(1.5)\n",
+            "T001 · Expected String and found Float.",
+        ),
+        (
+            "main!Print = print(True)\n",
+            "T001 · Expected String and found Bool.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf = g(1.5)\ng n Int = n\n",
+            "T001 · Expected Int and found Float.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf = g(\"1\")\ng n Int = n\n",
+            "T001 · Expected Int and found String.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf = 1.0 +. 9007199254740993\n",
+            "T001 · Expected Float and found Int.",
+        ),
+        // Two corrections are possible: the number or the template, the numbers or the sign.
+        (
+            "main!Print = print(f(1))\nf n = f\"<$n>\"\n",
+            "T001 · Expected String and found Int. f writes it as $n, and an Int needs $n:d.",
+        ),
+        (
+            "main!Print = print(\"a\")\nf = 2 *. 3\n",
+            "T001 · Type mismatch\n  Use * instead",
+        ),
+        (
+            "main!Print = print(\"a\")\nf n =\n  n + 1 <> 2 -> 1\n  _ -> 2\n",
+            "T001 · <> joins two Strings, and these are two Int values. Compare them with !=,",
+        ),
+        // A guard has no templates.
+        (
+            "main!Print = print(\"a\")\nf s String n Int = case s\n  \"1\" if s == n -> 1\n  _ -> 2\n",
+            "T001 · Expected String and found Int. A template writes an Int",
         ),
         // A name of the equation is a condition like any other.
         (

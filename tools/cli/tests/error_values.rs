@@ -79,7 +79,7 @@ fn reject(before: &str, after: &str, code: &str) -> Value {
 fn error_payloads_and_fields_must_match_the_domain_type() {
     reject("Error(Missing)", r#"Error("missing")"#, "T001");
     reject("Error(Missing)", "Error(404)", "T001");
-    reject(r#""reserved""#, "403", "T001");
+    reject(r#""reserved""#, "True", "T001");
 }
 
 #[test]

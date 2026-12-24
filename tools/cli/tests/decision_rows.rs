@@ -225,7 +225,7 @@ fn invalid_rows_cannot_escape_or_introduce_declarations() {
 fn conditions_results_and_effects_are_checked_in_original_coordinates() {
     let d = reject("main =\n  42 -> 1\n  _ -> 2", "T001");
     assert_eq!(d["line"], 2);
-    let d = reject("main =\n  1 < 2 -> \"yes\"\n  _ -> 0", "T001");
+    let d = reject("main =\n  1 < 2 -> \"yes\"\n  _ -> True", "T001");
     assert_eq!(d["line"], 3);
     let d = reject("main =\r\n  1 < 2 -> \"\"\r\n  _ -> print(\"no\")", "E201");
     assert_eq!(d["line"], 3);

@@ -390,8 +390,8 @@ fn the_contract_is_specific_to_the_failure() {
         ("extra x x = 1", json!({"unique":"x"})),
         ("extra x = double(x, 1)", json!({"arguments":1, "given":2})),
         (
-            "extra x Int = x <> \"a\"",
-            json!({"type":"String", "given":"Int"}),
+            "extra x Bool = x <> \"a\"",
+            json!({"type":"String", "given":"Bool"}),
         ),
     ] {
         let dir = project();

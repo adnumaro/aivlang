@@ -6,6 +6,7 @@ pub(crate) mod canonical;
 mod chain;
 mod endless;
 pub(crate) mod explain;
+mod fit;
 pub(crate) mod names;
 pub(crate) mod owned;
 mod patterns;
@@ -244,7 +245,7 @@ fn equation_body(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Resu
                     "A value that nothing reads has no name. Write _ = before it."
                 }
                 _ => {
-                    "A row names one value, as in total = n + 1. A function is an equation of its own, from column one."
+                    "A row names one value, as in total = n + 1. Write a function as an equation of its own, from column one."
                 }
             };
             return Err(error(module, line[0].0, message));

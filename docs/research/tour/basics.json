@@ -388,9 +388,9 @@
           },
           {
             "code": "1000.0",
-            "kind": "rejected",
-            "error": "T001",
-            "note": "A decimal point makes a Float, and an Int never equals a Float."
+            "kind": "different",
+            "output": "equal",
+            "note": "A decimal point makes a Float. The Kit then writes the Int beside it as a Float too."
           }
         ]
       }
@@ -492,9 +492,9 @@
           },
           {
             "code": "2",
-            "kind": "rejected",
-            "error": "T001",
-            "note": "Without a decimal point this is an Int."
+            "kind": "different",
+            "output": "short",
+            "note": "The Kit writes this Int as 2.0, because a Float belongs here."
           }
         ]
       },
@@ -510,8 +510,7 @@
           },
           {
             "code": "2.5 * 2.0",
-            "kind": "rejected",
-            "error": "T001",
+            "kind": "corrected",
             "note": "The plain operator multiplies Ints."
           }
         ]
@@ -524,8 +523,7 @@
         "variants": [
           {
             "code": ">=",
-            "kind": "rejected",
-            "error": "T001",
+            "kind": "corrected",
             "note": "The plain operator compares Ints."
           },
           {

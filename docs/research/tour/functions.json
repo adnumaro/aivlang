@@ -498,9 +498,9 @@
           },
           {
             "code": "_ -> 0",
-            "kind": "rejected",
-            "error": "T001",
-            "note": "All rows give a result of one type."
+            "kind": "different",
+            "output": "Board",
+            "note": "The other rows give a String, so the Kit writes this Int as \"0\"."
           }
         ]
       },

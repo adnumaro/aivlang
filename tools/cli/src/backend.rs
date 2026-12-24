@@ -200,6 +200,10 @@ pub(crate) fn infer(
             }
             let cause = crate::repair::Cause {
                 evidence: crate::repair::evidence(&error, &names, bare),
+                span: match &error {
+                    TypeError::CouldNotUnify { location, .. } => Some(*location),
+                    _ => None,
+                },
                 others: Vec::new(),
             };
             let mut report = report(name, source, &names, error);

@@ -156,7 +156,7 @@ fn an_int_or_a_field_in_a_string_prints_its_template() {
     }
     // Any other text after the colon is text.
     accepted("main!Print =\n  host = \"h\"\n  print(f\"$host:port $host:data\")");
-    let d = refused("main!Print = print(\"total \" <> 3)");
+    let d = refused("main!Print = print(\"total \" <> 3 + 1)");
     assert!(
         d["message"].as_str().unwrap().contains("as in f\"$n:d\""),
         "{d}"
@@ -795,12 +795,12 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
 
 #[test]
 fn a_refusal_names_the_fault_behind_the_rows_that_it_prints() {
-    let d = refused("main!Print = print(3)\nsize type = type + 1");
+    let d = refused("main!Print = print(True)\nsize type = type + 1");
     assert_eq!(d["code"], "P003");
     assert_eq!(
         d["message"],
         "type is a reserved word, so it is no name. Write size type_ = type_ + 1
-Then T001 at 3: Expected String and found Int. A template writes an Int, as in f\"$n:d\"."
+Then T001 at 3: Expected String and found Bool."
     );
 }
 
@@ -840,7 +840,7 @@ fn a_name_in_a_body_needs_no_let() {
         ("main = f(1)\nf n = n = 1", "== compares two values."),
         (
             "main =\n  twice x = x * 2\n  twice(3)",
-            "A function is an equation of its own",
+            "Write a function as an equation of its own",
         ),
         (
             "main =\n  #(a, b) = #(1, 2)\n  a + b",

@@ -92,7 +92,7 @@ fn text_bytes_counts_utf8_without_normalizing_or_counting_scalars() {
         assert_eq!(row, json!({"bytes":bytes, "scalars":scalars}));
     }
 
-    fs::write(file, source.replace("text.bytes(s)", "text.bytes(1)")).unwrap();
+    fs::write(file, source.replace("text.bytes(s)", "text.bytes(True)")).unwrap();
     let invalid = kit().args(["check", "--json"]).output().unwrap();
     assert!(!invalid.status.success(), "{invalid:?}");
     let error: Value = serde_json::from_slice(&invalid.stderr).unwrap();

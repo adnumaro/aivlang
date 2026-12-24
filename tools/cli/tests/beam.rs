@@ -38,7 +38,7 @@ fn packaged_program_is_self_contained_and_type_checked_before_writing() {
     assert!(!String::from_utf8_lossy(&ok.stdout).contains("Hello"));
     let file = path.join("build/main.escript");
     let bytes = fs::read(&file).unwrap();
-    fs::write(path.join("src/main.aivl"), "main!Print = print(1)").unwrap();
+    fs::write(path.join("src/main.aivl"), "main!Print = print(True)").unwrap();
     assert!(!build().status.success());
     assert_eq!(bytes, fs::read(&file).unwrap());
     let program = Command::new("escript")

@@ -50,13 +50,16 @@ A few more examples:
 | `print(label("Lima"))` | a [chain](chains.md) |
 | `"To " + town` with two strings | `"To " <> town` |
 | `print "Lima"` | `print("Lima")` |
+| `print(7)` | `print("7")` |
+| `print(seats)` for an integer | `print(f"$seats:d")` |
+| `2 * 1.5` | `2.0 *. 1.5` |
 | `n > 1 => "many"` | `n > 1 -> "many"` |
 | `else -> "one"` | `_ -> "one"` |
 | `Order(id: id, total: 3)` | `Order(id, total: 3)` |
 
 When any of the three things is not true, the program is refused as always. So the Kit never invents a name, never chooses between two types that fit and never fills in a row that nobody wrote. If the program has another mistake, `aivk check` reports only that one, at its place in your file, and `aivk build` writes nothing.
 
-A file that somebody has signed together with a [contract](contracts.md) stays as it was signed. `aivk build` says so and builds from the corrected text.
+One refusal does not stop the corrections. If the program only lacks the signature on a [contract](contracts.md), `aivk build` writes them and then refuses the program. So the approver signs the corrected files. A file that somebody has already signed stays as it was signed, and `aivk build` says so and builds from the corrected text.
 
 The rest of this guide is about the mistakes that the Kit does not correct itself. We use this project:
 

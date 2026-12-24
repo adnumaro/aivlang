@@ -210,7 +210,7 @@ fn a_binding_print_preserves_type_and_authority_checks_at_the_word() {
         let issue = app.reject(code, 2);
         assert_eq!(issue["column"], 16, "{issue}");
     }
-    console("main!Print =\n  s = 1 |> print").reject("T001", 2);
+    console("main!Print =\n  s = True |> print").reject("T001", 2);
     console("main!Print =\n  _ = \"Aiv\" |> print").reject("P007", 2);
     console("main!Print = \"Aiv\" |> print").run("Aiv");
 }
@@ -363,7 +363,7 @@ fn callbacks_cannot_import_authority_from_the_caller() {
 
 #[test]
 fn a_bad_stage_fails_at_the_original_source_without_output() {
-    let source = format!("main!Print = \"λ\",2 |> board print\n{BOARD}");
+    let source = format!("main!Print = \"λ\",True |> board print\n{BOARD}");
     let app = console(&source);
     let issue = app.reject("T001", 1);
     assert_eq!(issue["column"], 18, "{issue}");

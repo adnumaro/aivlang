@@ -1535,6 +1535,7 @@ fn infer_modules(
         }
         error
     };
+    let narrow = policies.values().any(|p| p.imports.contains("aiv/machine"));
     // The loader reserves aiv/ for the compiler, including generated stores.
     let (inferred, mut needless) = backend::infer(
         &order,
@@ -1546,12 +1547,18 @@ fn infer_modules(
     .map_err(
         |error| match (policies.get(&error.module), sources.get(&error.module)) {
             (Some(policy), Some(source)) if !is_gleam => {
-                let explain =
-                    |error| crate::equations::explain::explain(error, source, &names, policy);
                 // Every place that the types show at once. A call can come before the equation
                 // that needs the correction.
                 let others = error.cause.as_ref().map(|cause| &cause.others);
                 let all = std::iter::once(&error).chain(others.into_iter().flatten());
+                let unsure = crate::equations::explain::unsure(source, all.clone());
+                let explain = |mut error: Diagnostic| {
+                    if unsure.contains(&error.offset) {
+                        error.message = crate::equations::explain::NUMBERS.into();
+                        return error;
+                    }
+                    crate::equations::explain::explain(error, source, &names, policy, narrow)
+                };
                 let known = Held::all(|held| {
                     let known = all.map(|error| explain(error.copy()));
                     let known = known.filter(Diagnostic::is_known);

@@ -64,6 +64,8 @@ impl Edit {
 #[derive(Debug)]
 pub struct Cause {
     pub evidence: Option<Evidence>,
+    /// The expression whose type does not fit. The report can start before it.
+    pub span: Option<SrcSpan>,
     pub others: Vec<Diagnostic>,
 }
 
@@ -164,6 +166,7 @@ impl Diagnostic {
     pub(crate) fn because(mut self, evidence: Evidence) -> Self {
         self.cause = Some(Box::new(Cause {
             evidence: Some(evidence),
+            span: None,
             others: Vec::new(),
         }));
         self
@@ -193,11 +196,15 @@ impl Diagnostic {
     /// Without its other errors, for whoever only asks what the Kit would say.
     pub(crate) fn copy(&self) -> Self {
         let copy = Self::at(&self.code, &self.module, self.offset, self.message.clone());
-        match known(self) {
+        let mut copy = match known(self) {
             Some(Evidence::Contract(contract)) => copy.expects(contract.clone()),
             Some(Evidence::Unknown(unknown)) => copy.because(Evidence::Unknown(unknown.clone())),
             _ => copy,
+        };
+        if let (Some(cause), Some(own)) = (&mut copy.cause, &self.cause) {
+            cause.span = own.span;
         }
+        copy
     }
 
     /// Its author decides after all.
@@ -226,12 +233,6 @@ impl Diagnostic {
 
     pub(crate) fn is_known(&self) -> bool {
         self.how_known() != Known::No
-    }
-
-    /// Two types that do not fit.
-    pub(crate) fn mismatch(&self) -> bool {
-        matches!(known(self), Some(Evidence::Contract(contract))
-            if contract.get("type").is_some() && contract.get("given").is_some())
     }
 
     pub fn expects(self, contract: Value) -> Self {

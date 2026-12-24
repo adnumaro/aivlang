@@ -79,8 +79,9 @@
           },
           {
             "code": "board(\"Lima\",2)",
-            "kind": "rejected",
-            "error": "T001"
+            "kind": "different",
+            "output": "Next: Lima at 2",
+            "note": "The gate is a String, so the Kit writes this Int as \"2\"."
           }
         ]
       }
@@ -153,8 +154,9 @@
           },
           {
             "code": "True,2,1",
-            "kind": "rejected",
-            "error": "T001"
+            "kind": "different",
+            "output": "reduced",
+            "note": "The fare is a Float, so the Kit writes this Int as 1.0."
           },
           {
             "code": "2,True,1.5",
@@ -338,8 +340,9 @@
           },
           {
             "code": "first([\"Lima\"],0)",
-            "kind": "rejected",
-            "error": "T001"
+            "kind": "different",
+            "output": "Lima",
+            "note": "The list holds Strings, so the Kit writes this Int as \"0\"."
           }
         ]
       }

@@ -37,16 +37,16 @@ The [one-spelling principle](principles.md) asks how many ways an author can wri
 |---|---:|---|
 | Canonical | 172 | Once |
 | Equivalent in the stated context | 24 | Yes |
-| Sugar or explicit expansion | 17 | Yes |
+| Sugar or explicit expansion | 18 | Yes |
 | Spacing or layout only | 66 | No |
 | Redundant grouping | 11 | No |
-| Accepted with a different meaning | 61 | No |
-| Accepted and corrected by `aivk build` | 123 | No |
-| Rejected | 300 | No |
+| Accepted with a different meaning | 70 | No |
+| Accepted and corrected by `aivk build` | 125 | No |
+| Rejected | 288 | No |
 
-**142 rows have one counted spelling and 30 have several.** Of those 30, 17 have an equivalent beyond syntactic sugar. The other 13 have only a shorthand or its expansion. There are 213 counted fragments, including alternative number literals. The denominator is selected operation contexts, never all possible programs. Formatting and literal spellings can vary further. A spelling in a pattern need not work as a constructor. A matching output alone cannot establish equivalence. Interpret the notes under the exact types, bindings, effects and evaluation order shown. Review the [language reference](reference.md) before generalizing.
+**142 rows have one counted spelling and 30 have several.** Of those 30, 17 have an equivalent beyond syntactic sugar. The other 13 have only a shorthand or its expansion. There are 214 counted fragments, including alternative number literals. The denominator is selected operation contexts, never all possible programs. Formatting and literal spellings can vary further. A spelling in a pattern need not work as a constructor. A matching output alone cannot establish equivalence. Interpret the notes under the exact types, bindings, effects and evaluation order shown. Review the [language reference](reference.md) before generalizing.
 
-Open [multiple forms](Aiv-tour.html#tour-multiple) for all 30 rows. The count filter gives 25 operations with two forms, two with three, two with four and one with seven. The last is a literal for 1000. Its count includes alternative number formats.
+Open [multiple forms](Aiv-tour.html#tour-multiple) for all 30 rows. The count filter gives 24 operations with two forms, three with three, two with four and one with seven. The last is a literal for 1000. Its count includes alternative number formats.
 
 - `print(f"Ticket $$5")` and `print("Ticket $5")` both print a literal dollar. `print(f"Ticket $5")` fails with P004. With a String `s`, `print(s)` prints its value while `print("$s")` prints two literal characters.
 - `Error(code)` builds a failure and also matches one. The Result lesson executes success and failure. The pattern lesson exercises both alternatives, a guard and the fallback.
@@ -54,7 +54,7 @@ Open [multiple forms](Aiv-tour.html#tour-multiple) for all 30 rows. The count fi
 
 ## Evidence and limits
 
-There are **678 inputs**. Check each of 76 bases once and each of 602 individual replacements in isolation. The Kit runs 307 accepted programs and workers on BEAM and compares their full standard output, including the final newline. For the 123 that it corrects this is the output of the canonical program. Another 67 inputs pass static service checks and route inspection. The verifier checks eight SQL fragments against deployment dry runs. Four infrastructure inputs generate SQL or route plans. The remaining 300 return the expected first diagnostic. The service lessons never start a listener, render a page or contact PostgreSQL.
+There are **678 inputs**. Check each of 76 bases once and each of 602 individual replacements in isolation. The Kit runs 319 accepted programs and workers on BEAM and compares their full standard output, including the final newline. For the 125 that it corrects this is the output of the canonical program. Another 67 inputs pass static service checks and route inspection. The verifier checks eight SQL fragments against deployment dry runs. Four infrastructure inputs generate SQL or route plans. The remaining 288 return the expected first diagnostic. The service lessons never start a listener, render a page or contact PostgreSQL.
 
 Nine field guides sit outside that denominator. The [example context](tour/reference.json) lists 15 imported types and 51 available calls under a specific module policy. This is a snapshot of `context main --types --json`. The [effect checker](../../tools/cli/src/effects.rs) restricts indirect calls. A named pure callback in `flow.run` has a designated position. Passing a function to an arbitrary helper can produce E203. An effectful flow callback produces E207. A field-compatible record from another type can still produce T001. Changing a rule behind an identical nominal signature can change the answer.
 

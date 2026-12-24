@@ -52,12 +52,31 @@ An underscore can separate digits. The prefixes `0x`, `0o` and `0b` write a numb
 
 Numbers with a fractional part. The point is required, so `2` is an `Int` and `2.0` is a `Float`.
 
-Aiv never converts one into the other by itself:
+Where a program needs a `Float`, an integer that stands in the source becomes one if a `Float` can hold it exactly. The operator gets its point too:
 
 ```aiv
 main!Print =
   2 + 1.5 == 3.5 -> print("yes")
   _ -> print("no")
+```
+
+```output
+yes
+```
+
+```built
+main!Print =
+  2.0 +. 1.5 == 3.5 -> print("yes")
+  _ -> print("no")
+```
+
+A value that the program computes stays an `Int`, and a `Float` never becomes an `Int`:
+
+```aiv
+main!Print =
+  twice(1.5) == 3.0 -> print("yes")
+  _ -> print("no")
+twice n = n * 2
 ```
 
 ```output
@@ -102,6 +121,24 @@ label name seats = f"$name has $seats:d seats"
 ```output
 Ada has 3 seats
 ```
+
+Where a program needs a `String` and has an `Int`, the Kit writes the `Int` as a string. For a number in the source that is the number in quotes, and for anything else a template:
+
+```aiv
+main!Print = print(seats)
+seats = 2 + 1
+```
+
+```output
+3
+```
+
+```built
+main!Print = print(f"$seats:d")
+seats = 2 + 1
+```
+
+No other type becomes a `String` by itself.
 
 Two strings are equal when they have the same code points. The same letter can be written with different ones, and then the strings differ. Here the first string is `é` as one code point, and the second is `e` followed by an accent:
 

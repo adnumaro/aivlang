@@ -34,6 +34,8 @@ pub struct Corrections {
     edits: Vec<Edit>,
 }
 
+type Likely = (String, usize, Option<String>);
+
 /// The check of a project by these rules. A refusal shows every other fault too.
 pub(super) fn check(
     config: &str,
@@ -83,8 +85,8 @@ fn rounds(
     let mut done = written.clone();
     let mut first = None;
     let mut last = None;
-    // The place of each likely correction, and whether it states a type.
-    let mut likely: Vec<(String, usize, bool)> = Vec::new();
+    // The place of each likely correction, and what it replaced if it states a type.
+    let mut likely: Vec<Likely> = Vec::new();
     for _ in 0..=ROUNDS * done.text.len() {
         let mut next = done.text.clone();
         let error = match rules(&mut next) {
@@ -127,13 +129,25 @@ fn rounds(
         }
         let own = edits.iter().filter(|edit| edit.module == error.module);
         last = Some(place(own.fold(error.offset as usize, moved)));
+        // + joins text only if both sides are Strings, so no Int becomes text for it.
+        let joins = |(module, at, from): &Likely| {
+            let joined = from.as_deref() == Some("+") && done.text[module][*at..].starts_with("<>");
+            joined
+                && edits
+                    .iter()
+                    .any(|edit| done.meets((module, *at), (&edit.module, edit.start)))
+        };
+        if error.code == "T001" && likely.iter().any(joins) {
+            return Err(None);
+        }
         for edit in edits {
             for (_, at, _) in likely.iter_mut().filter(|(own, ..)| *own == edit.module) {
                 *at = moved(*at, &edit);
             }
             if sure == Known::Likely {
-                let typed = matches!(edit.to.as_str(), "<>" | "print");
-                likely.push((edit.module.clone(), edit.start, typed));
+                let typed = error.code == "T001" || matches!(edit.to.as_str(), "<>" | "print");
+                let from = typed.then(|| edit.from.clone());
+                likely.push((edit.module.clone(), edit.start, from));
             }
             done.apply(edit);
         }
@@ -180,6 +194,15 @@ impl Held {
         if all.iter().any(|error| error.how_known() == Known::Yes) {
             all.retain(|error| error.how_known() == Known::Yes);
         }
+        // An operator decides the types around it, so what they ask for comes after it.
+        let operator = |error: &Diagnostic| {
+            let sign = |edit: &Edit| edit.from.chars().all(|c| "+-*/<>=".contains(c));
+            let mut edits = mechanical(error).into_iter().flatten();
+            edits.any(|edit| !edit.from.is_empty() && sign(edit))
+        };
+        if all.iter().any(operator) {
+            all.retain(operator);
+        }
         let mut found: Vec<Edit> = Vec::new();
         for error in &all {
             let own = mechanical(error).unwrap_or_default();
@@ -212,16 +235,39 @@ impl Corrections {
         !self.edits.is_empty()
     }
 
-    /// Whether a refusal can come from this likely correction: a row that is no Aiv after it,
+    /// Whether a refusal can come from this likely correction: a row that is wrong after it,
     /// or a type that only the correction asks for.
-    fn doubts(&self, (module, at, typed): &(String, usize, bool), error: &Diagnostic) -> bool {
-        let row = |at: usize| position(&self.text[module], at).0;
+    fn doubts(&self, (module, at, from): &Likely, error: &Diagnostic) -> bool {
+        let other = (error.module.as_str(), error.offset as usize);
         match error.code.as_str() {
             "P001" | "P003" | "P006" | "P007" => {
-                error.module == *module && row(*at) == row(error.offset as usize)
+                module == other.0 && self.row_at(module, *at) == self.row_at(other.0, other.1)
             }
-            _ => *typed && error.mismatch(),
+            "T001" => from.is_some() && self.meets((module, *at), other),
+            _ => false,
         }
+    }
+
+    /// The row of a place in the corrected text.
+    fn row_at(&self, module: &str, at: usize) -> usize {
+        let text = self.text.get(module);
+        text.map_or(0, |text| position(text, at).0)
+    }
+
+    /// Whether the types of two places depend on each other: both are in one row, or the
+    /// row of the second one names the equation of the first.
+    fn meets(&self, one: (&str, usize), other: (&str, usize)) -> bool {
+        let part = |c: char| c.is_ascii_alphanumeric() || c == '_';
+        let name = self.text.get(one.0).and_then(|text| {
+            let rows = text.lines().take(self.row_at(one.0, one.1));
+            let header = rows.filter(|row| row.starts_with(part)).last()?;
+            header.split(|c| !part(c)).next()
+        });
+        let row = self.row_at(other.0, other.1);
+        let text = self.text.get(other.0);
+        let row = text.and_then(|text| text.lines().nth(row.checked_sub(1)?));
+        one.0 == other.0 && self.row_at(one.0, one.1) == self.row_at(other.0, other.1)
+            || row.is_some_and(|row| row.split(|c| !part(c)).any(|word| Some(word) == name))
     }
 
     /// Whether each edit still finds its text, in a module that the author wrote.

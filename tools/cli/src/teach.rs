@@ -880,7 +880,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Keep all public types fixed. A new recursive call can narrow an inferred type in an untouched function. No header states the type of a result, so a body that gives Ok(n) alone leaves the type of its Error open. Keep a row that gives it, or edit the module itself."
         }
         "F001" => {
-            "The source, contract or Kit changed after the preview. Run aivk repair PROJECT again and choose from the new base. Nothing was written. If aivk build says it, that file was left as it is. Build again."
+            "The source, contract or Kit changed after the preview. Run aivk repair PROJECT again and choose from the new base. Nothing was written. If aivk build prints this, it wrote nothing to that file. Run aivk build again."
         }
         "F002" => {
             "Use an id printed by aivk repair PROJECT with the same base. Each id applies once. On decide, edit the sources yourself."

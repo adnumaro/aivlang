@@ -39,7 +39,7 @@ fn reject(manifest: &str, source: &str, codes: &[&str]) {
 fn advisory_choice_cannot_relax_native_checks() {
     for mode in ["strict", "warn", "skip"] {
         let config = MANIFEST.replace("strict", mode);
-        reject(&config, &SOURCE.replace("\"0.1\"", "1"), &["T001"]);
+        reject(&config, &SOURCE.replace("\"0.1\"", "True"), &["T001"]);
         reject(&config, &SOURCE.replace(",\"0.2\"", ""), &["T001"]);
         reject(
             &config,

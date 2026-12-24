@@ -1,6 +1,6 @@
 //! The checker of the core says what is wrong in its own words. Aiv says what to
 //! write, and prints the line when only one is possible.
-use super::{Spanned, Token, declarations, names::Index, pipes, scan, words::respelled};
+use super::{Spanned, Token, declarations, fit, names::Index, pipes, scan, words::respelled};
 use crate::{Diagnostic, Policy, repair::Evidence};
 use aiv_transition::show::Message;
 use std::collections::BTreeSet;
@@ -14,7 +14,7 @@ pub(super) fn row(tokens: &[Spanned], at: usize) -> usize {
 }
 
 /// The complete expression of a row, after `=`, `->` or neither.
-fn result(tokens: &[Spanned], at: usize) -> Option<&[Spanned]> {
+pub(super) fn result(tokens: &[Spanned], at: usize) -> Option<&[Spanned]> {
     let start = row(tokens, at);
     let head = tokens[start..at]
         .iter()
@@ -279,11 +279,34 @@ fn joined(module: &str, source: &str, plus: &Spanned) -> Diagnostic {
     .likely()
 }
 
+pub(crate) const NUMBERS: &str = "<> joins two Strings, and these are two Int values. Compare them with !=, or join them in a template, as in f\"$a:d$b:d\".";
+
+/// The two sides of a `<>` that joins two Int values. Its author can also mean `!=`, so
+/// nobody knows whether they are texts.
+pub(crate) fn unsure<'a>(
+    source: &str,
+    errors: impl Iterator<Item = &'a Diagnostic> + Clone,
+) -> BTreeSet<u32> {
+    let spans = errors.filter(|error| error.message.starts_with("Type mismatch"));
+    let spans = spans.filter_map(|error| error.cause.as_ref()?.span);
+    let mut found = BTreeSet::new();
+    for left in spans.clone() {
+        for right in spans.clone().filter(|right| left.end <= right.start) {
+            if source[left.end as usize..right.start as usize].trim() == "<>" {
+                found.extend([left.start, right.start]);
+            }
+        }
+    }
+    found
+}
+
+/// `narrow` tells that a Float of this program has 32 bits.
 pub(crate) fn explain(
     mut error: Diagnostic,
     source: &str,
     index: &Index,
     policy: &Policy,
+    narrow: bool,
 ) -> Diagnostic {
     let Ok(mut tokens) = scan(&error.module, source) else {
         return error;
@@ -419,6 +442,12 @@ pub(crate) fn explain(
         ).into();
         return error;
     }
+    if error.message.contains("operator can only be used on Ints")
+        && error.message.contains("instead")
+        && let Some(better) = fit::operator(&error.module, source, &tokens, at)
+    {
+        return better;
+    }
     let evidence = error
         .cause
         .as_ref()
@@ -492,6 +521,8 @@ pub(crate) fn explain(
         if let Some(better) = slot(&error.module, source, &tokens, at, &given, has) {
             return better;
         }
+        let span = error.cause.as_ref().and_then(|cause| cause.span);
+        let own = span.map(|span| span.start as usize..span.end as usize);
         let place = tokens.iter().position(|t| t.0 as usize == at);
         let beside = place.into_iter().flat_map(|i| [i + 1, i.wrapping_sub(1)]);
         let plus = |i: &usize| matches!(tokens.get(*i), Some((_, Token::Plus, _)));
@@ -508,6 +539,19 @@ pub(crate) fn explain(
             };
             error.message = format!("{first} {why}").into();
             return error;
+        }
+        let better = match own {
+            Some(own) if wanted.starts_with("fn(String)") && given.starts_with("fn(Int)") => {
+                fit::stage(&error.module, source, &tokens, own.start)
+            }
+            Some(own) => {
+                let types = (wanted.as_str(), given.as_str());
+                fit::fitted(&error.module, source, &tokens, own, types, narrow)
+            }
+            None => None,
+        };
+        if let Some(better) = better {
+            return better;
         }
         if wanted == "String" && given == "Int" {
             error.message =

@@ -229,7 +229,7 @@ fn kit_output_never_contains_the_credential() {
     let dir = project(MANIFEST, ORDERS, MAIN);
     let broken = project(
         MANIFEST,
-        &swap(ORDERS, "key |> shop.find", "1 |> shop.find"),
+        &swap(ORDERS, "key |> shop.find", "True |> shop.find"),
         MAIN,
     );
     let quiet = |args: &[&str], root: &Path, success: bool| {

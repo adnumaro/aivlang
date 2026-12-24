@@ -217,7 +217,10 @@ false
     ];
     expected.extend(vec![json!([null, false, null]); 5]);
     assert_eq!(lines(&mut build(dir.path()), input), expected);
-    reject(project("main v Value = json.flag(json.has(v, 1))"), "T001");
+    reject(
+        project("main v Value = json.flag(json.has(v, True))"),
+        "T001",
+    );
 }
 
 #[test]

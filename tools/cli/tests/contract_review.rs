@@ -667,7 +667,6 @@ impl World {
     }
 }
 
-/// D, and then once more with the state that was signed.
 /// A signature is of the text that the approver read. The program that runs is the corrected
 /// one, and the file stays as it was signed.
 #[test]
@@ -685,17 +684,67 @@ fn a_build_leaves_a_signed_file_as_it_is() {
         assert_eq!(desk.read("src/main.aivl"), source);
     }
 
-    // Another text has no approval. The build ends in that refusal and writes no source.
-    let other = source.replace("\"x\"", "\"y\"");
-    desk.write("src/main.aivl", &other);
+    // Another text has no approval. The build leaves the corrected one for the operator.
+    desk.write("src/main.aivl", &source.replace("\"x\"", "\"y\""));
     let (ok, said) = desk.kit(&["build"]);
     assert!(
         !ok && said.contains("U011 · src/main.aivl · changed"),
         "{said}"
     );
-    assert_eq!(desk.read("src/main.aivl"), other);
+    let corrected = "main!Print =\n  said = \"y\"\n  print(said)\n";
+    assert_eq!(desk.read("src/main.aivl"), corrected);
 }
 
+/// Before anybody signs, a build ends in that refusal and leaves the corrected files. So the
+/// operator signs those, and no later build keeps one as signed.
+#[test]
+fn a_build_leaves_the_corrected_files_to_sign() {
+    let desk = Desk::new();
+    let source = "main!Print =\n  let said = \"x\"\n  print said\n";
+    let corrected = "main!Print =\n  said = \"x\"\n  print(said)\n";
+    desk.write("src/main.aivl", source);
+    for command in ["check", "run"] {
+        desk.kit(&[command]);
+        assert_eq!(desk.read("src/main.aivl"), source, "{command}");
+    }
+
+    let (ok, said) = desk.kit(&["build"]);
+    assert!(
+        !ok && said.contains("U006 · contracts/outbound/shop.seal · Nobody"),
+        "{said}"
+    );
+    assert!(
+        said.starts_with("Corrected src/main.aivl · 2 lines\n"),
+        "{said}"
+    );
+    assert_eq!(desk.read("src/main.aivl"), corrected);
+
+    desk.sign();
+    let (ok, said) = desk.kit(&["build"]);
+    assert!(ok && said.starts_with("Built · "), "{said}");
+    assert_eq!(desk.read("src/main.aivl"), corrected);
+}
+
+/// The approval is not the only thing that is missing here.
+#[test]
+fn a_build_with_another_refusal_writes_nothing() {
+    let desk = Desk::new();
+    let source = "main!Print =\n  let said = \"x\"\n  print said\n";
+    desk.sign();
+    desk.write("src/main.aivl", source);
+    desk.form("host=other.example.test");
+    let (ok, said) = desk.kit(&["build"]);
+    assert!(!ok && said.contains("U006 · "), "{said}");
+    assert_eq!(desk.read("src/main.aivl"), source);
+
+    let broken = format!("{source}\nnext n = n + missing\n");
+    desk.write("src/main.aivl", &broken);
+    let (ok, _) = desk.kit(&["build"]);
+    assert!(!ok);
+    assert_eq!(desk.read("src/main.aivl"), broken);
+}
+
+/// D, and then once more with the state that was signed.
 #[test]
 fn a_review_says_what_changed_after_any_change() {
     let stories = std::env::var("AIV_STORIES").ok();

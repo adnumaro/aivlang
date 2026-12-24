@@ -327,7 +327,7 @@ fn reject_ambiguous_chains_and_point_to_the_malformed_stage() {
     reject(&chained("1 |> inc(2) inc"), PRINT, "T001");
     reject(&chained("math.inc(1) |> inc inc"), PRINT, "T001");
     reject(&chained("1 |> inc inc~p"), PRINT, "T001");
-    reject(&chained("1 |> inc ~p"), PRINT, "P005");
+    reject(&chained("1 |> inc ~p"), PRINT, "E201");
     reject(&chained("1,2 |> add inc ~t"), PRINT, "A002");
     let d = reject("keep s = s\r\nmain = \"λ\" |> keep keep 2", PRINT, "P007");
     assert_eq!(d["line"], 2);

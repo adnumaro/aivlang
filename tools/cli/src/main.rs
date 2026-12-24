@@ -895,8 +895,20 @@ fn execute(
     let bundle = &app.bundle;
     hex_policy::announce(&app.external);
     let n = app.policies.len();
-    if matches!(cmd, Build { .. } | Bundle { .. } | Run { .. }) {
-        app.contracts.release()?;
+    if matches!(cmd, Build { .. } | Bundle { .. } | Run { .. })
+        && let Err(unsigned) = app.contracts.release()
+    {
+        // An operator signs the files as they are, so leave the corrected ones to sign.
+        let fits = match cmd {
+            Build { .. } => runtime::portable(&app),
+            #[cfg(feature = "server")]
+            Bundle { out, .. } => bundle::fits(&app, bundle, out),
+            _ => return Err(unsigned),
+        };
+        if fits.is_ok() && app.contracts.signable() {
+            app.corrections.write(root)?;
+        }
+        return Err(unsigned);
     }
     if matches!(
         cmd,

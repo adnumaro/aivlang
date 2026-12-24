@@ -24,10 +24,16 @@ main!Print = print(7)
 ```
 
 ```output
-T001 · Expected String and found Int. A template writes an Int, as in f"$n:d".
+7
 ```
 
-`print` takes a `String`, and `7` is an `Int`. The message also tells us what to do. A *template* is a string with an `f` in front, and `$total:d` inside it writes an integer:
+```built
+main!Print = print("7")
+```
+
+`print` takes a `String`, and `7` is an `Int`. No digit gets lost if we write it as a string, so the Kit does that for us. The second program is what `aivk build` leaves in the file.
+
+To put an integer into a longer text, use a *template*. That is a string with an `f` in front, and `$total:d` inside it writes the integer:
 
 ```aiv
 main!Print = print(f"The total is $total:d")
@@ -65,7 +71,7 @@ A number with a point has the type `Float`. The operators for floats have a poin
 5.0 /. 2.0 == 2.5
 ```
 
-Aiv does not mix `Int` and `Float`, and it does not convert one into the other for us:
+Aiv does not mix `Int` and `Float`. If we write an integer beside a float, the Kit makes it a float, and the operator gets its point:
 
 ```aiv
 main!Print =
@@ -74,8 +80,30 @@ main!Print =
 ```
 
 ```output
-T001 · Expected Int and found Float.
+yes
 ```
+
+```built
+main!Print =
+  2.0 *. 1.5 == 3.0 -> print("yes")
+  _ -> print("no")
+```
+
+That works only for a number that stands in the program. A value that the program works out keeps its type:
+
+```aiv
+main!Print =
+  seats * 1.5 == 4.5 -> print("yes")
+  _ -> print("no")
+seats = 2 + 1
+```
+
+```output
+T001 · * takes two Int values, and *. two Float values. Write seats *. 1.5 == 4.5 -> print("yes")
+  Then T001 at 2: Expected Float and found Int.
+```
+
+A float never becomes an integer or a string by itself, because its fraction could get lost on the way.
 
 Use `Int` for anything you count and for money in cents. A `Float` is not exact, as in most languages:
 

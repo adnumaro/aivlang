@@ -32,18 +32,36 @@ A `!` takes only the value next to it. Put a comparison in parentheses:
 !(1 == 2)
 ```
 
-There is one set of operators for `Int` and another one, with a point, for `Float`. Aiv refuses a mix:
+There is one set of operators for `Int` and another one, with a point, for `Float`. Beside a float only the second one fits, so the Kit adds the point if it is missing:
 
 ```aiv
 main!Print =
-  2.5 * 2.0 == 5.0 -> print("yes")
+  2.5 * 2 == 5.0 -> print("yes")
+  _ -> print("no")
+```
+
+```output
+yes
+```
+
+```built
+main!Print =
+  2.5 *. 2.0 == 5.0 -> print("yes")
+  _ -> print("no")
+```
+
+With two integers around `*.`, either the numbers or the operator can be wrong. The Kit does not choose:
+
+```aiv
+main!Print =
+  2 *. 3 == 6.0 -> print("yes")
   _ -> print("no")
 ```
 
 ```output
 T001 · Type mismatch
-  Use *. instead
-  The * operator can only be used on Ints.
+  Use * instead
+  The *. operator can only be used on Floats.
 ```
 
 You cannot define new operators or change what these do. The section on operators in [Kernel](kernel.md#operators) shows how each one behaves at the edges, such as a division by zero.
