@@ -1,0 +1,67 @@
+docs/research/handoff.md
+  s_99de0b69f91ee2::t_abd345d4b1f01b 28
+docs/guide/modules/kernel.md
+  s_99de0b69f91ee2::t_14d07eeb9b9457 5
+docs/research/current.md
+  s_99de0b69f91ee2::t_14d07eeb9b9457 5
+  s_99de0b69f91ee2::t_abd345d4b1f01b 3
+docs/guide/modules/kernel-forms.md
+  s_99de0b69f91ee2::t_14d07eeb9b9457 181
+packages/postgres/README.md
+  s_99de0b69f91ee2::t_abd345d4b1f01b 3
+docs/guide/pages/functions.md
+  s_99de0b69f91ee2::t_14d07eeb9b9457 78
+README.md
+  s_99de0b69f91ee2::t_abd345d4b1f01b 5
+CHANGELOG.md
+  s_99de0b69f91ee2::t_14d07eeb9b9457 11-12
+  s_99de0b69f91ee2::t_abd345d4b1f01b 5,7,9-10,13
+docs/research/README.md
+  s_99de0b69f91ee2::t_abd345d4b1f01b 32
+pages/render.mjs
+  s_99de0b69f91ee2::t_abd345d4b1f01b 5,166
+  s_99de0b69f91ee2::t_14d07eeb9b9457 7,167,171
+docs/research/tour.md
+  s_99de0b69f91ee2::t_abd345d4b1f01b 3
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_abd345d4b1f01b 3
+Cargo.toml
+  s_99de0b69f91ee2::t_abd345d4b1f01b 8
+docs/research/status.md
+  s_99de0b69f91ee2::t_abd345d4b1f01b 3,7
+  s_99de0b69f91ee2::t_14d07eeb9b9457 9,11
+pages/README.md
+  s_99de0b69f91ee2::t_abd345d4b1f01b 69
+pages/versions.json
+  s_99de0b69f91ee2::t_abd345d4b1f01b 2
+Cargo.lock
+  s_99de0b69f91ee2::t_b85532200a951a 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+docs/guide/live.json
+  s_99de0b69f91ee2::t_5fb0c45775e020 2-16
+docs/research/Aiv-tour.sha256
+  s_99de0b69f91ee2::t_75eb00a0e1b14d 1
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_5152fefdca5e36 1
+docs/research/tour/adapter-evidence.json
+  s_99de0b69f91ee2::t_88445b20c5e8cb 2-3
+docs/research/tour/evidence.json
+  s_99de0b69f91ee2::t_e29df661b5b5cd 2-3,562-563,565,567,577,729,740,756,767,1310,1320,1334,1360,1861,1903,1916,1926,1998,2001,2599,2602,2609,2650,2653,2660,2832,3171,3235,3238,3245,3255,3293,3304,3314,3324,3328,3338,3341,3348,3358,3374,3388,3398,3408,3450,3460,3470,3503,3555,3558,3565,3620,3630,3722,3878,3888,3898,3921,3931,3947,3957,3970,3980,4301,4312,4323,4326,4483,5194,5205,5216,5248,5259,5311,5322,5355,5366,5388,5391,5398,5408,5472,5483,5770
+docs/research/tour/native-evidence.json
+  s_99de0b69f91ee2::t_929b5529213d72 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "de28fab265437c6d3b55732941d1683162663d9a",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
