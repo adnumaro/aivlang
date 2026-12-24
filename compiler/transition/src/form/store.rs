@@ -3,7 +3,7 @@
 
 //! The files of the contracts of a project. A form that this Kit did not write, a
 //! link and a file that nobody expects are refused here, for every command.
-use super::{DIR, KINDS, Kind, file, quote};
+use super::{DIR, KINDS, Kind, argument, file, quote};
 use crate::Diagnostic;
 use std::{
     fs,
@@ -102,7 +102,7 @@ fn misplaced(folder: &str, file: &str) -> Diagnostic {
     let why = match KINDS.iter().find(|kind| kind.folder == own) {
         None => {
             let folders: Vec<_> = KINDS.iter().map(|kind| kind.folder).collect();
-            format!("{DIR}/ holds the folders {}.", folders.join(", "))
+            format!("{DIR}/ holds {APPROVED} and the folders {}.", folders.join(", "))
         }
         Some(kind) => {
             let files = [&[file::AIVF], kind.beside].concat();
@@ -123,6 +123,9 @@ fn misplaced(folder: &str, file: &str) -> Diagnostic {
 fn folders(root: &Path) -> Result<Vec<&'static Kind>, Diagnostic> {
     let mut found = Vec::new();
     for (name, folder) in entries(root, DIR)? {
+        if !folder && name == APPROVED {
+            continue;
+        }
         let kind = KINDS.iter().find(|kind| folder && kind.folder == name);
         found.push(*kind.ok_or_else(|| misplaced(DIR, &name))?);
     }
@@ -171,8 +174,25 @@ pub fn sheet(root: &Path, kind: &Kind, name: &str) -> Result<Option<file::Sheet>
     match open(root, &at)?.map(|bytes| file::read(&bytes)) {
         None => Ok(None),
         Some(Some((own, sheet))) if own == name && sheet.kind() == kind => Ok(Some(sheet)),
-        Some(_) => Err(damaged(kind, name, "")),
+        Some(_) => {
+            let whole = format!("{}/{name}", kind.folder);
+            Err(damaged(kind, name, &approved(root, &whole)))
+        }
     }
+}
+
+/// The text that says what somebody approved in every form but those of the services
+/// outside. It lies beside their folders.
+pub const APPROVED: &str = "project.seal";
+
+/// What that text has of one form, as a command gives it.
+fn approved(root: &Path, whole: &str) -> String {
+    let text = text(root, &format!("{DIR}/{APPROVED}")).ok().flatten();
+    let text = text.unwrap_or_default();
+    let rows = text.lines().skip_while(|line| *line != "approved").skip(1);
+    let rows = rows.take_while(|line| !line.is_empty());
+    let own = rows.filter_map(|line| line.trim_start().strip_prefix(whole)?.strip_prefix(' '));
+    own.map(|row| format!(" {}", argument(row))).collect()
 }
 
 /// The file has no value that the Kit believes. `given` has those of a seal.

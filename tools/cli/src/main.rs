@@ -401,10 +401,10 @@ enum Action {
     },
     /// Approve a destination, record one live exchange, take what the recordings show, or make a key.
     Contract {
-        /// seal approves a destination, for an operator. record sends one request. show prints one stored reply whole. fill finds each value that a recording has under another key. key makes the key pair of an approver or a recorder.
+        /// seal approves a destination, or every other form if it has no name, for an operator. record sends one request. show prints one stored reply whole. fill finds each value that a recording has under another key. key makes the key pair of an approver or a recorder.
         kind: String,
-        /// A destination, as gateway, one of its calls, as gateway.charge, or a new sample, as gateway.charge.paid. For key, its holder.
-        name: String,
+        /// A destination, as gateway, one of its calls, as gateway.charge, or a new sample, as gateway.charge.paid. For key, its holder. seal without a name is about every other form of the project.
+        name: Option<String>,
         #[arg(default_value = ".")]
         path: PathBuf,
         /// One input of the call to record. Repeat it for each input.
@@ -842,7 +842,14 @@ fn execute(
             key,
             expect,
         } => {
-            return contract::create(path, kind, name, inputs, key.as_deref(), expect.as_deref());
+            return contract::create(
+                path,
+                kind,
+                name.as_deref(),
+                inputs,
+                key.as_deref(),
+                expect.as_deref(),
+            );
         }
         #[cfg(feature = "server")]
         Dev { path } => return dev::run(path, sources),
@@ -938,6 +945,10 @@ fn execute(
             }
         }
         return Err(unsigned);
+    }
+    // A service calls nobody, so only its own contracts keep it from starting.
+    if matches!(cmd, Serve { .. }) {
+        app.contracts.granted()?;
     }
     if matches!(
         cmd,

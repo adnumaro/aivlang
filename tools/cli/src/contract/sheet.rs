@@ -11,7 +11,7 @@ use super::{
     FORM, Fault, Held, KIND, OUTBOUND, Parts, Problem, Sheet, TYPES, complete, evidence,
     evidence::Survey,
     file, files, fill,
-    form::{self, ACCESS, Kind, lower::Forms},
+    form::{self, ACCESS, Kind, argument, lower::Forms},
     hold, judge, place, problem, regular, report, say, say_lines,
     seal::Seal,
     types::{self, Decl, Item},
@@ -884,13 +884,4 @@ pub fn damaged(name: &str, seal: Option<&Seal>) -> Diagnostic {
     wrong(format!(
         "{at} · This is no form that this Kit writes. Take it back from git, or remove it and fill it again with {again}"
     ))
-}
-
-/// One argument of a shell, for somebody who copies a command.
-pub fn argument(text: &str) -> String {
-    let word = |b: u8| b.is_ascii_alphanumeric() || b"_-.,/=:@".contains(&b);
-    match text.bytes().all(word) {
-        true => text.into(),
-        false => format!("'{}'", text.replace('\'', "'\\''")),
-    }
 }

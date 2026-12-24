@@ -84,6 +84,15 @@ pub fn split(text: &str, separator: char) -> Option<Vec<&str>> {
     (!quoted && depth == 0 && pieces.iter().all(|p| !p.is_empty())).then_some(pieces)
 }
 
+/// One argument of a shell, for somebody who copies a command.
+pub fn argument(text: &str) -> String {
+    let word = |b: u8| b.is_ascii_alphanumeric() || b"_-.,/=:@".contains(&b);
+    match text.bytes().all(word) {
+        true => text.into(),
+        false => format!("'{}'", text.replace('\'', "'\\''")),
+    }
+}
+
 /// One kind of form.
 #[derive(Clone, Copy, Debug)]
 pub struct Kind {

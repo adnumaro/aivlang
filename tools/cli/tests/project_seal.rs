@@ -1,0 +1,206 @@
+#![cfg(feature = "server")]
+//! One approval for every form that is not of a service outside. Real keys, a trust
+//! file outside the project, and no network.
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Stdio},
+};
+use tempfile::{TempDir, tempdir};
+
+mod projects;
+use projects::KIT;
+
+const SEAL: &str = "contracts/project.seal";
+
+/// A project with roles, and the keys of two approvers outside it.
+struct Desk {
+    root: TempDir,
+    keys: TempDir,
+}
+
+impl Desk {
+    fn new(example: &str, approvals: usize) -> Self {
+        let desk = Self {
+            root: projects::example(example),
+            keys: tempdir().unwrap(),
+        };
+        let mut trust = format!("project shop\napprovals {approvals}\n");
+        for name in ["alice", "bob"] {
+            let file = desk.key(name);
+            let (ok, said) = desk.kit(false, &["contract", "key", name, "--key", &file]);
+            assert!(ok, "{said}");
+            let public = said.lines().last().unwrap().rsplit(' ').next().unwrap();
+            trust += &format!("approver {name} {public}\n");
+        }
+        fs::write(desk.keys.path().join("trust"), trust).unwrap();
+        desk
+    }
+
+    fn key(&self, name: &str) -> String {
+        self.keys.path().join(name).to_str().unwrap().into()
+    }
+
+    fn root(&self) -> &Path {
+        self.root.path()
+    }
+
+    /// `trusted` is whether this environment names a trust file.
+    fn kit(&self, trusted: bool, args: &[&str]) -> (bool, String) {
+        let mut command = Command::new(KIT);
+        command.args(args).current_dir(self.root());
+        command.stdin(Stdio::null()).env_remove("AIV_TRUST_FILE");
+        if trusted {
+            command.env("AIV_TRUST_FILE", self.keys.path().join("trust"));
+        }
+        let out = command.output().unwrap();
+        let text = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
+        (out.status.success(), text)
+    }
+
+    #[track_caller]
+    fn good(&self, args: &[&str]) -> String {
+        let (ok, said) = self.kit(true, args);
+        assert!(ok, "{args:?} {said}");
+        said
+    }
+
+    #[track_caller]
+    fn refused(&self, args: &[&str], why: &str) {
+        let (ok, said) = self.kit(true, args);
+        assert!(!ok && said.contains(why), "{args:?} {why}\n{said}");
+    }
+
+    /// Review and then sign exactly that. Returns the review.
+    #[track_caller]
+    fn sign(&self, name: &str) -> String {
+        let key = self.key(name);
+        let review = self.good(&["contract", "seal", "--key", &key]);
+        let expect = review.trim_end().rsplit(' ').next().unwrap();
+        let said = self.good(&["contract", "seal", "--key", &key, "--expect", expect]);
+        assert!(said.starts_with(&format!("Signed {SEAL} · {name} ")), "{said}");
+        review
+    }
+}
+
+#[test]
+fn an_approval_is_asked_for_only_where_keys_are_trusted() {
+    let desk = Desk::new("tasks", 1);
+    // Nobody named a trust file, so nothing changes for whoever has no keys.
+    let (ok, said) = desk.kit(false, &["build"]);
+    assert!(ok, "{said}");
+    let none = "U011 · contracts/project.seal · Nobody has approved the forms of this project. An operator reviews the forms with aivk contract seal --key FILE.";
+    desk.refused(&["build"], none);
+    desk.refused(&["serve", "--port", "0"], none);
+    // An author goes on, and reads what is missing.
+    let said = desk.good(&["check"]);
+    assert!(said.contains(&none["U011 · ".len()..]), "{said}");
+    let review = desk.sign("alice");
+    let start = "Review · every form but those of outside services · your first approval, so all of it\n  + access/task effort=member\n";
+    assert!(review.starts_with(start), "{review}");
+    assert!(review.contains("\n  + queries/estimate reads=effort, status\n"), "{review}");
+    let said = desk.good(&["build"]);
+    assert!(said.contains("Approved · the other forms · alice "), "{said}");
+    // The contracts are signed and not the program, so an edit of src/ keeps it.
+    projects::edit(desk.root(), "src/task.aivl", "\"invalid_task\"", "\"no_task\"");
+    desk.good(&["build"]);
+    let again = desk.good(&["contract", "seal", "--key", &desk.key("alice")]);
+    assert!(again.contains("changes since your last approval\n  none\n"), "{again}");
+}
+
+#[test]
+fn a_change_of_authority_shows_as_text_and_waits_for_an_approval() {
+    let desk = Desk::new("tasks", 1);
+    desk.sign("alice");
+    projects::fill(desk.root(), "access/task", &["notes=member"]);
+    let why = "U006 · contracts/project.seal · The forms are not as they were approved:\n  + access/task notes=member\n  Undo what you did not mean.";
+    desk.refused(&["build"], why);
+    let said = desk.good(&["contract", "seal"]);
+    assert!(said.contains("Nobody has approved it.\n  + access/task notes=member\n"), "{said}");
+    // The author's own seal has no signature, and the review shows the same line.
+    desk.refused(&["build"], "0 of 1 approvals");
+    let review = desk.sign("alice");
+    let lines = "changes since your last approval\n  + access/task notes=member\n";
+    assert!(review.contains(lines), "{review}");
+    desk.good(&["build"]);
+    let text = fs::read_to_string(desk.root().join(SEAL)).unwrap();
+    assert!(text.contains("\napproved\n  access/task effort=member\n  access/task notes=member\n"), "{text}");
+    // A role that goes away is a change too.
+    projects::fill(desk.root(), "access/task", &["title=owner"]);
+    desk.refused(&["build"], "\n  - access/task title=member\n");
+}
+
+#[test]
+fn enough_listed_keys_have_to_sign_the_same_lines() {
+    let desk = Desk::new("tasks", 2);
+    desk.sign("alice");
+    desk.refused(&["build"], "1 of 2 approvals of a key that this environment trusts");
+    desk.sign("bob");
+    desk.good(&["build"]);
+    let file = desk.root().join(SEAL);
+    let signed = fs::read_to_string(&file).unwrap();
+    // Whoever writes the project can write its seal, and that approves nothing.
+    let widened = signed.replace("title=member", "title=editor");
+    fs::write(&file, &widened).unwrap();
+    desk.refused(&["build"], "This is no seal that this Kit writes");
+    projects::fill(desk.root(), "access/task", &["notes=member"]);
+    desk.good(&["contract", "seal"]);
+    let (_, signatures) = signed.split_once("\nsignatures\n").unwrap();
+    let own = fs::read_to_string(&file).unwrap();
+    fs::write(&file, own + signatures).unwrap();
+    desk.refused(&["build"], "0 of 2 approvals");
+    // Another key than the listed one of that name does not sign.
+    let other = desk.keys.path().join("other").to_str().unwrap().to_owned();
+    let (ok, _) = desk.kit(false, &["contract", "key", "alice", "--key", &other]);
+    assert!(ok);
+    let args = ["contract", "seal", "--key", &other];
+    desk.refused(&args, "does not list this key for this role under its name");
+    let args = ["contract", "seal", "--key", &desk.key("alice"), "--expect", "0"];
+    desk.refused(&args, "This is not what you reviewed. Nothing was signed.");
+}
+
+/// A program whose forms grant nothing has nothing to approve, and types beside a form
+/// are part of what somebody approves.
+#[test]
+fn the_types_beside_a_form_belong_to_the_approval() {
+    let desk = Desk::new("transfer", 1);
+    desk.sign("alice");
+    desk.good(&["build"]);
+    let types = "contracts/transitions/inventory.aivl";
+    projects::edit(desk.root(), types, "revision Int, previous", "revision Int, before");
+    projects::edit(desk.root(), "src/inventory.aivl", "previous", "before");
+    desk.refused(&["build"], "\n  + transitions/inventory State(free Int, held Int, sent Int, revision Int, before Int)\n");
+}
+
+/// An editor saved the form as text. The seal has the values, so the command that
+/// fills it again is complete.
+#[test]
+fn a_damaged_form_gets_its_values_back_from_the_seal() {
+    let desk = Desk::new("review", 1);
+    let (ok, said) = desk.kit(false, &["contract", "seal"]);
+    assert!(ok, "{said}");
+    let form = desk.root().join("contracts/access/document.aivf");
+    let filled = fs::read(&form).unwrap();
+    fs::write(&form, String::from_utf8_lossy(&filled).as_bytes()).unwrap();
+    let (ok, said) = desk.kit(false, &["check"]);
+    assert!(!ok && said.starts_with("U000 · contracts/access/document.aivf"), "{said}");
+    let (_, command) = said.trim_end().split_once("fill it again with ").unwrap();
+    fs::remove_file(&form).unwrap();
+    projects::command(desk.root(), command);
+    assert_eq!(fs::read(&form).unwrap(), filled);
+}
+
+#[test]
+fn the_seal_of_the_project_and_of_a_service_have_one_command() {
+    let desk = Desk::new("payments", 1);
+    // A folder in the place of the name is the project.
+    let place = desk.root().to_str().unwrap().to_owned();
+    let out = Command::new(KIT).args(["contract", "seal", &place]).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let text = fs::read_to_string(desk.root().join(SEAL)).unwrap();
+    assert!(text.contains("\n  queue/payment Pending.send=gateway.charge\n"), "{text}");
+    assert!(!text.contains("outbound/"), "{text}");
+    desk.good(&["contract", "seal", "gateway"]);
+    assert!(desk.root().join("contracts/outbound/gateway.seal").is_file());
+    desk.refused(&["contract", "fill"], "Name what aivk contract fill is about.");
+}

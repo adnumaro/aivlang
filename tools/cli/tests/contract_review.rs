@@ -174,6 +174,13 @@ impl Desk {
         ];
         let (ok, said) = self.kit(&args);
         assert!(ok && said.starts_with("Signed "), "{said}");
+        // Every other form of the project has one signature of its own.
+        let args = ["contract", "seal", "--key", &self.key()];
+        let (ok, all) = self.kit(&args);
+        assert!(ok, "{all}");
+        let expect = all.trim_end().rsplit(' ').next().unwrap();
+        let (ok, said) = self.kit(&[&args[..], &["--expect", expect]].concat());
+        assert!(ok && said.starts_with("Signed "), "{said}");
         review
     }
 

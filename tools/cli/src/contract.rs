@@ -4,6 +4,7 @@
 //! Together they lower to the manifest's outbound table, which keeps one checker
 //! and one host plan. A .seal is the Kit's record of what an operator approved:
 //! all authority, and each claim about the provider that no recording shows.
+mod approve;
 mod evidence;
 mod fill;
 mod judge;
@@ -651,8 +652,16 @@ impl Contracts {
                 },
             );
         }
+        let approval = approve::judge(&self.root, &self.forms, trust.as_ref())?;
+        let (approved, unapproved) = match approval {
+            Some(Ok(by)) => (by, None),
+            Some(Err(why)) => (Vec::new(), Some(why)),
+            None => (Vec::new(), None),
+        };
         Ok(Verdict {
             standings,
+            approved,
+            unapproved,
             trust: trust.map(|trust| trust.file),
         })
     }
@@ -720,6 +729,10 @@ struct Standing {
 #[derive(Default)]
 pub struct Verdict {
     standings: BTreeMap<String, Standing>,
+    /// The trusted approvers of every other form.
+    approved: Vec<String>,
+    /// Why no approval of those forms holds, where this environment asks for one.
+    unapproved: Option<Diagnostic>,
     /// The trust file in force.
     trust: Option<PathBuf>,
 }
@@ -736,6 +749,14 @@ impl Verdict {
     pub fn release(&self) -> Result<(), Diagnostic> {
         match self.closed().find_map(|s| s.why.as_ref()) {
             Some(why) => Err(Diagnostic::project(&why.code, why.message.clone())),
+            None => self.granted(),
+        }
+    }
+
+    /// The same without the services outside.
+    pub fn granted(&self) -> Result<(), Diagnostic> {
+        match &self.unapproved {
+            Some(why) => Err(Diagnostic::project(&why.code, why.message.clone())),
             None => Ok(()),
         }
     }
@@ -747,7 +768,9 @@ impl Verdict {
     /// Whether an operator only has to sign: no contract differs from its seal.
     pub fn signable(&self) -> bool {
         let moved = |why: &Diagnostic| why.code == "U011";
-        self.closed()
+        self.unapproved.as_ref().is_none_or(moved)
+            && self
+            .closed()
             .all(|s| !s.sealed || s.why.as_ref().is_some_and(moved))
     }
 
@@ -793,6 +816,10 @@ impl Verdict {
                 "Advisory · {name} · Your part is done. {until}"
             )));
         }
+        if !self.approved.is_empty() {
+            notes.push(Message::from(format!("Approved · the other forms · {}", self.approved.join(", "))));
+        }
+        notes.extend(self.unapproved.iter().map(|why| why.message.clone()));
         notes.iter().map(Shown::from).collect()
     }
 
@@ -810,6 +837,13 @@ impl Verdict {
         let all: serde_json::Map<_, _> = self.standings.iter().map(one).collect();
         if !all.is_empty() {
             info["contracts"] = all.into();
+        }
+        if let Some(why) = &self.unapproved {
+            info["forms"] = json!({"why": {"code": why.code, "message": why.message}});
+        } else if !self.approved.is_empty() {
+            info["forms"] = json!({"approved_by": self.approved});
+        }
+        if !self.standings.is_empty() || info.get("forms").is_some() {
             info["trust"] = json!(self.trust);
         }
     }
@@ -1271,7 +1305,7 @@ fn approves(trust: &Trust, seal: &Seal, by: &str) -> Result<bool, Diagnostic> {
 pub fn create(
     root: &Path,
     kind: &str,
-    name: &str,
+    name: Option<&str>,
     inputs: &[String],
     key: Option<&Path>,
     expect: Option<&str>,
@@ -1288,6 +1322,17 @@ pub fn create(
             "Only aivk contract record takes --input.",
         ));
     }
+    // `aivk contract seal` alone is about every form but those of the services
+    // outside. A folder with a project in the place of the name is that project.
+    let elsewhere = name.map(Path::new).filter(|path| {
+        path.join(MANIFEST).is_file() && !root.join(place(&path.to_string_lossy(), FORM)).is_file()
+    });
+    if kind == SEAL && (name.is_none() || elsewhere.is_some()) {
+        return approve::seal(elsewhere.unwrap_or(root), key, expect);
+    }
+    let Some(name) = name else {
+        return Err(Diagnostic::project("U000", format!("Name what aivk contract {kind} is about. {USES}")));
+    };
     match (kind, key) {
         ("key", Some(file)) => return trust::generate(name, file),
         ("key", None) => {
@@ -1310,11 +1355,10 @@ pub fn create(
         "show" => return reply::show(root, name),
         _ => {}
     }
-    Err(Diagnostic::project(
-        "U000",
-        "Write aivk contract seal NAME, record NAME.CALL.SAMPLE, show NAME.CALL.SAMPLE, fill NAME or key HOLDER. aivk form outbound/NAME lists and fills a destination with its calls.",
-    ))
+    Err(Diagnostic::project("U000", USES))
 }
+
+const USES: &str = "Write aivk contract seal NAME for a service outside, seal alone for every other form, record NAME.CALL.SAMPLE, show NAME.CALL.SAMPLE, fill NAME or key HOLDER. aivk form outbound/NAME lists and fills a destination with its calls.";
 
 /// A form of a service with some of its values given, for the tests.
 #[cfg(test)]
@@ -1847,7 +1891,7 @@ reply = "Page"
         let form = root.join(place("gateway", FORM));
         fs::write(&form, FORMS).unwrap();
         fs::write(root.join(place("gateway", TYPES)), DATA).unwrap();
-        create(root, SEAL, "gateway", &[], None, None).ok().unwrap();
+        create(root, SEAL, Some("gateway"), &[], None, None).ok().unwrap();
         let manifest = fs::read_to_string(root.join(MANIFEST)).unwrap();
         let contracts = Contracts::read(root, manifest).ok().unwrap();
         let beside = crate::project::Beside {

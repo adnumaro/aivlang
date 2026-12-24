@@ -186,6 +186,12 @@ impl Trust {
         format!("aiv/approval/v2 {} {seal} {program}", self.project)
     }
 
+    /// The text that an approver signs for every form that is not of a service
+    /// outside. It says nothing about the program.
+    pub fn contracts(&self, seal: &str) -> String {
+        format!("aiv/contracts-approval/v1 {} {seal}", self.project)
+    }
+
     /// Sign with a key that this environment lists for the role, so a wrong key
     /// is found by its holder and not by a deployment.
     pub fn sign(&self, role: Role, key: &Key, message: &str) -> Result<String, Diagnostic> {

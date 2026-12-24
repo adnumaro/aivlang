@@ -233,4 +233,59 @@ Then they activate the directory with `aivk grants`, as after any change of role
 
 The repository also has an optional program, the *issuer*, with which a second person issues the directory. The service then answers only while the operator, who activates the directory, and that second person, who issues it, agree on the same one. A [chapter of the product book](https://github.com/adnumaro/aivlang/blob/v{{version}}/docs/research/issuer.md) describes it.
 
-@checks tools/cli/tests/access_offline.rs, tools/cli/tests/access_roles.rs, just publication-check
+## Signing the rules
+
+A form is no text, so a review of the repository cannot show that a field went from the owner to every member. If an operator names the keys that count, as for [an outside service](contracts.md#signing), the Kit asks for a signature under these forms too. It is one signature for the whole project. Alice creates her keys, and the operator writes the public one down. `PUBLIC` stands for the key that the first command prints:
+
+```run
+aivk contract key alice --key alice.key
+```
+
+```output
+Created alice.key · Only its holder may read it.
+Public half, for the trust file of an operator: alice …
+```
+
+```text trust.txt
+project shop
+approver alice PUBLIC
+```
+
+`aivk contract seal` without the name of a service shows what the forms grant, a line for each value. A field that belongs to the owner alone grants nothing, so it is not there:
+
+```run
+AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key
+```
+
+```output
+Review · every form but those of outside services · your first approval, so all of it
+  + access/chapter content=editor
+  + access/chapter publish.field=status
+  + access/chapter publish.minimum=2
+  + access/chapter status=member
+  + access/chapter title=member
+The review has 6 lines above this one. If you see fewer, your view is cut: write it to a file and read all of it.
+...
+Nothing is signed. To approve exactly this, add --expect …
+```
+
+Alice repeats the command with the option from the last line. `DIGEST` stands for its value. The lines and her signature go into `contracts/project.seal`, which is text and belongs in the repository:
+
+```run
+AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key --expect DIGEST
+aivk form access/chapter content=member --project shop
+AIV_TRUST_FILE=$PWD/trust.txt aivk build shop
+```
+
+```output
+Signed contracts/project.seal · alice …
+access/chapter · 3 of 3 filled.
+U006 · contracts/project.seal · The forms are not as they were approved:
+  - access/chapter content=editor
+  + access/chapter content=member
+  Undo what you did not mean. An operator reviews the forms with aivk contract seal --key FILE.
+```
+
+The signature is about the forms and not about the program, so a change of the source needs no new one. Without `AIV_TRUST_FILE` the Kit asks for no signature here. An operator sets that variable where the program is built and started. The seal also helps if an editor has damaged a form: the message then has the command that fills it again with the approved values.
+
+@checks tools/cli/tests/access_offline.rs, tools/cli/tests/access_roles.rs, tools/cli/tests/project_seal.rs, just publication-check

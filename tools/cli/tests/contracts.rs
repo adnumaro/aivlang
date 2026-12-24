@@ -2815,6 +2815,13 @@ impl Operator {
         let expect = review.split("--expect ").last().unwrap().trim();
         let (ok, said) = self.run(root, &[&args[..], &["--expect", expect]].concat());
         assert!(ok && said.starts_with("Signed "), "{said}");
+        // Every other form of the project has one signature of its own.
+        let args = ["contract", "seal", "--key", &key];
+        let (ok, all) = self.run(root, &args);
+        assert!(ok, "{all}");
+        let expect = all.split("--expect ").last().unwrap().trim();
+        let (ok, said) = self.run(root, &[&args[..], &["--expect", expect]].concat());
+        assert!(ok && said.starts_with("Signed "), "{said}");
         review
     }
 }

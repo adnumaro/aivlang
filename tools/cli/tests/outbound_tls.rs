@@ -288,9 +288,17 @@ impl Operator {
 
     /// Read what the key would sign, and sign that.
     fn approve(&self, root: &Path, name: &str) -> String {
+        let review = self.sign(root, &[name]);
+        // Every other form of the project has one signature of its own.
+        self.sign(root, &[]);
+        review
+    }
+
+    fn sign(&self, root: &Path, name: &[&str]) -> String {
         let seal = |more: &[&str]| {
             let out = Command::new(KIT)
-                .args(["contract", "seal", name])
+                .args(["contract", "seal"])
+                .args(name)
                 .arg(root)
                 .args(["--key", &self.file("alice")])
                 .args(more)

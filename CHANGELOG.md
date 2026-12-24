@@ -29,6 +29,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A function that moves amounts between balances has a form in place of the table `[transitions]`. `aivk form transitions/inventory balances=free,held,sent` says which numbers are balances, and `contracts/transitions/inventory.aivl` has all of them, as `State(free Int, held Int, sent Int, revision Int)` and `StepInput(action Int, qty Int)`. A contract that fixes the move adds `amount=qty by=action routes='1 free->held'`. `aivc` reads the same files.
 
+- One signature covers every form that is not of an outside service. `aivk contract seal --key FILE` without a name shows what the forms grant, a line for each value, and writes the lines and the signature into `contracts/project.seal`. That file is text, so a pull request shows that `access/page draft` went from `editor` to `member`. `aivk build`, `aivk run`, `aivk bundle` and `aivk serve` ask for it only where `AIV_TRUST_FILE` is set. If a form is damaged, the message has the command with the approved values.
+
 - If a form is still open, the message has the command that fills it, as in `Fill it with aivk form collections/books limit=..`
 
 ## 0.3.0-dev.28

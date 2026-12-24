@@ -867,7 +867,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A recording has something else there. Run aivk contract fill NAME: it takes a value that sits under another key. If the type is wrong, correct it in NAME.aivl. If the place is wrong, give it with aivk form outbound/NAME TYPE.FIELD=PLACE. Declare only what the program reads."
         }
         "U006" => {
-            "The seal records what an operator approved: where the program connects, what it sends, and each claim about the provider that no recording shows. Restore each named value or drop the claim. If you need the change, stop and ask. The approval is not yours to give."
+            "The seal records what an operator approved: where the program connects, what it sends, and each claim about the provider that no recording shows. Restore each named value or drop the claim. contracts/project.seal has what every other form grants, a line for each value. If you need the change, stop and ask. The approval is not yours to give."
         }
         "U007" => {
             "Restore the sealed sample as it was. A new recording needs no approval, so it can stand beside it. To remove one, stop and ask."
@@ -882,7 +882,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk contract record sends one real request, so an operator decides when. If the message says that the request left, the provider may have acted. Look there before you send it again. Never write the reply by hand as recorded."
         }
         "U011" => {
-            "Only an operator's environment approves, and an approval covers the contracts and every file of the program. AIV_TRUST_FILE names an absolute path outside the project's repository with the lines project NAME, approver NAME KEY and recorder NAME KEY, and approvals N if one is not enough. As an author, stop and ask. Never make a key for yourself to pass."
+            "Only an operator's environment approves. The approval of an outside service covers its contract and every file of the program, and aivk contract seal without a name covers every other form. AIV_TRUST_FILE names an absolute path outside the project's repository with the lines project NAME, approver NAME KEY and recorder NAME KEY, and approvals N if one is not enough. As an author, stop and ask. Never make a key for yourself to pass."
         }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."

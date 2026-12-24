@@ -1945,6 +1945,15 @@ shipped p result Outcome(Parcel,Nil) = case result
                 .args(["--expect", expect]),
         );
     }
+    // Every other form of the project has one signature of its own.
+    let own = || {
+        let mut seal = contract(&["seal"]);
+        seal.arg(&root).arg("--key").arg(&key);
+        seal
+    };
+    let review = done(&mut own());
+    let expect = review.split("--expect ").last().unwrap().trim();
+    done(own().args(["--expect", expect]));
     // The approval is of this program and of no other.
     let adapter = root.join("src/adapter.aivl");
     let code = fs::read_to_string(&adapter).unwrap();
