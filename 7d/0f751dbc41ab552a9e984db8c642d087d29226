@@ -1,0 +1,65 @@
+docs/research/README.md
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 32
+docs/research/roadmap.md
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 3
+docs/guide/pages/repairing-a-project.md
+  s_d592aee6f8e30d::t_01b278c97f67f7 67
+docs/research/tour.md
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 3
+docs/guide/pages/effects.md
+  s_d592aee6f8e30d::t_01b278c97f67f7 169,193,200
+pages/render.mjs
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 5,166
+  s_d592aee6f8e30d::t_01b278c97f67f7 7,167,171
+README.md
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 5
+Cargo.toml
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 8
+packages/postgres/README.md
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 3
+CHANGELOG.md
+  s_d592aee6f8e30d::t_01b278c97f67f7 7,9,13
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 5
+docs/research/handoff.md
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 28
+pages/versions.json
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 2
+docs/research/current.md
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 3
+  s_d592aee6f8e30d::t_01b278c97f67f7 5
+docs/research/status.md
+  s_d592aee6f8e30d::t_01b278c97f67f7 9,11
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 3,7
+pages/README.md
+  s_d592aee6f8e30d::t_084c1f66b2a5cb 69
+Cargo.lock
+  s_d592aee6f8e30d::t_f11564ac8954fd 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+docs/guide/live.json
+  s_d592aee6f8e30d::t_6cde5aaa3c7a46 2-16
+docs/research/Aiv-tour.sha256
+  s_d592aee6f8e30d::t_a47e06e46d2b3f 1
+docs/research/Aiv.sha256
+  s_d592aee6f8e30d::t_33b8aec7e01fd2 1
+docs/research/tour/adapter-evidence.json
+  s_d592aee6f8e30d::t_c1648b444689c2 2
+docs/research/tour/evidence.json
+  s_d592aee6f8e30d::t_74e597cc0ab5fa 2-3
+docs/research/tour/native-evidence.json
+  s_d592aee6f8e30d::t_b553908e40b1d7 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d0f751dbc41ab552a9e984db8c642d087d29226",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
