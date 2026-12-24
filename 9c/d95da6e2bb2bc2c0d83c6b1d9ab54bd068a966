@@ -1,0 +1,75 @@
+docs/guide/pages/basic-types.md
+  s_99de0b69f91ee2::t_f0eff1cc2b7bf0 92,106
+docs/research/tour.md
+  s_99de0b69f91ee2::t_f725aaa7eea746 3
+  s_99de0b69f91ee2::t_f0eff1cc2b7bf0 47
+docs/research/README.md
+  s_99de0b69f91ee2::t_f725aaa7eea746 32
+docs/guide/modules/kernel.md
+  s_99de0b69f91ee2::t_f0eff1cc2b7bf0 55,73
+README.md
+  s_99de0b69f91ee2::t_f725aaa7eea746 5
+pages/versions.json
+  s_99de0b69f91ee2::t_f725aaa7eea746 2
+docs/guide/pages/repairing-a-project.md
+  s_99de0b69f91ee2::t_f0eff1cc2b7bf0 62
+Cargo.toml
+  s_99de0b69f91ee2::t_f725aaa7eea746 8
+docs/research/status.md
+  s_99de0b69f91ee2::t_f725aaa7eea746 3,7,9
+  s_99de0b69f91ee2::t_f0eff1cc2b7bf0 11
+pages/README.md
+  s_99de0b69f91ee2::t_f725aaa7eea746 69
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_f725aaa7eea746 3
+packages/postgres/README.md
+  s_99de0b69f91ee2::t_f725aaa7eea746 3
+docs/research/handoff.md
+  s_99de0b69f91ee2::t_f725aaa7eea746 28
+docs/research/current.md
+  s_99de0b69f91ee2::t_f725aaa7eea746 3,5
+pages/render.mjs
+  s_99de0b69f91ee2::t_f0eff1cc2b7bf0 7,167,171
+  s_99de0b69f91ee2::t_f725aaa7eea746 5,166
+CHANGELOG.md
+  s_99de0b69f91ee2::t_f725aaa7eea746 5,7
+  s_99de0b69f91ee2::t_f0eff1cc2b7bf0 9,11-13,17,19
+Cargo.lock
+  s_99de0b69f91ee2::t_ef9c2aed13dbe1 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+docs/guide/live.json
+  s_927dc2fa08c7af::t_389e6dc338ba08 2-16
+docs/research/Aiv-tour.sha256
+  s_927dc2fa08c7af::t_7cb20a8f1c9064 1
+docs/research/Aiv.sha256
+  s_927dc2fa08c7af::t_f303185dae9de5 1
+docs/research/tour/adapter-evidence.json
+  s_99de0b69f91ee2::t_f5c59152680c6b 2
+docs/research/tour/evidence.json
+  s_99de0b69f91ee2::t_27a39b1f2c263a 2-3,533,536,599,680,686,689,967,969-970,995,1012,1088,1233,1271,1420,1422-1423,1441,1885,2035,2285,2409,2412,2458
+docs/research/tour/native-evidence.json
+  s_99de0b69f91ee2::t_2a0eddd7df948b 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9cd95da6e2bb2bc2c0d83c6b1d9ab54bd068a966",
+  "prompts": {},
+  "sessions": {
+    "s_927dc2fa08c7af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f7341925-8a4b-46e4-bf62-fe6dedb20a8a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
