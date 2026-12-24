@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.25',
+  version: '0.3.0-dev.26',
   status: 'Development build',
-  notesDigest: '1ef8e8604c4f1984508ff86ea35e847b8c1204d7ddf482402ce346616a91b2fa'
+  notesDigest: '3504e37eecacd2637af3ffb71b630f755dd25f9f01320dde9bce36c485cf939c'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>A value is computed once</h3>
-        <p>In Aiv a definition without parameters is a value, such as <code>fares = fill(1000, dict.new)</code>. From this version on a built program computes such a value once, at its first use, and every later use finds it. That holds for a definition without effects, on the Erlang virtual machine, in a JavaScript client and on Linux ARM64. Until now a program computed many of these values again at each use. In an example of the repository, a loop over a thousand orders uses a table of a thousand fares by its name. The program made 1,000,000 insertions there, and now it makes 1,000. No source has to change. The page <a href="docs/what-is-computed-and-when.html">What is computed and when</a> has the rule and the costs.</p>
+        <h3>One process computes a value</h3>
+        <p>In Aiv a definition without parameters and without effects is a value, and a built program computes it once, at its first use. On the Erlang virtual machine this now also holds when many processes reach that first use at the same moment. One process computes the value, the others wait, and all of them go on with it. Until now each of them computed it, so a thousand requests that arrived together when a service started built the same table a thousand times. The Kit is <code>aivk</code>, the command-line tool of Aiv. It no longer ends with a panic message when the program that reads its output stops early, as in <code>aivk build shop | head -1</code>. Now the command finishes its work and then ends with the status 141. If it has a question that it could not print, it stops before it changes a file.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>A program keeps such a value until it ends, and nothing removes it. A later use looks the value up. That took between 23 and 30 nanoseconds in our measurement, and a constant took 1. Processes that reach the first use at the same moment each compute the value. If JavaScript code changes an object that a client returned, it changes the kept value, and every later use sees the change. After the upgrade, the owner of a service with <code>[web.ui]</code> has to activate its directory of people again with <code>aivk grants</code> if the program has such a value. Until then the service refuses every request.</p>
+        <p>A value whose computation never ends keeps one processor core busy until the program ends, and every use waits for it. The first use of a value starts a process. In our measurement the first uses of 10,000 small values took 40 milliseconds together, and they took 10 before. If the code of a value fails, every process that waits gets the failure, and its list of calls no longer shows who used the value. A built program that prints after its reader has closed the output still fails with a stack trace of Erlang.</p>
       </div>
     </div>
   </div>

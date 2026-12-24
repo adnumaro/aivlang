@@ -2,13 +2,13 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.26
 
 - On the Erlang virtual machine, a value is computed once even if many processes reach its first use at the same moment. One process computes it, the others wait, and all of them go on with the one value. Until now each of them computed it. A thousand requests that arrive together when a service starts no longer build the same table a thousand times. The page [What is computed and when](docs/guide/pages/what-is-computed-and-when.md) has an example.
 
 - The computation has a process of its own. If a service ends the request that needed the value first, the computation goes on, and a later request finds the value. Until now such a value was never ready if it took longer than the second that a request has.
 
-- If the computation fails, every process that waits for it gets the failure, and the program keeps nothing. The list of calls in the failure ends at the definition and no longer shows who used the value.
+- If the code of a value fails, every process that waits for the value gets the failure, and the program keeps nothing. The list of calls in the failure ends at the definition and no longer shows who used the value.
 
 - Two values that need each other now fail with `needs_itself` and the name of one of them. Until now such a program ran until its memory or its time ended.
 
@@ -18,7 +18,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk check-rule` and `aivk check-targets` count the work of the values that a rule waits for as work of the rule. So a rule with an endless value still stops at the limit.
 
-- `tools/cli/tests/fixtures/definitions.escript` can count how often many uses at the same moment call a function.
+- `tools/cli/tests/fixtures/definitions.escript` can count the calls of a function when many processes use a value at the same moment.
 
 - The Kit no longer ends with a panic message of Rust when the program that reads its output stops early, as in `aivk build shop | head -1`. The command finishes its work and then ends with the status 141, as other command-line tools do. Until now `aivk build` could stop after it had corrected one of several files, and it left the old program in the `build` folder. A refused command keeps the status 1. If the output cannot be written for another reason, such as a full disk, the Kit says so and ends with 1. The same holds for `aivc`.
 
@@ -26,7 +26,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Two limits remain. The Kit cannot tell whether anybody read a line that the pipe had already taken. And a program that prints after its reader has closed the output still fails with a stack trace of Erlang. After it, `aivk run` prints `R001 · The program exited with exit status: 127.` and ends with 1.
 
-- The helps for `E201` and `E208` say which call of the path to remove and why. The path of `E201` starts at the exported function, and its last call is where the effect comes from. The path of `E208` starts at the private function that the question is about, and its first call is where that function gets the effect.
+- The help texts for `E201` and `E208` say which call of the path to remove and why. The path of `E201` starts at the exported function, and its last call is where the effect comes from. The path of `E208` starts at the private function that the question is about, and its first call is where that function gets the effect.
 
 ## 0.3.0-dev.25
 

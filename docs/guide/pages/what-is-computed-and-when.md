@@ -95,11 +95,11 @@ price.fares is computed once
 price.fares calls aiv/dict.insert 3 times
 ```
 
-The first use computes the value and keeps it, and every later use finds it. `fares` needs a call. `label` only names two other definitions, and that is enough: every definition that is not written out is computed once.
+The first use computes the value and keeps it, and every later use finds it. `fares` needs a call. `label` only names two other definitions, and that is enough: every definition without parameters and without effects that is not written out is computed once.
 
 A definition with an effect is not one of these values, and that is also true while its header does not say the effect. We look at one [below](#a-name-that-changes).
 
-The last question has a `=`. It counts how often the first use of the name before the `=` calls the function after it. The `/3` is the number of parameters of `dict.insert`, and not a number of calls. The answer `is computed once` above says that a second use called nothing and gave the same value.
+The last argument of the command has a `=`. It asks how often the first use of the name before the `=` calls the function after it. The `/3` is the number of parameters of `dict.insert`, and not a number of calls. The answer `is computed once` above says that a second use called nothing and gave the same value.
 
 The rule does not depend on the module. `heading` in `main` names the title of `price`, and it is computed once too:
 
@@ -112,7 +112,7 @@ main.heading is computed once
 main.heading calls price.title 1 time
 ```
 
-All processes of the program share the value. If several of them reach the first use at the same moment, one process computes the value and the others wait for it. We let 100 processes ask for the dictionary at once, and we count how often all of them together call `dict.insert`:
+All processes of the program share the value. If several of them reach the first use at the same moment, one process computes the value and the others wait for it. We let 100 processes ask for the dictionary at once, and we count how often all of them together call `dict.insert`. `*100` after a name stands for the 100 processes, and the quotes keep the shell from reading the `*`:
 
 ```run
 escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escript 'price.fares*100' 'price.fares*100=aiv/dict.insert/3'
@@ -129,9 +129,9 @@ The program computes the value in a process of its own, and not in the one that 
 
 ## When a value fails
 
-If the computation fails, every process that waits for it gets the same failure. The program keeps nothing, and the next use starts again. The list of calls that Erlang prints with the failure ends at the definition. It does not show who used the value.
+If the code of a value fails, every process that waits for the value gets the same failure. The program keeps nothing, and the next use starts again. The list of calls that Erlang prints with the failure ends at the definition. It does not show who used the value.
 
-The process that computes can also be ended, for example because it needs more memory than it may use. Then a process that waits has the value computed again. It tries that once.
+The process that computes can also be ended from outside, for example because it needs more memory than it may use. That is no failure of the code. Each process that waits then has the value computed once more, and it fails if that computation is ended too.
 
 Two values that need each other can never be ready:
 
@@ -317,8 +317,8 @@ left!Read = case store.get("seats")
 ## What it costs
 
 - The first use waits for the whole computation. In a service, that is every request that needs the value before it is ready.
-- A service limits the memory of each request, and the value has to fit in the limit of the request that needs it first. If it does not fit, the request fails.
-- If the computation of a value never ends, every use waits for it, and one processor core stays busy until the program ends. The first run that uses the value shows it, because nothing that a user sends can change the value.
+- A service limits the memory of each request, and the value has to fit in the limit of the request that needs it first. If it does not fit, the computation is ended. Each request that waits has the value computed once more, and it fails if that computation is ended too.
+- If the computation of a value never ends, every use waits for it, and one processor core stays busy until the program ends. Nothing that a user sends can change the value, so this happens in the first run that uses it.
 - The value stays in memory until the program ends. Nothing removes it, and a value that is used once stays too.
 - A kept value that holds another one has a copy of it. If `pair` is `#(fares, 1)`, the program keeps the dictionary twice.
 - A later use looks the value up. On a Mac with OTP 29 that took between 23 and 30 nanoseconds, and a constant took 1. If a loop uses the value millions of times, take it once before the loop and pass it to the loop as a parameter.

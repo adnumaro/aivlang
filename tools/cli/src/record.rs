@@ -51,6 +51,10 @@ impl Record {
 
     /// Two commands can run at once, so the file appears whole or not at all.
     pub(crate) fn write(&self, root: &Path) {
+        // A command that changes nothing leaves the file alone, for a tool that watches the folder.
+        if Self::read(root).as_ref() == Some(self) {
+            return;
+        }
         let build = root.join("build");
         let rest: Vec<u8> = self.0.iter().flatten().copied().collect();
         let write = || -> std::io::Result<()> {

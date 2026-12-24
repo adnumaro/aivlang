@@ -104,7 +104,7 @@ The Kit prints JSON on a single line. In these guides we break it into several, 
 
 When a command fails it ends with a status other than zero, so a script notices too.
 
-You can pass the output to a tool that reads only a part of it, as in `aivk build shop | head -1`. If that tool closes the output before the command has printed everything, the command still finishes its work, so your files are whole. It then ends with the status 141, as other command-line tools do.
+You can pass the output to a tool that reads only a part of it, as in `aivk build shop | head -1`. If that tool closes the output before the command has printed everything, the command still finishes its work, so your files are whole. It then ends with the status 141, as other command-line tools do. A command that refuses the program still ends with 1. There is one exception to the finished work. If the Kit has a [question about a new effect](effects.md#when-a-private-function-does-not-say-it) and cannot print it, `aivk build`, `aivk bundle` and `aivk run` stop before they change a file or start the program, and the next command asks the question.
 
 ## In the other guides
 
