@@ -85,7 +85,10 @@ td:first-child { min-width: 128px }
 .file { padding: 9px 22px; border-bottom: 1px solid #ffffff20; font: 13px/1.4 var(--mono); color: #c5dcd5 }
 .result { background: #1c3e3a; padding: 12px 22px 14px }
 .result + .result { border-top: 1px solid #ffffff1c }
-.result pre { padding: 0 }
+.result pre { padding: 0; overflow-x: auto }
+/* A message quotes a line of the program and puts a ^ below it. Long text wraps, but never before
+   the 43 characters of the longest quoted line. pages/browser-check.js looks for a longer one. */
+.result code { display: block; width: max-content; max-width: max(100%, 43ch) }
 .result span { display: block; font: 600 11px/1.6 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: #a5e6ca }
 .refused span { color: #ffb79c }
 .copy { position: absolute; top: 9px; right: 10px; font-size: 13px; line-height: 1; color: #d7eae3; background: var(--deep); padding: 7px 8px; border-radius: 5px; opacity: 0 }
@@ -114,8 +117,9 @@ td:first-child { min-width: 128px }
   .tabs, .filter { margin-right: 0 }
   :root.ready { scroll-padding-top: calc(var(--aiv-site-height) + 78px) }
   main { padding: 24px 0 48px }
-  .example pre { padding: 16px }
-  .result { padding-inline: 16px }
+  .example pre { padding: 16px 12px }
+  .result { padding-inline: 12px }
+  .result code { font-size: 12px }
   .result pre { padding: 0 }
 }
 @media print { #menu, .copy, .near { display: none } .frame { display: block } }

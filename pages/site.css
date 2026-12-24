@@ -202,7 +202,10 @@ footer a { font-size: 14px }
 .example :focus-visible { outline: 3px solid #bf4a1f; outline-offset: -4px }
 .example .string { color: #dded9e } .example .value { color: #d0baff } .example .keyword { color: #ffa98a } .example .call { color: #89e6d5 }
 .result { background: #1c3e3a; padding: 12px 22px 14px }
-.result pre { padding: 0 }
+.result pre { padding: 0; overflow-x: auto }
+/* A message quotes a line of the program and puts a ^ below it. Long text wraps, but never before
+   the 43 characters of the longest quoted line. pages/browser-check.js looks for a longer one. */
+.result code { display: block; width: max-content; max-width: max(100%, 43ch) }
 .result > span { display: block; font: 600 11px/1.6 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: #ffb79c }
 .start { padding-block: 46px }
 .start .release { grid-template-columns: repeat(3, 1fr); row-gap: 28px }
@@ -238,6 +241,10 @@ footer a { font-size: 14px }
 .archive .wrap > .pagination { justify-content: center; border-top: 1px solid #b9cac0; padding-top: 22px }
 @media (max-width: 760px) {
   .sample { grid-template-columns: 1fr }
+  .example pre { padding: 16px 12px }
+  .result { padding-inline: 12px }
+  .result pre { padding: 0 }
+  .result code { font-size: 12px }
   .start { padding-block: 32px }
   .start .release { grid-template-columns: 1fr 1fr }
   .release { grid-template-columns: 1fr 1fr; gap: 18px 26px; padding-top: 20px }

@@ -47,8 +47,23 @@ async page => {
     }, selector, { timeout: 5000 }).catch(() => verify(false, 'Destination is obscured or offscreen: ' + selector))
   }
 
+  // A message quotes a line of the program and marks the place below it. A quoted line that wraps moves the mark.
+  const marks = () => page.evaluate(() => [...document.querySelectorAll('.result code')].every(code => {
+    const text = code.textContent, end = text.search(/\n *\| *\^/)
+    if (end < 0) return true
+    const line = document.createRange()
+    line.setStart(code.firstChild, text.lastIndexOf('\n', end - 1) + 1)
+    line.setEnd(code.firstChild, end)
+    return new Set([...line.getClientRects()].map(r => Math.round(r.top))).size === 1
+  }))
+
   await page.goto(home)
   await checkHeader(HOME)
+  for (const width of widths) {
+    await resize(width)
+    verify(await marks(), 'A quoted line wraps at ' + width)
+  }
+  await resize(390)
   const latest = await page.locator('.latest .release-id h3').textContent()
   verify(!await page.locator('.study, .version').count(), 'Historical archive leaked onto home')
   verify((await page.locator('.example .result').textContent()).includes('E201'), 'Missing refused program on home')
@@ -80,6 +95,7 @@ async page => {
     for (const width of [320, 390, 801]) {
       await resize(width)
       verify(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Overflow at ' + width)
+      verify(await marks(), 'A quoted line wraps at ' + width)
     }
   }
   await resize(390)
