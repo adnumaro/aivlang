@@ -1,0 +1,62 @@
+compiler/transition/src/form/file.rs
+  s_9fe5af6fc45430::t_ee9d6ce0853c6d 588
+  s_8556525fa5ece8::t_3dfb9e3922023c 19,42-44,94,103-105,109-201,224,228-229,237,260,266-276,330,353,378-379,386,389
+.gitattributes
+  s_8f3ff5ff401ebc::t_4954985a92af23 1-4
+CHANGELOG.md
+  s_8556525fa5ece8::t_bdee52ac6e7e21 21-24
+compiler/transition/src/form.rs
+  s_8f3ff5ff401ebc::t_534a48067c962e 12,189-190,194-195,197-202,233-237,242-252,290-294,663-668,670-681,684-702,706-711,802
+compiler/transition/src/form/merge.rs
+  s_8f3ff5ff401ebc::t_4ad4fb795c1908 1-282
+docs/guide/pages/contracts.md
+  s_8f3ff5ff401ebc::t_bab9e80d9b20bf 283-319
+tools/cli/src/contract.rs
+  s_8556525fa5ece8::t_3829daf8c80cc6 10,37
+tools/cli/src/contract/judge.rs
+  s_8556525fa5ece8::t_6779b1e5317477 165-169
+tools/cli/src/contract/merge.rs
+  s_8556525fa5ece8::t_9bb4be075d56e4 1-159
+tools/cli/src/contract/seal.rs
+  s_8f3ff5ff401ebc::t_e534d199e0bbf0 19,364,447-450
+tools/cli/src/contract/sheet.rs
+  s_8f3ff5ff401ebc::t_06a9150a382659 283-285,331-341,440,709
+tools/cli/src/main.rs
+  s_8f3ff5ff401ebc::t_2cb9810266d7e4 394-396,626,818,822-824
+tools/cli/src/starter.rs
+  s_8f3ff5ff401ebc::t_bb95a2130ca30a 74-76,82
+tools/cli/tests/form_merge.rs
+  s_8f3ff5ff401ebc::t_e1060d7364a236 1-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3554f3036779370efa6ac2a650f6a78524d1aaa7",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_8f3ff5ff401ebc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d037ae46-ac74-4be1-8b72-733ce5f0ae79",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
