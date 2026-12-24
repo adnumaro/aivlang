@@ -1,0 +1,239 @@
+docs/guide/modules/aiv-dict.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-92
+docs/guide/pages/server-rendered-pages.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-92
+docs/guide/live.json
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-17
+docs/guide/modules/aiv-store.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-43
+docs/guide/pages/trust-and-known-limits.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-62,66-72
+  s_9fe5af6fc45430::t_bf1a5de8a33fe4 63-65
+docs/guide/README.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-83
+docs/guide/modules/aiv-external-gleam-string.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-47
+AGENTS.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 5,7,11,13
+docs/guide/pages/functions.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-158
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1
+docs/guide/pages/outside-services.md
+  s_9fe5af6fc45430::t_cb3a7034f19909 117
+  s_9fe5af6fc45430::t_bf1a5de8a33fe4 118
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-116,119-131
+docs/research/current.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 3,7
+docs/research/access.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 5
+docs/guide/pages/deployment.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-126
+docs/guide/pages/repairing-a-project.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-163
+docs/research/tour/evidence.json
+  s_9fe5af6fc45430::t_19aaa7facacdf9 2-3
+docs/guide/modules/aiv-list.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-27
+docs/research/tour/native-evidence.json
+  s_9fe5af6fc45430::t_19aaa7facacdf9 2
+docs/guide/pages/first-web-service.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-161
+docs/guide/pages/reviewing-a-requirement.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-153
+pages/build.mjs
+  s_9fe5af6fc45430::t_19aaa7facacdf9 2,4-5,19,89-99,104,189
+docs/guide/guide.js
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-64
+docs/guide/modules/aiv-outbound.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-18,20-48
+  s_9fe5af6fc45430::t_bf1a5de8a33fe4 19
+docs/guide/pages/patterns-and-guards.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-125
+docs/guide/pages/storage-keys-and-audit.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-118
+pages/versions.json
+  s_9fe5af6fc45430::t_19aaa7facacdf9 2
+pages/README.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 3,11,25,34,52,63,69
+docs/research/tour/adapter-evidence.json
+  s_9fe5af6fc45430::t_19aaa7facacdf9 2
+tools/cli/tests/contract_review.rs
+  s_9fe5af6fc45430::t_1a4831ffa6fc29 850
+README.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 3,5,7,9,12-13,16,18-20,22,24-31,33,35,39,48,55,57,59,61,65,71,73,75,85,87,89,91,98,100,102,104,115,117,119,121-127,129,131,133,135,138,141,144,148
+docs/research/reference.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 3
+docs/guide/pages/what-counts-as-an-assumption.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-66
+docs/guide/modules/aiv-clock.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-33
+docs/guide/pages/effects.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-203
+docs/guide/modules/aiv-flow.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-86
+docs/guide/build.mjs
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-295
+docs/guide/pages/aivk-commands.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-41
+docs/research/Aiv-tour.sha256
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1
+docs/guide/modules/aiv-text.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-95
+docs/guide/pages/learning-on-demand.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-152
+docs/guide/pages/json-and-workers.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-156
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_1a4831ffa6fc29 269
+docs/guide/pages/results-and-errors.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-152
+docs/guide/pages/introduction-to-the-kit.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-113
+docs/research/handoff.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 28
+packages/postgres/README.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 3
+docs/guide/pages/trust-and-verification.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-43
+docs/guide/pages/operators.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-61
+docs/research/roadmap.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 3
+pages/render.mjs
+  s_9fe5af6fc45430::t_19aaa7facacdf9 5,7,93,101-102,108-152,157,166-167,170-171,251,262,266-267
+docs/guide/pages/chains.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-130
+docs/guide/modules/aiv-protocol.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-197
+docs/guide/pages/declaring-types.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-138
+docs/guide/pages/introduction.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-138
+docs/guide/modules/aiv-external-decimal.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-40
+docs/guide/modules/aiv-observe.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-31
+docs/guide/modules/aiv-once-name.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-88
+docs/guide/modules/aiv-machine.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-169
+docs/guide/modules/aiv-json.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-291
+docs/guide/modules/aiv-privacy.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-69
+docs/guide/modules/aiv-tx.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-51
+docs/guide/pages/linux-arm64.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-134
+docs/guide/pages/aiv-toml.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-204
+docs/guide/pages/gleam-and-elixir-packages.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-81
+docs/research/README.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 30
+docs/research/tour.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 3
+pages/site.css
+  s_9fe5af6fc45430::t_19aaa7facacdf9 61-62,155,192-211,243-249,258
+tools/cli/tests/terms.rs
+  s_9fe5af6fc45430::t_19aaa7facacdf9 513-519
+pages/shell.mjs
+  s_9fe5af6fc45430::t_19aaa7facacdf9 3,8-10,42-43,56,58
+docs/guide/pages/editing-one-operation.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-149
+docs/research/linux.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 38,74
+docs/guide/run.mjs
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-237
+docs/research/status.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 3,7,9,11
+  s_9fe5af6fc45430::t_39b09ed0760a2a 15
+justfile
+  s_9fe5af6fc45430::t_19aaa7facacdf9 346-357
+pages/browser-check.js
+  s_9fe5af6fc45430::t_19aaa7facacdf9 11,13-14,19,23,25-26,50-59,61-66,69-105,108,110-111,117-119,134-135,187,192,207
+docs/guide/modules/kernel.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-337
+docs/guide/pages/strings-and-templates.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-104
+tools/cli/src/contract/reply.rs
+  s_9fe5af6fc45430::t_1a4831ffa6fc29 272,274,276
+docs/guide/pages/lists-and-tuples.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-101
+docs/guide/pages/recursion.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-110
+docs/guide/pages/aiv-ui-library.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-92
+docs/guide/pages/transactions-and-votes.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-95
+docs/guide/guide.css
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-126
+docs/guide/pages/cost-and-authorship.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-57
+docs/guide/pages/dictionaries.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-83
+docs/guide/pages/syntax-reference.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-96
+docs/guide/pages/contracts.md
+  s_9fe5af6fc45430::t_cb3a7034f19909 245
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-81,83-86,88,102-126,149,152-214,221-223,225-226,241,244,246-280
+  s_9fe5af6fc45430::t_bf1a5de8a33fe4 82,87,89-101,127-148,150-151,215-220,224,227-240,242-243,281
+docs/guide/modules/aiv-ui.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-63
+CHANGELOG.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 15-27
+  s_9fe5af6fc45430::t_049974baab3774 28
+docs/guide/pages/decisions.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-234
+docs/guide/pages/delivery-and-recovery.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-153
+docs/guide/pages/lists-and-documents.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-198
+docs/guide/pages/diagnostics.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-109
+docs/guide/pages/pattern-matching.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-261
+docs/guide/modules/kernel-forms.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-311
+docs/guide/menu.json
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-73
+docs/guide/modules/aiv-console.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-53
+docs/guide/pages/access-and-roles.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-226
+Cargo.toml
+  s_9fe5af6fc45430::t_19aaa7facacdf9 8
+docs/guide/pages/basic-types.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-156
+docs/guide/pages/records.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-156
+docs/guide/pages/decision-rows-and-case.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-137
+docs/guide/modules/aiv-store-name.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-70
+docs/guide/pages/browser-clients.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-129
+docs/guide/pages/modules-and-permissions.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-287
+docs/guide/pages/operation.md
+  s_9fe5af6fc45430::t_19aaa7facacdf9 1-23
+Cargo.lock
+  s_9fe5af6fc45430::t_04606d1cacb35c 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb273da75c11f556c17f0458d0a66918dd4943db",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
