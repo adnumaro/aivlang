@@ -85,9 +85,7 @@ The original [publication requirements](specification.md) still govern the test.
 
 Each development build carries one checked piece and the small corrections that belong to the same code. A correction does not wait for a piece that is late. It goes out alone, and the piece takes the next number.
 
-**Lessons that are enough.** In the [trial with outside services](evidence.md#nine-authors-and-three-outside-services) an author read the documents of the repository and not the lessons of the Kit. Find out first what each author needed when it opened a document, and what the Kit answers to that need. Change the lessons after that.
-
-**A program whose reader has gone.** A built program that prints after its reader has closed the output, as under `| head -1`, fails with a stack trace of Erlang. Decide what such a program does instead, because the change reaches every built program.
+**Lessons that are enough.** An author should work from [the answers of the Kit](#what-an-author-needs-from-the-kit) and leave the documents closed. The lesson on contracts waits until every contract has its form, or it would be written twice. The rules of a trial must name the Kit alone. Then run a trial with the documents and without them.
 
 **Every contract out of `aiv.toml`.** `aiv.toml` still holds contracts beside configuration: what a module may import and do, who reads each field of a record, what a service offers, and in which state of a record the queue sends a call to an outside service. The contract for an outside service already has [a form of its own](contracts.md), which only the Kit writes. Give every other contract a form that fits it, and leave only configuration in `aiv.toml`.
 
@@ -237,22 +235,20 @@ Keep every deterministic check in the Kit. Use an agent only for the remainder. 
 
 #### What an author needs from the Kit
 
-An author should get what it needs from the Kit and leave the documents closed. [Nine authors](evidence.md#why-the-authors-read-documents-and-not-lessons) did not: documents were 23.1 % of their input. The table gives the most that each change could remove, as a share of that reading. The shares overlap, and no change has been tried.
+An author should get what it needs from the Kit and leave the documents closed. [Nine authors](evidence.md#why-the-authors-read-documents-and-not-lessons) did not: documents were 23.1 % of their input. `aivk teach` names the lessons for each kind of program, lists the functions of Aiv by module and answers the topics that it knows beside an unknown one, and `T001`, `A005` and `aivk discover --name` name a module that is not imported, but no author has worked with any of this yet.
+
+Two changes are left with a share that was counted. "At most" is the share of the reading of documents that each one could remove. The shares overlap.
 
 | Change | Belongs to | At most | Counted reason |
 |---|---|---|---|
 | The rules of an author name the Kit alone, and no document lies in its folder | Conditions of a trial | 100 % | All nine opened the README that their rules named, and the rest followed from it |
-| The lesson on contracts goes from the entry in `aiv.toml` to the finished call, and it comes before the one for a local test server | Lessons | 48.1 % | The two chapters on services. All authors had read the lessons first, so expect much less than this |
-| `aivk teach` names the lessons for each kind of program, in order, and says that they are enough. `aivk new` and the `AGENTS.md` of a new project point there | Output of the Kit | 24.6 % | README and index. Eight of nine opened the README before a lesson had answered |
-| `aivk teach` prints the rules of the syntax itself | Lessons | 20.9 % | The reference chapter. Three authors asked for `--syntax` only after it |
-| A lesson lists the modules of the library with their functions. T001 names the import that is missing, also for a module of the project, and A005 lists every module | Lessons and diagnostics | 5.1 % | Eight of nine looked for a function in the documents. Four called one that does not exist |
-| `aivk teach` answers the names that it knows and says which one it does not | Output of the Kit | Not measured | 8 of 132 requests were refused as a whole |
+| The lesson on contracts goes from the permission of a module to the finished call, and it comes before the one for a local test server | Lessons | 48.1 % | The two chapters on services. All authors had read the lessons first, so expect much less than this |
 
-**Order.** This is our judgement and not a count. Build the library lesson with its two messages first, because the Kit has no answer there today and the need grows with an application. Then let `aivk teach` lead. Every call of every author carries the `AGENTS.md` of a project, so keep what it gains to one sentence. More text in other diagnostics comes last: only 2.1 % of the input for documents was read after an author's first attempt.
+Two [needs without an answer](evidence.md#what-the-kit-answers-today) have no share. No lesson shows the entry of a module in `aiv.toml`, and `aivk discover` finds a function by its types only in modules that are imported. The second one grows with an application.
 
-**Check without a trial.** Keep the needs of that section as a list of commands, each with the words that its answer must hold, and run it with the tests of the Kit. Set a limit in tokens for the lessons of each kind of program. The list of lessons and seven lessons that fit the task of the nine authors have 1,908 tokens together today: `--syntax`, `--contract`, `--alternatives`, `--approval`, `--dict`, `--loops` and `--print`.
+`aivk teach` does not print the rules of the syntax itself, because it would grow from 321 to about 675 tokens and save no step: an author asks for more lessons right after it. Longer diagnostics would remove little, because only 2.1 % of the input for documents was read after an author's first attempt.
 
-**Check with a trial.** Give two groups the same task and Kit, one with the documents and one without. Compare accepted deliveries, failed attempts and all input. Record each question that the Kit refused or answered with `none`. If authors without the documents deliver less often, the lessons lack something, and that record says what.
+**Measure.** Give two groups the same task and Kit, one with the documents and one without. Compare accepted deliveries, failed attempts and all input, and count again what each author reads. Record each question that the Kit refused or answered with `none`. If authors without the documents deliver less often, the lessons lack something, and that record says what.
 
 ### A destination is a reader
 

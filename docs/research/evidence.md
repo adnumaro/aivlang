@@ -149,7 +149,7 @@ The nine authors read 479,401 tokens of documents and 78,325 tokens of lessons a
 | README | 9 | 93,182 | 23.7 % | All nine had read the general help and the list of lessons. One had read a lesson |
 | Reference chapter | 8 | 108,176 | 20.9 % | One had read `aivk teach --syntax`. The Kit of dev.3 has no such lesson |
 | Chapter on contracts | 6 | 49,363 | 8.7 % | All six had read `aivk teach --contract` |
-| Language tour, its list of functions, chapter on the language | 7 | 29,535 | 5.1 % | No lesson lists the functions of the library |
+| Language tour, its list of functions, chapter on the language | 7 | 29,535 | 5.1 % | No lesson listed the functions of the library |
 | Files of the examples | 7 | 7,229 | 1.4 % | |
 | Index of the book, Aiv today, changelog | 6 | 3,969 | 0.9 % | |
 
@@ -158,8 +158,8 @@ We see five causes.
 1. **The rules of the trial named the documents beside the lessons.** They told an author to learn from the Kit. The next line gave the address of the repository and the command that fetches the README, as [the rules](../../bench/outside-services/prompts/aiv.txt) show. All nine used it. Eight did so in the same step as their first lessons, before any lesson had answered. The other documents are linked from the README or from a document that it links to. Two dev.3 authors fetched the chapter on outbound calls before they had seen a link to it. Its file has the name of the lesson. The instructions of this repository are not the reason: the three authors outside it did not have them, and read between 42,416 and 73,014 tokens of documents.
 2. **The authors read before they tried.** 94.9 % of the document tokens came before the author's first file, form or check. Only 5.1 % came after one, when a message could have been the reason. What is read early is carried by many calls: each of these tokens was paid 15 times on average.
 3. **A document is opened whole.** 37 of the 162 results from documents were longer than 2,000 tokens, and they hold 90.2 % of the tokens. The chapter on outbound calls of dev.12 alone has 23,893 tokens. It also describes queues, attacks and earlier trials. `a12-1` searched it and read parts. That author read 18,906 tokens of documents, the median author 60,742 and `c1` 73,014.
-4. **No lesson says which functions exist.** Eight of the nine looked for one in the documents. Six searched for names such as `aiv/list`, `to_string` and `distinct`, or opened the list of the tour. Two opened an example after the message `distinct_count does not exist`. That function belongs to an example in the reference chapter. Four of the five dev.12 authors who had opened the chapter called it. The one who had not opened it did not.
-5. **The lessons did not settle the question.** `aivk teach` of dev.12 did not list `--syntax`. Three authors asked for it only after the reference chapter, and one never did. No lesson says whether it is all that an author needs. The Kit refused 8 of 132 requests for lessons as a whole because of one name or value in each. Among the names were `imports`, `fields`, `item`, `console` and `case`.
+4. **No lesson said which functions exist.** Eight of the nine looked for one in the documents. Six searched for names such as `aiv/list`, `to_string` and `distinct`, or opened the list of the tour. Two opened an example after the message `distinct_count does not exist`. That function belongs to an example in the reference chapter. Four of the five dev.12 authors who had opened the chapter called it. The one who had not opened it did not.
+5. **The lessons did not settle the question.** `aivk teach` of dev.12 did not list `--syntax`. Three authors asked for it only after the reference chapter, and one never did. No lesson said whether it was all that an author needs. The Kit refused 8 of 132 requests for lessons as a whole because of one name or value in each. Among the names were `imports`, `fields`, `item`, `console` and `case`.
 
 **The documents did not prevent the mistakes.** All six dev.12 authors had opened both chapters on outside services before they filled in a form. All six still put a refused character into a path, twice each.
 
@@ -167,29 +167,33 @@ We see five causes.
 
 #### What the Kit answers today
 
-We put the same needs to the Kit of 0.3.0-dev.26. Sizes are tokens of the printed text in the encoding o200k.
+We put the same needs to the current Kit. Sizes are tokens of the printed text in the encoding o200k.
 
 | Need | Ask | Tokens | Answered |
 |---|---|---|---|
-| Where to begin | `aivk teach` | 238 | In part. It prints a program and the names of 85 lessons, and not which of them belong together |
+| Where to begin | `aivk teach` | 321 | Yes. It prints a program and the lessons for each kind of program, those to read first before the others |
 | The rules of the syntax | `aivk teach --syntax` | 354 | Yes |
+| Which modules Aiv has | `aivk teach --library` | 296 | Yes, with what each one is for |
+| Which functions a module of Aiv has | `aivk teach --library=dict` | 95 | Yes, with their types |
+| Count different values | `aivk teach --dict` | 128 | Yes. The list of modules says that `dict` is for this |
+| Turn a number into text | `aivk check` with `int.to_string(3)` | | Yes. T001 shows the template to write |
+| Use a module that is not imported | `aivk check` with `dict.size(dict.new)` | 56 | Yes. T001 says `main does not import aiv/dict. An operator adds it to imports of main in aiv.toml.` |
+| Which module of the project has a function, by its name | `aivk discover main.label PROJECT --name total` | 26 | Yes. It prints the function with its types, and the import that is missing |
+| The same, by its types | `aivk discover main.label PROJECT --args Int --to Int` | 2 | No. It prints `none` if `main` does not import the module |
 | Describe an outside service | `aivk teach --contract` | 547 | Yes |
 | Which characters a path takes | `aivk form wiki titles.path` | 142 | Yes |
 | Send the same header with every request | `aivk form wiki fixed` | 66 | Yes |
 | Read an object whose keys are data | `aivk teach --alternatives` | 256 | Yes |
-| Count different values | `aivk teach --dict` | 128 | Yes, for an author who knows that `dict` is the name to ask for |
-| Turn a number into text | `aivk check` with `int.to_string(3)` | | Yes. T001 shows the template to write |
-| Which modules and functions the library has | none | | No |
-| Which module of the project has a function | `aivk discover main.label PROJECT --name total` | 2 | No. It prints `none` if `main` does not import the module |
 | Write the entry of a module in `aiv.toml` | none | | No. No lesson shows one |
 
-- **The lessons are short.** All 85 together have 6,900 tokens, less than a third of that one chapter. `aivk teach --help` has 577 tokens and explains two of its options.
-- **The Kit knows its library and does not say so.** `aivk context` and `aivk discover` list only modules that are imported already. For a module that is not, T001 says `main has no module dict. It has console.` and not that `aiv/dict` can be imported. `aivk repair` names that entry of the manifest. A wrong name in `imports` gives A005 with a list of modules, and `aiv/dict` and `aiv/flow` are missing in it.
-- **The same holds for the modules of a project.** With a module `price` in the project that `main` does not import, T001 says `main has no module price.` This need grows with the number of modules, and these small programs could not show it.
+- **The lessons are short.** All 86 together have 7,196 tokens, less than a third of the chapter on outbound calls in dev.12. The lessons to read first for a program that calls an outside service have 1,768. `aivk teach --help` has 613 tokens. It names every lesson and explains two, `--syntax` and `--library`.
+- **The messages lead to a module that is missing.** T001 says the same for a module of the project as for one of Aiv. A wrong name in `imports` gives A005 with every module that a project can import.
+- **A search by types stops at the imports.** The need to find a function of another module grows with the number of modules, and these small programs could not show it.
+- **A test keeps the answers.** [It](../../tools/cli/tests/needs.rs) asks the Kit for 26 needs, most of them from these authors, and fails if an answer lacks its words. It also limits the tokens of the lessons for each kind of program.
 
-**Who has only the Kit.** There is [no installer](../guide/pages/introduction.md#installation) today. A user builds Aiv from the repository and has every document beside it. With the program alone, an author has the lessons, the help and the files of `aivk new`. The file `AGENTS.md` among them has 98 tokens. It names the lesson for one function and the one for an error code, and not `aivk teach` for the language. All nine authors opened it, each after the README. The Kit prints no address of the documentation.
+**Who has only the Kit.** There is [no installer](../guide/pages/introduction.md#installation) today. A user builds Aiv from the repository and has every document beside it. With the program alone, an author has the lessons, the help and the files of `aivk new`. The file `AGENTS.md` among them has 124 tokens and tells an author to learn from `aivk teach` before it opens the documentation. The nine authors opened the file that their Kit had written, each after the README. The Kit prints no address of the documentation.
 
-**What this does not show.** All nine worked on one task with Kits that are older than today's. Their rules allowed the documents, so nobody has shown that an author delivers without them. The [roadmap](roadmap.md#what-an-author-needs-from-the-kit) has the proposals that follow.
+**What this does not show.** All nine worked on one task with older Kits, and their rules allowed the documents. No author has worked with the answers in this table, and nobody has shown that an author delivers without the documents. The [roadmap](roadmap.md#what-an-author-needs-from-the-kit) says what is left to do and to measure.
 
 ### What the trial does not show
 
