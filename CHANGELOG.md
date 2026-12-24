@@ -8,7 +8,7 @@ This version accepts what the Kit already knew how to correct. Until now it refu
 
 - An `if` may have a `return` in each branch. An `if` that returns needs no `else`, because the lines below it say what happens otherwise. `aivk build` writes both as rows. The page [Decision rows and case](docs/guide/pages/decision-rows-and-case.md) has an example.
 
-- The Kit accepts these forms too, and the page [Syntax reference](docs/guide/pages/syntax-reference.md#forms-of-other-languages) lists them with what `aivk build` writes:
+- The Kit accepts these forms too. The page [Syntax reference](docs/guide/pages/syntax-reference.md#forms-of-other-languages) shows for most of them what `aivk build` writes:
   - `Stage::Paid` and `store::find(x)`.
   - `match names with`, and rows such as `[] -> 0` without a `case` in a function with one parameter.
   - Conditions below the arrow of another row, and a last row without its `_ ->`.
@@ -16,7 +16,7 @@ This version accepts what the Kit already knew how to correct. Until now it refu
   - `import store.{find}`, which a build takes away like any other import line.
   - `req@rows([])` for a list in JSON, and `f"$town:d"` for a string.
 
-- A message prints a complete line to write only if the Kit is certain of it. If the author has to decide something, the message says what. For a parameter called `type`, it now says `Choose another one, such as type_.` and no longer prints the line with that name. `aivk repair` still writes it.
+- A message no longer prints a complete line to write if the author still has to decide something. For a parameter called `type`, it now says `Choose another one, such as type_.` and no longer prints the line with that name. `aivk repair` still writes it.
 
 - `"a" + 1` no longer prints a line that turns the number into text, because the author may have wanted to add. The message says that a string is expected there and how a template writes an `Int`.
 
