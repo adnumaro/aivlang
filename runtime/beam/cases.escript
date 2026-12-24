@@ -70,18 +70,31 @@ wait(Pid, Ref) ->
         {Pid, Answers} -> erlang:demonitor(Ref, [flush]), Answers;
         {'DOWN', Ref, process, Pid, _} -> halt(70)
     after 100 ->
-        case process_info(Pid, reductions) of
-            {reductions, Work} when Work > 400000000 -> halt(70);
+        case work(working(Pid)) of
+            Work when Work > 400000000 -> halt(70);
             _ -> wait(Pid, Ref)
         end
     end.
+
+%% The rule and the processes that compute a value for it. The rule does no work while it
+%% waits for one of them.
+working(Pid) ->
+    Waits = case process_info(Pid, monitors) of {_, All} -> All; undefined -> [] end,
+    [Pid | lists:append([working(Other) || {process, Other} <- Waits,
+        process_info(Other, {dictionary, aiv_value}) =/= {{dictionary, aiv_value}, undefined}])].
+
+work(Pids) ->
+    lists:sum([Work || Pid <- Pids, {_, Work} <- [process_info(Pid, reductions)]]).
 
 answer(M, F, Shapes, Type, Input) ->
     case arguments(Shapes, Input, 0, []) of
         {malformed, I} -> #{malformed => I};
         Args ->
             try #{value => web_encode(Type, apply(M, F, Args))}
-            catch _:_ -> #{failed => true}
+            catch
+                %% A value did not fit in the memory of the rule.
+                exit:killed -> halt(70);
+                _:_ -> #{failed => true}
             end
     end.
 

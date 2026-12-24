@@ -112,19 +112,55 @@ main.heading is computed once
 main.heading calls price.title 1 time
 ```
 
-All processes of the program share the value. If several of them reach the first use at the same moment, each one computes it, and then all of them go on with the same one. We let 100 processes ask for the dictionary at once:
+All processes of the program share the value. If several of them reach the first use at the same moment, one process computes the value and the others wait for it. We let 100 processes ask for the dictionary at once, and we count how often all of them together call `dict.insert`:
 
 ```run
-escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escript 'price.fares*100'
+escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escript 'price.fares*100' 'price.fares*100=aiv/dict.insert/3'
 ```
 
 ```output
 price.fares is one value in 100 of 100 processes
+100 uses of price.fares call aiv/dict.insert 3 times
 ```
 
-The answer says that all of them ended with the one value. It does not say how many of them computed it.
+The three calls are those of one computation.
 
-If the computation does not finish, for example because its process runs out of memory, the program keeps nothing. The next use starts again.
+The program computes the value in a process of its own, and not in the one that asked first. So the computation goes on if that one ends. A service ends the code of a request after one second. A value that takes longer fails that request, and it is there for a later one.
+
+## When a value fails
+
+If the computation fails, every process that waits for it gets the same failure. The program keeps nothing, and the next use starts again. The list of calls that Erlang prints with the failure ends at the definition. It does not show who used the value.
+
+The process that computes can also be ended, for example because it needs more memory than it may use. Then a process that waits has the value computed again. It tries that once.
+
+Two values that need each other can never be ready:
+
+```toml
+entry = "main"
+
+[modules.main]
+exports = ["main"]
+imports = ["aiv/console"]
+grants = ["Print"]
+```
+
+```aiv main
+main!Print = print(tide)
+tide = "tide of " <> moon
+moon = "moon of " <> tide
+```
+
+```run
+aivk run shop
+```
+
+```output
+escript: exception error: {needs_itself,aivapp@@main,tide}
+...
+R001 · The program exited with exit status: 127.
+```
+
+`aivapp@@main` is the name that the module `main` has in Erlang. `aivk check` accepts this program, and the first run shows the mistake.
 
 ## Where it counts
 
@@ -280,11 +316,13 @@ left!Read = case store.get("seats")
 
 ## What it costs
 
-- The first use pays for the whole computation. In a service, that is the first request that needs the value.
+- The first use waits for the whole computation. In a service, that is every request that needs the value before it is ready.
+- A service limits the memory of each request, and the value has to fit in the limit of the request that needs it first. If it does not fit, the request fails.
+- If the computation of a value never ends, every use waits for it, and one processor core stays busy until the program ends. The first run that uses the value shows it, because nothing that a user sends can change the value.
 - The value stays in memory until the program ends. Nothing removes it, and a value that is used once stays too.
 - A kept value that holds another one has a copy of it. If `pair` is `#(fares, 1)`, the program keeps the dictionary twice.
 - A later use looks the value up. On a Mac with OTP 29 that took between 23 and 30 nanoseconds, and a constant took 1. If a loop uses the value millions of times, take it once before the loop and pass it to the loop as a parameter.
-- The first uses of 10,000 small values took about 10 milliseconds together. The last one took 1 microsecond, as the first did, and the longest took less than half a millisecond.
+- The first uses of 10,000 small values took about 40 milliseconds together. The last one took 4 microseconds, as the first did, and the longest took about half a millisecond.
 - OTP reserves 1 GB for the constants of all modules and the kept values together. A program that needs more stops. The option `+MIscs` of Erlang reserves more.
 - One list in the source can name about a thousand kept values. The Erlang compiler refuses a longer one, and the Kit reports `B002`. It does the same with a list of more than a thousand calls.
 

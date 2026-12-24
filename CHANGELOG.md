@@ -2,6 +2,24 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- On the Erlang virtual machine, a value is computed once even if many processes reach its first use at the same moment. One process computes it, the others wait, and all of them go on with the one value. Until now each of them computed it. A thousand requests that arrive together when a service starts no longer build the same table a thousand times. The page [What is computed and when](docs/guide/pages/what-is-computed-and-when.md) has an example.
+
+- The computation has a process of its own. If a service ends the request that needed the value first, the computation goes on, and a later request finds the value. Until now such a value was never ready if it took longer than the second that a request has.
+
+- If the computation fails, every process that waits for it gets the failure, and the program keeps nothing. The list of calls in the failure ends at the definition and no longer shows who used the value.
+
+- Two values that need each other now fail with `needs_itself` and the name of one of them. Until now such a program ran until its memory or its time ended.
+
+- A value whose computation never ends keeps one processor core busy until the program ends, and every use waits for it. The memory limit of the request that needs a value first still applies to its computation.
+
+- The first use of a value starts a process, so it takes longer. The first uses of 10,000 small values took 40 milliseconds together, and they took 10 before. A later use takes the same time as before.
+
+- `aivk check-rule` and `aivk check-targets` count the work of the values that a rule waits for as work of the rule. So a rule with an endless value still stops at the limit.
+
+- `tools/cli/tests/fixtures/definitions.escript` can count how often many uses at the same moment call a function.
+
 ## 0.3.0-dev.25
 
 This version changes what a built program does with a definition without parameters. No source has to change.

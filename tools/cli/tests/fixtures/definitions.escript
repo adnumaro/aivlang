@@ -5,7 +5,8 @@
 %% program computes it once or at each use.
 %% MODULE.NAME=MODULE.CALLEE/ARITY prints how often the first use calls that function.
 %% MODULE.NAME*N lets N processes use the name at the same moment. It prints whether all of
-%% them hold the one value that the program keeps.
+%% them hold the one value that the program keeps. MODULE.NAME*N=MODULE.CALLEE/ARITY prints
+%% how often all those uses together call that function.
 -mode(compile).
 
 main([File | Asked]) ->
@@ -24,33 +25,38 @@ load(Name, Beam) ->
 forget() -> [persistent_term:erase(Key) || {{aiv_value, _, _} = Key, _} <- persistent_term:get()].
 
 answer(One, Modules) ->
-    case string:lexemes(One, "=*") of
-        [Name, Callee] ->
-            {Module, Function} = definition(Name),
-            case lists:member($*, One) of
-                true -> together(Name, Module, Function, list_to_integer(Callee));
-                false ->
-                    [Path, Arity] = string:split(Callee, "/", trailing),
-                    {Other, Called} = target(Path),
-                    use(Module, Function, Modules),
-                    Count = count(Other, Called, list_to_integer(Arity)),
-                    io_lib:format("~s calls ~s ~p ~s", [Name, Path, Count, case Count of 1 -> "time"; _ -> "times" end])
-            end;
-        [Name] ->
-            {Module, Function} = definition(Name),
-            First = use(Module, Function, Modules),
-            Before = calls(Modules),
-            Second = use(Module, Function, Modules),
-            Again = calls(Modules) - count(aiv_value, kept, 2),
-            Same = Again =:= 0 andalso erts_debug:same(First, Second),
-            io_lib:format("~s ~s", [Name, case Same of
-                true when Before =:= 0 -> "is a constant";
-                true -> "is computed once";
-                false -> "is computed at each use"
-            end])
+    case string:split(One, "=") of
+        [Uses, Callee] ->
+            [Path, Arity] = string:split(Callee, "/", trailing),
+            {Other, Called} = target(Path),
+            restart(Modules),
+            Who = case string:split(Uses, "*") of
+                [Name, N] -> together(Name, list_to_integer(N)), [N, " uses of ", Name, " call"];
+                [Name] -> {Module, Function} = definition(Name), Module:Function(), [Name, " calls"]
+            end,
+            Count = count(Other, Called, list_to_integer(Arity)),
+            io_lib:format("~s ~s ~p ~s", [Who, Path, Count, case Count of 1 -> "time"; _ -> "times" end]);
+        [_] -> about(string:split(One, "*"), Modules)
     end.
 
-together(Name, Module, Function, N) ->
+about([Name, N], _) ->
+    io_lib:format("~s is one value in ~b of ~s processes", [Name, together(Name, list_to_integer(N)), N]);
+about([Name], Modules) ->
+    {Module, Function} = definition(Name),
+    First = use(Module, Function, Modules),
+    Before = calls(Modules),
+    Second = use(Module, Function, Modules),
+    Again = calls(Modules) - count(aiv_value, kept, 2),
+    Same = Again =:= 0 andalso erts_debug:same(First, Second),
+    io_lib:format("~s ~s", [Name, case Same of
+        true when Before =:= 0 -> "is a constant";
+        true -> "is computed once";
+        false -> "is computed at each use"
+    end]).
+
+%% How many of the processes hold the value that the program keeps.
+together(Name, N) ->
+    {Module, Function} = definition(Name),
     Parent = self(),
     Use = fun() -> receive go -> Parent ! {self(), Module:Function()} end end,
     Pids = [spawn_link(Use) || _ <- lists:seq(1, N)],
@@ -58,12 +64,13 @@ together(Name, Module, Function, N) ->
     %% A message copies a value, but not one that the program keeps.
     Values = [receive {Pid, Value} -> Value end || Pid <- Pids],
     Kept = persistent_term:get({aiv_value, Module, Function}),
-    Shared = length([Value || Value <- Values, erts_debug:same(Value, Kept)]),
-    io_lib:format("~s is one value in ~b of ~b processes", [Name, Shared, N]).
+    length([Value || Value <- Values, erts_debug:same(Value, Kept)]).
 
 use(Module, Function, Modules) ->
-    [erlang:trace_pattern({M, '_', '_'}, restart, [call_count]) || M <- Modules],
+    restart(Modules),
     Module:Function().
+
+restart(Modules) -> [erlang:trace_pattern({M, '_', '_'}, restart, [call_count]) || M <- Modules].
 
 %% The use itself is one of the calls that the trace counts.
 calls(Modules) ->

@@ -356,4 +356,49 @@ mod tests {
         assert_eq!(err.offset as usize, code.find("27").unwrap());
         assert!(err.message.contains("String") && err.message.contains("Int"));
     }
+
+    /// The host ends a vote after a second. The computation of a value that the vote was waiting
+    /// for goes on, and the next vote finds the value.
+    #[cfg(feature = "server")]
+    #[test]
+    fn a_value_survives_the_request_that_needed_it_first() {
+        let mut sources = BTreeMap::from([(
+            "main".to_owned(),
+        "main intent state =\n  intent@quantity(0) > limit || state@available(0) < 0 -> Reject(\"short\")\n  _ -> Commit\nlimit = climb(100000000, 0)\nclimb n sum = case n\n  0 -> sum\n  _ -> climb(n - 1, sum + 1)\n".to_owned(),
+        )]);
+        let app = crate::project::check_config(
+            include_str!("../../../examples/reservation/aiv.toml"),
+            &mut sources,
+            &Default::default(),
+        )
+        .unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        crate::runtime::compile(&app, dir.path()).unwrap();
+        // The probe holds the computation back until the host has ended the first vote.
+        let probe = r#"
+            {ok,aiv_entry,Bin} = compile:file("aiv_entry.erl", [binary,export_all]),
+            {module,aiv_entry} = code:load_binary(aiv_entry, "aiv_entry.erl", Bin),
+            Working = fun Find() ->
+                case [Pid || "aiv_value " ++ _ = Name <- [atom_to_list(N) || N <- registered()],
+                             Pid <- [whereis(list_to_atom(Name))], is_pid(Pid)] of
+                    [Pid] -> Pid;
+                    [] -> erlang:yield(), Find()
+                end
+            end,
+            Vote = fun() -> aiv_entry:vote(#{<<"quantity">> => 1}, #{<<"available">> => 2}) end,
+            Self = self(),
+            spawn_link(fun() -> Self ! {first, Vote()} end),
+            Value = Working(),
+            true = erlang:suspend_process(Value),
+            receive {first, failed} -> ok end,
+            End = monitor(process, Value),
+            true = erlang:resume_process(Value),
+            receive {'DOWN', End, process, Value, normal} -> ok end,
+            100000000 = persistent_term:get({aiv_value, 'aivapp@@main', limit}),
+            commit = Vote(),
+            halt().
+        "#;
+        let args = ["-noshell".into(), "-eval".into(), probe.into()];
+        crate::runtime::tool(&app, "erl", dir.path(), &args).unwrap();
+    }
 }

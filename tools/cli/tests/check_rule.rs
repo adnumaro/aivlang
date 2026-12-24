@@ -417,6 +417,24 @@ fn a_rule_that_never_ends_stops_the_check() {
     assert!(error["message"].as_str().unwrap().contains("terminates"));
 }
 
+/// The rule only waits here. The work and the memory of the value count as its own.
+#[test]
+fn a_value_that_never_ends_or_does_not_fit_stops_the_check() {
+    for helpers in [
+        "\nlimit = turn(1)\n\nturn n = back(n + 1)\n\nback n = turn(n)\n",
+        "\nlimit = list.length(count(5000000, []))\n\ncount n all = case n\n  0 -> all\n  _ -> count(n - 1, [n, ..all])\n",
+    ] {
+        let rule = sensible("who.name == expense.author && expense.amount < limit", helpers);
+        let manifest = RULE.replace("imports = ['domain']", "imports = ['domain', 'aiv/list']");
+        let app = "main!Print = print(\"never started\")\n";
+        let dir = project(&manifest, &[("app", app), ("rule", &rule), ("domain", PEOPLE)]);
+        let start = std::time::Instant::now();
+        let error = check(dir.path(), EXPENSES, None, Some("K006"));
+        assert!(error["message"].as_str().unwrap().contains("terminates"));
+        assert!(start.elapsed().as_secs() < 50, "The bound of time ended it.");
+    }
+}
+
 #[test]
 fn a_new_effect_grant_differs_from_the_approved_project() {
     let base = decision(SENSIBLE);

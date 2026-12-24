@@ -100,8 +100,9 @@ fn a_definition_is_a_constant_or_computed_once() {
         "shop/prices.inside=aiv/dict.insert/3",
         "shop/prices.named=aiv/dict.insert/3",
         "shop/prices.passed=aiv/dict.insert/3",
-        // Each of them can compute the table, and all of them hold the same one.
+        // All of them hold the same table, and one process has computed it.
         "shop/prices.table*500",
+        "shop/prices.table*500=aiv/dict.insert/3",
     ];
     assert_eq!(
         ask(dir.path(), &questions),
@@ -130,6 +131,7 @@ shop/prices.inside calls aiv/dict.insert 1000 times
 shop/prices.named calls aiv/dict.insert 1000 times
 shop/prices.passed calls aiv/dict.insert 1000 times
 shop/prices.table is one value in 500 of 500 processes
+500 uses of shop/prices.table call aiv/dict.insert 1000 times
 "
     );
 }

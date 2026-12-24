@@ -6,32 +6,136 @@
 main(_) ->
     {ok, _, Beam} = compile:file("aiv_value.erl", [binary]),
     {module, aiv_value} = code:load_binary(aiv_value, "", Beam),
-    Key = {aiv_value, m, value},
-    Runs = counters:new(1, []),
-    Fails = fun() -> counters:add(Runs, 1, 1), error(stopped) end,
-    %% A failure is the same each time, and so is a process that ends on the way.
-    [stopped = try aiv_value:kept(Key, Fails) catch error:Why -> Why end || _ <- [1, 2]],
-    2 = counters:get(Runs, 1),
-    Endless = fun() -> aiv_value:kept(Key, fun() -> counters:add(Runs, 1, 1), lists:seq(1, 1000000) end) end,
     [begin
-        {Pid, Ref} = spawn_opt(Endless, [monitor, {max_heap_size, #{size => 10000, kill => true, error_logger => false}}]),
-        receive {'DOWN', Ref, process, Pid, killed} -> ok end
-    end || _ <- [1, 2]],
-    4 = counters:get(Runs, 1),
-    none = persistent_term:get(Key, none),
-    %% The next use computes the value, and the one after it finds it.
-    Computes = fun() -> counters:add(Runs, 1, 1), lists:seq(1, 1000) end,
-    First = aiv_value:kept(Key, Computes),
-    true = erts_debug:same(First, aiv_value:kept(Key, Computes)),
-    5 = counters:get(Runs, 1),
-    %% OTP does nothing when an equal value arrives late.
-    ok = persistent_term:put(Key, lists:seq(1, 1000)),
-    true = erts_debug:same(First, persistent_term:get(Key)),
-    %% What the host stores has a key of another shape.
+        [persistent_term:erase(Key) || {{aiv_value, _, _} = Key, _} <- persistent_term:get()],
+        Test(counters:new(1, [])),
+        [] = working()
+    end || Test <- [fun once/1, fun quick/1, fun failure/1, fun ended/1, fun limit/1, fun left/1, fun cycles/1, fun keys/1]],
+    io:format("ok~n").
+
+-define(KEY, {aiv_value, m, value}).
+
+value(Compute) -> aiv_value:kept(?KEY, Compute).
+
+%% A value that takes a moment and counts how often somebody computes it.
+slow(Runs) -> fun() -> counters:add(Runs, 1, 1), timer:sleep(50), lists:seq(1, 1000) end.
+
+%% N processes that use the value at the same moment, each with its answer or its failure.
+together(N, Compute) ->
+    use([fun() -> receive go -> ok end, value(Compute) end || _ <- lists:seq(1, N)]).
+
+use(Uses) ->
+    Parent = self(),
+    Pids = [spawn(fun() -> Parent ! {self(), try {value, Use()} catch C:R -> {C, R} end} end) || Use <- Uses],
+    [Pid ! go || Pid <- Pids],
+    Pids.
+
+%% A message copies a value, but not one that the program keeps.
+answers(Pids) -> [receive {Pid, Answer} -> Answer end || Pid <- Pids].
+
+%% The processes that compute a value now.
+working() -> [whereis(Name) || Name <- registered(), lists:prefix("aiv_value ", atom_to_list(Name))].
+
+worker() -> case working() of [Pid] -> Pid; [] -> erlang:yield(), worker() end.
+
+%% A thousand processes, one computation and one term.
+once(Runs) ->
+    Answers = answers(together(1000, slow(Runs))),
+    1 = counters:get(Runs, 1),
+    Kept = persistent_term:get(?KEY),
+    true = lists:all(fun({value, Value}) -> erts_debug:same(Value, Kept) end, Answers),
+    true = erts_debug:same(Kept, value(slow(Runs))),
+    1 = counters:get(Runs, 1).
+
+%% A value that is ready at once can be there before the last process asks for the lock.
+quick(Runs) ->
+    [begin
+        Quick = fun() -> counters:add(Runs, 1, 1), N end,
+        Expected = lists:duplicate(50, {value, N}),
+        Use = fun() -> receive go -> ok end, aiv_value:kept({aiv_value, m, list_to_atom("v" ++ integer_to_list(N))}, Quick) end,
+        Expected = answers(use(lists:duplicate(50, Use))),
+        N = counters:get(Runs, 1)
+    end || N <- lists:seq(1, 500)].
+
+%% Each waiting process gets the failure as it was. Nothing is kept, so the next use starts again.
+failure(Runs) ->
+    [begin
+        Before = counters:get(Runs, 1),
+        Fails = fun() -> counters:add(Runs, 1, 1), timer:sleep(50), erlang:Class({stopped, "here"}) end,
+        Expected = lists:duplicate(100, {Class, {stopped, "here"}}),
+        Expected = answers(together(100, Fails)),
+        Computed = counters:get(Runs, 1) - Before,
+        1 = Computed,
+        [{Class, {stopped, "here"}}] = answers(together(1, Fails)),
+        2 = counters:get(Runs, 1) - Before,
+        none = persistent_term:get(?KEY, none)
+    end || Class <- [error, exit, throw]],
+    Fails = fun() -> error(stopped) end,
+    %% The stack is the one of the computation.
+    [{?MODULE, _, _, _} | _] = try value(Fails) catch error:stopped:Stack -> Stack end,
+    [1 | _] = value(slow(Runs)).
+
+%% Somebody ends the process that computes. Another one takes over, and all get the value.
+ended(Runs) ->
+    Uses = together(100, slow(Runs)),
+    First = worker(),
+    exit(First, kill),
+    Answers = answers(Uses),
+    true = lists:all(fun({value, [1 | _]}) -> true; (_) -> false end, Answers),
+    true = counters:get(Runs, 1) =< 2.
+
+%% The value has to fit in the heap of the first caller. One with more room gets it.
+limit(Runs) ->
+    Large = fun() -> counters:add(Runs, 1, 1), lists:seq(1, 1000000) end,
+    Small = #{size => 10000, kill => true, error_logger => false},
+    {Pid, Ref} = spawn_opt(fun() -> value(Large) end, [monitor, {max_heap_size, Small}]),
+    receive {'DOWN', Ref, process, Pid, killed} -> ok end,
+    2 = counters:get(Runs, 1),
+    none = persistent_term:get(?KEY, none),
+    [1 | _] = value(Large),
+    3 = counters:get(Runs, 1).
+
+%% A service ends a request after a second. The value belongs to the program, so its
+%% computation goes on, and a later use finds it.
+left(Runs) ->
+    [Pid] = together(1, slow(Runs)),
+    Ref = monitor(process, Pid),
+    Worker = worker(),
+    exit(Pid, kill),
+    receive {'DOWN', Ref, process, Pid, killed} -> ok end,
+    true = is_process_alive(Worker),
+    End = monitor(process, Worker),
+    receive {'DOWN', End, process, Worker, normal} -> ok end,
+    [1 | _] = value(slow(Runs)),
+    1 = counters:get(Runs, 1).
+
+%% Values that need each other fail, whichever processes meet, and none of them waits for ever.
+cycles(_) ->
+    Need = fun(Names) ->
+        Ring = lists:zip(Names, tl(Names) ++ [hd(Names)]),
+        fun Use(Name) ->
+            {_, Next} = lists:keyfind(Name, 1, Ring),
+            aiv_value:kept({aiv_value, m, Name}, fun() -> Use(Next) end)
+        end
+    end,
+    [begin
+        Use = Need(Names),
+        Uses = use([fun() -> Use(Name) end || _ <- [1, 2, 3], Name <- Names]),
+        true = lists:all(fun({error, {needs_itself, m, Name}}) -> lists:member(Name, Names) end, answers(Uses))
+    end || _ <- lists:seq(1, 300), Names <- [[a], [a, b], [a, b, c, d]]],
+    %% Two values that need the same third one are no cycle.
+    Both = fun(Name) -> aiv_value:kept({aiv_value, m, Name}, fun() -> value(fun() -> timer:sleep(5), 7 end) end) end,
+    Sevens = lists:duplicate(6, {value, 7}),
+    Sevens = answers(use([fun() -> Both(Name) end || Name <- [e, f, g, e, f, g]])).
+
+%% What the host stores has a key of another shape.
+keys(_) ->
     persistent_term:put(delivery_answers, secret),
     persistent_term:put({aiv_rt, once_owner}, secret),
     [refused = try aiv_value:kept(Other, fun() -> taken end) catch error:function_clause -> refused end
      || Other <- [delivery_answers, {aiv_rt, once_owner}, {aiv_value, m}, {aiv_value, "m", value}, {aiv_value, m, {value}}]],
     secret = persistent_term:get(delivery_answers),
     secret = persistent_term:get({aiv_rt, once_owner}),
-    io:format("ok~n").
+    %% The longest names that Erlang takes.
+    Long = {aiv_value, list_to_atom(lists:duplicate(255, $m)), list_to_atom(lists:duplicate(255, $n))},
+    7 = aiv_value:kept(Long, fun() -> 7 end).

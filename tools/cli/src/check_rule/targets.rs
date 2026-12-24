@@ -1619,8 +1619,9 @@ mod tests {
         fs::create_dir(&modules).unwrap();
         let write = |file: &str, text: &str| fs::write(modules.join(file), text).unwrap();
         write("targets.escript", OBSERVER);
-        write("cases", "{0,'planted',['aiv_rt','planted']}.");
+        write("cases", "{0,'planted',['aiv_rt','aiv_value','planted']}.");
         write("aiv_rt.erl", aiv_runtime::RUNTIME);
+        write("aiv_value.erl", aiv_runtime::VALUE);
         let head = "-module(planted).\n-export([main/0]).\nmain() ->";
         write("planted.erl", &format!("{head} {main}.\n"));
         batch(Target::Otp, stage.path(), Instant::now() + time, &[0])
@@ -1636,6 +1637,16 @@ mod tests {
             erlang("timer:sleep(infinity)", time).map(|_| ())
         });
         assert!(start.elapsed() < time + GRACE);
+    }
+
+    /// The case waits for a value that never ends, so its own work does not grow.
+    #[test]
+    fn otp_counts_the_work_of_a_value_that_the_rule_waits_for() {
+        let main = "aiv_rt:println(<<\"aiv_targets\">>), aiv_value:kept({aiv_value, planted, v}, fun() -> turn(1) end).\nturn(N) -> erlang:bump_reductions(4000), turn(-N)";
+        let mut found = erlang(main, 6 * GRACE).unwrap();
+        let judged = found.remove(&0).unwrap().judged.unwrap();
+        let why = "limit of 4,000,000,000 reductions before the rule answered.".to_string();
+        assert_eq!(judged, Outcome::Unfinished(why));
     }
 
     #[test]

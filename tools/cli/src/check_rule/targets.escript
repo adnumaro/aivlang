@@ -75,13 +75,24 @@ wait(Pid, Ref) ->
             end;
         {'DOWN', Ref, process, Pid, Reason} -> stopped(Reason)
     after 100 ->
-        case process_info(Pid, reductions) of
-            {reductions, Work} when Work > 4000000000 ->
+        Pids = working(Pid),
+        case work(Pids) of
+            Work when Work > 4000000000 ->
                 erlang:demonitor(Ref, [flush]),
-                exit(Pid, kill),
+                [exit(One, kill) || One <- Pids],
                 "limit of 4,000,000,000 reductions";
             _ -> wait(Pid, Ref)
         end
     end.
+
+%% The rule and the processes that compute a value for it. The rule does no work while it
+%% waits for one of them.
+working(Pid) ->
+    Waits = case process_info(Pid, monitors) of {_, All} -> All; undefined -> [] end,
+    [Pid | lists:append([working(Other) || {process, Other} <- Waits,
+        process_info(Other, {dictionary, aiv_value}) =/= {{dictionary, aiv_value}, undefined}])].
+
+work(Pids) ->
+    lists:sum([Work || Pid <- Pids, {_, Work} <- [process_info(Pid, reductions)]]).
 
 stopped(Reason) -> ["error ", string:slice(io_lib:format("~0tp", [Reason]), 0, 200)].

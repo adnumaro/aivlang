@@ -4,6 +4,8 @@
 
 **New in this build** · A definition without parameters and without effects is computed once in a run of a program on the Erlang virtual machine. A value that is written out is a constant of its module. Every other one is computed at its first use and kept until the program ends. JavaScript clients and programs for Linux ARM64 compute it once too. The page [What is computed and when](../guide/pages/what-is-computed-and-when.md) has the rule, the costs and the exception. The [changelog](../../CHANGELOG.md) lists each change.
 
+**Unreleased work** · When many processes reach the first use of a value at the same moment, one of them has it computed and the others wait. Until now each of them computed it. The page [What is computed and when](../guide/pages/what-is-computed-and-when.md) has an example, and says what happens when a value fails.
+
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
 **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).

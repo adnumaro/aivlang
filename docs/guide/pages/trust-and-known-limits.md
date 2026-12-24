@@ -36,7 +36,7 @@ None of this says that a program does what you wanted. A rule can have the right
 ### The language
 
 - A function cannot be passed to another one or stored in a variable.
-- A program keeps the value of a definition without parameters and without effects until it ends, and the first use pays for it. A function with parameters computes its result in each call, and nothing reports one that computes the same result many times. A program for Linux ARM64 with the grant `Machine` computes such a value again at each use. [What is computed and when](what-is-computed-and-when.md#what-it-costs) has the costs.
+- A program keeps the value of a definition without parameters and without effects until it ends, and the first use waits for it. If its computation never ends, every use waits, and one processor core stays busy until the program ends. The first run that uses the value shows it. A function with parameters computes its result in each call, and nothing reports one that computes the same result many times. A program for Linux ARM64 with the grant `Machine` computes such a value again at each use. [What is computed and when](what-is-computed-and-when.md#what-it-costs) has the costs.
 - The check for ignored results has a gap. We show it in [Results and errors](results-and-errors.md).
 - A string is a string. Aiv does not know that one of them holds a password or a name, unless the type of a field in a service [says so](aiv-privacy.md).
 
