@@ -666,7 +666,11 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
     };
     match change {
         Some((len, text)) => {
-            let change = vec![(at..at + len, text)];
+            let start = match text.is_empty() {
+                true => source[..at].trim_end_matches(' ').len(),
+                false => at,
+            };
+            let change = vec![(start..at + len, text)];
             let refused = words::respelled("P001", &error.module, source, at, why, change);
             if sure { refused.likely() } else { refused }
         }

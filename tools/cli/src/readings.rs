@@ -462,6 +462,8 @@ impl Reply {
             ));
         }
         let app = request.compile(&format!("{code}\n"), sources)?;
+        // The rule that was checked, with what the Kit corrected in it.
+        let code = sources["reply"].trim_end();
         let functions = &app.modules["reply"].definitions.functions;
         if functions.len() != 1 || !functions[0].return_type.is_bool() {
             return Err(Diagnostic::at(

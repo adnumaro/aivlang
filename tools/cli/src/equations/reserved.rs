@@ -89,6 +89,12 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
             .position(|(i, t)| t.1 == Equal || t.1 == LeftBrace && i > 0 && line[i - 1].1 != Bang);
         let equal = body.unwrap_or(line.len());
         let (_, bound, _) = super::words::bindings(line);
+        // A parameter or a name for a value can be the condition of the last row.
+        let given = |word: &str| {
+            line.iter().enumerate().skip(1).any(|(i, t)| {
+                (i < equal || line[i - 1].1 == Let) && matches!(&t.1, Name { name } if name == word)
+            })
+        };
         for (i, token) in line.iter().enumerate() {
             // Python writes {name} in a template and JavaScript ${name}.
             let (at, end) = (token.0 as usize, token.2 as usize);
@@ -124,7 +130,9 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
             }
             // The row for the rest. As a name it would be a condition.
             let rest = matches!(&token.1, Name { name }
-                if matches!(name.as_str(), "else" | "otherwise" | "default") && !own(name));
+                if matches!(name.as_str(), "else" | "otherwise" | "default")
+                    && !own(name)
+                    && !given(name));
             let row = i > 0 && matches!(line[i - 1].1, NewLine | LeftBrace | Comma);
             let result = matches!(line.get(i + 1), Some((_, RArrow, _))) || arrow(i + 1);
             if rest && row && result {
@@ -168,7 +176,7 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
         }
     }
     if let Some((at, why)) = sure {
-        return Err(respelled("P003", module, source, at as usize, why, known).known());
+        return Err(respelled("P003", module, source, at as usize, why, known).likely());
     }
     match first {
         Some((at, why)) => Err(respelled("P003", module, source, at as usize, why, changes)),

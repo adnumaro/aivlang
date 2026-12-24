@@ -689,7 +689,10 @@ fn a_build_leaves_a_signed_file_as_it_is() {
     let other = source.replace("\"x\"", "\"y\"");
     desk.write("src/main.aivl", &other);
     let (ok, said) = desk.kit(&["build"]);
-    assert!(!ok && said.starts_with("U011 · "), "{said}");
+    assert!(
+        !ok && said.contains("U011 · src/main.aivl · changed"),
+        "{said}"
+    );
     assert_eq!(desk.read("src/main.aivl"), other);
 }
 

@@ -442,6 +442,11 @@ fn check_rules(
     })
 }
 
+/// What the Kit corrects in a project that can still have another fault.
+pub(crate) fn corrections(config: &str, sources: &BTreeMap<String, String>) -> Corrections {
+    corrected::of(config, sources)
+}
+
 /// A program whose text the Kit wrote or changed. It keeps the annotations that it does
 /// without, because the places in it have to stay where they are.
 pub(crate) fn check_given(

@@ -159,7 +159,7 @@ pub(super) fn expand(
                 let input = inputs.last().expect("an input").2 as usize;
                 let changes = vec![
                     (input..input, format!(",{text}")),
-                    (*at as usize..close, "".into()),
+                    (rest[n - 1].2 as usize..close, "".into()),
                 ];
                 let why = "The first stage takes all its inputs before the pipe.";
                 let refused = respelled("P007", module, source, *at as usize, why, changes);

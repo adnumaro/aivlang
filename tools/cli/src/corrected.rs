@@ -2,7 +2,9 @@
 //! applied in memory and the project is checked again, so whatever runs is the corrected
 //! text and `aivk build` leaves exactly that text in the files. A refusal says that its
 //! correction is certain with `Diagnostic::known`. Every other refusal stays.
-use super::{Checked, broken_promise, changes, clauses, mechanical, moved, rows, settle, shared};
+use super::{
+    Checked, broken_promise, changes, check_rules, clauses, mechanical, moved, rows, settle, shared,
+};
 use crate::{
     Diagnostic, contract,
     operation::Sources,
@@ -26,7 +28,7 @@ pub struct Corrections {
     /// The sources as they are in the files.
     written: Sources,
     /// The sources that the Kit checked.
-    pub(super) text: Sources,
+    pub(crate) text: Sources,
     /// In the order in which they were applied.
     edits: Vec<Edit>,
 }
@@ -40,6 +42,15 @@ pub(super) fn check(
 ) -> Result<Checked, Diagnostic> {
     accept(config, sources, |next| rules(config, next, target))
         .map_err(|(done, error)| done.on_disk(settle(config, &done, target, error)))
+}
+
+/// What the Kit corrects in a project, also if a refusal stays.
+pub(super) fn of(config: &str, sources: &Sources) -> Corrections {
+    let rules = |next: &mut Sources| check_rules(config, next, Target::Erlang);
+    match accept(config, &mut sources.clone(), rules) {
+        Ok(app) => app.corrections,
+        Err((done, _)) => done,
+    }
 }
 
 /// Check, correct and check again. A failure comes with the text that it belongs to.
@@ -244,8 +255,7 @@ impl Corrections {
         }
     }
 
-    /// A refusal that comes after the check, while the files still have their own text.
-    #[cfg(any(feature = "native", feature = "javascript"))]
+    /// A refusal of the corrected text that comes after its check, for the files as they are.
     pub(crate) fn refused(&self, error: Diagnostic, sources: &mut Sources) -> Diagnostic {
         self.undo(sources);
         self.on_disk(error)

@@ -295,11 +295,26 @@ pub fn run(
     sources: &mut Sources,
 ) -> Result<(), Diagnostic> {
     let config = project::config(root)?;
-    let manifest = aiv_transition::manifest(&config).map_err(|_| error("Check aiv.toml first."))?;
+    let mut done = project::Corrections::default();
+    write(root, &config, target, case, sources, &mut done)
+        .map_err(|error| done.refused(error, sources))
+}
+
+fn write(
+    root: &Path,
+    config: &str,
+    target: &str,
+    case: Option<&str>,
+    sources: &mut Sources,
+    done: &mut project::Corrections,
+) -> Result<(), Diagnostic> {
+    let manifest = aiv_transition::manifest(config).map_err(|_| error("Check aiv.toml first."))?;
     // A missing equation is the only fault that this command looks past.
     let beside = project::Beside::read(root)?;
     crate::samples::check(&beside.samples, &manifest.outbound)?;
     *sources = project::load(root)?;
+    *done = project::corrections(config, sources);
+    done.apply_to(sources);
     let (module, name) = match target.split_once('.') {
         Some((module, name)) => (module, Some(name)),
         None => (target, None),
@@ -338,7 +353,7 @@ pub fn run(
             known = true;
         }
     }
-    let app = complete(&config, &beside, sources, module, name, &mut wanted)?;
+    let app = complete(config, &beside, sources, module, name, &mut wanted)?;
     let writer = Writer { app: &app, module };
     let mut written = Vec::new();
     for name in &wanted {

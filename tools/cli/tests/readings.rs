@@ -143,6 +143,33 @@ fn decision<'a>(report: &'a Value, field: &str, range: &str, manager: Option<&st
     only
 }
 
+/// The Kit corrects a rule as it corrects a program, and compares the corrected one.
+#[test]
+fn a_rule_with_a_known_correction_reads_as_the_corrected_one() {
+    let desk = Desk::new();
+    let request = written(&desk);
+    let replies = [">", "=>"].map(|arrow| {
+        let rows = [
+            ("who.name == \"root\" -> True", "assumed"),
+            ("who.name == expense.author -> False", "2"),
+            ("expense.amount > 500 -> who.manager", "3"),
+            ("_ -> True", "1"),
+        ];
+        let text = rule(HEADER, &rows).to_string();
+        let text = match arrow {
+            "=>" => text
+                .replace(" -> ", " => ")
+                .replace("\\\"root\\\"", "'root'"),
+            _ => text,
+        };
+        desk.file(&format!("reply-{}.json", arrow.len()), text)
+    });
+    let [plain, other] = replies.each_ref().map(String::as_str);
+    assert_eq!(accepted(&["check", &request, other])["ok"], true);
+    let same = accepted(&["compare", &request, plain, other]);
+    assert_eq!(same["decisions"], json!([]), "{same}");
+}
+
 #[test]
 fn the_ticket_holds_the_request_and_one_reply_shape() {
     let desk = Desk::new();

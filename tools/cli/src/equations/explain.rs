@@ -252,9 +252,7 @@ fn slotted(source: &str, tokens: &[Spanned], at: usize, wanted: &str, given: &st
                 let whole = !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_');
                 if whole && rest.starts_with(":d") == decimal {
                     return Some(match decimal {
-                        true => format!(
-                            "{name} writes it as ${parameter}:d, and :d takes an Int."
-                        ),
+                        true => format!("{name} writes it as ${parameter}:d, and :d takes an Int."),
                         false => format!(
                             "{name} writes it as ${parameter}, and an Int needs ${parameter}:d."
                         ),

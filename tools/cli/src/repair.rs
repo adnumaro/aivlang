@@ -180,7 +180,10 @@ impl Diagnostic {
     }
 
     fn sure(mut self, sure: Known) -> Self {
-        let evidence = self.cause.as_mut().and_then(|cause| cause.evidence.as_mut());
+        let evidence = self
+            .cause
+            .as_mut()
+            .and_then(|cause| cause.evidence.as_mut());
         if let Some(Evidence::Edits { known, .. }) = evidence {
             *known = sure;
         }
@@ -204,7 +207,10 @@ impl Diagnostic {
 
     /// The same refusal with the corrections of others like it.
     pub(crate) fn with_edits(mut self, edits: Vec<Edit>) -> Self {
-        let evidence = self.cause.as_mut().and_then(|cause| cause.evidence.as_mut());
+        let evidence = self
+            .cause
+            .as_mut()
+            .and_then(|cause| cause.evidence.as_mut());
         if let Some(Evidence::Edits { options, .. }) = evidence {
             *options = vec![(String::new(), edits)];
         }
@@ -436,6 +442,8 @@ fn apart(name: &str, option: &str) -> usize {
 struct Project {
     config: String,
     sources: Sources,
+    /// Read names here. A file can hold a sign that only the Kit's correction makes readable.
+    done: Corrections,
     beside: project::Beside,
     base: String,
 }
@@ -444,6 +452,7 @@ impl Project {
     fn load(root: &Path) -> Result<Self, Diagnostic> {
         let (config, sources, beside, base) = compose::read(root, false)?;
         Ok(Self {
+            done: project::corrections(&config, &sources),
             config,
             sources,
             beside,
@@ -561,26 +570,29 @@ impl Project {
         if let Some(entry) = listed {
             return Some(format!("{entry} in {MANIFEST}"));
         }
-        self.sources.iter().find_map(|(module, source)| {
+        self.done.text.iter().find_map(|(module, source)| {
+            let place = |at: u32| self.done.place(module, at as usize) as u32;
             let unknown = |at: u32| {
                 before.iter().any(|d| {
-                    let spans =
-                        |u: &Unknown| u.name == name && (u.span.start..u.span.end).contains(&at);
+                    let spans = |u: &Unknown| {
+                        u.name == name && (u.span.start..u.span.end).contains(&place(at))
+                    };
                     d.module == *module
                         && matches!(known(d), Some(Evidence::Unknown(u)) if spans(u))
                 })
             };
             let at = mentions(source, name).find(|at| !unknown(*at))?;
-            let (line, column) = crate::position(source, at as usize);
+            let (line, column) = self.done.position(&self.sources, module, at as usize);
             Some(format!("src/{module}.{}:{line}:{column}", crate::EXT))
         })
     }
 
     /// Lowercase names in one module, enough to cover every local binding, and its imports.
     fn names(&self, module: &str) -> BTreeSet<String> {
-        let tokens = self.sources.get(module).into_iter().flat_map(|source| {
-            make_equation_tokenizer(source).filter_map(|token| match token {
-                Ok((_, Token::Name { name }, _)) => Some(name.to_string()),
+        let tokens = self.done.text.get(module).into_iter().flat_map(|source| {
+            let tokens = make_equation_tokenizer(source).map_while(Result::ok);
+            tokens.filter_map(|(_, token, _)| match token {
+                Token::Name { name } => Some(name.to_string()),
                 _ => None,
             })
         });
@@ -599,8 +611,10 @@ fn word(name: &str) -> String {
 
 /// Offsets of a word in code, in any case. Text and comments do not count.
 fn mentions<'a>(source: &'a str, name: &'a str) -> impl Iterator<Item = u32> + 'a {
-    make_equation_tokenizer(source).filter_map(move |token| match token {
-        Ok((at, Token::Name { name: found } | Token::UpName { name: found }, _))
+    // The lexer stays at a sign that it cannot read.
+    let tokens = make_equation_tokenizer(source).map_while(Result::ok);
+    tokens.filter_map(move |token| match token {
+        (at, Token::Name { name: found } | Token::UpName { name: found }, _)
             if word(&found) == word(name) =>
         {
             Some(at)
@@ -905,10 +919,10 @@ fn homes(
     let kit = runtime::BUILTINS.iter().copied();
     let kit = kit.chain([("aiv/dict", project::DICT), ("aiv/flow", project::FLOW)]);
     let kit = kit.filter(|(_, source)| source.contains(&format!("fn {name}(")));
-    let own_modules = project
-        .sources
-        .iter()
-        .filter(|(module, source)| **module != d.module && mentions(source, name).next().is_some());
+    let own_modules =
+        project.done.text.iter().filter(|(module, source)| {
+            **module != d.module && mentions(source, name).next().is_some()
+        });
     let paths: BTreeSet<&str> = imports
         .iter()
         .map(String::as_str)
@@ -1259,6 +1273,7 @@ mod tests {
                 format!("{source}Order(id String, total Int)\nBill(id String, due Int)\n"),
             )]
             .into(),
+            done: Default::default(),
             beside: Default::default(),
             base: String::new(),
         };

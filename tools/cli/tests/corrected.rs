@@ -153,7 +153,7 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "aaaaaaaa",
     ),
     (
-        "shown = \"a\" |> join(\"b\") twice\ntwice s = s <> s\njoin a b = a <> b\n",
+        "shown = \"a\" |> join (\"b\") |> twice\ntwice s = s <> s\njoin a b = a <> b\n",
         "shown = \"a\",\"b\" |> join twice\ntwice s = s <> s\njoin a b = a <> b\n",
         "abab",
     ),
@@ -168,7 +168,7 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "a",
     ),
     // Strings.
-    ("shown = 'a';\n", "shown = \"a\"\n", "a"),
+    ("shown = 'a' ;\n", "shown = \"a\"\n", "a"),
     ("shown = \"a\" ++ \"b\"\n", "shown = \"a\" <> \"b\"\n", "ab"),
     (
         "shown = join(\"a\")\njoin s = \"b\" + s\n",
@@ -422,6 +422,10 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
             "main!Print = print \"a\" \"b\"\n",
             "P007 · print is called like every function.",
         ),
+        (
+            "main!Print = print(\"a\")\nf n =\n  n => 3 -> 1\n  _ -> 2\n",
+            "P003 · A row has -> before its result.",
+        ),
         // The header says another type than the body gives.
         (
             "main!Print = print(\"a\")\nf n Int -> String = n + 1\n",
@@ -469,6 +473,11 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
         (
             "main!Print = print(\"a\")\nf s = s <> \"!\" |> f\"$0:d\"\n",
             "T001 · This input is String.",
+        ),
+        // A name of the equation is a condition like any other.
+        (
+            "main!Print = print(\"a\")\nf n default =\n  n > 1 -> 1\n  default -> 2\n",
+            "P003 · Finish the decision with '_ -> result'.",
         ),
         // Rows that need a word that is not there, and an `if` over several rows.
         (
@@ -568,6 +577,21 @@ fn every_message_counts_the_rows_of_the_file() {
     assert!(said.contains("src/main.aivl:6:3\n"), "{said}");
     assert!(said.contains("Then T001 at 5: zz"), "{said}");
     assert!(said.contains("Then T001 at 7: yy"), "{said}");
+}
+
+/// These two work on a program that does not check yet. The lexer cannot read its files as
+/// they are.
+#[test]
+fn the_commands_for_an_unfinished_program_read_the_corrected_one() {
+    let source = "main!Print = 'a' |> shown print;\nshown(s: String) = frame(s);\n";
+    let dir = alone(source);
+    assert_eq!(prints(&dir, &["skeleton", "main"]), "frame s = ?\n");
+    let out = kit(dir.path(), &["repair"]);
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let found = &report["diagnostics"][0];
+    let place = (&found["code"], &found["line"], &found["column"]);
+    assert_eq!(place, (&json!("T001"), &json!(2), &json!(20)), "{report}");
+    assert_eq!(text(&dir, "src/main.aivl"), source);
 }
 
 #[test]
