@@ -1,0 +1,67 @@
+docs/research/tour/native-evidence.json
+  s_99de0b69f91ee2::t_ca066c5bb466ef 2
+docs/research/handoff.md
+  s_99de0b69f91ee2::t_0260eeda1be4b5 28
+packages/postgres/README.md
+  s_99de0b69f91ee2::t_0260eeda1be4b5 3
+docs/research/status.md
+  s_99de0b69f91ee2::t_b7e9b66266353a 9,11
+  s_99de0b69f91ee2::t_0260eeda1be4b5 3,7,129
+pages/versions.json
+  s_99de0b69f91ee2::t_0260eeda1be4b5 2
+docs/guide/pages/contracts.md
+  s_99de0b69f91ee2::t_b7e9b66266353a 87
+CHANGELOG.md
+  s_99de0b69f91ee2::t_0260eeda1be4b5 5-8,14
+  s_99de0b69f91ee2::t_b7e9b66266353a 9-13
+docs/guide/pages/access-and-roles.md
+  s_99de0b69f91ee2::t_b7e9b66266353a 226
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_ca066c5bb466ef 1
+docs/research/tour/evidence.json
+  s_99de0b69f91ee2::t_ca066c5bb466ef 2-3
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_0260eeda1be4b5 3
+pages/README.md
+  s_99de0b69f91ee2::t_b7e9b66266353a 3
+  s_99de0b69f91ee2::t_0260eeda1be4b5 69
+docs/guide/live.json
+  s_99de0b69f91ee2::t_ca066c5bb466ef 2-16
+pages/render.mjs
+  s_99de0b69f91ee2::t_b7e9b66266353a 7,167,171
+  s_99de0b69f91ee2::t_0260eeda1be4b5 5,166
+docs/research/tour.md
+  s_99de0b69f91ee2::t_0260eeda1be4b5 3
+docs/research/README.md
+  s_99de0b69f91ee2::t_b7e9b66266353a 30
+  s_99de0b69f91ee2::t_0260eeda1be4b5 32
+docs/research/tour/adapter-evidence.json
+  s_99de0b69f91ee2::t_ca066c5bb466ef 2
+docs/research/current.md
+  s_99de0b69f91ee2::t_0260eeda1be4b5 3
+  s_99de0b69f91ee2::t_b7e9b66266353a 5
+README.md
+  s_99de0b69f91ee2::t_0260eeda1be4b5 5
+Cargo.toml
+  s_99de0b69f91ee2::t_0260eeda1be4b5 8
+docs/research/Aiv-tour.sha256
+  s_99de0b69f91ee2::t_ca066c5bb466ef 1
+Cargo.lock
+  s_99de0b69f91ee2::t_165db64df45acf 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a96007874880e340bf7895e2692d2b48b4fd29c",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
