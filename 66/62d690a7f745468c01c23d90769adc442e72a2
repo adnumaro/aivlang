@@ -1,0 +1,191 @@
+pages/site.css
+  s_99de0b69f91ee2::t_5c0a4f53cc429d 61-62,155,192-211,243-249,258
+pages/browser-check.js
+  s_99de0b69f91ee2::t_5c0a4f53cc429d 11,13-14,19,23,25-26,50-59,61-66,69-105,108,110-111,117-119,134-135,187,192,207
+pages/build.mjs
+  s_99de0b69f91ee2::t_5c0a4f53cc429d 2,4-5,19,89-99,104,189
+pages/README.md
+  s_99de0b69f91ee2::t_5c0a4f53cc429d 3,11,25,34,52,63,69
+pages/render.mjs
+  s_99de0b69f91ee2::t_5c0a4f53cc429d 5,7,93,101-102,108-152,157,166-167,170-171,251,262,266-267
+pages/shell.mjs
+  s_99de0b69f91ee2::t_5c0a4f53cc429d 3,8-10,42-43,56,58
+pages/versions.json
+  s_99de0b69f91ee2::t_5c0a4f53cc429d 2
+docs/Aiv-tour.html
+  s_99de0b69f91ee2::t_251b2ba43b069a 248-249,262,264,322-323,338,346,3822,9407
+docs/Aiv-tour.sha256
+  s_99de0b69f91ee2::t_8bb9c4970ee09c 1
+docs/Aiv.html
+  s_99de0b69f91ee2::t_c4c4d0e61189b8 11,620-621,634,636,749-750,764,806,810,812-813,840,855,877,879,925,927,929-932,991,993,1129,1164,1222,1225-1231,1400,1448,1501,1529,1618,1644,1705,1769,1771-1776,1778-1784,1786,1792,1796-1799,1801,1804-1806,1812-1813,1815-1817,1819-1823,1830,1832-1837,1839,1844,1885,1943,2088,2109,2130,2140,2320,2397,5873,11458,11460,11462,11743,11806,11843,11905,11908,12060,12137,12174,12253,12369,12513,12549,12595,12679,12738,12826,12855,12911,12953,12989,13022,13063,13120,13510,13653,13776,13804,13856,13920,13969,14355,14374,14712,14901,14912,14951,22506,22510,22564,22566,22570,22572,22578-22591,23190,23194,23198,23256,23264,23268,23276,23280,23284,23288,23302,23306,23310,23314,23325,27364,27424,27426,27428,27430,27433-27434,27437,27439-27441,27443,27445-27452,27454,27456,27460,27469,27476,27478,27480,27482,27486,27492,27494,27496,27506,27508,27510,27512,27519,27521,27523,27525,27536,27538,27540,27542-27548,27550,27552,27554,27556,27559,27562,27565,27569,27916-27927,100350-100356,169706,513165,513294-522789,522860,522870,524450,524452,527992,529926,529962,532345,589464,590609,590613,590615,590617,590619,591497,591576,594049-594050,601504
+docs/Aiv.sha256
+  s_99de0b69f91ee2::t_d5a172a5bf6ab4 1
+docs/SHA256SUMS
+  s_99de0b69f91ee2::t_04433ee1850056 2-5,7,10-83
+docs/branching-stories/index.html
+  s_99de0b69f91ee2::t_719ea4456b5e02 158-159,172,174,225-226
+docs/docs/access-and-roles.html
+  s_99de0b69f91ee2::t_c124ac81a5d733 1-205
+docs/docs/aiv-clock.html
+  s_99de0b69f91ee2::t_e4ed05884c42bc 1-102
+docs/docs/aiv-console.html
+  s_99de0b69f91ee2::t_160c8bdc208dce 1-108
+docs/docs/aiv-dict.html
+  s_99de0b69f91ee2::t_9c8f4e93f2df2b 1-132
+docs/docs/aiv-external-decimal.html
+  s_99de0b69f91ee2::t_98b144e3b20ac5 1-106
+docs/docs/aiv-external-gleam-string.html
+  s_99de0b69f91ee2::t_c2b773e27daf06 1-113
+docs/docs/aiv-flow.html
+  s_99de0b69f91ee2::t_662fb4db2130b8 1-137
+docs/docs/aiv-json.html
+  s_99de0b69f91ee2::t_b51fcec30cabd5 1-239
+docs/docs/aiv-list.html
+  s_99de0b69f91ee2::t_e916a741a76df8 1-98
+docs/docs/aiv-machine.html
+  s_99de0b69f91ee2::t_dea0e727b9f7d5 1-225
+docs/docs/aiv-observe.html
+  s_99de0b69f91ee2::t_b80171ffcdf13c 1-100
+docs/docs/aiv-once-name.html
+  s_99de0b69f91ee2::t_e0d0d0c1873af1 1-146
+docs/docs/aiv-outbound.html
+  s_99de0b69f91ee2::t_4b094e73600a8f 1-117
+docs/docs/aiv-privacy.html
+  s_99de0b69f91ee2::t_8191f919c3d488 1-124
+docs/docs/aiv-protocol.html
+  s_99de0b69f91ee2::t_9bceca89a03705 1-213
+docs/docs/aiv-store-name.html
+  s_99de0b69f91ee2::t_da663b7f0167ee 1-130
+docs/docs/aiv-store.html
+  s_99de0b69f91ee2::t_33939cbd7067fe 1-110
+docs/docs/aiv-text.html
+  s_99de0b69f91ee2::t_89ee1e8bb6d52a 1-132
+docs/docs/aiv-toml.html
+  s_99de0b69f91ee2::t_a288e393910fc5 1-178
+docs/docs/aiv-tx.html
+  s_99de0b69f91ee2::t_c63fdeff76c2a0 1-115
+docs/docs/aiv-ui-library.html
+  s_99de0b69f91ee2::t_51d59e0a4b2123 1-129
+docs/docs/aiv-ui.html
+  s_99de0b69f91ee2::t_7a8955c34f4612 1-129
+docs/docs/aivk-commands.html
+  s_99de0b69f91ee2::t_847a4fec024a0d 1-699
+docs/docs/basic-types.html
+  s_99de0b69f91ee2::t_7f5724d6f4b589 1-151
+docs/docs/browser-clients.html
+  s_99de0b69f91ee2::t_5067b54ee9969a 1-144
+docs/docs/chains.html
+  s_99de0b69f91ee2::t_8dedb9899be463 1-136
+docs/docs/changelog.html
+  s_99de0b69f91ee2::t_d9ef896da17641 1-156
+docs/docs/contracts.html
+  s_99de0b69f91ee2::t_d6243d8df63978 1-198
+docs/docs/cost-and-authorship.html
+  s_99de0b69f91ee2::t_9803673d37d727 1-109
+docs/docs/decision-rows-and-case.html
+  s_99de0b69f91ee2::t_1d307c1ea96671 1-152
+docs/docs/decisions.html
+  s_99de0b69f91ee2::t_2cee5848125cb0 1-204
+docs/docs/declaring-types.html
+  s_99de0b69f91ee2::t_25aa3efaa1c26e 1-151
+docs/docs/delivery-and-recovery.html
+  s_99de0b69f91ee2::t_039373d2cc269b 1-171
+docs/docs/deployment.html
+  s_99de0b69f91ee2::t_5695871ffce141 1-144
+docs/docs/diagnostics.html
+  s_99de0b69f91ee2::t_2985a32f602bfe 1-554
+docs/docs/dictionaries.html
+  s_99de0b69f91ee2::t_d6291d383a78a4 1-125
+docs/docs/editing-one-operation.html
+  s_99de0b69f91ee2::t_348b46791d5838 1-148
+docs/docs/effects.html
+  s_99de0b69f91ee2::t_b2030b5e0300d1 1-187
+docs/docs/first-web-service.html
+  s_99de0b69f91ee2::t_10e1d516ea8581 1-158
+docs/docs/functions.html
+  s_99de0b69f91ee2::t_accd4c67c2e487 1-146
+docs/docs/gleam-and-elixir-packages.html
+  s_99de0b69f91ee2::t_2e93763b5f927d 1-120
+docs/docs/guide.css
+  s_99de0b69f91ee2::t_1a33bd842caffd 1-126
+docs/docs/guide.js
+  s_99de0b69f91ee2::t_8a21fd8e080268 1-64
+docs/docs/introduction-to-the-kit.html
+  s_99de0b69f91ee2::t_7a15d8d93fdb37 1-126
+docs/docs/introduction.html
+  s_99de0b69f91ee2::t_8e197733fa499e 1-143
+docs/docs/json-and-workers.html
+  s_99de0b69f91ee2::t_b5d37a98531a54 1-154
+docs/docs/kernel-forms.html
+  s_99de0b69f91ee2::t_c4f5b91b08c0ef 1-224
+docs/docs/kernel.html
+  s_99de0b69f91ee2::t_fdd8e915561094 1-229
+docs/docs/learning-on-demand.html
+  s_99de0b69f91ee2::t_e08399ee531792 1-155
+docs/docs/linux-arm64.html
+  s_99de0b69f91ee2::t_806388d94a86e3 1-143
+docs/docs/lists-and-documents.html
+  s_99de0b69f91ee2::t_43449c0929b5a0 1-195
+docs/docs/lists-and-tuples.html
+  s_99de0b69f91ee2::t_04a21a526033fb 1-126
+docs/docs/modules-and-permissions.html
+  s_99de0b69f91ee2::t_a4c2c78fac6548 1-237
+docs/docs/operation.html
+  s_99de0b69f91ee2::t_1c530776724a7d 1-92
+docs/docs/operators.html
+  s_99de0b69f91ee2::t_2aa2888bceb41c 1-101
+docs/docs/outside-services.html
+  s_99de0b69f91ee2::t_ca8e962609567c 1-146
+docs/docs/pattern-matching.html
+  s_99de0b69f91ee2::t_263fb54f6a3451 1-211
+docs/docs/patterns-and-guards.html
+  s_99de0b69f91ee2::t_bb41497666cda5 1-134
+docs/docs/records.html
+  s_99de0b69f91ee2::t_ba84df80dc5af3 1-157
+docs/docs/recursion.html
+  s_99de0b69f91ee2::t_1854d434e0277d 1-138
+docs/docs/repairing-a-project.html
+  s_99de0b69f91ee2::t_d8921ce0353e73 1-166
+docs/docs/results-and-errors.html
+  s_99de0b69f91ee2::t_920314362cf7cd 1-164
+docs/docs/reviewing-a-requirement.html
+  s_99de0b69f91ee2::t_ae1ef6070bd4cb 1-169
+docs/docs/server-rendered-pages.html
+  s_99de0b69f91ee2::t_d0c2aa80b587ee 1-129
+docs/docs/storage-keys-and-audit.html
+  s_99de0b69f91ee2::t_381e97ea7e812f 1-146
+docs/docs/strings-and-templates.html
+  s_99de0b69f91ee2::t_060ccae372c2a3 1-126
+docs/docs/syntax-reference.html
+  s_99de0b69f91ee2::t_6a7b69ee1479f9 1-114
+docs/docs/transactions-and-votes.html
+  s_99de0b69f91ee2::t_7d9494c2e37711 1-123
+docs/docs/trust-and-known-limits.html
+  s_99de0b69f91ee2::t_771221d0a04b9f 1-105
+docs/docs/trust-and-verification.html
+  s_99de0b69f91ee2::t_d1179e8d6a84e9 1-102
+docs/docs/what-counts-as-an-assumption.html
+  s_99de0b69f91ee2::t_07b252076be1b0 1-111
+docs/index.html
+  s_99de0b69f91ee2::t_08a9560d4ec847 6,32-33,46,48,61-63,73,77-78,100-148,153,157,162-163,166-167,194-195
+docs/research.html
+  s_99de0b69f91ee2::t_ebe4262f00ca01 32-33,46,48,62-63,1877,1889-1890
+docs/site.css
+  s_99de0b69f91ee2::t_3e23daab53d051 61-62,155,192-211,243-249,258
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6662d690a7f745468c01c23d90769adc442e72a2",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
