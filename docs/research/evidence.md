@@ -1,6 +1,6 @@
 # What the trials establish
 
-These are development observations from builds up to 0.3.0-dev.2. There are two exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, and the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
+These are development observations from builds up to 0.3.0-dev.2. There are two exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, and the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
 
 ## Which objectives have evidence
 
@@ -775,9 +775,9 @@ The second author's report led to a row for each state in the printed example, a
 
 ## Counting the uses of a function
 
-A program could count the calls of its functions while it runs, to find one that computes the same result many times. This [measurement](../../bench/uses/README.md) asked what that costs and what it finds. It changed nothing in the compiler, the Kit or the runtime. The verdict is to count nothing, neither in a service nor in a command for development.
+A program could count the calls of its functions while it runs, to find one that computes the same result many times. This [measurement](../../bench/uses/README.md) asked what that costs and what it finds. It changed nothing in the compiler, the Kit or the runtime. The verdict is to count nothing in a running service, and to build no command for development either, because only the program that was written to waste work has a function worth a change.
 
-It ran on 24 December 2026 with the Kit 0.3.0-dev.26 and OTP 29.0.6 on an Apple computer with 10 cores. Another build ran beside it. Each time is the best one of three passes.
+It ran on 24 December 2026 with the Kit 0.3.0-dev.26 and OTP 29.0.6 on an Apple computer with 10 cores. The computer was not idle: its load was between 5 and 15. Each time is the best one of three passes.
 
 **One counted call.** `sh bench/uses/run.sh cost` calls a function that adds one to a number.
 
@@ -789,7 +789,7 @@ It ran on 24 December 2026 with the Kit 0.3.0-dev.26 and OTP 29.0.6 on an Apple 
 | `atomics` in the generated code | 15.8 ns | 771 ns |
 | `counters` with `write_concurrency` in the generated code | 20.0 ns | 38.7 ns |
 
-**The share of the rules.** `sh bench/uses/run.sh request` calls the pure rules of an example directly, without HTTP and without a database. So the share of a real request is lower. The table has the cheapest of the four ways, and its share of the longer time.
+**The share of the rules.** `sh bench/uses/run.sh request` calls the pure rules of an example directly, without HTTP and without a database. A real request also spends time in those, so its share should be lower. That was not measured. The table has the cheapest way of each column, `call_count` of OTP with one process and `counters` with ten, and the part of the longer time that it adds.
 
 | Rules | Calls | 1 process | All 10 cores busy |
 |---|---|---|---|
@@ -797,7 +797,7 @@ It ran on 24 December 2026 with the Kit 0.3.0-dev.26 and OTP 29.0.6 on an Apple 
 | One change and one page of `savia` | 67,898 | 25 % | 75 % |
 | One picture of `prisma` | 83,664 | 56 % | 83 % |
 
-A loop in Aiv is a function that calls itself. One step takes 4 to 13 ns in these examples, and a count takes as long or longer.
+A loop in Aiv is a function that calls itself. One step takes 4 to 13 ns in these examples. With one process the cheapest count adds between a third of the time of the rules and a little more than all of it.
 
 **Repeated arguments.** `sh bench/uses/run.sh repeats` compares the arguments of every call in one request.
 

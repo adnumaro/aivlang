@@ -2,21 +2,21 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.27
 
 - Several messages of the Kit say more clearly what is wrong and what to write.
-  - If a value of the wrong type goes into a function in a chain, the message names both types and what can change. For `"a" |> inc print` it says `inc takes an Int, and the chain gives it a String. What stands before inc has to give an Int, or inc has to take a String.` Until now it printed the types of two functions, or it did not name the types at all.
+  - If a value of the wrong type goes into a function in a chain, the message names both types and what can change. For `"a" |> inc print`, which gives `"a"` to `inc` and the result to `print`, it says `inc takes an Int, and the chain gives it a String. What stands before inc has to give an Int, or inc has to take a String.` Until now it printed the types of two functions, or it did not name the types at all.
   - If the Kit cannot rewrite an `if`, the message says why. For example, `"if n > 2" has no else, so nothing says what the result is if it is false.` The other reasons are an empty branch, a missing condition, a `return` without a value, and lines below the `if` that some branches would leave out. If the Kit knows none of these, it says which forms of `if` it rewrites.
   - `Then T001 in this row` is now `With that corrected, this row still has T001:`, and `Then T001 at 3:` is `Also T001 in row 3:`.
   - `type is a reserved word and cannot be used as a name.` and `string is not a type.` replace two sentences that were hard to read.
 
-- `aivk check` refuses functions and definitions without effects that always use each other, with the code `T006`. For `tide = "tide of " <> moon` and `moon = "moon of " <> tide` it says `tide always uses moon, and moon always uses tide, so neither ever gives a value. Remove one of these uses, or put one behind a condition.` Until now the check accepted such a program and the first run failed with `needs_itself`. A circle that depends on a condition still shows only when the program runs. The check also refuses a circle that nobody uses.
+- `aivk check` refuses functions and definitions without effects that always use each other, with the code `T006`. For `tide = "tide of " <> moon` and `moon = "moon of " <> tide` it says `tide always uses moon, and moon always uses tide, so neither ever gives a value. Remove one of these uses, or put one behind a condition.` Until now the check accepted such a program and the first run failed with `needs_itself`. A circle that depends on a condition still shows only when the program runs. So the advice of the message can lead there: two values that need each other behind a condition are accepted, and the run fails with `needs_itself`. The check also refuses a circle that nobody uses.
 
-- A private function that calls itself until something outside the program changes, such as the clock, is accepted also if its header does not name the effect. Since 0.3.0-dev.22 the Kit refused it with `T006` and said that it never ends.
+- A private function that calls itself until something outside the program changes, such as the clock, is accepted even if its header does not name the effect. Since 0.3.0-dev.22 the Kit refused it with `T006` and said that it never ends.
 
 - The question `E208` and its help text say in two sentences that `aivk build` writes the effect in the headers, and that the author can also write it there. The help text for `E201` puts the words that it quotes from the message in quotation marks. It also says why `aivk fill` needs another operation: it changes only the body.
 
-- `bench/uses` measures what it would cost to count the calls of a program's functions while it runs, and to look for calls that repeat their arguments. The cheapest way takes 25 to 56 % of the time of the rules in three examples, and no function of an example spends 5 % of the time in repeated calls, so Aiv does not count them.
+- `bench/uses` measures what it would cost to count the calls of a program's functions while it runs, and to look for calls that repeat their arguments. With one process, the cheapest way makes the rules of three examples take 1.3 to 2.3 times as long, and with all 10 cores busy 4 to 6 times. In four examples no function spends 5 % of the time in repeated calls. So Aiv does not count them.
 
 ## 0.3.0-dev.26
 

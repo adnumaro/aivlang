@@ -928,11 +928,12 @@ fn a_conclusion_cannot_ask_for_a_second_send() {
     assert_eq!(trial.stages(&["p1"]), [row("Pending", "", "")]);
 
     // An operation that never returns concludes nothing and holds no lease.
+    // It counts up, because the check refuses a call that can be seen to never end.
     trial.commit(&[("p2", "lost-2")]);
     let spin = trial.variant("spin", |text| {
         text.swap(
             doubt,
-            "outbound.Unknown(..) -> spin(p)\n\nspin p Payment = around(p)\n\naround p = spin(p)",
+            "outbound.Unknown(..) -> spin(p, 0)\n\nspin p Payment n =\n  n < 0 -> p\n  _ -> spin(p, n + 1)",
         )
     });
     let report = trial.dispatch(&spin);

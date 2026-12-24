@@ -6,7 +6,7 @@ This measurement asks whether Aiv should count the calls of a program's function
 
 A small `erlc` on the `PATH` keeps the Erlang that `aivk build` generates. [measure.escript](measure.escript) adds something at the start of each function of that Erlang, compiles it with the options of the Kit and loads it. So the numbers come from the code that the Kit really generates.
 
-The results below are from 24 December 2026, with the Kit 0.3.0-dev.26 and OTP 29.0.6 on an Apple computer with 10 cores. Another agent was working on it, and the load was between 5 and 15. Each time is the best one. The script goes through all variants three times and also prints the worst of the three passes.
+The results below are from 24 December 2026, with the Kit 0.3.0-dev.26 and OTP 29.0.6 on an Apple computer with 10 cores. The computer was not idle: its load was between 5 and 15. Each time is the best one. The script goes through all variants three times and also prints the worst of the three passes.
 
 ## The cost of one call: `cost`
 
@@ -22,9 +22,9 @@ The results below are from 24 December 2026, with the Kit 0.3.0-dev.26 and OTP 2
 
 `call_time` keeps a row for each process and function. After 100,000 short processes had ended, OTP still held 100,000 rows for one function and about 20 MB more memory, and reading one function took 12 to 56 ms. This is the part `memory`.
 
-## The share of a request: `request`
+## The share of the rules: `request`
 
-The script calls the pure rules of three examples and one slow program directly. There is no HTTP, no JSON and no database, so the share of a real request is lower.
+The script calls the pure rules of three examples and one slow program directly. There is no HTTP, no JSON and no database, so the share of a real request should be lower. That was not measured.
 
 | Rules | Calls | Time | Cheapest way, 1 process | Cheapest way, 10 processes |
 |---|---|---|---|---|
@@ -33,7 +33,7 @@ The script calls the pure rules of three examples and one slow program directly.
 | `prisma`, `app.draw`, one picture | 83,664 | 365 µs | `call_count`, 56 % | `counters`, 83 % |
 | [slow](slow/src/price.aivl), `price.sum` | 10,402 | 767 µs | `call_count`, 8 % | `counters`, 27 % |
 
-The share is the part of the longer time that counting adds. An Aiv function is short, because a loop is a function that calls itself. A step takes 4 to 13 ns in the three examples, and the count costs as much or more.
+The share is the part of the longer time that counting adds. An Aiv function is short, because a loop is a function that calls itself. A step takes 4 to 13 ns in the three examples. With one process the cheapest count adds between a third of the time of the rules and a little more than all of it.
 
 `examples/values` is not in this table. It has to forget the values that it keeps before each run, and that stops every process of the virtual machine.
 
@@ -72,7 +72,7 @@ The first way knows the answer, and the others are compared with it. The table s
 - `zeros` keeps both calls of a pair, but it needs the hash of every call. It misses a function with few different arguments if none of their hashes ends in zeros. In the slow program it finds neither function.
 - After many requests, a sample also sees calls that repeat because two requests are equal. That says nothing about one request.
 - A repeated call is mostly cheap. In `prisma` more than a third of the calls repeat, and no function has 2 % of the time in them.
-- Only the slow program, which was written to waste work, has a function worth a change: `fares` builds the same table 99 times more than it has to.
+- Only the slow program, which was written to waste work, has a function worth a change: `fares` builds the same table 100 times, and once is enough.
 
 The time in repeated calls counts the outermost repeated call once. It leaves out the time of the hashes, and it still includes a few nanoseconds of the measurement in each call, so it is a little too high for short functions.
 
@@ -90,7 +90,7 @@ It read 84 programs with 200 loops. 20 more projects do not build, and almost al
 
 The slow program of this folder is in the last row, because `add` calls `fare`, and `fare` calls `fares(each)`. The other calls that repeat are `bright` twice and `rule` twice in the interface library, and `fill` inside `fares`. The 20 that do not repeat are colours in `prisma`. Each stands in a row that the loop takes once.
 
-`sh bench/uses/run.sh places` measures the time of the functions with everything that they call: `fares` has nearly all of the slow program, `bright` at most 0.4 % of a picture of `prisma`, `rule` 0.2 % and `rgb` 0.8 %.
+`sh bench/uses/run.sh places` is a part of the other script. It measures the time of these functions with everything that they call: `fares` has nearly all of the slow program, `bright` at most 0.4 % of a picture of `prisma`, `rule` 0.2 % and `rgb` 0.8 %.
 
 The count leaves out 63 loops of several functions that call each other. It also leaves out an argument that is an expression, such as `n + 1`, and the runtime for Linux ARM64, whose functions read memory that changes.
 

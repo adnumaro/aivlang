@@ -154,7 +154,7 @@ moon = "moon of " <> tide
 T006 · tide always uses moon, and moon always uses tide, so neither ever gives a value. Remove one of these uses, or put one behind a condition.
 ```
 
-It refuses only what always happens. A use in a row of a decision, in an arm of a `case` or on the right of `&&` and `||` can stay out, so the check accepts it. Here `moon` needs `tide` only in its first row, and that row applies:
+It refuses only what always happens. A use in a row of a decision, in an arm of a `case` or on the right of `&&` and `||` may never run, so the check accepts it. A condition helps only if it keeps the use away when the other value needs it. Here `moon` needs `tide` only in its first row, and that row applies:
 
 ```aiv main
 main!Print = print(tide)

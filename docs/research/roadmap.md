@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.26.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.27.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -85,11 +85,13 @@ The original [publication requirements](specification.md) still govern the test.
 
 Each development build carries one checked piece and the small corrections that belong to the same code. A correction does not wait for a piece that is late. It goes out alone, and the piece takes the next number.
 
-**Measured uses.** A function with parameters computes its result in each call, and nothing reports one that computes the same result many times. Measure first what it costs to count the calls of a function in a running service with many requests. Build the count only if that cost is small beside the repeated work that it finds. The same build corrects four messages of the Kit that a reader found unclear: the one for a stage of a chain that gets the wrong type, `This if does not fit into rows as it stands.`, `Then T001 in this row` and `so it is no name`.
+**Lessons that are enough.** In the [trial with outside services](evidence.md#nine-authors-and-three-outside-services) an author read the documents of the repository and not the lessons of the Kit. Find out first what each author needed when it opened a document, and what the Kit answers to that need. Change the lessons after that.
 
-**A program whose reader has gone.** A built program that prints after its reader has closed the output fails with a stack trace of Erlang. Decide what such a program does instead, because the change reaches every built program.
+**A program whose reader has gone.** A built program that prints after its reader has closed the output, as under `| head -1`, fails with a stack trace of Erlang. Decide what such a program does instead, because the change reaches every built program.
 
-**A trial of what the build does for an author.** The build corrects a program whose intent is certain, the Kit asks about an effect that an edit gave to a function, and it keeps a record of the last check. No trial has measured whether any of the three saves an author work. Run one with fresh authors, with and without them, and count the tokens and the rounds that a mistake costs.
+**Every contract out of `aiv.toml`.** `aiv.toml` still holds contracts beside configuration: what a module may import and do, who reads each field of a record, what a service offers, and in which state of a record the queue sends a call to an outside service. The contract for an outside service already has [a form of its own](contracts.md), which only the Kit writes. Give every other contract a form that fits it, and leave only configuration in `aiv.toml`.
+
+**A trial of what the build does for an author.** The build corrects a mistake that has only one possible fix, the Kit asks about an effect that an edit gave to a function, and it keeps a record of the last check. No trial has measured whether the three together save an author work. Run one with fresh authors, with and without them, and count the tokens and the rounds that a mistake costs.
 
 ### Next author trials
 

@@ -1,10 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.26 · 24 December 2026**
+**0.3.0-dev.27 · 24 December 2026**
 
-**New in this build** · When many processes reach the first use of a value at the same moment, one process computes it and the others wait. The page [What is computed and when](../guide/pages/what-is-computed-and-when.md) has an example, and says what happens when a value fails. A command whose reader has closed the output, as in `aivk build shop | head -1`, finishes its work and ends with the status 141 and without a panic. A question with the code `E208` that could not be printed is asked again by the next command. The help texts for `E201` and `E208` say which call of the path to remove and why. The [changelog](../../CHANGELOG.md) lists each change.
-
-**Unreleased work** · Messages about a wrong type in a chain, about an `if` that the Kit cannot rewrite and about a second mistake in the same program say what is wrong and what to write. `aivk check` refuses definitions without effects that always use each other.
+**New in this build** · Messages about a wrong type in a chain, about an `if` that the Kit cannot rewrite and about a second mistake in the same program say what is wrong and what to write. `aivk check` refuses definitions without effects that always use each other. A [measurement](evidence.md#counting-the-uses-of-a-function) in `bench/uses` gives what it would cost to count the calls of a function while a program runs. With one process, the cheapest way made the rules of three examples take 1.3 to 2.3 times as long, and with all 10 cores busy 4 to 6 times. In four examples no function spent 5 % of the time in repeated calls. So Aiv does not count them. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
