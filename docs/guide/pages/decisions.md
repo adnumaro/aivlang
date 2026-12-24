@@ -104,16 +104,9 @@ aivk decide open.toml
 
 `aivk witness` runs two versions of a function with every input. Here is a project with a rule, and we keep a copy of it:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main", "may_edit"]
-imports = ["aiv/console", "team"]
-grants = ["Print"]
-
-[modules.team]
-exports = []
+```forms
+aivk form modules/main exports=main,may_edit imports=aiv/console,team grants=Print
+aivk form modules/team exports=none
 ```
 
 ```aiv team
@@ -161,16 +154,9 @@ The command works with functions that return a `Bool`, have at most eight parame
 
 A rule that depends on names or amounts has too many inputs to try them all. For those, `aivk check-rule` runs a list of cases:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main", "may_approve"]
-imports = ["aiv/console", "team"]
-grants = ["Print"]
-
-[modules.team]
-exports = []
+```forms
+aivk form modules/main exports=main,may_approve imports=aiv/console,team grants=Print
+aivk form modules/team exports=none
 ```
 
 ```aiv team

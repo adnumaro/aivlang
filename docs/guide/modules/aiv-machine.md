@@ -10,13 +10,8 @@ This module works only with the Kit for [Linux ARM64](linux-arm64.md). A program
 
 This program asks the kernel for the number of its process:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/machine"]
-grants = ["Machine", "Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/machine grants=Machine,Print
 ```
 
 ```aiv main

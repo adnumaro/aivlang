@@ -9,19 +9,9 @@ stage=$(mktemp -d "$PWD/target/aiv-numeric.XXXXXX")
 trap 'rm -r "$stage"' EXIT
 mkdir "$stage/src"
 cp examples/qwen/src/transformer.aivl bench/qwen/numeric.aivl "$stage/src/"
-cat >"$stage/aiv.toml" <<'EOF'
-entry = "numeric"
-
-[modules.numeric]
-imports = ["aiv/console","transformer","aiv/machine"]
-grants = ["Machine","Print"]
-exports = ["main"]
-
-[modules.transformer]
-imports = ["aiv/machine"]
-grants = ["Machine"]
-exports = ["init","step","rotate","rotary","cache","silu","decay","heads","argmax","configure","sample","residual","normalized","lookup","rms","swiglu","project"]
-EOF
+echo 'entry = "numeric"' > "$stage/aiv.toml"
+"$kit" form modules/numeric --project "$stage" exports=main imports=aiv/console,transformer,aiv/machine calls=any grants=Machine,Print
+"$kit" form modules/transformer --project "$stage" exports=init,step,rotate,rotary,cache,silu,decay,heads,argmax,configure,sample,residual,normalized,lookup,rms,swiglu,project imports=aiv/machine grants=Machine
 "$kit" build "$stage" --target aarch64-linux --freestanding
 # The tests seed two KV groups, a future key outside the active window and
 # four BF16 units packed into 0x3f803f803f803f80 for the matrix probes.

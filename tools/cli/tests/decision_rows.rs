@@ -1,4 +1,5 @@
 //! Decisions are checked expressions and preserve first-match evaluation on BEAM.
+mod projects;
 use serde_json::Value;
 use std::{
     fs,
@@ -14,11 +15,7 @@ fn project(source: &str, policy: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        format!("entry='main'\n[modules.main]\n{policy}\n"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &format!("entry='main'\n[modules.main]\n{policy}\n"));
     dir
 }
 

@@ -23,8 +23,11 @@ fn fixture() -> tempfile::TempDir {
     let p = dir.path();
     fs::create_dir(p.join("src")).unwrap();
     fs::create_dir_all(p.join("contracts/transitions")).unwrap();
+    fs::create_dir(p.join("contracts/modules")).unwrap();
     for file in [
         "aiv.toml",
+        "contracts/modules/inventory.aivf",
+        "contracts/modules/main.aivf",
         "contracts/transitions/inventory.aivf",
         "contracts/transitions/inventory.aivl",
     ] {

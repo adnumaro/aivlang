@@ -126,7 +126,7 @@ half n =
 ```
 
 ```output
-E301 · main needs the Abort capability to use panic in main.half.
+E301 · main.half uses panic, and the contract of main does not grant Abort.
 ```
 
 Use `Error` for everything that can happen while the program is used.

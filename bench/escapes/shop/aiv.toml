@@ -1,13 +1,1 @@
 entry = "app"
-
-[modules.app]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Print"]
-
-[modules."shop/project"]
-exports = ["fits"]
-imports = ["lib/project"]
-
-[modules."lib/project"]
-exports = []

@@ -9,7 +9,7 @@ This page collects what Aiv does not check for you. Read it before you depend on
 | Aiv makes sure that | More about it |
 |---|---|
 | a function that other modules can call has only the effects that it names | [Effects](effects.md) |
-| a module uses only what `aiv.toml` gives it | [Modules and permissions](modules-and-permissions.md) |
+| a module uses only what its form allows | [Modules and permissions](modules-and-permissions.md) |
 | a `case` handles every alternative of a type | [Decision rows and case](decision-rows-and-case.md) |
 | a record is stored only as the rule accepted it, and encrypted | [Transactions and votes](transactions-and-votes.md) |
 | a person reads only the fields that they were given | [Access and roles](access-and-roles.md) |
@@ -25,7 +25,7 @@ None of this says that a program does what you wanted. A rule can have the right
 
 **The person who runs it.** They protect the keys, the list of people and the logins of the database. Aiv does not check who a person is. It trusts the tokens that you give out.
 
-**`aiv.toml` and the contracts.** Aiv does what they say. It cannot know that you gave a permission to the wrong person.
+**The contracts.** Aiv does what they say. It cannot know that you gave a permission to the wrong person.
 
 **PostgreSQL and its administrators.** An administrator can delete the last versions of a record or bring back an old copy of the whole database.
 

@@ -1,6 +1,7 @@
 //! A spelling can be shorter without catching a dropped transformation.
 //! Enumerate single lexer-token omissions in the computation only. The
 //! entry, print, original signatures and independent expected output stay fixed.
+mod projects;
 use aiv_core::parse::lexer::make_equation_tokenizer;
 use serde_json::Value;
 use std::{fs, path::Path, process::Command};
@@ -75,7 +76,7 @@ fn dropping_a_same_typed_step_needs_a_behavioral_or_contract_check() {
         fs::write(root.join("src/main.aivl"), source).unwrap();
     };
     write(expr, TYPED);
-    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    projects::modules(&root, &manifest);
     assert_eq!(execute(root), b"0123456\n");
     let enc = tiktoken_rs::o200k_base_singleton();
     println!(
@@ -84,7 +85,7 @@ fn dropping_a_same_typed_step_needs_a_behavioral_or_contract_check() {
         enc.encode_ordinary(TYPED).len()
     );
     write(expr, STEPS);
-    fs::write(root.join("aiv.toml"), &require_three).unwrap();
+    projects::modules(&root, &require_three);
     assert_eq!(execute(root), b"0123456\n");
     let tokens: Vec<_> = make_equation_tokenizer(expr)
         .collect::<Result<_, _>>()
@@ -98,7 +99,7 @@ fn dropping_a_same_typed_step_needs_a_behavioral_or_contract_check() {
         let mut candidate = expr.to_owned();
         candidate.replace_range(start as usize..end as usize, "");
         write(&candidate, STEPS);
-        fs::write(root.join("aiv.toml"), manifest).unwrap();
+        projects::modules(&root, &manifest);
         let report = check(root);
         if report["ok"] == false {
             assert!(
@@ -116,7 +117,7 @@ fn dropping_a_same_typed_step_needs_a_behavioral_or_contract_check() {
         assert_eq!(typed["code"], "T001", "{candidate}: {typed}");
         write(&candidate, STEPS);
         missed.push(removed);
-        fs::write(root.join("aiv.toml"), &require_three).unwrap();
+        projects::modules(&root, &require_three);
         let guarded = check(root);
         if guarded["ok"] == false {
             assert_eq!(guarded["code"], "D001");

@@ -581,7 +581,7 @@ pub fn analyze(
                         module,
                         span.start,
                         format!(
-                            "Unknown store in {key} · {effect}. Check the resource name against aiv.toml."
+                            "Unknown store in {key} · {effect}. Name a store that the contract of {module} grants."
                         ),
                     ));
                 }
@@ -592,7 +592,7 @@ pub fn analyze(
                     "A006",
                     module,
                     span.start,
-                    format!("{key} is missing from the list of allowed public operations."),
+                    format!("{key} is public and the contract of {module} does not export it."),
                 )
                 .unapproved(&["modules", module, "exports", name]));
             }
@@ -641,7 +641,10 @@ pub fn analyze(
                             "A010",
                             module,
                             *at,
-                            format!("{key} cannot call {callee}. Allowed operations: {allowed:?}"),
+                            format!(
+                                "{key} calls {callee}, and the contract of {module} does not allow that call. It allows {}.",
+                                crate::project::allowed(allowed)
+                            ),
                         )
                         .unapproved(&["modules", module, "calls", callee]));
                     }
@@ -654,7 +657,7 @@ pub fn analyze(
                         module,
                         *at,
                         format!(
-                            "{module} needs the {effect} capability to use {} in {key}.",
+                            "{key} uses {}, and the contract of {module} does not grant {effect}.",
                             public_name(origin)
                         ),
                     )

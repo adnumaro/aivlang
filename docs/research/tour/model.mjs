@@ -54,7 +54,7 @@ export function loadTour(read) {
     }
     if (!lesson.manifest) assert(!lesson.files && typeof lesson.output === 'string', lesson.id);
     for (const file of Object.keys(lesson.files || {}))
-      assert(file !== main && (file === forms || /^(src\/[a-z][a-z0-9_]*\.aivl|infra\/(entities\.aivl|(storage|reads|http)\.toml))$/.test(file)), file);
+      assert(file !== main && (file === forms || /^(src\/[a-z][a-z0-9_]*\.aivl|contracts\/modules\/[a-z][a-z0-9_]*\.aivl|infra\/(entities\.aivl|(storage|reads|http)\.toml))$/.test(file)), file);
     const files = projectFiles(lesson);
     if (lesson.focus) assert(files[lesson.focus],lesson.focus);
     if (lesson.generate) assert(['schema.sql','routes.json'].includes(lesson.generate));

@@ -26,7 +26,7 @@ What a function does, compared with what its header and its module allow.
 
 ## Projects and modules
 
-The file `aiv.toml`, the names of modules, imports, exports and calls.
+The file `aiv.toml`, and what the form of a module says about its imports, exports and calls.
 
 @diagnostics A
 

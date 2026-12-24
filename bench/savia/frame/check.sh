@@ -11,30 +11,12 @@ mkdir -p "$out"
 stage=$(mktemp -d "$out/build.XXXXXX")
 trap 'rm -r "$stage"' EXIT
 
-cp -R examples/savia/src "$stage/"
+cp -R examples/savia/{src,contracts} "$stage/"
 sed 's/^entry = "app"$/entry = "frame"/' examples/savia/aiv.toml > "$stage/aiv.toml"
-cat >> "$stage/aiv.toml" <<'TOML'
-
-[modules.frame]
-imports = ["app", "domain", "ui", "aiv/machine", "paint", "font", "art"]
-grants = ["Machine"]
-exports = ["main"]
-
-[modules.paint]
-imports = ["aiv/machine"]
-grants = ["Machine"]
-exports = ["rgb", "box", "pill", "line"]
-
-[modules.font]
-imports = ["paint", "aiv/machine"]
-grants = ["Machine"]
-exports = ["label", "width", "center", "wrap"]
-
-[modules.art]
-imports = ["paint"]
-grants = ["Machine"]
-exports = ["valley", "leaf", "check", "star", "flag"]
-TOML
+"$kit" form modules/frame --project "$stage" exports=main imports=app,domain,ui,aiv/machine,paint,font,art calls=any grants=Machine
+"$kit" form modules/paint --project "$stage" exports=rgb,box,pill,line imports=aiv/machine grants=Machine
+"$kit" form modules/font --project "$stage" exports=label,width,center,wrap imports=paint,aiv/machine calls=any grants=Machine
+"$kit" form modules/art --project "$stage" exports=valley,leaf,check,star,flag imports=paint calls=any grants=Machine
 cp bench/savia/frame/*.aivl "$stage/src/"
 "$kit" build "$stage" --target aarch64-linux --freestanding >/dev/null
 mv "$stage/build/frame.elf" "$out/"

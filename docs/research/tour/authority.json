@@ -5,14 +5,15 @@
     "intro": "The routes module exports two helpers. The main module imports routes and has permission to call just one helper.",
     "source": "main!Print = \"Lima\" |> routes.label print\n",
     "output": "To Lima",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"routes\", \"aiv/console\"]\ncalls = [\"routes.label\"]\ngrants = [\"Print\"]\n\n[modules.routes]\nexports = [\"label\", \"code\"]\n",
+    "manifest": "entry = \"main\"\n",
     "files": {
-      "src/routes.aivl": "label city = \"To \" <> city\ncode city = \"[\" <> city <> \"]\"\nhidden city = \"Private \" <> city\n"
+      "src/routes.aivl": "label city = \"To \" <> city\ncode city = \"[\" <> city <> \"]\"\nhidden city = \"Private \" <> city\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=routes,aiv/console calls=routes.label grants=Print\naivk form modules/routes exports=label,code\n"
     },
     "lines": [
       [
         "routes.label",
-        "The module name comes from the manifest. Use a dot before the exported function name."
+        "The module name comes from its file under src/. Use a dot before the exported function name."
       ],
       [
         "exports",
@@ -58,22 +59,22 @@
       {
         "id": "public-exports",
         "title": "Expose an operation",
-        "canonical": "exports = [\"label\", \"code\"]",
-        "note": "Declare exports in the module that defines the functions.",
-        "file": "aiv.toml",
+        "canonical": "exports=label,code",
+        "note": "Declare exports in the form of the module that defines the functions.",
+        "file": "contracts.sh",
         "variants": [
           {
-            "code": "exports = [\"code\"]",
+            "code": "exports=code",
             "kind": "rejected",
             "error": "A010"
           },
           {
-            "code": "exports = [\"label\",\"missing\"]",
+            "code": "exports=label,missing",
             "kind": "rejected",
             "error": "A006"
           },
           {
-            "code": "exports = [\"label\",\"code\"]",
+            "code": "exports='label, code'",
             "kind": "spacing"
           }
         ]
@@ -86,11 +87,14 @@
     "intro": "A policy can make one call mandatory. Here the entry must use sign directly. Even the same printed text fails the check if the call disappears.",
     "source": "main!Print = \"Lima\" |> sign print\n\nsign city = \"To \" <> city\nindirect city = sign(city)\n",
     "output": "To Lima",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n\n[intent.\"main.main\"]\nvia = \"main.sign\"\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console grants=Print main.via=main.sign\n"
+    },
     "lines": [
       [
         "via",
-        "Write the fully qualified operation name in the manifest."
+        "Write the name of the module too, also for a function of the same one."
       ],
       [
         "sign",
@@ -131,28 +135,28 @@
       {
         "id": "intent-via",
         "title": "Name the required function",
-        "canonical": "via = \"main.sign\"",
-        "note": "Use the full module and function name under the caller’s intent.",
-        "file": "aiv.toml",
+        "canonical": "main.via=main.sign",
+        "note": "Give the function with its module, under the name of the caller.",
+        "file": "contracts.sh",
         "variants": [
           {
-            "code": "via = \"sign\"",
+            "code": "main.via=sign",
             "kind": "rejected",
             "note": "The bare name is not enough, even for a function of the same module.",
-            "error": "D001"
+            "error": "U003"
           },
           {
-            "code": "via = \"main.indirect\"",
+            "code": "main.via=main.indirect",
             "kind": "rejected",
             "error": "D001"
           },
           {
-            "code": "call = \"main.sign\"",
+            "code": "main.call=main.sign",
             "kind": "rejected",
-            "error": "A000"
+            "error": "U002"
           },
           {
-            "code": "via=\"main.sign\"",
+            "code": "'main.via=main.sign'",
             "kind": "spacing"
           }
         ]
@@ -165,7 +169,10 @@
     "intro": "Write a title and read it back in the same process. This console example uses the local BEAM store. It has no persistent database.",
     "source": "main!Print,Read<pages>,Write<pages> =\n  key = pages.key(\"7\")\n  _ = pages.put(key,\"Map\")\n  key |> pages.get title print\n\ntitle result = case result\n  Ok(value) -> value\n  Error(Nil) -> \"missing\"\n",
     "output": "Map",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/store/pages\", \"aiv/store/users\"]\ngrants = [\"Print\", \"Read<pages>\", \"Write<pages>\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/store/pages,aiv/store/users grants='Print,Read<pages>,Write<pages>'\n"
+    },
     "lines": [
       [
         "Read<pages>",
@@ -246,7 +253,10 @@
     "intro": "Reopen generation 4 as generation 5. The same answer succeeds when the caller reports 5 and expires when the caller reports 4.",
     "source": "main!Print = print(show(5) <> \" / \" <> show(4))\n\nshow current = case answer(4,current)\n  Ok(text) -> text\n  Error(Expired) -> \"expired\"\n\nanswer generation current =\n  old = protocol.open(\"screen\",generation)\n  fresh = protocol.reopen(old)\n  ticket = protocol.ask(fresh)\n  result = protocol.reply(fresh,ticket,current,\"applied\")\n  _ = protocol.close(fresh)\n  result\n",
     "output": "applied / expired",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"answer\"]\nimports = [\"aiv/console\", \"aiv/protocol\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main,answer imports=aiv/console,aiv/protocol grants=Print\n"
+    },
     "lines": [
       [
         "protocol.reopen",

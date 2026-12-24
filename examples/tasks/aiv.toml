@@ -1,12 +1,5 @@
 entry = "task"
 
-[modules.task]
-exports = ["main", "estimate"]
-imports = ["aiv/tx", "domain"]
-
-[modules.domain]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

@@ -7,16 +7,8 @@ host="$dir/host"
 out="$PWD/target/ui/equivalence"
 mkdir -p "$host" "$out"
 cp "$here"/{frame,app}.aivl "$dir/src/"
-cat >> "$dir/aiv.toml" <<'TOML'
-
-[modules.frame]
-imports = ["state"]
-exports = []
-
-[modules.app]
-imports = ["state", "journey", "frame"]
-exports = ["start", "view", "draw", "focus", "request", "receive", "reference", "items", "verdict"]
-TOML
+bin/aivk form modules/frame --project "$dir" exports=none imports=state calls=any
+bin/aivk form modules/app --project "$dir" exports=start,view,draw,focus,request,receive,reference,items,verdict imports=state,journey,frame calls=any
 "${AIVK:-$PWD/bin/javascript/aivk}" build "$dir" --target javascript
 cp packages/ui/web/{base.css,pack.mjs,browser.mjs,project.mjs} "$here/observe.mjs" "$host/"
 ln -s "$PWD/packages/ui/web/node_modules" "$host/node_modules"

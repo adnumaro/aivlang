@@ -8,12 +8,8 @@ Until now `main` printed a string. If `main` takes one parameter and returns a J
 
 A worker does not print, so it needs no grants at all:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/json"]
+```forms
+aivk form modules/main exports=main imports=aiv/json
 ```
 
 ```aiv

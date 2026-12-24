@@ -2,6 +2,7 @@
 //! At execution time a complete reviewed table replaces model authoring. Its
 //! correctness and the cost of obtaining it remain separate questions.
 //! No new Kit syntax, deployment, authorization provider or blind human trial.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -64,11 +65,7 @@ fn project(predicate: &str) -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main','allow']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main','allow']\n");
     fs::write(
         root.join("src/main.aivl"),
         format!("main = Nil\n{predicate}"),

@@ -122,7 +122,8 @@ pub(crate) fn lesson(names: &[&str]) -> Result<String, Diagnostic> {
         write!(text, "{path} · {what}\n{}", functions(&path)?).unwrap();
         found.push(path);
     }
-    writeln!(text, "{}", project::approve(&found.join(", "), "MODULE")).unwrap();
+    let paths: Vec<_> = found.iter().map(String::as_str).collect();
+    writeln!(text, "{}{}", project::ALLOW, project::approve("MODULE", &paths)).unwrap();
     Ok(text)
 }
 

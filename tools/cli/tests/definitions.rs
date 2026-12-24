@@ -1,6 +1,7 @@
 //! These tests need OTP. They ask a built program what each definition without
 //! parameters is: a constant of its module, a value that the program computes once,
 //! or a computation at each use.
+mod projects;
 use std::{
     fs,
     path::Path,
@@ -27,7 +28,7 @@ fn copy(from: &Path, to: &Path) {
 fn project(manifest: &str, source: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    projects::modules(&dir.path(), &manifest);
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     dir
 }
@@ -240,7 +241,7 @@ fn a_program_cannot_name_the_module_that_keeps_values() {
     let dir = project(&manifest, source);
     let said = refused(&dir);
     assert!(
-        said.starts_with("A005 · Import grant main → aiv_value has no target module"),
+        said.starts_with("A005 · The contract of main imports aiv_value, and the project has no module aiv_value."),
         "{said}"
     );
     fs::write(dir.path().join("src/aiv_value.aivl"), "kept a b = a <> b\n").unwrap();

@@ -1,11 +1,1 @@
 entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/json", "waitlist"]
-
-[modules.waitlist]
-exports = ["offer"]
-
-[intent."waitlist.offer"]
-goal = "Return zero for no offer or the one-based position of the invited party."

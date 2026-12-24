@@ -26,15 +26,10 @@ Look at `main` again. Its first line tells us everything that this program can d
 
 ## Two permissions
 
-Naming the effect is not enough. The module also needs a grant in `aiv.toml`. Here is a project that may import the clock but has no grant for it:
+Naming the effect is not enough. The module also needs a grant in its [form](modules-and-permissions.md). Here is a project that may import the clock but has no grant for it:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/clock"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/clock grants=Print
 ```
 
 ```aiv
@@ -45,20 +40,19 @@ late now =
 ```
 
 ```output
-E301 · main needs the Clock capability to use aiv/clock.now in main.main.
+E301 · main.main uses aiv/clock.now, and the contract of main does not grant Clock.
+  src/main.aivl:1:20
+  | main!Clock,Print = clock.now() |> late print
+  |                    ^
+  If the contract should allow it: aivk form modules/main grants+=Clock
 ```
 
-The two permissions do different jobs. The one after `!` says what one function does. The grant says what a whole module is allowed to do, and it lives outside the code. An agent can write any function it wants, and the grant still decides.
+The two permissions do different jobs. The one after `!` says what one function does. The grant says what a whole module is allowed to do, and it lives outside the code. An agent can write any function it wants, and the grant still decides. The last line of the message is the command that would give it.
 
 With `Clock` in the grants, the same program runs:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/clock"]
-grants = ["Clock", "Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/clock grants=Clock,Print
 ```
 
 ```aiv
@@ -80,13 +74,8 @@ Notice that `late` is pure. It receives the time instead of asking for it, so we
 
 Aiv follows a call through as many functions as it takes. In this project `main` may read and write a small store:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/store"]
-grants = ["Print", "Read", "Write"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/store grants=Print,Read,Write
 ```
 
 `main` says that it prints and reads. It also calls a function that writes:
@@ -125,7 +114,7 @@ This store lives in memory and is empty again the next time the program runs. A 
 
 ## When a private function does not say it
 
-The list `exports` in `aiv.toml` names the functions that other modules can call. All the others are *private*. An exported function has to name every effect, as `main` did above. The Kit can work out the effects of a private one, so it accepts a program in which they are missing.
+The list `exports` in the form of a module names the functions that other modules can call. All the others are *private*. An exported function has to name every effect, as `main` did above. The Kit can work out the effects of a private one, so it accepts a program in which they are missing.
 
 It does ask you about an effect that you may not have expected. In this program `board` and `label` only build a string:
 
@@ -195,7 +184,7 @@ The Kit asks only about a function that was there at the last check that it acce
 - Another version of the Kit made the last check.
 - You run the program with `aivk single`, which has no project.
 
-The question is a help for the author and protects nothing. What a program may do is decided by the headers of the exported functions and by `aiv.toml`.
+The question is a help for the author and protects nothing. What a program may do is decided by the headers of the exported functions and by the forms of the modules.
 
 A name without parameters needs `()` once it has an effect, and the build adds it to each use. It cannot do so inside a string such as `f"at $stamp"`, where `stamp` is such a name, or in the condition of a `case` row. There the Kit refuses the program, and you have to give the result a name first.
 
@@ -235,13 +224,8 @@ A function that calls an exported function gets every effect that the exported f
 
 With the grants `Read` and `Write`, a module can touch everything in the store. A name after `aiv/store/` creates a separate one, with grants of its own:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/store/pages", "aiv/store/users"]
-grants = ["Print", "Read<pages>", "Write<pages>"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/store/pages,aiv/store/users 'grants=Print,Read<pages>,Write<pages>'
 ```
 
 ```aiv
@@ -277,13 +261,8 @@ T001 · Expected pages.Key and found users.Key.
 
 [trace](aiv-observe.md) helps to see where a program goes. It gives back the value that it receives, so it fits in the middle of a chain:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/observe"]
-grants = ["Print", "Trace"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/observe grants=Print,Trace
 ```
 
 ```aiv

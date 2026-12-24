@@ -2,16 +2,9 @@
 use super::*;
 
 fn add_preview(project: &Path) {
-    let manifest = project.join("aiv.toml");
-    let config = fs::read_to_string(&manifest)
-        .unwrap()
-        // The Erlang generator escapes this reserved name. HTTP must use
-        // the same target as calls between application modules.
-        .replace(
-            r#""main", "estimate""#,
-            r#""main", "estimate", "module_info""#,
-        );
-    fs::write(manifest, config).unwrap();
+    // The Erlang generator escapes this reserved name. HTTP must use
+    // the same target as calls between application modules.
+    projects::fill(project, "modules/task", &["exports+=module_info"]);
     let values = ["operation=task.module_info", "reads=effort, status"];
     projects::fill(project, "queries/preview", &values);
     let append = |file: &str, text: &str| {

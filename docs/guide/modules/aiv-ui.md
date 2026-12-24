@@ -6,13 +6,8 @@ A program does not write HTML. It builds a value of the type `Node`, and the ser
 
 This module has only types. They have no effects, so you can look at a page like at any other value:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/ui"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/ui grants=Print
 ```
 
 ```aiv

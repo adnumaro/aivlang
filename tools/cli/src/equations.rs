@@ -66,7 +66,7 @@ fn imports<'a>(
                 module,
                 *start,
                 format!(
-                    "Ambiguous qualifier {name} matches {path} and {other}. Leave one of them out of imports in aiv.toml, or rename a module."
+                    "Ambiguous qualifier {name} matches {path} and {other}. Take one out with aivk form modules/{module} imports-={other}, or rename a module."
                 ),
             ));
         }

@@ -1,4 +1,5 @@
 //! Exercise the real scoped editor against a source file with CRLF rows.
+mod projects;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
@@ -26,7 +27,7 @@ fn project(policy: &str, source: &str) -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), policy).unwrap();
+    projects::modules(&root, &policy);
     fs::write(root.join("src/app.aivl"), source).unwrap();
     dir
 }

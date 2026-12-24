@@ -8,6 +8,7 @@
 //! digest in the place of a change, and what a file says is in quotes and whole.
 //!
 //! The numbers are the same in every run. `AIV_STORIES=N` makes N times as many.
+mod projects;
 use serde_json::json;
 use std::{
     collections::BTreeMap,
@@ -105,7 +106,7 @@ impl Desk {
     }
 
     fn write(&self, file: &str, text: &str) {
-        fs::write(self.at(file), text).unwrap();
+        projects::write(self.at(""), file, text);
     }
 
     fn key(&self) -> String {
@@ -372,7 +373,7 @@ impl World {
         self.desk
             .write(TYPES, &self.types.iter().map(text).collect::<String>());
         for (file, lines) in &self.files {
-            self.desk.write(file, &lines.join("\n"));
+            fs::write(self.desk.at(file), lines.join("\n")).unwrap();
         }
         let reply = |(name, body): (&String, &String)| {
             format!(
@@ -461,16 +462,13 @@ impl World {
                 ("a reply", vec![said])
             }
             _ => {
-                // One more module that may call the place, in a file that is read
-                // line by line too.
+                // One more module that may call the place.
                 let n = self.fresh();
-                let grants = format!("grants = [\"Http<shop>\"] # {n}");
-                let own = self.files.get_mut("aiv.toml").unwrap();
-                own.push(format!("[modules.m{n}]"));
-                own.push(grants.clone());
+                let form = format!("modules/m{n}");
+                projects::fill(&self.desk.at(""), &form, &["exports=none", "grants=Http<shop>"]);
                 let rows = [
-                    format!("\n  modules.m{n}.grants · Not in the seal: Http<shop>.\n"),
-                    format!(" {}\n", quoted(&grants)),
+                    format!("\n  {form}.grants · Not in the seal: Http<shop>.\n"),
+                    format!("\n  contracts/{form}.aivf · aivk form {form} lists it.\n"),
                 ];
                 ("a grant", rows.into())
             }
@@ -834,8 +832,8 @@ fn a_copy_counts_only_by_the_seal_that_the_key_signed() {
             .map(|entry| entry.unwrap().path());
         all.collect()
     };
-    // aiv.toml and two files of src/. No reply of anybody leaves the project.
-    assert_eq!(copies().len(), 3);
+    // aiv.toml, the form of main and two files of src/. No reply of anybody leaves the project.
+    assert_eq!(copies().len(), 4);
     for copy in copies().iter().chain([&kept]) {
         assert!(
             !fs::read_to_string(copy).unwrap().contains("Ana"),
@@ -869,7 +867,7 @@ fn a_copy_counts_only_by_the_seal_that_the_key_signed() {
     assert!(desk.review().contains(&open));
     // The next signature brings them back, and only those of the last state.
     desk.sign();
-    assert_eq!(copies().len(), 3);
+    assert_eq!(copies().len(), 4);
     assert!(
         copies()
             .iter()
@@ -879,7 +877,7 @@ fn a_copy_counts_only_by_the_seal_that_the_key_signed() {
 
     desk.write("src/uses.aivl", USES);
     desk.sign();
-    assert_eq!(copies().len(), 3);
+    assert_eq!(copies().len(), 4);
     assert!(
         copies()
             .iter()

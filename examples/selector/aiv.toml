@@ -1,8 +1,1 @@
 entry = "selector"
-
-[modules.selector]
-imports = ["state", "ui", "compose"]
-exports = ["main", "start", "view", "receive"]
-
-[modules.state]
-exports = []

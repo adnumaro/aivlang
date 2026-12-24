@@ -6,7 +6,7 @@ source bench/arm64/strings/common.sh
 dir=$(mktemp -d "$PWD/target/gate-memory.XXXXXX")
 gate=bench/arm64/pattern/recovery
 baseline=00098a37d64108a681727a210880745e0e09c4c1
-git archive "$baseline" "$gate/aiv.toml" "$gate/src" | tar -xf - -C "$dir"
+git archive "$baseline" "$gate/src" | tar -xf - -C "$dir"
 echo "Memory captures in $dir"
 
 # Hold the guest at the end of the sequence on a full pipe. The trailer
@@ -31,14 +31,9 @@ sample() {
     cp "$source"/src/*.aivl "$project/src/"
     cp "$gate/pressure.aivl" "$project/src/"
     printf '\nrounds = %s\n' "$count" >> "$project/src/pressure.aivl"
-    sed 's/^entry = "gate"/entry = "pressure"/' "$source/aiv.toml" > "$project/aiv.toml"
-    cat >> "$project/aiv.toml" <<'END'
-
-[modules.pressure]
-imports = ["aiv/console","aiv/json","gate"]
-exports = ["main"]
-grants = ["Print"]
-END
+    cp -R "$gate/contracts" "$project/"
+    echo 'entry = "pressure"' > "$project/aiv.toml"
+    "$kit" form modules/pressure --project "$project" exports=main imports=aiv/console,aiv/json,gate calls=any grants=Print
     "$kit" build "$project" "${flags[@]}" >/dev/null
     printf '%s %s ' "$method" "$count"
     docker run --rm --pull=never --platform linux/arm64 --network none --read-only \

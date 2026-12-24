@@ -6,15 +6,20 @@ import {join, resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
-import {directory,main,withLF} from './model.mjs';
+import {directory,forms,main,withLF} from './model.mjs';
+
+// The contract of each example, as its author would fill it. The replay compares it with the example.
+const contracts = {
+  privacy: 'aivk form modules/main exports=main imports=aiv/privacy',
+  external: 'aivk form modules/main exports=main imports=aiv/console,aiv/external/decimal,aiv/external/gleam_string grants=External,Print',
+};
 
 export function adapterProjects(read) {
   function project(name) {
     const input = file => read('examples/'+name+'/'+file);
-    return {manifest:input('aiv.toml'), source:input(main)};
+    return {manifest:input('aiv.toml'), forms:contracts[name], source:input(main)};
   }
   const external = project('external'), privacy = project('privacy');
-  assert.match(external.manifest,/policy = "strict"/);
   const hash = createHash('sha256').update(JSON.stringify({privacy,external}));
   for (const f of [directory+'adapters.mjs','packages/adapters/aiv_bridge.erl',
     'packages/core/privacy.gleam','tools/cli/src/privacy.rs','tools/cli/src/effects.rs'])
@@ -38,11 +43,16 @@ function verify() {
     return ok?r.stdout:r.stderr;
   }
   const save = (file,data)=>writeFileSync(join(cwd,file),withLF(data));
+  const fill = (name,{forms})=>{
+    run(forms.split(' ').slice(1));
+    assert.equal(run(['form','modules/main']),run(['form','modules/main','--project',resolve('examples/'+name)]));
+  };
   try {
     assert.equal(run(['--version']).trim(),'aivk '+version);
     mkdirSync(join(cwd,'src'));
     save('aiv.toml',privacy.manifest);
     save(main,privacy.source);
+    fill('privacy',privacy);
     const policy = JSON.parse(run(['inspect','--json'])).privacy;
     assert.equal(policy.release,'owner');
     const api = JSON.parse(run(['context','main','--types','--json']));
@@ -57,8 +67,11 @@ function verify() {
       checks[vote] = diagnostic;
     }
     // Only the throwaway copy skips the Hex metadata lookup. Do not install anything.
-    save('aiv.toml',external.manifest.replace('policy = "strict"','policy = "skip"'));
+    save('aiv.toml',external.manifest);
     save(main,external.source);
+    fill('external',external);
+    assert(run(['form','modules/main']).includes('\nadvisories=strict\n'));
+    run(['form','modules/main','advisories=skip']);
     const plan = JSON.parse(run(['prepare','--plan']));
     assert.deepEqual(plan.required,['decimal','gleam_stdlib']);
     const calls = JSON.parse(run(['context','main','--types','--json'])).available;

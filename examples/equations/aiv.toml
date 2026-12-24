@@ -1,13 +1,1 @@
 entry = "main"
-
-[modules.main]
-imports = ["aiv/console"]
-exports = ["main"]
-grants = ["Print"]
-
-[intent."main.greeting"]
-goal = "Welcome a reader."
-params.name = "Display name"
-
-[intent."main.main"]
-via = "print"

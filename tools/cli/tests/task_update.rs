@@ -1,5 +1,6 @@
 #![cfg(feature = "server")]
 //! Exercise the task vote and its generated record decoder without HTTP or storage.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, io::Write, process::Stdio};
 
@@ -14,8 +15,10 @@ fn votes(domain: &str, task: &str, cases: &[Value]) -> Vec<Value> {
     fs::write(src.join("task.aivl"), task).unwrap();
     // The guarded service has no raw vote channel. Without its forms the program
     // has the local typed transaction adapter.
-    let manifest = include_str!("../../../examples/tasks/aiv.toml");
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    let example = std::path::Path::new("../../examples/tasks");
+    fs::copy(example.join("aiv.toml"), dir.path().join("aiv.toml")).unwrap();
+    let modules = "contracts/modules";
+    projects::copy(&example.join(modules), &dir.path().join(modules));
 
     let mut child = aivlang::beam_command(env!("CARGO_BIN_EXE_aivk"), &[])
         .env("ERL_FLAGS", "+S 1:1 +A 1")

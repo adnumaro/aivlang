@@ -4,13 +4,8 @@ Measure, trim and check strings.
 
 Aiv stores a string as UTF-8. That gives two ways to measure it. `length` counts code points, which are close to what people call characters. `bytes` counts the space that the string takes:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/text"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/text grants=Print
 ```
 
 ```values

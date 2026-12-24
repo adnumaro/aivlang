@@ -24,10 +24,20 @@ This is the canonical version history for the language, compiler, Kit and runtim
   - `aivk form queries/length operation=page.length reads=title` offers a function. `reads` names the fields that the function gets, and the Kit makes their type unless the program declares one.
   - `aivk form collections/nodes limit=64 write=editor refs='flow flows'`, `aivk form records/tasks create=project.create` and `aivk form pages/pages view=screen.view update=screen.update` hold what the tables with these names held. A list says `document=true` and `rooms=true` in its own form.
   - `aivk form visible/books columns=id,title` names the columns that SQL may show.
-  - The short entry `web.service` is gone, so every project names `entry` and `[modules]`. The servers of a service with several of them are `shards` and `rebalance` under `[postgres]`, and `compatibility` stands under `[ui]`.
+  - The short entry `web.service` is gone, so every project names `entry`. The servers of a service with several of them are `shards` and `rebalance` under `[postgres]`, and `compatibility` stands under `[ui]`.
   - `aivk check-rule` names a changed setting by its form, as in `records/tasks.write`.
 
 - A function that moves amounts between balances has a form in place of the table `[transitions]`. `aivk form transitions/inventory balances=free,held,sent` says which numbers are balances, and `contracts/transitions/inventory.aivl` has all of them, as `State(free Int, held Int, sent Int, revision Int)` and `StepInput(action Int, qty Int)`. A contract that fixes the move adds `amount=qty by=action routes='1 free->held'`. `aivc` reads the same files.
+
+- What a module may use and do has a form, and `aiv.toml` keeps only settings: `entry`, `[encryption]`, `[postgres]` and `[ui]`. The Kit refuses `[modules]`, `[intent]`, `[inputs]` and `[external]`. For a module it names the command with the values that the table had.
+  - `aivk form modules/main exports=main imports=aiv/console,price calls=price.total grants=Print` is the form of `src/main.aivl`. `aivk new` writes the first one. A source without a form may do nothing.
+  - A module that says nothing about `calls` may call no function of another module of the project. Until now it could call each one that its imports export, and `calls=any` still says that.
+  - Each refusal about a permission ends with the command that would give it, as in `If the contract should allow it: aivk form modules/main calls+=price.discount`. This holds for a module that is not imported, a function that is not exported, a call that is not listed, an effect without its grant and a source without a form. With `--json` it is the field `command`. `aivk repair` gives the same commands in `expected.commands`, in place of `manifest` and `value`. `aivk discover --name` and `aivk teach --library=dict` print the command for a missing import.
+  - `bill.goal`, `bill.params` and `bill.via` in the form say what the function `bill` is for and what it has to call.
+  - The types of the parameters that a contract fixes stand beside the form, in `contracts/modules/main.aivl`, as `FitsInput(party Party, room Room)` for the function `fits`.
+  - `advisories=warn` in the form of a module that uses Gleam or Elixir packages takes the place of `policy` under `[external]`.
+  - In a project of Gleam sources, `main.effects=Print` takes the place of the table `effects`. An exported function without it is pure, and the code `E202` no longer asks for an empty list.
+  - The installer of Aiv UI copies the form of each module beside its source and no longer changes `aiv.toml`.
 
 - One signature covers every form that is not of an outside service. `aivk contract seal --key FILE` without a name shows what the forms grant, a line for each value, and writes the lines and the signature into `contracts/project.seal`. That file is text, so a pull request shows that `access/page draft` went from `editor` to `member`. `aivk build`, `aivk run`, `aivk bundle` and `aivk serve` ask for it only where `AIV_TRUST_FILE` is set. If a form is damaged, the message has the command with the approved values.
 

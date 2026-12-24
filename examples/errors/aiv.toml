@@ -1,9 +1,1 @@
 entry = "main"
-
-[modules.main]
-exports = ["main", "username"]
-imports = ["domain", "aiv/console"]
-grants = ["Print"]
-
-[modules.domain]
-exports = []

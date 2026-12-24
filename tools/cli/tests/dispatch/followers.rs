@@ -223,11 +223,7 @@ pub(super) fn check_observations(fx: &Followers, oracle: &str, observations: Val
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), oracle).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n");
     let mut c = Command::new(KIT);
     c.arg("run")
         .arg(dir.path())

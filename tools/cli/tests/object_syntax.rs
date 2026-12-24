@@ -1,4 +1,5 @@
 //! Exercise object literals through the checked worker interface.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -14,11 +15,7 @@ fn project(source: &str, imports: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        format!("entry='main'\n[modules.main]\nexports=['main']\nimports={imports}\n"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &format!("entry='main'\n[modules.main]\nexports=['main']\nimports={imports}\n"));
     dir
 }
 

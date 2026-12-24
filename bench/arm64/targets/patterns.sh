@@ -17,7 +17,8 @@ mkdir -p "$stage/rule/src" "$stage/literal/src"
 
 # One project holds every form through a helper and the supported ones as a
 # literal. A computed pattern arrives with the case.
-sed 's/"affordable".*"nested"/"computed", "helped", "literal"/' bench/arm64/targets/edges/aiv.toml > "$stage/rule/aiv.toml"
+cp -R bench/arm64/targets/edges/{aiv.toml,contracts} "$stage/rule/"
+"$kit" form modules/rule --project "$stage/rule" exports=computed,helped,literal
 cp bench/arm64/targets/edges/src/app.aivl "$stage/rule/src/"
 echo 'Order(buyer String, row Int, text String, pattern String)' > "$stage/rule/src/domain.aivl"
 jq -r '
@@ -49,7 +50,8 @@ jq -r '.details | (.unfinished[] | "\(.operation) · \(.case.name) · unfinished
 diff -u "$stage/expected" "$stage/seen"
 
 # A literal is refused at its line before anything runs, and only then.
-printf "entry = 'main'\n[modules.main]\nexports = ['main']\nimports = ['aiv/console','aiv/json']\ngrants = ['Print']\n" > "$stage/literal/aiv.toml"
+echo 'entry = "main"' > "$stage/literal/aiv.toml"
+"$kit" form modules/main --project "$stage/literal" exports=main imports=aiv/console,aiv/json grants=Print
 while IFS= read -r pattern; do
     printf 'main!Print =\n  ok = json.matches("a", %s)\n  ok -> print("hit")\n  _ -> print("miss")\n' "$pattern" > "$stage/literal/src/main.aivl"
     out=$("$kit" build "$stage/literal" --target aarch64-linux --freestanding 2>&1) && { echo "$pattern was accepted as a literal"; exit 1; }

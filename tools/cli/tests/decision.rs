@@ -1,5 +1,6 @@
 //! Public regression cases. A reviewer's input and the author ran under one
 //! test account. Pins here check drift, never independent approval.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 use tempfile::tempdir;
@@ -135,13 +136,7 @@ fn pin_covers_obligations_bytes_and_the_checked_artifact() {
             .unwrap()
             .starts_with("entry = \"main\"\n")
     );
-    fs::write(
-        &manifest,
-        fs::read_to_string(&manifest)
-            .unwrap()
-            .replace("[modules.main]", "[modules.main]\ngrants=['Print']"),
-    )
-    .unwrap();
+    projects::fill(&out, "modules/main", &["grants=Print"]);
     check("--verify", "G911");
 }
 
@@ -233,6 +228,7 @@ fn synthesize_the_frozen_gallery_change_without_an_author_body() {
     assert_eq!(proof["newly_denied"], 1);
     fs::create_dir_all(reference.join("src")).unwrap();
     fs::copy(root.join("aiv.toml"), reference.join("aiv.toml")).unwrap();
+    projects::copy(&root.join("contracts"), &reference.join("contracts"));
     fs::copy(root.join("reference.aivl"), reference.join("src/main.aivl")).unwrap();
     let independent = run(
         &["witness", op, path(&out), "--against", path(&reference)],
@@ -260,7 +256,7 @@ fn mixed_inputs_preserve_neighbors_and_obligations_detect_inherited_errors() {
     let review_file = dir.path().join("delta.json");
     let op = "main.visible";
     fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"),"entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n").unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n");
     fs::write(
         root.join("src/domain.aivl"),
         "Role = Guest | Member | Editor\n",
@@ -360,11 +356,7 @@ fn no_op_preserves_bytes_and_simplification_keeps_inferred_types() {
     let file = dir.path().join("delta.json");
     let op = "main.visible";
     fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main','visible']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main','visible']\n");
     let original = "main = Nil\nvisible owner paid = owner && paid\n";
     fs::write(root.join("src/main.aivl"), original).unwrap();
     let args = ["decide", op, "--from", path(&root), "--expect", path(&file)];
@@ -406,11 +398,7 @@ fn check_boolean_match(key: &str, domain: &str, role: &str, generated: &str, fir
     let file = dir.path().join("delta.json");
     let op = "main.visible";
     fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        format!("{key}entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n"),
-    )
-    .unwrap();
+    projects::modules(&root, &format!("{key}entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n"));
     fs::write(root.join("src/domain.aivl"), format!("{domain}\n")).unwrap();
     fs::write(
         root.join("src/main.aivl"),

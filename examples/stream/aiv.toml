@@ -1,6 +1,1 @@
 entry = "main"
-
-[modules.main]
-imports = ["aiv/console", "aiv/flow"]
-exports = ["main"]
-grants = ["Print"]

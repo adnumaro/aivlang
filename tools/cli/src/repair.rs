@@ -18,7 +18,7 @@ use aiv_core::{
         printer::{Names, Printer},
     },
 };
-use aiv_transition::show;
+use aiv_transition::{form, show};
 use serde_json::{Value, json};
 use src_span::SrcSpan;
 use std::{
@@ -252,12 +252,33 @@ impl Diagnostic {
         self.because(Evidence::Contract(contract))
     }
 
-    /// The checker needs this manifest entry. Only the operator may add it.
+    /// The commands that would let the program do what the Kit refuses here, with the
+    /// real names. None if no form decides about it.
+    pub fn allowing(&self) -> Option<String> {
+        match known(self)? {
+            Evidence::Manifest { path, contract: None } => command(path),
+            _ => None,
+        }
+    }
+
+    /// The checker needs this entry of a form. It is part of what somebody approves.
     pub fn unapproved(self, path: &[&str]) -> Self {
         self.because(Evidence::Manifest {
             path: owned(path),
             contract: None,
         })
+    }
+
+    /// The name exists behind this entry of a form. Its other type errors stay.
+    pub fn importing(mut self, path: &[&str]) -> Self {
+        let Some(cause) = &mut self.cause else {
+            return self.unapproved(path);
+        };
+        cause.evidence = Some(Evidence::Manifest {
+            path: owned(path),
+            contract: None,
+        });
+        self
     }
 
     /// The manifest entry at `path` breaks this contract.
@@ -266,6 +287,22 @@ impl Diagnostic {
             path: owned(path),
             contract: Some(contract),
         })
+    }
+}
+
+/// The command that puts an entry into the form of a module. A path says the module, the
+/// field and the entry, or the module alone if it has no form.
+fn command(path: &[String]) -> Option<String> {
+    let path: Vec<_> = path.iter().map(String::as_str).collect();
+    match path[..] {
+        ["modules", module, field, value] => {
+            let given = form::argument(&format!("{field}+={value}"));
+            Some(format!("aivk form modules/{module} {given}"))
+        }
+        ["modules", module, exports] => {
+            Some(format!("aivk form modules/{module} exports={exports}"))
+        }
+        _ => None,
     }
 }
 
@@ -391,6 +428,14 @@ pub fn evidence(
         }
         _ => return None,
     })
+}
+
+/// The module that a program uses and its contract does not import.
+pub fn unknown_module(d: &Diagnostic) -> Option<&str> {
+    match known(d)? {
+        Evidence::Unknown(unknown) if unknown.kind == Kind::Qualifier => Some(&unknown.name),
+        _ => None,
+    }
 }
 
 /// The value that a program uses and nothing declares.
@@ -536,6 +581,10 @@ impl Project {
                 source,
                 d.offset as usize,
             ),
+            // A form has no lines. The file is what a reader needs.
+            (None, Some(Evidence::Manifest { path, .. })) if path[0] == "modules" => {
+                return Some((format!("contracts/modules/{}.aivf", path[1]), 0, 0));
+            }
             (None, Some(Evidence::Manifest { path, .. })) => {
                 (MANIFEST.into(), &self.config, entry(&self.config, path)?)
             }
@@ -548,6 +597,7 @@ impl Project {
 
     fn place(&self, d: &Diagnostic) -> String {
         match self.locate(d) {
+            Some((file, 0, _)) => format!("{} {file}", d.code),
             Some((file, line, column)) => format!("{} {file}:{line}:{column}", d.code),
             None => d.code.clone(),
         }
@@ -575,13 +625,13 @@ impl Project {
         let modules = self.modules();
         let listed = modules.iter().find_map(|(module, policy)| {
             if word(last(module)) == word(name) {
-                return Some(format!("modules.{module}"));
+                return Some(format!("the form modules/{module}"));
             }
             let exported = policy.exports.iter().any(|e| word(e) == word(name));
-            exported.then(|| format!("modules.{module}.exports"))
+            exported.then(|| format!("exports of the form modules/{module}"))
         });
-        if let Some(entry) = listed {
-            return Some(format!("{entry} in {MANIFEST}"));
+        if listed.is_some() {
+            return listed;
         }
         self.done.text.iter().find_map(|(module, source)| {
             let place = |at: u32| self.done.place(module, at as usize) as u32;
@@ -732,23 +782,18 @@ fn exposes(edit: &str, d: &Diagnostic) -> Action {
     Action::Decide(format!("{edit} would then fail with {}", first(d)))
 }
 
-/// Name the entry an operator would have to approve, and what would still fail with it.
-/// Several entries are alternatives. Only the operator knows which one is meant.
+/// Name the entry that the contract would need, with its command, and what would still
+/// fail with it. Several entries are alternatives. Only the author knows which one is
+/// meant.
 fn approval(project: &Project, before: &[Diagnostic], paths: &[Vec<String>]) -> (Value, Action) {
-    let (_, list) = paths[0].split_last().expect("manifest entry");
-    let list = list.join(".");
-    let values: Vec<_> = paths.iter().filter_map(|path| path.last()).collect();
-    let names: Vec<_> = values.iter().map(|value| format!("\"{value}\"")).collect();
+    let commands: Vec<_> = paths.iter().filter_map(|path| command(path)).collect();
     let mut reason = format!(
-        "{MANIFEST} does not approve this. Use an approved operation, or ask the operator to add {} to {list}.",
-        names.join(" or ")
+        "The contract does not allow this. Use what it allows, or change it with {}.",
+        commands.join(" or ")
     );
-    let [value] = values.as_slice() else {
-        return (
-            json!({"manifest":list, "value":values}),
-            Action::Decide(reason),
-        );
-    };
+    if paths.len() > 1 {
+        return (json!({"commands":commands}), Action::Decide(reason));
+    }
     let next = project.approving(&paths[0]).map(|next| next.failures());
     if let Some(d) = next.iter().flatten().find(|d| {
         before
@@ -760,10 +805,7 @@ fn approval(project: &Project, before: &[Diagnostic], paths: &[Vec<String>]) -> 
             first(d)
         );
     }
-    (
-        json!({"manifest":list, "value":value}),
-        Action::Decide(reason),
-    )
+    (json!({"commands":commands}), Action::Decide(reason))
 }
 
 fn rule(d: &Diagnostic) -> Value {
@@ -894,7 +936,7 @@ fn worse<'a>(project: &Project, d: &Diagnostic, trial: &'a Trial) -> Option<&'a 
 
 fn operator() -> Action {
     Action::Decide(format!(
-        "The operator owns {MANIFEST}. Fit the sources to it, or ask the operator to correct this entry."
+        "Fit the sources to the contract, or correct {MANIFEST} or the form in contracts/ that the message is about."
     ))
 }
 
@@ -984,23 +1026,15 @@ fn homes(
         )
     };
     for (needs, to) in found.iter().filter(|(needs, _)| !needs.is_empty()) {
-        let needs: Vec<_> = needs.iter().map(|path| addition(path)).collect();
-        reason += &format!(
-            " For {to}, ask the operator to add {}.",
-            needs.join(" and ")
-        );
+        let needs: Vec<_> = needs.iter().filter_map(|path| command(path)).collect();
+        reason += &format!(" {to} needs {}.", needs.join(" and "));
     }
     let mut contract = json!({"names":names});
-    if let Some((value, list)) = first.first().and_then(|path| path.split_last()) {
-        contract["manifest"] = json!(list.join("."));
-        contract["value"] = json!(value);
+    if !first.is_empty() {
+        let commands: Vec<_> = first.iter().filter_map(|path| command(path)).collect();
+        contract["commands"] = json!(commands);
     }
     Some((contract, Action::Decide(reason)))
-}
-
-fn addition(path: &[String]) -> String {
-    let (value, list) = path.split_last().expect("manifest entry");
-    format!("\"{value}\" to {}", list.join("."))
 }
 
 /// Replace an unknown name only when the types leave one choice and it is one slip away.
@@ -1149,7 +1183,8 @@ fn preview(project: &Project) -> (Vec<Value>, Repairs) {
             };
             let at = project.locate(d);
             json!({"code":d.code, "file":at.as_ref().map(|at| &at.0),
-                "line":at.as_ref().map(|at| at.1), "column":at.as_ref().map(|at| at.2),
+                "line":at.as_ref().map(|at| at.1).filter(|n| *n > 0),
+                "column":at.as_ref().map(|at| at.2).filter(|n| *n > 0),
                 "message":d.message, "expected":contract, "actions":[action]})
         })
         .collect();
@@ -1351,11 +1386,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         fs::create_dir(root.join("src")).unwrap();
-        fs::write(
-            root.join(MANIFEST),
-            "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
-        )
-        .unwrap();
+        fs::write(root.join(MANIFEST), "entry = \"main\"\n").unwrap();
+        let main = crate::contract::begun("modules/main", &["exports=main".into()]);
+        crate::contract::plant(root, &[main].into()).ok().unwrap();
         fs::write(
             root.join("src/main.aivl"),
             "main = dobule(2)\ndouble n = n * 2\n",

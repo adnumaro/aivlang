@@ -1,4 +1,5 @@
 //! The console profile consumes only the submitted bytes and a fixed policy.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -96,8 +97,7 @@ fn single_never_adopts_project_authority_or_sibling_code() {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/helper.aivl"), "value = 7").unwrap();
-    fs::write(dir.path().join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['helper','aiv/clock']\ngrants=['Clock']\n[modules.helper]\nexports=['value']\n").unwrap();
+    projects::modules(&dir.path(), &"entry='main'\n[modules.main]\nexports=['main']\nimports=['helper','aiv/clock']\ngrants=['Clock']\n[modules.helper]\nexports=['value']\n");
     for (source, code) in [
         ("main = helper.value()", "T001"),
         ("main = clock.now()", "T001"),

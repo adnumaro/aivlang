@@ -346,8 +346,9 @@ fn read(
                 "A002",
                 module,
                 *at,
-                format!("{name} requires an approved {path} import."),
-            ));
+                format!("{name} is a function of {path}, and {module} does not import {path}."),
+            )
+            .unapproved(&["modules", module, "imports", path]));
         }
         let spaced = match after {
             Some((open, LeftParen, _)) => open != end,

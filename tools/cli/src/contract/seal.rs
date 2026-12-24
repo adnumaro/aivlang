@@ -17,11 +17,10 @@ use super::{
     Basis, DIR, Forms, KIND, Lowered, Parts, Sheet,
     evidence::{self, Sample},
     file,
-    form::{self, Kind, QUEUE},
-    judge, quote, types,
+    form::{self, Kind, MODULES, QUEUE},
+    judge, types,
 };
-use crate::{Diagnostic, MANIFEST, infra::identifier, runtime::shape_id};
-use aiv_transition::valid_name;
+use crate::{MANIFEST, infra::identifier, runtime::shape_id};
 use std::{collections::BTreeMap, fmt::Write};
 
 /// Raise it when a value begins to mean something else. Then no older seal holds.
@@ -49,7 +48,7 @@ pub struct Seal {
     pub sheet: Sheet,
     /// Each type as Aiv, by its name.
     types: BTreeMap<String, String>,
-    /// What aiv.toml and the queue let call the destination.
+    /// What the modules and the queue let call the destination.
     pub project: Vec<(String, String)>,
     pub claims: Vec<String>,
     /// `written DIGEST` or `recorded DIGEST` by name.
@@ -70,31 +69,16 @@ fn word(text: &str) -> bool {
 /// call it and what the queue sends. An import alone gives types and no call.
 /// Whoever approves reads each value, so one that is no name is refused here and
 /// not only by the check of the program.
-pub fn users(
-    destination: &str,
-    manifest: &toml::Table,
-    forms: &Forms,
-) -> Result<Vec<Row>, Diagnostic> {
+pub fn users(destination: &str, forms: &Forms) -> Vec<Row> {
     let mut rows = Vec::new();
     let grant = format!("Http<{destination}>");
-    let modules = manifest.get("modules").and_then(|m| m.as_table());
-    for (module, policy) in modules.into_iter().flatten() {
-        if !valid_name(module) {
-            return Err(Diagnostic::project(
-                "A004",
-                format!("{MANIFEST} · Invalid module name · {}", quote(module)),
-            ));
-        }
-        let grants = policy.get("grants").and_then(|g| g.as_array());
-        if grants
-            .into_iter()
-            .flatten()
-            .any(|g| g.as_str() == Some(&grant))
-        {
+    for (whole, sheet) in forms.iter().filter(|(_, sheet)| *sheet.kind() == MODULES) {
+        let grants = sheet.get("grants").unwrap_or("");
+        if grants.split(", ").any(|own| own == grant) {
             rows.push(Row {
-                name: format!("modules.{module}.grants"),
+                name: format!("{whole}.grants"),
                 value: grant.clone(),
-                file: MANIFEST.into(),
+                file: format!("{DIR}/{whole}.{}", file::AIVF),
                 line: 0,
             });
         }
@@ -125,15 +109,11 @@ pub fn users(
             rows.extend(about.into_iter().chain(queued));
         }
     }
-    Ok(rows)
+    rows
 }
 
 /// Whether `users` could have made this row.
 fn granted(destination: &str, name: &str, value: &str) -> bool {
-    if let Some(rest) = name.strip_prefix("modules.") {
-        let module = rest.strip_suffix(".grants");
-        return module.is_some_and(valid_name) && value == format!("Http<{destination}>");
-    }
     let own = |call: &str| {
         call.split_once('.')
             .is_some_and(|(of, _)| of == destination)
@@ -141,8 +121,12 @@ fn granted(destination: &str, name: &str, value: &str) -> bool {
     let Some((whole, name)) = name.split_once('.') else {
         return false;
     };
-    if form::find(whole).is_none_or(|(kind, _)| *kind != QUEUE) {
-        return false;
+    match form::find(whole) {
+        Some((kind, _)) if *kind == MODULES => {
+            return name == "grants" && value == format!("Http<{destination}>");
+        }
+        Some((kind, _)) if *kind == QUEUE => (),
+        _ => return false,
     }
     match (name.split_once('.'), &value.split(' ').collect::<Vec<_>>()[..]) {
         (None, _) => value == "?" || QUEUE.judge(name, value).is_ok_and(|same| same == value),
@@ -585,7 +569,7 @@ mod tests {
             assert!(sheet.set(name, value).is_ok(), "{name}={value}");
         }
         let forms = Forms::from([("queue/order".to_owned(), sheet)]);
-        let found = users("shop", &toml::Table::new(), &forms).ok().unwrap();
+        let found = users("shop", &forms);
         let found: Vec<_> = found.iter().map(Row::text).collect();
         assert_eq!(
             found,

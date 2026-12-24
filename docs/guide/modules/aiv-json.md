@@ -11,13 +11,8 @@ Two short forms cover most needs, and both belong to the language:
 - `#{name: value}` builds an object.
 - `order@seats(0)` reads a field, with a default.
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/json"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/json grants=Print
 ```
 
 ```aiv

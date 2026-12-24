@@ -6,14 +6,8 @@ A program asks to publish version 7 of a chapter, and the answer gets lost. Was 
 
 Choose the name in the import, as in `aiv/once/chapters`. A module that imports it has to list in `calls` each operation that it uses, and Aiv refuses the others:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/once/chapters"]
-calls = ["aiv/once/chapters.stage", "aiv/once/chapters.request", "aiv/once/chapters.commit"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/once/chapters calls=aiv/once/chapters.stage,aiv/once/chapters.request,aiv/once/chapters.commit grants=Print
 ```
 
 ```aiv

@@ -1174,7 +1174,7 @@ esac
 gap=$(printf '%60s' '')
 printed P1 "x${gap}OK · 2 modules · 5 outbound samples${gap}" "blanks move a verdict to the next line" "x${gap}OK"
 argument_shown
-printed P3 "main is declared. OK · 2 modules · 5 outbound samples" "a verdict stands there without quotes" "Entry point main is declared. OK"
+printed P3 "main is declared. OK · 2 modules · 5 outbound samples" "a verdict stands there without quotes" " main is declared. OK"
 
 check_refuses T1 T004 result/one_path
 check_refuses T1 T004 result/in_tuple

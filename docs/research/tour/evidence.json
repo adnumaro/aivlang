@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.28",
-  "fingerprint": "3bb5039a13e5e9e8be12b4572f6ab387a1bed75bcf6a9b803ae7c19b9c769124",
+  "fingerprint": "49488c4d80b32a3ca67d6fc78428651b2f49a507494cdb8678db571e8d832fea",
   "reference": {
     "api": {
       "available": {
@@ -2594,9 +2594,10 @@
       "diagnostic": {
         "code": "A010",
         "column": 24,
+        "command": "aivk form modules/main calls+=routes.code",
         "file": "src/main.aivl",
         "line": 1,
-        "message": "main.main cannot call routes.code. Allowed operations: {\"routes.label\"}",
+        "message": "main.main calls routes.code, and the contract of main does not allow that call. It allows routes.label.",
         "ok": false
       }
     },
@@ -2604,6 +2605,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 31,
+        "command": "aivk form modules/routes exports+=hidden",
         "file": "src/main.aivl",
         "line": 1,
         "message": "Use of private value\n`routes` does define `hidden`, but it is private and cannot be accessed by\nother modules.",
@@ -2629,7 +2631,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Operation unavailable to main in aiv.toml · routes.label",
+        "message": "The contract of main lets it call routes.label, which no module in its imports exports.",
         "ok": false
       }
     },
@@ -2656,7 +2658,7 @@
         "file": null,
         "hint": "Check the operation, parameter and required call in the intent contract.",
         "line": null,
-        "message": "main.main · Expected a direct call to \"main.sign\".",
+        "message": "main.main · Expected a direct call to main.sign.",
         "ok": false
       }
     },
@@ -2667,7 +2669,7 @@
         "file": null,
         "hint": "Check the operation, parameter and required call in the intent contract.",
         "line": null,
-        "message": "main.main · Expected a direct call to \"main.sign\".",
+        "message": "main.main · Expected a direct call to main.sign.",
         "ok": false
       }
     },
@@ -2676,13 +2678,9 @@
     },
     "intent-via/0": {
       "diagnostic": {
-        "code": "D001",
-        "column": null,
-        "file": null,
-        "hint": "Check the operation, parameter and required call in the intent contract.",
-        "line": null,
-        "message": "main.main · Expected a direct call to \"sign\".",
-        "ok": false
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/modules/main.aivf · main.via · This value is not accepted. via takes module.function | print | trace | none. Name a function with its module, also for one of this module."
       }
     },
     "intent-via/1": {
@@ -2692,18 +2690,15 @@
         "file": null,
         "hint": "Check the operation, parameter and required call in the intent contract.",
         "line": null,
-        "message": "main.main · Expected a direct call to \"main.indirect\".",
+        "message": "main.main · Expected a direct call to main.indirect.",
         "ok": false
       }
     },
     "intent-via/2": {
       "diagnostic": {
-        "code": "A000",
-        "column": null,
-        "file": null,
-        "line": null,
-        "message": "aiv.toml · TOML parse error at line 9, column 1\n|   |\n| 9 | call = \"main.sign\"\n|   | ^^^^\n| unknown field `call`, expected one of `goal`, `params`, `via`",
-        "ok": false
+        "ok": false,
+        "code": "U002",
+        "message": "contracts/modules/main.aivf · main.call · There is no such field. The fields of a function are via, goal, params, effects."
       }
     },
     "intent-via/3": {
@@ -2891,7 +2886,7 @@
         "code": "D002",
         "column": 6,
         "file": "src/main.aivl",
-        "hint": "Match the ordered input contract in aiv.toml. See aivk teach --error D002.",
+        "hint": "Match the types of the parameters in contracts/modules/NAME.aivl. See aivk teach --error D002.",
         "line": 6,
         "message": "main.fits · Expected item:domain.Item from the input contract.",
         "ok": false
@@ -3179,7 +3174,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Invalid aiv.toml near byte 113. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
+        "message": "Invalid aiv.toml near byte 16. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
         "ok": false
       }
     },
@@ -3279,7 +3274,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Invalid aiv.toml near byte 200. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
+        "message": "Invalid aiv.toml near byte 103. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
         "ok": false
       }
     },

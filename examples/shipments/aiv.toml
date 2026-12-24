@@ -1,12 +1,5 @@
 entry = "shipment"
 
-[modules.shipment]
-exports = ["main", "fits", "track"]
-imports = ["aiv/tx", "domain"]
-
-[modules.domain]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

@@ -1,4 +1,5 @@
 //! Public type context must be useful even when a module exports no functions.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -7,9 +8,7 @@ fn project() -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir_all(root.join("src/flow")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        r#"entry = "main"
+    projects::modules(&root, &r#"entry = "main"
 [modules.main]
 imports = ["flow/model", "flow/vault"]
 calls = []
@@ -22,9 +21,7 @@ exports = ["issue"]
 [modules.base]
 imports = ["deep"]
 [modules.deep]
-"#,
-    )
-    .unwrap();
+"#);
     for (module, source) in [
         // Main reaches this module only through two others.
         ("deep", "Private = Hidden(secret String)\nInternal(Int)\n"),

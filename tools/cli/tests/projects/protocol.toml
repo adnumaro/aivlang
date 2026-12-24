@@ -1,0 +1,16 @@
+entry = "reserve"
+
+[modules.reserve]
+exports = ["main"]
+imports = ["aiv/protocol", "domain"]
+
+[modules.domain]
+exports = []
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_PROTOCOL_SECRET"
+
+[postgres]
+role = "aiv_reservations"

@@ -6,19 +6,13 @@ src=bench/ui/replies
 mkdir -p target
 dir=$(mktemp -d "$PWD/target/replies.XXXXXXXX")
 trap 'rm -r "$dir"' EXIT
-cp -R "$src"/{aiv.toml,src} "$dir/"
+cp -R "$src"/{aiv.toml,contracts,src} "$dir/"
 case "${1:-}" in
     --js) ;;
     ""|--arm64)
         sed 's/^entry = "checks"/entry = "runner"/' "$src/aiv.toml" > "$dir/aiv.toml"
         cp bench/ui/oracle/runner.aivl "$dir/src/"
-        cat >> "$dir/aiv.toml" <<'TOML'
-
-[modules.runner]
-imports = ["checks", "aiv/console"]
-exports = ["main"]
-grants = ["Print"]
-TOML
+        bin/aivk form modules/runner --project "$dir" exports=main imports=checks,aiv/console calls=any grants=Print
         ;;
     *) echo 'Usage: check.sh [--js|--arm64]' >&2; exit 2 ;;
 esac

@@ -2,6 +2,7 @@
 //! They open it, delete the name of a field, add a line, change the order or save it
 //! as text. With a script they also compute the mark at the end again. None of it is a
 //! form of this Kit, whichever command reads it.
+mod projects;
 use aiv_transition::form::{self, KINDS, Kind, file};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -96,7 +97,7 @@ fn nobody_changes_the_structure_of_a_form() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         fs::create_dir(root.join("src")).unwrap();
-        fs::write(root.join("aiv.toml"), "entry = \"main\"\n").unwrap();
+        projects::modules(&root, &"entry = \"main\"\n");
         let whole = written(kind);
         let known = file::read(&whole);
         assert!(known.is_some_and(|(name, sheet)| name == "order" && sheet.kind() == *kind));
@@ -230,7 +231,7 @@ fn the_kit_lists_and_fills_each_kind_of_form() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), "entry = \"main\"\n").unwrap();
+    projects::modules(&root, &"entry = \"main\"\n");
     let kit = |args: &[&str]| {
         let out = Command::new(KIT).args(args).current_dir(root).output();
         let out = out.unwrap();

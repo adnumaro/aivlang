@@ -9,7 +9,7 @@ const home = fileURLToPath(new URL('../../', import.meta.url));
 const kit = join(home, 'bin/aivk');
 /** A page with `@kit NAME` needs one of these besides, so its examples run only with --live. */
 export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit};
-const kinds = ['aiv', 'output', 'built', 'values', 'types', 'sh', 'toml', 'input', 'run', 'live', 'json', 'text'];
+const kinds = ['aiv', 'output', 'built', 'values', 'types', 'sh', 'toml', 'forms', 'input', 'run', 'live', 'json', 'text'];
 const file = ({kind, name}) => kind === 'aiv' ? name : name?.includes('.') && ['toml', 'json', 'text'].includes(kind);
 export const refused = output => /^[A-Z]+\d+ · /.test(output);
 
@@ -32,10 +32,12 @@ export function extract(id, source) {
   return {text, blocks, problems};
 }
 
-/** Every program of a page. A toml block starts a project, `aiv NAME` adds a module to it and `aiv` is its entry. */
+const plain = 'entry = "main"';
+/** Every program of a page. A toml block or a forms block starts a project, or the two together. `aiv NAME` adds a
+ * module to it and `aiv` is its entry. */
 export function programs(id, blocks, problems = []) {
   const list = [], commands = blocks.some(({kind}) => kind === 'run' || kind === 'live');
-  let manifest, modules = {}, entry = 'main', idle, session;
+  let manifest, forms, modules = {}, entry = 'main', idle, session;
   const step = item => {
     if (!session) list.push(session = {at: id, steps: []});
     session.steps.push(item);
@@ -51,21 +53,29 @@ export function programs(id, blocks, problems = []) {
     else if (kind === 'toml') {
       if (commands) session = null, step({path: 'shop/aiv.toml', code});
       if (idle) problems.push(`${idle} starts a project that never runs`);
-      manifest = code, modules = {}, entry = code.match(/^entry = "(.+)"$/m)?.[1], idle = at;
+      manifest = code, forms = '', modules = {}, entry = code.match(/^entry = "(.+)"$/m)?.[1], idle = at;
+    } else if (kind === 'forms') {
+      if (blocks[i - 1]?.kind !== 'toml' || blocks[i - 1].name) {
+        if (idle) problems.push(`${idle} starts a project that never runs`);
+        if (commands) session = null, step({path: 'shop/aiv.toml', code: plain});
+        manifest = plain, modules = {}, entry = 'main', idle = at;
+      }
+      forms = code;
+      if (commands) step({at, forms});
     } else if (kind === 'aiv' && name) {
       modules[name] = code;
-      if (commands) step({path: `shop/src/${name}.aivl`, code});
+      if (commands) step({path: `shop/${source(name)}`, code});
     }
     else if (kind === 'aiv') {
       const input = blocks[i + 1]?.kind === 'input' ? blocks[i + 1].code : undefined;
       const next = i + (input === undefined ? 1 : 2), output = blocks[next];
       const built = blocks[next + 1]?.kind === 'built' ? blocks[next + 1].code : undefined;
-      list.push({at, output, manifest, input, modules: {...modules, [entry]: code}, expected: output?.code, built});
+      list.push({at, output, manifest, forms, input, modules: {...modules, [entry]: code}, expected: output?.code, built});
       idle = null;
     } else if (kind === 'types') list.push({at, types: code.split('\n').map(line => line.split(/ {2,}/))});
     else if (kind === 'values') {
       const rows = code.split('\n').map((line, n) => `  !(${line}) -> print("line ${n + 1} is not True")`);
-      list.push({at, manifest, modules: {...modules, main: ['main!Print =', ...rows, '  _ -> print("ok")'].join('\n')}, expected: 'ok'});
+      list.push({at, manifest, forms, modules: {...modules, main: ['main!Print =', ...rows, '  _ -> print("ok")'].join('\n')}, expected: 'ok'});
       idle = null;
     }
   }
@@ -88,16 +98,28 @@ function start(program, args, input = '', cwd, PATH = process.env.PATH) {
   });
 }
 
-export async function execute({manifest, modules, input}, command = ['run']) {
+/** The file of `aiv NAME`: a module, or the types beside a form. */
+export const source = name => `${name.startsWith('contracts/') ? '' : 'src/'}${name}.aivl`;
+/** Fill the forms of a project with the commands of a page. Its answer matters only if one of them fails. */
+const fill = (project, forms, used = kit) => start('sh', ['-ec', `aivk() { '${used}' "$@"; }\n${forms}`], '', project);
+/** Write a project, and say what the Kit answers if it refuses a form. */
+async function write(project, {manifest, forms, modules}) {
+  writeFileSync(join(project, 'aiv.toml'), manifest + '\n');
+  for (const [name, code] of Object.entries(modules)) {
+    const file = join(project, source(name));
+    mkdirSync(dirname(file), {recursive: true});
+    writeFileSync(file, code + '\n');
+  }
+  const filled = await fill(project, forms);
+  return filled.status ? filled : null;
+}
+
+export async function execute({manifest, forms, modules, input}, command = ['run']) {
   if (!manifest) return aivk(['single'], modules.main + '\n');
   const project = mkdtempSync(join(tmpdir(), 'aiv-guide-'));
   try {
-    writeFileSync(join(project, 'aiv.toml'), manifest + '\n');
-    for (const [name, code] of Object.entries(modules)) {
-      const file = join(project, 'src', name + '.aivl');
-      mkdirSync(dirname(file), {recursive: true});
-      writeFileSync(file, code + '\n');
-    }
+    const refused = await write(project, {manifest, forms, modules});
+    if (refused) return refused;
     return await aivk([...command, project], input === undefined ? '' : input + '\n');
   } finally {
     rmSync(project, {recursive: true, force: true});
@@ -128,8 +150,13 @@ export async function play({steps, kit: other = 'packages'}, check, live = false
   // BASE, ID, REVISION, DIGEST, KEY and PUBLIC stand for the value in the answer before, as the reader would copy it.
   const copied = text => text.replace(/\b(?:BASE|ID|REVISION|DIGEST|KEY|PUBLIC)\b/g, name => last[name] ?? name);
   try {
-    for (const {path, code, command, ...rest} of steps) {
+    for (const {path, code, command, forms, ...rest} of steps) {
       if (rest.live && !live) continue;
+      if (forms) {
+        const {status, out, err} = await fill(join(place, 'shop'), forms, kits[other]);
+        if (status) return `${rest.at} fills no form\n${(out + err).replace(/^/gm, '    ')}`;
+        continue;
+      }
       if (path) {
         await service?.stop();
         service = null;
@@ -172,17 +199,13 @@ export async function each(items, work, atOnce = 6) {
 
 /** The Kit corrects some programs and runs them. A page shows what `aivk build` leaves of such a program in a
  * `built` block, and every other example is written as the build leaves it. */
-const single = 'entry = "main"\n[modules.main]\nexports = ["main"]\nimports = ["aiv/console"]\ngrants = ["Print"]';
-async function corrected({at, manifest = single, modules, built}) {
+const single = 'aivk form modules/main exports=main imports=aiv/console grants=Print';
+async function corrected({at, manifest = plain, forms = single, modules, built}) {
   const entry = manifest.match(/^entry = "(.+)"$/m)[1];
   const project = mkdtempSync(join(tmpdir(), 'aiv-guide-'));
-  const file = name => join(project, 'src', name + '.aivl');
+  const file = name => join(project, source(name));
   try {
-    writeFileSync(join(project, 'aiv.toml'), manifest + '\n');
-    for (const [name, code] of Object.entries(modules)) {
-      mkdirSync(dirname(file(name)), {recursive: true});
-      writeFileSync(file(name), code + '\n');
-    }
+    await write(project, {manifest, forms, modules});
     // Without Erlang the build stops after the files.
     await start(kit, ['build', project], '', undefined, '');
     for (const [name, code] of Object.entries(modules)) {
@@ -198,7 +221,7 @@ async function corrected({at, manifest = single, modules, built}) {
 /** Each line of a types block has a value and its type, which the Kit works out again. */
 async function mistyped({at, types}) {
   const main = ['main = 0', ...types.map(([value], i) => `v${i} = ${value}`)].join('\n');
-  const {out, err} = await execute({manifest: 'entry = "main"\n[modules.main]\nexports = ["main"]', modules: {main}}, ['context', 'main', '--json']);
+  const {out, err} = await execute({manifest: plain, forms: 'aivk form modules/main exports=main', modules: {main}}, ['context', 'main', '--json']);
   const local = out ? JSON.parse(out).local : null;
   if (!local) return `${at} has a value that Aiv refuses\n${err}`;
   const bad = types.filter(([, type], i) => local[`main.v${i}`].signature !== `fn() -> ${type}`);
@@ -220,17 +243,16 @@ export async function wrong(program, live) {
 
 /** What the Kit exports, by module. `NAME` in the menu stands for a store that the author names. */
 export async function library() {
-  const once = ['stage', 'request', 'commit', 'confirm'].map(name => `"aiv/once/chapters.${name}"`);
-  const project = (imports, grants, extra = '') => `entry = "main"\n[modules.main]\nexports = ["main"]\n` +
-    `imports = [${imports.split(' ').map(name => `"aiv/${name}"`)}]\ngrants = [${grants.split(' ').filter(Boolean).map(name => `"${name}"`)}]\n${extra}`;
+  const once = ['stage', 'request', 'commit', 'confirm'].map(name => `aiv/once/chapters.${name}`);
+  const form = (imports, more = '') => `aivk form modules/main exports=main imports=${imports.split(' ').map(name => 'aiv/' + name)} ${more}`;
   const contexts = await Promise.all([
-    [project('console observe clock store store/pages text list dict json flow protocol tx outbound ui external/decimal external/gleam_string',
-      'Print Trace Clock Read Write Read<pages> Write<pages> External'), 'main = 1'],
-    [project('once/chapters', '', `calls = [${once}]\n`), 'main = 1'],
-    [project('privacy', '', '[encryption]\ncipher = "aes-256-gcm"\nkey_id = "v1"\nkey_env = "AIV_CONTACT_SECRET"\n[postgres]\nrole = "aiv_contact_reader"\n'),
+    [plain, form('console observe clock store store/pages text list dict json flow protocol tx outbound ui external/decimal external/gleam_string',
+      "'grants=Print,Trace,Clock,Read,Write,Read<pages>,Write<pages>,External'"), 'main = 1'],
+    [plain, form('once/chapters', `calls=${once}`), 'main = 1'],
+    [plain + '\n[encryption]\ncipher = "aes-256-gcm"\nkey_id = "v1"\nkey_env = "AIV_CONTACT_SECRET"\n[postgres]\nrole = "aiv_contact_reader"', form('privacy'),
       'main viewer email = privacy.reply(viewer,email)'],
-  ].map(async ([manifest, main]) => {
-    const {status, out, err} = await execute({manifest, modules: {main}}, ['context', 'main', '--types', '--json']);
+  ].map(async ([manifest, forms, main]) => {
+    const {status, out, err} = await execute({manifest, forms, modules: {main}}, ['context', 'main', '--types', '--json']);
     if (status) throw Error('The Kit does not list its modules. ' + out + err);
     return JSON.parse(out);
   }));

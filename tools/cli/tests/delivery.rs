@@ -16,7 +16,7 @@ mod fault;
 mod projects;
 use projects::KIT;
 
-const MANIFEST: &str = include_str!("../../../examples/payments/aiv.toml");
+const MANIFEST: &str = include_str!("projects/payments.toml");
 const DOMAIN: &str = include_str!("../../../examples/payments/src/domain.aivl");
 const PAYMENT: &str = include_str!("../../../examples/payments/src/payment.aivl");
 const ADAPTER: &str = include_str!("../../../examples/payments/src/adapter.aivl");
@@ -39,6 +39,7 @@ fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
     if !manifest.contains("[postgres]") {
         fs::remove_dir_all(dir.path().join("contracts/queue")).unwrap();
     }
+    projects::modules(dir.path(), manifest);
     dir
 }
 

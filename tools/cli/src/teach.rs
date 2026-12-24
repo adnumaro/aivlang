@@ -17,7 +17,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const TRACE: &str = "trace(a)->a\n";
 const TEMPLATE: &str = "name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.\n";
 
-pub const BOOTSTRAP: &str = "Learn Aiv from `aivk teach` before you open its documentation. It names the lessons for each kind of program. Keep the policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run` and, for a rule about who may act, `aivk check-rule --cases FILE`.\n";
+pub const BOOTSTRAP: &str = "Learn Aiv from `aivk teach` before you open its documentation. It names the lessons for each kind of program. Keep contracts/ and the tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run` and, for a rule about who may act, `aivk check-rule --cases FILE`.\n";
 
 // Define each selector and its example together. Clap validates the entire
 // request before we print anything, even when only the last filter is invalid.
@@ -189,13 +189,13 @@ aivk teach MODULE.FUNCTION prepares one function, and aivk teach --error CODE ex
 The lessons, by kind of program. Ask for those before the dot in one request, as in aivk teach --syntax --library:
 "#;
 
-pub(crate) const SYNTAX: &str = "One call is f(x). If the first argument of a call is a call too, write a chain: x,y |> first second(2) print, never print(second(first(x,y),2)). A constructor with one field is a stage like any other, as in id |> find Ok. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
+pub(crate) const SYNTAX: &str = "One call is f(x). If the first argument of a call is a call too, write a chain: x,y |> first second(2) print, never print(second(first(x,y),2)). A constructor with one field is a stage like any other, as in id |> find Ok. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. The record NAMEInput in contracts/ is the operator's.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
 
 topics! {
     layout => "Start snake_case equations in column 1. Keep a lone expression or case header on the = line. Indent bindings, as in total = n + 1, and their result, Boolean rows and case arms two spaces. No comments, explicit imports or block braces.",
     function => "add x y = x + y",
     discover => "aivk discover MODULE.FUNCTION --from arg.field | --args arg,Int --to Bool. none = no authorized match.",
-    repair => "aivk repair PROJECT lists each diagnostic with its expected contract and one action. ok:false and exit 1 mean the project still fails, as in check. On repair, run aivk repair PROJECT --base BASE --apply ID to write that edit and print the next preview. On decide, edit the sources. Never edit aiv.toml. Ask its operator for a missing entry.",
+    repair => "aivk repair PROJECT lists each diagnostic with its expected contract and one action. ok:false and exit 1 mean the project still fails, as in check. On repair, run aivk repair PROJECT --base BASE --apply ID to write that edit and print the next preview. On decide, edit the sources, or change the contract with the command that it names if that is meant.",
     vote => "Start with main. Imports implicit. Use this body shape, && || !, no if:\n  ok = case prior\n    Error(Nil) -> next.n == 1\n    Ok(old) -> old.n < next.n\n  key == \"\" -> Reject(\"key\")\n  !ok -> Reject(\"order\")\n  _ -> Commit",
     access => "aivk form access/page lists each field of the record Page of main, with owner for one that nobody mentions.\naivk form access/page title=member content=editor status=member publish.field=status publish.minimum=2 sql.plaintext=status\nOwner writes. Publish by id, key, version, publish:true.",
     document => "[document]\n# Review read roles. status_exp exposes status to SQL.\ntitle='member'\ncontent='editor'\nstatus='member'\nstatus_exp=true\nlocal_inbox=true\nnonempty_title=true\nnonempty_content=true\n# Nonempty accepts spaces. To reject whitespace-only values:\n# reject_blank=['title','content']",
@@ -203,13 +203,13 @@ topics! {
     entity => "infra/entities.aivl\nentity Document\n  id Id\n  title String(160) Exp\n  body String PII\nExp = SQL plaintext. PII and unmarked data omitted. PII classifies only. No private storage, access rules or audit.",
     spec => "product.toml\nrequirement='Publish reviewed drafts.'\n[publication]\nminimum=2\ndistinct=true\ncurrent=true\nauthor_vote=false\ndelivery='inbox'\nReview decisions with aivk advise . --strict.",
     identity => "[identity]\nprovider='oidc'\nlogin='provider'\naccount_key='issuer_subject'\nlink='never'\nemail='omit'\npurpose='none'\npassword='none'\ngeneric_errors=true\nrate_limit=true\nDescribe decisions only. Never include credentials.",
-    protocol => "Requires aiv/protocol in the manifest. t = protocol.begin(next) then resolve each path once with protocol.commit(t) or protocol.cancel(t, \"reason\"). Borrow locally with protocol.borrow(t).",
+    protocol => "Needs aivk form modules/NAME imports+=aiv/protocol. t = protocol.begin(next) then resolve each path once with protocol.commit(t) or protocol.cancel(t, \"reason\"). Borrow locally with protocol.borrow(t).",
     transfer => "owner = t moves a live protocol handle. Use only owner next. Loans and requests follow their owner. No containers, helper transfers or return.",
     dispatch => "aivk dispatch PROJECT --postgres NS. Use --install ROLE once as operator. Without access, add --on status=Published. --status checks the local inbox without staging or delivering.",
     ids => "id Id = UUIDv7. id Id(UUID) = UUIDv4. id Id(Incremental) = BIGINT identity. owner UserId references entity User. IDs are visible.",
     columns => "String String(n) Bool Bytes Int16 Int32 Int64 or Draft | Published. One optional suffix, Exp for SQL plaintext or PII for omitted personal data. n counts Unicode characters.",
     provision => "aivk provision PROJECT --postgres NS. Deployment owner only. One stdin line {\"id\":\"r1\",\"key\":\"alice\",\"version\":0,\"value\":{\"email\":\"a@example.invalid\"}} then EOF.",
-    privacy => "main viewer Principal email Email = privacy.reply(viewer,email)\nRequires aiv/privacy in the manifest. Owner only. privacy.deny refuses. No effects.",
+    privacy => "main viewer Principal email Email = privacy.reply(viewer,email)\nNeeds aivk form modules/NAME imports+=aiv/privacy. Owner only. privacy.deny refuses. No effects.",
     encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
     postgres => "Inject AIV_DATABASE_URL for the service or AIV_ADMIN_DATABASE_URL for deployment. postgresql://USER:$PASSWORD@db.example.org:5432/DB\nDNS requires AIV_PG_CA_FILE=/absolute/ca.pem. TLS verifies that name. No URL options. Without CA only 127.0.0.1 or localhost.",
     audit => "aivk audit PROJECT --postgres NS --json. --deep verifies history. --active checks AIV_IDENTITY_FILE against enabled grants.",
@@ -276,7 +276,7 @@ GET /projects/{key}/flows/{item}/events streams SSE snapshots of key, version, s
 POST /projects/{key}/changes
 {"id":"r1","version":1,"changes":[{"collection":"nodes","edit":"a","set":{"text":"Hello"}}]}
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
-    beam => "A console program. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
+    beam => "A console program. aivk form modules/main imports+=aiv/external/decimal,aiv/external/gleam_string grants+=External, and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). advisories defaults to strict. No @external or arbitrary BEAM packages.",
     contract => r#"An external HTTPS service. You name things and choose what to read.
 1. aivk form outbound/shop lists the fields of the destination and of each call, and aivk form outbound/shop.place those of one. Give all you know in one command, each with its whole name: aivk form outbound/shop place.method=POST place.path=/v1/orders place.reply=Order place.accept=200 place.refuse=402. aivk form outbound/shop place.refuse tells about one field. An operator gives you the host, the limits and the credential's name. A path takes : , @ and | as they are and never %. A text with another sign goes in as an input, as {title}. A call that sends nothing has place.inputs=none.
 2. contracts/outbound/shop.aivl declares what you send. Two inputs of a call never share String, Int or Bool:
@@ -322,12 +322,9 @@ Where a trust file is set, nothing is sent and no program is made without the ap
     web => "aivk form web/tasks list=false # serves /tasks\naivk form queries/estimate operation=task.estimate reads=effort,status\nPure (view,request)->reply or Result(reply,reason). The Kit makes the type of the view from reads. Public records. Needs a form in contracts/access/, see --access.\naivk inspect --web",
     service => r#"aiv.toml (+ --encryption)
 entry='item'
-[modules.item]
-exports=['main','add']
-imports=['aiv/tx','domain']
-[modules.domain]
-exports=[]
 Then the forms:
+aivk form modules/item exports=main,add imports=aiv/tx,domain
+aivk form modules/domain exports=none
 aivk form access/item n=member # Approved fields. Any other is the owner's. The owner writes.
 aivk form web/items list=false
 aivk form queries/add operation=item.add reads=n
@@ -789,7 +786,7 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
         "P012" => Some("See aivk teach --error P012."),
         "P010" => Some("aivk repair PROJECT removes every one. See aivk teach --error P010."),
         "D002" => {
-            Some("Match the ordered input contract in aiv.toml. See aivk teach --error D002.")
+            Some("Match the types of the parameters in contracts/modules/NAME.aivl. See aivk teach --error D002.")
         }
         "T004" => Some("Return or handle the Result. See aivk teach --error T004."),
         "D003" => Some("Use a checked parameter, field or type. See aivk teach --error D003."),
@@ -888,7 +885,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "The file has the names and the values of the Kit that wrote it. aivk form NAME --update keeps each value that still has a field and leaves a new one open. Read the values that it says are lost, and give the open ones with aivk form NAME FIELD=VALUE."
         }
         "X101" => {
-            "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."
+            "The form of the module that grants External says it: aivk form modules/MODULE advisories=strict, warn or skip. Package identities and checksums are fixed by the Kit."
         }
         "X102" => {
             "Hex metadata conflicts with the pinned release. Check the trusted Kit and release identity before proceeding."
@@ -909,10 +906,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Run aivk prepare PROJECT --plan. Check the trusted Kit directory and required build tools. Repair an invalid installation separately before retrying."
         }
         "A000" | "A001" | "A004" | "A005" => {
-            "Check source names and manifest declarations. Aiv uses .aivl and checked Gleam uses .gleam."
+            "Check the names of the sources and their forms in contracts/modules/. Aiv uses .aivl and checked Gleam uses .gleam."
         }
         "A002" | "A010" | "E301" => {
-            "Use an allowed operation from aivk context MODULE. Keep grants and call restrictions fixed."
+            "Use an allowed operation from aivk context MODULE, or change the contract with the command above if it should allow more."
         }
         "A003" => {
             "Application attributes and direct foreign calls are unavailable. Use an approved interface."
@@ -981,7 +978,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Fix the reported condition, move its row up or remove the row. Then cite each sentence from a row that decides."
         }
         "D002" => {
-            "Match each parameter by name and order in [inputs]. Use name:module.Type with a granted, unambiguous module and a concrete nominal type. Omit redundant annotations. Keep the approved contract fixed."
+            "contracts/modules/NAME.aivl fixes the parameters of fits as FitsInput(party Party, room Room). Match each one by name and order. Its type comes from an imported module that holds only types. Omit redundant annotations. Keep the approved contract fixed."
         }
         "D003" => {
             "aivk discover MODULE.FUNCTION --from arg.field or --args arg,Int --to Bool. none means no authorized match."
@@ -993,7 +990,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Validate each snapshot locally. Check product.toml and decision.json if present. A failed comparison requires full review."
         }
         "D001" => {
-            "Check intent in aiv.toml against the approved specification. Name an existing module.function and supply at least one property. Match params to parameter names and via to a required direct call. Give goal and each parameter a nonempty single line of at most 240 characters. Review stale properties with the owner before changing policy."
+            "Check goal, params and via in aivk form modules/NAME against the approved specification. Name an existing module.function and supply at least one property. Match params to parameter names and via to a required direct call. Give goal and each parameter a nonempty single line of at most 240 characters. Review stale properties with the owner before changing policy."
         }
         "J001" => {
             "Use a separate pure client with main(), local imports and no grants. Keep services, adapters, infrastructure and secrets outside the client."
@@ -1249,7 +1246,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A name in a pattern is new and takes any value. To compare with a value, name it in a guard, as in User(id, ..) if id == admin -> result. To bind, choose a name that no parameter, binding, outer pattern or value of the module has."
         }
         "C010" => {
-            "aivk skeleton MODULE.FUNCTION needs something that determines the equation: its header, its inputs in aiv.toml or a call to it. Name another parameter with --case. aivk skeleton MODULE drafts every equation that the module calls and lacks."
+            "aivk skeleton MODULE.FUNCTION needs something that determines the equation: its header, its parameters in contracts/modules/NAME.aivl or a call to it. Name another parameter with --case. aivk skeleton MODULE drafts every equation that the module calls and lacks."
         }
         "P011" => {
             "A ? stands for an expression that is still missing. It checks as the type that its place needs. A program with one never builds, runs or ships. aivk skeleton MODULE.FUNCTION writes the header, one row per alternative and a hole in each."

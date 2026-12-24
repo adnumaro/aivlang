@@ -1,6 +1,7 @@
 //! Run the generated vote against a separate, finite Aiv oracle. The oracle
 //! enumerates blank strings in this corpus without calling the text library.
 //! We observe the proposal at the vote boundary, before any database write.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -41,7 +42,7 @@ fn run(root: &Path, main: &str, cases: &[Value]) -> Vec<Value> {
         // Keep the exact generated modules, imports and input contract.
         // Only the entry point changes to a pure JSON-lines observer.
         let generated: toml::Table =
-            toml::from_str(&fs::read_to_string(service.join("aiv.toml")).unwrap()).unwrap();
+            toml::from_str(&projects::joined(&service)).unwrap();
         manifest["modules"]["main"]["imports"] = vec!["aiv/json", "domain", "review"].into();
         manifest.insert("inputs".into(), generated["inputs"].clone());
         for name in ["review", "domain"] {
@@ -53,7 +54,7 @@ fn run(root: &Path, main: &str, cases: &[Value]) -> Vec<Value> {
             fs::copy(service.join("src").join(&file), src.join(&file)).unwrap();
         }
     }
-    fs::write(root.join("aiv.toml"), toml::to_string(&manifest).unwrap()).unwrap();
+    projects::modules(&root, &toml::to_string(&manifest).unwrap());
     let mut child = aivlang::beam_command(KIT, &[])
         .env("ERL_FLAGS", "+S 1:1 +A 1")
         .arg("run")

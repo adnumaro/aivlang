@@ -172,26 +172,26 @@ We put the same needs to the current Kit. Sizes are tokens of the printed text i
 | Need | Ask | Tokens | Answered |
 |---|---|---|---|
 | Where to begin | `aivk teach` | 321 | Yes. It prints a program and the lessons for each kind of program, those to read first before the others |
-| The rules of the syntax | `aivk teach --syntax` | 354 | Yes |
+| The rules of the syntax | `aivk teach --syntax` | 360 | Yes |
 | Which modules Aiv has | `aivk teach --library` | 296 | Yes, with what each one is for |
-| Which functions a module of Aiv has | `aivk teach --library=dict` | 95 | Yes, with their types |
+| Which functions a module of Aiv has | `aivk teach --library=dict` | 99 | Yes, with their types |
 | Count different values | `aivk teach --dict` | 128 | Yes. The list of modules says that `dict` is for this |
 | Turn a number into text | `aivk check` with `int.to_string(3)` | | Yes. T001 shows the template to write |
-| Use a module that is not imported | `aivk check` with `dict.size(dict.new)` | 56 | Yes. T001 says `main does not import aiv/dict. An operator adds it to imports of main in aiv.toml.` |
-| Which module of the project has a function, by its name | `aivk discover main.label PROJECT --name total` | 26 | Yes. It prints the function with its types, and the import that is missing |
+| Use a module that is not imported | `aivk check` with `dict.size(dict.new)` | 63 | Yes. T001 says `main does not import aiv/dict.` and prints the command `aivk form modules/main imports+=aiv/dict` |
+| Which module of the project has a function, by its name | `aivk discover main.label PROJECT --name total` | 29 | Yes. It prints the function with its types, and the command for the import that is missing |
 | The same, by its types | `aivk discover main.label PROJECT --args Int --to Int` | 2 | No. It prints `none` if `main` does not import the module |
-| Describe an outside service | `aivk teach --contract` | 547 | Yes |
+| Describe an outside service | `aivk teach --contract` | 545 | Yes |
 | Which characters a path takes | `aivk form outbound/wiki titles.path` | 142 | Yes |
-| Send the same header with every request | `aivk form outbound/wiki fixed` | 66 | Yes |
-| Read an object whose keys are data | `aivk teach --alternatives` | 256 | Yes |
-| Write the entry of a module in `aiv.toml` | none | | No. No lesson shows one |
+| Send the same header with every request | `aivk form outbound/wiki fixed` | 82 | Yes |
+| Read an object whose keys are data | `aivk teach --alternatives` | 258 | Yes |
+| Give a new module its contract | `aivk check` | 61 | Yes. A001 prints the command, as in `aivk form modules/extra exports=label` |
 
-- **The lessons are short.** All 86 together have 7,196 tokens, less than a third of the chapter on outbound calls in dev.12. The lessons to read first for a program that calls an outside service have 1,768. `aivk teach --help` has 613 tokens. It names every lesson and explains two, `--syntax` and `--library`.
+- **The lessons are short.** All 86 together have 7,171 tokens, less than a third of the chapter on outbound calls in dev.12. The lessons to read first for a program that calls an outside service have 1,774. `aivk teach --help` has 613 tokens. It names every lesson and explains two, `--syntax` and `--library`.
 - **The messages lead to a module that is missing.** T001 says the same for a module of the project as for one of Aiv. A wrong name in `imports` gives A005 with every module that a project can import.
 - **A search by types stops at the imports.** The need to find a function of another module grows with the number of modules, and these small programs could not show it.
-- **A test keeps the answers.** [It](../../tools/cli/tests/needs.rs) checks what the Kit answers to 26 needs, most of them from these authors, and fails if an answer lacks its words. It also limits the tokens of the lessons for each kind of program.
+- **A test keeps the answers.** [It](../../tools/cli/tests/needs.rs) checks what the Kit answers to 27 needs, most of them from these authors, and fails if an answer lacks its words. It also limits the tokens of the lessons for each kind of program.
 
-**Who has only the Kit.** There is [no installer](../guide/pages/introduction.md#installation) today. A user builds Aiv from the repository and has every document beside it. With the program alone, an author has the lessons, the help and the files of `aivk new`. The file `AGENTS.md` among them has 124 tokens and tells an author to learn from `aivk teach` before it opens the documentation. The nine authors opened the file that their Kit had written, each after the README. The Kit prints no address of the documentation.
+**Who has only the Kit.** There is [no installer](../guide/pages/introduction.md#installation) today. A user builds Aiv from the repository and has every document beside it. With the program alone, an author has the lessons, the help and the files of `aivk new`. The file `AGENTS.md` among them has 125 tokens and tells an author to learn from `aivk teach` before it opens the documentation. The nine authors opened the file that their Kit had written, each after the README. The Kit prints no address of the documentation.
 
 **What this does not show.** All nine worked on one task with older Kits, and their rules allowed the documents. No author has worked with the answers in this table, and nobody has shown that an author delivers without the documents. The [roadmap](roadmap.md#what-an-author-needs-from-the-kit) says what is left to do and to measure.
 

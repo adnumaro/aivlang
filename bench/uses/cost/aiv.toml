@@ -1,6 +1,1 @@
 entry = "main"
-
-[modules.main]
-exports = ["main", "step", "climb", "fares"]
-imports = ["aiv/console", "aiv/dict"]
-grants = ["Print"]

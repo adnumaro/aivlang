@@ -442,13 +442,14 @@ fn last(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
-/// Why `name.member` fails although a module of this name exists, and whether an import is enough.
+/// Why `name.member` fails although a module of this name exists, and the modules for which
+/// an import is enough.
 fn beyond(
     policies: &BTreeMap<String, Policy>,
     module: &str,
     name: &str,
     member: &str,
-) -> Option<(Text, bool)> {
+) -> Option<(Text, Vec<String>)> {
     let library =
         project::library().map(|(path, source)| (path, source.contains(&format!("fn {member}("))));
     let own = policies
@@ -469,21 +470,22 @@ fn beyond(
         paths.join(" or ")
     };
     if !has.is_empty() {
-        return Some((project::unimported(module, &paths(&has)), true));
+        let all = has.iter().map(|(path, _)| (*path).to_owned()).collect();
+        return Some((project::unimported(module, &paths(&has)), all));
     }
     if !back.is_empty() {
         let why = format!(
             "{} depends on {module}, so {module} cannot import it.",
             paths(&back)
         );
-        return Some((why, false));
+        return Some((why, Vec::new()));
     }
     let lacks = (!lacks.is_empty()).then(|| paths(&lacks))?;
     let mut why = format!("{module} does not import {lacks}, and {lacks} exports no {member}.");
     if lacks.starts_with("aiv/") {
         why.push_str(&format!(" aivk teach --library={name} prints its functions."));
     }
-    Some((why, false))
+    Some((why, Vec::new()))
 }
 
 /// `narrow` tells that a Float of this program has 32 bits.
@@ -619,12 +621,10 @@ pub(crate) fn explain(
         })
         && let Some(path) = index.elsewhere(&name)
     {
-        error.message = format!(
-            "{path} declares {name}, and {}",
-            project::unimported(&error.module, path)
-        )
-        .into();
-        return error;
+        let module = error.module.clone();
+        error.message =
+            format!("{path} declares {name}, and {}", project::unimported(&module, path)).into();
+        return error.importing(&["modules", &module, "imports", path]);
     }
     if error.message.starts_with("Constant todo found") {
         error.message =
@@ -663,13 +663,20 @@ pub(crate) fn explain(
             "list" => " An equation goes through a list with case xs, [] and [x, ..rest].",
             _ => "",
         };
-        error.message = match beyond {
-            Some((why, true)) => why,
-            Some((why, false)) => format!("{why}{instead}"),
-            None => format!("{} has no module {name}. {known}.{instead}", error.module),
+        let (why, enough) = beyond.unwrap_or_else(|| {
+            let why = format!("{} has no module {name}. {known}.", error.module);
+            (why, Vec::new())
+        });
+        if enough.is_empty() {
+            error.message = format!("{why}{instead}").into();
+            return error;
         }
-        .into();
-        return error;
+        error.message = why.into();
+        let module = error.module.clone();
+        return match &enough[..] {
+            [path] => error.importing(&["modules", &module, "imports", path]),
+            _ => error,
+        };
     }
     if let Some(name) = crate::repair::unknown_value(&error)
         && super::arity(&error.module, source, name).is_some()

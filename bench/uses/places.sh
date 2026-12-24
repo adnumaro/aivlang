@@ -18,9 +18,17 @@ chmod +x "$work/bin/erlc"
 # same name takes its place here. The program never runs, and the count leaves out every
 # function whose header names an effect.
 machine() {
-    sed -i.bak -e 's|"aiv/machine"|"machine"|; s|"Machine", *||g; s|, *"Machine"||g; s|"Machine"||g' "$1/aiv.toml"
-    cp "$here/machine.aivl" "$1/src/machine.aivl"
-    printf '\n[modules.machine]\nimports = ["aiv/json"]\nexports = [%s]\n' "$(sed -n 's/^\([a-z][a-z0-9_]*\).*/"\1"/p' "$here/machine.aivl" | paste -s -d , -)" >> "$1/aiv.toml"
+    (cd "$1/contracts/modules" && find . -name '*.aivf') | sed 's|^\./|modules/|; s|\.aivf$||' | while read -r form; do
+        has=$("$aivk" form "$form" --project "$1")
+        if echo "$has" | grep -q '^imports=.*aiv/machine'; then
+            "$aivk" form "$form" --project "$1" imports-=aiv/machine imports+=machine calls=any > /dev/null
+            cp "$here/machine.aivl" "$1/src/machine.aivl"
+        fi
+        if echo "$has" | grep -q '^grants=.*Machine'; then "$aivk" form "$form" --project "$1" grants-=Machine > /dev/null; fi
+    done
+    if [ -f "$1/src/machine.aivl" ]; then
+        "$aivk" form modules/machine --project "$1" imports=aiv/json "exports=$(sed -n 's/^\([a-z][a-z0-9_]*\).*/\1/p' "$here/machine.aivl" | paste -s -d , -)" > /dev/null
+    fi
 }
 mkdir "$work/src"
 cd "$root"
@@ -31,7 +39,7 @@ git ls-files '*aiv.toml' | while read -r file; do
 done
 for folder in "$work"/src/*; do
     name=$(basename "$folder")
-    if grep -q '"aiv/machine"' "$folder/aiv.toml"; then machine "$folder"; fi
+    if [ -d "$folder/contracts/modules" ]; then machine "$folder"; fi
     rm -f "$work/kept"/*
     if ! PATH="$work/bin:$PATH" "$aivk" build "$folder" > "$work/log" 2>&1; then
         # The interface library of this repository, where a project uses it.

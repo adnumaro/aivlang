@@ -1,4 +1,5 @@
 //! Exercise the native pattern admission rule on the existing OTP worker pipe.
+mod projects;
 use serde_json::{Value, json};
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -13,6 +14,7 @@ fn rejected_text_does_not_end_the_worker() {
     for name in ["aiv.toml", "src/gate.aivl"] {
         fs::copy(fixture.join(name), root.join(name)).unwrap();
     }
+    projects::copy(&fixture.join("contracts"), &root.join("contracts"));
     let build = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .arg("build")
         .arg(root)

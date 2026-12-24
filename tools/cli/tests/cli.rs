@@ -1,4 +1,5 @@
 //! Tests through the real CLI, with no dependency on a running BEAM instance.
+mod projects;
 use serde_json::Value;
 use std::fs;
 use std::path::Path;
@@ -12,11 +13,7 @@ const CONSOLE: &str = "imports = [\"aiv/console\"]\ngrants = [\"Print\"]";
 fn project(policy: &str, main: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        format!("entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n{policy}\n"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &format!("entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n{policy}\n"));
     module(&dir, "main", main);
     dir
 }

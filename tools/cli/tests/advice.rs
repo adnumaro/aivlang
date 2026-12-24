@@ -235,11 +235,12 @@ fn pinned_generation_rejects_stale_approval_drift_and_unresolved_changes() {
     fs::write(&file, format!("# whitespace\n{original}")).unwrap();
     parsed(&verify, true);
     let commented = evidence();
-    let bad = original.replace("[modules.review]", "[modules.review]\ngrants=['Print']");
-    assert_ne!(bad, original);
-    fs::write(&file, bad).unwrap();
-    run(&verify, false);
     fs::write(file, &original).unwrap();
+    let form = "contracts/modules/review.aivf";
+    let filled = fs::read(root.join(form)).unwrap();
+    projects::fill(&root, "modules/review", &["grants=Print"]);
+    run(&verify, false);
+    fs::write(root.join(form), &filled).unwrap();
     let form = "contracts/access/document.aivf";
     let filled = fs::read(root.join(form)).unwrap();
     for bad in ["publish.minimum=1", "sql.plaintext=status, title"] {
@@ -292,7 +293,7 @@ fn access_binds_a_real_field_type_and_requires_a_pure_typed_vote() {
     fs::write(&rule, "main n Document = n.title\n").unwrap();
     run(&check, false);
     fs::write(&rule, "main n Document = n.title != \"\"\n").unwrap();
-    projects::edit(dir.path(), "aiv.toml", "domain\", \"aiv/protocol", "domain");
+    projects::fill(dir.path(), "modules/review", &["imports-=aiv/protocol"]);
     run(&check, true);
     fs::remove_dir_all(dir.path().join("contracts")).unwrap();
     run(&check, false);

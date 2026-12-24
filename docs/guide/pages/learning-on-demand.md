@@ -4,19 +4,10 @@ In this guide we ask the Kit about the language and about a program. No model ha
 
 We use this small shop. The module `price` calculates, and `main` writes the bill. Nobody uses the module `tax` yet:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["bill", "main"]
-imports = ["aiv/console", "price"]
-grants = ["Print"]
-
-[modules.price]
-exports = ["discount", "total"]
-
-[modules.tax]
-exports = ["add"]
+```forms
+aivk form modules/main exports=bill,main imports=aiv/console,price calls=price.discount,price.total grants=Print
+aivk form modules/price exports=discount,total
+aivk form modules/tax exports=add
 ```
 
 ```aiv price
@@ -100,7 +91,7 @@ dict.get(Dict(a,b),a)->Result(b,Nil)
 dict.insert(Dict(a,b),a,b)->Dict(a,b)
 dict.new->Dict(a,b)
 dict.size(Dict(a,b))->Int
-An operator adds aiv/dict to imports of MODULE in aiv.toml.
+If the contract should allow it: aivk form modules/MODULE imports+=aiv/dict
 ```
 
 You can name several, as in `--library=dict,text`. For the functions of your own project see [Finding a function](#finding-a-function).
@@ -177,7 +168,8 @@ aivk discover main.bill shop --name add
 
 ```output
 tax.add(Int)->Int
-main does not import tax. An operator adds it to imports of main in aiv.toml.
+main does not import tax.
+If the contract should allow it: aivk form modules/main imports+=tax
 ```
 
 It leaves out a function that `bill` could not call even with the import: a private one, one with an effect that `bill` lacks, or one whose module uses `main`.

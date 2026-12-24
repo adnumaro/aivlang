@@ -153,7 +153,8 @@ Inside a string, `\"` is a quote, `\\` a backslash, `\n` a line break, `\r` a ca
 
 | File | Holds |
 |---|---|
-| `aiv.toml` | the modules of the program and what each one may do |
+| `aiv.toml` | the module in which the program starts and other [settings](aiv-toml.md) |
 | `src/NAME.aivl` | the module `NAME` |
+| `contracts/modules/NAME.aivf` | what the module `NAME` may use and do. Only `aivk form` writes it |
 
-A program of a single file needs no `aiv.toml` if you run it with `bin/aivk single`.
+A program of a single file needs only that file if you run it with `bin/aivk single`.

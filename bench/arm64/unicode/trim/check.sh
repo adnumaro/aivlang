@@ -9,15 +9,9 @@ mkdir -p "$dir/src"
 escript bench/arm64/unicode/trim/generate.escript "$dir/src/probes.aivl" > "$dir/equations"
 tail -n 3 runtime/native/grapheme.aivl | cmp "$dir/equations" -
 cp bench/arm64/unicode/trim/check.aivl "$dir/src/"
-cat > "$dir/aiv.toml" <<'END'
-entry = "check"
-[modules.check]
-imports = ["aiv/console","aiv/json","probes"]
-exports = ["main"]
-grants = ["Print"]
-[modules.probes]
-exports = ["neighbors"]
-END
+echo 'entry = "check"' > "$dir/aiv.toml"
+bin/aivk form modules/check --project "$dir" exports=main imports=aiv/console,aiv/json,probes calls=any grants=Print
+bin/aivk form modules/probes --project "$dir" exports=neighbors
 "$kit" build "$dir"
 escript "$dir/build/check.escript" > "$dir/otp"
 "$kit" build "$dir" "${flags[@]}"

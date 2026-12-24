@@ -443,11 +443,14 @@
     "intro": "An imported module can declare a type with parameters. This dictionary maps a gate code to a list of passengers.",
     "source": "Passenger(name String, seat Int)\n\nmain!Print =\n  d = dict.insert(dict.new,\"A\",[Passenger(name: \"Bo\", seat: 7)])\n  d |> next print\n\nnext d Dict(String, List(Passenger)) = case dict.get(d,\"A\")\n  Ok([p, ..]) -> p.name\n  _ -> \"empty\"\n",
     "output": "Bo",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/dict\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/dict grants=Print\n"
+    },
     "lines": [
       [
         "Dict",
-        "The manifest authorizes aiv/dict. Its type needs no module name because no other module declares a Dict."
+        "The form of the module imports aiv/dict. Its type needs no module name because no other module declares a Dict."
       ],
       [
         "String, List(Passenger)",
@@ -534,9 +537,10 @@
     "intro": "A hall and a gate each carry a code. The type in the header tells Aiv which declaration owns the field. The local variant selects the message.",
     "source": "Mode = Open | Closed\n\nmain!Print = Gate(\"B2\"),Open |> sign print\n\nsign gate Gate mode = case mode\n  Open -> gate.code\n  Closed -> \"closed\"\n",
     "output": "B2",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"domain\"]\ngrants = [\"Print\"]\n\n[modules.domain]\nexports = []\n",
+    "manifest": "entry = \"main\"\n",
     "files": {
-      "src/domain.aivl": "Gate(code String)\nHall(code String)\n"
+      "src/domain.aivl": "Gate(code String)\nHall(code String)\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,domain grants=Print\naivk form modules/domain exports=none\n"
     },
     "lines": [
       [
@@ -750,7 +754,7 @@
         "id": "policy-value",
         "title": "Choose a reservation rule",
         "canonical": "quote(Hold(2))",
-        "note": "A policy is a value here. Changing the value changes the local decision, without changing the grants in the manifest.",
+        "note": "A policy is a value here. Changing the value changes the local decision, without changing the grants of the module.",
         "variants": [
           {
             "code": "quote(Hold(1))",

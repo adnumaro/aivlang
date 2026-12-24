@@ -1,4 +1,5 @@
 //! Local compilation only. The Kit needs neither Node nor OTP to emit modules.
+mod projects;
 use std::{
     fs,
     path::Path,
@@ -18,7 +19,7 @@ fn client() -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir_all(root.join("src/shared")).unwrap();
-    fs::write(root.join("aiv.toml"), CLIENT).unwrap();
+    projects::modules(&root, &CLIENT);
     fs::write(root.join("src/shared/domain.aivl"), "Model(title String)\n").unwrap();
     fs::write(root.join("src/app.aivl"), "main = Model(\"Ready\")\n").unwrap();
     dir
@@ -82,13 +83,13 @@ fn plan_a_pure_client_without_installing_a_backend_or_emitting_files() {
     }
     for spec in [
         CLIENT.replace("imports=", "grants=['Machine']\nimports="),
-        format!("{CLIENT}[external]\npolicy='strict'\n"),
-        include_str!("../../../examples/tasks/aiv.toml").to_string(),
+        // A program with a key is a service.
+        format!("{CLIENT}[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_KEY'\n[postgres]\nrole='aiv_tour'\n"),
     ] {
-        fs::write(root.join("aiv.toml"), spec).unwrap();
+        projects::modules(&root, &spec);
         refused(plan(), "J001");
     }
-    fs::write(root.join("aiv.toml"), CLIENT).unwrap();
+    projects::modules(&root, &CLIENT);
     fs::create_dir(root.join("infra")).unwrap();
     fs::write(root.join("infra/http.toml"), "").unwrap();
     refused(plan(), "J001");
@@ -139,11 +140,7 @@ fn pure_modules_load_the_local_prelude_and_stale_modules_are_removed() {
     success(root);
     assert_eq!(fs::read_to_string(js.join("app.mjs")).unwrap(), entry);
     fs::remove_file(root.join("src/shared/domain.aivl")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        CLIENT.split_once("imports").unwrap().0,
-    )
-    .unwrap();
+    projects::modules(&root, &CLIENT.split_once("imports").unwrap().0);
     fs::write(root.join("src/app.aivl"), "main = 7\n").unwrap();
     success(root);
     assert!(!js.join("shared").exists());
@@ -155,17 +152,13 @@ fn link_multiline_runtime_imports_without_changing_user_paths_or_strings() {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir_all(root.join("src/nested/helpers")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='app'
+    projects::modules(&root, &"entry='app'
 [modules.app]
 exports=['main']
 imports=['nested/helpers/aiv_runtime']
 [modules.'nested/helpers/aiv_runtime']
 exports=['literal']
-",
-    )
-    .unwrap();
+");
     fs::write(
         root.join("src/app.aivl"),
         r#"main = ["./gleam.mjs", ..aiv_runtime.literal]
@@ -216,13 +209,13 @@ fn unapproved_targets_and_services_never_emit_a_client() {
     for spec in [
         CLIENT.replace("imports=", "grants=['Machine']\nimports="),
         CLIENT.replace("['shared/domain']", "['shared/domain','aiv/console']"),
-        include_str!("../../../examples/tasks/aiv.toml").to_string(),
-        format!("{CLIENT}[external]\npolicy='strict'\n"),
+        // A program with a key is a service.
+        format!("{CLIENT}[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_KEY'\n[postgres]\nrole='aiv_tour'\n"),
     ] {
-        fs::write(root.join("aiv.toml"), spec).unwrap();
+        projects::modules(&root, &spec);
         refused(build(root).output().unwrap(), "J001");
     }
-    fs::write(root.join("aiv.toml"), CLIENT).unwrap();
+    projects::modules(&root, &CLIENT);
     fs::create_dir(root.join("infra")).unwrap();
     fs::write(root.join("infra/http.toml"), "").unwrap();
     refused(build(root).output().unwrap(), "J001");
@@ -337,11 +330,7 @@ fn a_client_computes_a_value_once() {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir_all(root.join("src/shared")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='app'\n[modules.app]\nexports=['main','value','delete','pair','nothing','deep','title','of','tide']\nimports=['shared/seats']\n[modules.'shared/seats']\nexports=['all']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='app'\n[modules.app]\nexports=['main','value','delete','pair','nothing','deep','title','of','tide']\nimports=['shared/seats']\n[modules.'shared/seats']\nexports=['all']\n");
     fs::write(
         root.join("src/shared/seats.aivl"),
         "all = count(1000, [])\ncount n acc = case n\n  0 -> acc\n  _ -> count(n - 1, [n, ..acc])\n",

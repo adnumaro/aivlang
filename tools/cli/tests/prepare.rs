@@ -34,11 +34,7 @@ fn report(out: Output) -> Value {
 fn adapter(dir: &Path, body: &str) {
     fs::create_dir_all(dir.join("src")).unwrap();
     // Authorize both, even when the program uses just one of them.
-    fs::write(
-        dir.join("aiv.toml"),
-        include_str!("../../../examples/external/aiv.toml").replace("strict", "skip"),
-    )
-    .unwrap();
+    projects::modules(&dir, &include_str!("projects/external.toml").replace("strict", "skip"));
     fs::write(dir.join("src/main.aivl"), body).unwrap();
 }
 
@@ -174,11 +170,7 @@ fn unused_machine_grants_still_require_a_standalone_native_target() {
     let project = tempfile::tempdir().unwrap();
     let app = project.path();
     adapter(app, "main = 0\n");
-    let manifest = app.join("aiv.toml");
-    let mixed = fs::read_to_string(&manifest)
-        .unwrap()
-        .replace("\"External\"", "\"External\", \"Machine\"");
-    fs::write(&manifest, mixed).unwrap();
+    projects::fill(app, "modules/main", &["grants+=Machine"]);
     for plan in [true, false] {
         let out = prepare(&binary, app, plan);
         assert!(!out.status.success(), "{out:?}");
@@ -187,9 +179,9 @@ fn unused_machine_grants_still_require_a_standalone_native_target() {
         assert!(err["message"].as_str().unwrap().contains("adapters"));
     }
 
-    let pure = include_str!("../../../examples/arm64/aiv.toml")
+    let pure = include_str!("projects/arm64.toml")
         .replace("\"aiv/console\",\"aiv/machine\"", "");
-    fs::write(manifest, pure).unwrap();
+    projects::modules(app, pure);
     assert_eq!(report(prepare(&binary, app, true))["kit"], "native");
     let out = Command::new(&binary)
         .arg("build")
@@ -212,7 +204,7 @@ fn minimal_kit_rejects_machine_and_never_falls_back_to_an_escript() {
     fs::create_dir(app.join("src")).unwrap();
     fs::write(app.join("src/main.aivl"), "main = 0\n").unwrap();
     let manifest = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
-    fs::write(app.join("aiv.toml"), manifest).unwrap();
+    projects::modules(&app, &manifest);
     let out = Command::new(&binary)
         .arg("build")
         .arg(app)
@@ -223,7 +215,7 @@ fn minimal_kit_rejects_machine_and_never_falls_back_to_an_escript() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("--target"));
     assert!(!app.join("build").exists());
     for declaration in ["imports = [\"aiv/machine\"]", "grants = [\"Machine\"]"] {
-        fs::write(app.join("aiv.toml"), format!("{manifest}{declaration}\n")).unwrap();
+        projects::modules(&app, &format!("{manifest}{declaration}\n"));
         let out = prepare(&binary, app, true);
         assert!(!out.status.success(), "{out:?}");
         let err: Value = serde_json::from_slice(&out.stderr).unwrap();
@@ -241,12 +233,12 @@ fn service_checks_reject_even_unused_machine_declarations_before_prepare() {
         let from = Path::new("../../examples/tasks").join(folder);
         projects::copy(&from, &app.path().join(folder));
     }
-    let manifest = include_str!("../../../examples/tasks/aiv.toml");
+    let manifest = include_str!("projects/tasks.toml");
     for changed in [
         manifest.replace("[modules.task]", "[modules.task]\ngrants = [\"Machine\"]"),
         manifest.replace("\"aiv/tx\"", "\"aiv/tx\", \"aiv/machine\""),
     ] {
-        fs::write(app.path().join("aiv.toml"), changed).unwrap();
+        projects::modules(&app.path(), &changed);
         for out in [
             Command::new(&binary)
                 .arg("check")

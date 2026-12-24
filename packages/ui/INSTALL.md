@@ -1,15 +1,15 @@
 # Install Aiv UI
 
-The source package consists of [install.sh](install.sh), [modules.toml](modules.toml) and the `src/` directory. Keep them together when copying the library. The first line of `modules.toml` gives the library version. Installation uses Bash and standard macOS or Linux tools. It runs offline without the Kit, Node.js or a native backend. The optional `web/` directory contains the browser packer and its own dependency lock.
+The source package consists of [install.sh](install.sh) and the folders `src/` and `contracts/`. Keep them together when copying the library. The installer names the library version. Installation uses Bash and standard macOS or Linux tools. It runs offline without the Kit, Node.js or a native backend. The optional `web/` directory contains the browser packer and its own dependency lock.
 
-From the package directory, point the installer at an existing project with `src/`, an explicit `entry` and ordinary `[modules.NAME]` tables.
+From the package directory, point the installer at an existing project with `aiv.toml` and `src/`.
 
 ```sh
 bash ./install.sh PROJECT
 bash ./install.sh PROJECT --check
 ```
 
-The installer appends missing tables to `aiv.toml` and copies the corresponding sources.
+The installer copies the source of each module and its form, which says what the module may use and what others may use of it.
 
 | Selection | Modules |
 |---|---|
@@ -17,9 +17,9 @@ The installer appends missing tables to `aiv.toml` and copies the corresponding 
 | `--components` | `ui`, `design`, `compose` |
 | `--core` | `ui` |
 
-Add the module names you use to the calling module's `imports` yourself. Existing callers, grants and exports stay unchanged. Review and version the copied sources with your project.
+Add the modules that you use to the form of the calling module yourself, as in `aivk form modules/main imports+=ui,compose calls+=compose.rule`. Existing forms stay unchanged. Review and version the copied files with your project.
 
-`--check` is read-only. Missing files or declarations fail the check. Installation reuses matching copies and refuses conflicting files, policies and symbolic links at the destination. Compare local edits with this package before upgrading. For quoted table names, multiline strings or other unsupported manifest layouts, copy the sources and merge the tables manually. With a Kit on your path, run `aivk check PROJECT` after merging.
+`--check` is read-only. Missing files fail the check. Installation reuses matching copies and refuses conflicting files and symbolic links at the destination. Compare local edits with this package before upgrading. With a Kit on your path, run `aivk check PROJECT` afterwards.
 
 ## From an Aiv checkout
 

@@ -1,11 +1,1 @@
 entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "stock"]
-calls = ["stock.move"]
-grants = ["Print"]
-
-[modules.stock]
-exports = ["move"]
-grants = ["Http<shop>"]

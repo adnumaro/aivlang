@@ -83,14 +83,45 @@ fn run(kind: &str, body: &str, inputs: &[u8]) -> Result<Vec<Value>, String> {
     let tmp = tempdir().unwrap();
     let root = tmp.path();
     fs::create_dir(root.join("src")).unwrap();
-    let (manifest, entry) = match kind {
-        "reference" => (include_str!("../config/oracle.toml"), "main"),
-        "a" => (include_str!("../config/a.toml"), "bridge"),
-        "b" => (include_str!("../config/b.toml"), "candidate"),
-        "empty" => (include_str!("../config/empty.toml"), "bridge"),
+    let candidate = "candidate exports=main imports=domain,aiv/tx";
+    let domain = "domain exports=none";
+    let (manifest, entry, forms) = match kind {
+        "reference" => (
+            include_str!("../config/oracle.toml"),
+            "main",
+            vec!["main exports=main imports=aiv/json"],
+        ),
+        "a" => (
+            include_str!("../config/a.toml"),
+            "bridge",
+            vec![
+                "bridge exports=main imports=candidate,aiv/json calls=candidate.window",
+                "candidate exports=window",
+            ],
+        ),
+        "b" => (
+            include_str!("../config/b.toml"),
+            "candidate",
+            vec![candidate, domain],
+        ),
+        "empty" => (
+            include_str!("../config/empty.toml"),
+            "bridge",
+            vec![
+                candidate,
+                "bridge exports=main imports=domain,candidate calls=candidate.main",
+                domain,
+            ],
+        ),
         _ => unreachable!(),
     };
     file(root, "aiv.toml", manifest);
+    for form in forms {
+        let mut fill = command(&kit());
+        fill.arg("form").args(format!("modules/{form}").split(' '));
+        fill.arg("--project").arg(root);
+        launch(fill, &[])?;
+    }
     if kind == "reference" {
         file(root, "src/main.aivl", body)
     } else {

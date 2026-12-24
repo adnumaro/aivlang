@@ -1,4 +1,5 @@
 //! The Gleam checker reads source unchanged, with contracts in a separate file.
+mod projects;
 use serde_json::Value;
 use std::{fs, path::Path, process::Command};
 
@@ -37,7 +38,7 @@ fn project(source: &str, policy: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/app.gleam"), source).unwrap();
-    fs::write(dir.path().join("aiv.toml"), policy).unwrap();
+    projects::modules(&dir.path(), &policy);
     dir
 }
 
@@ -88,13 +89,9 @@ fn service_checks_require_exact_library_sources_and_pure_effects() {
     let app = path.join("src/app.gleam");
     fs::write(&app, source.replace("let action", "echo 42\nlet action")).unwrap();
     check(path, Some("E201"));
-    fs::write(
-        path.join("aiv.toml"),
-        policy.replace("main=[]", "main=['Print']"),
-    )
-    .unwrap();
+    projects::modules(&path, &policy.replace("main=[]", "main=['Print']"));
     check(path, Some("A009"));
-    fs::write(path.join("aiv.toml"), &policy).unwrap();
+    projects::modules(&path, &policy);
     fs::write(
         &app,
         "import aiv/json as j\npub fn main(x: j.Value) -> j.Value { x }",
@@ -135,15 +132,11 @@ run=['Print']
             .contains("app.main → lib.run")
     );
     let allowed = sidecar.replace("main=[]", "main=['Print']");
-    fs::write(path.join("aiv.toml"), &allowed).unwrap();
+    projects::modules(&path, &allowed);
     let ok = check(path, None);
     assert_eq!(ok["effects"]["app.main"], serde_json::json!(["Print"]));
     assert_eq!(ok["modules"], 2);
-    fs::write(
-        path.join("aiv.toml"),
-        allowed.replace("calls=['lib.run']", "calls=[]"),
-    )
-    .unwrap();
+    projects::modules(&path, &allowed.replace("calls=['lib.run']", "calls=[]"));
     check(path, Some("A010"));
     assert_eq!(
         fs::read_to_string(path.join("src/app.gleam")).unwrap(),
@@ -156,16 +149,19 @@ run=['Print']
 fn sidecar_has_exactly_one_valid_contract_per_public_function() {
     let source = "pub fn main() { Nil }\n";
     for (config, code) in [
-        (POLICY.replace("main=[]", ""), "E202"),
-        (format!("{POLICY}other=[]\n"), "A000"),
-        (POLICY.replace("main=[]", "main=['Unexpected']"), "A000"),
-        (POLICY.replace("main=[]", "main=['Abort','Abort']"), "A000"),
-        (POLICY.replace("exports", "export"), "A000"),
-        (format!("edition=2\n{POLICY}"), "A000"),
+        // A function without a contract is pure.
+        (POLICY.replace("main=[]", ""), None),
+        (format!("{POLICY}other=['Print']\n"), Some("A000")),
+        (POLICY.replace("main=[]", "main=['Unexpected']"), Some("A000")),
+        (format!("edition=2\n{POLICY}"), Some("A000")),
     ] {
-        check(project(source, &config).path(), Some(code));
+        check(project(source, &config).path(), code);
     }
     let dir = project(source, POLICY);
+    let twice = POLICY.replace("main=[]", "main=['Abort','Abort']");
+    let refused = projects::tried(dir.path(), &twice).unwrap_err();
+    assert_eq!(refused["code"], "U003");
+    projects::modules(dir.path(), POLICY.replace("main=[]", "main=['Print']"));
     fs::rename(
         dir.path().join("src/app.gleam"),
         dir.path().join("src/app.aivl"),

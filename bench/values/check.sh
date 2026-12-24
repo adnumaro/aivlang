@@ -6,13 +6,8 @@ aivk=${AIVK:-$here/../../bin/aivk}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/read/src" "$work/many/src"
-cat > "$work/read/aiv.toml" <<'END'
-entry = "main"
-[modules.main]
-exports = ["main", "literal", "kept", "table", "second"]
-imports = ["aiv/console", "aiv/dict"]
-grants = ["Print"]
-END
+echo 'entry = "main"' > "$work/read/aiv.toml"
+"$aivk" form modules/main --project "$work/read" exports=main,literal,kept,table,second imports=aiv/console,aiv/dict grants=Print
 cat > "$work/read/src/main.aivl" <<'END'
 main!Print = print("ok")
 literal = #("Board", 1)
@@ -23,16 +18,10 @@ fill n known = case n
   0 -> known
   _ -> fill(n - 1, dict.insert(known, n, n * 2))
 END
-names=$(seq -f '"v%.0f"' -s ', ' 1 10000 | sed 's/, $//')
-cat > "$work/many/aiv.toml" <<END
-entry = "main"
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Print"]
-[modules.shelf]
-exports = [$names]
-END
+names=$(seq -f 'v%.0f' -s ',' 1 10000 | sed 's/,$//')
+echo 'entry = "main"' > "$work/many/aiv.toml"
+"$aivk" form modules/main --project "$work/many" exports=main imports=aiv/console grants=Print
+"$aivk" form modules/shelf --project "$work/many" "exports=$names"
 echo 'main!Print = print("ok")' > "$work/many/src/main.aivl"
 awk 'BEGIN { for (i = 1; i <= 10000; i++) printf "v%d = label(%d)\n", i, i
              print "label n = #(\"value\", n, [n, n + 1])" }' > "$work/many/src/shelf.aivl"

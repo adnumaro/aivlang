@@ -1,4 +1,5 @@
 //! A contract fixes nominal inputs independently of the body and its callers.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -25,8 +26,15 @@ fn project(source: &str, config: &str) -> TempDir {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/main.aivl"), source).unwrap();
     fs::write(root.join("src/domain.aivl"), DOMAIN).unwrap();
-    fs::write(root.join("aiv.toml"), config).unwrap();
+    projects::modules(&root, &config);
     dir
+}
+
+/// The same with a record of the parameters that no form of the Kit accepts.
+fn refused(types: &str) {
+    let dir = project(UNUSED, &format!("{POLICY}{INPUTS}"));
+    fs::write(dir.path().join("contracts/modules/main.aivl"), types).unwrap();
+    assert_eq!(ask(&dir, &["check"], false)["code"], "U003", "{types}");
 }
 
 fn ask(dir: &TempDir, args: &[&str], success: bool) -> Value {
@@ -97,15 +105,14 @@ fn identical_fields_do_not_make_unused_inputs_interchangeable() {
 #[test]
 fn input_order_arity_and_operation_identity_are_fixed() {
     for entries in [
-        r#""main.allowed" = ["chapter:domain.Chapter", "chapter:domain.Policy"]"#,
         r#""main.allowed" = ["policy:domain.Policy", "chapter:domain.Chapter"]"#,
         r#""main.allowed" = ["chapter:domain.Chapter"]"#,
         r#""main.allowed" = ["chapter:domain.Chapter", "policy:domain.Policy", "other:domain.Policy"]"#,
         r#""main.removed" = ["chapter:domain.Chapter"]"#,
-        r#""missing.allowed" = ["chapter:domain.Chapter"]"#,
     ] {
         reject(UNUSED, &format!("{POLICY}[inputs]\n{entries}"), "D002");
     }
+    refused("AllowedInput(chapter Chapter, chapter Policy)\n");
     let config = format!("{POLICY}{INPUTS}");
     for params in [
         "policy chapter",
@@ -119,10 +126,10 @@ fn input_order_arity_and_operation_identity_are_fixed() {
 
 #[test]
 fn only_concrete_nominal_inputs_can_be_bound() {
-    for (name, code) in [("Box(Int)", "D002"), ("Box", "T001")] {
-        let inputs = INPUTS.replace("domain.Chapter", &format!("domain.{name}"));
-        reject(UNUSED, &format!("{POLICY}{inputs}"), code);
-    }
+    refused("AllowedInput(chapter Box(Int), policy Policy)\n");
+    refused("AllowedInput(chapter, policy Policy)\n");
+    let inputs = INPUTS.replace("domain.Chapter", "domain.Box");
+    reject(UNUSED, &format!("{POLICY}{inputs}"), "T001");
 }
 
 #[test]

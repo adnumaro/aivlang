@@ -11,21 +11,15 @@ mkdir -p target
 stage=$(mktemp -d "$PWD/target/savia-check.XXXXXX")
 trap 'rm -r "$stage"' EXIT
 mkdir "$stage/src"
+cp -R bench/savia/oracle/{aiv.toml,contracts} "$stage/"
 cp bench/savia/oracle/checks.aivl examples/savia/src/{domain,logic,screen,ui,app}.aivl "$stage/src/"
 if [[ ${1:-} == --js ]]; then
-    cp bench/savia/oracle/aiv.toml "$stage/"
     "${AIVK:-$PWD/bin/javascript/aivk}" build "$stage" --target javascript
     actual=$(cd "$stage/build/js" && node --input-type=module -e 'import {main} from "./checks.mjs"; console.log(main())')
 else
     cp bench/savia/oracle/runner.aivl "$stage/src/"
     sed 's/^entry = "checks"/entry = "runner"/' bench/savia/oracle/aiv.toml > "$stage/aiv.toml"
-    cat >> "$stage/aiv.toml" <<'MANIFEST'
-
-[modules.runner]
-imports = ["checks", "aiv/console"]
-exports = ["main"]
-grants = ["Print"]
-MANIFEST
+    bin/aivk form modules/runner --project "$stage" exports=main imports=checks,aiv/console calls=any grants=Print
     if [[ ${1:-} == --arm64 ]]; then
         "${AIVK:-$PWD/bin/native/aivk}" build "$stage" --target aarch64-linux --freestanding
         if [[ $(uname -sm) == 'Linux aarch64' ]]; then

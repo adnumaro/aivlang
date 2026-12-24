@@ -1,17 +1,1 @@
 entry = "app"
-
-[modules.app]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Print"]
-
-[modules.rule]
-exports = ["computed", "ordered", "divided", "held", "alike", "stops"]
-imports = ["domain", "rows", "aiv/text"]
-
-[modules.rows]
-exports = ["result", "relation"]
-imports = []
-
-[modules.domain]
-exports = []

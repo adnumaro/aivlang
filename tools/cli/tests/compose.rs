@@ -20,7 +20,7 @@ fn project() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), POLICY).unwrap();
+    projects::modules(&root, &POLICY);
     fs::write(root.join("src/app.aivl"), APP).unwrap();
     fs::write(root.join("src/other.aivl"), OTHER).unwrap();
     dir
@@ -76,7 +76,7 @@ fn compose(root: &Path, allow: &[&str], batch: Value) -> Output {
 mod projects;
 
 fn unchanged(root: &Path) {
-    assert_eq!(fs::read_to_string(root.join("aiv.toml")).unwrap(), POLICY);
+    assert_eq!(fs::read_to_string(root.join("aiv.toml")).unwrap(), "entry='app'\n");
     assert_eq!(fs::read_to_string(root.join("src/app.aivl")).unwrap(), APP);
     assert_eq!(
         fs::read_to_string(root.join("src/other.aivl")).unwrap(),
@@ -138,10 +138,15 @@ fn stale_manifest_unrelated_source_and_mixed_bases_abort_the_batch() {
     let root = dir.path();
     let old = &ticket(root, "app.main")["base"];
     let main = propose(old, "app.main", "1");
-    fs::write(root.join("aiv.toml"), format!("{POLICY}# revised\n")).unwrap();
+    fs::write(root.join("aiv.toml"), "entry='app'\n# revised\n").unwrap();
     rejected(compose(root, &["app.main"], json!([main])), "C006");
 
-    fs::write(root.join("aiv.toml"), POLICY).unwrap();
+    // A form is part of the base too.
+    projects::modules(&root, &POLICY);
+    projects::fill(root, "modules/app", &["grants=none"]);
+    rejected(compose(root, &["app.main"], json!([main])), "C006");
+
+    projects::modules(&root, &POLICY);
     fs::write(root.join("src/other.aivl"), format!("{OTHER}\n")).unwrap();
     rejected(compose(root, &["app.main"], json!([main])), "C006");
     let current = &ticket(root, "app.add")["base"];
@@ -260,7 +265,7 @@ fn a_transition_and_an_ordinary_operation_share_one_checked_base() {
 exports=['main','add']
 [modules.other]
 exports=['step']";
-    fs::write(root.join("aiv.toml"), policy).unwrap();
+    projects::modules(&root, &policy);
     projects::fill(root, "transitions/other", &["balances=free, held"]);
     let types = "State(free Int, held Int)\nStepInput(qty Int)\n";
     fs::write(root.join("contracts/transitions/other.aivl"), types).unwrap();
@@ -294,17 +299,13 @@ fn gleam_sidecar_controls_ticket_and_compose() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='app'
+    projects::modules(&root, &"entry='app'
 [modules.app]
 exports=['main','add']
 grants=['Print']
 [modules.app.effects]
 main=['Print']
-add=[]",
-    )
-    .unwrap();
+add=[]");
     let source = "pub fn main() -> Int { echo 7 }\npub fn add(n: Int) -> Int { n }";
     fs::write(root.join("src/app.gleam"), source).unwrap();
     let issued = success(&run(root, &["ticket", "app.main", ".", "--gleam"], ""));
@@ -356,7 +357,7 @@ fn edits_cannot_specialize_an_untouched_public_function_through_mutual_recursion
             fill.push("--gleam");
             merge.push("--gleam");
         }
-        fs::write(root.join("aiv.toml"), config).unwrap();
+        projects::modules(&root, &config);
         fs::write(root.join(format!("src/app.{profile}")), source).unwrap();
         success(&run(root, &fill, "n + 1"));
         let base = success(&run(root, &issue, ""));
@@ -372,11 +373,7 @@ fn comment_only_replies_cannot_become_implicit_abort_bodies() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='app'\n[modules.app]\nexports=['main']\ngrants=['Abort']",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='app'\n[modules.app]\nexports=['main']\ngrants=['Abort']");
     fs::write(root.join("src/app.aivl"), "main!Abort = panic").unwrap();
     let proposed = "// TODO\n  // no code\n";
     let issued = ticket(root, "app.main");

@@ -63,14 +63,14 @@ for policy in warn skip; do
         warn) expected=unknown ;;
         skip) expected=skipped ;;
     esac
-    sed "s/^policy = \"strict\"$/policy = \"$policy\"/" /opt/aiv/examples/external/aiv.toml > external/aiv.toml
+    aivk form modules/main --project external advisories="$policy"
     aivk inspect external --json > report 2> diagnosis
     test "$(grep -c '^WARNING ' diagnosis)" -eq 2
     test "$(grep -o "\"status\":\"$expected\"" report | wc -l)" -eq 2
     test "$(aivk run external 2> diagnosis)" = 'STRASSE 0.3 cba'
     test "$(grep -c '^WARNING ' diagnosis)" -eq 2
 done
-grep -q '^policy = "strict"$' /opt/aiv/examples/external/aiv.toml
+aivk form modules/main --project /opt/aiv/examples/external | grep -q '^advisories=strict'
 echo 'External release policies passed without network access.'
 aivc build inventory.step /opt/aiv/examples/transfer -o inventory
 check_elf ./inventory

@@ -1,5 +1,6 @@
 #![cfg(feature = "server")]
 //! Exercise the generated entity projection in a disposable PostgreSQL schema.
+mod projects;
 mod infra_support;
 
 use aivlang::Plans;
@@ -40,11 +41,7 @@ fn generate(contract: &str) -> (Plans, String) {
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::create_dir(root.join("infra")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry = 'main'\n[modules.main]\nexports = ['main']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry = 'main'\n[modules.main]\nexports = ['main']\n");
     fs::write(root.join("src/main.aivl"), "main = Nil\n").unwrap();
     fs::write(root.join("infra/entities.aivl"), contract).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_aivk"))

@@ -222,7 +222,7 @@ fn project(root: &Path, ports: &Value, real: bool) {
         }
     }
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    projects::modules(&root, &manifest);
     for (name, ..) in &destinations {
         let out = Command::new(KIT)
             .args(["contract", "seal", name])
@@ -756,8 +756,9 @@ fn the_kit_records_a_provider_that_nobody_described() {
     ] {
         fs::copy(example.join(file), root.join(file)).unwrap();
     }
-    let forms = "contracts/queue";
-    projects::copy(&example.join(forms), &root.join(forms));
+    for forms in ["contracts/queue", "contracts/modules"] {
+        projects::copy(&example.join(forms), &root.join(forms));
+    }
     // This author calls the kind of an error by another name.
     let adapter = root.join("src/adapter.aivl");
     let code = fs::read_to_string(&adapter).unwrap();
@@ -1161,11 +1162,13 @@ datum value = case value
     program("44469");
     let types = "FindInput(ids String)\n\nFound(parts List(Part))\nPart(id String, facts Result(List(Fact), Nil))\nFact(datum Datum)\nDatum = Quantity(unit String) | Note(text String) | Unknown\n";
     for (file, text) in [
-        ("aiv.toml", "entry = \"main\"\n\n[modules.main]\nimports = [\"aiv/console\"]\nexports = [\"main\"]\ngrants = [\"Print\", \"Http<parts>\"]\n".to_owned()),
-        ("contracts/outbound/parts.aivl", types.into()),
+        ("aiv.toml", "entry = \"main\"\n"),
+        ("contracts/outbound/parts.aivl", types),
     ] {
         fs::write(root.join(file), text).unwrap();
     }
+    let own = ["exports=main", "imports=aiv/console", "grants=Print, Http<parts>"];
+    projects::fill(root, "modules/main", &own);
     let form = format!(
         "host: localhost\nport: {}\ntimeout_ms: 20000\nmax_bytes: 16384\nsecret_env: PARTS_KEY\ntest_loopback: true\nbody: json\nfixed: none\nkeep: none\nerror: none\n",
         provider.ports["honest"]

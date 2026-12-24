@@ -12,12 +12,8 @@ trap '{ kill ${busy[@]+"${busy[@]}"}; wait; } 2>/dev/null || true; rm -rf "$dir"
 # A worker with one match for each row and one with ten.
 for calls in 1 10; do
     mkdir -p "$dir/$calls/src"
-    cat > "$dir/$calls/aiv.toml" <<'END'
-entry = "main"
-[modules.main]
-exports = ["main"]
-imports = ["aiv/json","aiv/text"]
-END
+    echo 'entry = "main"' > "$dir/$calls/aiv.toml"
+    bin/aivk form modules/main --project "$dir/$calls" exports=main imports=aiv/json,aiv/text
     {
         printf 'main row =\n  s = row@text("")\n  pattern = row@pattern("")\n  #{'
         for i in $(seq "$calls"); do printf '%sfits%s:text.matches(s,pattern)' "${comma:-}" "$i"; comma=,; done

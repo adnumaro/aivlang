@@ -16,26 +16,12 @@ entry=checks
 if [[ ${1:-} != --js ]]; then
     entry=runner
     cp bench/ui/prisma/runner.aivl "$stage/src/"
-    cat >> "$stage/aiv.toml" <<'MANIFEST'
-
-[modules.runner]
-imports = ["checks", "aiv/console"]
-exports = ["main"]
-grants = ["Print"]
-MANIFEST
+    bin/aivk form modules/runner --project "$stage" exports=main imports=checks,aiv/console calls=any grants=Print
 fi
 sed "s/^entry = \"app\"$/entry = \"$entry\"/" "$stage/aiv.toml" > "$stage/checked"
 mv "$stage/checked" "$stage/aiv.toml"
-cat >> "$stage/aiv.toml" <<'MANIFEST'
-
-[modules.points]
-imports = ["design"]
-exports = ["samples"]
-
-[modules.checks]
-imports = ["app", "domain", "layout", "design", "points"]
-exports = ["main"]
-MANIFEST
+bin/aivk form modules/points --project "$stage" exports=samples imports=design calls=any
+bin/aivk form modules/checks --project "$stage" exports=main imports=app,domain,layout,design,points calls=any
 case ${1:-} in
     --js)
         "${AIVK:-$PWD/bin/javascript/aivk}" build "$stage" --target javascript

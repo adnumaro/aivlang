@@ -6,17 +6,9 @@ In this guide we look at what a built program does with each definition. Some va
 
 This project has two modules. `price` exports four values and one function:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main", "heading"]
-imports = ["aiv/console", "price"]
-grants = ["Print"]
-
-[modules.price]
-exports = ["title", "each", "label", "fares", "total"]
-imports = ["aiv/dict"]
+```forms
+aivk form modules/main exports=main,heading imports=aiv/console,price calls=price.title,price.total grants=Print
+aivk form modules/price exports=title,each,label,fares,total imports=aiv/dict
 ```
 
 ```aiv price
@@ -135,13 +127,8 @@ The process that computes can also be ended from outside, for example because it
 
 Two values that need each other can never be ready, and `aivk check` refuses them:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console grants=Print
 ```
 
 ```aiv
@@ -199,17 +186,9 @@ A worker writes the message too, answers that line with an empty one and goes on
 
 The rule is about definitions without parameters. A function with parameters computes its result in each call, even if the values are the same as before. In this module the fares depend on the price of a seat:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "price"]
-grants = ["Print"]
-
-[modules.price]
-exports = ["sum"]
-imports = ["aiv/dict"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,price calls=price.sum grants=Print
+aivk form modules/price exports=sum imports=aiv/dict
 ```
 
 ```aiv price
@@ -305,13 +284,8 @@ P003 · Duplicate equation for seats.
 
 So a value that changes while the program runs is not a definition. It lives outside the program, for example in a [store](effects.md#following-the-calls), and reading it is an effect. Here we write `left` as if it were a value:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/store"]
-grants = ["Print", "Read", "Write"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/store grants=Print,Read,Write
 ```
 
 ```aiv main
@@ -365,7 +339,7 @@ left!Read = case store.get("seats")
 
 In a program for [the browser](browser-clients.md) or for [Linux ARM64](linux-arm64.md), a definition without parameters and without effects is computed once too. The first use computes the value, and the program keeps it until the page closes or the program ends. That includes a list or a record that is written out, because these targets would build it again at each use. Values that need each other give the same message there. JavaScript has it in an `Error`, and a program for Linux ARM64 prints it and ends with the status 117.
 
-There is one exception. If `aiv.toml` grants `Machine` to a module, a program for Linux ARM64 keeps no value and computes it at each use. It has no message for values that need each other. It uses up its stack and crashes. Such a program can [give back memory](aiv-machine.md#reset) that a kept value still needs. The grant exists only for that target.
+There is one exception. If the form of a module grants `Machine`, a program for Linux ARM64 keeps no value and computes it at each use. It has no message for values that need each other. It uses up its stack and crashes. Such a program can [give back memory](aiv-machine.md#reset) that a kept value still needs. The grant exists only for that target.
 
 ## In short
 

@@ -19,11 +19,11 @@ fixture=
 
 stage() {
     mkdir "$dir/$1"
-    cp -R "$here"/{aiv.toml,src} "$dir/$1/"
+    cp -R "$here"/{aiv.toml,contracts,src} "$dir/$1/"
     if [[ -n "$fixture" ]]; then cp "$here/$fixture"/*.aivl "$dir/$1/src/"; fi
     if [[ $fixture == edges ]]; then
         sed "s/^base = 0/base = $first/" "$here/edges/app.aivl" > "$dir/$1/src/app.aivl"
-        sed 's/"receive", "keyboard", "probes"\]/"receive", "facts"]/' "$here/aiv.toml" > "$dir/$1/aiv.toml"
+        bin/aivk form modules/app --project "$dir/$1" exports-=keyboard,probes exports+=facts >/dev/null
     fi
     bash packages/ui/install.sh "$dir/$1" >/dev/null
     mkdir "$dir/$1/host"
@@ -40,7 +40,7 @@ pack() {
 # Another application in the same project, without the fixture's oracle.
 replace() {
     cp "$here/$1/app.aivl" "$dir/$1/src/"
-    sed 's/, "keyboard", "probes"\]/]/' "$here/aiv.toml" > "$dir/$1/aiv.toml"
+    bin/aivk form modules/app --project "$dir/$1" exports-=keyboard,probes >/dev/null
     bash packages/ui/install.sh "$dir/$1" >/dev/null
 }
 
@@ -55,10 +55,10 @@ native() {
     local at=$dir/$1 kit=${AIVK:-$PWD/bin/native/aivk} bytes=1507920 count differ states x y value
     bash bench/ui/frame/build.sh "$at" "$at/fixture.elf" 2>/dev/null || return 1
     mkdir "$at/list"
-    cp -R "$at/src" "$at/list/"
+    cp -R "$at"/{contracts,src} "$at/list/"
     cp "$here/native/taps.aivl" "$at/list/src/"
     sed 's/^entry = "app"/entry = "taps"/' "$at/aiv.toml" > "$at/list/aiv.toml"
-    printf '\n[modules.taps]\nimports = ["app", "aiv/console"]\nexports = ["main"]\ngrants = ["Print"]\n' >> "$at/list/aiv.toml"
+    bin/aivk form modules/taps --project "$at/list" exports=main imports=app,aiv/console calls=any grants=Print >/dev/null
     "$kit" run "$at/list" > "$at/taps" || return 1
     count=$(wc -l < "$at/taps" | tr -d ' ')
     cut -d ' ' -f 1,2 "$at/taps" | bash bench/ui/frame/run.sh "$at/fixture.elf" > "$at/stream" || { echo "The program stopped with status $?"; return 1; }
@@ -150,8 +150,7 @@ case "${1:-}" in
         stage pixels
         replace pixels
         sed "s/^base = 0/base = ${3:-0}/" "$here/pixels/app.aivl" > "$dir/pixels/src/app.aivl"
-        sed 's/"receive"\]/"receive", "base", "tree", "sheet", "tile", "blame", "target", "seeds", "small"]/' "$dir/pixels/aiv.toml" > "$dir/manifest"
-        mv "$dir/manifest" "$dir/pixels/aiv.toml"
+        bin/aivk form modules/app --project "$dir/pixels" exports+=base,tree,sheet,tile,blame,target,seeds,small >/dev/null
         streams=()
         if [[ $1 == --pixels-both ]]; then
             for ((i=1; i<frames; i++)); do echo '200 880'; done > "$dir/next"

@@ -800,7 +800,7 @@ pub fn usage(root: &Path, whole: &str) -> Result<(), Diagnostic> {
     let (refusal, refused) = refusal.unwrap_or_else(|| blank("refused"));
     for line in [
         format!(
-            "In aiv.toml the module that calls it needs grants = [\"Http<{destination}>\"]. That brings {destination} and outbound, without an import. A function that also prints declares !Http<{destination}>,Print. aivk check says if another module shares one of these names."
+            "The module that calls it needs the grant: aivk form modules/MODULE 'grants+=Http<{destination}>'. That brings {destination} and outbound, without an import. A function that also prints declares !Http<{destination}>,Print. aivk check says if another module shares one of these names."
         ),
         format!("{call}{names}!Http<{destination}> ="),
         format!("  result = {sent}"),

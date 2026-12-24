@@ -1,9 +1,4 @@
 entry = "candidate"
-[modules.candidate]
-exports = ["main"]
-imports = ["domain","aiv/tx"]
-[modules.domain]
-exports = []
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

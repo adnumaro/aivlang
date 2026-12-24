@@ -1,12 +1,1 @@
 entry = "main"
-
-[modules.main]
-imports = ["aiv/console", "aiv/once/chapters", "narrative/publish"]
-calls = ["aiv/once/chapters.stage", "aiv/once/chapters.request", "aiv/once/chapters.confirm", "narrative/publish.run"]
-exports = ["main"]
-grants = ["Print"]
-
-[modules."narrative/publish"]
-imports = ["aiv/once/chapters"]
-calls = ["aiv/once/chapters.commit"]
-exports = ["run"]

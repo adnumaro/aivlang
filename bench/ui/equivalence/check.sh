@@ -14,18 +14,14 @@ case "${1:-}" in
     *) echo 'Usage: check.sh [--js|--arm64|--pixels|--dom]' >&2; exit 2 ;;
 esac
 cp "$here"/{checks,patch,slots}.aivl "$dir/src/"
-cat "$here/policy.toml" >> "$dir/aiv.toml"
+bin/aivk form modules/slots --project "$dir" exports=none imports=design
+bin/aivk form modules/patch --project "$dir" exports=update,content,handle imports=design,slots
+bin/aivk form modules/checks --project "$dir" exports=main imports=journey,patch,state,layout,design calls=any
 entry=checks
 if [[ ${1:-} != --js ]]; then
     entry=runner
     cp bench/ui/oracle/runner.aivl "$dir/src/"
-    cat >> "$dir/aiv.toml" <<'TOML'
-
-[modules.runner]
-imports = ["checks", "aiv/console"]
-exports = ["main"]
-grants = ["Print"]
-TOML
+    bin/aivk form modules/runner --project "$dir" exports=main imports=checks,aiv/console calls=any grants=Print
 fi
 sed "s/^entry = \"selector\"/entry = \"$entry\"/" "$dir/aiv.toml" > "$dir/checked"
 mv "$dir/checked" "$dir/aiv.toml"

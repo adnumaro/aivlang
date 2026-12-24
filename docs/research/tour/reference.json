@@ -1,5 +1,6 @@
 {
-  "manifest": "entry = \"main\"\n[modules.main]\nexports = [\"main\",\"board\"]\nimports = [\n  \"aiv/console\",\"aiv/text\",\"aiv/json\",\"aiv/observe\",\n  \"aiv/list\",\"aiv/dict\",\"aiv/flow\",\"aiv/ui\",\"aiv/tx\",\n  \"aiv/protocol\",\"aiv/clock\",\"aiv/store\"\n]\ngrants = [\"Print\", \"Trace\", \"Clock\", \"Read\", \"Write\"]",
+  "manifest": "entry = \"main\"\n",
+  "forms": "aivk form modules/main exports=main,board imports=aiv/console,aiv/text,aiv/json,aiv/observe,aiv/list,aiv/dict,aiv/flow,aiv/ui,aiv/tx,aiv/protocol,aiv/clock,aiv/store grants=Print,Trace,Clock,Read,Write\n",
   "replacement": "town <> \" / \" <> gate",
   "prelude": [
     [

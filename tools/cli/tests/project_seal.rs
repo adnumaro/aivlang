@@ -199,7 +199,7 @@ fn the_seal_of_the_project_and_of_a_service_have_one_command() {
     assert!(out.status.success(), "{out:?}");
     let text = fs::read_to_string(desk.root().join(SEAL)).unwrap();
     assert!(text.contains("\n  queue/payment Pending.send=gateway.charge\n"), "{text}");
-    assert!(!text.contains("outbound/"), "{text}");
+    assert!(!text.contains("\n  outbound/"), "{text}");
     desk.good(&["contract", "seal", "gateway"]);
     assert!(desk.root().join("contracts/outbound/gateway.seal").is_file());
     desk.refused(&["contract", "fill"], "Name what aivk contract fill is about.");

@@ -9,13 +9,8 @@ failed=0
 probe() {
     local name=$1 expression=$2 expected=$3 reason= project="$dir/$1" status=0
     mkdir -p "$project/src"
-    cat > "$project/aiv.toml" <<'END'
-entry = "main"
-[modules.main]
-imports = ["aiv/console","aiv/json","aiv/text"]
-exports = ["main"]
-grants = ["Print"]
-END
+    echo 'entry = "main"' > "$project/aiv.toml"
+    bin/aivk form modules/main --project "$project" exports=main imports=aiv/console,aiv/json,aiv/text grants=Print
     printf 'main!Print =\n  result = %s\n  emit(result)\n\n' "$expression" > "$project/src/main.aivl"
     cat bench/arm64/pattern/probe.aivl >> "$project/src/main.aivl"
     "$kit" build "$project" >/dev/null

@@ -109,7 +109,10 @@
     "intro": "The é in Zoé is one code point encoded in two UTF-8 bytes. Choose a unit before testing a length limit.",
     "source": "main!Print = \"Zoé\" |> size print\n\nsize name =\n  text.bytes(name) == 4 -> \"four\"\n  _ -> \"shorter or longer\"\n",
     "output": "four",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/text\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/text grants=Print\n"
+    },
     "operations": [
       {
         "id": "string-bytes",
@@ -621,9 +624,10 @@
     "intro": "Declare the type in domain. A module without equations shares its types. Build the record by field name and read a field through a typed parameter.",
     "source": "main!Print = Seat(row: \"B\", number: 7) |> row print\n\nrow seat Seat = seat.row\n",
     "output": "B",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"domain\"]\ngrants = [\"Print\"]\n\n[modules.domain]\nexports = []\n",
+    "manifest": "entry = \"main\"\n",
     "files": {
-      "src/domain.aivl": "Seat(row String, number Int)\n"
+      "src/domain.aivl": "Seat(row String, number Int)\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,domain grants=Print\naivk form modules/domain exports=none\n"
     },
     "operations": [
       {
@@ -756,7 +760,10 @@
     "intro": "An insert returns a new dictionary. Match the lookup result to cover both a stored value and a missing key.",
     "source": "main!Print =\n  seats = dict.insert(dict.new,\"B7\",\"Ada\")\n  seats |> lookup print\n\nlookup seats = case dict.get(seats,\"B7\")\n  Ok(name) -> name\n  Error(_) -> \"no booking\"\n",
     "output": "Ada",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/dict\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/dict grants=Print\n"
+    },
     "operations": [
       {
         "id": "dict-add",
@@ -818,7 +825,10 @@
     "intro": "Use a bare key for a simple field and quotes for a key with a hyphen. The JSON module wraps primitive values in the object.",
     "source": "main!Print =\n  seat = #{row: \"B\", \"seat-no\": 7}\n  label = seat@row(\"?\")\n  print(label)\n",
     "output": "B",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/json\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/json grants=Print\n"
+    },
     "operations": [
       {
         "id": "json-build",
@@ -900,7 +910,10 @@
     "intro": "Each @ selects another key. A raw read keeps the JSON value. Use json.kind to inspect the result.",
     "source": "main!Print =\n  data = #{seat: #{row: \"B\"}}\n  value = data@seat@row\n  value |> json.kind print\n",
     "output": "string",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/json\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/json grants=Print\n"
+    },
     "operations": [
       {
         "id": "json-nested",
@@ -972,7 +985,10 @@
     "intro": "The object contains the string \"7\". The integer fallback selects zero because a string is a different JSON type.",
     "source": "main!Print =\n  data = #{count: \"7\"}\n  n = data@count(0)\n  n |> label print\n\nlabel n = case n\n  0 -> \"zero\"\n  7 -> \"seven\"\n  _ -> \"other\"\n",
     "output": "zero",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/json\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/json grants=Print\n"
+    },
     "operations": [
       {
         "id": "json-integer",

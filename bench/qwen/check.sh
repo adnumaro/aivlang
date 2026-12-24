@@ -11,14 +11,9 @@ stage=$(mktemp -d "$PWD/target/aiv-qwen.XXXXXX")
 trap 'rm -r "$stage"' EXIT
 mkdir "$stage/src"
 cp examples/qwen/src/{bpe,nfc,nfc_data}.aivl bench/qwen/tokenizer.aivl "$stage/src/"
-cat >"$stage/aiv.toml" <<'END'
-entry = "tokenizer"
-[modules.tokenizer]
-imports = ["aiv/console","aiv/machine","bpe"]
-exports = ["main"]
-grants = ["Machine","Print"]
-END
-sed -n '/^\[modules.bpe\]/,/^\[modules.transformer\]/ { /^\[modules.transformer\]/!p; }' examples/qwen/aiv.toml >> "$stage/aiv.toml"
+echo 'entry = "tokenizer"' > "$stage/aiv.toml"
+"$kit" form modules/tokenizer --project "$stage" exports=main imports=aiv/console,aiv/machine,bpe calls=any grants=Machine,Print
+cp examples/qwen/contracts/modules/{bpe,nfc,nfc_data}.aivf "$stage/contracts/modules/"
 
 run() {
     local exe=$1

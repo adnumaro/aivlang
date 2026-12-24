@@ -12,20 +12,15 @@ This command creates a project in a new folder:
 bin/aivk new shop
 ```
 
-The source goes in `shop/src/main.aivl`. The file `shop/aiv.toml` says what the program may use. We add `aiv/dict` to the imports:
+The source goes in `shop/src/main.aivl`. A *form* says what the program may use, and only the command `aivk form` writes one. We run it in the folder `shop` and add `aiv/dict` to the imports:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/dict"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/dict grants=Print
 ```
 
-`entry` is the module where the program starts. `imports` lists the modules that `main` may use, and `grants` what it may do. Printing needs both the module `aiv/console` and the grant `Print`. The file with extension `.aivl` has no import lines.
+`modules/main` is the form of the module `main`, where the program starts. `exports` lists the functions that others can use, `imports` the modules that `main` may use, and `grants` what it may do. Printing needs both the module `aiv/console` and the grant `Print`. The file with extension `.aivl` has no import lines.
 
-From here on, when a guide shows an `aiv.toml`, it applies to the programs below it. Run a project with `bin/aivk run shop`.
+From here on, when a guide shows `aivk form` commands, they apply to the programs below them. Run a project with `bin/aivk run shop`.
 
 ## Finding a value by its key
 

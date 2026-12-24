@@ -6,13 +6,8 @@ Many programs receive events that change something: add two seats, remove one, a
 
 `flow.run` takes care of those three. You supply four small functions that know about your data.
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/flow"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/flow grants=Print
 ```
 
 ```aiv

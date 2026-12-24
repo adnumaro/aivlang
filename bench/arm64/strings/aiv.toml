@@ -1,10 +1,1 @@
 entry = "main"
-
-[modules.main]
-imports = ["aiv/console","aiv/json","cases"]
-exports = ["main"]
-grants = ["Print"]
-
-[modules.cases]
-imports = ["aiv/json"]
-exports = ["rows"]

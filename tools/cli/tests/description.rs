@@ -1,4 +1,5 @@
 //! Intent belongs to the project. Facts come from checked code.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 
@@ -15,11 +16,7 @@ fn ask_source(source: &str, props: &str, args: &[&str], success: bool) -> Value 
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        format!("entry='main'\n[modules.main]\nexports=['main']\n{props}\n"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &format!("entry='main'\n[modules.main]\nexports=['main']\n{props}\n"));
     let output = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .args(args)
         .arg("--json")
@@ -73,30 +70,28 @@ fn orphaned_or_invalid_properties_stop_the_build() {
     for props in [
         "[intent.'main.none']\ngoal='Example'",
         "[intent.'main.greeting']\nparams.old='Old name'",
-        "[intent.'main.greeting']",
-        "[intent.'main.greeting']\ngoal='  '",
-        "[intent.'main.greeting']\nparams.name=\"first\\nsecond\"",
         "[intent.'main.greeting']\nvia='aiv/console.println'",
-        "[intent.'main.main']\nvia='greeting'",
     ] {
         assert_eq!(ask(props, &["check"], false)["code"], "D001");
     }
-    assert_eq!(
-        ask(
-            &format!("[intent.'main.main']\ngoal='{}'", "x".repeat(241)),
-            &["check"],
-            false
-        )["code"],
-        "D001"
-    );
-    assert_eq!(
-        ask(
-            "[intent.'main.main']\ncall='main.greeting'",
-            &["check"],
-            false
-        )["code"],
-        "A000"
-    );
+    let long = "x".repeat(241);
+    for (value, code) in [
+        ("greeting.goal=  ", "U003"),
+        ("greeting.params=name \"first\nsecond\"", "U003"),
+        ("main.via=greeting", "U003"),
+        (&format!("main.goal={long}"), "U003"),
+        ("main.call=main.greeting", "U002"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("aiv.toml"), "entry = 'main'\n").unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
+            .args(["form", "modules/main", value, "--project"])
+            .arg(dir.path())
+            .output()
+            .unwrap();
+        let said = String::from_utf8(out.stderr).unwrap();
+        assert!(!out.status.success() && said.starts_with(code), "{value} {said}");
+    }
     assert_eq!(ask("", &["describe", "main.none"], false)["code"], "D001");
     assert_eq!(
         ask(

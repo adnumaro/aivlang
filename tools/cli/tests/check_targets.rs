@@ -133,20 +133,16 @@ mod native {
             "aiv0_w0_0",
         ] {
             let project = tempfile::tempdir().unwrap();
-            let write = |file: &str, text: String| {
-                let path = project.path().join(file);
-                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-                std::fs::write(path, text).unwrap();
-            };
-            let config = read("aiv.toml");
-            let config = config.replace("[modules.domain]", &format!("[modules.{name:?}]"));
-            write(
-                "aiv.toml",
-                config.replace("\"domain\"", &format!("{name:?}")),
-            );
+            let write = |file: &str, text: String| projects::write(project.path(), file, text);
+            std::fs::write(project.path().join("aiv.toml"), read("aiv.toml")).unwrap();
             write(&format!("src/{name}.aivl"), read("src/domain.aivl"));
             write("src/project.aivl", read("src/project.aivl"));
             projects::copy(&root.join("contracts"), &project.path().join("contracts"));
+            let old = project.path().join("contracts/modules/domain.aivf");
+            std::fs::remove_file(old).unwrap();
+            projects::fill(project.path(), &format!("modules/{name}"), &["exports=none"]);
+            let own = ["imports-=domain", &format!("imports+={name}")];
+            projects::fill(project.path(), "modules/project", &own);
             let error = without_a_runner(project.path(), &root.join("plain.json"));
             assert_eq!(error["code"], "N007", "{name} · {error}");
         }
@@ -163,17 +159,16 @@ mod native {
         assert_eq!(error["code"], "N007", "{error}");
 
         let twins = tempfile::tempdir().unwrap();
-        let write = |file: &str, text: &str| {
-            let path = twins.path().join(file);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, text).unwrap();
-        };
-        let config = std::fs::read_to_string(shop.join("aiv.toml")).unwrap();
-        let config = config.replace(
-            "[modules.\"lib/project\"]\nexports = []\n",
-            "[modules.\"lib/project\"]\nexports = []\nimports = [\"part/project\"]\n[modules.\"part/project\"]\nexports = []\nimports = [\"base/project\"]\n[modules.\"base/project\"]\nexports = []\n",
-        );
-        write("aiv.toml", &config);
+        let write = |file: &str, text: &str| projects::write(twins.path(), file, text);
+        write("aiv.toml", &std::fs::read_to_string(shop.join("aiv.toml")).unwrap());
+        projects::copy(&shop.join("contracts"), &twins.path().join("contracts"));
+        for (form, values) in [
+            ("modules/lib/project", &["imports+=part/project"][..]),
+            ("modules/part/project", &["exports=none", "imports=base/project"]),
+            ("modules/base/project", &["exports=none"]),
+        ] {
+            projects::fill(twins.path(), form, values);
+        }
         write("src/app.aivl", "main!Print = print(\"never started\")\n");
         write("src/base/project.aivl", "Order(units Int)\n");
         write(
@@ -212,11 +207,10 @@ mod native {
         let project = tempfile::tempdir().unwrap();
         let write = |file: &str, text: &str| std::fs::write(project.path().join(file), text);
         std::fs::create_dir(project.path().join("src")).unwrap();
-        write(
-            "aiv.toml",
+        projects::modules(
+            project.path(),
             "entry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['fits']\nimports = ['domain']\n[modules.domain]\n",
-        )
-        .unwrap();
+        );
         write("src/app.aivl", "main!Print = print(\"never started\")\n").unwrap();
         write(
             "src/domain.aivl",

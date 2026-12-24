@@ -1,3 +1,4 @@
+mod projects;
 use serde_json::Value;
 use std::{fs, process::Command};
 
@@ -5,9 +6,9 @@ fn run(args: &[&str], body: &str, imports: &str, success: bool) -> String {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), body).unwrap();
-    fs::write(dir.path().join("aiv.toml"), format!(
+    projects::modules(&dir.path(), &format!(
         "entry='main'\n[modules.main]\nexports=['main']\nimports=[{imports}]\ngrants=['Print']\n"
-    )).unwrap();
+    ));
     let result = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .args(args)
         .arg(dir.path())
@@ -74,7 +75,7 @@ fn wrong_key_or_value_private_constructor_and_missing_permission_fail() {
     }
     let refusal = run(&["check"], "main = dict.size(dict.new)", "", false);
     assert!(
-        refusal.starts_with("T001 · main does not import aiv/dict. An operator adds it to imports of main in aiv.toml."),
+        refusal.starts_with("T001 · main does not import aiv/dict.\n") && refusal.contains("aivk form modules/main imports+=aiv/dict\n"),
         "{refusal}"
     );
 }

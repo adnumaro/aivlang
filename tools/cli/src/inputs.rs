@@ -109,9 +109,20 @@ pub(crate) fn bind_vote(ast: &mut UntypedModule) -> Option<SrcSpan> {
     None
 }
 
+/// If a source declares this type, as Party(..), Party = .. or pub type Party.
+fn declares(source: &str, name: &str) -> bool {
+    source.lines().any(|line| {
+        let line = line.trim_start_matches("pub opaque type ");
+        let line = line.trim_start_matches("pub type ");
+        let rest = line.strip_prefix(name).map(str::trim_start);
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(['(', '=', '{']))
+    })
+}
+
 pub(crate) fn parse(
     entries: BTreeMap<String, Vec<String>>,
     policies: &BTreeMap<String, Policy>,
+    sources: &BTreeMap<String, String>,
 ) -> Result<Contracts, Diagnostic> {
     let mut contracts = Contracts::new();
     for (operation, fields) in entries {
@@ -130,9 +141,32 @@ pub(crate) fn parse(
         let mut names = BTreeSet::new();
         let mut args = Vec::new();
         for field in &fields {
-            let syntax = || invalid("Expected name:module.Type with a concrete domain type.");
-            let (name, qualified) = field.split_once(':').ok_or_else(syntax)?;
-            let (path, ty) = qualified.split_once('.').ok_or_else(syntax)?;
+            let syntax = || {
+                invalid("Write each parameter with a type that an imported module of the project declares.")
+            };
+            let (name, written) = field.split_once(':').ok_or_else(syntax)?;
+            let homes = || -> Vec<&str> {
+                let imports = policy.imports.iter().map(String::as_str);
+                imports
+                    .filter(|path| sources.get(*path).is_some_and(|own| declares(own, written)))
+                    .collect()
+            };
+            let (path, ty) = match written.split_once('.') {
+                Some(own) => own,
+                None => match homes()[..] {
+                    [path] => (path, written),
+                    [] => {
+                        return Err(invalid(&format!(
+                            "{name} has the type {written}, and no module that {module} imports declares it."
+                        )));
+                    }
+                    [one, other, ..] => {
+                        return Err(invalid(&format!(
+                            "{written} is a type of {one} and of {other}. Write {one}.{written} or {other}.{written}."
+                        )));
+                    }
+                },
+            };
             if !identifier(name)
                 || !path.split('/').all(identifier)
                 || !ty.starts_with(|c: char| c.is_ascii_uppercase())
@@ -148,7 +182,7 @@ pub(crate) fn parse(
             if !policy.imports.contains(path) {
                 return Err(Diagnostic::project(
                     "A002",
-                    format!("Input {operation}.{name} requires an approved {path} import."),
+                    format!("The parameter {name} of {operation} has a type of {path}, and {module} does not import {path}."),
                 )
                 .unapproved(&["modules", module, "imports", path]));
             }

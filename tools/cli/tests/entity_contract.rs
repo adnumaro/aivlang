@@ -31,7 +31,7 @@ fn project() -> TempDir {
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::create_dir(root.join("infra")).unwrap();
-    fs::write(root.join("aiv.toml"), MANIFEST).unwrap();
+    projects::modules(&root, &MANIFEST);
     fs::write(root.join("src/main.aivl"), "main = Nil\n").unwrap();
     fs::write(root.join(CONTRACT), DOCUMENT).unwrap();
     dir
@@ -349,7 +349,7 @@ fn entity_visibility_cannot_be_combined_with_legacy_plans_or_a_second_policy() {
     let root = dir.path();
     projects::fill(root, "visible/document", &["columns=id, title"]);
     kit(&dir, "inspect", false);
-    fs::remove_dir_all(root.join("contracts")).unwrap();
+    fs::remove_dir_all(root.join("contracts/visible")).unwrap();
     fs::write(
         root.join("infra/storage.toml"),
         "[[table]]\nname='users'\nprimary='id'\ncolumns=['Int id']\n",

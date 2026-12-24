@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../../.."
 kit=${AIVK:-"$PWD/bin/native/aivk"}
 stage=${1:?pass an absolute trace project directory}
 mkdir -p "$stage/src"
-cp examples/qwen/aiv.toml "$stage/"
+cp -R examples/qwen/{aiv.toml,contracts} "$stage/"
 cp examples/qwen/src/{bpe,nfc,nfc_data,weights}.aivl "$stage/src/"
 sed '/^advance job ids pos token!Machine,Print =$/a\
   _ = #{input: token} |> machine.dump print

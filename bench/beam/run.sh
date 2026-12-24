@@ -18,12 +18,8 @@ mkdir -p aiv/src gleam/src elixir denied/src
 gleam --version
 elixirc --version
 
-cat >aiv/aiv.toml <<'EOF'
-entry = "aiv_step"
-[modules.aiv_step]
-imports = []
-exports = ["main", "step", "consume"]
-EOF
+echo 'entry = "aiv_step"' > aiv/aiv.toml
+"$kit" form modules/aiv_step --project aiv exports=main,step,consume
 cat >aiv/src/aiv_step.aivl <<'EOF'
 main = Nil
 step n =
@@ -99,18 +95,14 @@ expect_error() {
     fi
     echo "Expected rejection $1"
 }
-cat >denied/aiv.toml <<'EOF'
-entry = "aiv_step"
-[modules.aiv_step]
-imports = ["gleam_step"]
-exports = ["main", "step"]
-EOF
+echo 'entry = "aiv_step"' > denied/aiv.toml
+"$kit" form modules/aiv_step --project denied exports=main,step imports=gleam_step calls=any
 cat >denied/src/aiv_step.aivl <<'EOF'
 main = Nil
 step n = gleam_step.step(n)
 EOF
 expect_error A005
-cp aiv/aiv.toml denied/aiv.toml
+cp -R aiv/contracts denied/
 cat >denied/src/aiv_step.aivl <<'EOF'
 main = Nil
 @external(erlang, "gleam_step", "step")

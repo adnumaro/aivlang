@@ -1,5 +1,6 @@
 //! Synthetic, offline comparison of a changed priority rule. Rust stages
 //! checked modules and counts differences. The decisions and models are Aiv.
+mod projects;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -45,6 +46,7 @@ fn project(spec: &toml::Table, revision: &str) -> (TempDir, Value) {
     for file in ["aiv.toml", "src/main.aivl", "src/waitlist.aivl"] {
         fs::copy(Path::new(FIXTURES).join(file), root.join(file)).unwrap();
     }
+    projects::copy(&Path::new(FIXTURES).join("contracts"), &root.join("contracts"));
     let product = toml::Table::from_iter([
         ("requirement".to_owned(), spec[revision].clone()),
         ("identity".to_owned(), spec["identity"].clone()),
@@ -119,7 +121,7 @@ fn harness() -> (TempDir, Vec<String>) {
         manifest += &format!("[modules.{name}]\nexports=['offer']\n");
     }
     manifest += &format!("[modules.judge]\nexports=['main']\nimports={imports:?}\n");
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    projects::modules(&dir.path(), &manifest);
     (dir, bodies.keys().cloned().collect())
 }
 
@@ -280,11 +282,7 @@ fn the_reviewer_runs_the_original_entry_before_accepting_a_specific_artifact() {
         include_str!("../../../bench/priority/oracle.aivl"),
     )
     .unwrap();
-    fs::write(
-        oracle.path().join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
-    )
-    .unwrap();
+    projects::modules(&oracle.path(), &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n");
     let (_, expected) = build_and_observe(oracle.path(), &input);
     let reference = Sha256::new()
         .chain_update(&input)

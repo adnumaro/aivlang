@@ -1,6 +1,7 @@
 //! Offline spelling experiment. Only the original five-field positional
 //! review reaches the Kit. These counts exclude authoring and review effort,
 //! model calls, retries, tools and billing. No new input format is accepted.
+mod projects;
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
@@ -305,6 +306,7 @@ fn the_original_review_still_rejects_the_gallery_near_miss() {
     let project = work.path().join("candidate");
     fs::create_dir_all(project.join("src")).unwrap();
     fs::copy(old.join("aiv.toml"), project.join("aiv.toml")).unwrap();
+    projects::copy(&old.join("contracts"), &project.join("contracts"));
     for (source, success) in [("reference.aivl", true), ("near_miss.aivl", false)] {
         fs::copy(old.join(source), project.join("src/main.aivl")).unwrap();
         let out = Command::new(kit)

@@ -152,14 +152,7 @@ pub fn validate(app: &Checked) -> Result<(), Diagnostic> {
         if let Some(required) = &intent.via
             && !source_calls(fun).contains(required)
         {
-            let word = match required.as_str() {
-                "~p" => " Write via = \"print\".",
-                "~t" => " Write via = \"trace\".",
-                _ => "",
-            };
-            return Err(error(format!(
-                "Expected a direct call to {required:?}.{word}"
-            )));
+            return Err(error(format!("Expected a direct call to {required}.")));
         }
     }
     Ok(())

@@ -1,4 +1,5 @@
 //! Exercise the real transport decoder and Aiv decision together. No database or host hooks.
+mod projects;
 use serde_json::Value;
 #[cfg(feature = "server")]
 use serde_json::json;
@@ -22,6 +23,7 @@ fn booking() -> TempDir {
         )
         .unwrap();
     }
+    projects::copy("../../examples/booking/contracts".as_ref(), &dir.path().join("contracts"));
     dir
 }
 
@@ -343,13 +345,7 @@ fn transport_requires_the_same_concrete_public_nominal_record() {
     ] {
         let dir = fixture(domain, &signature);
         if domain.contains("sample") {
-            let manifest = dir.path().join("aiv.toml");
-            let config = fs::read_to_string(&manifest).unwrap();
-            fs::write(
-                manifest,
-                config.replace("exports = []", "exports = [\"sample\"]"),
-            )
-            .unwrap();
+            projects::fill(dir.path(), "modules/domain", &["exports=sample"]);
         }
         let err = check(&dir).unwrap_err();
         assert_eq!(err["code"], "D004", "{domain} {err}");
@@ -388,11 +384,8 @@ fn pure_text_and_list_operations_link_without_json_imports() {
   list.length(next.tags) != 2 -> Reject("tags")
   _ -> Commit"#,
     );
-    let manifest = dir.path().join("aiv.toml");
-    let source = fs::read_to_string(&manifest)
-        .unwrap()
-        .replace("imports = [", "imports = [\"aiv/list\", \"aiv/text\", ");
-    fs::write(manifest, source).unwrap();
+    let more = ["imports+=aiv/list, aiv/text"];
+    projects::fill(dir.path(), "modules/reserve", &more);
     let input =
         |title: &str, tags: &[&str]| frame(0, &json!({"title":title,"tags":tags}), &json!({}));
     let tags = ["β", "ñ"];

@@ -10,11 +10,10 @@ The module gets the grant `Http<shop>`. Without it, it cannot reach the service:
 
 ```toml
 entry = "orders"
+```
 
-[modules.orders]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Http<shop>", "Print"]
+```forms
+aivk form modules/orders exports=main imports=aiv/console 'grants=Http<shop>,Print'
 ```
 
 These are the types of what we send and of what we read in an answer:

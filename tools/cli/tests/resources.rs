@@ -1,4 +1,5 @@
 //! Resource boundaries through the CLI and the compiled BEAM program.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -8,11 +9,7 @@ const CLI: &str = env!("CARGO_BIN_EXE_aivk");
 fn project(policy: &str, source: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        format!("entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n{policy}\n"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &format!("entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n{policy}\n"));
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     dir
 }
@@ -43,7 +40,14 @@ fn malformed_resource_names_are_rejected_before_module_generation() {
             format!(r#"grants = ["Write<{name}>"]"#),
             format!(r#"imports = ["aiv/store/{name}"]"#),
         ] {
-            report(&project(&setting, "main = Nil"), &["check"], Some("A008"));
+            // No form holds such a name.
+            let dir = project("", "main = Nil");
+            let text = format!("entry = 'main'\n[modules.main]\nexports = ['main']\n{setting}\n");
+            match projects::tried(dir.path(), &text) {
+                Err(refused) => assert_eq!(refused["code"], "U003", "{refused}"),
+                // It could be the name of a module.
+                Ok(()) => drop(report(&dir, &["check"], Some("A008"))),
+            }
         }
     }
 }

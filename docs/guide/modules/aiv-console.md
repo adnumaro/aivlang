@@ -4,13 +4,8 @@ Write to the console.
 
 To print, a module needs three things: this import, the grant `Print` and the effect `Print` in the function.
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console grants=Print
 ```
 
 ```aiv

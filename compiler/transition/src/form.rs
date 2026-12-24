@@ -86,7 +86,7 @@ pub fn split(text: &str, separator: char) -> Option<Vec<&str>> {
 
 /// One argument of a shell, for somebody who copies a command.
 pub fn argument(text: &str) -> String {
-    let word = |b: u8| b.is_ascii_alphanumeric() || b"_-.,/=:@".contains(&b);
+    let word = |b: u8| b.is_ascii_alphanumeric() || b"_-.,/=:@+".contains(&b);
     match text.bytes().all(word) {
         true => text.into(),
         false => format!("'{}'", text.replace('\'', "'\\''")),
@@ -144,6 +144,7 @@ impl PartialEq for Kind {
 
 /// Every kind of form that the Kit defines.
 pub static KINDS: &[&Kind] = &[
+    &MODULES,
     &ACCESS,
     &WEB,
     &QUERIES,
@@ -221,7 +222,8 @@ impl Kind {
             field,
             value: Some(value),
         };
-        if !plain_text(value) {
+        let speech = matches!(field.take, Take::Text) || field.name == "params";
+        if !plain_text(value, speech) {
             return Err(slot.refuse());
         }
         slot.check()?;
@@ -642,9 +644,11 @@ const TYPES: &[Field] = &[
 ];
 
 /// A value as a form can have it, in one line and without a sign that hides. The
-/// items of a list lose every blank of Unicode, so a list could hide one.
-fn plain_text(value: &str) -> bool {
-    let plain = |c: char| c.is_ascii_graphic() || c == ' ';
+/// items of a list lose every blank of Unicode, so a list could hide one. A sentence
+/// for a reader can be in any language.
+fn plain_text(value: &str, speech: bool) -> bool {
+    let read = |c: char| speech && (c.is_alphanumeric() || "¿¡«»“”‘’–—…".contains(c));
+    let plain = |c: char| c.is_ascii_graphic() || c == ' ' || read(c);
     value.trim() == value && !value.is_empty() && value.chars().all(plain)
 }
 
@@ -793,7 +797,10 @@ impl<'a> Slot<'a> {
                 }
                 Ok(())
             }
-            Take::Text => good(!self.text().contains('"') && self.text().len() <= 400),
+            Take::Text => {
+                let text = self.text();
+                good(!text.contains('"') && !matches!(text.trim(), "" | "?") && text.chars().count() <= 240)
+            }
         }
     }
 

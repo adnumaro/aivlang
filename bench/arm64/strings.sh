@@ -7,7 +7,7 @@ echo "String captures in $dir"
 
 project="$dir/portable"
 mkdir -p "$project/src"
-cp "$fixture/aiv.toml" "$project/"
+cp -R "$fixture"/{aiv.toml,contracts} "$project/"
 cp "$fixture"/{cases,main}.aivl "$project/src/"
 "$kit" build "$project"
 escript "$project/build/main.escript" > "$dir/otp"
@@ -33,7 +33,7 @@ invalid() {
     for target in otp arm; do
         where="$dir/$label-$target"
         mkdir -p "$where/src"
-        cp "$fixture/aiv.toml" "$where/"
+        cp -R "$fixture"/{aiv.toml,contracts} "$where/"
         file="$where/src/main.aivl"
         if [[ $expected == P001 ]]; then
             printf 'main!Print = print("%s")\n' "$3" > "$file"
@@ -63,13 +63,8 @@ invalid above-max IO01 '\xf4\x90\x80\x80'
 prefix="$dir/prefix"
 mkdir -p "$prefix/src"
 cp "$fixture/prefix.aivl" "$prefix/src/main.aivl"
-cat > "$prefix/aiv.toml" <<'END'
-entry = "main"
-[modules.main]
-imports = ["aiv/console"]
-exports = ["main"]
-grants = ["Print"]
-END
+echo 'entry = "main"' > "$prefix/aiv.toml"
+"$kit" form modules/main --project "$prefix" exports=main imports=aiv/console grants=Print
 "$kit" build "$prefix"
 escript "$prefix/build/main.escript" > "$prefix/otp"
 {

@@ -1,5 +1,6 @@
 //! A program whose correction the Kit knows is accepted. `check` and `run` say nothing about
 //! it, and `build` leaves the corrected text in the files.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -510,9 +511,7 @@ fn alone(main: &str) -> TempDir {
 }
 
 fn write(dir: &TempDir, file: &str, text: &str) {
-    let path = dir.path().join(file);
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    projects::write(dir.path(), file, text);
 }
 
 fn text(dir: &TempDir, file: &str) -> String {
@@ -1339,9 +1338,10 @@ fn an_inherited_effect_stops_once_at_the_exported_function_that_does_not_name_it
     // A module without the grant, and an exported name without parameters.
     let source = format!("main!Print,Trace = \"x\" |> a print\n{CHAIN}");
     let dir = traced(&source);
-    let manifest = text(&dir, "aiv.toml");
-    write(&dir, "aiv.toml", &manifest.replace(", \"Trace\"", ""));
-    assert!(refusal(&dir, "check").starts_with("E301 · main needs the Trace capability"));
+    projects::fill(dir.path(), "modules/main", &["grants-=Trace"]);
+    let refused = refusal(&dir, "check");
+    let start = "E301 · main.d uses trace, and the contract of main does not grant Trace.";
+    assert!(refused.starts_with(start), "{refused}");
     let sign = |title: &str| {
         let main = "main!Print = print(sign.title)\n";
         project(&[("main", "\"main\"", main), ("sign", "\"title\"", title)])

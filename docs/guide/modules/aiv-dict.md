@@ -4,13 +4,8 @@ Find values by a key.
 
 A dictionary holds pairs of a key and a value. All its keys have one type, and so do all its values. It never changes: `insert` and `delete` return a new dictionary.
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/dict"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/dict grants=Print
 ```
 
 ```aiv

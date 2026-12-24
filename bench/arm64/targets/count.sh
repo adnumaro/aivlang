@@ -16,7 +16,10 @@ fixtures=tools/cli/tests/fixtures
 # The two decisions that tools/cli/tests/check_rule.rs assembles.
 decision() {
     mkdir -p "$stage/$1/src"
-    printf "entry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['main']\nimports = ['domain']\n[modules.domain]\nexports = []\n" > "$stage/$1/aiv.toml"
+    echo 'entry = "app"' > "$stage/$1/aiv.toml"
+    "$kit" form modules/app --project "$stage/$1" exports=main imports=aiv/console grants=Print
+    "$kit" form modules/rule --project "$stage/$1" exports=main imports=domain
+    "$kit" form modules/domain --project "$stage/$1" exports=none
     printf 'main!Print = print("never started")\n' > "$stage/$1/src/app.aivl"
     cp "$2" "$stage/$1/src/rule.aivl"
     cp $fixtures/expenses/people.aivl "$stage/$1/src/domain.aivl"

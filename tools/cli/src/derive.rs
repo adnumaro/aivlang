@@ -70,24 +70,9 @@ fn predicate(doc: &advice::Document) -> String {
     )
 }
 
-fn manifest(role: &str, doc: &advice::Document) -> String {
-    let text_import = if doc.reject_blank().contains(&true) {
-        ", \"aiv/text\""
-    } else {
-        ""
-    };
+fn manifest(role: &str) -> String {
     format!(
         r#"entry = "review"
-
-[modules.review]
-exports = ["main"]
-imports = ["domain"{text_import}]
-
-[modules.domain]
-exports = []
-
-[inputs]
-"review.main" = ["next:domain.Document"]
 
 [encryption]
 cipher = "aes-256-gcm"
@@ -100,7 +85,7 @@ role = "{role}"
     )
 }
 
-/// Who may read the document and how many people approve it.
+/// Who may read the document, how many people approve it and what the rule may use.
 fn access(minimum: u8, doc: &advice::Document) -> Forms {
     let [title, content, status] = doc.fields();
     let mut values = vec![
@@ -113,7 +98,17 @@ fn access(minimum: u8, doc: &advice::Document) -> Forms {
     if doc.status_exp {
         values.push("sql.plaintext=status".into());
     }
-    Forms::from([contract::begun("access/document", &values)])
+    let imports = match doc.reject_blank().contains(&true) {
+        true => "imports=domain, aiv/text",
+        false => "imports=domain",
+    };
+    let review = ["exports=main", imports].map(String::from);
+    Forms::from([
+        contract::begun("access/document", &values),
+        contract::begun("modules/domain", &["exports=none".into()]),
+        contract::begun("modules/review", &review),
+    ])
+    .beside("modules/review", "MainInput(next Document)\n")
 }
 
 fn verify(
@@ -194,7 +189,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
     }
     let document=spec.document.as_ref().filter(|d|d.nonempty_title && d.nonempty_content && d.local_inbox)
         .ok_or_else(||error("Explicitly approve all [document] read roles, status_exp, a local inbox and both nonempty checks. No visibility is inferred from free text."))?;
-    let config = manifest(&args.role, document);
+    let config = manifest(&args.role);
     let forms = access(new, document);
     let lowered = contract::lowered(&config, &forms)?;
     let rule = predicate(document);

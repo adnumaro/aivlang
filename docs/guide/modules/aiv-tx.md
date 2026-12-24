@@ -7,13 +7,6 @@ A service that stores records asks the program about each change. The program an
 ```toml
 entry = "seat"
 
-[modules.seat]
-exports = ["main"]
-imports = ["aiv/tx", "shop"]
-
-[modules.shop]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -21,6 +14,11 @@ key_env = "AIV_SHOP_KEY"
 
 [postgres]
 role = "aiv_shop"
+```
+
+```forms
+aivk form modules/seat exports=main imports=aiv/tx,shop
+aivk form modules/shop exports=none
 ```
 
 ```aiv shop
@@ -38,7 +36,7 @@ main key next Booking prior = case prior
 OK · 2 modules · 1 function · types, architecture, and effects
 ```
 
-If `aiv.toml` has the table [`access`](access-and-roles.md) and the rule needs only the new record, it can be shorter. `main next Booking = next.seats > 0` returns a `Bool`, and the service reads `True` as a commit.
+If the project has a form in [`contracts/access`](access-and-roles.md) and the rule needs only the new record, it can be shorter. `main next Booking = next.seats > 0` returns a `Bool`, and the service reads `True` as a commit.
 
 For a rule with several steps, [aiv/protocol](aiv-protocol.md#a-vote-on-a-change) gives the same answer in another way. With it, Aiv checks that each path votes exactly once.
 

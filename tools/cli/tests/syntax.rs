@@ -25,15 +25,12 @@ mod projects;
 
 fn files(policy: &str, sources: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
-    let write = |file: String, text: String| {
-        let path = dir.path().join(file);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
-    };
-    write("aiv.toml".into(), policy.to_owned());
+    let write = |file: String, text: String| projects::write(dir.path(), &file, text);
     for (module, source) in sources {
         write(format!("src/{module}.aivl"), (*source).to_owned());
     }
+    // The form of a record has the name that the sources give it.
+    write("aiv.toml".into(), policy.to_owned());
     dir
 }
 

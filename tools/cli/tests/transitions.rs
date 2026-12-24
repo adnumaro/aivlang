@@ -5,7 +5,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-const POLICY: &str = include_str!("../../../examples/transfer/aiv.toml");
+const POLICY: &str = include_str!("projects/transfer.toml");
 const SOURCE: &str = include_str!("../../../examples/transfer/src/inventory.aivl");
 const OP: &str = "inventory.step";
 const TYPES: &str = include_str!("../../../examples/transfer/contracts/transitions/inventory.aivl");
@@ -31,7 +31,7 @@ const MAIN5: &str = r#"main!Print =
 fn fixture(policy: &str, body: Option<&str>) -> tempfile::TempDir {
     let dir = projects::example("transfer");
     let p = dir.path();
-    fs::write(p.join("aiv.toml"), policy).unwrap();
+    projects::modules(&p, &policy);
     match body {
         Some(text) => fs::write(p.join("src/inventory.aivl"), text).unwrap(),
         None => fs::remove_file(p.join("src/inventory.aivl")).unwrap(),

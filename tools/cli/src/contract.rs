@@ -496,7 +496,8 @@ pub fn lowered(manifest: &str, forms: &Forms) -> Result<String, Diagnostic> {
         };
         report(&wrong.into_iter().map(fault).collect::<Vec<_>>())
     })?;
-    match tables.is_empty() {
+    // What is wrong with a text that is no TOML is said about that text.
+    match tables.is_empty() || manifest.parse::<toml::Table>().is_err() {
         true => Ok(manifest.into()),
         false => Ok(manifest.to_owned() + &added(toml::to_string(&tables))?),
     }
@@ -522,6 +523,11 @@ pub fn plant(root: &Path, forms: &Forms) -> Result<Vec<PathBuf>, Diagnostic> {
         held.put(&written(whole), file::write(name, sheet))?;
         files.push(root.join(written(whole)));
     }
+    for (whole, text) in forms.types() {
+        let types = format!("{DIR}/{whole}.{TYPES}");
+        held.put(&types, text.as_bytes().to_vec())?;
+        files.push(root.join(types));
+    }
     Ok(files)
 }
 
@@ -544,6 +550,33 @@ impl PartialEq for Contracts {
 }
 
 impl Contracts {
+    /// The contracts of a project that the Kit begins, where nothing leaves the machine.
+    pub fn new(manifest: String, forms: Forms) -> Self {
+        Self {
+            manifest,
+            forms,
+            ..Self::default()
+        }
+    }
+
+    /// Write aiv.toml and contracts/ into a new project, as they were read.
+    pub fn write(&self, root: &Path) -> Result<(), Diagnostic> {
+        fs::write(root.join(MANIFEST), &self.manifest)?;
+        plant(root, &self.forms)?;
+        let held = hold(root)?;
+        for (name, parts) in &self.parts {
+            if let Some(sheet) = &parts.sheet {
+                held.put(&place(name, FORM), file::write(name, sheet))?;
+            }
+            for (end, text) in [(TYPES, &parts.types), (SEAL, &parts.seal)] {
+                if let Some(text) = text {
+                    held.put(&place(name, end), text.as_bytes().to_vec())?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn read(root: &Path, manifest: String) -> Result<Self, Diagnostic> {
         Ok(Self {
             root: root.into(),
@@ -1112,11 +1145,7 @@ impl Basis {
         if let Some(why) = judged.unread {
             return Err(why);
         }
-        let manifest: toml::Table = all
-            .manifest
-            .parse()
-            .map_err(|_| Diagnostic::project("A001", format!("{MANIFEST} · Invalid TOML.")))?;
-        let project = seal::users(name, &manifest, &all.forms)?;
+        let project = seal::users(name, &all.forms);
         let source = parts.types.as_deref().unwrap_or("");
         Ok(Self {
             said: Said::of(name, &lowered, &project, source),
@@ -1881,8 +1910,12 @@ reply = "Page"
             fs::create_dir_all(root.join(folder)).unwrap();
         }
         let example = Path::new("../../examples/gateway");
+        fs::create_dir(root.join("contracts/modules")).unwrap();
         for file in [
             "aiv.toml",
+            "contracts/modules/adapter.aivf",
+            "contracts/modules/domain.aivf",
+            "contracts/modules/payment.aivf",
             "contracts/queue/payment.aivf",
             "src/adapter.aivl",
             "src/domain.aivl",

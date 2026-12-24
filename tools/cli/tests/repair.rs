@@ -1,6 +1,7 @@
 //! A failing project gets one checked action per diagnostic. Applying a repair
 //! writes one source file, or nothing when the project changed after the preview.
 //! The manifest belongs to the operator and stays byte-identical.
+mod projects;
 use serde_json::{Value, json};
 use std::process::{Command, Output, Stdio};
 use std::{collections::BTreeMap, fs, path::Path, thread, time::Duration};
@@ -42,7 +43,7 @@ announce permit!Print = case permit
 "#;
 
 fn write(root: &Path, file: &str, text: &str) {
-    fs::write(root.join(file), text).unwrap();
+    projects::write(root, file, text);
 }
 
 fn project() -> tempfile::TempDir {
@@ -61,6 +62,13 @@ fn broken(file: &str, from: &str, to: &str) -> tempfile::TempDir {
     let dir = project();
     success(&run(dir.path(), &["check", "--json"]));
     replace(dir.path(), file, from, to);
+    dir
+}
+
+/// A working project with another value in one form.
+fn changed(form: &str, values: &[&str]) -> tempfile::TempDir {
+    let dir = project();
+    projects::fill(dir.path(), form, values);
     dir
 }
 
@@ -195,12 +203,7 @@ fn a_dependent_module_can_settle_the_name() {
     // Either field fits inside `limit`. Only its caller needs an Int.
     let dir = project();
     let root = dir.path();
-    replace(
-        root,
-        "aiv.toml",
-        "[modules.rules] # reviewed\nexports = [\"quorum\"]",
-        "[modules.rules]\nimports = [\"domain\"]\nexports = [\"quorum\", \"limit\"]",
-    );
+    projects::fill(root, "modules/rules", &["imports=domain", "exports=quorum,limit"]);
     write(
         root,
         "src/rules.aivl",
@@ -241,7 +244,7 @@ fn a_call_never_obtains_its_own_approval() {
     let found = decides(dir.path(), "T001");
     assert_eq!(
         found["expected"],
-        json!({"manifest":"modules.rules.exports", "value":"secret"})
+        json!({"commands":["aivk form modules/rules exports+=secret"]})
     );
     // A misspelled name returns to the approved operation, never to the private one.
     repaired(guarded("rules.saef()").path(), "name");
@@ -251,49 +254,30 @@ fn a_call_never_obtains_its_own_approval() {
 
 #[test]
 fn a_missing_approval_names_its_manifest_entry_and_writes_nothing() {
-    for (from, to, list, value, code) in [
-        ("\"rules\", ", "", "main.imports", "rules", "T001"),
-        (
-            ", \"aiv/console\"",
-            "",
-            "main.imports",
-            "aiv/console",
-            "A002",
-        ),
-        ("\"main\", ", "", "main.exports", "main", "A009"),
-        ("[\"quorum\"]", "[ ]", "rules.exports", "quorum", "T001"),
-        (
-            "exports = [\"quorum\"]\n",
-            "",
-            "rules.exports",
-            "quorum",
-            "T001",
-        ),
-        ("grants = [\"Print\"]\n", "", "main.grants", "Print", "E301"),
-        (
-            "exports = [\"main\", \"allowed\"]",
-            "exports = [\"main\", \"allowed\"]\ncalls = []",
-            "main.calls",
-            "rules.quorum",
-            "A010",
-        ),
+    for (form, value, command, code) in [
+        ("main", "imports-=rules", "main imports+=rules", "T001"),
+        ("main", "imports-=aiv/console", "main imports+=aiv/console", "A002"),
+        ("main", "exports-=main", "main exports+=main", "A009"),
+        ("rules", "exports=none", "rules exports+=quorum", "T001"),
+        ("main", "grants=none", "main grants+=Print", "E301"),
+        ("main", "calls=none", "main calls+=rules.quorum", "A010"),
     ] {
-        let dir = broken("aiv.toml", from, to);
+        let dir = changed(&format!("modules/{form}"), &[value]);
         let found = decides(dir.path(), code);
-        let list = format!("modules.{list}");
-        assert_eq!(found["expected"], json!({"manifest":list, "value":value}));
+        let command = format!("aivk form modules/{command}");
+        assert_eq!(found["expected"], json!({"commands":[command]}));
         assert_eq!(found["file"], "src/main.aivl");
         let reason = found["actions"][0]["reason"].as_str().unwrap();
-        assert!(
-            reason.contains(&format!("ask the operator to add \"{value}\" to {list}.")),
-            "{reason}"
-        );
-        assert!(!reason.contains("would then fail"), "{reason}");
+        let start = format!("The contract does not allow this. Use what it allows, or change it with {command}.");
+        assert_eq!(reason, start);
+        // The command does what it says.
+        projects::command(dir.path(), &command);
+        success(&run(dir.path(), &["check", "--json"]));
     }
-    // One entry can need another. Both belong to the operator.
-    let dir = broken("aiv.toml", ", \"aiv/console\"]\ngrants = [\"Print\"]", "]");
+    // One entry can need another.
+    let dir = changed("modules/main", &["imports-=aiv/console", "grants=none"]);
     let found = decides(dir.path(), "A002");
-    assert_eq!(found["expected"]["value"], "aiv/console");
+    assert_eq!(found["expected"]["commands"][0], "aivk form modules/main imports+=aiv/console");
     let reason = found["actions"][0]["reason"].as_str().unwrap();
     assert!(reason.contains("would then fail with E301"), "{reason}");
 
@@ -306,82 +290,62 @@ fn a_missing_approval_names_its_manifest_entry_and_writes_nothing() {
     let found = decides(dir.path(), "T001");
     assert_eq!(
         found["expected"],
-        json!({"manifest":"modules.main.imports", "value":"aiv/external/decimal"})
+        json!({"commands":["aivk form modules/main imports+=aiv/external/decimal"]})
     );
     // Two modules can share the qualifier. The operator knows which one is meant.
-    let dir = broken("aiv.toml", "\"rules\", ", "");
+    let dir = changed("modules/main", &["imports-=rules"]);
     let root = dir.path();
     fs::create_dir(root.join("src/old")).unwrap();
     write(root, "src/old/rules.aivl", RULES);
-    let manifest = fs::read_to_string(root.join("aiv.toml")).unwrap();
-    write(
-        root,
-        "aiv.toml",
-        &format!("{manifest}[modules.\"old/rules\"]\nexports = [\"quorum\"]\n"),
-    );
+    projects::fill(root, "modules/old/rules", &["exports=quorum"]);
     let found = decides(root, "T001");
-    assert_eq!(found["expected"]["value"], json!(["old/rules", "rules"]));
+    let both = ["old/rules", "rules"].map(|own| format!("aivk form modules/main imports+={own}"));
+    assert_eq!(found["expected"]["commands"], json!(both));
 
     let dir = project();
     write(dir.path(), "src/extra.aivl", "one = 1\n");
     let found = decides(dir.path(), "A001");
     assert_eq!(
         found["expected"],
-        json!({"manifest":"modules", "value":"extra"})
+        json!({"commands":["aivk form modules/extra exports=none"]})
     );
 }
 
 #[test]
-fn a_manifest_failure_points_at_its_entry() {
-    for (from, to, code, place, expected) in [
+fn a_fault_of_a_contract_points_at_its_file() {
+    for (text, code, line) in [
+        ("entry = \"main\"\nx = [", "A000", 2),
+        ("entry = \"mian\"\n", "A005", 1),
+    ] {
+        let dir = project();
+        fs::write(dir.path().join("aiv.toml"), text).unwrap();
+        let found = decides(dir.path(), code);
+        assert_eq!(json!([found["file"], found["line"]]), json!(["aiv.toml", line]), "{text}");
+        if code == "A005" {
+            assert_eq!(found["expected"], json!({"modules":["domain", "main", "rules"]}));
+        }
+    }
+    // A form has no lines, so its file is all that there is to say.
+    for (form, values, code, expected) in [
         (
-            "[modules.domain]",
-            "[modules.domain]\nx = [",
-            "A000",
-            (12, 6),
-            None,
-        ),
-        (
-            "[modules.domain]",
-            "[modules.domain]\nexprts = []",
-            "A000",
-            (12, 1),
-            None,
-        ),
-        (
-            "entry = \"main\"",
-            "entry = \"mian\"",
+            "main",
+            &["imports-=rules", "imports+=ruels"][..],
             "A005",
-            (1, 1),
-            Some(json!({"modules":["domain", "main", "rules"]})),
-        ),
-        (
-            "\"rules\", ",
-            "\"ruels\", ",
-            "A005",
-            (5, 22),
             Some(json!({"modules":["domain", "rules"]})),
         ),
-        (
-            "[modules.domain]",
-            "[modules.domain]\n[modules.votes]",
-            "A005",
-            (12, 10),
-            Some(json!({"file":"src/votes.aivl"})),
-        ),
-        ("\"Print\"", "\"Pritn\"", "A008", (6, 11), None),
+        ("votes", &["exports=none"], "A005", Some(json!({"file":"src/votes.aivl"}))),
+        ("main", &["grants=Pritn"], "A008", None),
     ] {
-        let found = decides(broken("aiv.toml", from, to).path(), code);
+        let found = decides(changed(&format!("modules/{form}"), values).path(), code);
         assert_eq!(
             json!([found["file"], found["line"], found["column"]]),
-            json!(["aiv.toml", place.0, place.1]),
-            "{to}"
+            json!([format!("contracts/modules/{form}.aivf"), null, null]),
         );
         if let Some(expected) = expected {
             assert_eq!(found["expected"], expected);
         }
         let reason = found["actions"][0]["reason"].as_str().unwrap();
-        assert!(reason.contains("operator"), "{reason}");
+        assert!(reason.contains("the form in contracts/ that the message is about"), "{reason}");
     }
 }
 
@@ -424,7 +388,7 @@ fn a_change_after_the_preview_is_refused_without_writes() {
     for (file, text) in [
         ("src/main.aivl", format!("{}\n", MAIN.replace("|> allowed", "|> alowed"))),
         ("src/rules.aivl", RULES.replace(">=", ">")),
-        ("aiv.toml", format!("{POLICY}# revised\n")),
+        ("aiv.toml", "entry = \"main\"\n# revised\n".into()),
         ("decision.json", "{}".into()),
         (
             "product.toml",
@@ -435,7 +399,7 @@ fn a_change_after_the_preview_is_refused_without_writes() {
         let root = dir.path();
         let (base, found) = only(root);
         let id = found["actions"][0]["id"].as_str().unwrap();
-        write(root, file, &text);
+        fs::write(root.join(file), &text).unwrap();
         let changed = files(root);
         let error = rejected(&apply(root, &base, id), "F001");
         assert!(error["message"].as_str().unwrap().contains("Preview again"));
@@ -602,15 +566,11 @@ fn a_name_that_exists_elsewhere_is_never_replaced_by_a_neighbour() {
         "src/causal.aivl",
         contact.replace("contact", "contract").as_str(),
     );
-    let manifest = fs::read_to_string(root.join("aiv.toml")).unwrap();
-    let manifest = manifest.replace("\"rules\", ", "\"rules\", \"causal\", ");
-    let causal = "[modules.causal]\nexports = [\"contract\"]\n";
-    write(root, "aiv.toml", &format!("{manifest}{causal}"));
+    projects::fill(root, "modules/main", &["imports+=causal"]);
+    projects::fill(root, "modules/causal", &["exports=contract"]);
     let found = decides(root, "T001");
-    assert_eq!(
-        found["expected"],
-        json!({"manifest":"modules.main.imports", "value":"casual"})
-    );
+    let import = "aivk form modules/main imports+=casual";
+    assert_eq!(found["expected"], json!({"commands":[import]}));
 
     // The qualifier is missing, and a local neighbour inverts the comparison.
     let dir = elsewhere("contract(", contact, contract, "");
@@ -620,23 +580,18 @@ fn a_name_that_exists_elsewhere_is_never_replaced_by_a_neighbour() {
     // The qualifier is wrong, and that module has a neighbour.
     let dir = elsewhere("rules.contract(", "", contact, casual);
     let root = dir.path();
-    replace(
-        root,
-        "aiv.toml",
-        "\"quorum\", \"contract\"",
-        "\"quorum\", \"contact\"",
-    );
+    projects::fill(root, "modules/rules", &["exports=quorum,contact"]);
     let found = decides(root, "T001");
     assert_eq!(
         found["expected"],
-        json!({"names":["casual.contract"], "manifest":"modules.main.imports", "value":"casual"})
+        json!({"names":["casual.contract"], "commands":[import]})
     );
     let reason = found["actions"][0]["reason"].as_str().unwrap();
     assert!(
-        reason.contains("add \"casual\" to modules.main.imports."),
+        reason.contains(&format!("casual.contract needs {import}.")),
         "{reason}"
     );
-    replace(root, "aiv.toml", "\"rules\", ", "\"rules\", \"casual\", ");
+    projects::fill(root, "modules/main", &["imports+=casual"]);
     let found = decides(root, "T001");
     assert_eq!(found["expected"], json!({"names":["casual.contract"]}));
 
@@ -678,7 +633,7 @@ fn a_missing_qualifier_names_the_qualified_candidate() {
     let found = decides(dir.path(), "T001");
     assert_eq!(
         found["expected"],
-        json!({"names":["text.length"], "manifest":"modules.main.imports", "value":"aiv/text"})
+        json!({"names":["text.length"], "commands":["aivk form modules/main imports+=aiv/text"]})
     );
     // A private function needs its own entry as well.
     let dir = broken("src/main.aivl", "rules.quorum(count, ", "double(");
@@ -692,7 +647,7 @@ fn a_missing_qualifier_names_the_qualified_candidate() {
     let found = decides(dir.path(), "T001");
     assert_eq!(
         found["expected"],
-        json!({"names":["rules.double"], "manifest":"modules.rules.exports", "value":"double"})
+        json!({"names":["rules.double"], "commands":["aivk form modules/rules exports+=double"]})
     );
     // With a second mistake nothing type-checks. The advice is still not to define it again.
     let dir = broken(
@@ -702,7 +657,7 @@ fn a_missing_qualifier_names_the_qualified_candidate() {
     );
     let reason = decides(dir.path(), "T001")["actions"][0]["reason"].to_string();
     assert!(
-        reason.contains("already used at modules.rules.exports"),
+        reason.contains("already used at exports of the form modules/rules"),
         "{reason}"
     );
 }

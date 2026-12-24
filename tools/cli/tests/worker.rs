@@ -1,4 +1,5 @@
 //! Verify worker modes at the checked entry and on the packaged pipe.
+mod projects;
 use serde_json::{Value, json};
 use std::fs;
 use std::io::Write;
@@ -26,7 +27,7 @@ fn configured(manifest: &str, body: &str) -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    projects::modules(&root, &manifest);
     fs::write(root.join("src/main.aivl"), body).unwrap();
     dir
 }

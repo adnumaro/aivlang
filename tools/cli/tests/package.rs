@@ -1,11 +1,12 @@
 //! Inspect and call the BEAMs extracted from a real build. Historical counts
 //! are for the dev.6 packager that shipped all manifest-authorized builtins.
+mod projects;
 use std::{fs, process::Command};
 
 fn check(config: &str, modules: &[(&str, &str)], before: usize, extras: &[&str], assertions: &str) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    fs::write(root.join("aiv.toml"), config).unwrap();
+    projects::modules(&root, &config);
     fs::create_dir(root.join("src")).unwrap();
     for (name, body) in modules {
         fs::write(root.join(format!("src/{name}.aivl")), body).unwrap();
@@ -104,7 +105,7 @@ request = log.request("k", 1, "id")"#,
 #[test]
 fn only_used_json_helpers_survive_transaction_linking() {
     check(
-        include_str!("../../../examples/reservation/aiv.toml"),
+        include_str!("projects/reservation.toml"),
         &[(
             "main",
             include_str!("../../../examples/reservation/src/main.aivl"),
@@ -119,7 +120,7 @@ fn only_used_json_helpers_survive_transaction_linking() {
 
 #[test]
 fn direct_and_transitive_dictionary_calls_both_survive() {
-    let config = include_str!("../../../examples/stream/aiv.toml")
+    let config = include_str!("projects/stream.toml")
         .replace("\"aiv/flow\"", "\"aiv/flow\", \"aiv/dict\"")
         .replace("[\"main\"]", "[\"main\", \"empty\"]");
     let source = format!(
@@ -183,7 +184,7 @@ exports=["ok"]
         ),
         ("src/aivapp/queue.aivl", "ok = 1\n"),
     ] {
-        fs::write(root.join(name), body).unwrap();
+        projects::write(root, name, body);
     }
     let kit = |action: &str| {
         Command::new(env!("CARGO_BIN_EXE_aivk"))
@@ -215,9 +216,9 @@ fn nested_entry_longer_than_a_single_filename_still_builds_and_runs() {
     let src = root.join(format!("src/{entry}.aivl"));
     fs::create_dir_all(src.parent().unwrap()).unwrap();
     fs::write(&src, "main!Print = print(\"ready\")\n").unwrap();
-    fs::write(root.join("aiv.toml"), format!(
+    projects::modules(&root, &format!(
         "entry='{entry}'\n[modules.'{entry}']\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n"
-    )).unwrap();
+    ));
     let built = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .arg("build")
         .arg(root)

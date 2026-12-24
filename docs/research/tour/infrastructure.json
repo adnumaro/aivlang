@@ -4,11 +4,12 @@
     "title": "Generate a SQL projection",
     "intro": "The infrastructure language lives under infra/. Generate a table for each entity. Read the resulting SQL to see which fields become columns.",
     "focus": "infra/entities.aivl",
-    "manifest": "entry = \"main\"\n[modules.main]\nexports = [\"main\"]",
-    "source": "main = Nil",
+    "manifest": "entry = \"main\"",
     "files": {
-      "infra/entities.aivl": "entity Author\n  id Id\n\nentity Book\n  id Id\n  author AuthorId\n  title String(120) Exp\n  notes String\n\nstorage\n  index author"
+      "infra/entities.aivl": "entity Author\n  id Id\n\nentity Book\n  id Id\n  author AuthorId\n  title String(120) Exp\n  notes String\n\nstorage\n  index author",
+      "contracts.sh": "aivk form modules/main exports=main"
     },
+    "source": "main = Nil",
     "generate": "schema.sql",
     "lines": [
       [
@@ -69,14 +70,14 @@
     "id": "native-reads",
     "title": "Compile a native read plan",
     "intro": "This separate read-only prototype uses a generated SQL plan and a pure JSON worker. The worker selects a declared public action. It receives no database login.",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]",
-    "source": "main req =\n  req@path(\"\") == \"books\" -> #{action:\"list\"}\n  _ -> #{action:\"missing\"}",
+    "manifest": "entry = \"main\"",
     "files": {
       "infra/storage.toml": "[[table]]\nname = \"books\"\nprimary = \"id\"\ncolumns = [\"String id title\"]",
       "infra/reads.toml": "[read.books]\nfields = \"id name=title\"\nfilter = { id = \"id\", search = \"like title\" }",
       "infra/http.toml": "mount = \"/api\"\nschema = \"books\"\n\n[public]\nlist = { view = \"books\", limit = 20 }",
-      "contracts.sh": "aivk form visible/books columns=id,title"
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/json\naivk form visible/books columns=id,title"
     },
+    "source": "main req =\n  req@path(\"\") == \"books\" -> #{action:\"list\"}\n  _ -> #{action:\"missing\"}",
     "generate": "routes.json",
     "lines": [
       [

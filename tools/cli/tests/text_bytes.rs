@@ -1,4 +1,5 @@
 //! Check the typed text API against decoded UTF-8 input on BEAM.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -11,11 +12,7 @@ fn text_bytes_counts_utf8_without_normalizing_or_counting_scalars() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n");
     let file = root.join("src/main.aivl");
     let source = r#"main row =
   s = row@value("")
@@ -104,11 +101,7 @@ fn literal_and_decoded_noncharacters_agree() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n");
     let source = r#"main row =
   s = row@value("")
   pair = "\u{fffe}\u{ffff}"
@@ -161,11 +154,7 @@ fn a_long_text_fits_a_repeated_group_and_an_explosion_is_cut() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n");
     fs::write(
         root.join("src/main.aivl"),
         "main row =\n  s = row@text(\"\")\n  pattern = row@pattern(\"\")\n  #{fits:text.matches(s,pattern)}\n",

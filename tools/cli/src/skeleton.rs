@@ -363,7 +363,7 @@ fn write(
             .find(|fun| fun.name.as_ref().is_some_and(|(_, own)| own == name));
         let fun = fun.ok_or_else(|| {
             error(format!(
-                "Nothing determines {module}.{name} yet. Write a call to it, or list its inputs in aiv.toml."
+                "Nothing determines {module}.{name} yet. Write a call to it, or give its parameters types in contracts/modules/{module}.aivl."
             ))
         })?;
         written.push(writer.write(fun, name, known, &effects, case)?);

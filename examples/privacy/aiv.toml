@@ -1,9 +1,5 @@
 entry = "main"
 
-[modules.main]
-imports = ["aiv/privacy"]
-exports = ["main"]
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

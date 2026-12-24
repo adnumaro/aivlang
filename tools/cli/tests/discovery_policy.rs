@@ -1,4 +1,5 @@
 //! A type-compatible signature must also denote a call available to this body.
+mod projects;
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 
@@ -13,7 +14,7 @@ fn left(root: &Path) -> usize {
 
 fn project(policy: &str, modules: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
-    fs::write(dir.path().join("aiv.toml"), policy).unwrap();
+    projects::modules(&dir.path(), &policy);
     for (module, source) in modules {
         let file = dir.path().join("src").join(format!("{module}.aivl"));
         fs::create_dir_all(file.parent().unwrap()).unwrap();

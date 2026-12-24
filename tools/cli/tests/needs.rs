@@ -1,8 +1,6 @@
 //! What authors looked for in the documentation, and the command of the Kit that answers it.
 //! A trial counted the needs. See "Why the authors read documents and not lessons" in
 //! docs/research/evidence.md. A need that loses its answer sends the next author back there.
-//!
-//! One need is open: no answer shows how to write the entry of a module in aiv.toml.
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 
@@ -52,17 +50,22 @@ const NEEDS: &[(&str, &str, &[&str])] = &[
     (
         "use a module of Aiv that is not imported",
         "check dict",
-        &["main does not import aiv/dict. An operator adds it to imports of main"],
+        &["main does not import aiv/dict.", "aivk form modules/main imports+=aiv/dict"],
     ),
     (
         "use a module of the project that is not imported",
         "check price",
-        &["main does not import price. An operator adds it to imports of main"],
+        &["main does not import price.", "aivk form modules/main imports+=price"],
+    ),
+    (
+        "give a new module its contract",
+        "check added",
+        &["The module extra has no form", "aivk form modules/extra exports=label"],
     ),
     (
         "find the module of a function by its name",
         "discover main.label shop --name total",
-        &["price.total(Int)->Int", "An operator adds it to imports of main"],
+        &["price.total(Int)->Int", "aivk form modules/main imports+=price"],
     ),
     (
         "find a function by its types",
@@ -132,7 +135,7 @@ const NEEDS: &[(&str, &str, &[&str])] = &[
     (
         "call the service from the program",
         "form outbound/wiki.pages --use --project wiki",
-        &["grants = [\"Http<wiki>\"]", "wiki.pages(", "Unknown(..) ->"],
+        &["aivk form modules/MODULE 'grants+=Http<wiki>'", "wiki.pages(", "Unknown(..) ->"],
     ),
     (
         "know who signs and records",
@@ -173,13 +176,16 @@ fn kit(root: &Path, args: &str) -> (bool, String) {
 fn project(root: &Path, name: &str, main: &str) {
     let src = root.join(name).join("src");
     fs::create_dir_all(&src).unwrap();
-    let price = "[modules.price]\nexports = [\"total\"]\n";
-    let manifest = format!(
-        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n{price}"
-    );
-    fs::write(root.join(name).join("aiv.toml"), manifest).unwrap();
+    fs::write(root.join(name).join("aiv.toml"), "entry = \"main\"\n").unwrap();
     fs::write(src.join("price.aivl"), "total seats Int = seats * 8\n").unwrap();
     fs::write(src.join("main.aivl"), main).unwrap();
+    for form in [
+        "form modules/main exports=main imports=aiv/console grants=Print",
+        "form modules/price exports=total",
+    ] {
+        let (done, text) = kit(root, &format!("{form} --project {name}"));
+        assert!(done, "{text}");
+    }
 }
 
 fn projects() -> TempDir {
@@ -195,6 +201,8 @@ fn projects() -> TempDir {
     ] {
         project(root, name, &label.replace("3 |> label print", value));
     }
+    project(root, "added", "main!Print = 3 |> extra.label print\n");
+    fs::write(root.join("added/src/extra.aivl"), "label n Int = f\"$n:d\"\n").unwrap();
     project(root, "wiki", label);
     let contracts = root.join("wiki/contracts/outbound");
     fs::create_dir_all(&contracts).unwrap();

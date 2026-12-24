@@ -1,8 +1,9 @@
 #!/bin/bash
-# Vendor checked Aiv sources into an existing project.
+# Vendor checked Aiv sources and their forms into an existing project.
 set -euo pipefail
 export LC_ALL=C
 unset CDPATH
+version=0.1.0
 die() { echo "Aiv UI: $*" >&2; exit 1; }
 usage() { echo "Usage: bash \"$0\" PROJECT [--core | --components] [--check]" >&2; exit 2; }
 [[ $# -ge 1 && -n "$1" && "$1" != --* ]] || usage
@@ -29,119 +30,60 @@ done
 cd -- "$project"
 [[ ! -L src && -d src ]] || die "Expected a regular src/ directory."
 [[ ! -L aiv.toml && -f aiv.toml ]] || die "Expected a regular aiv.toml."
-[[ ! -L "$lib/src" && ! -L "$lib/modules.toml" && -f "$lib/modules.toml" ]] || die "Invalid package."
-version=$(sed -n '1s/^# Aiv UI //p' "$lib/modules.toml")
-[[ -n "$version" ]] || die "Missing package version."
 
-# The Kit uses explicit tables. Reject ambiguous declarations.
-sections() {
-    awk -v names="${modules[*]}" '
-        function fail(reason) {
-            print "Aiv UI: " reason > "/dev/stderr"
-            failed = 1
-            exit 1
-        }
-        BEGIN {
-            count = split(names, order, " ")
-            for (i=1; i<=count; ++i) selected[order[i]] = 1
-        }
-        FNR == 1 { section = ""; root = 1 }
-        {
-            package_file = (NR == FNR)
-            sub(/^[ \t]+/, "")
-            sub(/[ \t\r]+$/, "")
-            if (!$0 || /^#/) next
-            if (/"""|\047\047\047/) fail("Multiline strings require manual installation.")
-            if (/^\[/) {
-                root = 0
-                section = ""
-                header = $0
-                sub(/[ \t]*#.*/, "", header)
-                if (header !~ /^\[[a-zA-Z0-9_.\/-]+\]$/)
-                    fail("Use explicit table names or install the modules manually.")
-                if (header == "[modules]") fail("Use [modules.NAME] tables.")
-                if (header !~ /^\[modules\./) next
-                sub(/^\[modules\./, "", header)
-                sub(/\]$/, "", header)
-                if (header ~ /\./) fail("Use [modules.NAME] tables.")
-                if (!(header in selected)) next
-                section = header
-                if (package_file) expected[section] = $0
-                else if (seen[section]++) fail("Duplicate [modules." section "].")
-                next
-            }
-            if (root && !package_file) {
-                if (/^["\047]?edition/) fail("Aiv has one syntax. Remove the edition line.")
-                if (/^entry[ \t]*=/) entry++
-                if (/^["\047]?modules/) fail("Use [modules.NAME] tables.")
-            }
-            if (section) {
-                if (package_file && !/^(imports|exports) = /) fail("Unexpected package policy.")
-                sub(/^exports[ \t]*=[ \t]*\[[ \t]*\]([ \t]*#.*)?$/, "exports = []")
-                if (package_file) expected[section] = expected[section] "\n" $0
-                else actual[section] = actual[section] "\n" $0
-            }
-        }
-        END {
-            if (failed) exit 1
-            if (entry != 1) fail("Expected an explicit entry.")
-            for (i=1; i<=count; ++i) {
-                name = order[i]
-                if (!(name in expected)) fail("Missing package table for " name ".")
-                if (!seen[name]) print "\n" expected[name]
-                else if ("[modules." name "]" actual[name] != expected[name])
-                    fail("Conflicting [modules." name "]. Compare with modules.toml in the Aiv UI package.")
-            }
-        }
-    ' "$lib/modules.toml" "$1"
-}
-
-missing=false
+# A module is its source and its form. Both are copied byte for byte.
+files=()
 for name in "${modules[@]}"; do
-    file=src/$name.aivl
-    [[ -f "$lib/$file" && ! -L "$lib/$file" ]] || die "Invalid package source $file."
+    files+=("src/$name.aivl" "contracts/modules/$name.aivf")
+done
+for folder in contracts contracts/modules; do
+    [[ ! -L "$folder" && ( ! -e "$folder" || -d "$folder" ) ]] || die "Expected a regular $folder/ directory."
+    [[ ! -L "$lib/$folder" ]] || die "Invalid package."
+done
+[[ ! -L "$lib/src" ]] || die "Invalid package."
+missing=()
+for file in "${files[@]}"; do
+    [[ -f "$lib/$file" && ! -L "$lib/$file" ]] || die "Invalid package file $file."
     [[ ! -L "$file" ]] || die "Symbolic link at $file."
     if [[ -e "$file" ]]; then
         [[ -f "$file" ]] && cmp -s "$lib/$file" "$file" || die "Conflicting $file. Preserve your edits."
     else
-        missing=true
+        missing+=("$file")
     fi
 done
-extra=$(sections aiv.toml)
-if [[ "$missing" == false && -z "$extra" ]]; then
+if [[ ${#missing[@]} == 0 ]]; then
     echo "Aiv UI $version verified."
     exit 0
 fi
-[[ "$check" == false ]] || die "Missing module sources or manifest sections."
+[[ "$check" == false ]] || die "Missing ${missing[*]}."
 
-# Stage on the same filesystem. Link only absent sources, never replace one.
+# Stage on the same filesystem. Link only absent files, never replace one.
 stage=$(mktemp -d .aiv-ui.XXXXXXXX)
+folders=()
 cleanup() {
-    for name in "${modules[@]}"; do
-        file=src/$name.aivl
-        if [[ ! -L "$file" && "$file" -ef "$stage/$name.aivl" ]] && cmp -s "$file" "$lib/$file"; then
+    for file in "${missing[@]}"; do
+        if [[ ! -L "$file" && "$file" -ef "$stage/$file" ]] && cmp -s "$file" "$lib/$file"; then
             rm "$file"
         fi
     done
+    for folder in ${folders[@]+"${folders[@]}"}; do rmdir "$folder" 2>/dev/null || true; done
     rm -r "$stage"
 }
 trap cleanup EXIT
-cp -p aiv.toml "$stage/original"
-extra=$(sections "$stage/original")
-if [[ -n "$extra" ]]; then
-    cp -p "$stage/original" "$stage/new"
-    printf '\n# Aiv UI %s\n%s\n' "$version" "$extra" >> "$stage/new"
-fi
-for name in "${modules[@]}"; do
-    file=src/$name.aivl
-    if [[ ! -e "$file" ]]; then
-        cp "$lib/$file" "$stage/$name.aivl"
-        ln "$stage/$name.aivl" "$file"
+mkdir -p "$stage/src" "$stage/contracts/modules"
+for folder in contracts contracts/modules; do
+    if [[ ! -d "$folder" ]]; then
+        mkdir "$folder"
+        folders=("$folder" ${folders[@]+"${folders[@]}"})
     fi
+done
+for file in "${missing[@]}"; do
+    cp "$lib/$file" "$stage/$file"
+    ln "$stage/$file" "$file"
+done
+for file in "${files[@]}"; do
     [[ ! -L "$file" && -f "$file" ]] && cmp -s "$lib/$file" "$file" || die "Changed during install: $file."
 done
-[[ ! -L aiv.toml ]] && cmp -s "$stage/original" aiv.toml || die "Manifest changed during install."
-if [[ -n "$extra" ]]; then mv "$stage/new" aiv.toml; fi
 trap - EXIT
 rm -r "$stage"
 echo "Installed Aiv UI $version."

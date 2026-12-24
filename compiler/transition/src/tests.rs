@@ -26,7 +26,6 @@ fn a_service_needs_its_roles_its_modules_and_few_queries() {
     manifest_error(&SERVICE.replace("[access]\n", ""), "H001");
     manifest_error("[access]\n[web]\nform='web/tasks'\nbase='/tasks'", "A000");
     manifest_error("[modules.task]", "A000");
-    manifest_error("entry='task'", "A000");
     let old = manifest_error(&format!("edition=5\n{SERVICE}"), "A000");
     assert_eq!(
         &*old.message,
@@ -43,6 +42,10 @@ fn a_service_needs_its_roles_its_modules_and_few_queries() {
 #[test]
 fn a_contract_in_aiv_toml_names_its_form() {
     for (table, form) in [
+        ("[modules.shop]\nexports=['main']", "modules/shop exports=main"),
+        ("[intent.'shop.pay']", "modules/MODULE"),
+        ("[inputs]", "modules/MODULE"),
+        ("[external]", "modules/MODULE"),
         ("[outbound.shop]", "outbound/NAME"),
         ("[dispatch]", "queue/RECORD"),
         ("[access]", "access/RECORD"),

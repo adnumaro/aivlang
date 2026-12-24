@@ -1,5 +1,6 @@
 //! What a new author gets wrong first. The Kit corrects what it knows, and each refusal
 //! prints the rows that work.
+mod projects;
 use serde_json::Value;
 use std::{
     fs,
@@ -217,7 +218,7 @@ fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     let head = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
-    fs::write(dir.path().join("aiv.toml"), format!("{head}{manifest}")).unwrap();
+    projects::modules(&dir.path(), &format!("{head}{manifest}"));
     for (name, source) in files {
         fs::write(dir.path().join(format!("src/{name}.aivl")), source).unwrap();
     }
@@ -235,9 +236,7 @@ fn message(dir: &TempDir, code: &str) -> String {
 /// A name of a module that exists is an import that is missing. The message says which one.
 #[test]
 fn a_module_that_exists_and_is_not_imported_is_named() {
-    let add = |path: &str| {
-        format!("main does not import {path}. An operator adds it to imports of main in aiv.toml.")
-    };
+    let add = |path: &str| format!("main does not import {path}.");
     let price = ("price", "total seats Int = seats * 8\nhalf n Int = n / 2\n");
     let own = "[modules.price]\nexports = [\"total\"]\n";
     let old = format!("{own}[modules.\"old/price\"]\nexports = [\"total\"]\n");
@@ -272,7 +271,14 @@ fn a_module_that_exists_and_is_not_imported_is_named() {
             fs::create_dir(dir.path().join("src/old")).unwrap();
             fs::write(dir.path().join("src/old/price.aivl"), price.1).unwrap();
         }
-        assert_eq!(message(&dir, "T001"), says, "{main}");
+        let out = kit(dir.path(), &["check", "--json"], "");
+        let d: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(d["message"], says, "{main}");
+        // One module is missing, and an import is enough: the command follows.
+        let path = says.strip_prefix("main does not import ").and_then(|path| path.strip_suffix('.'));
+        let path = path.filter(|path| !path.contains(' '));
+        let command = path.map(|path| format!("aivk form modules/main imports+={path}"));
+        assert_eq!(d["command"].as_str(), command.as_deref(), "{main}");
     }
 }
 

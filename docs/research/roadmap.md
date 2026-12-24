@@ -244,9 +244,9 @@ Two changes remain for which we could count the possible gain. The column "At mo
 | The rules of an author name the Kit alone, and no document lies in its folder | Conditions of a trial | 100 % | All nine opened the README that their rules named, and most other documents are linked from it |
 | The lesson on contracts goes from the permission of a module to the finished call, and it comes before the one for a local test server | Lessons | 48.1 % | The two chapters on services. All authors had read the lessons first, so expect much less than this |
 
-Two [needs without an answer](evidence.md#what-the-kit-answers-today) have no share. No lesson shows the entry of a module in `aiv.toml`, and `aivk discover` finds a function by its types only in modules that are imported. The second need grows with the number of modules of an application.
+One [need without an answer](evidence.md#what-the-kit-answers-today) has no share. `aivk discover` finds a function by its types only in modules that are imported. That need grows with the number of modules of an application.
 
-`aivk teach` does not print the rules of the syntax itself, because it would grow from 321 to about 675 tokens and save no step: an author asks for more lessons right after it. Longer diagnostics would remove little, because 94.9 % of the tokens of documents were read before an author's first attempt.
+`aivk teach` does not print the rules of the syntax itself, because it would grow from 321 to about 680 tokens and save no step: an author asks for more lessons right after it. Longer diagnostics would remove little, because 94.9 % of the tokens of documents were read before an author's first attempt.
 
 **Measure.** Give two groups the same task and Kit, one with the documents and one without. Compare accepted deliveries, failed attempts and all input, and count again what each author reads. Record each question that the Kit refused or answered with `none`. If authors without the documents deliver less often, the lessons lack something, and that record says what.
 

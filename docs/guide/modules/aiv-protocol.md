@@ -10,13 +10,8 @@ There are two groups. A `Transaction` is a vote on a change. A `View` is a scree
 
 Each time a screen opens again, it gets a new number, its *generation*. A question belongs to one generation, and an answer that comes later than that is worth nothing:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/protocol"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/protocol grants=Print
 ```
 
 ```aiv
@@ -83,13 +78,6 @@ A service on PostgreSQL asks the program whether to save a record. With this mod
 ```toml
 entry = "reserve"
 
-[modules.reserve]
-exports = ["main"]
-imports = ["aiv/protocol", "domain"]
-
-[modules.domain]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -97,6 +85,11 @@ key_env = "AIV_PROTOCOL_SECRET"
 
 [postgres]
 role = "aiv_reservations"
+```
+
+```forms
+aivk form modules/reserve exports=main imports=aiv/protocol,domain
+aivk form modules/domain exports=none
 ```
 
 ```aiv domain

@@ -13,15 +13,9 @@ stage=$(mktemp -d "$out/terminal.XXXXXX")
 trap 'rm -r "$stage"' EXIT
 
 # Retain the application's own checks. Only the terminal adapter gets effects.
-cp -R examples/savia/src "$stage/"
+cp -R examples/savia/{src,contracts} "$stage/"
 sed 's/^entry = "app"$/entry = "terminal"/' examples/savia/aiv.toml > "$stage/aiv.toml"
-cat >> "$stage/aiv.toml" <<'TOML'
-
-[modules.terminal]
-imports = ["app", "domain", "ui", "aiv/console", "aiv/machine"]
-grants = ["Machine", "Print"]
-exports = ["main"]
-TOML
+"$kit" form modules/terminal --project "$stage" exports=main imports=app,domain,ui,aiv/console,aiv/machine calls=any grants=Machine,Print
 cp bench/savia/native/terminal.aivl "$stage/src/"
 "$kit" build "$stage" --target aarch64-linux --freestanding > /dev/null
 mv "$stage/build/terminal.elf" "$out/"

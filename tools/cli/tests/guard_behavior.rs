@@ -1,4 +1,5 @@
 //! Check compiled string decisions against scalar sequences, including false positives.
+mod projects;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::fs;
@@ -70,11 +71,7 @@ fn measure(kit: &str, label: &str, source: &str, full: bool) -> Disagreements {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        include_str!("../../../bench/guards/aiv.toml"),
-    )
-    .unwrap();
+    projects::modules(&root, &include_str!("projects/guards.toml"));
     fs::write(root.join("src/main.aivl"), source).unwrap();
     let cases = corpus();
     let input = root.join("cases.jsonl");

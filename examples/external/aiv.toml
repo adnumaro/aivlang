@@ -1,9 +1,1 @@
 entry = "main"
-
-[external]
-policy = "strict"
-
-[modules.main]
-imports = ["aiv/console", "aiv/external/decimal", "aiv/external/gleam_string"]
-exports = ["main"]
-grants = ["External", "Print"]

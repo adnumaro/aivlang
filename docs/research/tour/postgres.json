@@ -4,10 +4,10 @@
     "title": "Append a revision",
     "intro": "A meter can start at any nonnegative reading and must never decrease. Aiv compares the proposal with the last committed reading. The host appends the accepted proposal.",
     "source": "main key next Meter prior =\n  floor = case prior\n    Error(Nil) -> 0\n    Ok(old) -> old.reading\n  next.reading < floor -> Reject(\"decrease\")\n  _ -> Commit\n",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Meter(reading Int)\n",
-      "contracts.sh": "aivk form access/meter reading=member\naivk form web/meters list=false\n"
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/tx,domain\naivk form modules/domain exports=none\naivk form access/meter reading=member\naivk form web/meters list=false\n"
     },
     "route": "PUT /meters/{key}",
     "lines": [
@@ -117,10 +117,10 @@
     "title": "Choose what each reader sees",
     "intro": "Members may read a ticket title and its open flag. The note stays with the owner. Only the flag also gets a plaintext SQL copy.",
     "source": "main ticket Ticket = ticket.title != \"\"\n",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Ticket(title String, open Bool, note String)\n",
-      "contracts.sh": "aivk form access/ticket title=member open=member sql.plaintext=open\naivk form web/tickets list=false\n"
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/tx,domain\naivk form modules/domain exports=none\naivk form access/ticket title=member open=member sql.plaintext=open\naivk form web/tickets list=false\n"
     },
     "route": "GET /tickets/{key}",
     "lines": [
@@ -194,10 +194,10 @@
     "title": "Scope creation to an owner",
     "intro": "A private collection gives each approved owner two note slots. The application validates the text. The host allocates a key for that subject.",
     "source": "main note Note = note.text != \"\"\n",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/tx\", \"domain\"]\n\n[modules.domain]\nexports = []\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Note(text String)\n",
-      "contracts.sh": "aivk form access/note text=owner\naivk form web/notes list=true owned=2\n"
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/tx,domain\naivk form modules/domain exports=none\naivk form access/note text=owner\naivk form web/notes list=true owned=2\n"
     },
     "route": "POST /notes",
     "lines": [
@@ -275,10 +275,11 @@
     "title": "Reserve units under a parent",
     "intro": "A load belongs to one trip. Accept positive weights before closing time. The host checks the total against the trip quota in the same PostgreSQL transaction.",
     "source": "main trip Trip = trip.quota >= 0\n\npack clock trip input =\n  clock.now >= trip.closes -> Error(Nil)\n  input.kg <= 0 -> Error(Nil)\n  _ -> Ok(Load(input.kg))\n",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"pack\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.pack\" = [\n  \"clock:domain.Clock\", \"trip:domain.Trip\",\n  \"input:domain.Request\"\n]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Trip(quota Int, closes Int)\nClock(now Int)\nRequest(kg Int)\nLoad(weight Int)\n",
-      "contracts.sh": "aivk form access/trip quota=editor closes=editor\naivk form web/trips list=false\naivk form records/loads create=main.pack write=editor capacity=quota units=weight\n"
+      "contracts/modules/main.aivl": "PackInput(clock Clock, trip Trip, input Request)",
+      "contracts.sh": "aivk form modules/main exports=main,pack imports=domain\naivk form modules/domain exports=none\naivk form access/trip quota=editor closes=editor\naivk form web/trips list=false\naivk form records/loads create=main.pack write=editor capacity=quota units=weight\n"
     },
     "route": "POST /trips/{key}/loads",
     "lines": [
@@ -377,10 +378,11 @@
     "title": "Restrict an edit to its author",
     "intro": "Editors and owners can submit edits. The update checks the original creator too. Changing the title must preserve the task’s position.",
     "source": "main board Board = board.limit > 0\n\nadd ctx board input =\n  input.title == \"\" -> Error(Nil)\n  _ -> Ok(Task(title: input.title, rank: ctx.position))\n\nrename ctx board old input =\n  ctx.actor == ctx.author && input.title != \"\" -> old,input.title |> set Ok\n  _ -> Error(Nil)\n\nset old title = Task(..old, title)\n",
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"add\", \"rename\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n\n[inputs]\n\"main.add\" = [\n  \"ctx:domain.Slot\", \"board:domain.Board\",\n  \"input:domain.Title\"\n]\n\"main.rename\" = [\n  \"ctx:domain.Who\", \"board:domain.Board\",\n  \"old:domain.Task\", \"input:domain.Title\"\n]\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
     "files": {
       "src/domain.aivl": "Board(limit Int)\nSlot(position Int)\nWho(actor String, author String)\nTitle(title String)\nTask(title String, rank Int)\n",
-      "contracts.sh": "aivk form access/board limit=editor\naivk form web/boards list=false\naivk form records/tasks create=main.add write=editor capacity=limit update='rename main.rename'\n"
+      "contracts/modules/main.aivl": "AddInput(ctx Slot, board Board, input Title)\nRenameInput(ctx Who, board Board, old Task, input Title)",
+      "contracts.sh": "aivk form modules/main exports=main,add,rename imports=domain\naivk form modules/domain exports=none\naivk form access/board limit=editor\naivk form web/boards list=false\naivk form records/tasks create=main.add write=editor capacity=limit update='rename main.rename'\n"
     },
     "route": "POST /boards/{key}/tasks/{record}/rename",
     "lines": [

@@ -6,18 +6,11 @@ In this guide we divide a program into modules and decide what each one may use,
 
 Each file under `src` is a module, and its name is the path of the file. `src/price.aivl` is the module `price`, and `src/shop/order.aivl` is `shop/order`.
 
-A module has to appear in `aiv.toml`. There we say what it offers to the others and what it uses:
+Each module has a form, `contracts/modules/NAME.aivf`. There we say what it offers to the others and what it uses. Only the command `aivk form` writes a form, and we run it in the folder of the project:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "price"]
-grants = ["Print"]
-
-[modules.price]
-exports = ["total"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,price calls=price.total grants=Print
+aivk form modules/price exports=total
 ```
 
 This is `src/price.aivl`:
@@ -49,22 +42,23 @@ label n = f"$n:d euros"
 T001 · Use of private value
   `price` does define `each`, but it is private and cannot be accessed by
   other modules.
+  src/main.aivl:1:20
+  | main!Print = price.each |> label print
+  |                    ^
+  If the contract should allow it: aivk form modules/price exports+=each
 ```
 
-In every guide so far the source had no import lines, and there are none here either. The imports are all in `aiv.toml`. To know what the parts of a program may do, we read one file.
+The last line is the command that would allow it, with the real names. `+=` adds one entry to a list and keeps the others, and `-=` takes one out. Aiv never runs the command by itself. Whether `each` should be public is a decision, so somebody has to make it.
+
+A file without a form may do nothing, and Aiv refuses the project until it has one. The message names that command too.
+
+In every guide so far the source had no import lines, and there are none here either. The imports are in the forms. `aivk form modules/main` shows what the module `main` may do.
 
 If an import is missing, Aiv names the module:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Print"]
-
-[modules.price]
-exports = ["total"]
+```forms
+aivk form modules/main exports=main imports=aiv/console grants=Print
+aivk form modules/price exports=total
 ```
 
 ```aiv price
@@ -77,26 +71,22 @@ label n = f"$n:d euros"
 ```
 
 ```output
-T001 · main does not import price. An operator adds it to imports of main in aiv.toml.
+T001 · main does not import price.
+  src/main.aivl:1:19
+  | main!Print = 3 |> price.total label print
+  |                   ^
+  If the contract should allow it: aivk form modules/main imports+=price
 ```
 
-The operator is the person who decides what a program may do. The modules of Aiv need an entry too, so the same message comes for `dict.new` without `aiv/dict`.
+The operator is the person who decides what a program may do, so the command is theirs. The modules of Aiv need an entry too, so the same message comes for `dict.new` without `aiv/dict`.
 
 ## Allowing some calls
 
 A module can import another one and still not be allowed to call everything in it. `calls` lists the operations that it may use. The functions of Aiv's own modules, such as `print`, do not have to be in the list:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "price"]
-calls = ["price.total"]
-grants = ["Print"]
-
-[modules.price]
-exports = ["total", "discount"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,price calls=price.total grants=Print
+aivk form modules/price exports=total,discount
 ```
 
 ```aiv price
@@ -110,26 +100,22 @@ label n = f"$n:d euros"
 ```
 
 ```output
-A010 · main.main cannot call price.discount. Allowed operations: {"price.total"}
+A010 · main.main calls price.discount, and the contract of main does not allow that call. It allows price.total.
+  src/main.aivl:1:31
+  | main!Print = 3 |> price.total price.discount label print
+  |                               ^
+  If the contract should allow it: aivk form modules/main calls+=price.discount
 ```
 
-Without `calls`, a module may use everything that its imports export. The module [aiv/once/NAME](aiv-once-name.md) is an exception, and always asks for the list.
+A form that says nothing about `calls` allows none. With `calls=any`, the module may use everything that its imports export. Aiv's own module [aiv/once/NAME](aiv-once-name.md) is an exception, and its functions have to be in the list.
 
 ## Grants belong to a module
 
 `main` has the grant `Print`. That does not let `price` print:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "price"]
-grants = ["Print"]
-
-[modules.price]
-exports = ["total"]
-imports = ["aiv/console"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,price calls=price.total grants=Print
+aivk form modules/price exports=total imports=aiv/console
 ```
 
 ```aiv price
@@ -144,7 +130,7 @@ label n = f"$n:d euros"
 ```
 
 ```output
-E301 · price needs the Print capability to use print in price.total.
+E301 · price.total uses print, and the contract of price does not grant Print.
 ```
 
 This is why it pays to have small modules. The one that calculates prices has no grants, so no change to it can start to print or to write.
@@ -153,20 +139,10 @@ This is why it pays to have small modules. The one that calculates prices has no
 
 A module that holds only types shares them with every module that imports it:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "price", "shop"]
-grants = ["Print"]
-
-[modules.price]
-exports = ["total"]
-imports = ["shop"]
-
-[modules.shop]
-exports = []
+```forms
+aivk form modules/main exports=main imports=aiv/console,price,shop calls=price.total grants=Print
+aivk form modules/price exports=total imports=shop
+aivk form modules/shop exports=none
 ```
 
 ```aiv shop
@@ -194,16 +170,9 @@ If a type stands next to functions, it belongs to that module. Others can hold a
 
 That is useful when a value is proof of something. Here only `review` can produce a `Reviewed`, and it asks for a name:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "chapter"]
-grants = ["Print"]
-
-[modules.chapter]
-exports = ["review", "title"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,chapter calls=chapter.review,chapter.title grants=Print
+aivk form modules/chapter exports=review,title
 ```
 
 ```aiv chapter
@@ -240,27 +209,23 @@ A function that takes a `Reviewed` does not have to check again. If it has the v
 
 ## Fixing the shape of an operation
 
-The file `aiv.toml` can also fix the parameters of a function. The code then lists only their names:
+A contract can also fix the parameters of a function. They are types in a file with the name of the form, `contracts/modules/main.aivl`. `FitsInput` holds the parameters of `fits`:
 
-```toml
-entry = "main"
+```forms
+aivk form modules/main exports=fits,main imports=aiv/console,shop grants=Print
+aivk form modules/shop exports=none
+```
 
-[modules.main]
-exports = ["fits", "main"]
-imports = ["aiv/console", "shop"]
-grants = ["Print"]
-
-[modules.shop]
-exports = []
-
-[inputs]
-"main.fits" = ["party:shop.Party", "room:shop.Room"]
+```aiv contracts/modules/main
+FitsInput(party Party, room Room)
 ```
 
 ```aiv shop
 Party(size Int)
 Room(size Int)
 ```
+
+The code then lists only their names:
 
 ```aiv
 main!Print = Party(4), Room(6) |> fits show print
@@ -288,18 +253,10 @@ show ok =
 D002 · main.fits · Expected party:shop.Party from the input contract.
 ```
 
-In the same way, `via` makes a call obligatory. With these lines in `aiv.toml`, `main` has to go through `sign`:
+In the same way, `via` makes a call obligatory. Here `main` has to go through `sign`:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Print"]
-
-[intent."main.main"]
-via = "main.sign"
+```forms
+aivk form modules/main exports=main imports=aiv/console grants=Print main.via=main.sign
 ```
 
 ```aiv
@@ -308,9 +265,9 @@ sign town = "To " <> town
 ```
 
 ```output
-D001 · main.main · Expected a direct call to "main.sign".
+D001 · main.main · Expected a direct call to main.sign.
 ```
 
 The string is the same as the one that `sign` would build, and Aiv refuses it all the same. It checks the call, not the result.
 
-So a person who approves `aiv.toml` knows the limits of the program, however its code changes. In the last guide of this group we use what we know to write a program that answers requests.
+So a person who approves the forms knows the limits of the program, however its code changes. In the last guide of this group we use what we know to write a program that answers requests.

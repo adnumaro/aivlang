@@ -1,4 +1,1 @@
 entry = "main"
-[modules.main]
-exports = ["main"]
-imports = ["aiv/json"]

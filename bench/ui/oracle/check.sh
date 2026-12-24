@@ -12,18 +12,11 @@ stage=$(mktemp -d "$PWD/target/ui-check.XXXXXXXX")
 trap 'rm -r "$stage"' EXIT
 mkdir "$stage/src"
 cp bench/ui/oracle/checks.aivl "$stage/src/"
+cp -R bench/ui/oracle/{aiv.toml,contracts} "$stage/"
 if [[ ${1:-} == --arm64 || ${1:-} == --otp ]]; then
     cp bench/ui/oracle/runner.aivl "$stage/src/"
     sed 's/^entry = "checks"/entry = "runner"/' bench/ui/oracle/aiv.toml > "$stage/aiv.toml"
-    cat >> "$stage/aiv.toml" <<'MANIFEST'
-
-[modules.runner]
-imports = ["checks", "aiv/console"]
-exports = ["main"]
-grants = ["Print"]
-MANIFEST
-else
-    cp bench/ui/oracle/aiv.toml "$stage/"
+    bin/aivk form modules/runner --project "$stage" exports=main imports=checks,aiv/console calls=any grants=Print
 fi
 bash packages/ui/install.sh "$stage"
 if [[ ${1:-} == --otp ]]; then

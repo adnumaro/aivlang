@@ -1,5 +1,6 @@
 //! Rules of the language that hold for every program: what a name can reach, what an
 //! effect needs, which layouts are one equation, and where an error is.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -16,11 +17,7 @@ const DOMAIN: &str = "imports=['domain','aiv/console','aiv/observe']\ngrants=['P
 /// `policy` follows the exports of main. Other files come as pairs.
 fn project(source: &str, policy: &str, others: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
-    let write = |file: String, text: &str| {
-        let path = dir.path().join(file);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
-    };
+    let write = |file: String, text: &str| projects::write(dir.path(), &file, text);
     let policy = format!("entry='main'\n[modules.main]\nexports=['main']\n{policy}\n");
     write("aiv.toml".into(), &policy);
     write("src/main.aivl".into(), source);
@@ -286,9 +283,11 @@ fn a_type_beside_equations_stays_in_its_module() {
     for source in ["main = signals.Idle", "main = f(1)\nf value Signal = 1"] {
         reject(&project(source, policy, &files), "");
     }
-    let exported = policy.replace("['score']", "['score','Idle']");
-    let dir = project("main = signals.score(1)", &exported, &files);
-    reject(&dir, "A006");
+    // An export is a function, and the form takes no other name.
+    let dir = project("main = signals.score(1)", policy, &files);
+    let text = format!("entry='main'\n[modules.main]\nexports=['main']\n{policy}\n");
+    let refused = projects::tried(dir.path(), &text.replace("['score']", "['score','Idle']"));
+    assert_eq!(refused.unwrap_err()["code"], "U003");
 }
 
 #[test]

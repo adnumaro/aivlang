@@ -2,6 +2,7 @@
 //! Run with cargo test --offline --locked --test witness_cost -- --nocapture.
 //! Counts are visible source tokens. They exclude authoring, review, tool calls,
 //! setup, reasoning, retries and billing. These synthetic fixtures share a single author.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -23,11 +24,7 @@ fn project(rule: &str) -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main','allow']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main','allow']\n");
     fs::write(root.join("src/main.aivl"), format!("main = Nil\n{rule}\n")).unwrap();
     dir
 }

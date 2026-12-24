@@ -1,4 +1,5 @@
 //! Check the protected entry and its storage contract without a database or secrets.
+mod projects;
 use serde_json::Value;
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -17,11 +18,7 @@ fn project(source: &str, imports: &[&str], grants: &[&str]) -> TempDir {
     allowed.extend_from_slice(imports);
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/main.aivl"), source).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        format!("entry='main'\n[modules.main]\nexports=['main']\nimports={allowed:?}\ngrants={grants:?}\n{SEAL}{LOGIN}"),
-    )
-    .unwrap();
+    projects::modules(&root, &format!("entry='main'\n[modules.main]\nexports=['main']\nimports={allowed:?}\ngrants={grants:?}\n{SEAL}{LOGIN}"));
     dir
 }
 

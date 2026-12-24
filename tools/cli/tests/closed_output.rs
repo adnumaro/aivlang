@@ -1,6 +1,7 @@
 //! The reader of a pipe can stop early, as in `aivk build | head -1`. The Kit then ends
 //! without a panic, leaves whole files and still asks what nobody could hear. A program that
 //! the Kit built ends as quietly. The test with a service is in access_postgres.rs.
+mod projects;
 use serde_json::Value;
 use std::{
     fs,
@@ -21,7 +22,7 @@ exports = ["text"]
 "#;
 
 fn write(dir: &TempDir, file: &str, text: &str) {
-    fs::write(dir.path().join(file), text).unwrap();
+    projects::write(dir.path(), file, text);
 }
 
 fn read(dir: &TempDir, file: &str) -> String {

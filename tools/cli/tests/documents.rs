@@ -232,7 +232,7 @@ fn service_and_explicit_modules_derive_one_layout_including_local_and_remote_ref
     );
     assert_eq!(inspect(&inferred, true), report);
     let explicit = format!(
-        "entry = 'project'\n[modules.domain]\n[modules.project]\nimports = ['domain', 'aiv/tx']\nexports = ['main']\n{}",
+        "entry = 'project'\n[modules.domain]\ncalls = []\n[modules.project]\nimports = ['domain', 'aiv/tx']\nexports = ['main']\ncalls = []\n{}",
         config.replace("service = \"project\"", "")
     );
     assert_eq!(inspect(&explicit, true), report);

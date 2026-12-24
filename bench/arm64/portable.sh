@@ -23,21 +23,12 @@ pair() {
     local project="$stage/$1" status=0
     mkdir -p "$project/src"
     cp "bench/arm64/portable/$1.aivl" "$project/src/main.aivl"
-    cat > "$project/aiv.toml" <<'END'
-entry = "main"
-[modules.main]
-exports = ["main"]
-grants = ["Print"]
-END
+    echo 'entry = "main"' > "$project/aiv.toml"
+    "$kit" form modules/main --project "$project" exports=main imports=aiv/console grants=Print
     if [[ $1 == view ]]; then
         cp bench/arm64/portable/domain.aivl "$project/src/"
-        cat >> "$project/aiv.toml" <<'END'
-imports = ["aiv/console","aiv/json","domain"]
-[modules.domain]
-exports = []
-END
-    else
-        echo 'imports = ["aiv/console"]' >> "$project/aiv.toml"
+        "$kit" form modules/main --project "$project" imports+=aiv/json,domain
+        "$kit" form modules/domain --project "$project" exports=none
     fi
     "$kit" build "$project"
     escript "$project/build/main.escript" > "$project/otp"

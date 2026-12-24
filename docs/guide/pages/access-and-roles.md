@@ -17,13 +17,6 @@ We keep pages. Each one has a title, a draft and some notes:
 ```toml
 entry = "page"
 
-[modules.page]
-exports = ["main", "length"]
-imports = ["aiv/tx", "domain"]
-
-[modules.domain]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -31,6 +24,11 @@ key_env = "AIV_SHOP_KEY"
 
 [postgres]
 role = "aiv_shop"
+```
+
+```forms
+aivk form modules/page exports=main,length imports=aiv/tx,domain
+aivk form modules/domain exports=none
 ```
 
 ```aiv domain
@@ -179,13 +177,6 @@ The form of access can also ask for reviews before something is published. `publ
 ```toml
 entry = "chapter"
 
-[modules.chapter]
-exports = ["main"]
-imports = ["aiv/tx", "domain"]
-
-[modules.domain]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -193,6 +184,11 @@ key_env = "AIV_SHOP_KEY"
 
 [postgres]
 role = "aiv_shop"
+```
+
+```forms
+aivk form modules/chapter exports=main imports=aiv/tx,domain
+aivk form modules/domain exports=none
 ```
 
 ```aiv domain
@@ -251,7 +247,7 @@ project shop
 approver alice PUBLIC
 ```
 
-`aivk contract seal` without the name of a service shows what the forms grant, a line for each value. A field that belongs to the owner alone grants nothing, so it is not there:
+`aivk contract seal` without the name of a service shows what the forms grant, a line for each value. A field that belongs to the owner alone grants nothing, so it is not there. The last line says which modules the rule may use:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key
@@ -264,7 +260,8 @@ Review · every form but those of outside services · your first approval, so al
   + access/chapter publish.minimum=2
   + access/chapter status=member
   + access/chapter title=member
-The review has 6 lines above this one. If you see fewer, your view is cut: write it to a file and read all of it.
+  + modules/chapter imports=aiv/tx, domain
+The review has 7 lines above this one. If you see fewer, your view is cut: write it to a file and read all of it.
 ...
 Nothing is signed. To approve exactly this, add --expect …
 ```

@@ -60,7 +60,10 @@
         ]
       }
     ],
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/json\n"
+    },
     "lines": [
       [
         "main request",
@@ -145,7 +148,10 @@
         ]
       }
     ],
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\", \"aiv/list\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/json,aiv/list\n"
+    },
     "lines": [
       [
         "json.items",
@@ -223,7 +229,10 @@
         ]
       }
     ],
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/text\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/text grants=Print\n"
+    },
     "lines": [
       [
         "text.trim",
@@ -330,7 +339,10 @@
         ]
       }
     ],
-    "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/flow\"]\ngrants = [\"Print\"]\n",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/flow grants=Print\n"
+    },
     "lines": [
       [
         "Add(id Int, rev Int, by Int)",

@@ -297,7 +297,7 @@ pub(crate) fn contract_parameters(
     ast: &UntypedModule,
     inputs: &inputs::ModuleInputs,
 ) -> Result<(), Diagnostic> {
-    let why = "This parameter already has a type in [inputs]. Write its name only.";
+    let why = "The contract of the module gives this parameter its type. Write its name only.";
     Held::all(|held| {
         for item in &ast.definitions {
             let Definition::Function(fun) = &item.definition else {

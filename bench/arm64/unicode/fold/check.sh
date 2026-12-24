@@ -26,15 +26,9 @@ rustc --edition 2021 bench/arm64/unicode/fold/data.rs -o "$dir/pack"
 "$dir/pack" "$cache/CaseFolding.txt" "$cache/CaseFolding-17.txt" "$dir"
 cmp runtime/native/casefold.aivl "$dir/casefold.aivl"
 cp "$dir/pairs.aivl" bench/arm64/unicode/fold/check.aivl "$dir/src/"
-cat > "$dir/aiv.toml" <<'END'
-entry = "check"
-[modules.check]
-imports = ["aiv/console","aiv/json","pairs"]
-exports = ["main"]
-grants = ["Print"]
-[modules.pairs]
-exports = ["left","right","later_left","later_right"]
-END
+echo 'entry = "check"' > "$dir/aiv.toml"
+bin/aivk form modules/check --project "$dir" exports=main imports=aiv/console,aiv/json,pairs calls=any grants=Print
+bin/aivk form modules/pairs --project "$dir" exports=left,right,later_left,later_right
 "$kit" build "$dir"
 escript "$dir/build/check.escript" > "$dir/otp"
 "$kit" build "$dir" "${flags[@]}"

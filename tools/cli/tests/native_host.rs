@@ -1,5 +1,6 @@
 #![cfg(feature = "server")]
 //! Exercise real Aiv voters in packaged escripts. Rust is only the client.
+mod projects;
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};
 use std::{
@@ -73,7 +74,7 @@ fn build_for(source: &str, storage: Option<(&str, &str)>) -> TempDir {
             "[encryption]\ncipher='{cipher}'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{role}'\n"
         ));
     }
-    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    projects::modules(&root, &manifest);
     let output = command(KIT)
         .arg("build")
         .arg(root)

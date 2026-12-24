@@ -157,6 +157,7 @@ impl Diagnostic {
             true => None,
             false => teach::hint(&self.code, &self.message),
         };
+        let allowing = self.allowing();
         if as_json {
             let mut value = json!({"ok":false,"code":self.code,"file":file,"line":line,"column":col,"message":self.message});
             if let Some(issues) = &self.issues {
@@ -168,6 +169,9 @@ impl Diagnostic {
             if let Some(text) = hint {
                 value["hint"] = json!(text);
             }
+            if let Some(command) = &allowing {
+                value["command"] = json!(command);
+            }
             show::json_error(&value);
         } else {
             show::refusal(&self.code, &self.message, hint);
@@ -176,6 +180,9 @@ impl Diagnostic {
                 if let Some(text) = excerpt {
                     show::excerpt(text, pos);
                 }
+            }
+            if let Some(command) = &allowing {
+                show::warn(shown!["  ", project::ALLOW, Name(command)]);
             }
         }
     }
@@ -626,6 +633,7 @@ fn create(path: &Path) -> Result<(), Diagnostic> {
         path.join("src/main.aivl"),
         include_str!("../../../examples/hello/src/main.aivl"),
     )?;
+    starter::hello(path)?;
     fs::write(path.join(".gitignore"), "/build/\n")?;
     fs::write(path.join(".gitattributes"), starter::ATTRIBUTES)?;
     fs::write(path.join("AGENTS.md"), teach::BOOTSTRAP)?;

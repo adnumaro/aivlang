@@ -1,4 +1,5 @@
 //! Independent, offline black-box comparisons. See bench/edition5/acceptance.md.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -29,11 +30,7 @@ struct App(TempDir);
 impl App {
     fn new(src: &str, policy: &str) -> Self {
         let project = Self(tempfile::tempdir().unwrap());
-        fs::write(
-            project.0.path().join("aiv.toml"),
-            format!("entry='main'\n[modules.main]\n{policy}\n"),
-        )
-        .unwrap();
+        projects::modules(&project.0.path(), &format!("entry='main'\n[modules.main]\n{policy}\n"));
         project.module("main", src)
     }
 

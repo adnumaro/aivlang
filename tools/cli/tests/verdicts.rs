@@ -273,11 +273,7 @@ fn a_client_is_compared_too() {
     for name in ["src", "samples"] {
         fs::create_dir(dir.path().join(name)).unwrap();
     }
-    fs::write(
-        dir.path().join("aiv.toml"),
-        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &"entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n");
     fs::write(dir.path().join("src/main.aivl"), "main = 0\n").unwrap();
     let mut rows = vec!["prepare PROJECT --target javascript --plan"];
     let help = Command::new(KIT)

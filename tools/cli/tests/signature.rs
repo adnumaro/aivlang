@@ -1,4 +1,5 @@
 //! A type query for one operation need not include its intent or call graph.
+mod projects;
 use std::{fs, path::Path, process::Command};
 
 fn signature(project: &Path, operation: &str) -> String {
@@ -17,11 +18,7 @@ fn private_json_helper_has_a_signature_without_becoming_an_edit_target() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n");
     fs::write(
         root.join("src/main.aivl"),
         "main r = pick(r, \"label\")\npick record key = json.get(record, key)\n",

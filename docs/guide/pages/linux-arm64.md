@@ -18,13 +18,8 @@ The result is `bin/native/aivk`, and in this guide `aivk` stands for it.
 
 ## Building and running
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console grants=Print
 ```
 
 ```aiv main
@@ -83,16 +78,9 @@ status 123
 
 A rule should answer the same on Erlang and on ARM64. `aivk check-targets` runs a list of cases on both and reports each difference. It reads the same file of cases as [check-rule](decisions.md#cases-that-somebody-else-writes):
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main", "may_approve"]
-imports = ["aiv/console", "team"]
-grants = ["Print"]
-
-[modules.team]
-exports = []
+```forms
+aivk form modules/main exports=main,may_approve imports=aiv/console,team grants=Print
+aivk form modules/team exports=none
 ```
 
 ```aiv team

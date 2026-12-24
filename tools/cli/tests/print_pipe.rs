@@ -1,4 +1,5 @@
 //! Offline row, effect, source-span and token checks for print and pipe.
+mod projects;
 use serde_json::Value;
 use std::{fs, process::Command};
 use tempfile::TempDir;
@@ -9,11 +10,7 @@ fn project(source: &str, policy: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        format!("entry='main'\n[modules.main]\nexports=['main']\n{policy}\n"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &format!("entry='main'\n[modules.main]\nexports=['main']\n{policy}\n"));
     dir
 }
 

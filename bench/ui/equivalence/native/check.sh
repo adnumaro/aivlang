@@ -11,20 +11,13 @@ host="$root/bench/ui/frame"
 mkdir -p "$root/target"
 tmp=$(mktemp -d "$root/target/ui-trace.XXXXXXXX")
 trap 'rm -r "$tmp"' EXIT
-cp -R "$1/src" "$1/aiv.toml" "$tmp/"
+cp -R "$1/src" "$1/contracts" "$1/aiv.toml" "$tmp/"
 for name in app domain; do
     [[ ! -e "$tmp/src/$name.aivl" && ! -L "$tmp/src/$name.aivl" ]]
     cp "$here/$name.aivl" "$tmp/src/"
 done
-cat >> "$tmp/aiv.toml" <<'TOML'
-
-[modules.domain]
-exports = []
-
-[modules.app]
-imports = ["domain", "journey"]
-exports = ["start", "draw", "receive"]
-TOML
+"$root/bin/aivk" form modules/domain --project "$tmp" exports=none
+"$root/bin/aivk" form modules/app --project "$tmp" exports=start,draw,receive imports=domain,journey calls=any
 bash "$host/build.sh" "$tmp" "$tmp/trace.elf"
 for step in 1 2 3 4; do echo '50 130'; done | bash "$host/run.sh" "$tmp/trace.elf" > "$tmp/stream"
 bash "$host/run.sh" "$tmp/trace.elf" 1 </dev/null > "$tmp/5"

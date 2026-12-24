@@ -1,3 +1,4 @@
+mod projects;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -11,7 +12,8 @@ fn run(source: &str, name: &str, body: Option<&str>, emit: bool, error: bool) ->
     let manifest =
         "entry='app'\n[modules.app]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n";
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    projects::modules(&root, &manifest);
+    let policy = projects::joined(root);
     let file = root.join("src/app.aivl");
     fs::write(&file, source).unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_aivk"));
@@ -38,7 +40,7 @@ fn run(source: &str, name: &str, body: Option<&str>, emit: bool, error: bool) ->
     let output = child.wait_with_output().unwrap();
     assert_eq!(output.status.success(), !error, "{output:?}");
     assert_eq!(fs::read_to_string(file).unwrap(), source);
-    assert_eq!(fs::read_to_string(root.join("aiv.toml")).unwrap(), manifest);
+    assert_eq!(projects::joined(root), policy);
     assert!(!Path::new(root).join("build").exists());
     String::from_utf8(if error {
         assert!(output.stdout.is_empty());

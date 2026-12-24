@@ -1,0 +1,11 @@
+entry = "main"
+
+[modules.main]
+exports = ["main"]
+imports = ["aiv/console", "orders"]
+calls = ["orders.place", "orders.find"]
+grants = ["Print"]
+
+[modules.orders]
+exports = ["place", "find"]
+grants = ["Http<shop>"]

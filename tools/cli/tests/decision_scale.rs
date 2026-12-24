@@ -1,6 +1,7 @@
 //! Offline scale control. A single elapsed preview per size includes process
 //! startup, project checks, compilation and execution. Exclude ticketing and
 //! writing the final project. Report tokens describe stdout only.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command, time::Instant};
 
@@ -37,8 +38,10 @@ fn fixture(root: &Path, unrelated: usize) -> Vec<(String, String)> {
     files.push(("aiv.toml".into(), manifest));
     fs::create_dir_all(root.join("src")).unwrap();
     for (name, source) in &files {
-        fs::write(root.join(name), source).unwrap();
+        projects::write(root, name, source);
     }
+    // The Kit writes what is left of it, beside a form for each module.
+    files.last_mut().unwrap().1 = "entry='main'\n".into();
     files
 }
 
@@ -90,7 +93,7 @@ fn measure(unrelated: usize) -> (Value, String) {
     let made: Value = serde_json::from_str(&generated).unwrap();
     assert_eq!(made["phase"], "generated");
     assert_eq!(made["artifact_base"], report["artifact_base"]);
-    assert_eq!(fs::read_dir(&output).unwrap().count(), 2);
+    assert_eq!(fs::read_dir(&output).unwrap().count(), 3);
     let mut candidate = String::new();
     assert_eq!(
         fs::read_dir(output.join("src")).unwrap().count(),

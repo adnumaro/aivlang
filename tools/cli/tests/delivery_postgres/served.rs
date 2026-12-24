@@ -41,6 +41,8 @@ impl Served {
         let app = trial.copy(example, "app", edit);
         if let Some(screen) = screen {
             fs::write(app.join("src/screen.aivl"), screen).unwrap();
+            let own = ["exports=row, update, view", "imports=aiv/ui, domain"];
+            projects::fill(&app, "modules/screen", &own);
             let page = ["row=screen.row", "view=screen.view", "update=screen.update"];
             projects::fill(&app, &format!("pages{base}"), &page);
             certificate(trial.dir.path());
@@ -332,7 +334,7 @@ fn a_rule_without_history_keeps_the_same_walls() {
         match text.find("main key next") {
         Some(_) => "main p Payment = p.order != \"\" && p.amount > 0 && (p.stage != Confirmed || p.reference != \"\")\n".into(),
         None => text
-            .swap("\"aiv/tx\", ", "")
+            .swap("imports=aiv/tx, domain\n", "imports=domain\n")
             .swap("list=false\n", "list=true\n"),
     }
     });
@@ -841,11 +843,7 @@ fn every_operator_command_accepts_a_served_queue() {
     let config = fs::read_to_string(served.app.join("aiv.toml")).unwrap();
     let previous = served.trial.dir.path().join("previous.toml");
     fs::write(&previous, config.swap("AIV_PAYMENTS_KEY", "AIV_OLD_KEY")).unwrap();
-    fs::write(
-        served.app.join("aiv.toml"),
-        config.swap("key_id = \"v1\"", "key_id = \"v2\""),
-    )
-    .unwrap();
+    fs::write(served.app.join("aiv.toml"), config.swap("key_id = \"v1\"", "key_id = \"v2\"")).unwrap();
     let old = std::mem::replace(&mut served.trial.key, random());
     let moved = served.trial.quiet(
         served
@@ -938,8 +936,7 @@ fn a_button_on_a_page_decides_and_the_page_shows_the_answer() {
         "checkout",
         "/payments",
         |text| {
-            text.swap("[modules.payment]", "[modules.screen]\nimports = [\"domain\", \"aiv/ui\"]\nexports = [\"row\", \"view\", \"update\"]\n\n[modules.payment]")
-            .swap("Payment(stage", "Summary(order String, stage Stage)\nEdit(order String)\nPayment(stage")
+            text.swap("Payment(stage", "Summary(order String, stage Stage)\nEdit(order String)\nPayment(stage")
         },
         Some(include_str!("screen.aivl")),
     );

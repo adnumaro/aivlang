@@ -95,15 +95,9 @@ pub fn check_config(
                 }
             }
         }
+        // A function whose form names no effect is pure, and the check holds it to that.
         for export in &policy.exports {
-            if !contracts.contains_key(&format!("{name}.{export}")) {
-                return Err(Diagnostic::project(
-                    "E202",
-                    format!(
-                        "Declare {export} in [modules.{name}.effects]. Use [] for a pure function."
-                    ),
-                ));
-            }
+            contracts.entry(format!("{name}.{export}")).or_default();
         }
         for dep in &policy.imports {
             if dep.starts_with("aiv/") && !supported(dep) {

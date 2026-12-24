@@ -216,13 +216,158 @@ pub static RECORDS: Kind = Kind {
 
 /// A name as src/ has it, with its folders.
 pub fn module(name: &str) -> bool {
-    name.len() <= 200 && name.split('/').all(service_name)
+    let free = |part: &str| !crate::lexer::reserved(part);
+    name.len() <= 400 && valid_name(name) && name.split('/').all(free)
+}
+
+/// A function of a module.
+fn function(name: &str) -> bool {
+    name.len() <= 200 && valid_name(name) && !name.contains('/')
+}
+
+/// A function of another module, or of one of the Kit.
+fn callee(name: &str) -> bool {
+    name.split_once('.').is_some_and(|(own, name)| module(own) && function(name))
+}
+
+/// An effect as a header writes it, as Print or Http<shop>.
+fn effect(name: &str) -> bool {
+    let (own, of) = match name.strip_suffix('>').and_then(|name| name.split_once('<')) {
+        Some((own, of)) => (own, service_name(of)),
+        None => (name, true),
+    };
+    of && nominal(own)
+}
+
+/// A sentence for a reader, as goal takes it.
+fn spoken(text: &str) -> bool {
+    !text.trim().is_empty() && text.chars().count() <= 240
+}
+
+fn sentence(text: &str) -> bool {
+    let own = text.strip_prefix('"').and_then(|text| text.strip_suffix('"'));
+    own.is_some_and(|text| !text.contains('"') && spoken(text))
+}
+
+/// What one module of the project may do. A file under src/ without a form may do
+/// nothing, and the Kit refuses it.
+pub static MODULES: Kind = Kind {
+    folder: "modules",
+    about: "what one module of src/ may use and do, and what others may use of it",
+    fields: &[
+        shown(field(
+            "exports",
+            "function, .. | none",
+            "?",
+            Take::Each(function),
+            "Name functions of this module.",
+        ))
+        .told(
+            "The functions that other modules, a host or a test can use. The module in which the program starts exports main.",
+            "main, bill",
+        ),
+        field(
+            "imports",
+            "module, .. | none",
+            NONE,
+            Take::Each(module),
+            "Name modules as they lie under src/, or modules of the Kit, as aiv/json.",
+        )
+        .told(
+            "The modules that this one can use. A module of the Kit that does something, as aiv/console, needs an effect in grants too.",
+            "aiv/console, price",
+        ),
+        field(
+            "calls",
+            "module.function, .. | none | any",
+            NONE,
+            Take::Each(callee),
+            "Name functions that another module of the project exports.",
+        )
+        .told(
+            "The functions of other modules of the project that this one may call. any stands for each one that they export. A module of the Kit needs no entry, except aiv/once.",
+            "price.total",
+        ),
+        field(
+            "grants",
+            "Effect, .. | none",
+            NONE,
+            Take::Each(effect),
+            "Name effects as a header does, as Print or Http<shop>.",
+        )
+        .told(
+            "What the functions of this module may do besides giving a value. aivk teach --effects lists the effects.",
+            "Print",
+        ),
+        field("advisories", "strict | warn | skip", "strict", Take::Word, "").told(
+            "What a published warning about a Gleam or Elixir package does: strict refuses the program, warn prints it and skip does not look. It goes with the effect External.",
+            "strict",
+        ),
+    ],
+    part: Part {
+        fields: &[
+            field(
+                "via",
+                "module.function | print | trace | none",
+                NONE,
+                Take::One(|name| callee(name) || matches!(name, "print" | "trace")),
+                "Name a function with its module, also for one of this module.",
+            ).told(
+                "A function that this one has to call directly, so that nobody computes the same in another way.",
+                "main.total",
+            ),
+            shown(field("goal", "sentence | none", NONE, Take::Text, "Write one sentence of at most 240 characters without a quotation mark.")).told(
+                "What the function is for. Whoever writes its body reads this.",
+                "Write the amount that a group pays",
+            ),
+            shown(field(
+                "params",
+                "name \"sentence\", .. | none",
+                NONE,
+                Take::Pairs(service_name, sentence),
+                "Write the name of each parameter and what it is in quotation marks.",
+            ))
+            .told("What each parameter means.", "seats \"people in the group\""),
+            field(
+                "effects",
+                "Effect, .. | none",
+                NONE,
+                Take::Each(effect),
+                "Name effects as grants has them. Only an exported function has some.",
+            )
+            .told(
+                "What an exported function of a Gleam source does. The Kit works out the effects of an Aiv function by itself, and there it stays none.",
+                "Print",
+            ),
+        ],
+        named: service_name,
+        word: "function",
+        example: "bill.goal",
+    },
+    beside: &["aivl"],
+    named: module,
+    fits: |sheet| {
+        let external = |own: &str| own.split(", ").any(|effect| effect == "External");
+        let loose = sheet.get("advisories") != Some("strict");
+        match loose && !sheet.get("grants").is_some_and(external) {
+            true => vec![problem("U003", 0, "advisories", "It goes with the effect External, and grants does not have it.")],
+            false => Vec::new(),
+        }
+    },
+    ..PLAIN
+};
+
+/// A field that grants nothing, so nobody has to approve it.
+const fn shown(mut field: Field) -> Field {
+    field.sealed = false;
+    field
 }
 
 /// A function that moves amounts between balances. The types beside the form say
 /// which numbers it knows, so the form only says what they are.
 pub static TRANSITIONS: Kind = Kind {
     folder: "transitions",
+    named: module,
     about: "which numbers a function may move between balances, for the module of that name",
     fields: &[
         field(

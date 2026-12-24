@@ -2,13 +2,8 @@
 
 Read the current time.
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/clock"]
-grants = ["Clock", "Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/clock grants=Clock,Print
 ```
 
 ```aiv

@@ -367,7 +367,7 @@ mod tests {
         "main intent state =\n  intent@quantity(0) > limit || state@available(0) < 0 -> Reject(\"short\")\n  _ -> Commit\nlimit = climb(100000000, 0)\nclimb n sum = case n\n  0 -> sum\n  _ -> climb(n - 1, sum + 1)\n".to_owned(),
         )]);
         let app = crate::project::check_config(
-            include_str!("../../../examples/reservation/aiv.toml"),
+            include_str!("../tests/projects/reservation.toml"),
             &mut sources,
             &Default::default(),
         )
@@ -410,7 +410,7 @@ mod tests {
         let source = "main intent state =\n  intent@quantity(0) > 5 && limit < state@available(0) -> Reject(\"short\")\n  _ -> Commit\nlimit = pick(9)\npick n =\n  n > 5 -> other\n  _ -> 1\nother = limit + 1\n";
         let mut sources = BTreeMap::from([("main".to_owned(), source.to_owned())]);
         let app = crate::project::check_config(
-            include_str!("../../../examples/reservation/aiv.toml"),
+            include_str!("../tests/projects/reservation.toml"),
             &mut sources,
             &Default::default(),
         )

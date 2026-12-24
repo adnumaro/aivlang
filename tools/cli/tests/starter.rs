@@ -66,7 +66,7 @@ fn count_the_request_separately_from_the_generated_program() {
         let generated = encoder.encode_ordinary(&source).len();
         let annotated = encoder.encode_ordinary(&explicit).len();
         println!("{name} new={generate} dev={start} explicit={annotated} generated={generated}");
-        assert_eq!((generate, start, annotated, generated), (8, 6, 267, 261));
+        assert_eq!((generate, start, annotated, generated), (8, 6, 237, 231));
     }
 }
 
@@ -85,7 +85,13 @@ fn web_starter_is_a_checked_two_module_application() {
     }
     assert_eq!(
         projects::forms(&app),
-        ["access/task", "queries/estimate", "web/tasks"]
+        [
+            "access/task",
+            "modules/domain",
+            "modules/task",
+            "queries/estimate",
+            "web/tasks"
+        ]
     );
     let reads = projects::listing(&app, "queries/estimate");
     assert!(reads.contains("\nreads=effort, status\n"), "{reads}");

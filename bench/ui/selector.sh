@@ -9,7 +9,7 @@ cd "$(dirname "$0")/../.."
 mkdir -p target
 stage=$(mktemp -d "$PWD/target/selector.XXXXXXXX")
 trap 'rm -r "$stage"' EXIT
-cp -R examples/selector/{aiv.toml,src} "$stage/"
+cp -R examples/selector/{aiv.toml,contracts,src} "$stage/"
 bash packages/ui/install.sh "$stage" --components
 bash packages/ui/install.sh "$stage" --components --check
 cp bench/ui/selector/checks.aivl "$stage/src/"
@@ -17,22 +17,11 @@ entry=checks
 if [[ ${1:-} != --js ]]; then
     entry=runner
     cp bench/ui/selector/runner.aivl "$stage/src/"
-    cat >> "$stage/aiv.toml" <<'MANIFEST'
-
-[modules.runner]
-imports = ["checks", "aiv/console"]
-exports = ["main"]
-grants = ["Print"]
-MANIFEST
+    bin/aivk form modules/runner --project "$stage" exports=main imports=checks,aiv/console calls=any grants=Print
 fi
 sed "s/^entry = \"selector\"$/entry = \"$entry\"/" "$stage/aiv.toml" > "$stage/checked"
 mv "$stage/checked" "$stage/aiv.toml"
-cat >> "$stage/aiv.toml" <<'MANIFEST'
-
-[modules.checks]
-imports = ["selector", "state", "ui"]
-exports = ["main"]
-MANIFEST
+bin/aivk form modules/checks --project "$stage" exports=main imports=selector,state,ui calls=any
 case ${1:-} in
     --js)
         "${AIVK:-$PWD/bin/javascript/aivk}" build "$stage" --target javascript

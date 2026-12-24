@@ -4,16 +4,9 @@ In this guide we change a single function and check the change before it reaches
 
 We use the shop of the guide on [learning on demand](learning-on-demand.md):
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["bill", "main"]
-imports = ["aiv/console", "price"]
-grants = ["Print"]
-
-[modules.price]
-exports = ["discount", "total"]
+```forms
+aivk form modules/main exports=bill,main imports=aiv/console,price calls=price.discount,price.total grants=Print
+aivk form modules/price exports=discount,total
 ```
 
 ```aiv price

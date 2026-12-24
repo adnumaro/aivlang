@@ -4,13 +4,8 @@ Keep strings in memory while a program runs.
 
 This store is for examples and small programs. It starts empty, belongs to a single run and disappears at the end.
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/store"]
-grants = ["Print", "Read", "Write"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/store grants=Print,Read,Write
 ```
 
 ```aiv

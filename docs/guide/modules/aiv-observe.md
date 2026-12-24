@@ -2,13 +2,8 @@
 
 Follow a program while it runs.
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/observe"]
-grants = ["Print", "Trace"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/observe grants=Print,Trace
 ```
 
 ```aiv

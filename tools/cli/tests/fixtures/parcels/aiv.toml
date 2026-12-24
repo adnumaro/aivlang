@@ -1,11 +1,5 @@
 entry = "parcel"
 
-[modules.domain]
-
-[modules.parcel]
-imports = ["domain", "aiv/tx"]
-exports = ["main", "quote"]
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

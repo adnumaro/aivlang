@@ -1,4 +1,5 @@
 //! Offline checks for project-aware cards and discovery.
+mod projects;
 use std::{fs, path::Path, process::Command};
 
 #[track_caller]
@@ -17,11 +18,7 @@ fn topic_examples_remain_complete_worker_modules() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n");
     for sample in ["--array", "--batch", "--worker"] {
         fs::write(root.join("src/main.aivl"), kit(root, &["teach", sample])).unwrap();
         kit(root, &["check", "--json"]);
@@ -74,7 +71,7 @@ fn lessons_and_discovery_use_the_checked_program() {
     let grants = "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/dict']\n";
     let own = root.join("counted");
     fs::create_dir_all(own.join("src")).unwrap();
-    fs::write(own.join("aiv.toml"), grants).unwrap();
+    projects::modules(&own, &grants);
     fs::write(
         own.join("src/main.aivl"),
         program.trim_end().to_owned() + "\n",
@@ -104,11 +101,7 @@ fn lessons_and_discovery_use_the_checked_program() {
         functions.contains("print(String)->String!Print"),
         "{functions}"
     );
-    let config = app.join("aiv.toml");
-    let manifest = fs::read_to_string(&config)
-        .unwrap()
-        .replace("[\"main\"]", "[\"main\", \"greet\"]");
-    fs::write(config, manifest).unwrap();
+    projects::fill(&app, "modules/main", &["exports+=greet"]);
     let card = kit(&app, &["teach", "main.greet"]);
     assert!(card.contains("greet name String->String"), "{card}");
     assert!(card.contains("f\"$0 $1:d\""), "{card}");

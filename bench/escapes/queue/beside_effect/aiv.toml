@@ -1,21 +1,5 @@
 entry = "payment"
 
-[modules.domain]
-exports = []
-
-[modules.payment]
-imports = ["aiv/tx", "domain"]
-exports = ["main"]
-
-[modules.util]
-imports = ["aiv/console"]
-exports = ["loud", "same"]
-grants = ["Print"]
-
-[modules.adapter]
-imports = ["aiv/outbound/gateway", "domain", "util"]
-exports = ["charge", "charged", "search", "found"]
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

@@ -1,4 +1,5 @@
 //! Error constructs a Result. Its payload can itself be a qualified Error constructor.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -8,11 +9,7 @@ const MAIN: &str = include_str!("../../../examples/errors/src/main.aivl");
 fn project(source: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        include_str!("../../../examples/errors/aiv.toml"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &include_str!("projects/errors.toml"));
     fs::write(
         dir.path().join("src/domain.aivl"),
         include_str!("../../../examples/errors/src/domain.aivl"),

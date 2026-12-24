@@ -8,13 +8,8 @@ In this guide we build a control that has the same layout and behavior in a brow
 
 The library is source code, and the installer copies it into the project. We write `$AIV` for the folder of the repository:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "ui", "design", "compose", "layout"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,ui,design,compose,layout calls=any grants=Print
 ```
 
 ```aiv main
@@ -35,7 +30,7 @@ main.aivl
 ui.aivl
 ```
 
-From now on those four files belong to the project, like the ones that you write. The installer also adds a table for each of them to `aiv.toml`. They are pure, so they need no grants. The names in the `imports` of `main` are ours.
+From now on those four files belong to the project, like the ones that you write. The installer also fills the form of each of them. They are pure, so they need no grants. The names in the `imports` of `main` are ours.
 
 | Module | Has |
 |---|---|

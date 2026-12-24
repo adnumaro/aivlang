@@ -192,11 +192,6 @@ fn flatten(rows: &mut BTreeMap<String, Value>, name: String, value: Value) {
                 flatten(rows, format!("{name}{separator}{field}"), value);
             }
         }
-        // The compiler reads these lists as sets.
-        Value::Array(mut items) if name.starts_with("modules.") => {
-            items.sort_by_key(ToString::to_string);
-            rows.insert(name, items.into());
-        }
         value => {
             rows.insert(name, value);
         }
@@ -310,7 +305,7 @@ fn adds_operation(
     if setting.starts_with("records/") && setting.contains(".update.") {
         return before.is_none() && after.as_str().is_some_and(|name| covered.contains(name));
     }
-    let module = setting.strip_prefix("modules.");
+    let module = setting.strip_prefix("modules/");
     let module = module.and_then(|name| name.strip_suffix(".exports"));
     let (Some(module), Some(Value::Array(before)), Value::Array(after)) = (module, before, after)
     else {

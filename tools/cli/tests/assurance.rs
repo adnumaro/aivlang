@@ -1,4 +1,5 @@
 //! Offline checks. The live evidence test runs in access_postgres.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -11,11 +12,7 @@ fn project() -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        include_str!("../../../examples/hello/aiv.toml"),
-    )
-    .unwrap();
+    projects::modules(&root, &include_str!("projects/hello.toml"));
     fs::write(
         root.join("src/main.aivl"),
         include_str!("../../../examples/hello/src/main.aivl").replace("Hello", PRIVATE),
@@ -96,18 +93,14 @@ fn the_same_ticket_identifies_code_without_claiming_unobserved_controls() {
 fn omitted_hex_checks_remain_unverified_in_silent_and_retained_evidence() {
     let dir = project();
     let root = dir.path();
-    fs::write(
-        root.join("aiv.toml"),
-        r#"entry = "main"
+    projects::modules(&root, &r#"entry = "main"
 [external]
 policy = "skip"
 [modules.main]
 imports = ["aiv/external/decimal", "aiv/external/gleam_string"]
 grants = ["External"]
 exports = ["main"]
-"#,
-    )
-    .unwrap();
+"#);
     fs::write(
         root.join("src/main.aivl"),
         format!("main!External = gleam_string.uppercase(\"{PRIVATE}\")\n"),

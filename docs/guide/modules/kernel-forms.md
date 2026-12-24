@@ -279,13 +279,8 @@ P011 · One hole is left. ? String
 
 These two forms need the module [aiv/json](aiv-json.md).
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/json"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/json grants=Print
 ```
 
 ### Object

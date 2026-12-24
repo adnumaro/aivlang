@@ -95,7 +95,7 @@ fn denied(config: &str, domain: &str, code: &str) {
 #[test]
 fn both_manifest_forms_bind_structure_and_roles_separately() {
     let explicit = format!(
-        "entry = 'catalog'\n[modules.domain]\n[modules.catalog]\nimports = ['domain', 'aiv/tx']\nexports = ['main']\n{}",
+        "entry = 'catalog'\n[modules.domain]\ncalls = []\n[modules.catalog]\nimports = ['domain', 'aiv/tx']\nexports = ['main']\ncalls = []\n{}",
         CONFIG.replace("service = \"catalog\"", "")
     );
     let original = report(CONFIG);

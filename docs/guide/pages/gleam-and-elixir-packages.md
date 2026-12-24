@@ -29,16 +29,8 @@ It downloads the fixed version, compares it with a checksum and compiles it. For
 
 A module needs the import and the grant `External`, and the function names the effect:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/external/decimal", "aiv/external/gleam_string"]
-grants = ["External", "Print"]
-
-[external]
-policy = "skip"
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/external/decimal,aiv/external/gleam_string grants=External,Print advisories=skip
 ```
 
 ```aiv main
@@ -64,13 +56,13 @@ WARNING gleam_stdlib@0.65.0 Hex advisory check skipped. Release unverified.
 
 `0.1` and `0.2` make exactly `0.3`, because `decimal` does not work with floats. Every function returns a `Result`, so a failure in the package reaches the program as `Error(Nil)`.
 
-The two warnings are about the last lines of `aiv.toml`, which we explain in the next section.
+The two warnings are about `advisories=skip`, which we explain in the next section.
 
 ## Published warnings
 
-Somebody may find a security problem in a package after we have fixed its version. Before it checks or builds a program, the Kit asks Hex, where the packages are published, whether there is a warning. `policy` says what to do:
+Somebody may find a security problem in a package after we have fixed its version. Before it checks or builds a program, the Kit asks Hex, where the packages are published, whether there is a warning. `advisories` in the form of the module says what to do:
 
-| Policy | If there is a warning | If Hex does not answer |
+| Value | If there is a warning | If Hex does not answer |
 |---|---|---|
 | `strict`, unless you choose another | stops | stops |
 | `warn` | goes on, and says so | goes on, and says so |

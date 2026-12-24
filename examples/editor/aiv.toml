@@ -1,16 +1,5 @@
 entry = "page"
 
-[modules.page]
-exports = ["main"]
-imports = ["aiv/text", "aiv/tx", "domain"]
-
-[modules.screen]
-exports = ["view", "update"]
-imports = ["domain", "aiv/ui"]
-
-[modules.domain]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

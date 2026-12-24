@@ -8,13 +8,8 @@ Aiv aims to have one way to write each thing. If a program has another one, the 
 
 `aivk check` and `aivk run` then go on with the corrected program and, with one exception below, say nothing about it. They do not touch your files. `aivk build` writes the corrections into them before it generates the program, and prints one line for each file:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console grants=Print
 ```
 
 ```aiv main
@@ -72,16 +67,9 @@ When any of the three things is not true, the program is refused as always. So t
 
 The rest of this guide is about the mistakes that the Kit does not correct itself. We use this project:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "price"]
-grants = ["Print"]
-
-[modules.price]
-exports = ["total"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,price calls=price.total grants=Print
+aivk form modules/price exports=total
 ```
 
 ```aiv price
@@ -159,7 +147,7 @@ aivk repair shop
 
 The action is `decide` and not `repair`. Both names have the right type, and only the author knows which one is meant.
 
-The Kit never repairs `aiv.toml` either. If a function needs a permission that the module does not have, the answer names the entry that is missing, and a person decides whether to add it.
+The Kit never repairs a contract either. If a function needs a permission that the module does not have, the answer has the `aivk form` command that would give it, and a person decides whether to run it.
 
 A repair makes the program compile. It does not make it right. The Kit compares letters and types, so read the change before you apply it.
 

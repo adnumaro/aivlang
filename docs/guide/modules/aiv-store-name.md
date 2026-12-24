@@ -4,13 +4,8 @@ A store in memory for one kind of data, with its own keys and its own permission
 
 Choose the name in the import. `aiv/store/pages` creates the store `pages`, and the module that uses it needs the grants `Read<pages>` and `Write<pages>`:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/store/pages"]
-grants = ["Print", "Read<pages>", "Write<pages>"]
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/store/pages 'grants=Print,Read<pages>,Write<pages>'
 ```
 
 ```aiv

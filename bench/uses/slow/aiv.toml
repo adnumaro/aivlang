@@ -1,10 +1,1 @@
 entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "price"]
-grants = ["Print"]
-
-[modules.price]
-exports = ["sum"]
-imports = ["aiv/dict"]

@@ -1,13 +1,1 @@
 entry = "main"
-[modules.main]
-exports = ["main"]
-imports = ["causal","aiv/console"]
-grants = ["Print"]
-[modules.causal]
-exports=["note"]
-imports=["aiv/console"]
-grants=["Print"]
-[modules.casual]
-exports=["note"]
-[modules.rules]
-[modules.domain]

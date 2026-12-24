@@ -1552,10 +1552,10 @@ fn an_entry_that_also_holds_the_operations_is_delivered() {
     let trial = Trial::new();
     trial.commit(&[("p1", "good-1")]);
     let one = trial.variant("one", |text| {
-        text.swap("[modules.payment]\nimports = [\"aiv/tx\", \"domain\"]\nexports = [\"main\"]\n", "[modules.payment]\nimports = [\"aiv/outbound/gateway\", \"aiv/tx\", \"domain\"]\nexports = [\"charge\", \"charged\", \"found\", \"main\", \"search\"]\n")
-        .swap("[modules.adapter]\nimports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\", \"charged\", \"search\", \"found\"]\n", "")
+        text.swap("exports=main\nimports=aiv/tx, domain\n", "exports=charge, charged, found, main, search\nimports=aiv/outbound/gateway, aiv/tx, domain\n")
         .swap("=adapter.", "=payment.")
     });
+    fs::remove_file(one.join("contracts/modules/adapter.aivf")).unwrap();
     let adapter = fs::read_to_string(one.join("src/adapter.aivl")).unwrap();
     fs::remove_file(one.join("src/adapter.aivl")).unwrap();
     // The module sees two types with a Failed now, so the entry names its own.
@@ -1580,12 +1580,12 @@ fn a_vote_and_a_conclusion_may_search_a_text() {
     let trial = Trial::empty();
     let app = trial.variant("app", |text| {
         text.swap(
-            "[modules.payment]\nimports = [\"aiv/tx\", ",
-            "[modules.payment]\nimports = [\"aiv/text\", \"aiv/tx\", ",
+            "exports=main\nimports=aiv/tx, ",
+            "exports=main\nimports=aiv/text, aiv/tx, ",
         )
         .swap(
-            "[modules.adapter]\nimports = [",
-            "[modules.adapter]\nimports = [\"aiv/json\", \"aiv/text\", ",
+            "imports=aiv/outbound/gateway, ",
+            "imports=aiv/json, aiv/text, aiv/outbound/gateway, ",
         )
         .swap(
             "  next.stage == Confirmed && ",
@@ -1767,9 +1767,12 @@ fn contract_files_deliver_what_their_seal_approves() {
     fs::copy(fixture.join("gateway.toml"), samples).unwrap();
     let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
     let role = format!("{:?}", trial.service);
-    let manifest = manifest.replacen("\"aiv_payments\"", &role, 1)
-        .swap("imports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\",", "imports = [\"aiv/outbound/gateway\", \"aiv/outbound/warehouse\", \"domain\"]\nexports = [\"ship\", \"shipped\", \"charge\",");
+    let manifest = manifest.replacen("\"aiv_payments\"", &role, 1);
     fs::write(root.join("aiv.toml"), manifest).unwrap();
+    let forms = "contracts/modules";
+    projects::copy(&example.join(forms), &root.join(forms));
+    let ships = ["exports+=ship, shipped", "imports+=aiv/outbound/warehouse"];
+    projects::fill(&root, "modules/adapter", &ships);
     let queue = "contracts/queue/payment.aivf";
     fs::create_dir(root.join("contracts/queue")).unwrap();
     fs::copy(example.join(queue), root.join(queue)).unwrap();

@@ -1,4 +1,5 @@
 //! Discovery compares checked types in the caller's scope.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -10,11 +11,7 @@ fn project(app: &str, policy: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/app.aivl"), app).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        format!("entry='app'\n[modules.app]\nexports=['main']\n{policy}"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &format!("entry='app'\n[modules.app]\nexports=['main']\n{policy}"));
     dir
 }
 
@@ -324,21 +321,23 @@ fn a_function_of_a_module_that_is_not_imported_is_found_by_its_name() {
     ] {
         fs::write(dir.path().join(format!("src/{module}.aivl")), source).unwrap();
     }
-    let add = |path: &str| {
-        format!("app does not import {path}. An operator adds it to imports of app in aiv.toml.")
-    };
+    let lacks = |path: &str| format!("app does not import {path}.");
+    let command = |path: &str| format!("aivk form modules/app imports+={path}");
+    let add = |path: &str| format!("If the contract should allow it: {}", command(path));
     let find = |flags: &[&str], found: &[&str]| expect(&dir, "app.label", flags, found);
     find(
         &["--name", "total"],
         &[
             "old/price.total(String)->String",
             "price.total(Int)->Int",
-            &add("old/price or price"),
+            &lacks("old/price or price"),
+            &add("old/price"),
+            &add("price"),
         ],
     );
     find(
         &["--name", "price.total", "--args", "Int"],
-        &["price.total(Int)->Int", &add("price")],
+        &["price.total(Int)->Int", &lacks("price"), &add("price")],
     );
     // What the module can call already comes first and alone.
     find(&["--name", "size"], &["near.size(Int)->Int"]);
@@ -355,7 +354,7 @@ fn a_function_of_a_module_that_is_not_imported_is_found_by_its_name() {
     assert_eq!(found["functions"], json!([]));
     assert_eq!(
         found["elsewhere"],
-        json!([{"module":"price","signature":"price.total(Int)->Int","message":add("price")}])
+        json!([{"module":"price","signature":"price.total(Int)->Int","message":lacks("price"),"command":command("price")}])
     );
 }
 

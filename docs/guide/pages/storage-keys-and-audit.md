@@ -13,7 +13,7 @@ The database does learn some things:
 - the name of the key, but not the key
 - the fields that the form of [access](access-and-roles.md) lists in `sql.plaintext`. Without that list, every field is encrypted
 
-A project that forgets the encryption does not compile, as we saw in [aiv.toml](aiv-toml.md#a-service).
+A project that forgets the encryption does not compile, as we saw in [aiv.toml](aiv-toml.md#settings).
 
 ## The key
 
@@ -55,13 +55,8 @@ An audit looks at one moment. It does not repeat the decisions, so it cannot tel
 
 Sometimes another program needs some fields in ordinary columns. For that, a project can describe tables in `infra/entities.aivl`. Each field says how much of it the database may see:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console grants=Print
 ```
 
 ```aiv main

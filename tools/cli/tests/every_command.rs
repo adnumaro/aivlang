@@ -184,7 +184,7 @@ fn project(kind: &str) -> tempfile::TempDir {
     }
     let (domain, main) = SOURCES;
     fs::create_dir_all(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), POLICY).unwrap();
+    projects::modules(&root, &POLICY);
     fs::write(root.join("src/domain.aivl"), domain).unwrap();
     fs::write(root.join("src/main.aivl"), main).unwrap();
     dir

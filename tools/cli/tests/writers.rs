@@ -1,4 +1,5 @@
 //! What the Kit writes for a project checks as it stands.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -49,7 +50,7 @@ fn kit(root: &Path, args: &[&str], input: &str) -> Output {
 fn project(main: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(dir.path().join("aiv.toml"), POLICY).unwrap();
+    projects::modules(&dir.path(), &POLICY);
     fs::write(dir.path().join("src/domain.aivl"), DOMAIN).unwrap();
     fs::write(dir.path().join("src/main.aivl"), main).unwrap();
     dir

@@ -14,7 +14,7 @@ mod projects;
 fn project(manifest: &str, modules: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    projects::modules(&dir.path(), &manifest);
     for (name, src) in modules {
         fs::write(dir.path().join(format!("src/{name}.aivl")), src).unwrap();
     }
@@ -65,9 +65,9 @@ fn contracts_and_unassigned_bytes_expand_the_review() {
     fs::write(new.path().join("src/main.aivl"), "main = 0\n").unwrap();
     fallback("interface");
     fs::write(new.path().join("src/main.aivl"), "main = Nil\n").unwrap();
-    fs::write(new.path().join("aiv.toml"), format!("{BASIC}\n")).unwrap();
+    projects::fill(new.path(), "modules/main", &["grants=Print"]);
     fallback("manifest");
-    fs::write(new.path().join("aiv.toml"), BASIC).unwrap();
+    projects::modules(&new.path(), &BASIC);
     fs::create_dir(new.path().join("infra")).unwrap();
     fs::write(
         new.path().join("infra/entities.aivl"),
@@ -107,7 +107,7 @@ fn private_edits_and_cycles_use_resolved_names() {
 fn callbacks_in_flow_and_inspect_are_dependencies() {
     let stream = |s: &str| {
         project(
-            include_str!("../../../examples/stream/aiv.toml"),
+            include_str!("projects/stream.toml"),
             &[("main", s)],
         )
     };
@@ -120,7 +120,7 @@ fn callbacks_in_flow_and_inspect_are_dependencies() {
     assert_eq!(report["callers"], json!(["main.main"]));
     let reserve = |s: &str| {
         project(
-            include_str!("../../../examples/protocol/aiv.toml"),
+            include_str!("projects/protocol.toml"),
             &[
                 (
                     "domain",

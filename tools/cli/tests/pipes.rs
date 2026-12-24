@@ -1,4 +1,5 @@
 //! Count complete equations and run the one spelling of a chain.
+mod projects;
 use std::{
     fs,
     io::Write,
@@ -149,11 +150,7 @@ fn chains_of_two_and_five_calls_run_on_beam() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n");
     for line in [CHAIN, LONG_CHAIN] {
         fs::write(root.join("src/main.aivl"), format!("{line}\n{HELPERS}\n")).unwrap();
         let out = Command::new(KIT)

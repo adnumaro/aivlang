@@ -1,7 +1,7 @@
 // Documentation capture only. Run the entire Aiv program with the local Kit and OTP.
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {join, resolve} from 'node:path';
+import {dirname, join, resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 import {cases, directory, forms, loadTour, main, withLF} from './model.mjs';
@@ -35,6 +35,7 @@ function captureReference() {
     mkdirSync(join(cwd,'src'));
     writeFileSync(join(cwd,'aiv.toml'),withLF(reference.manifest));
     writeFileSync(join(cwd,main),withLF(lesson.source));
+    for (const line of reference.forms.trim().split('\n')) output(line.split(' ').slice(1));
     const api = JSON.parse(output(['context','main','--types','--json']));
     const signature = output(['describe','main.board','--signature']);
     const discovery = output(['discover','main.board','--args','town','--to','Int']);
@@ -82,7 +83,10 @@ for (const {id,lesson,v,files} of cases(lessons)) {
   try {
     mkdirSync(join(cwd,'src'));
     if (lesson.generate) mkdirSync(join(cwd,'infra'));
-    for (const [name,text] of Object.entries(files)) writeFileSync(join(cwd,name),withLF(text));
+    for (const [name,text] of Object.entries(files)) {
+      mkdirSync(dirname(join(cwd,name)),{recursive:true});
+      writeFileSync(join(cwd,name),withLF(text));
+    }
     const report = check();
     if (report.code !== v?.error) {
       problems.push([id,v?.code,v?.error || 'accept',report]);

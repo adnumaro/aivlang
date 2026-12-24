@@ -6,15 +6,10 @@ dir=$(mktemp -d "$PWD/target/recovery.XXXXXX")
 echo "Recovery captures in $dir"
 gate=bench/arm64/pattern/recovery
 mkdir -p "$dir/src"
+cp -R "$gate/contracts" "$dir/"
 cp "$gate"/src/*.aivl "$gate/replay.aivl" "$dir/src/"
 sed 's/^entry = "gate"/entry = "replay"/' "$gate/aiv.toml" > "$dir/aiv.toml"
-cat >> "$dir/aiv.toml" <<'END'
-
-[modules.replay]
-imports = ["aiv/console","aiv/json","gate"]
-exports = ["main"]
-grants = ["Print"]
-END
+"$kit" form modules/replay --project "$dir" exports=main imports=aiv/console,aiv/json,gate calls=any grants=Print
 {
     printf '%s\n' hit hit too_long miss too_long hit too_long miss too_long hit too_long hit miss
     printf '%s\n' miss too_long hit too_long

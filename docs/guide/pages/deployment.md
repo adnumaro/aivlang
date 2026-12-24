@@ -75,13 +75,6 @@ A service with [documents](lists-and-documents.md#documents-with-a-version-of-th
 ```toml
 entry = "board"
 
-[modules.board]
-exports = ["main"]
-imports = ["aiv/tx", "domain"]
-
-[modules.domain]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -90,6 +83,11 @@ key_env = "AIV_BOARD_KEY"
 [postgres]
 role = "aiv_board"
 shards = ["east", "west"]
+```
+
+```forms
+aivk form modules/board exports=main imports=aiv/tx,domain
+aivk form modules/domain exports=none
 ```
 
 ```aiv domain

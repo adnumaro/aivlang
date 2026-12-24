@@ -11,7 +11,10 @@ use aiv_core::{
     parse::lexer::string_to_keyword,
     type_::{self, printer::Printer},
 };
-use aiv_transition::show::{self, Message, Name};
+use aiv_transition::{
+    show::{self, Message, Name},
+    shown,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(clap::Args)]
@@ -382,7 +385,7 @@ pub(crate) fn show(
         if !elsewhere.is_empty() {
             report["elsewhere"] = elsewhere
                 .iter()
-                .map(|(path, signature)| serde_json::json!({"module":path,"signature":signature,"message":project::unimported(caller, path)}))
+                .map(|(path, signature)| serde_json::json!({"module":path,"signature":signature,"message":project::unimported(caller, path),"command":project::approve(caller, &[path])}))
                 .collect();
         }
         show::json(&report);
@@ -393,6 +396,10 @@ pub(crate) fn show(
         let paths: Vec<_> = elsewhere.iter().map(|(path, _)| *path).collect();
         let help = project::unimported(caller, &paths.join(" or "));
         show::say(Name(&help).into());
+        for path in paths {
+            let command = project::approve(caller, &[path]);
+            show::say(shown![project::ALLOW, Name(&command)]);
+        }
     } else if matches.is_empty() {
         show::say("none".into());
     } else {

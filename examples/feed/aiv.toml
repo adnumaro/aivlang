@@ -1,16 +1,5 @@
 entry = "feed"
 
-[modules.domain]
-exports = []
-
-[modules.feed]
-imports = ["aiv/tx", "domain"]
-exports = ["main"]
-
-[modules.reading]
-imports = ["aiv/outbound/library", "domain"]
-exports = ["ask", "took"]
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

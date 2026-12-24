@@ -65,7 +65,7 @@ operation=task.estimate
 reads=effort, status
 ```
 
-`aiv.toml` holds the settings. They name the modules, the cipher, the variable that will hold the key, and the role that the service uses in the database. The key itself is never in the project.
+Each module has a form too, which says [what it may use](modules-and-permissions.md). `aiv.toml` holds the settings. They name the module in which the program starts, the cipher, the variable that will hold the key, and the role that the service uses in the database. The key itself is never in the project.
 
 The file `src/task.aivl` has the rule that accepts or refuses a change. We look at it in the [next guide](transactions-and-votes.md).
 

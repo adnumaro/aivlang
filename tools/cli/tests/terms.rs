@@ -1,6 +1,7 @@
 //! Private terms stay on the machine. Each place gets an invented term once
 //! and must be refused there, without the term in the refusal.
 #![cfg(feature = "server")]
+mod projects;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -157,8 +158,10 @@ fn a_term_that_only_the_output_holds_is_refused() {
     let root = dir.path();
     fs::create_dir(root.join("src/one")).unwrap();
     fs::rename(root.join("src/main.aivl"), root.join("src/one/two.aivl")).unwrap();
-    let manifest = fs::read_to_string(root.join("aiv.toml")).unwrap();
-    fs::write(root.join("aiv.toml"), manifest.replace("\"main\"\n", "\"one/two\"\n").replace("[modules.main]", "[modules.\"one/two\"]")).unwrap();
+    fs::write(root.join("aiv.toml"), "entry = \"one/two\"\n").unwrap();
+    fs::remove_file(root.join("contracts/modules/main.aivf")).unwrap();
+    let values = ["exports=main", "imports=aiv/console", "grants=Print"];
+    projects::fill(root, "modules/one/two", &values);
     accepted(&kit(Some(&terms), root, &["check"]));
     refused(&kit(Some(&terms), root, &["build"]), &["P428", "build/[hidden] · part 2 of the path itself"]);
     assert_eq!(left(root), 0);

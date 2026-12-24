@@ -9,17 +9,6 @@ Somebody presses "Pay". If the service called the bank at that moment and stoppe
 ```toml
 entry = "payment"
 
-[modules.payment]
-exports = ["main"]
-imports = ["aiv/tx", "shop"]
-
-[modules.shop]
-exports = []
-
-[modules.bank]
-exports = ["charge", "charged"]
-imports = ["aiv/outbound/gateway", "shop"]
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -27,6 +16,12 @@ key_env = "AIV_SHOP_KEY"
 
 [postgres]
 role = "aiv_shop"
+```
+
+```forms
+aivk form modules/payment exports=main imports=aiv/tx,shop
+aivk form modules/shop exports=none
+aivk form modules/bank exports=charge,charged imports=aiv/outbound/gateway,shop
 ```
 
 The bank is described in [a contract](contracts.md) called `gateway`, with one call:

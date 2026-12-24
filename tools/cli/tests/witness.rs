@@ -1,4 +1,5 @@
 //! Two independently compiled packages, no service or database.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -16,7 +17,7 @@ fn project(rule: &str) -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), MANIFEST).unwrap();
+    projects::modules(&root, &MANIFEST);
     fs::write(
         root.join("src/main.aivl"),
         format!("main!Print = print(\"forbidden-startup-marker\")\n{rule}\n"),
@@ -116,11 +117,7 @@ fn nullary_predicates_have_one_case() {
 fn compare_public_labels_and_never_run_a_failing_entry_point() {
     let make = |label: &str| {
         let p = project("");
-        fs::write(
-            p.path().join("aiv.toml"),
-            "entry='main'\n[modules.main]\nexports=['main','allow']\ngrants=['Abort']\n",
-        )
-        .unwrap();
+        projects::modules(&p.path(), &"entry='main'\n[modules.main]\nexports=['main','allow']\ngrants=['Abort']\n");
         fs::write(
             p.path().join("src/main.aivl"),
             format!("main!Abort = panic\nallow {label} Bool = {label}\n"),
@@ -163,7 +160,7 @@ fn changing_contracts_or_reordering_boolean_arguments_stops_the_comparison() {
         ),
     ] {
         let new = project(rule);
-        fs::write(new.path().join(name), contents).unwrap();
+        projects::write(new.path(), name, contents);
         compare(old.path(), new.path(), "main.allow", Some("W002"));
     }
 }
@@ -213,11 +210,7 @@ const DOMAIN: &str = "Role = TeamLead | Admin | Reader\nStage = InReview | Draft
 fn finite(domain: &str, rule: &str) -> TempDir {
     let dir = project(rule);
     let manifest = MANIFEST.replace("\"aiv/observe\"", "\"aiv/observe\", \"domain\", \"other\"");
-    fs::write(
-        dir.path().join("aiv.toml"),
-        format!("{manifest}\n[modules.domain]\nexports=[]\n[modules.other]\nexports=[]\n"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &format!("{manifest}\n[modules.domain]\nexports=[]\n[modules.other]\nexports=[]\n"));
     fs::write(dir.path().join("src/domain.aivl"), domain).unwrap();
     fs::write(
         dir.path().join("src/other.aivl"),
@@ -374,13 +367,7 @@ fn reject_unsupported_enums_colliding_tags_and_excess_combinations() {
     }
     // Only domain looks inside a type beside its equations.
     let p = finite("Role = Guest | Member\nfirst = Guest", rule);
-    let manifest = fs::read_to_string(p.path().join("aiv.toml")).unwrap();
-    let shared = manifest.replace(
-        "[modules.domain]\nexports=[]",
-        "[modules.domain]\nexports=['first']",
-    );
-    assert_ne!(shared, manifest);
-    fs::write(p.path().join("aiv.toml"), shared).unwrap();
+    projects::fill(p.path(), "modules/domain", &["exports=first"]);
     compare(p.path(), p.path(), "main.allow", Some("W001"));
 }
 

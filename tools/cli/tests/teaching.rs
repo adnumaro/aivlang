@@ -48,11 +48,7 @@ fn project(source: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='app'\n[modules.app]\nexports=['main']\nimports=['aiv/dict','aiv/console']\ngrants=['Print']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='app'\n[modules.app]\nexports=['main']\nimports=['aiv/dict','aiv/console']\ngrants=['Print']\n");
     fs::write(root.join("src/app.aivl"), source).unwrap();
     dir
 }
@@ -126,7 +122,7 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert!(notice.contains("Is the effect intended in all of them? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself."));
     assert!(notice.contains("The message shows the calls that lead to the effect, and the other functions that now have it. "));
     assert!(notice.contains("If not, remove the first of these calls, in which the private function gets the effect."));
-    assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("[inputs]"));
+    assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("FitsInput(party Party, room Room)"));
     assert!(fs::read_dir(dir.path()).unwrap().next().is_none());
 }
 
@@ -139,8 +135,8 @@ fn the_library_lists_its_modules_and_prints_the_functions_of_those_named() {
     for line in ["dict · finds a value by its key", "store/name · ", "list · counts"] {
         assert!(list.contains(&format!("\n{line}")), "{list}");
     }
-    let add = |path: &str| {
-        format!("An operator adds {path} to imports of MODULE in aiv.toml.\n")
+    let add = |entries: &str| {
+        format!("If the contract should allow it: aivk form modules/MODULE {entries}\n")
     };
     let dict = ask(&["teach", "--library=dict"]);
     let (first, rest) = dict.split_once('\n').unwrap();
@@ -149,14 +145,14 @@ fn the_library_lists_its_modules_and_prints_the_functions_of_those_named() {
         rest,
         format!(
             "dict.delete(Dict(a,b),a)->Dict(a,b)\ndict.get(Dict(a,b),a)->Result(b,Nil)\ndict.insert(Dict(a,b),a,b)->Dict(a,b)\ndict.new->Dict(a,b)\ndict.size(Dict(a,b))->Int\n{}",
-            add("aiv/dict")
+            add("imports+=aiv/dict")
         )
     );
     assert_eq!(ask(&["teach", "--library=aiv/dict"]), dict);
     let two = ask(&["teach", "--library=clock,outbound"]);
     assert!(two.contains("\nclock.now()->Int!Clock\naiv/outbound · "), "{two}");
     assert!(two.contains("\nReason = Denied | "), "{two}");
-    assert!(two.ends_with(&add("aiv/clock, aiv/outbound")), "{two}");
+    assert!(two.ends_with(&add("imports+=aiv/clock imports+=aiv/outbound")), "{two}");
     // A store has the name that its project gives it.
     let store = ask(&["teach", "--library=store/pages"]);
     assert!(store.contains("\npages.get(") && store.contains("!Read<pages>\n"), "{store}");
@@ -286,7 +282,7 @@ fn record_service(root: &Path) {
     let encryption = success(root, &["teach", "--encryption"]);
     let modules = "entry='project'\n[modules.project]\nexports=['main']\nimports=['domain']\n[modules.domain]\nexports=[]\n";
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), format!("{modules}{encryption}")).unwrap();
+    projects::modules(&root, &format!("{modules}{encryption}"));
 }
 
 /// Run each command of a lesson about forms, as an author would.
@@ -354,7 +350,7 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
         assert!(success(root, &args).contains(header));
     }
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), format!("{manifest}{encryption}")).unwrap();
+    projects::modules(&root, &format!("{manifest}{encryption}"));
     fs::write(root.join("src/domain.aivl"), domain).unwrap();
     fs::write(root.join("src/item.aivl"), service).unwrap();
     fill(root, forms);
@@ -424,11 +420,7 @@ fn cards_compose_in_one_checked_module() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main','run']\nimports=['aiv/console','aiv/observe']\ngrants=['Print','Trace']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main','run']\nimports=['aiv/console','aiv/observe']\ngrants=['Print','Trace']\n");
     let card = success(
         root,
         &[
@@ -655,11 +647,7 @@ fn worker_lesson_uses_the_checked_json_surface() {
     let code = card;
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/main.aivl"), code).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n");
     success(root, &["check", "--json"]);
     let local = success(root, &["teach", "main.main"]);
     assert!(!local.contains("json.has"));
@@ -697,11 +685,7 @@ fn json_hints_distinguish_field_types_from_container_types() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n");
     for (body, expected) in [
         (
             "main v = json.obj([#(\"ok\",json.bool(True))])",
@@ -726,11 +710,7 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n");
     for flags in [
         &["--worker", "--object", "--string", "--parameter"][..],
         &["--array"],
@@ -742,16 +722,14 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
         fs::write(root.join("src/main.aivl"), source).unwrap();
         success(root, &["check", "--json"]);
     }
-    let manifest = fs::read_to_string(root.join("aiv.toml")).unwrap();
-    let print = manifest.replace("['aiv/json']", "['aiv/console']\ngrants=['Print']");
-    fs::write(root.join("aiv.toml"), print).unwrap();
+    projects::fill(root, "modules/main", &["imports=aiv/console", "grants=Print"]);
     fs::write(
         root.join("src/main.aivl"),
         success(root, &["teach", "--bind"]),
     )
     .unwrap();
     success(root, &["check", "--json"]);
-    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    projects::fill(root, "modules/main", &["imports=aiv/json", "grants=none"]);
     let expressions = success(
         root,
         &[

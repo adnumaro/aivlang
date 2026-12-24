@@ -142,13 +142,17 @@ pub(crate) fn library() -> impl Iterator<Item = (&'static str, &'static str)> {
         .chain([("aiv/dict", DICT), ("aiv/flow", FLOW)])
 }
 
-/// How a module gets an import. Every text of the Kit that says it takes it from here.
-pub(crate) fn approve(path: &str, module: &str) -> String {
-    format!("An operator adds {path} to imports of {module} in {MANIFEST}.")
+/// What stands before a command that changes what a module may do.
+pub(crate) const ALLOW: &str = "If the contract should allow it: ";
+
+/// How a module gets its imports. Every text of the Kit that says it takes it from here.
+pub(crate) fn approve(module: &str, paths: &[&str]) -> String {
+    let entries: Vec<_> = paths.iter().map(|path| format!(" imports+={path}")).collect();
+    format!("aivk form modules/{module}{}", entries.concat())
 }
 
 pub(crate) fn unimported(module: &str, path: &str) -> String {
-    format!("{module} does not import {path}. {}", approve("it", module))
+    format!("{module} does not import {path}.")
 }
 
 /// Whether `from` imports `to`, itself or through other modules.
@@ -356,6 +360,40 @@ pub(crate) fn destinations(config: &str) -> Option<crate::outbound::Destinations
     Some(manifest(config).ok()?.outbound)
 }
 
+/// What a contract lists, for a message.
+pub(crate) fn allowed(names: &BTreeSet<String>) -> String {
+    match names.is_empty() {
+        true => "nothing".into(),
+        false => names.iter().map(String::as_str).collect::<Vec<_>>().join(", "),
+    }
+}
+
+/// The field that a new form of this module needs, with the functions that other modules
+/// call, as exports=total.
+fn used(module: &str, entry: &str, sources: &BTreeMap<String, String>) -> String {
+    let own = &sources[module];
+    let start = format!("{}.", module.rsplit('/').next().unwrap_or(module));
+    let mut names: BTreeSet<_> = (module == entry).then_some("main").into_iter().collect();
+    for (_, text) in sources.iter().filter(|(other, _)| *other != module) {
+        for (at, _) in text.match_indices(&start) {
+            let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+            let rest = &text[at + start.len()..];
+            let name = &rest[..rest.find(|c| !word(c)).unwrap_or(rest.len())];
+            let defined = own.lines().any(|line| {
+                let line = line.strip_prefix("pub fn ").unwrap_or(line);
+                line.strip_prefix(name).is_some_and(|rest| !rest.starts_with(word))
+            });
+            if name.starts_with(|c: char| c.is_ascii_lowercase()) && defined && !text[..at].ends_with(word) {
+                names.insert(name);
+            }
+        }
+    }
+    match names.is_empty() {
+        true => "none".into(),
+        false => names.into_iter().collect::<Vec<_>>().join(","),
+    }
+}
+
 /// The one definition of a checked project. A new check goes in `whole`, and
 /// then every command has it. `beside` is a parameter so that no caller can
 /// leave a part out unnoticed.
@@ -458,7 +496,8 @@ fn check_rules(
     target: Target,
 ) -> Result<Checked, Diagnostic> {
     let written = sources.clone();
-    let mut app = check_once(config, sources, target)?;
+    let mut app =
+        check_once(config, sources, target).map_err(|error| importable(error, config))?;
     let needless = std::mem::take(&mut app.needless);
     if !app.holes.is_empty() {
         return Ok(app);
@@ -1208,6 +1247,40 @@ fn rows(module: &str, before: &str, after: &str) -> Vec<Edit> {
     edits
 }
 
+/// A module that exists needs an entry in a form, and the refusal names it.
+fn importable(error: Diagnostic, config: &str) -> Diagnostic {
+    let Some(name) = crate::repair::unknown_module(&error).map(str::to_owned) else {
+        return error;
+    };
+    let Ok(Manifest { modules, outbound, .. }) = manifest(config) else {
+        return error;
+    };
+    let module = error.module.clone();
+    let Some(policy) = modules.get(&module) else {
+        return error;
+    };
+    if outbound.contains_key(&name) {
+        return error.importing(&["modules", &module, "grants", &format!("Http<{name}>")]);
+    }
+    // A source in Aiv has its answer. See equations::explain.
+    if !error.message.starts_with("Unknown module") {
+        return error;
+    }
+    let kit = library().map(|(path, _)| path);
+    let own = modules.keys().map(String::as_str);
+    let named = |path: &&str| {
+        path.rsplit('/').next() == Some(&name)
+            && !path.contains("internal")
+            && *path != module
+            && !policy.imports.contains(*path)
+    };
+    let found: Vec<_> = kit.chain(own).filter(named).collect();
+    match found[..] {
+        [path] => error.importing(&["modules", &module, "imports", path]),
+        _ => error,
+    }
+}
+
 fn check_once(
     config: &str,
     sources: &mut BTreeMap<String, String>,
@@ -1265,7 +1338,7 @@ fn check_once(
         Ok(())
     };
     let profile = Profile::Aiv(
-        crate::inputs::parse(inputs, &modules)?,
+        crate::inputs::parse(inputs, &modules, sources)?,
         guarded,
         web.as_ref(),
         &outbound,
@@ -1422,9 +1495,9 @@ fn infer_modules(
                     "A001",
                     name,
                     0,
-                    format!("Module not declared in {MANIFEST}."),
+                    format!("The module {name} has no form, so it may do nothing."),
                 )
-                .unapproved(&["modules", name])
+                .unapproved(&["modules", name, &used(name, &entry, sources)])
             })?;
             let read = |source: &str| {
                 crate::equations::parse(name, source, policy, inputs.get(name), &names)
@@ -1462,8 +1535,8 @@ fn infer_modules(
                         name,
                         span.start,
                         format!(
-                            "Forbidden import · {name} → {dep}. Allowed imports: {:?}",
-                            policy.imports
+                            "{name} uses {dep} and its contract does not import it. It imports {}.",
+                            allowed(&policy.imports)
                         ),
                     )
                     .unapproved(&["modules", name, "imports", dep.as_str()]));
@@ -1530,11 +1603,11 @@ fn infer_modules(
         sources.insert(name, source);
     }
     if !policies.contains_key(&entry) {
-        return Err(Diagnostic::project(
-            "A005",
-            format!("Entry point {entry} is missing from modules."),
-        )
-        .declared(
+        let why = match valid_name(&entry) {
+            true => format!("The program starts in {entry}, and src/{entry}.{EXT} does not exist or has no form."),
+            false => format!("The entry {entry:?} in {MANIFEST} is no name of a module."),
+        };
+        return Err(Diagnostic::project("A005", why).declared(
             &["entry"],
             json!({"modules":policies.keys().collect::<Vec<_>>()}),
         ));
@@ -1549,7 +1622,9 @@ fn infer_modules(
         if !parsed.contains_key(name) {
             return Err(Diagnostic::project(
                 "A005",
-                format!("Missing or reserved module · {name}"),
+                format!(
+                    "contracts/modules/{name}.aivf is about src/{name}.{EXT}, which does not exist. Write that file or remove the form."
+                ),
             )
             .declared(&["modules", name], source_of(name)));
         }
@@ -1574,7 +1649,7 @@ fn infer_modules(
                                 once::PREFIX
                             )
                         }
-                        _ => format!("Import grant {name} → {dep} has no target module."),
+                        _ => format!("The contract of {name} imports {dep}, and the project has no module {dep}."),
                     },
                 )
                 .declared(
@@ -1593,7 +1668,9 @@ fn infer_modules(
             if !valid {
                 return Err(Diagnostic::project(
                     "A010",
-                    format!("Operation unavailable to {name} in {MANIFEST} · {operation}"),
+                    format!(
+                        "The contract of {name} lets it call {operation}, which no module in its imports exports."
+                    ),
                 )
                 .declared(
                     &["modules", name, "calls", operation],

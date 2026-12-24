@@ -6,7 +6,7 @@ kit=${AIVK:-"$PWD/bin/native/aivk"}
 mkdir -p target
 stage=$(mktemp -d "$PWD/target/aiv-arm64.XXXXXX")
 trap 'rm -r "$stage"' EXIT
-cp -R examples/arm64/{src,aiv.toml} "$stage/"
+cp -R examples/arm64/{src,contracts,aiv.toml} "$stage/"
 compile() {
     "$kit" build "$stage" --target aarch64-linux --freestanding
 }
@@ -34,7 +34,7 @@ unread() {
     fi
 }
 test "$(unread)" = "$(printf '%s\n' 141 141)"
-sed -i.bak 's/"aiv\/console"/"aiv\/json","aiv\/console"/' "$stage/aiv.toml"
+"$kit" form modules/main --project "$stage" imports+=aiv/json
 for test_case in codec native; do
     cp "tools/cli/tests/fixtures/arm64/$test_case.aivl" "$stage/src/main.aivl"
     compile
@@ -43,11 +43,11 @@ for test_case in codec native; do
     test "$actual" = "$test_case-ok"
 done
 # A decimal slot prints as it does on OTP.
-cp examples/arm64/aiv.toml "$stage/aiv.toml"
+"$kit" form modules/main --project "$stage" imports-=aiv/json
 cp tools/cli/tests/fixtures/arm64/decimal.aivl "$stage/src/main.aivl"
 compile
 test "$(run_elf)" = "$(printf '%s\n' '0 and 42' '[-9223372036854775808]' '[9223372036854775807]' '500000!')"
-sed 's/"aiv\/console"/"aiv\/json","aiv\/console"/' examples/arm64/aiv.toml > "$stage/aiv.toml"
+"$kit" form modules/main --project "$stage" imports+=aiv/json
 cp tools/cli/tests/fixtures/arm64/prefix_bounds.aivl "$stage/src/main.aivl"
 compile
 test "$(run_elf)" = bounds-ok
@@ -59,19 +59,20 @@ test "$status" = 120
 test ! -s "$stage/exhausted"
 echo 'Prefix bounds and arena exhaustion passed.'
 # A value without parameters is computed once. At each use it would fill the memory.
-sed 's/"aiv\/console"/"aiv\/list","aiv\/text","aiv\/console"/; s/"Machine",//' examples/arm64/aiv.toml > "$stage/aiv.toml"
+"$kit" form modules/main --project "$stage" imports-=aiv/json imports+=aiv/list,aiv/text grants-=Machine
 cp tools/cli/tests/fixtures/arm64/kept.aivl "$stage/src/main.aivl"
 compile
 test "$(run_elf)" = "$(printf '%s\n' 20000 1001 'found Axxx' 'found Axxx' 'kept Axxx')"
 echo 'Values are computed once.'
 # Two that need each other end the program with the same sentence as on OTP.
-sed 's/"Machine",//' examples/arm64/aiv.toml > "$stage/aiv.toml"
+cp examples/arm64/contracts/modules/main.aivf "$stage/contracts/modules/"
+"$kit" form modules/main --project "$stage" grants-=Machine
 printf '%s\n' 'main!Print = print(tide)' 'tide = pick(9)' 'pick n =' '  n > 5 -> moon' '  _ -> "x"' 'moon = tide <> "!"' > "$stage/src/main.aivl"
 compile
 status=0
 said=$(run_elf 2>&1) || status=$?
 test "$status $said" = '117 tide needs moon, and moon needs tide, so neither can be computed. Remove one of these uses.'
-cp examples/arm64/aiv.toml "$stage/aiv.toml"
+cp examples/arm64/contracts/modules/main.aivf "$stage/contracts/modules/"
 for expression in '9223372036854775807+1' '9223372036854775807*2' '(0-9223372036854775807-1)/(0-1)' '(0-9223372036854775807-1) - 1'; do
     printf 'main = %s\n' "$expression" >"$stage/src/main.aivl"
     compile

@@ -1,4 +1,5 @@
 //! Exercise the actual frame codec offline with synthetic random keys.
+mod projects;
 use std::process::Command;
 
 #[test]
@@ -45,11 +46,7 @@ fn local_provider_probe_uses_no_deployment_inputs() {
         .unwrap();
     }
     for cipher in ["aes-256-gcm", "chacha20-poly1305"] {
-        std::fs::write(
-            dir.join("aiv.toml"),
-            include_str!("../../../examples/booking/aiv.toml").replace("aes-256-gcm", cipher),
-        )
-        .unwrap();
+        projects::modules(&dir, &include_str!("projects/booking.toml").replace("aes-256-gcm", cipher));
         let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
             .args(["inspect", "--crypto"])
             .arg(dir)

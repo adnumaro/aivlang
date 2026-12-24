@@ -1,5 +1,6 @@
 //! Independent, offline template checks with temporary projects and local OTP.
 //! The oracle is in bench/edition5/templates-acceptance.md.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -27,11 +28,7 @@ impl App {
         let root = project.path();
         fs::create_dir(root.join("src")).unwrap();
         fs::write(root.join("src/main.aivl"), format!("{src}\n")).unwrap();
-        fs::write(
-            root.join("aiv.toml"),
-            format!("entry='main'\n[modules.main]\nexports=['main']\n{policy}\n"),
-        )
-        .unwrap();
+        projects::modules(&root, &format!("entry='main'\n[modules.main]\nexports=['main']\n{policy}\n"));
         Self(project)
     }
 

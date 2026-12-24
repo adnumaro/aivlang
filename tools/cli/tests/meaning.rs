@@ -21,7 +21,7 @@ fn project(modules: &[(&str, &str)]) -> TempDir {
         manifest += &format!("[modules.{name}]\n{policy}");
         fs::write(dir.path().join(format!("src/{name}.aivl")), source).unwrap();
     }
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    projects::modules(&dir.path(), &manifest);
     dir
 }
 
@@ -281,11 +281,8 @@ fn a_guard_compares_with_values_and_never_with_effects() {
 fn a_guard_compares_with_a_value_of_an_import() {
     let main = "main!Print = 4 |> f print\nother = 9\nf n = case n\n  x if x > rules.limit && x < other -> \"big\"\n  _ -> \"small\"\n";
     let dir = project(&[("domain", USER), ("main", main), ("rules", "limit = 3\n")]);
-    let path = dir.path().join("aiv.toml");
-    let manifest = fs::read_to_string(&path).unwrap();
-    let manifest = manifest.replace("'domain']", "'domain', 'rules']");
-    let manifest = manifest.replace("[modules.rules]", "[modules.rules]\nexports = ['limit']");
-    fs::write(&path, manifest).unwrap();
+    projects::fill(dir.path(), "modules/main", &["imports+=rules"]);
+    projects::fill(dir.path(), "modules/rules", &["exports=limit"]);
     let out = kit(dir.path(), &["run"]);
     assert_eq!(String::from_utf8_lossy(&out.stdout), "big\n", "{out:?}");
 }
@@ -632,7 +629,7 @@ fn a_function_that_waits_for_the_clock_is_accepted_without_its_effect_in_the_hea
     let policy = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/clock\"]\ngrants = [\"Print\", \"Clock\"]\n";
     let answer = |main: &str| {
         let dir = project(&[("main", main)]);
-        fs::write(dir.path().join("aiv.toml"), policy).unwrap();
+        projects::modules(&dir.path(), &policy);
         kit(dir.path(), &["run"])
     };
     for main in [wait, &wait.replace("wait limit =", "wait limit!Clock =")] {

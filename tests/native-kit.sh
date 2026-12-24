@@ -10,7 +10,7 @@ trap 'exit 1' HUP INT TERM
 project="$work/machine example"
 dest="$work/selected kit"
 mkdir "$project"
-cp -R examples/arm64/aiv.toml examples/arm64/src "$project/"
+cp -R examples/arm64/aiv.toml examples/arm64/contracts examples/arm64/src "$project/"
 sh packaging/kit.sh "$project" "$dest" >"$work/result"
 kit="$dest/bin/aivk"
 cmp bin/native/aivk "$kit"

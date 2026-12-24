@@ -451,12 +451,13 @@ impl Source {
                 "Take out the forms in contracts/queries/, or document=true. A query about the whole record cannot select the version of a document.",
             ));
         }
-        let (Some(entry), Some(modules)) = (self.entry, self.modules) else {
+        let Some(entry) = self.entry else {
             return Err(Diagnostic::project(
                 "A000",
-                "Declare entry and modules in aiv.toml.",
+                "aiv.toml names no entry. Write entry = \"main\" for a program that starts in src/main.aivl.",
             ));
         };
+        let modules = self.modules.unwrap_or_default();
         Ok(Manifest {
             external: self.external,
             outbound: self.outbound,
@@ -475,7 +476,17 @@ impl Source {
 }
 
 /// The tables of aiv.toml that are contracts now, and the form that holds each.
-const MOVED: &[(&str, &str)] = &[("outbound", "outbound/NAME"), ("dispatch", "queue/RECORD"), ("access", "access/RECORD"), ("web", "web/NAME"), ("transitions", "transitions/MODULE")];
+const MOVED: &[(&str, &str)] = &[
+    ("modules", "modules/MODULE"),
+    ("intent", "modules/MODULE"),
+    ("inputs", "modules/MODULE"),
+    ("external", "modules/MODULE"),
+    ("outbound", "outbound/NAME"),
+    ("dispatch", "queue/RECORD"),
+    ("access", "access/RECORD"),
+    ("web", "web/NAME"),
+    ("transitions", "transitions/MODULE"),
+];
 
 /// What a person writes in aiv.toml. Only the Kit writes the tables of a contract,
 /// from the forms, and `manifest` reads both.
@@ -489,14 +500,47 @@ pub fn configuration(config: &str) -> Result<(), Diagnostic> {
     let (name, form) = match moved {
         Some((name, form)) => (*name, *form),
         None if visible().is_some() => ("encryption.visible", "visible/TABLE"),
-        None => return Ok(()),
+        None => {
+            let known = ["entry", "encryption", "postgres", "ui", "edition"];
+            return match table.keys().find(|name| !known.contains(&name.as_str())) {
+                Some(name) => Err(Diagnostic::project(
+                    "A000",
+                    format!(
+                        "aiv.toml · It has no {name}. It holds entry, [encryption], [postgres] and [ui], and a contract is a form in contracts/."
+                    ),
+                )),
+                None => Ok(()),
+            };
+        }
     };
+    let known = table.get("modules").and_then(own).filter(|_| name == "modules");
+    let form = known.unwrap_or_else(|| form.into());
     Err(Diagnostic::project(
         "A000",
         format!(
             "aiv.toml · [{name}] is a contract, and this file holds none. Fill its form with aivk form {form} and take the table out."
         ),
     ))
+}
+
+/// The form of the first module in an old table, with the values that it had.
+fn own(modules: &toml::Value) -> Option<String> {
+    let (name, policy) = modules.as_table()?.iter().find(|(name, _)| valid_name(name))?;
+    let mut command = format!("modules/{name}");
+    for field in ["exports", "imports", "calls", "grants"] {
+        let all = policy.get(field).and_then(|own| own.as_array());
+        let all = all.map(|all| all.iter().filter_map(|one| one.as_str()).collect::<Vec<_>>());
+        // The message repeats nothing that is no name.
+        let word = |b: u8| b.is_ascii_alphanumeric() || b"_/.<>".contains(&b);
+        let value = match all {
+            Some(all) if !all.iter().all(|one| one.bytes().all(word)) => return None,
+            Some(all) if !all.is_empty() => all.join(","),
+            _ if field == "exports" => "none".into(),
+            _ => continue,
+        };
+        command += &format!(" {}", crate::form::argument(&format!("{field}={value}")));
+    }
+    Some(command)
 }
 
 pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
@@ -509,6 +553,16 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                     "A000",
                     "Aiv has one syntax. Remove the edition line from aiv.toml.",
                 );
+            }
+            let own = |modules: &toml::Table| {
+                let named = modules.iter().find(|(_, own)| own.get("effects").is_some());
+                named.map(|(name, _)| name.clone())
+            };
+            let modules = table.as_ref().and_then(|t| t.get("modules"));
+            if let Some(module) = modules.and_then(|m| m.as_table()).and_then(own) {
+                return Diagnostic::project("A000", format!(
+                    "contracts/modules/{module}.aivf · effects is for a source in Gleam. The header of an Aiv function names its effects, so write effects=none."
+                ));
             }
             if let Some(ui) = table.as_ref().and_then(|t| t.get("ui"))
                 && Browser::deserialize(ui.clone()).is_err()

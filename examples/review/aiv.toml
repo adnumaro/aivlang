@@ -1,12 +1,5 @@
 entry = "review"
 
-[modules.review]
-exports = ["main"]
-imports = ["domain", "aiv/protocol"]
-
-[modules.domain]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

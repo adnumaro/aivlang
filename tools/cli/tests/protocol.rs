@@ -1,4 +1,5 @@
 //! Exercise the compiler and actual BEAM entry points. No database is required.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -10,17 +11,17 @@ use std::{
 use tempfile::{TempDir, tempdir};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const TX_MANIFEST: &str = include_str!("../../../examples/protocol/aiv.toml");
+const TX_MANIFEST: &str = include_str!("projects/protocol.toml");
 const DOMAIN: &str = include_str!("../../../examples/protocol/src/domain.aivl");
 const VOTE: &str = include_str!("../../../examples/protocol/src/reserve.aivl");
 const VIEW: &str = include_str!("../../../examples/protocol/view/src/main.aivl");
-const VIEW_MANIFEST: &str = include_str!("../../../examples/protocol/view/aiv.toml");
+const VIEW_MANIFEST: &str = include_str!("projects/protocol_view.toml");
 
 fn fixture(manifest: &str, src: &str) -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    projects::modules(&root, &manifest);
     if manifest.contains("modules.domain") {
         fs::write(root.join("src/domain.aivl"), DOMAIN).unwrap();
         fs::write(root.join("src/reserve.aivl"), src).unwrap();
@@ -458,11 +459,7 @@ fn callback_spelling_names_its_module_and_grants_still_apply() {
     let card = checked_card(dir.path());
     assert!(card.contains("review.valid(Reservation)->Bool"), "{card}");
     assert!(card.contains("protocol.inspect("));
-    fs::write(
-        dir.path().join("aiv.toml"),
-        manifest.replace("calls = ['review.valid']", "calls = []"),
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &manifest.replace("calls = ['review.valid']", "calls = []"));
     checked("check", dir.path(), "A010");
 }
 

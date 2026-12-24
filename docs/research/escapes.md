@@ -17,7 +17,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 19, and S19 is open |
-| Found after that, in what the Kit prints | 3, and P3 is open |
+| Found after that, in what the Kit prints | 3, all fixed. Other messages can still do what P3 did |
 | Found in the contract files | 29, C1 to C29, all fixed |
 | Found by the audited trial of 23 December and by three more authors after it, in what the Kit tells an author or an approver | 12, A1 to A12, all fixed |
 | Found later, in the unreleased Edition 5 | 3, all fixed |
@@ -267,13 +267,13 @@ The fix for S11 to S13 came with a claim about the whole Kit: no text from a fil
 |---|---|---|---|---|
 | P1 | `aivk check` | An entry point with 60 blanks and `OK · 2 modules · 5 outbound samples` put that verdict on a line of its own on 80 columns | Boundary | Fixed |
 | P2 | `aivk` and `aivc` with any argument | An unknown argument with U+202E, U+200B or U+2028 was repeated as it came, so its line could be turned around | Another shape | Fixed |
-| P3 | `aivk check` | The entry point `main is declared. OK · 2 modules · 5 outbound samples` gives `A005 · Entry point main is declared. OK · 2 modules · 5 outbound samples is missing from modules.` | Boundary | Open |
+| P3 | `aivk check` | The entry point `main is declared. OK · 2 modules · 5 outbound samples` gives `A005 · Entry point main is declared. OK · 2 modules · 5 outbound samples is missing from modules.` | Boundary | Fixed |
 
 All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The arguments had a conversion of their own, which knew control characters and nothing else.
 
 - **P1 needed two fixes.** Counting blanks closes the reported form. 60 dashes in their place still moved the verdict to the next line. The Kit now also ends its lines itself at a terminal. Through a pipe it cannot know the width, and [the dashes still work there](outbound.md#keep-the-evidence).
 - **P2 has no conversion of its own any more.** After an error the argument parser reads the arguments again, converted like every other text, and that answer is the one shown.
-- **P3 stays open because about 200 messages are built as strings.** Each needs its fixed words and its quoted parts apart. Several branches touch the same lines, so the change waits until they are merged. Two more places came with the queue: `outbound::refused` in `tools/cli/src/outbound.rs` returns a `String`, and Q501 in `dispatch.rs` and N105 in `runtime.rs` put it in their line. The names of modules and calls in it are escaped and not quoted.
+- **P3 is fixed for the entry point, and about 200 messages are still built as strings.** A005 now has a text that is no name of a module in quotes. Each other message needs its fixed words and its quoted parts apart. Q501 in `dispatch.rs` and N105 in `runtime.rs` print the names of modules without quotes. Such a name can hold only small letters, digits, `_` and `/`, because it is also the name of a form.
 
 **The guard had not been attacked.** The test that forbids other prints missed `println![`, a renamed `stdout`, `/dev/stdout`, `Box::leak`, `show::exact`, `panic!` and three crates. Two conversions had no test: with either removed, all 17 tests passed. The reviewer found both by breaking the code on purpose. An author can do the same before claiming a guard: remove it, and see which test fails.
 

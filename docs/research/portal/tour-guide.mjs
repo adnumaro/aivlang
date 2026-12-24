@@ -65,18 +65,18 @@ export function guides({read, h, text, source, lessons, ev}) {
     {id:'deployment',title:'Activate a PostgreSQL service',body:deployment({h,source,text})},
     {id:'privacy',title:'Keep a reply opaque',body:`
       <p>Only the host can supply an authenticated viewer and a protected address. In the privacy example the owner can request their own email.</p>
-      ${source(main,privacy.source)}${source('aiv.toml',privacy.manifest)}
+      ${source(main,privacy.source)}${source('aiv.toml',privacy.manifest)}${source(forms,privacy.forms)}
       <p>${Object.keys(adapters.types).map(t=>text(t.replace('aiv/',''))).join(', ')} are opaque. The application cannot unwrap the address or manufacture an identity. The host checks a proposed release again before replying.</p>
       ${command('bin/aivk inspect PROJECT --json',JSON.stringify(adapters.policy,null,2))}
       <p>The result above is the privacy section of the report. The four bodies below replace the one after the equals sign. Without the right reply the header must name both types, as in ${text('main viewer Principal email Email')}. The checks used no real identities or stored mail.</p>
       ${Object.entries(adapters.checks).map(([v,d])=>`<details class="routes"><summary>${text(v)} · ${h(d.code||'Accepted')}</summary>${text(d.message||'Always deny the request. This changes the policy.')}</details>`).join('')}`},
     {id:'adapters',title:'Call Gleam and Elixir packages',body:`
       <p>Declare the External effect and grant it to the module. Each call returns a Result. The display function handles both the text and the failure case.</p>
-      ${source(main,external.source)}${source('aiv.toml',external.manifest)}
+      ${source(main,external.source)}${source('aiv.toml',external.manifest)}${source(forms,external.forms)}
       <dl class="term-list">${Object.entries(adapters.calls).filter(([id])=>id.startsWith('aiv/external/')).map(([id,f])=>`<dt>${text(id.slice('aiv/external/'.length))}</dt><dd>${text(f.signature)}</dd>`).join('')}</dl>
       <p>The Kit links the reviewed ${h(adapters.required.join(' and '))} adapters. This permission covers those named calls. The built-in ${link('postgres-ledger','PostgreSQL adapter')} has its own service contract.</p>
       ${source('Shell · checkout example','bin/aivk prepare examples/external --plan\nbin/aivk run examples/external')}
-      <p>The public manifest uses strict Hex advisory checks and may need network access. The plan installs nothing. The replay used already prepared packages and skipped only the advisory lookup in a disposable copy. It makes no claim about current release advisories.</p>
+      <p>The public example uses strict Hex advisory checks and may need network access. The plan installs nothing. The replay used already prepared packages and skipped only the advisory lookup in a disposable copy. It makes no claim about current release advisories.</p>
       <div class="outcome-line"><span>Offline output</span>${text(adapters.stdout.trimEnd())}</div>
       <p>Repeat the offline checks with ${text('just tour-adapters-check')}. This guide and the privacy checks are separate from the syntax counts.</p>`},
     {id:'native',title:'Compile a native transition',body:`
@@ -96,8 +96,8 @@ export function guides({read, h, text, source, lessons, ev}) {
       ${source('Shell','aivk check --json\naivc check stock.step\naivc build stock.step --output ./step\n./step < rows.txt')}
       <p>These results have their own replay and are outside the syntax inventory.</p>`},
     {id:'tooling',title:'Ask the Kit about a function',body:`
-      <p>Save both files in PROJECT. This deliberately broad teaching manifest supplies the context for the ${link('api','type and call list')}. For an application, select only the imports and effects it uses.</p>
-      ${source('aiv.toml',ref.manifest)}${source(main,demo.source)}
+      <p>Save the first and the last file in PROJECT and run the command of contracts.sh there. This deliberately broad form supplies the context for the ${link('api','type and call list')}. For an application, select only the imports and effects it uses.</p>
+      ${source('aiv.toml',ref.manifest)}${source(forms,ref.forms)}${source(main,demo.source)}
       ${source('Shell','bin/aivk context main PROJECT --types --json')}
       <h3>Inspect the inferred result</h3>
       ${command('bin/aivk describe main.board PROJECT --signature',signature)}

@@ -1,5 +1,6 @@
 //! Native builds require only the Kit, including on hosts without a cross toolchain.
 #![cfg(feature = "native")]
+mod projects;
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
@@ -16,11 +17,11 @@ fn left(root: &Path) -> usize {
 
 fn example(src: &str, grants: bool) -> TempDir {
     let dir = tempdir().unwrap();
-    let mut manifest = include_str!("../../../examples/arm64/aiv.toml").to_owned();
+    let mut manifest = include_str!("projects/arm64.toml").to_owned();
     if !grants {
         manifest = manifest.replace("\"Machine\",", "");
     }
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    projects::modules(&dir.path(), &manifest);
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), src).unwrap();
     dir
@@ -81,7 +82,7 @@ fn raw_memory_is_effect_checked() {
     rejects(
         &example("main!Machine = machine.load(0)", false),
         FLAGS,
-        "Machine capability",
+        "does not grant Machine",
     );
     rejects(
         &example("main = machine.load(0)", true),
@@ -105,7 +106,7 @@ fn kernel_and_vector_access_require_direct_grants_and_propagate_to_callers() {
         rejects(
             &example(&format!("main!Machine = machine.{call}"), false),
             FLAGS,
-            "Machine capability",
+            "does not grant Machine",
         );
         let indirect = format!("danger!Machine = machine.{call}\nmain = danger()\n");
         rejects(&example(&indirect, true), FLAGS, "Machine exceeds");
@@ -120,11 +121,8 @@ fn kernel_and_vector_access_require_direct_grants_and_propagate_to_callers() {
 #[test]
 fn internal_primitives_are_unavailable() {
     let p = example("main = machine.load(0)", false);
-    let path = p.path().join("aiv.toml");
-    let source = fs::read_to_string(&path)
-        .unwrap()
-        .replace("aiv/machine", "aiv/internal/machine");
-    fs::write(path, source).unwrap();
+    let own = ["imports-=aiv/machine", "imports+=aiv/internal/machine"];
+    projects::fill(p.path(), "modules/main", &own);
     rejects(&p, FLAGS, "aiv/internal/machine");
 }
 
@@ -170,9 +168,8 @@ fn literal_patterns_at_the_limits_build() {
     for pattern in ["a{128}", &nested(32), &states, &anchored, &long] {
         let src = format!("main =\n  json.matches(\"\",\"{pattern}\") -> 0\n  _ -> 1\n");
         let p = example(&src, false);
-        let path = p.path().join("aiv.toml");
-        let manifest = fs::read_to_string(&path).unwrap();
-        fs::write(path, manifest.replace("aiv/machine", "aiv/json")).unwrap();
+        let own = ["imports-=aiv/machine", "imports+=aiv/json"];
+        projects::fill(p.path(), "modules/main", &own);
         let build = Command::new(KIT)
             .arg("build")
             .arg(p.path())
@@ -243,11 +240,8 @@ fn unsupported_patterns_point_to_the_literal_without_echoing_arguments() {
         let line = format!(r#"{call}"{pattern}")"#);
         let src = format!("main =\n{line}\n  ok -> 0\n  _ -> 1\n");
         let p = example(&src, false);
-        let path = p.path().join("aiv.toml");
-        let manifest = fs::read_to_string(&path)
-            .unwrap()
-            .replace("aiv/machine", &format!("aiv/{module}"));
-        fs::write(path, manifest).unwrap();
+        let own = ["imports-=aiv/machine", &format!("imports+=aiv/{module}")];
+        projects::fill(p.path(), "modules/main", &own);
         let msg = rejects(&p, FLAGS, "N005");
         assert!(msg.contains(reason), "{msg}");
         assert!(msg.contains(&format!("src/main.aivl:2:{column}")), "{msg}");
@@ -349,6 +343,8 @@ fn all_qwen_sources_build_without_external_programs() {
         )
         .unwrap();
     }
+    let forms = Path::new("../../examples/qwen/contracts");
+    projects::copy(forms, &dir.path().join("contracts"));
     let status = Command::new(KIT)
         .arg("build")
         .arg(dir.path())

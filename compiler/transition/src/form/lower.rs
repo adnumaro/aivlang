@@ -5,7 +5,7 @@
 //! checker for a contract, and no person writes the tables. A service outside the
 //! program needs its types and its recordings too, and `aivk` lowers it.
 use super::{
-    ACCESS, COLLECTIONS, KINDS, Kind, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS,
+    ACCESS, COLLECTIONS, KINDS, Kind, MODULES, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS,
     TRANSITIONS, VISIBLE, WEB,
     file::{AIVF, Sheet},
     problem, split, store,
@@ -71,6 +71,12 @@ impl Forms {
             }
         }
         Ok(Self(found, types))
+    }
+
+    /// The same forms, with this file of types beside one of them.
+    pub fn beside(mut self, whole: &str, types: &str) -> Self {
+        self.1.insert(whole.into(), types.into());
+        self
     }
 
     /// The types beside each form, by the whole name of the form.
@@ -160,6 +166,37 @@ impl Forms {
         if !visible.is_empty() {
             let visible = table([("visible", visible.into())]);
             tables.insert("encryption".into(), visible.into());
+        }
+        let (mut modules, mut intents, mut given) = (Table::new(), Table::new(), Table::new());
+        let mut advisories = None;
+        for (name, sheet) in self.of(MODULES.folder) {
+            let (own, intent) = module(sheet);
+            modules.insert(name.to_owned(), own.into());
+            intents.extend(intent.into_iter().map(|(f, own)| (format!("{name}.{f}"), own)));
+            if list(sheet, "grants").iter().any(|grant| grant == "External") {
+                // One program has one answer, and the most careful one counts.
+                let order = ["strict", "warn", "skip"];
+                let own = order.iter().position(|word| sheet.get("advisories") == Some(word));
+                advisories = advisories.min(own).or(own);
+            }
+            let types = self.1.get(&format!("{}/{name}", MODULES.folder));
+            match types.map_or(Ok(Table::new()), |text| inputs(text)) {
+                Ok(own) => given.extend(own.into_iter().map(|(f, own)| (format!("{name}.{f}"), own))),
+                Err(problem) => wrong.push(Wrong {
+                    file: MODULES.place(name, TYPES),
+                    problem,
+                    open: false,
+                }),
+            }
+        }
+        for (name, own) in [("modules", modules), ("intent", intents), ("inputs", given)] {
+            if !own.is_empty() {
+                tables.insert(name.into(), own.into());
+            }
+        }
+        if let Some(policy) = advisories {
+            let policy = ["strict", "warn", "skip"][policy];
+            tables.insert("external".into(), table([("policy", policy.into())]).into());
         }
         let mut transitions = Table::new();
         for (name, sheet) in self.of(TRANSITIONS.folder) {
@@ -380,12 +417,12 @@ fn access(name: &str, sheet: &Sheet) -> Table {
     all
 }
 
-/// A record whose fields are whole numbers, as the types beside a transition have
-/// them: its name, its line and the names of its fields.
-type Numbers = (String, usize, Vec<String>);
+/// A record of the types beside a form: its name, its line, and the name and the type
+/// of each field.
+type Record = (String, usize, Vec<(String, String)>);
 
-fn numbers(text: &str) -> Result<Vec<Numbers>, Problem> {
-    let shown = "Write each record as State(free Int, held Int), with its name in front and Int fields alone.";
+/// `shown` is what such a file looks like, for whoever wrote another one.
+fn records(text: &str, shown: &'static str, type_: fn(&str) -> bool) -> Result<Vec<Record>, Problem> {
     let mut found = Vec::new();
     let mut rest = text;
     loop {
@@ -403,21 +440,81 @@ fn numbers(text: &str) -> Result<Vec<Numbers>, Problem> {
         let (name, after) = own.split_once('(').ok_or_else(wrong)?;
         let (fields, after) = after.split_once(')').ok_or_else(wrong)?;
         let field = |text: &str| {
-            let own = text.trim().strip_suffix(" Int")?.trim_end();
-            super::service_name(own).then(|| own.to_owned())
+            let (own, of) = text.trim().split_once(' ')?;
+            let of = of.trim();
+            (super::service_name(own) && type_(of)).then(|| (own.to_owned(), of.to_owned()))
         };
         let fields = fields.split(',').map(field).collect::<Option<Vec<_>>>();
-        if !super::nominal(name) || found.iter().any(|(known, ..): &Numbers| known == name) {
+        if !super::nominal(name) || found.iter().any(|(known, ..): &Record| known == name) {
             return Err(wrong());
         }
         let fields = fields.ok_or_else(wrong)?;
-        if let Some(twice) = (1..fields.len()).find(|at| fields[..*at].contains(&fields[*at])) {
-            let why = format!("{name} has two fields with the name {}.", fields[twice]);
+        let same = |at: &usize| fields[..*at].iter().any(|(own, _)| *own == fields[*at].0);
+        if let Some(twice) = (1..fields.len()).find(same) {
+            let why = format!("{name} has two fields with the name {}.", fields[twice].0);
             return Err(problem("U003", line, "", why));
         }
         found.push((name.to_owned(), line, fields));
         rest = after;
     }
+}
+
+/// What one module may do: its own table, and what the form says about each function.
+fn module(sheet: &Sheet) -> (Table, Table) {
+    let mut own = table(["exports", "imports", "grants"].map(|name| (name, list(sheet, name).into())));
+    // Without the key each exported function of an import may be called.
+    if sheet.get("calls") != Some("any") {
+        own.insert("calls".into(), list(sheet, "calls").into());
+    }
+    let (mut intent, mut effects) = (Table::new(), Table::new());
+    for function in sheet.parts() {
+        let field = |name: &str| format!("{function}.{name}");
+        let mut said = Table::new();
+        for name in ["via", "goal"] {
+            if let Some(text) = sheet.get(&field(name)).filter(|text| *text != "none") {
+                said.insert(name.into(), text.into());
+            }
+        }
+        let params = pairs(sheet, &field("params"), |text| text.trim_matches('"').into());
+        if !params.is_empty() {
+            said.insert("params".into(), params.into());
+        }
+        if !said.is_empty() {
+            intent.insert(function.clone(), said.into());
+        }
+        let performed = list(sheet, &field("effects"));
+        if !performed.is_empty() {
+            effects.insert(function.clone(), performed.into());
+        }
+    }
+    if !effects.is_empty() {
+        own.insert("effects".into(), effects.into());
+    }
+    (own, intent)
+}
+
+/// The parameters of functions whose types the contract fixes, from the types beside
+/// the form of the module: FitsInput(party Party, room Room) is about `fits`.
+fn inputs(text: &str) -> Result<Table, Problem> {
+    let shown = "Write the parameters of a function fits as FitsInput(party Party, room Room), each with the name of a type of the project.";
+    let named = |own: &str| {
+        let own = own.split_once('.').map_or(own, |(module, own)| match super::module(module) {
+            true => own,
+            false => "",
+        });
+        super::nominal(own)
+    };
+    let mut found = Table::new();
+    for (name, line, fields) in records(text, shown, named)? {
+        let function = name.strip_suffix("Input").map(super::text_of);
+        let function = function.filter(|own| super::service_name(own) && crate::input_type(own) == name);
+        let Some(function) = function else {
+            return Err(problem("U003", line, "", shown));
+        };
+        let fields = fields.into_iter().map(|(name, of)| format!("{name}:{of}"));
+        found.insert(function, fields.collect::<Vec<_>>().into());
+    }
+    Ok(found)
 }
 
 /// The function of a transition and its table. The types beside the form are the
@@ -435,7 +532,10 @@ fn transition(
     };
     let mut state = None;
     let mut input = None;
-    for (name, line, fields) in numbers(types).map_err(|problem| (TYPES, problem))? {
+    let shown = "Write each record as State(free Int, held Int), with its name in front and Int fields alone.";
+    let records = records(types, shown, |own| own == "Int");
+    for (name, line, fields) in records.map_err(|problem| (TYPES, problem))? {
+        let fields: Vec<_> = fields.into_iter().map(|(name, _)| name).collect();
         let function = name.strip_suffix("Input").map(super::text_of);
         match function.filter(|function| super::service_name(function)) {
             _ if name == "State" => state = Some(fields),

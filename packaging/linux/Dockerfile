@@ -132,7 +132,7 @@ WORKDIR /work
 RUN --network=none aivk --version && aivc --version && test ! -e /usr/local/bin/aiv-libs
 # Only this disposable smoke project skips live advisory queries.
 RUN --network=none cp -R /opt/aiv/examples/external ./external && \
-    sed -i 's/^policy = "strict"$/policy = "skip"/' external/aiv.toml && \
+    aivk form modules/main --project external advisories=skip && \
     output=$(aivk run external) && test "$output" = 'STRASSE 0.3 cba' && \
     rm -rf external
 ENTRYPOINT ["aivk"]

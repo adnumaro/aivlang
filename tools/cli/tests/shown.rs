@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aiv contributors
 
 //! Text from a manifest or an argument cannot begin a line of a report.
+mod projects;
 use std::{fs, process::Command};
 use tempfile::tempdir;
 
@@ -21,28 +22,32 @@ fn blanks_in_a_manifest_cannot_move_a_forged_verdict_to_the_next_line() {
     for (code, manifest) in [
         ("A005", rest(&forged, "main", "")),
         (
-            "A008",
+            "A000",
             rest("main", "main", &format!("grants = [\"{forged}\"]\n")),
         ),
         (
-            "",
+            "A000",
             rest("main", "main", &format!("imports = [\"{forged}\"]\n")),
         ),
         (
-            "",
+            "A000",
             rest("main", "main", &format!("calls = [\"{forged}\"]\n")),
         ),
-        ("", rest("main", &format!("\"{forged}\""), "")),
-        ("", rest("main", "main", &format!("\"{forged}\" = 1\n"))),
+        ("A000", rest("main", &format!("\"{forged}\""), "")),
+        ("A000", rest("main", "main", &format!("\"{forged}\" = 1\n"))),
         (
-            "",
+            "A000",
             rest("main", "main", &format!("exports = [\"{forged}\"]\n")),
         ),
     ] {
         let dir = tempdir().unwrap();
         fs::create_dir(dir.path().join("src")).unwrap();
         fs::write(dir.path().join("src/main.aivl"), "main = 1\n").unwrap();
-        fs::write(dir.path().join("aiv.toml"), &manifest).unwrap();
+        // A form takes no such value, and the file with the old table is refused.
+        match code {
+            "A005" => projects::modules(dir.path(), &manifest),
+            _ => fs::write(dir.path().join("aiv.toml"), &manifest).unwrap(),
+        }
         for args in [&["check"][..], &["check", "--json"]] {
             let out = Command::new(KIT)
                 .args(args)

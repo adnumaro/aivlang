@@ -370,7 +370,7 @@ pub fn found(bytes: &[u8]) -> Option<Found> {
         match known && sheet.accept(name, value.as_deref()).is_some() {
             true => held.push((name.clone(), value.as_deref())),
             // No Kit has ever had such a name or such a value.
-            false if !worded(name) || !value.as_deref().is_none_or(plain_text) => return None,
+            false if !worded(name) || !value.as_deref().is_none_or(|text| plain_text(text, true)) => return None,
             false => gone.push((name.clone(), value.clone())),
         }
     }

@@ -1,5 +1,6 @@
 //! A program can be unfinished on purpose. The Kit writes what is known, the author
 //! fills the holes, and nothing with a hole is ever built.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -26,7 +27,7 @@ const TYPES: &str = "main!Print = Order(id: \"a\", stage: Paid) |> label print
 fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    projects::modules(&dir.path(), &manifest);
     if manifest.contains("[modules.domain]") {
         fs::write(dir.path().join("src/domain.aivl"), DOMAIN).unwrap();
     }

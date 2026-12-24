@@ -20,11 +20,8 @@ It leaves the new program in `bin/javascript/aivk`, next to the other one. In th
 
 A client is pure. It has no grants, and it does not import any module of Aiv. Other code draws the page and stores data, and calls our functions to know what to do. Here is a small shopping cart:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["add", "empty", "main"]
+```forms
+aivk form modules/main exports=add,empty,main
 ```
 
 ```aiv main
@@ -76,13 +73,8 @@ The client [computes a value once](what-is-computed-and-when.md#on-the-other-tar
 
 A program that prints or reads the clock is refused:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console"]
-grants = ["Print"]
+```forms
+aivk form modules/main exports=main imports=aiv/console grants=Print
 ```
 
 ```aiv main
@@ -99,11 +91,8 @@ J001 · Client module main must use only pure project modules without grants or 
 
 Integers have a limit in JavaScript. Aiv refuses a number in the source that would lose precision:
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
+```forms
+aivk form modules/main exports=main
 ```
 
 ```aiv main

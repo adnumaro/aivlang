@@ -3,7 +3,7 @@
 mod contract;
 mod emit;
 
-use crate::{Diagnostic, EXT, MANIFEST, compose, operation, project, runtime, witness};
+use crate::{Diagnostic, EXT, compose, contract::Contracts, operation, project, runtime, witness};
 use aiv_transition::show;
 use contract::{Input, Plan};
 use serde_json::json;
@@ -90,13 +90,14 @@ impl Project {
             }
             header.push_str(&input.ty);
         }
-        let mut manifest =
-            format!("entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"{op}\"]\n");
+        let mut main = vec![format!("exports=main, {op}")];
+        let mut forms = Vec::new();
         let body = emit::body(plan, None);
         let mut sources =
             BTreeMap::from([("main".into(), format!("main = Nil\n\n{header} = {body}\n"))]);
         if !types.is_empty() {
-            manifest.push_str("imports = [\"domain\"]\n\n[modules.domain]\nexports = []\n");
+            main.push("imports=domain".into());
+            forms.push(crate::contract::begun("modules/domain", &["exports=none".into()]));
             let mut domain = String::new();
             for (name, values) in types {
                 let variants = values
@@ -108,11 +109,18 @@ impl Project {
             }
             sources.insert("domain".into(), domain);
         }
+        forms.push(crate::contract::begun("modules/main", &main));
+        let forms = forms.into_iter().collect();
+        let contracts = Contracts::new("entry = \"main\"\n".into(), forms);
+        let manifest = contracts.config(false).expect("forms of the Kit");
         project::drop_needless(&manifest, &mut sources);
         Self {
             manifest,
             sources,
-            beside: Default::default(),
+            beside: project::Beside {
+                contracts,
+                ..Default::default()
+            },
             product: None,
             decision: None,
         }
@@ -174,7 +182,7 @@ impl Project {
         if let Some(text) = &self.decision {
             file("decision.json", text)?;
         }
-        file(MANIFEST, &self.manifest)
+        self.beside.contracts.write(root)
     }
 }
 

@@ -19,8 +19,9 @@
   "effects": {"review.main": []},
   "entry": "review",
   "modules": {
-    "domain": {"exports": [], "grants": [], "imports": []},
+    "domain": {"calls": [], "exports": [], "grants": [], "imports": []},
     "review": {
+      "calls": [],
       "exports": ["main"],
       "grants": [],
       "imports": ["aiv/protocol", "domain"]

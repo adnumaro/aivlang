@@ -9,13 +9,6 @@ A board has columns, and each card is in one of them. The types are ordinary lis
 ```toml
 entry = "board"
 
-[modules.board]
-exports = ["main"]
-imports = ["aiv/tx", "domain"]
-
-[modules.domain]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -23,6 +16,11 @@ key_env = "AIV_BOARD_KEY"
 
 [postgres]
 role = "aiv_board"
+```
+
+```forms
+aivk form modules/board exports=main imports=aiv/tx,domain
+aivk form modules/domain exports=none
 ```
 
 ```aiv domain
@@ -104,13 +102,6 @@ The whole board is one record with one version. It is simple, and every change s
 ```toml
 entry = "board"
 
-[modules.board]
-exports = ["main"]
-imports = ["aiv/tx", "domain"]
-
-[modules.domain]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -118,6 +109,11 @@ key_env = "AIV_BOARD_KEY"
 
 [postgres]
 role = "aiv_board"
+```
+
+```forms
+aivk form modules/board exports=main imports=aiv/tx,domain
+aivk form modules/domain exports=none
 ```
 
 ```aiv domain

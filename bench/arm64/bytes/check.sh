@@ -7,13 +7,8 @@ dir=$(mktemp -d "$PWD/target/bytes-check.XXXXXX")
 trap 'rm -r "$dir"' EXIT
 mkdir -p "$dir/src"
 cp bench/arm64/bytes/main.aivl "$dir/src/"
-cat > "$dir/aiv.toml" <<'END'
-entry = "main"
-[modules.main]
-imports = ["aiv/console","aiv/text"]
-exports = ["main"]
-grants = ["Print"]
-END
+echo 'entry = "main"' > "$dir/aiv.toml"
+bin/aivk form modules/main --project "$dir" exports=main imports=aiv/console,aiv/text grants=Print
 
 # Each row is label, UTF-8 bytes, Unicode scalars. All three Latin rows
 # have 2048 scalars, even as the last scalar crosses the 4096-byte limit.
@@ -57,12 +52,8 @@ echo 'OTP and ARM64 passed 27 UTF-8 byte and scalar checks including 4095, 4096 
 
 # Check the public spelling and type on both targets with no grants.
 mkdir -p "$dir/rejected/src"
-cat > "$dir/rejected/aiv.toml" <<'END'
-entry = "main"
-[modules.main]
-imports = ["aiv/json","aiv/text"]
-exports = ["main"]
-END
+echo 'entry = "main"' > "$dir/rejected/aiv.toml"
+bin/aivk form modules/main --project "$dir/rejected" exports=main imports=aiv/json,aiv/text
 for expression in 'text.bytes(42)' 'text.byte_size("")' 'json.bytes("")'; do
     printf 'main = %s\n' "$expression" > "$dir/rejected/src/main.aivl"
     for target in otp arm; do

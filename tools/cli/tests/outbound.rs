@@ -15,13 +15,13 @@ mod projects;
 use projects::KIT;
 
 const SECRET: &str = "synthetic-credential-7f3a";
-const MANIFEST: &str = include_str!("../../../examples/outbound/aiv.toml");
+const MANIFEST: &str = include_str!("projects/outbound.toml");
 const ORDERS: &str = include_str!("../../../examples/outbound/src/orders.aivl");
 const MAIN: &str = include_str!("../../../examples/outbound/src/main.aivl");
 
 fn project(manifest: &str, orders: &str, main: &str) -> TempDir {
     let dir = projects::example("outbound");
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    projects::modules(&dir.path(), &manifest);
     fs::write(dir.path().join("src/orders.aivl"), orders).unwrap();
     fs::write(dir.path().join("src/main.aivl"), main).unwrap();
     dir

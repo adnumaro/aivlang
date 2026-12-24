@@ -114,12 +114,25 @@ pub fn refill(root: &Path, form: &str, listing: &str) {
     fill(root, form, &listing.lines().collect::<Vec<_>>());
 }
 
+/// Write one file of a project, and aiv.toml with the forms of its tables.
+#[track_caller]
+pub fn write(root: impl AsRef<Path>, file: &str, text: impl AsRef<str>) {
+    let (root, text) = (root.as_ref(), text.as_ref());
+    if file == "aiv.toml" {
+        return modules(root, text);
+    }
+    let path = root.join(file);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
 /// Write a project from the tables that the Kit makes of its forms. A test can state
 /// many projects by one text with a change, and the Kit still reads real forms: this
 /// fills one for each contract in the text. aiv.toml gets the rest. The sources have to
 /// be there, because a form has the name of the record that `main` decides about.
 #[track_caller]
-pub fn manifest(root: &Path, text: &str) {
+pub fn manifest(root: impl AsRef<Path>, text: impl AsRef<str>) {
+    let (root, text) = (root.as_ref(), text.as_ref());
     offered(root, text).unwrap_or_else(|issue| panic!("{issue}\n{text}"));
 }
 
@@ -127,12 +140,46 @@ pub fn manifest(root: &Path, text: &str) {
 /// the issue is the one that `aivk form` shows.
 #[track_caller]
 pub fn offered(root: &Path, text: &str) -> Result<(), serde_json::Value> {
-    let (config, forms) = split(root, text);
-    let _ = fs::remove_file(root.join("aiv.toml"));
-    fs::write(root.join("aiv.toml"), config).unwrap();
     for folder in ["access", "web", "queries", "collections", "records", "pages", "queue", "visible"] {
         let _ = fs::remove_dir_all(root.join("contracts").join(folder));
     }
+    tried(root, text)
+}
+
+/// Write aiv.toml and the form of each module in the text. The other contracts that the
+/// project has stay.
+#[track_caller]
+pub fn modules(root: impl AsRef<Path>, text: impl AsRef<str>) {
+    let (root, text) = (root.as_ref(), text.as_ref());
+    tried(root, text).unwrap_or_else(|issue| panic!("{issue}\n{text}"));
+}
+
+/// aiv.toml as somebody wrote it, without the tables of its modules.
+fn rest(text: &str) -> String {
+    let own = ["modules", "intent", "inputs", "external"];
+    let mut inside = false;
+    let kept = text.split_inclusive('\n').filter(|line| {
+        if let Some(header) = line.trim_start().strip_prefix('[') {
+            let name = header.trim_start_matches(['[', ' ', '"', '\'']);
+            inside = own.iter().any(|own| {
+                name.strip_prefix(own)
+                    .is_some_and(|rest| rest.starts_with(['.', ']', ' ', '"', '\'']))
+            });
+        }
+        !inside
+    });
+    kept.collect()
+}
+
+/// The same as `modules` for a text that a form can refuse.
+#[track_caller]
+pub fn tried(root: &Path, text: &str) -> Result<(), serde_json::Value> {
+    let (config, forms, types) = split(root, text);
+    let written = rest(text);
+    let same = written.parse::<Table>().ok() == config.parse::<Table>().ok();
+    let _ = fs::remove_file(root.join("aiv.toml"));
+    fs::write(root.join("aiv.toml"), if same { written } else { config }).unwrap();
+    let _ = fs::remove_dir_all(root.join("contracts/modules"));
     for (whole, values) in forms {
         let Some((kind, name)) = form::find(&whole) else {
             let message = format!("{whole} is no name of a form.");
@@ -148,6 +195,9 @@ pub fn offered(root: &Path, text: &str) -> Result<(), serde_json::Value> {
         let to = root.join(kind.place(name, file::AIVF));
         fs::create_dir_all(to.parent().unwrap()).unwrap();
         fs::write(to, file::write(name, &sheet)).unwrap();
+    }
+    for (whole, text) in types {
+        fs::write(root.join(format!("contracts/{whole}.aivl")), text).unwrap();
     }
     Ok(())
 }
@@ -169,7 +219,68 @@ fn words(value: &Value) -> String {
     if all.is_empty() { "none".into() } else { all.join(", ") }
 }
 
-fn split(root: &Path, text: &str) -> (String, Vec<(String, Values)>) {
+/// What each module may do, and what its functions are for. Without calls a module may
+/// call each function that its imports export.
+fn owned(all: &mut Table) -> (Vec<(String, Values)>, Vec<(String, String)>) {
+    let mut take = |name: &str| match all.remove(name) {
+        Some(Value::Table(own)) => own,
+        _ => Table::new(),
+    };
+    let (modules, intent) = (take("modules"), take("intent"));
+    let (inputs, external) = (take("inputs"), take("external"));
+    let (mut forms, mut types) = (Vec::new(), Vec::new());
+    for (module, policy) in &modules {
+        let policy = policy.as_table().unwrap();
+        let mut values = Values::new();
+        for (name, value) in policy.iter().filter(|(name, _)| *name != "effects") {
+            values.push((name.clone(), words(value)));
+        }
+        for (name, start) in [("exports", "none"), ("calls", "any")] {
+            if !policy.contains_key(name) {
+                values.push((name.into(), start.into()));
+            }
+        }
+        let grants = policy.get("grants").map(words).unwrap_or_default();
+        if let Some(policy) = external.get("policy").filter(|_| grants.contains("External")) {
+            values.push(("advisories".into(), policy.as_str().unwrap().into()));
+        }
+        for (function, own) in policy.get("effects").and_then(Value::as_table).into_iter().flatten() {
+            values.push((format!("{function}.effects"), words(own)));
+        }
+        let own = |key: &str| {
+            let (of, function) = key.rsplit_once('.').unwrap();
+            (of == module).then(|| function.to_owned())
+        };
+        for (key, said) in &intent {
+            let Some(function) = own(key) else { continue };
+            for (name, value) in said.as_table().unwrap() {
+                let text = match value {
+                    Value::Table(params) => {
+                        let one = |(name, text): (&String, &Value)| format!("{name} {text}");
+                        params.iter().map(one).collect::<Vec<_>>().join(", ")
+                    }
+                    value => value.as_str().unwrap().to_owned(),
+                };
+                values.push((format!("{function}.{name}"), text));
+            }
+        }
+        let given = inputs.iter().filter_map(|(key, fields)| {
+            let start: String = own(key)?.split('_').map(|word| {
+                let (first, rest) = word.split_at(1);
+                first.to_uppercase() + rest
+            }).collect();
+            Some(format!("{start}Input({})\n", words(fields).replace(':', " ")))
+        });
+        let given: String = given.collect();
+        if !given.is_empty() {
+            types.push((format!("modules/{module}"), given));
+        }
+        forms.push((format!("modules/{module}"), values));
+    }
+    (forms, types)
+}
+
+fn split(root: &Path, text: &str) -> (String, Vec<(String, Values)>, Vec<(String, String)>) {
     let mut all: Table = text.parse().unwrap_or_else(|e| panic!("{e}\n{text}"));
     let mut forms = Vec::new();
     let mut take = |name: &str| all.remove(name).map(|own| own.as_table().unwrap().clone());
@@ -185,12 +296,20 @@ fn split(root: &Path, text: &str) -> (String, Vec<(String, Values)>) {
         let exports = ["main".to_owned()].into_iter().chain(names);
         let exports: Vec<_> = exports.map(Value::from).collect();
         let imports = vec![Value::from("aiv/tx"), Value::from("domain")];
-        let own = Table::from_iter([("exports".into(), exports.into()), ("imports".into(), imports.into())]);
-        let none = Table::from_iter([("exports".into(), Value::Array(Vec::new()))]);
+        // The module domain has types alone, so there is nothing to call.
+        let none = || Value::Array(Vec::new());
+        let own = Table::from_iter([
+            ("calls".into(), none()),
+            ("exports".into(), exports.into()),
+            ("imports".into(), imports.into()),
+        ]);
+        let none = Table::from_iter([("calls".into(), none()), ("exports".into(), none())]);
         let modules = [(service.clone(), own.into()), ("domain".into(), none.into())];
         all.insert("entry".into(), service.into());
         all.insert("modules".into(), Table::from_iter(modules).into());
     }
+    let (own, types) = owned(&mut all);
+    forms.extend(own);
     let entry = all.get("entry").and_then(Value::as_str).unwrap_or("").to_owned();
     let record = |fields: &[&str]| {
         let source = fs::read_to_string(root.join(format!("src/{entry}.aivl")));
@@ -338,7 +457,7 @@ fn split(root: &Path, text: &str) -> (String, Vec<(String, Values)>) {
             all.remove("encryption");
         }
     }
-    (toml::to_string(&all).unwrap(), forms)
+    (toml::to_string(&all).unwrap(), forms, types)
 }
 
 /// The type in the header of a function: of the proposal in main, or of the view.

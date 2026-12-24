@@ -38,8 +38,9 @@ All of them need `just build` and Erlang. A new version, or a change in an examp
 | `built` | What `aivk build` leaves in the file of a program that the Kit corrects. It stands right after the output |
 | `types` | A value and its type on each line. The Kit works out the type again |
 | `values` | Expressions, one on each line. All of them have to be `True` |
-| `toml` | The `aiv.toml` for the programs below it. Without one, a program runs with `aivk single` |
-| `aiv NAME` | The module `NAME` of that project |
+| `toml` | The `aiv.toml` for the programs below it. Without it and without `forms`, a program runs with `aivk single` |
+| `forms` | The `aivk form` commands that fill the forms of that project. Without a `toml` block before it, the project starts in `main` |
+| `aiv NAME` | The module `NAME` of that project. `aiv contracts/modules/NAME` holds the types beside the form of a module |
 | `run` | Commands that run in order, in one folder for the whole page. The project is in `shop`, and `aiv main` writes its entry. `$AIV` is the repository. `BASE`, `ID`, `REVISION`, `DIGEST` and `PUBLIC` take their value from the answer before |
 | `live` | The same as `run`, while `aivk dev shop` serves the project on a disposable PostgreSQL. `$url`, `$owner` and the other names come from its answer. `KEY` is the last key in the answer before |
 | `json FILE`, `text FILE`, `toml FILE` | A file that the commands use |

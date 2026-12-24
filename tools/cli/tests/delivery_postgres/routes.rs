@@ -15,7 +15,7 @@ fn shop(text: String) -> String {
     // The entry: a paid order may ask for its shipment, once.
     .swap("follows old next =\n", "follows old next = case old\n  Confirmed -> next == Shipping\n  Shipping -> next == Shipped || next == Lost\n  Shipped -> False\n  Lost -> False\n  _ -> pays(old,next)\n\npays old next =\n")
     .swap("search key _p Payment", "ship key p Payment = PlaceInput(key: Key(key),order: Slip(p.order),units: 1)\n\nshipped p result Outcome(Parcel,Nil) = case result\n  Answered(reply: Parcel(id, ..), ..) -> Payment(..p, stage: Shipped, reason: id)\n  Refused(..) -> Payment(..p, stage: Lost)\n  Unsent(_) -> Payment(..p, stage: Lost)\n  outbound.Unknown(..) -> Payment(..p, stage: Lost)\n\nsearch key _p Payment")
-    .swap("imports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\",", "imports = [\"aiv/outbound/gateway\", \"aiv/outbound/warehouse\", \"domain\"]\nexports = [\"ship\", \"shipped\", \"charge\",")
+    .swap("exports=charge, charged, found, search\nimports=aiv/outbound/gateway, domain\n", "exports=charge, charged, found, search, ship, shipped\nimports=aiv/outbound/gateway, aiv/outbound/warehouse, domain\n")
     .swap("Pending.settle=adapter.charged\n", &format!("Pending.settle=adapter.charged\n{}\n", SHIPS.join("\n")))
 }
 

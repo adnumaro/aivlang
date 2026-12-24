@@ -1,5 +1,6 @@
 //! The compact operation card travels in a ticket. The author can request
 //! the full API lesson separately, without changing the ticket or project.
+mod projects;
 use serde_json::Value;
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -12,7 +13,7 @@ name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inp
 fn project(manifest: &str, sources: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    projects::modules(&dir.path(), &manifest);
     for (name, source) in sources {
         fs::write(dir.path().join("src").join(name), source).unwrap();
     }

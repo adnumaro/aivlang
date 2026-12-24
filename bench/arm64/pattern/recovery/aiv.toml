@@ -1,5 +1,1 @@
 entry = "gate"
-
-[modules.gate]
-imports = ["aiv/json","aiv/text"]
-exports = ["main"]

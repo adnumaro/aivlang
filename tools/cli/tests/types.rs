@@ -1,4 +1,5 @@
 //! Aiv declares every type in one form, and a type follows its name after a space.
+mod projects;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -21,7 +22,7 @@ const POINT: &str = "Point(x Int, y Int)\n";
 fn project(domain: &str, main: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(dir.path().join("aiv.toml"), POLICY).unwrap();
+    projects::modules(&dir.path(), &POLICY);
     fs::write(dir.path().join("src/domain.aivl"), domain).unwrap();
     fs::write(dir.path().join("src/main.aivl"), main).unwrap();
     dir
@@ -369,7 +370,7 @@ count stage = case stage
     let project = |main: &str| {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("src")).unwrap();
-        fs::write(dir.path().join("aiv.toml"), policy).unwrap();
+        projects::modules(&dir.path(), &policy);
         fs::write(dir.path().join("src/chapter.aivl"), CHAPTER).unwrap();
         fs::write(dir.path().join("src/main.aivl"), main).unwrap();
         dir
@@ -452,7 +453,7 @@ main!Print =
 fn the_kit_never_builds_an_owned_value() {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    fs::write(dir.path().join("aiv.toml"), "entry = 'main'\n[modules.main]\nexports = ['main']\n[modules.chapter]\nexports = ['ready', 'sample']\n").unwrap();
+    projects::modules(&dir.path(), &"entry = 'main'\n[modules.main]\nexports = ['main']\n[modules.chapter]\nexports = ['ready', 'sample']\n");
     fs::write(dir.path().join("src/main.aivl"), "main = Nil\n").unwrap();
     fs::write(dir.path().join("src/chapter.aivl"), "Reviewed(key String, author String)\nsample = Reviewed(key: \"a\", author: \"ana\")\nready who item Reviewed =\n  who == item.author -> False\n  _ -> item.key != \"\"\n").unwrap();
     let cases = r#"[{"operation":"chapter.ready","actor":"who","author":"item.author","cases":[{"name":"a","actor":"bo","author":"ana","given":{"item":{"key":"forged"}},"expect":true}]}]"#;
@@ -523,7 +524,7 @@ fn an_owned_type_is_closed_in_every_position() {
                 format!("{TYPES}{HELP}{OWNER}{main}"),
             ),
         };
-        fs::write(dir.path().join("aiv.toml"), policy).unwrap();
+        projects::modules(&dir.path(), &policy);
         fs::write(dir.path().join("src/main.aivl"), source).unwrap();
         if outside {
             fs::write(

@@ -6,16 +6,8 @@ Add decimal numbers exactly.
 
 A `Float` cannot hold `0.1` exactly, and a sum of prices shows it sooner or later. This module works with numbers written as strings. It uses the Elixir package `decimal`, and the guide on [Gleam and Elixir packages](gleam-and-elixir-packages.md) explains how to install it.
 
-```toml
-entry = "main"
-
-[modules.main]
-exports = ["main"]
-imports = ["aiv/console", "aiv/external/decimal"]
-grants = ["External", "Print"]
-
-[external]
-policy = "skip"
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/external/decimal grants=External,Print advisories=skip
 ```
 
 ```aiv

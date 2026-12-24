@@ -16,11 +16,13 @@ stage() {
     mkdir -p "$dir/$1/src"
     cp bench/ui/activation/src/domain.aivl "$dir/$1/src/"
     cp "bench/escapes/ui/$1.aivl" "$dir/$1/src/app.aivl"
-    printf 'entry = "app"\n\n[modules.app]\nimports = ["ui", "compose", "design", "layout", "domain"]\nexports = ["main", "start", "view", "draw", "receive"%s]\n\n[modules.domain]\nexports = []\n' "${2:-}" > "$dir/$1/aiv.toml"
+    echo 'entry = "app"' > "$dir/$1/aiv.toml"
+    bin/aivk form modules/app --project "$dir/$1" "exports=main,start,view,draw,receive${2:-}" imports=ui,compose,design,layout,domain calls=any >/dev/null
+    bin/aivk form modules/domain --project "$dir/$1" exports=none >/dev/null
     bash packages/ui/install.sh "$dir/$1" >/dev/null
 }
 
-stage thin ', "told"'
+stage thin ,told
 bin/javascript/aivk build "$dir/thin" --target javascript >/dev/null
 node packages/ui/web/pack.mjs "$dir/thin" bench/ui/activation/edges/profile.json "$dir/thin/index.html" --bare >/dev/null
 # The key of the control, its size and the screen.

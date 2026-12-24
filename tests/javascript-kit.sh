@@ -9,7 +9,7 @@ trap 'exit 1' HUP INT TERM
 project="$work/browser client"
 dest="$work/javascript kit"
 mkdir "$project" "$work/empty"
-cp -R examples/selector/aiv.toml examples/selector/src "$project/"
+cp -R examples/selector/aiv.toml examples/selector/contracts examples/selector/src "$project/"
 bash packages/ui/install.sh "$project" --components
 test ! -e "$project/src/layout.aivl"
 

@@ -1,14 +1,15 @@
+mod projects;
 use std::{fs, process::Command};
 
 const SOURCE: &str = include_str!("../../../examples/stream/src/main.aivl");
-const MANIFEST: &str = include_str!("../../../examples/stream/aiv.toml");
+const MANIFEST: &str = include_str!("projects/stream.toml");
 
 fn check(source: &str, manifest: &str, code: &str) -> serde_json::Value {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/main.aivl"), source).unwrap();
-    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    projects::modules(&root, &manifest);
     let output = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .args(["check", "--json"])
         .arg(root)
@@ -64,7 +65,7 @@ fn restricted_call_sites_do_not_open_the_general_callback_boundary() {
         unapproved["message"]
             .as_str()
             .unwrap()
-            .contains("main does not import aiv/flow. An operator adds it"),
+            .contains("main does not import aiv/flow."),
         "{unapproved}"
     );
     check(
@@ -93,7 +94,7 @@ fn named_steps_do_not_bypass_the_callers_list_of_permitted_calls() {
         } else {
             policy.clone()
         };
-        fs::write(root.join("aiv.toml"), manifest).unwrap();
+        projects::modules(&root, &manifest);
         let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
             .arg("check")
             .arg(root)

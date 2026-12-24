@@ -310,7 +310,7 @@ fn an_exported_decision_that_receives_the_actor_needs_cases() {
             "[modules.rule]\nexports = ['main', 'other']",
         );
         let app = decision(&format!("{SENSIBLE}\n{extra}"));
-        fs::write(app.path().join("aiv.toml"), manifest).unwrap();
+        projects::modules(app.path(), &manifest);
         app
     };
     // The case file names who.name, so the same record holds the actor here.
@@ -445,11 +445,11 @@ fn a_new_effect_grant_differs_from_the_approved_project() {
     assert_eq!(report["authority"]["status"], "same_as_baseline");
     let wider = RULE.replace("['Print']", "['Print', 'Read']");
     let app = decision(SENSIBLE);
-    fs::write(app.path().join("aiv.toml"), &wider).unwrap();
+    projects::modules(app.path(), &wider);
     let error = check(app.path(), EXPENSES, Some(base.path()), Some("K005"));
     assert_eq!(
         error["details"]["changes"],
-        json!([{"setting":"modules.app.grants","before":["Print"],"after":["Print","Read"]}])
+        json!([{"setting":"modules/app.grants","before":["Print"],"after":["Print","Read"]}])
     );
     // Without an approved project the report claims no comparison.
     let report = check(app.path(), EXPENSES, None, None);
@@ -1014,7 +1014,7 @@ mod records {
         let settings: Vec<_> = added.iter().map(|row| &row["setting"]).collect();
         assert_eq!(
             settings,
-            ["modules.project.exports", "records/tasks.update.reopen"]
+            ["modules/project.exports", "records/tasks.update.reopen"]
         );
     }
 
@@ -1031,22 +1031,22 @@ mod records {
             (
                 "imports = [\"domain\"]",
                 "imports = [\"domain\", \"aiv/list\"]",
-                "modules.project.imports",
+                "modules/project.imports",
             ),
             (
                 "imports = [\"domain\"]",
                 "imports = [\"domain\"]\ncalls = []",
-                "modules.project.calls",
+                "modules/project.calls",
             ),
             (
                 "[modules.domain]\nexports = []",
                 "[modules.domain]\nexports = []\ngrants = [\"Read\"]",
-                "modules.domain.grants",
+                "modules/domain.grants",
             ),
             (
                 "\"approve\"]",
                 "\"approve\", \"open\"]",
-                "modules.project.exports",
+                "modules/project.exports",
             ),
             (
                 "role = \"aiv_records\"",

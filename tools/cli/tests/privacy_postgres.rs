@@ -2,6 +2,7 @@
 //! A protected reply resolves its value from PostgreSQL, never from the caller.
 #![cfg(unix)]
 
+mod projects;
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -91,9 +92,7 @@ impl Fixture {
             "main viewer email = privacy.reply(viewer,email)\n",
         )
         .unwrap();
-        fs::write(
-            root.join("aiv.toml"),
-            format!(
+        projects::modules(&root, &format!(
                 r#"entry = "main"
 [modules.main]
 exports = ["main"]
@@ -105,9 +104,7 @@ key_env = "AIV_SECRET"
 [postgres]
 role = "{role}"
 "#
-            ),
-        )
-        .unwrap();
+            ));
         let alice = random_hex();
         let bob = random_hex();
         let tokens = json!({ (digest(&alice)): "alice", (digest(&bob)): "bob" });

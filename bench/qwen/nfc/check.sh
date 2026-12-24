@@ -29,7 +29,7 @@ mkdir "$stage/src"
 rustc --edition 2021 bench/qwen/nfc/data.rs -o "$stage/pack"
 "$stage/pack" "$cache" "$stage"
 cmp "$stage/nfc_data.aivl" examples/qwen/src/nfc_data.aivl
-cp bench/qwen/nfc/aiv.toml "$stage/"
+cp -R bench/qwen/nfc/{aiv.toml,contracts} "$stage/"
 cp examples/qwen/src/{weights,nfc,nfc_data}.aivl bench/qwen/nfc/conformance.aivl "$stage/spec.aivl" "$stage/src/"
 PATH="" "$kit" build "$stage" --target aarch64-linux --freestanding
 pull=missing

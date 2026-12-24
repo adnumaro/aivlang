@@ -1,4 +1,5 @@
 //! These tests need OTP. They run without the Gleam CLI.
+mod projects;
 use std::{fs, path::Path, process::Command};
 use tempfile::tempdir;
 const CLI: &str = env!("CARGO_BIN_EXE_aivk");
@@ -55,15 +56,11 @@ fn clock_and_pipelines_on_beam() {
     let dir = tempdir().unwrap();
     let path = dir.path();
     fs::create_dir(path.join("src")).unwrap();
-    fs::write(
-        path.join("aiv.toml"),
-        r#"entry = "example"
+    projects::modules(&path, &r#"entry = "example"
 [modules.example]
 imports = ["aiv/console", "aiv/clock"]
 exports = ["main"]
-grants = ["Clock","Print"]"#,
-    )
-    .unwrap();
+grants = ["Clock","Print"]"#);
     fs::write(
         path.join("src/example.aivl"),
         r#"main!Clock,Print = clock.now() > 0 |> status print

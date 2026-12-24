@@ -17,6 +17,7 @@
 //! D is about two signed states of a contract. Its test comes with the review.
 //!
 //! The numbers are the same in every run. `AIV_STORIES=N` tells N times as many.
+mod projects;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -249,7 +250,7 @@ fn project() -> TempDir {
     for folder in ["src", "samples", "contracts/outbound"] {
         fs::create_dir_all(dir.path().join(folder)).unwrap();
     }
-    fs::write(dir.path().join("aiv.toml"), MANIFEST).unwrap();
+    projects::modules(&dir.path(), &MANIFEST);
     fs::write(
         dir.path().join("src/main.aivl"),
         "main!Print = print(\"x\")\n",
@@ -674,7 +675,7 @@ fn way_back(root: &Path, told: &str) {
         .replace("told State, ", "")
         .replace("text String", "note String");
     for (file, text) in [(TYPES, less.as_str()), ("aiv.toml", MANIFEST)] {
-        fs::write(away.join(file), text).unwrap();
+        projects::write(away, file, text);
     }
     let listing = run(away, &["form", "outbound/shop"]);
     if !listing.ok {
@@ -863,7 +864,7 @@ fn stories(seed: u64) -> [usize; 3] {
         fs::write(root.join(TYPES), GOOD).unwrap();
         let anew = |told: &mut String| {
             for (file, text) in [(TYPES, GOOD), (SAMPLES, ""), ("aiv.toml", MANIFEST)] {
-                fs::write(root.join(file), text).unwrap();
+                projects::write(root, file, text);
             }
             let _ = fs::remove_file(root.join(FORM));
             let said = kit(root, &[&["form", "outbound/shop"], &FILLED[..]].concat());
@@ -918,7 +919,8 @@ fn stories(seed: u64) -> [usize; 3] {
                         "\n[encryption]\nkey_env = \"SHOP_KEY\"\n",
                         "\n[broken",
                     ]);
-                    fs::write(root.join("aiv.toml"), format!("{MANIFEST}{beside}")).unwrap();
+                    let text = format!("entry = \"main\"\n{beside}");
+                    fs::write(root.join("aiv.toml"), text).unwrap();
                     told += &format!("\naiv.toml {beside:?}");
                 }
                 _ => {
@@ -1263,7 +1265,7 @@ fn the_compiler_reads_the_types_of_a_contract() {
     let dir = project();
     let root = dir.path();
     let policy = format!("{MANIFEST}\n[modules.data]\nexports = []\nimports = [\"main\"]\n");
-    fs::write(root.join("aiv.toml"), policy).unwrap();
+    projects::modules(&root, &policy);
     complete(root, &ONE);
     let own = "Reply(id String)\n";
     let large: String = (0..3)
@@ -1304,14 +1306,14 @@ fn the_compiler_reads_the_types_of_a_contract() {
         fs::write(root.join("src/data.aivl"), &source).unwrap();
         // The contract is not there while the compiler is asked.
         let aside = root.join("aside");
-        fs::rename(root.join("contracts"), &aside).unwrap();
+        fs::rename(root.join("contracts/outbound"), &aside).unwrap();
         let module = kit(root, &["check", ".", "--json"]);
         let module: Value = match module.ok {
             true => json!({"code":""}),
             false => serde_json::from_str(&module.err).unwrap(),
         };
         fs::remove_file(root.join("src/data.aivl")).unwrap();
-        fs::rename(aside, root.join("contracts")).unwrap();
+        fs::rename(aside, root.join("contracts/outbound")).unwrap();
         fs::write(root.join(TYPES), &source).unwrap();
         let form = fs::read(root.join(FORM)).unwrap();
         if sends {
@@ -1322,13 +1324,9 @@ fn the_compiler_reads_the_types_of_a_contract() {
             });
         }
         // Without this module the manifest names one that is not there.
-        fs::write(root.join("aiv.toml"), MANIFEST).unwrap();
+        projects::modules(&root, &MANIFEST);
         let judged = check(root);
-        fs::write(
-            root.join("aiv.toml"),
-            format!("{MANIFEST}\n[modules.data]\nexports = []\nimports = [\"main\"]\n"),
-        )
-        .unwrap();
+        projects::modules(&root, &format!("{MANIFEST}\n[modules.data]\nexports = []\nimports = [\"main\"]\n"));
         fs::write(root.join(FORM), form).unwrap();
         let compiler = module["code"].as_str().unwrap();
         let told = format!("{text}\n{compiler} {:?}", judged.lines);
@@ -1974,7 +1972,7 @@ fn a_reply_of_each_accepted_type_arrives_as_it_was_sent() {
             "{MANIFEST}\n[modules.shop_test]\nexports = {}\ngrants = [\"Http<shop>\"]\n",
             json!(exports)
         );
-        fs::write(root.join("aiv.toml"), policy).unwrap();
+        projects::modules(&root, &policy);
         let built = kit(root, &["build", "."]);
         assert!(built.ok, "{}\n{types}", built.all());
         let seen = answered(root, sent, &types);
@@ -2174,7 +2172,7 @@ fn no_name_of_an_author_means_something_to_the_host() {
                         "{MANIFEST}\n[modules.shop_test]\nexports = {}\ngrants = [\"Http<shop>\"]\n",
                         json!(exports)
                     );
-                    fs::write(root.join("aiv.toml"), policy).unwrap();
+                    projects::modules(&root, &policy);
                     let built = kit(root, &["build", "."]);
                     assert!(built.ok, "{}", built.all());
                     let seen = answered(root, sent, &types);

@@ -16,7 +16,8 @@ build_case() {
     local name=$1 compiler=$2 suffix=$3
     local project="$out/$name"
     mkdir -p "$project/src"
-    sed 's@"aiv/console"@"aiv/json","aiv/console"@' "$root/examples/arm64/aiv.toml" > "$project/aiv.toml"
+    cp -R "$root/examples/arm64/"{contracts,aiv.toml} "$project/"
+    "$after" form modules/main --project "$project" imports+=aiv/json
     {
         cat "$root/bench/arm64/kernels.aivl"
         echo

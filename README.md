@@ -68,11 +68,11 @@ The [entry point](examples/intent/src/main.aivl) of the example supplies the dra
 run request!Read<chapters>,Write<chapters> = chapters.commit(request)
 ```
 
-**At compile time**, the [policy](examples/intent/aiv.toml) lets the service call only `commit`. It cannot issue a request for another chapter or change the draft.
+**At compile time**, the contract of the service lets it call only `commit`. It cannot issue a request for another chapter or change the draft.
 
 **At execution time**, the store checks the current revision, records a successful request once and returns the same receipt on retry.
 
-`./bin/aivk context narrative/publish examples/intent --json` lists every call that the service can make. The guide on [modules and permissions](docs/guide/pages/modules-and-permissions.md) explains the policy.
+`./bin/aivk context narrative/publish examples/intent --json` lists every call that the service can make. `./bin/aivk form modules/narrative/publish --project examples/intent` lists what its form allows, and the guide on [modules and permissions](docs/guide/pages/modules-and-permissions.md) explains it.
 
 ## Try one scoped change
 

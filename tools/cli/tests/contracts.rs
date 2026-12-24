@@ -6,6 +6,7 @@
 //! `delivery_postgres` run the live outcomes from the same kinds of file.
 // Only the server Kit has the queue, so another one leaves some of these unused.
 #![cfg_attr(not(feature = "server"), allow(dead_code))]
+mod projects;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -51,6 +52,9 @@ const FILES: [(&str, &str); 7] = files![
 const FORMS: &[u8] = include_bytes!("contracts/outbound/gateway.aivf");
 const QUEUED: &[u8] = include_bytes!("../../../examples/gateway/contracts/queue/payment.aivf");
 
+/// A module that a test adds.
+const OTHER: &str = "contracts/modules/other.aivf";
+
 fn project() -> TempDir {
     let dir = tempdir().unwrap();
     for name in ["src", "samples", "contracts/outbound", "contracts/queue"] {
@@ -61,6 +65,8 @@ fn project() -> TempDir {
     }
     fs::write(dir.path().join(FORM), FORMS).unwrap();
     fs::write(dir.path().join(QUEUE), QUEUED).unwrap();
+    let modules = Path::new("../../examples/gateway/contracts/modules");
+    projects::copy(modules, &dir.path().join("contracts/modules"));
     dir
 }
 
@@ -86,7 +92,12 @@ fn listed(root: &Path) -> String {
 /// Change a text, or fill the fields that `to` names, with | between them.
 #[track_caller]
 fn edit(root: &Path, file: &str, from: &str, to: &str) {
-    for (own, form) in [(FORM, "outbound/gateway"), (QUEUE, "queue/payment")] {
+    let forms = [
+        (FORM, "outbound/gateway"),
+        (QUEUE, "queue/payment"),
+        (OTHER, "modules/other"),
+    ];
+    for (own, form) in forms {
         if file == own {
             return set_in(root, form, &to.split('|').collect::<Vec<_>>());
         }
@@ -576,7 +587,7 @@ fn catalogue(body: &str, recorded: bool) -> TempDir {
         (TYPES, CATALOGUE),
         (SAMPLES, sample.as_str()),
     ] {
-        fs::write(root.join(file), text).unwrap();
+        projects::write(root, file, text);
     }
     let given = [
         "host=localhost",
@@ -2036,7 +2047,7 @@ fn the_example_of_a_call_checks_as_it_stands() {
         let out = kit(&["form", &name, "--use", "--project"], root);
         let text = String::from_utf8(out.stdout).unwrap();
         let (grant, program) = text.split_once('\n').unwrap();
-        assert!(grant.contains("grants = [\"Http<gateway>\"]"), "{grant}");
+        assert!(grant.contains("'grants+=Http<gateway>'"), "{grant}");
         for row in ["Answered(", "Refused(", "Unsent(", "Unknown("] {
             let alone = program.matches(&format!("\n  {row}")).count();
             let named = program.matches(&format!("\n  outbound.{row}")).count();
@@ -2062,7 +2073,7 @@ fn the_example_of_a_call_checks_as_it_stands() {
         fs::create_dir(root.join("src")).unwrap();
         // A console program has no queue.
         let _ = fs::remove_dir_all(root.join("contracts/queue"));
-        fs::write(root.join("aiv.toml"), manifest).unwrap();
+        projects::modules(&root, &manifest);
         let main = format!(
             "main!Http<gateway>,Print =\n  result = {call}({given})\n  print(result)\n\n{program}"
         );
@@ -2506,6 +2517,10 @@ fn two_commits_of_a_form_are_compared_by_field() {
 fn no_recorded_reply_writes_the_words_of_the_kit() {
     let dir = tempdir().unwrap();
     let reply = Path::new("../../bench/escapes/filled");
+    projects::copy(
+        &reply.join("contracts/modules"),
+        &dir.path().join("contracts/modules"),
+    );
     for file in [
         "aiv.toml",
         "contracts/outbound/shop.aivf",
@@ -2603,16 +2618,16 @@ fn a_change_of_authority_waits_for_an_approval() {
         ),
         // One more module that may call the provider.
         (
-            "aiv.toml",
-            "[modules.domain]\n",
-            "[modules.other]\ngrants = [\"Http<gateway>\"]\nimports = [\"aiv/outbound/gateway\"]\nexports = [\"one\"]\n\n[modules.domain]\n",
+            OTHER,
+            "",
+            "exports=one|imports=aiv/outbound/gateway|grants=Http<gateway>",
             None,
-            "modules.other.grants",
+            "modules/other.grants",
         ),
     ] {
         let dir = project();
         edit(dir.path(), file, from, to);
-        if field == "modules.other.grants" {
+        if field == "modules/other.grants" {
             fs::write(dir.path().join("src/other.aivl"), "one = 1\n").unwrap();
         }
         // The version is a value of the recorded request too.
@@ -3035,7 +3050,7 @@ fn an_approval_covers_the_program_that_runs() {
     let first = operator.sign(root, "alice");
     let size = fs::metadata(root.join("src/adapter.aivl")).unwrap().len();
     let named = format!(
-        "\nThe program. Open each of these files:\n  aiv.toml · {} bytes\n  contracts/queue/payment.aivf · aivk form queue/payment lists it.\n  src/adapter.aivl · {size} bytes\n",
+        "\nThe program. Open each of these files:\n  aiv.toml · {} bytes\n  contracts/modules/adapter.aivf · aivk form modules/adapter lists it.\n  contracts/modules/domain.aivf · aivk form modules/domain lists it.\n  contracts/modules/payment.aivf · aivk form modules/payment lists it.\n  contracts/queue/payment.aivf · aivk form queue/payment lists it.\n  src/adapter.aivl · {size} bytes\n",
         FILES[0].1.len()
     );
     assert!(first.contains(&named), "{first}");
@@ -3112,22 +3127,12 @@ fn an_approval_covers_the_program_that_runs() {
     }
     // A new module and one that is gone.
     fs::write(root.join("src/extra.aivl"), "one = 1\n").unwrap();
-    edit(
-        root,
-        "aiv.toml",
-        "[modules.domain]",
-        "[modules.extra]\nexports = [\"one\"]\n\n[modules.domain]",
-    );
+    set_in(root, "modules/extra", &["exports=one"]);
     held(operator.run(root, &SEND), "\n  src/extra.aivl · new");
     operator.sign(root, "alice");
     held(operator.run(root, &SEND), "N103");
     fs::remove_file(root.join("src/extra.aivl")).unwrap();
-    edit(
-        root,
-        "aiv.toml",
-        "[modules.extra]\nexports = [\"one\"]\n\n",
-        "",
-    );
+    fs::remove_file(root.join("contracts/modules/extra.aivf")).unwrap();
     held(operator.run(root, &SEND), "src/extra.aivl · gone");
 
     // An author who rewrites the list of files breaks the signature over it.
@@ -3340,11 +3345,8 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
             edit(r, SAMPLES, "\"status\":\"succeeded\"", &status);
         }),
         ("a module", |r, x| {
-            let module = format!(
-                "[modules.{}]\ngrants = [\"Http<gateway>\"]\n\n[encryption]",
-                toml(x)
-            );
-            edit(r, "aiv.toml", "[encryption]", &module);
+            let name = format!("contracts/modules/a{}.aivf", x.replace('/', "_"));
+            fs::write(r.join(name), "x").unwrap();
         }),
     ];
     let key = operator.file("alice");
@@ -3378,7 +3380,7 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
     assert!(seen > 40, "{seen}");
     // Other parts of the Kit read these. Their refusals can hold a line of a
     // file, two spaces in. Only the Kit starts one at the margin.
-    let others: [(&str, Plant); 7] = [
+    let others: [(&str, Plant); 6] = [
         ("the entry", |r, x| {
             edit(
                 r,
@@ -3387,16 +3389,8 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
                 &format!("entry = {}", toml(x)),
             )
         }),
-        ("an import", |r, x| {
-            edit(r, "aiv.toml", "\"aiv/tx\"", &toml(x))
-        }),
-        ("an export", |r, x| {
-            edit(
-                r,
-                "aiv.toml",
-                "exports = [\"main\"]",
-                &format!("exports = [{}]", toml(x)),
-            )
+        ("a table", |r, x| {
+            edit(r, "aiv.toml", "[encryption]", &format!("[{}]", toml(x)))
         }),
         ("a module's file", |r, x| {
             let name = format!("src/a{}.aivl", x.replace('/', "_"));
@@ -3863,7 +3857,9 @@ fn aiv_toml_holds_no_contract_and_the_folder_holds_only_contracts() {
     }
     // Without any of them the import has no destination.
     let dir = project();
-    fs::remove_dir_all(dir.path().join("contracts")).unwrap();
+    for folder in ["contracts/outbound", "contracts/queue"] {
+        fs::remove_dir_all(dir.path().join(folder)).unwrap();
+    }
     issue(dir.path(), "N102");
 }
 
@@ -3873,7 +3869,7 @@ fn aiv_toml_holds_no_contract_and_the_folder_holds_only_contracts() {
 fn the_example_rests_on_its_recordings() {
     let dir = tempdir().unwrap();
     let example = Path::new("../../examples/gateway");
-    for folder in ["", "src", "samples", "contracts/outbound", "contracts/queue"] {
+    for folder in ["", "src", "samples", "contracts/modules", "contracts/outbound", "contracts/queue"] {
         fs::create_dir_all(dir.path().join(folder)).unwrap();
         for entry in fs::read_dir(example.join(folder)).unwrap() {
             let entry = entry.unwrap();

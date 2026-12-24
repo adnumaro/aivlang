@@ -9,13 +9,6 @@ use std::{fs, io::Write, path::Path};
 
 const WEB: &str = r#"entry = "task"
 
-[modules.task]
-exports = ["main", "estimate"]
-imports = ["aiv/tx", "domain"]
-
-[modules.domain]
-exports = []
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -28,13 +21,22 @@ role = "aiv_tasks"
 /// The forms of each service by their names, with what somebody would fill in.
 type Filled = &'static [(&'static str, &'static [&'static str])];
 
+const HELLO_FORMS: Filled = &[(
+    "modules/main",
+    &["exports=main", "imports=aiv/console", "grants=Print"],
+)];
+
 const TASK_FORMS: Filled = &[
+    ("modules/domain", &["exports=none"]),
+    ("modules/task", &["exports=main, estimate", "imports=aiv/tx, domain"]),
     ("access/task", &["title=member", "status=member", "effort=member"]),
     ("web/tasks", &["list=false"]),
     ("queries/estimate", &["operation=task.estimate", "reads=effort, status"]),
 ];
 
 const RECORD_FORMS: Filled = &[
+    ("modules/domain", &["exports=none"]),
+    ("modules/project", &["exports=main, create, edit, approve", "imports=domain"]),
     ("access/project", &["archived=editor", "quota=editor", "closes_at=editor"]),
     ("web/projects", &["list=false"]),
     (
@@ -49,6 +51,9 @@ const RECORD_FORMS: Filled = &[
 ];
 
 const EDITOR_FORMS: Filled = &[
+    ("modules/domain", &["exports=none"]),
+    ("modules/page", &["exports=main", "imports=aiv/text, aiv/tx, domain"]),
+    ("modules/screen", &["exports=view, update", "imports=domain, aiv/ui"]),
     ("access/page", &["title=member", "body=member", "stage=member"]),
     ("web/pages", &["list=false"]),
     (
@@ -71,6 +76,11 @@ Estimate(hours_per_day Int)
 Plan(days Int, completed Bool)
 InvalidCapacity(field String)
 ";
+
+/// The contract of the program that aivk new writes.
+pub(crate) fn hello(root: &Path) -> Result<(), Diagnostic> {
+    contract::plant(root, &forms(HELLO_FORMS)).map(drop)
+}
 
 pub(crate) enum Profile {
     Tasks,
