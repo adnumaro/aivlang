@@ -18,6 +18,72 @@ AGENTS.md
   s_27c6fb9add026e::t_366c647f852bd7 7
 docs/research/README.md
   s_27c6fb9add026e::t_366c647f852bd7 30-31
+docs/research/savia.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/shards.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/storage.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/starter.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/documents.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/impact.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/owned.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/protocol.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/operations.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/related.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/issuer.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/repartition.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/reference.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/followers.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/contracts.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/indexes.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/collection.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/access.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/ssr.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/bundle.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/ui.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/records.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/linux.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/transport.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/dispatch.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/external.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/rebalance.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/observability.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/publication.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/web.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/collaboration.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/outbound.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
+docs/research/arm64.md
+  s_27c6fb9add026e::t_24d1765b4690f8 3-4
 ---
 {
   "schema_version": "authorship/3.0.0",
