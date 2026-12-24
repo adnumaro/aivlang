@@ -1,0 +1,39 @@
+tools/cli/src/repair.rs
+  s_8f3ff5ff401ebc::t_266d2e7c013b49 566-567,932
+tools/cli/src/equations/names.rs
+  s_8f3ff5ff401ebc::t_266d2e7c013b49 11,122-123
+tools/cli/tests/discovery_types.rs
+  s_8f3ff5ff401ebc::t_266d2e7c013b49 304-361
+docs/guide/pages/learning-on-demand.md
+  s_8f3ff5ff401ebc::t_266d2e7c013b49 5,17-19,29-32,124-137
+tools/cli/src/equations/explain.rs
+  s_8f3ff5ff401ebc::t_266d2e7c013b49 4,6,436-480,486,489,615-616,642-648,658-663
+docs/guide/pages/modules-and-permissions.md
+  s_8f3ff5ff401ebc::t_266d2e7c013b49 56-84
+tools/cli/tests/dict.rs
+  s_8f3ff5ff401ebc::t_266d2e7c013b49 77
+tools/cli/tests/flow.rs
+  s_8f3ff5ff401ebc::t_266d2e7c013b49 67
+tools/cli/tests/refusals.rs
+  s_8f3ff5ff401ebc::t_266d2e7c013b49 235-304,628-629
+tools/cli/src/project.rs
+  s_8f3ff5ff401ebc::t_266d2e7c013b49 136-168,1558-1559,1567-1569,1648,1659
+tools/cli/src/discover.rs
+  s_8f3ff5ff401ebc::t_266d2e7c013b49 4-8,276-292,334-335,360-384,390-404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b9ee53c7fbfe48bba60202512251b55b2478906f",
+  "prompts": {},
+  "sessions": {
+    "s_8f3ff5ff401ebc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d037ae46-ac74-4be1-8b72-733ce5f0ae79",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
