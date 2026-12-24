@@ -4,7 +4,13 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- A name for a value inside a function is written `total = price + 2`, exactly as at the top of a file. Until now it was `let total = price + 2`. Aiv has one way to write each thing, so the word `let` is refused, and the message prints the line without it: `P007 · A name needs no let. Write total = price + 2`. `let` stays reserved, so nothing can have that name. All programs, lessons and pages of this repository use the new form. The frozen chapters of the product book keep the old one.
+- The Kit accepts a program with a mistake if it knows how to correct it. Until now it refused such a program and printed the finished line, and the author spent a round to type what the Kit had printed. In our latest trial 12 of 22 messages about the language had that line. Now three things have to be true: the Kit knows the complete correction, no other one is possible, and the correction does not decide what the program does. `aivk check` and `aivk run` go on with the corrected program and say nothing about it. They write no file. `aivk build` and `aivk bundle` write the corrections into the source files and print one line for each file, as in `Corrected src/main.aivl · 3 lines`. The guide [Repairing a project](docs/guide/pages/repairing-a-project.md) has the rule and examples.
+
+  This covers, among others, `ready()` for a value, calls inside calls, `x |> f |> g`, a type that the function already gives, a missing type if only one has the fields, `print "x"`, `'x'`, `=>`, `else ->`, `"a" + b` with two strings, an `Int` in a template without `:d`, declarations of types and functions as other languages write them, lines at the wrong depth, and `if a then b else c` on one line.
+
+  A program stays refused if its author has to choose: a name, a row that nobody wrote, one of two types that fit, or a row that can mean two things. The message then has only what is left to correct, with its line and column in the file as it is. A build that ends in a refusal writes nothing. `aivk repair` lists only what the Kit does not correct itself. A file that is covered by the signature on a [contract](docs/guide/pages/contracts.md) stays as it was signed, and `aivk build` says so.
+
+- A name for a value inside a function is written `total = price + 2`, exactly as at the top of a file. Until now it was `let total = price + 2`. The word `let` is gone from the language, and `aivk build` takes it away where somebody still writes it. `let` stays reserved, so nothing can have that name. All programs, lessons and pages of this repository use the new form. The frozen chapters of the product book keep the old one.
 
 - A function whose last line only gives a name to a value has no result. The error now says so, and names the usual slip, which is `n = 1` where `n == 1` was meant.
 

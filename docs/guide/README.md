@@ -35,6 +35,7 @@ All of them need `just build` and Erlang. A new version, or a change in an examp
 | `aiv` | A whole program. It needs an `output` block after it |
 | `output` | What the program prints. A code such as `T001 ·` at the start means that Aiv has to refuse the program, and `OK ·` that `aivk check` has to accept it |
 | `input` | What a worker reads. It stands between the program and its output |
+| `built` | What `aivk build` leaves in the file of a program that the Kit corrects. It stands right after the output |
 | `types` | A value and its type on each line. The Kit works out the type again |
 | `values` | Expressions, one on each line. All of them have to be `True` |
 | `toml` | The `aiv.toml` for the programs below it. Without one, a program runs with `aivk single` |
@@ -58,6 +59,7 @@ The page of a module explains each function and type under its name. The builder
 ## What the build refuses
 
 - An example that gives another output than the page, or a project that never runs.
+- An example that `aivk build` would rewrite, unless a `built` block shows the result.
 - A module page that lacks a function of the Kit or has one that does not exist.
 - A command or a diagnostic that is missing, repeated or invented.
 - A page about services or targets that names no check, or one that does not exist.

@@ -605,7 +605,9 @@ fn signs(module: &str, error: Diagnostic, source: &str) -> Diagnostic {
 }
 
 fn known_edits(error: &Diagnostic) -> Vec<crate::repair::Edit> {
-    crate::project::mechanical(error).unwrap_or_default().to_vec()
+    crate::project::mechanical(error)
+        .unwrap_or_default()
+        .to_vec()
 }
 
 /// A sign of another language, with what Aiv writes instead.
@@ -928,7 +930,10 @@ fn finished_rows(
         && let Some(change) = rows::fallback(source, error.offset as usize)
     {
         let why = "A field without a fallback gives its value, or null if it is absent.";
-        let (at, same) = (change.0.start, source[change.0.clone()].starts_with(&change.1));
+        let (at, same) = (
+            change.0.start,
+            source[change.0.clone()].starts_with(&change.1),
+        );
         let refused = words::respelled("P004", &error.module, source, at, why, vec![change]);
         // An empty list as the fallback asks for the items, which is another function.
         return if same { refused.known() } else { refused };

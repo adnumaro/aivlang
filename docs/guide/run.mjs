@@ -9,7 +9,7 @@ const home = fileURLToPath(new URL('../../', import.meta.url));
 const kit = join(home, 'bin/aivk');
 /** A page with `@kit NAME` needs one of these besides, so its examples run only with --live. */
 export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit};
-const kinds = ['aiv', 'output', 'values', 'types', 'sh', 'toml', 'input', 'run', 'live', 'json', 'text'];
+const kinds = ['aiv', 'output', 'built', 'values', 'types', 'sh', 'toml', 'input', 'run', 'live', 'json', 'text'];
 const file = ({kind, name}) => kind === 'aiv' ? name : name?.includes('.') && ['toml', 'json', 'text'].includes(kind);
 export const refused = output => /^[A-Z]+\d+ · /.test(output);
 
@@ -24,6 +24,8 @@ export function extract(id, source) {
     if (!kinds.includes(kind) || name && !file(blocks[i]) || ['json', 'text'].includes(kind) && !name) problems.push(`${at} has the unknown kind "${kind}"`);
     if (kind === 'output' && !(joined && (['input', 'run', 'live'].includes(before.kind) || before.kind === 'aiv' && !before.name))
       || kind === 'input' && !(joined && before.kind === 'aiv')) problems.push(`${at} does not follow a program`);
+    if (kind === 'built' && !(joined && before.kind === 'output' && !refused(before.code)
+      && ['aiv', 'input'].includes(blocks[i - 2]?.kind))) problems.push(`${at} does not follow a program that runs`);
     if (kind === 'aiv' && !name && !['output', 'input'].includes(after?.kind)
       || kind === 'input' && after?.kind !== 'output') problems.push(`${at} does not show its output`);
   }
@@ -56,8 +58,9 @@ export function programs(id, blocks, problems = []) {
     }
     else if (kind === 'aiv') {
       const input = blocks[i + 1]?.kind === 'input' ? blocks[i + 1].code : undefined;
-      const output = blocks[i + (input === undefined ? 1 : 2)];
-      list.push({at, output, manifest, input, modules: {...modules, [entry]: code}, expected: output?.code});
+      const next = i + (input === undefined ? 1 : 2), output = blocks[next];
+      const built = blocks[next + 1]?.kind === 'built' ? blocks[next + 1].code : undefined;
+      list.push({at, output, manifest, input, modules: {...modules, [entry]: code}, expected: output?.code, built});
       idle = null;
     } else if (kind === 'types') list.push({at, types: code.split('\n').map(line => line.split(/ {2,}/))});
     else if (kind === 'values') {
@@ -71,9 +74,9 @@ export function programs(id, blocks, problems = []) {
 }
 
 export const aivk = (args, input) => start(kit, args, input);
-function start(program, args, input = '', cwd) {
+function start(program, args, input = '', cwd, PATH = process.env.PATH) {
   return new Promise((resolve, reject) => {
-    const env = {PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'en_US.UTF-8', ERL_FLAGS: '+S 2:2', AIV: home};
+    const env = {PATH, HOME: process.env.HOME, LANG: 'en_US.UTF-8', ERL_FLAGS: '+S 2:2', AIV: home};
     const child = spawn(program, args, {env, cwd, timeout: 45000});
     let out = '', err = '';
     child.stdout.on('data', data => out += data);
@@ -167,6 +170,31 @@ export async function each(items, work, atOnce = 6) {
   }));
 }
 
+/** The Kit corrects some programs and runs them. A page shows what `aivk build` leaves of such a program in a
+ * `built` block, and every other example is written as the build leaves it. */
+const single = 'entry = "main"\n[modules.main]\nexports = ["main"]\nimports = ["aiv/console"]\ngrants = ["Print"]';
+async function corrected({at, manifest = single, modules, built}) {
+  const entry = manifest.match(/^entry = "(.+)"$/m)[1];
+  const project = mkdtempSync(join(tmpdir(), 'aiv-guide-'));
+  const file = name => join(project, 'src', name + '.aivl');
+  try {
+    writeFileSync(join(project, 'aiv.toml'), manifest + '\n');
+    for (const [name, code] of Object.entries(modules)) {
+      mkdirSync(dirname(file(name)), {recursive: true});
+      writeFileSync(file(name), code + '\n');
+    }
+    // Without Erlang the build stops after the files.
+    await start(kit, ['build', project], '', undefined, '');
+    for (const [name, code] of Object.entries(modules)) {
+      const left = readFileSync(file(name), 'utf8');
+      if (left !== (name === entry ? built ?? code : code) + '\n') return `${at} has another text after aivk build\n${left.replace(/^/gm, '    ')}`;
+    }
+    return null;
+  } finally {
+    rmSync(project, {recursive: true, force: true});
+  }
+}
+
 /** Each line of a types block has a value and its type, which the Kit works out again. */
 async function mistyped({at, types}) {
   const main = ['main = 0', ...types.map(([value], i) => `v${i} = ${value}`)].join('\n');
@@ -186,7 +214,8 @@ export async function wrong(program, live) {
   const {status, out, err} = await execute(program, program.expected.startsWith('OK · ') ? ['check'] : ['run']);
   const fine = refused(program.expected) ? status !== 0 && err.startsWith(program.expected + '\n')
     : status === 0 && out === program.expected + '\n';
-  return fine ? null : `${program.at} printed something else\n${(out + err).trimEnd().replace(/^/gm, '    ')}`;
+  if (fine) return refused(program.expected) ? null : corrected(program);
+  return `${program.at} printed something else\n${(out + err).trimEnd().replace(/^/gm, '    ')}`;
 }
 
 /** What the Kit exports, by module. `NAME` in the menu stands for a store that the author names. */

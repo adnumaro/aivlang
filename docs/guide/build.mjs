@@ -192,7 +192,7 @@ function example(blocks, i) {
   if (kind === 'checks') return `<p class="checks">Checks in the repository for this page: ${code.split(', ').map(name => `<code>${escape(name)}</code>`).join(', ')}</p>`;
   if (kind === 'plain') return `<p>${escape(code)}</p>`;
   if (kind === 'signature') return `<div class="signature">${pre(highlight(code))}</div>`;
-  if (kind === 'output' || kind === 'input') return '';
+  if (['output', 'input', 'built'].includes(kind)) return '';
   if (kind === 'toml' && !name) return `<div class="example">${caption('aiv.toml')}${pre(escape(code))}</div>`;
   if (name) return `<div class="example">${caption(kind === 'aiv' ? `src/${name}.aivl` : name)}${pre(kind === 'aiv' ? highlight(code) : escape(code))}</div>`;
   if (kind === 'run' || kind === 'live') return `<div class="example">${pre(escape(code))}${blocks[i + 1]?.kind === 'output' ? result('Output', blocks[i + 1].code) : ''}</div>`;
@@ -201,9 +201,10 @@ function example(blocks, i) {
     .map(([value, type]) => `<span>${highlight(value)}</span><i>${escape(type)}</i>`).join('\n')}</code></pre></div>`;
   if (kind === 'sh') return `<div class="example">${pre(escape(code))}</div>`;
   const input = blocks[i + 1]?.kind === 'input' ? blocks[i + 1].code : undefined;
-  const output = blocks[i + (input === undefined ? 1 : 2)]?.code ?? '';
+  const next = i + (input === undefined ? 1 : 2), output = blocks[next]?.code ?? '';
+  const built = blocks[next + 1]?.kind === 'built' ? result('The file after aivk build', blocks[next + 1].code) : '';
   const label = refused(output) ? 'Refused' : output.startsWith('OK · ') ? 'aivk check' : 'Output';
-  return `<div class="example">${pre(highlight(code))}${input === undefined ? '' : result('Input', input)}${result(label, output)}</div>`;
+  return `<div class="example">${pre(highlight(code))}${input === undefined ? '' : result('Input', input)}${result(label, output)}${built}</div>`;
 }
 
 for (const page of written) {

@@ -2,7 +2,7 @@
 
 **0.3.0-dev.16 · 24 December 2026**
 
-**Unreleased work** · A name for a value inside a function is written `name = value`, as at the top of a file. The word `let` is gone from the language, and the Kit prints the corrected line if somebody writes it.
+**Unreleased work** · A name for a value inside a function is written `name = value`, as at the top of a file. The word `let` is gone from the language. The Kit also accepts a program with a mistake if only one correction is possible and it does not decide what the program does, and `aivk build` writes that correction into the source files.
 
 **New in this build** · The chapters of this book that describe how to use Aiv are frozen at 0.3.0-dev.15. Each says so under its title and names the page of the [documentation](../guide/pages/introduction.md) that describes the current version. The other parts of the book, on evidence, decisions, ideas and the roadmap, are still updated. Nothing changed in the language, the compiler or the Kit. The [changelog](../../CHANGELOG.md) lists each change.
 

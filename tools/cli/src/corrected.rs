@@ -16,9 +16,9 @@ use aiv_transition::{
 };
 use std::{ops::Range, path::Path};
 
-// shortcut: each round corrects every place that the passes before inference refuse, and one
-// place that only the types show. Correct several of those in a round if a project needs it.
-const ROUNDS: usize = 256;
+// For each module. A round corrects every place that one pass refuses, so this bounds how
+// often corrections uncover others and not how many places need one.
+const ROUNDS: usize = 64;
 
 /// What the Kit corrected in the sources of a project.
 #[derive(Clone, Default)]
@@ -73,7 +73,7 @@ fn rounds(
     let mut last = None;
     // The place of each likely correction, and whether it states a type.
     let mut likely: Vec<(String, usize, bool)> = Vec::new();
-    for _ in 0..=ROUNDS {
+    for _ in 0..=ROUNDS * done.text.len() {
         let mut next = done.text.clone();
         let error = match rules(&mut next) {
             // The author expects another result than the corrected program has.
@@ -182,7 +182,9 @@ impl Held {
             }
             // Several refusals of one module belong to one text, so the last place goes first.
             // The corrections of another module can build on each other and stay as they are.
-            let shared = own.iter().any(|a| found.iter().any(|b| a.module == b.module));
+            let shared = own
+                .iter()
+                .any(|a| found.iter().any(|b| a.module == b.module));
             found.extend(own.iter().cloned());
             if shared {
                 found.sort_by_key(|edit| std::cmp::Reverse(edit.start));
@@ -347,18 +349,22 @@ impl Corrections {
     }
 
     /// Leave the corrected text in the files, and say so for each one. A file that somebody
-    /// approved as it is stays as it is.
+    /// signed stays as it is.
     pub(crate) fn write(&self, root: &Path) -> Result<(), Diagnostic> {
         if !self.any() {
             return Ok(());
         }
         let _lock = repair::lock(root)?;
-        let approved = contract::approved_files(root)?;
+        let signed = contract::signed_files(root)?;
         for (module, text) in &self.text {
             let written = &self.written[module];
             let file = super::file(module);
+            if text == written {
+                continue;
+            }
             let digest = crate::runtime::shape_id(written);
-            if text == written || approved.contains(&(file.clone(), digest)) {
+            if let Some(seal) = signed.get(&(file.clone(), digest)) {
+                show::whole(shown!["Kept ", Name(&file), " as signed · ", Name(seal)]);
                 continue;
             }
             repair::replace(root, &file, text, || {
@@ -502,6 +508,45 @@ mod tests {
         // One that helps is applied.
         let helps = |text: &str| (text == "main = 1\n").then(|| refused(text, "main = 2\n"));
         assert_eq!(attempt(helps), Ok("main = 2\n".into()));
+    }
+
+    /// Every folder below this one that holds a project.
+    fn projects(folder: &Path, found: &mut Vec<std::path::PathBuf>) {
+        if folder.join(crate::MANIFEST).is_file() && folder.join("src").is_dir() {
+            found.push(folder.into());
+        }
+        for entry in std::fs::read_dir(folder).unwrap().map(Result::unwrap) {
+            let name = entry.file_name();
+            let own = ["target", "build", "node_modules", "bin"]
+                .iter()
+                .all(|n| name != *n);
+            let hidden = name.to_string_lossy().starts_with('.');
+            if own && !hidden && entry.file_type().unwrap().is_dir() {
+                projects(&entry.path(), found);
+            }
+        }
+    }
+
+    #[test]
+    fn a_build_rewrites_no_source_of_this_repository() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut all = Vec::new();
+        for folder in ["examples", "bench", "tools", "packages", "docs"] {
+            projects(&root.join(folder), &mut all);
+        }
+        let mut checked = 0;
+        for project in all {
+            let read = || -> Result<Checked, Diagnostic> {
+                super::super::check(&project, &mut super::super::load(&project)?)
+            };
+            // Some record a program that the Kit refuses, and some need another Kit.
+            let Ok(app) = read() else { continue };
+            // This one records the message for five rows of other languages.
+            let wrong = project.ends_with("bench/escapes/syntax/paired");
+            assert_eq!(app.corrections.any(), wrong, "{}", project.display());
+            checked += 1;
+        }
+        assert!(checked > 70, "{checked}");
     }
 
     #[test]

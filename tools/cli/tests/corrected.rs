@@ -350,6 +350,24 @@ fn each_correction_is_accepted_alone() {
 }
 
 #[test]
+fn the_number_of_places_is_no_limit() {
+    let rows =
+        |row: &str| -> String { (0..300).map(|i| row.replace('#', &i.to_string())).collect() };
+    let head = "O(id Int, by String)\nmain!Print = print(\"a\")\n";
+    let wrong = "a# n =\n  let m = n + #\n  m * 2\nb# o = o.id\nc# s!Print = print s <> 'x'\nd# n = d(d(n))\ne# n =\n  n + 1\n";
+    let right = "a# n =\n  m = n + #\n  m * 2\nb# o O = o.id\nc# s!Print = print(s <> \"x\")\nd# n = n |> d d\ne# n = n + 1\n";
+    let program = |row: &str| format!("{head}{}d n = n + 1\n", rows(row));
+    let dir = alone(&program(wrong));
+    assert_eq!(
+        prints(&dir, &["check"]),
+        prints(&alone(&program(right)), &["check"])
+    );
+    let built = prints(&dir, &["build"]);
+    assert!(built.starts_with("Corrected src/main.aivl · "), "{built}");
+    assert_eq!(text(&dir, "src/main.aivl"), program(right));
+}
+
+#[test]
 fn a_name_needs_no_module_that_only_one_declares() {
     let main = "main!Print =\n  said = name(shop.Paid)\n  print(said)\nname s = case s\n  shop.Paid -> \"p\"\n  Held -> \"h\"\n";
     let dir = project(&[

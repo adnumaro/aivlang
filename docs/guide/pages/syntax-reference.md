@@ -14,7 +14,7 @@ This page collects the rules about how to write Aiv: lines, names, literals and 
 - A string has to end on the line on which it starts. Write `\n` for a line break.
 - There are no comments and no import lines.
 
-A long expression cannot be cut in two:
+The Kit knows where each line goes, so `aivk build` joins an expression that somebody cut in two:
 
 ```aiv
 main!Print = print("Hello " <>
@@ -22,8 +22,14 @@ main!Print = print("Hello " <>
 ```
 
 ```output
-P007 · Start declarations at column one. Indent each body, continuation or case arm by two spaces. Write main!Print = print("Hello " <> "Ada") instead of rows 1-2
+Hello Ada
 ```
+
+```built
+main!Print = print("Hello " <> "Ada")
+```
+
+With a `case` inside another one, or beside a name for a value, only the spaces say which row belongs where. There the lines have to be right.
 
 ## Names
 
@@ -54,7 +60,7 @@ A function of another module carries the last part of the module's name, as in `
 
 `as`, `assert`, `case`, `const`, `fn`, `if`, `import`, `let`, `opaque`, `panic`, `pub`, `todo`, `type` and `use` are reserved. `print` and `trace` mean the same in every module, so they cannot be names either.
 
-Only `as`, `case`, `if` and `panic` have a meaning in Aiv. The others come from other languages. If you write a function as you would there, the message shows how to write it here:
+Only `as`, `case`, `if` and `panic` have a meaning in Aiv. The others come from other languages. If you write a function as you would there, the Kit understands it and `aivk build` writes it as here:
 
 ```aiv
 main!Print = print(greet("Ada") <> "!")
@@ -62,7 +68,12 @@ fn greet(name) { "Hi " <> name }
 ```
 
 ```output
-P007 · An equation starts with its name. Write greet name = "Hi " <> name
+Hi Ada!
+```
+
+```built
+main!Print = print(greet("Ada") <> "!")
+greet name = "Hi " <> name
 ```
 
 ## Literals

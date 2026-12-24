@@ -1134,14 +1134,17 @@ pub fn withdraw(root: &Path, why: &Diagnostic) {
     }
 }
 
-/// Every file of the program that a seal in contracts/ covers, with its digest. A signature
-/// is of these texts, so another text needs another approval.
-pub fn approved_files(root: &Path) -> Result<BTreeSet<(String, String)>, Diagnostic> {
-    let parts = load(root, &manifest(root)?)?;
-    let seals = parts
-        .iter()
-        .filter_map(|(name, parts)| Seal::read(name, parts.seal.as_ref()?));
-    Ok(seals.flat_map(|seal| seal.program).collect())
+/// Every file of the program with the digest that a seal in contracts/ covers, and the
+/// destination of that seal. A signature is of these texts, so another one needs another
+/// approval.
+pub fn signed_files(root: &Path) -> Result<BTreeMap<(String, String), String>, Diagnostic> {
+    let mut files = BTreeMap::new();
+    for (name, parts) in load(root, &manifest(root)?)? {
+        let seal = parts.seal.and_then(|text| Seal::read(&name, &text));
+        let program = seal.into_iter().flat_map(|seal| seal.program);
+        files.extend(program.map(|file| (file, name.clone())));
+    }
+    Ok(files)
 }
 
 /// The files of one destination that a command names.

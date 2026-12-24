@@ -44,7 +44,7 @@ group = "aboard"
 All aboard
 ```
 
-There is nothing to call, so parentheses are a mistake:
+There is nothing to call, so it needs no parentheses. If we write them, the program runs all the same:
 
 ```aiv
 main!Print = print(ready())
@@ -52,10 +52,15 @@ ready = "All aboard"
 ```
 
 ```output
-P007 · A declaration without effects is a value. Write main!Print = print(ready)
+All aboard
 ```
 
-This is a good place to notice how Aiv works. It could have accepted both ways to write it. It accepts one, and its message contains the line we need.
+```built
+main!Print = print(ready)
+ready = "All aboard"
+```
+
+This is a good place to notice how Aiv works. There is one way to write each thing, and the Kit knows how to get there from many others. `aivk build` leaves that one in the file. [What the Kit corrects itself](repairing-a-project.md#what-the-kit-corrects-itself) has the rule.
 
 ## Names inside a function
 
@@ -92,7 +97,7 @@ One `=` gives a name, and `==` compares two values.
 
 We have not written any type so far. Aiv works them out from what each function does. `board` joins its parameters to a string, so both of them are strings.
 
-It even refuses a type that adds nothing:
+A type that adds nothing goes with the next build:
 
 ```aiv
 main!Print = "Ada" |> sign print
@@ -100,10 +105,15 @@ sign name String = "Hello " <> name
 ```
 
 ```output
-P010 · The type of name is inferred without this annotation. Write sign name = "Hello " <> name
+Hello Ada
 ```
 
-There are places where Aiv cannot know the type. The most common one is a function that reads a field, because several types can have a field with the same name:
+```built
+main!Print = "Ada" |> sign print
+sign name = "Hello " <> name
+```
+
+There are places where the function alone does not say the type. The most common one is a function that reads a field, because several types can have a field with the same name. If only one type of the program has it, the Kit adds that one:
 
 ```aiv
 Order(id String, total Int)
@@ -112,22 +122,29 @@ label order = "Order " <> order.id
 ```
 
 ```output
-T001 · Reading order.id needs the type of order. Write label order Order = "Order " <> order.id
+Order a7
 ```
 
-We write the type after the name of the parameter, with a space between them:
-
-```aiv
+```built
 Order(id String, total Int)
 main!Print = Order(id: "a7", total: 30) |> label print
 label order Order = "Order " <> order.id
 ```
 
-```output
-Order a7
+A type stands after the name of the parameter, with a space between them. With two types that have the field, only you know which one is meant:
+
+```aiv
+Order(id String, total Int)
+Seat(id String, row Int)
+main!Print = Order(id: "a7", total: 30) |> label print
+label order = "Order " <> order.id
 ```
 
-The same happens when a function reads a position of a tuple:
+```output
+T001 · Reading order.id needs the type of order. Order and Seat have id. Write one after order in the header.
+```
+
+A function that reads a position of a tuple needs the type too:
 
 ```aiv
 main!Print = #("Lima", 4) |> town print

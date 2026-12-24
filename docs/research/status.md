@@ -10,7 +10,7 @@ The chapters of this book that describe how to use Aiv are frozen at 0.3.0-dev.1
 
 **Open:** a frozen chapter falls behind the code with each version. Only the lines under its title say so, and a reader who follows a link to one of its sections does not see them. No approver has tried the [shortened review](contracts.md#long-replies) of a contract. It shows only a part of a long reply of a service, so an approver who wants the rest has to print the reply with `aivk contract show`. A call to an outside service counts as refused only if the answer has a JSON body, so a 404 with an HTML page gives the outcome `Unknown`. Nobody has decided who holds the signing keys of a real project.
 
-**Not released yet:** a name for a value inside a function is written `name = value`, without the word `let`, and a function that ends with such a line gets an error of its own.
+**Not released yet:** a name for a value inside a function is written `name = value`, without the word `let`, and a function that ends with such a line gets an error of its own. The Kit [corrects a mistake itself](../guide/pages/repairing-a-project.md#what-the-kit-corrects-itself) if only one correction is possible, and `aivk build` leaves it in the files. No agent has tried this version yet, so nobody has measured how many rounds it saves.
 
 ## What runs now
 
@@ -88,7 +88,7 @@ The [Linux image](linux.md) compiles and runs Aiv. A [service bundle](bundle.md)
 
 The [starter](starter.md) runs outside the Kit checkout. Aiv handles the application logic. The Kit builds the server and manages temporary PostgreSQL, access, encryption and receipts. The default starter provisions one key per invocation. Private collections begin with a pair of owners and no records. Use the deployment commands for persistent storage. Deployment needs no separate database driver.
 
-The [compiler](../../tools/cli/src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. [Tests](../../tools/cli/tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. P007 reports conflicting forms at source coordinates.
+The [compiler](../../tools/cli/src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. [Tests](../../tools/cli/tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. The Kit corrects a conflicting form, or reports it with P007 at source coordinates.
 
 The [two-module service form](web.md#start-with-two-modules) fixes the domain module and derives the service entry, imports, exports and POST bindings. It has no effect grants or implicit queries. Use explicit modules for a different architecture. In the [inventory exercise](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) one unedited project passed 23 HTTP probes. Four others failed to compile.
 

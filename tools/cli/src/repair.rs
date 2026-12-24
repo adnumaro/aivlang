@@ -1150,7 +1150,7 @@ pub(crate) fn lock(root: &Path) -> Result<fs::File, Diagnostic> {
     Err(Diagnostic::project(
         "F003",
         format!(
-            "Another process has held the lock on the project directory for {LOCK_SECONDS} seconds, usually another repair. Nothing was written. Wait for it to end and preview again."
+            "Another process has held the lock on the project directory for {LOCK_SECONDS} seconds, usually another repair or build. Nothing was written. Wait for it to end and try again."
         ),
     ))
 }

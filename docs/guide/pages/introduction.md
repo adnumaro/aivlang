@@ -40,7 +40,7 @@ A person decides the behavior and the limits. The agent decides how to get there
 
 > For the same operation with the same guarantees, minimize the number of valid spellings and the tokens required to produce a correct change.
 
-When two spellings mean the same thing, we choose one and refuse the other. This is not finished: of the 172 operations we have compared, 142 have a single spelling. And shorter is not always better. A short form loses if it can hide a missing check or two swapped values.
+When two spellings mean the same thing, we choose one. The Kit [corrects the other one itself](repairing-a-project.md#what-the-kit-corrects-itself) where nothing else can be meant, and refuses it where only the author knows. This is not finished: of the 172 operations we have compared, 142 have a single spelling. And shorter is not always better. A short form loses if it can hide a missing check or two swapped values.
 
 ### Generate information on demand
 

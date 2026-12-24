@@ -1317,8 +1317,9 @@ fn infer_modules(
                 )
                 .unapproved(&["modules", name])
             })?;
-            let read =
-                |source: &str| crate::equations::parse(name, source, policy, inputs.get(name), &names);
+            let read = |source: &str| {
+                crate::equations::parse(name, source, policy, inputs.get(name), &names)
+            };
             let laid_out = |error| crate::equations::laid_out(error, src, |next| read(next).err());
             let ast = if is_gleam {
                 gleam::parse(name, src)?
@@ -1542,14 +1543,17 @@ fn infer_modules(
             (Some(policy), Some(source)) if !is_gleam => {
                 let explain =
                     |error| crate::equations::explain::explain(error, source, &names, policy);
-                // A call can show first what the Kit corrects in the equation that it calls.
+                // Every place that the types show at once. A call can come before the equation
+                // that needs the correction.
                 let others = error.cause.as_ref().map(|cause| &cause.others);
-                let mut others = others.into_iter().flatten().map(|other| explain(other.copy()));
-                let known = others.find(Diagnostic::is_known);
-                match explain(error.copy()).is_known() {
-                    true => explain(error),
-                    false => known.unwrap_or_else(|| explain(error)),
-                }
+                let all = std::iter::once(&error).chain(others.into_iter().flatten());
+                let known = Held::all(|held| {
+                    let known = all.map(|error| explain(error.copy()));
+                    let known = known.filter(Diagnostic::is_known);
+                    known.for_each(|error| held.hold(error));
+                    Ok(())
+                });
+                known.err().unwrap_or_else(|| explain(error))
             }
             _ => error,
         },
@@ -1570,7 +1574,11 @@ fn infer_modules(
             .filter(|(name, _)| !policies[*name].generated);
         Held::all(|held| {
             for (name, ast) in written {
-                held.pass(crate::equations::canonical::typed(name, &sources[name], ast))?;
+                held.pass(crate::equations::canonical::typed(
+                    name,
+                    &sources[name],
+                    ast,
+                ))?;
             }
             Ok(())
         })?;

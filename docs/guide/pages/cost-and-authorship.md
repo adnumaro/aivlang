@@ -32,7 +32,7 @@ This one is our example in [What counts as an assumption](what-counts-as-an-assu
 
 **Why we think so.** There is less to choose and less to learn. Every example that an agent sees looks like the program that it has to write.
 
-**What we have seen so far.** The Kit refuses the other ways and shows the accepted one. In our latest trial, each of the three agents that wrote the current syntax began with calls inside calls, which Aiv refuses. They corrected that after one or two more checks. Nobody has compared agents that work like this with agents that can choose.
+**What we have seen so far.** The Kit corrects many of the other ways itself. In our latest trial it still refused them all and showed the accepted one. Each of the three agents that wrote the syntax of that time began with calls inside calls, and corrected that after one or two more checks. The Kit accepts such calls now, and no agent has tried this version. Nobody has compared agents that work like this with agents that can choose.
 
 **What would settle it.** The same tasks for two groups, one with a single way and one with several, counting the mistakes and the repairs of each.
 

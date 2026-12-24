@@ -17,7 +17,7 @@ main!Print =
 Seat B7, gate 4
 ```
 
-`$seat` inserts a `String`. `$gate:d` inserts an `Int`, written with decimal digits. If we forget the `:d`, Aiv tells us:
+`$seat` inserts a `String`. `$gate:d` inserts an `Int`, written with decimal digits. If we forget the `:d`, the Kit adds it:
 
 ```aiv
 main!Print =
@@ -26,7 +26,13 @@ main!Print =
 ```
 
 ```output
-T001 · gate is an Int. A template writes it with :d. Write print(f"Gate $gate:d")
+Gate 4
+```
+
+```built
+main!Print =
+  gate = 4
+  print(f"Gate $gate:d")
 ```
 
 These are the only two kinds of value that a template inserts. For anything else, first write a function that turns the value into a string.

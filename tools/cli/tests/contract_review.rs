@@ -668,6 +668,31 @@ impl World {
 }
 
 /// D, and then once more with the state that was signed.
+/// A signature is of the text that the approver read. The program that runs is the corrected
+/// one, and the file stays as it was signed.
+#[test]
+fn a_build_leaves_a_signed_file_as_it_is() {
+    let desk = Desk::new();
+    let source = "main!Print =\n  let said = \"x\"\n  print said\n";
+    desk.write("src/main.aivl", source);
+    desk.sign();
+    for _ in 0..2 {
+        let (ok, said) = desk.kit(&["build"]);
+        assert!(ok, "{said}");
+        let kept = "Kept src/main.aivl as signed · shop\nBuilt · ";
+        assert!(said.starts_with(kept), "{said}");
+        assert!(said.contains("Approved · shop · alice"), "{said}");
+        assert_eq!(desk.read("src/main.aivl"), source);
+    }
+
+    // Another text has no approval. The build ends in that refusal and writes no source.
+    let other = source.replace("\"x\"", "\"y\"");
+    desk.write("src/main.aivl", &other);
+    let (ok, said) = desk.kit(&["build"]);
+    assert!(!ok && said.starts_with("U011 · "), "{said}");
+    assert_eq!(desk.read("src/main.aivl"), other);
+}
+
 #[test]
 fn a_review_says_what_changed_after_any_change() {
     let stories = std::env::var("AIV_STORIES").ok();

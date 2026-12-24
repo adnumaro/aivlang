@@ -1,6 +1,64 @@
 # Repairing a project
 
-In this guide we correct a program with the help of the Kit. Some mistakes have only one possible correction, and the Kit can apply it. For the others it says what it found and leaves the choice to you.
+In this guide we correct a program with the help of the Kit. It corrects some mistakes itself. It proposes a correction for others, and for the rest it says what it found and leaves the choice to you.
+
+## What the Kit corrects itself
+
+There is one way to write each thing in Aiv. If a program has another one, the Kit accepts it when three things are true. It knows the complete correction, no other one is possible, and the correction does not decide what the program does.
+
+`aivk check` and `aivk run` then go on with the corrected program and say nothing about it. They do not touch your files. `aivk build` writes the corrections into them before it generates the program, and prints one line for each file:
+
+```toml
+entry = "main"
+
+[modules.main]
+exports = ["main"]
+imports = ["aiv/console"]
+grants = ["Print"]
+```
+
+```aiv main
+main!Print =
+  let seats = free(12, 9)
+  print f"$seats seats left"
+fn free(all: Int, taken: Int) -> Int { all - taken }
+```
+
+```run
+aivk check shop
+aivk run shop
+aivk build shop
+cat shop/src/main.aivl
+```
+
+```output
+OK · 1 module · 2 functions · types, architecture, and effects
+3 seats left
+Corrected src/main.aivl · 3 lines
+Built · …
+main!Print =
+  seats = free(12, 9)
+  print(f"$seats:d seats left")
+free all taken = all - taken
+```
+
+A few more examples:
+
+| You write | `aivk build` leaves |
+|---|---|
+| `ready()` for a value | `ready` |
+| `print(label("Lima"))` | a [chain](chains.md) |
+| `"To " + town` with two strings | `"To " <> town` |
+| `print "Lima"` | `print("Lima")` |
+| `n > 1 => "many"` | `n > 1 -> "many"` |
+| `else -> "one"` | `_ -> "one"` |
+| `Order(id: id, total: 3)` | `Order(id, total: 3)` |
+
+When any of the three things is not true, the program is refused as always. So the Kit never invents a name, never chooses between two types that fit and never fills in a row that nobody wrote. If the program has another mistake, `aivk check` reports only that one, at its place in your file, and `aivk build` writes nothing.
+
+A file that somebody has signed together with a [contract](contracts.md) stays as it was signed. `aivk build` says so and builds from the corrected text.
+
+The rest of this guide is about the mistakes that the Kit does not correct itself. We use this project:
 
 ```toml
 entry = "main"
@@ -29,7 +87,7 @@ label total = f"$total:d euros"
 
 ## Looking first
 
-`aivk repair` checks the project and proposes corrections. It does not change anything yet:
+`aivk repair` checks the project and proposes corrections for what the Kit does not correct itself. It does not change anything yet:
 
 ```run
 aivk repair shop

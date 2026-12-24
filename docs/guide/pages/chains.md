@@ -13,20 +13,16 @@ frame line = "[" <> line <> "]"
 ```
 
 ```output
-P007 · Two or more calls in a row are a chain. Write main!Print = "Lima" |> label frame print
+[To Lima]
 ```
 
-Aiv asks for a *chain*. It starts with the value, then `|>`, and then the functions in the order in which they run:
-
-```aiv
+```built
 main!Print = "Lima" |> label frame print
 label town = "To " <> town
 frame line = "[" <> line <> "]"
 ```
 
-```output
-[To Lima]
-```
+It works, and `aivk build` writes it in the form that Aiv has for this: a *chain*. It starts with the value, then `|>`, and then the functions in the order in which they run.
 
 We read it from left to right: take `"Lima"`, label it, frame it and print it. The sign `|>` appears once. After it, spaces separate the functions, and each one receives the result of the one before.
 
@@ -37,7 +33,11 @@ main!Print = "Hello" |> print
 ```
 
 ```output
-P007 · One stage is an ordinary call. Write main!Print = print("Hello")
+Hello
+```
+
+```built
+main!Print = print("Hello")
 ```
 
 ## Several values at the start
@@ -125,6 +125,6 @@ label town = "To " <> town
 To Lima or To Quito
 ```
 
-You do not have to remember when to use which. If a chain is the right form, Aiv refuses the other one and prints the chain, as it did at the start of this page.
+You do not have to remember when to use which. If a chain is the right form, `aivk build` writes the chain, as it did at the start of this page. If a call is the right form, it writes the call.
 
 Next we look at how a function chooses between several results.

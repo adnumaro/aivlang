@@ -45,8 +45,9 @@ OK · 1 module · 2 functions · types, architecture, and effects
 It looks at the types, at the modules and what each one may call, and at the effects. Let's change `src/main.aivl` and make two mistakes:
 
 ```aiv main
-main!Print = print(greeting("Aiv"))
+main!Print = "Aiv" |> greeting print
 greeting name = "Hello, " <> nme
+next type = type + 1
 ```
 
 ```run
@@ -54,23 +55,22 @@ aivk check shop
 ```
 
 ```output
-T001 · nme does not exist. If it is a missing equation, aivk skeleton main.nme writes it.
-  Also replace
-    1: main!Print = "Aiv" |> greeting print
-  src/main.aivl:2:30
-  | greeting name = "Hello, " <> nme
-  |                              ^
+P003 · type is a reserved word, so it is no name. Write next type_ = type_ + 1
+  Then T001 at 2: nme does not exist. If it is a missing equation, aivk skeleton main.nme writes it.
+  src/main.aivl:3:6
+  | next type = type + 1
+  |      ^
 ```
 
-The first line has a code, what is wrong and, if there is only one way to correct it, the finished line. The other mistake is there too, so you do not have to correct one to see the next. The place and an arrow come last.
+The first line has a code, what is wrong and, if the Kit can propose one, the finished line. The other mistake is there too, so you do not have to correct one to see the next. The place and an arrow come last. What has only one possible correction is not in the message, because [the Kit corrects that itself](repairing-a-project.md#what-the-kit-corrects-itself).
 
-The code leads to an explanation, with `aivk teach --error T001`. The page [Diagnostics](diagnostics.md) has them all.
+The code leads to an explanation, with `aivk teach --error P003`. The page [Diagnostics](diagnostics.md) has them all.
 
 ## Running and building
 
 `aivk run` checks the program first, so a program with a mistake never starts. If the program is a [worker](json-and-workers.md), give it its input with `aivk run shop < orders.jsonl`.
 
-`aivk build` writes a file that runs on any machine with Erlang:
+`aivk build` writes a file that runs on any machine with Erlang. If the Kit corrected something in the program, it writes that into your files too:
 
 ```aiv main
 main!Print = "Aiv" |> greeting print
@@ -106,7 +106,7 @@ When a command fails it ends with a status other than zero, so a script notices 
 ## In the other guides
 
 - [Learning the language on demand](learning-on-demand.md): ask for one topic, one function or the meaning of a message.
-- [Repairing a project](repairing-a-project.md): let the Kit correct what has only one answer, and leave holes for the rest.
+- [Repairing a project](repairing-a-project.md): see what the Kit corrects itself, choose among its proposals and leave holes for the rest.
 - [Editing one operation](editing-one-operation.md): try a new body for one function without touching the project.
 - [Generating and comparing decisions](decisions.md): get a function from a table, and compare two versions on every input.
 - [Reviewing a requirement](reviewing-a-requirement.md): find risks and open questions before there is any code.

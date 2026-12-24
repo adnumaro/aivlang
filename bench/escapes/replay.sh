@@ -1294,9 +1294,11 @@ if printf 'main!Print = print("a")\n' | "$kit" single --check >/dev/null 2>&1; t
     *"--TOPIC: syntax "*) closed "A4 aivk teach" ;;
     *) still "A4 aivk teach" "it does not list --syntax" ;;
   esac
-  # The reason, its place and its correction are of one row.
+  # The Kit corrects these rows. If it asks for one, the reason, its place and its correction
+  # are of that row.
   out=$("$kit" check "$here/syntax/paired" 2>&1)
   case "$out" in
+    OK*) closed "A5 syntax/paired" ;;
     *'after its arrow, on the same row. Write Ok(n) -> f"$n:d"'*'src/main.aivl:11:5'*) closed "A5 syntax/paired" ;;
     *) still "A5 syntax/paired" "$(first "$out")" ;;
   esac

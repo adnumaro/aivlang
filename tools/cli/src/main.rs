@@ -481,7 +481,7 @@ enum Action {
         #[arg(long, value_parser = ["javascript"])]
         target: Option<String>,
     },
-    /// Generate an executable in build/. The default output is an escript.
+    /// Write the corrections that the Kit knows into src/ and generate an executable in build/. The default output is an escript.
     Build {
         #[arg(default_value = ".")]
         path: PathBuf,
@@ -494,7 +494,7 @@ enum Action {
         #[arg(long, requires = "target", required_if_eq("target", "aarch64-linux"))]
         freestanding: bool,
     },
-    /// Package a PostgreSQL service as one executable for OTP.
+    /// Package a PostgreSQL service as one executable for OTP. Corrects src/ like build.
     Bundle {
         #[arg(default_value = ".")]
         path: PathBuf,
