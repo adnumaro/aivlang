@@ -510,6 +510,13 @@ fn the_book_and_the_site_ask_the_kit() {
     refused(&node(Some(&terms), &site), &["P428", "pages/current.json:"]);
     fs::write(&studies, before).unwrap();
     assert_eq!(fs::read(&index).unwrap(), home);
+    // A page of the documentation, which the site includes.
+    let guide = root.join("docs/guide/pages/introduction.md");
+    assert!(root.join("pages/build/aivlang/docs/introduction.html").is_file());
+    let before = fs::read_to_string(&guide).unwrap();
+    append(&guide, &format!("\nAbout {TERM}."));
+    refused(&node(Some(&terms), &site), &["P428", "docs/guide/pages/introduction.md:"]);
+    fs::write(&guide, before).unwrap();
 
     // Text that a generator puts together exists in no source.
     let (_keep, anchor) = list(&["source", "tests", "terms", "rs"].join("-"));

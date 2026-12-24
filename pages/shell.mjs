@@ -1,13 +1,13 @@
 // The published book and tour embed this navigation so they need no CSS request.
 export function siteHeader(page) {
-  const prefix = page === 'pilot' ? '../' : ''
+  const prefix = ['pilot', 'docs'].includes(page) ? '../' : ''
   const current = key => page === key ? ' aria-current="page"'
     : page === 'pilot' && key === 'research' ? ' aria-current="location"' : ''
   return `<header class="aiv-site-header">
   <nav class="aiv-site-nav" aria-label="Main">
-    <a class="aiv-site-brand" href="${prefix}index.html" aria-label="Aiv home"${current('home')}>Aiv</a>
-    <a href="${prefix}Aiv-tour.html#tour-syntax-review"${current('tour')}>Language tour</a>
-    <a href="${prefix}Aiv.html"${current('book')}>Product book</a>
+    <a class="aiv-site-brand" href="${prefix}index.html" aria-label="Aiv home">Aiv</a>
+    <a href="${prefix}index.html"${current('home')}>Home</a>
+    <a href="${page === 'docs' ? '' : prefix + 'docs/'}introduction.html"${current('docs')}>Docs</a>
     <a href="${prefix}research.html"${current('research')}>Research</a>
     <a class="aiv-site-github" href="https://github.com/adnumaro/aivlang" aria-label="Aiv on GitHub">GitHub
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
@@ -39,8 +39,8 @@ export function siteStyles() {
   letter-spacing: -.075em; margin-right: 1.6vw;
 }
 .aiv-site-nav > .aiv-site-github { margin-left: auto }
-.aiv-site-nav > a[aria-current] { color: #006554; background: transparent; box-shadow: none }
-.aiv-site-nav > a[aria-current]:not(.aiv-site-brand) {
+.aiv-site-nav > a[aria-current] {
+  color: #006554; background: transparent; box-shadow: none;
   text-decoration: underline 2px; text-underline-offset: 7px;
 }
 .aiv-site-nav > a:hover { background: transparent; color: #006554 }
@@ -52,18 +52,10 @@ export function siteStyles() {
   .aiv-site-nav > .aiv-site-brand { font-size: 37px; margin-right: auto }
   .aiv-site-nav > .aiv-site-github { margin-left: 0 }
 }
-@media (max-width: 565px) {
-  .aiv-site-nav { gap: clamp(10px, 3vw, 17px); font-size: 14px }
-  .aiv-site-nav > .aiv-site-github { display: none }
-}
 @media (max-width: 400px) {
-  .aiv-site-nav { width: calc(100% - 30px); gap: 10px; font-size: 13px }
+  .aiv-site-nav { width: calc(100% - 30px); gap: 14px; font-size: 14px }
   .aiv-site-nav > .aiv-site-brand { font-size: 32px }
-}
-@media (max-width: 359px) {
-  :root { --aiv-site-height: 87px }
-  .aiv-site-nav { flex-wrap: wrap; justify-content: space-between; gap: 0 }
-  .aiv-site-nav > .aiv-site-brand { flex-basis: 100%; min-height: 42px; justify-content: center }
+  .aiv-site-nav > .aiv-site-github { display: none }
 }
 @media print {
   :root { --aiv-site-height: 0px }

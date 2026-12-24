@@ -1,0 +1,126 @@
+:root {
+  --ink: #142e2c; --green: #006554; --muted: #506760; --paper: #fcfbf7; --line: #d3dcd4;
+  --mint: #e6f3eb; --deep: #122e2c; --rust: #9c3d1c;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --serif: Georgia, "Times New Roman", serif;
+  --edge: max(5%, (100% - 1180px) / 2);
+  color-scheme: light;
+  scroll-padding-top: calc(var(--aiv-site-height) + 18px);
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow-wrap: anywhere }
+a { color: var(--green); text-underline-offset: 3px; text-decoration-thickness: 1px }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer }
+:focus-visible { outline: 3px solid #bf4a1f; outline-offset: 2px }
+.sr, .skip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.skip:focus { z-index: 10; width: auto; height: auto; clip-path: none; top: 10px; left: 10px; padding: 10px; background: white }
+.frame { display: grid; grid-template-columns: clamp(250px, 24vw, 296px) minmax(0, 1fr); padding-inline: var(--edge) }
+
+#menu { position: sticky; top: var(--aiv-site-height); height: calc(100dvh - var(--aiv-site-height)); border-right: 1px solid var(--line); display: flex; flex-direction: column }
+.name { display: flex; align-items: center; justify-content: space-between; padding: 26px 20px 14px 0 }
+.name p { margin: 0 }
+.name a { display: block; font: 28px/1.1 var(--serif); letter-spacing: -.04em; color: var(--ink); text-decoration: none }
+.name span { display: block; margin-top: 7px; font: 12px/1.3 var(--mono); color: var(--muted); white-space: nowrap }
+#menu-open { display: none }
+#menu-lists { display: flex; flex-direction: column; min-height: 0; flex: 1 }
+.tabs { display: flex; gap: 26px; border-bottom: 1px solid var(--line); margin-right: 20px }
+.tabs a { font: 600 12px/1 var(--mono); letter-spacing: .085em; text-transform: uppercase; text-decoration: none; color: var(--muted); padding: 13px 2px 12px; border-bottom: 3px solid transparent; margin-bottom: -1px }
+.tabs a:hover { color: var(--green) }
+.tabs a[aria-current] { color: var(--green); border-color: var(--green) }
+.filter { margin: 14px 20px 4px 0 }
+.filter input { width: 100%; font: inherit; font-size: 14px; padding: 8px 11px; border: 1px solid #aebfb6; border-radius: 7px; background: white; color: inherit }
+#menu nav { overflow: auto; flex: 1; padding: 6px 12px 30px 0; scrollbar-width: thin; scrollbar-color: #adbbb5 transparent; overscroll-behavior: contain }
+#menu h2 { font: 600 11px/1.45 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: var(--muted); margin: 22px 9px 6px }
+#menu ul { list-style: none; margin: 0; padding: 0 }
+#menu li { font-size: 14px; line-height: 1.38 }
+#menu li > div { display: flex; align-items: stretch }
+#menu li a { display: block; flex: 1; padding: 7px 9px; color: #314b45; text-decoration: none; border-radius: 6px }
+#menu li a:hover { background: var(--mint); color: var(--green) }
+#menu li a[aria-current] { background: var(--mint); color: var(--green); font-weight: 650; box-shadow: inset 3px 0 var(--green) }
+#menu li ul { margin: 2px 0 6px 13px; border-left: 1px solid var(--line) }
+#menu li li a { padding: 5px 10px; color: var(--muted) }
+#menu li button { display: none; width: 32px; flex: none; color: var(--muted); border-radius: 6px }
+.ready #menu li button { display: grid; place-items: center }
+#menu li button:hover { color: var(--green); background: var(--mint) }
+#menu li button svg { width: 16px }
+#menu li button[aria-expanded="true"] svg { transform: rotate(180deg) }
+.miss { display: none !important }
+.filtering #tab-pages + #tab-modules { border-top: 1px solid var(--line); margin-top: 16px }
+#menu.filtering li ul { display: block !important }
+#menu-none { font-size: 14px; color: var(--muted); padding: 0 9px }
+
+main { padding: 34px 0 60px clamp(34px, 5vw, 68px); max-width: 856px; min-width: 0 }
+.trail { font: 600 11px/1.45 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: var(--green); margin: 0 }
+h1, main h2 { font-family: var(--serif); font-weight: 500; text-wrap: balance }
+h1 { font-size: clamp(38px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -.045em; margin: 12px 0 20px }
+main h2 { font-size: 31px; line-height: 1.16; letter-spacing: -.035em; margin: 52px 0 12px }
+main h3 { font-size: 20px; line-height: 1.3; letter-spacing: -.015em; margin: 38px 0 8px }
+main.modules h3 { font: 600 17px/1.4 var(--mono); letter-spacing: -.02em; border-top: 1px solid var(--line); padding-top: 24px }
+main p { margin: 14px 0; text-wrap: pretty }
+main .intro { font-size: 19px; line-height: 1.55; color: #33504a }
+main li { margin: 6px 0 }
+.anchor { font: 17px var(--serif); margin-left: 9px; opacity: 0; text-decoration: none }
+:is(h2, h3):hover .anchor, .anchor:focus-visible { opacity: .6 }
+code { font: .87em/1.5 var(--mono); background: #eaf0e9; padding: .12em .32em; border-radius: 4px; font-variant-ligatures: none }
+blockquote { margin: 18px 0; padding: 2px 0 2px 20px; border-left: 3px solid #26806e; font: 20px/1.45 var(--serif); letter-spacing: -.012em; color: #19554b }
+main blockquote p { margin: 0 }
+.note { margin: 24px 0; padding: 14px 20px; background: #f7ece5; border-color: #bc542a; border-radius: 0 8px 8px 0; font: inherit; font-size: 16px; letter-spacing: 0; color: inherit }
+.table { overflow: auto; margin: 22px 0 }
+table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.5 }
+th, td { text-align: left; vertical-align: top; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line) }
+th { font: 600 11px/1.45 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: var(--muted) }
+td:first-child { min-width: 128px }
+.modules td:first-child { white-space: nowrap }
+
+.checks { margin-top: 48px; font-size: 14px; color: var(--muted) }
+.signature pre { margin: 10px 0 14px; padding: 10px 14px; background: var(--mint); border-radius: 7px; white-space: pre-wrap }
+.signature code { font-size: 14px; background: none; padding: 0 }
+
+.example { position: relative; margin: 18px 0 24px; background: var(--deep); color: #f5fbf4; border-radius: 10px; overflow: hidden }
+.example pre { margin: 0; padding: 18px 22px; white-space: pre-wrap }
+.example code { font: 15px/1.62 var(--mono); background: none; padding: 0; color: inherit }
+.example :focus-visible { outline-offset: -4px }
+.example .string { color: #dded9e } .example .value { color: #d0baff } .example .keyword { color: #ffa98a } .example .call { color: #89e6d5 }
+.file { padding: 9px 22px; border-bottom: 1px solid #ffffff20; font: 13px/1.4 var(--mono); color: #c5dcd5 }
+.result { background: #1c3e3a; padding: 12px 22px 14px }
+.result + .result { border-top: 1px solid #ffffff1c }
+.result pre { padding: 0; overflow-x: auto }
+/* A message quotes a line of the program and puts a ^ below it. Long text wraps, but never before
+   the 43 characters of the longest quoted line. pages/browser-check.js looks for a longer one. */
+.result code { display: block; width: max-content; max-width: max(100%, 43ch) }
+.result span { display: block; font: 600 11px/1.6 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: #a5e6ca }
+.refused span { color: #ffb79c }
+.copy { position: absolute; top: 9px; right: 10px; font-size: 13px; line-height: 1; color: #d7eae3; background: var(--deep); padding: 7px 8px; border-radius: 5px; opacity: 0 }
+.example:hover .copy, .copy:focus-visible { opacity: 1 }
+/* Without a mouse the button is always there, so it gets a row of its own above the program. */
+@media (hover: none) { .copy { opacity: 1 } .example > pre:first-child { padding-top: 38px } }
+.types code { display: grid; grid-template-columns: max-content 1fr; column-gap: 44px }
+.types i { font-style: normal; color: #a9c4bc }
+.near { display: flex; justify-content: space-between; gap: 20px; border-top: 1px solid var(--line); margin-top: 56px; padding-top: 20px }
+.near a { font-weight: 560; text-decoration: none }
+.near a:last-child { text-align: right }
+.near a:hover { text-decoration: underline }
+.near small { display: block; color: var(--muted); font-weight: 400 }
+
+@media (max-width: 800px) {
+  :root { --edge: 20px }
+  .frame { display: block }
+  #menu { height: auto; border: 0; border-bottom: 1px solid var(--line); background: var(--paper); z-index: 5; margin-inline: calc(var(--edge) * -1); padding-inline: var(--edge) }
+  .ready #menu { max-height: calc(100dvh - var(--aiv-site-height)) }
+  html:not(.ready) #menu { position: static }
+  .name { padding: 9px 0 }
+  .name a { font-size: 21px }
+  .name span { margin-top: 2px }
+  .ready #menu-open { display: block; border: 1px solid #9db5aa; border-radius: 6px; padding: 5px 13px; font-size: 14px; font-weight: 560; color: var(--green) }
+  .ready #menu:not(.open) #menu-lists { display: none }
+  #menu li { font-size: 16px }
+  .tabs, .filter { margin-right: 0 }
+  :root.ready { scroll-padding-top: calc(var(--aiv-site-height) + 78px) }
+  main { padding: 24px 0 48px }
+  .example pre { padding: 16px 12px }
+  .result { padding-inline: 12px }
+  .result code { font-size: 12px }
+  .result pre { padding: 0 }
+}
+@media print { #menu, .copy, .near { display: none } .frame { display: block } }

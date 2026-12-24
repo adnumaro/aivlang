@@ -1,0 +1,152 @@
+# Learning the language on demand
+
+In this guide we ask the Kit about the language and about a program. No model has been trained on Aiv, so an agent learns it while it works. It does not have to read all of this documentation first. It asks for the part that it needs.
+
+We use this small shop. The module `price` calculates, and `main` writes the bill:
+
+```toml
+entry = "main"
+
+[modules.main]
+exports = ["bill", "main"]
+imports = ["aiv/console", "price"]
+grants = ["Print"]
+
+[modules.price]
+exports = ["discount", "total"]
+```
+
+```aiv price
+total seats = seats * 8
+discount total member =
+  member && total > 20 -> total - 5
+  _ -> total
+```
+
+```aiv main
+main!Print = 3, True |> bill print
+bill seats member = seats |> price.total price.discount(member) label
+label total = f"$total:d euros"
+```
+
+## One topic
+
+`aivk teach` explains one topic in a few lines, usually with an example. You can ask for several at once:
+
+```run
+aivk teach --loops=list --conditions=guard
+```
+
+```output
+sum xs total = case xs
+  [] -> total
+  [x, ..rest] -> sum(rest,total+x)
+abs n =
+  n < 0 -> 0 - n
+  _ -> n
+```
+
+`aivk teach` without a topic lists them all. `aivk teach --syntax` prints the rules of the whole syntax on one screen.
+
+These lessons are part of `aivk`, so they always describe the version that you are using.
+
+## The meaning of a message
+
+Every error message of the Kit starts with a code. This command explains it, and it works outside a project too:
+
+```run
+aivk teach --error T006
+```
+
+```output
+Aiv Kit {{version}} · T006
+A call to itself gets the same values that led to it, so it takes the same row again and never ends. Pass the tail of the list, as in [x, ..rest] -> x + sum(rest), or change the number that a row compares. The check looks at pure equations and only refuses what cannot end.
+```
+
+## One function
+
+If you name a function, the Kit prints what you need to write its body, and nothing about the rest of the program:
+
+```run
+aivk teach main.bill shop
+```
+
+```output
+bill seats Int member Bool->String
+Body only. A declaration without parameters is a value. With effects write ().
+name,n |> f"$0 $1:d" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.
+label(Int)->String
+price.discount(Int,Bool)->Int
+price.total(Int)->Int
+```
+
+The first line has the parameters with their types, and the result. The last ones are the functions that `bill` is allowed to call. The answer stays as short when the program has a hundred more modules, as long as this function does not use them.
+
+## Finding a function
+
+`aivk discover` looks for functions by their types. Here we ask what `bill` can do with an `Int` to get another `Int`:
+
+```run
+aivk discover main.bill shop --args Int --to Int
+```
+
+```output
+price.total(Int)->Int
+```
+
+We can also start from a parameter. This looks for every function that accepts `member`:
+
+```run
+aivk discover main.bill shop --from member
+```
+
+```output
+price.discount(Int,Bool)->Int
+```
+
+It lists only what `bill` may call. If the answer is `none`, there is no such function within its permissions:
+
+```run
+aivk discover main.bill shop --args String
+```
+
+```output
+none
+```
+
+The search compares types. It cannot know what a function means, so read its name and its body before you use it.
+
+## What is there
+
+`aivk describe` tells what a function takes, what it does and who calls it:
+
+```run
+aivk describe main.bill shop
+```
+
+```output
+public main.bill(seats Int,member Bool) -> String
+Pure
+Calls main.label,price.discount,price.total
+Called by main.main
+```
+
+`aivk context` does the same for a whole module. After the `!` are the effects:
+
+```run
+aivk context main shop
+```
+
+```output
+main · direct grants {"Print"}
+Local functions
+  main.bill  fn(Int, Bool) -> String ! {}
+  main.label  fn(Int) -> String ! {}
+  main.main  fn() -> String ! {Print}
+Available operations
+  price.discount  fn(Int, Bool) -> Int ! {}
+  price.total  fn(Int) -> Int ! {}
+  print  fn(String) -> String ! {Print}
+```
+
+Neither of them prints any source code. To read the body of one function, with the permissions of its module, use `aivk focus main.bill shop`.

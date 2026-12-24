@@ -58,8 +58,8 @@ h1 em { color: var(--green); letter-spacing: -.055em }
 .buttons a:hover { text-decoration: none }
 .primary { background: var(--green); color: white; border: 1px solid var(--green) }
 .primary:hover { background: #004d40 }
-.book { border: 1px solid #9db5aa; color: var(--green) }
-.book:hover { background: var(--mint) }
+.secondary { border: 1px solid #9db5aa; color: var(--green) }
+.secondary:hover { background: var(--mint) }
 .figure { width: 105%; max-width: 640px; justify-self: center; pointer-events: none }
 .latest, .archive { border-block: 1px solid var(--line); background: #f5f7f2; padding-block: 45px 56px }
 .intro { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 25px }
@@ -152,7 +152,7 @@ footer a { font-size: 14px }
   .description { font-size: 16px }
   .buttons { flex-wrap: nowrap; gap: 9px }
   .buttons a { gap: 7px; padding: 10px 11px; flex-grow: 1; font-size: 14px }
-  .buttons .book svg { display: none }
+  .buttons svg { display: none }
   .latest, .archive { padding-block: 28px 30px }
   .intro { flex-direction: column; align-items: start; gap: 3px; margin-bottom: 16px }
   .meta { gap: 7px 10px; font-size: 11px }
@@ -189,6 +189,26 @@ footer a { font-size: 14px }
   .buttons a { min-width: 100% }
 }
 .latest { padding-bottom: 46px }
+.sample { display: grid; grid-template-columns: 1fr 1.12fr; gap: 24px clamp(28px, 5vw, 76px); align-items: center }
+.sample > * { min-width: 0 }
+.sample h2 { margin-bottom: 18px }
+.sample p { color: #3e554f; margin-bottom: 14px; max-width: 52ch }
+.sample p code { font: .87em/1.5 var(--mono); background: #e6ede4; padding: .12em .32em; border-radius: 4px }
+.sample a { display: inline-flex; align-items: center; gap: .42em; min-height: 36px; font-size: 15px; font-weight: 600 }
+/* The program comes from the introduction, with the markup of docs/guide/guide.css. */
+.example { background: #122e2c; color: #f5fbf4; border-radius: 10px; overflow: hidden }
+.example pre { margin: 0; padding: 18px 22px; white-space: pre-wrap }
+.example code { font: 15px/1.62 var(--mono) }
+.example :focus-visible { outline: 3px solid #bf4a1f; outline-offset: -4px }
+.example .string { color: #dded9e } .example .value { color: #d0baff } .example .keyword { color: #ffa98a } .example .call { color: #89e6d5 }
+.result { background: #1c3e3a; padding: 12px 22px 14px }
+.result pre { padding: 0; overflow-x: auto }
+/* A message quotes a line of the program and puts a ^ below it. Long text wraps, but never before
+   the 43 characters of the longest quoted line. pages/browser-check.js looks for a longer one. */
+.result code { display: block; width: max-content; max-width: max(100%, 43ch) }
+.result > span { display: block; font: 600 11px/1.6 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: #ffb79c }
+.start { padding-block: 46px }
+.start .release { grid-template-columns: repeat(3, 1fr); row-gap: 28px }
 .home-research { padding-block: 46px 26px }
 .release {
   display: grid;
@@ -220,6 +240,13 @@ footer a { font-size: 14px }
 .pagination button:disabled { color: #64746c; cursor: default; text-decoration: none }
 .archive .wrap > .pagination { justify-content: center; border-top: 1px solid #b9cac0; padding-top: 22px }
 @media (max-width: 760px) {
+  .sample { grid-template-columns: 1fr }
+  .example pre { padding: 16px 12px }
+  .result { padding-inline: 12px }
+  .result pre { padding: 0 }
+  .result code { font-size: 12px }
+  .start { padding-block: 32px }
+  .start .release { grid-template-columns: 1fr 1fr }
   .release { grid-template-columns: 1fr 1fr; gap: 18px 26px; padding-top: 20px }
   .release-id { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline }
   .release-id a { flex-basis: 100% }
@@ -228,7 +255,7 @@ footer a { font-size: 14px }
   .pagination { align-self: stretch; justify-content: space-between }
 }
 @media (max-width: 565px) {
-  .release { grid-template-columns: 1fr }
+  .release, .start .release { grid-template-columns: 1fr }
   .release-id h3 { flex-basis: 100% }
   .release p { margin-top: 4px }
   .release h3 { font-size: 17px }

@@ -847,7 +847,7 @@ fn a_long_reply_is_shortened_and_says_so() {
             "n".repeat(80)
         ),
         // Two values at the top, 4 of each step, and what no type reads.
-        "    The program reads 1603 values of the body. It does not read 401 others.",
+        "    Values of the body that the program reads: 1603. Others: 401.",
         &format!("    body {}", quoted(small)),
     ] {
         assert!(said.contains(&format!("\n{line}\n")), "{line}\n{said}");

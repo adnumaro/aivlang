@@ -343,6 +343,18 @@ docs:
 docs-check:
     node docs/research/portal/pack.mjs --check
 
+# Run the new or changed examples of the new documentation and write its pages to pages/build/aivlang/docs.
+guide:
+    node docs/guide/build.mjs
+
+# Run the examples of the new documentation that need a service or another Kit. It needs Docker, Node.js, javascript-kit, native-kit and beam-libs.
+guide-live:
+    node docs/guide/build.mjs --live
+
+# Run every other example of the new documentation without writing its pages.
+guide-check:
+    node docs/guide/build.mjs --check
+
 # Search what a push of this branch and its new tags would send. The remote already has UPSTREAM.
 push-check upstream:
     sh tools/pre-push.sh --against {{quote(upstream)}}

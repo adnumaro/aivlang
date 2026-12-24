@@ -1,0 +1,237 @@
+// Take the fenced blocks out of a page and run its programs with the Kit.
+import {spawn} from 'node:child_process';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const home = fileURLToPath(new URL('../../', import.meta.url));
+const kit = join(home, 'bin/aivk');
+/** A page with `@kit NAME` needs one of these besides, so its examples run only with --live. */
+export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit};
+const kinds = ['aiv', 'output', 'values', 'types', 'sh', 'toml', 'input', 'run', 'live', 'json', 'text'];
+const file = ({kind, name}) => kind === 'aiv' ? name : name?.includes('.') && ['toml', 'json', 'text'].includes(kind);
+export const refused = output => /^[A-Z]+\d+ · /.test(output);
+
+/** The page with @@N@@ in place of block N, the blocks, and what is wrong with them. */
+export function extract(id, source) {
+  const blocks = [], problems = [];
+  const text = source.replace(/^```([a-z]*)(?: (\S+))?\n(?:([\s\S]*?)\n)??```$/gm,
+    (_, kind, name, code = '') => `@@${blocks.push({kind, name, code}) - 1}@@`);
+  for (const [i, {kind, name}] of blocks.entries()) {
+    const at = `${id}, block ${i + 1}`, before = blocks[i - 1], after = blocks[i + 1];
+    const joined = text.includes(`@@${i - 1}@@\n\n@@${i}@@`);
+    if (!kinds.includes(kind) || name && !file(blocks[i]) || ['json', 'text'].includes(kind) && !name) problems.push(`${at} has the unknown kind "${kind}"`);
+    if (kind === 'output' && !(joined && (['input', 'run', 'live'].includes(before.kind) || before.kind === 'aiv' && !before.name))
+      || kind === 'input' && !(joined && before.kind === 'aiv')) problems.push(`${at} does not follow a program`);
+    if (kind === 'aiv' && !name && !['output', 'input'].includes(after?.kind)
+      || kind === 'input' && after?.kind !== 'output') problems.push(`${at} does not show its output`);
+  }
+  return {text, blocks, problems};
+}
+
+/** Every program of a page. A toml block starts a project, `aiv NAME` adds a module to it and `aiv` is its entry. */
+export function programs(id, blocks, problems = []) {
+  const list = [], commands = blocks.some(({kind}) => kind === 'run' || kind === 'live');
+  let manifest, modules = {}, entry = 'main', idle, session;
+  const step = item => {
+    if (!session) list.push(session = {at: id, steps: []});
+    session.steps.push(item);
+  };
+  for (const [i, {kind, name, code}] of blocks.entries()) {
+    const at = `${id}, block ${i + 1}`;
+    if (kind === 'run' || kind === 'live') {
+      // A command without an output block prints nothing.
+      const output = blocks[i + 1]?.kind === 'output' ? blocks[i + 1] : null;
+      step({at, command: code, live: kind === 'live', output, expected: output?.code ?? ''}), idle = null;
+    }
+    else if (file(blocks[i]) && kind !== 'aiv') step({path: name, code});
+    else if (kind === 'toml') {
+      if (commands) session = null, step({path: 'shop/aiv.toml', code});
+      if (idle) problems.push(`${idle} starts a project that never runs`);
+      manifest = code, modules = {}, entry = code.match(/^entry = "(.+)"$/m)?.[1], idle = at;
+    } else if (kind === 'aiv' && name) {
+      modules[name] = code;
+      if (commands) step({path: `shop/src/${name}.aivl`, code});
+    }
+    else if (kind === 'aiv') {
+      const input = blocks[i + 1]?.kind === 'input' ? blocks[i + 1].code : undefined;
+      const output = blocks[i + (input === undefined ? 1 : 2)];
+      list.push({at, output, manifest, input, modules: {...modules, [entry]: code}, expected: output?.code});
+      idle = null;
+    } else if (kind === 'types') list.push({at, types: code.split('\n').map(line => line.split(/ {2,}/))});
+    else if (kind === 'values') {
+      const rows = code.split('\n').map((line, n) => `  !(${line}) -> print("line ${n + 1} is not True")`);
+      list.push({at, manifest, modules: {...modules, main: ['main!Print =', ...rows, '  _ -> print("ok")'].join('\n')}, expected: 'ok'});
+      idle = null;
+    }
+  }
+  if (idle) problems.push(`${idle} starts a project that never runs`);
+  return list;
+}
+
+export const aivk = (args, input) => start(kit, args, input);
+function start(program, args, input = '', cwd) {
+  return new Promise((resolve, reject) => {
+    const env = {PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'en_US.UTF-8', ERL_FLAGS: '+S 2:2', AIV: home};
+    const child = spawn(program, args, {env, cwd, timeout: 45000});
+    let out = '', err = '';
+    child.stdout.on('data', data => out += data);
+    child.stderr.on('data', data => err += data);
+    child.on('error', reject);
+    child.on('close', status => resolve({status, out, err}));
+    child.stdin.on('error', () => {});
+    child.stdin.end(input);
+  });
+}
+
+export async function execute({manifest, modules, input}, command = ['run']) {
+  if (!manifest) return aivk(['single'], modules.main + '\n');
+  const project = mkdtempSync(join(tmpdir(), 'aiv-guide-'));
+  try {
+    writeFileSync(join(project, 'aiv.toml'), manifest + '\n');
+    for (const [name, code] of Object.entries(modules)) {
+      const file = join(project, 'src', name + '.aivl');
+      mkdirSync(dirname(file), {recursive: true});
+      writeFileSync(file, code + '\n');
+    }
+    return await aivk([...command, project], input === undefined ? '' : input + '\n');
+  } finally {
+    rmSync(project, {recursive: true, force: true});
+  }
+}
+
+/** Start the service of the page on a disposable PostgreSQL. It answers with its address and a curl file for each person. */
+async function serve(place) {
+  const {PATH, HOME} = process.env;
+  const child = spawn(kit, ['dev', 'shop'], {cwd: place, env: {PATH, HOME, LANG: 'en_US.UTF-8'}});
+  let out = '', err = '';
+  child.stderr.on('data', data => err += data);
+  const ended = new Promise(resolve => child.on('close', resolve));
+  const ready = await new Promise((resolve, reject) => {
+    const limit = setTimeout(() => reject(Error('aivk dev gave no answer in 60 seconds. ' + err)), 60000);
+    child.stdout.on('data', data => (out += data).includes('\n') && (clearTimeout(limit), resolve(JSON.parse(out.split('\n')[0]))));
+    ended.then(() => (clearTimeout(limit), reject(Error('aivk dev ended. ' + err))));
+  }).catch(async error => { child.kill('SIGINT'); await ended; throw error; });
+  const names = Object.entries(ready).filter(([, value]) => typeof value === 'string');
+  return {names: names.map(([name, value]) => `${name}='${value}'\n`).join(''), stop: () => (child.kill('SIGINT'), ended)};
+}
+
+/** Run the commands of a page in order, in one directory. The project of the page is in `shop`.
+ * A live command needs the service, and runs only when `live` is set. */
+export async function play({steps, kit: other = 'packages'}, check, live = false) {
+  const place = mkdtempSync(join(tmpdir(), 'aiv-guide-')), last = {};
+  let service;
+  // BASE, ID, REVISION, DIGEST, KEY and PUBLIC stand for the value in the answer before, as the reader would copy it.
+  const copied = text => text.replace(/\b(?:BASE|ID|REVISION|DIGEST|KEY|PUBLIC)\b/g, name => last[name] ?? name);
+  try {
+    for (const {path, code, command, ...rest} of steps) {
+      if (rest.live && !live) continue;
+      if (path) {
+        await service?.stop();
+        service = null;
+        mkdirSync(dirname(join(place, path)), {recursive: true});
+        writeFileSync(join(place, path), (path.endsWith('.aivl') ? code : copied(code)) + '\n');
+        continue;
+      }
+      if (rest.live) service ??= await serve(place);
+      const setup = `aivk() { '${kits[other]}' "$@"; }\ncurl() { command curl -s "$@" && echo; }\n${rest.live ? service.names : ''}`;
+      const {out} = await start('sh', ['-c', `${setup}{ ${copied(command)}\n} 2>&1`], '', place);
+      for (const [, name, value] of out.matchAll(/"(base|id|revision|key)": ?"([^"]+)"/g)) last[name.toUpperCase()] = value;
+      last.DIGEST = out.match(/--expect ([0-9a-f]+)/)?.[1] ?? last.DIGEST;
+      last.PUBLIC = out.match(/^Public half.* ([0-9a-f]+)$/m)?.[1] ?? last.PUBLIC;
+      const problem = check({...rest, out: out.trimEnd()});
+      if (problem) return problem;
+    }
+    return null;
+  } finally {
+    await service?.stop();
+    rmSync(place, {recursive: true, force: true});
+  }
+}
+/** In an answer, … stands for a part of a line and a line with ... for any number of lines.
+ * The page breaks a long JSON object into lines, and all after the first start with a space. */
+export function fits(expected, actual) {
+  const line = text => text.split('…').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+  if (!expected) return !actual;
+  expected = expected.replace(/^\{.*(?:\n .*)+/gm, json => json.replace(/\n +/g, ''));
+  const pattern = expected.split('\n').map(text => text === '...' ? '(?:.*\n)*' : line(text) + '\n').join('');
+  return new RegExp(`^${pattern}$`).test(actual + '\n');
+}
+
+/** Run `work` over `items`, a few at a time. */
+export async function each(items, work, atOnce = 6) {
+  const queue = [...items];
+  await Promise.all(Array.from({length: atOnce}, async () => {
+    for (let item; item = queue.shift();) await work(item);
+  }));
+}
+
+/** Each line of a types block has a value and its type, which the Kit works out again. */
+async function mistyped({at, types}) {
+  const main = ['main = 0', ...types.map(([value], i) => `v${i} = ${value}`)].join('\n');
+  const {out, err} = await execute({manifest: 'entry = "main"\n[modules.main]\nexports = ["main"]', modules: {main}}, ['context', 'main', '--json']);
+  const local = out ? JSON.parse(out).local : null;
+  if (!local) return `${at} has a value that Aiv refuses\n${err}`;
+  const bad = types.filter(([, type], i) => local[`main.v${i}`].signature !== `fn() -> ${type}`);
+  return bad.length ? `${at} shows another type for ${bad.map(([value]) => value).join(' and ')}` : null;
+}
+
+/** A refusal shows the first lines of the message, each of them complete. */
+export async function wrong(program, live) {
+  if (program.kit && !live) return null;
+  if (program.types) return mistyped(program);
+  if (program.steps) return play(program, ({at, expected, out}) => fits(expected, out) ? null : `${at} answered something else\n${out.replace(/^/gm, '    ')}`, live);
+  // A service needs its database to run, so the page shows what aivk check says.
+  const {status, out, err} = await execute(program, program.expected.startsWith('OK · ') ? ['check'] : ['run']);
+  const fine = refused(program.expected) ? status !== 0 && err.startsWith(program.expected + '\n')
+    : status === 0 && out === program.expected + '\n';
+  return fine ? null : `${program.at} printed something else\n${(out + err).trimEnd().replace(/^/gm, '    ')}`;
+}
+
+/** What the Kit exports, by module. `NAME` in the menu stands for a store that the author names. */
+export async function library() {
+  const once = ['stage', 'request', 'commit', 'confirm'].map(name => `"aiv/once/chapters.${name}"`);
+  const project = (imports, grants, extra = '') => `entry = "main"\n[modules.main]\nexports = ["main"]\n` +
+    `imports = [${imports.split(' ').map(name => `"aiv/${name}"`)}]\ngrants = [${grants.split(' ').filter(Boolean).map(name => `"${name}"`)}]\n${extra}`;
+  const contexts = await Promise.all([
+    [project('console observe clock store store/pages text list dict json flow protocol tx outbound ui external/decimal external/gleam_string',
+      'Print Trace Clock Read Write Read<pages> Write<pages> External'), 'main = 1'],
+    [project('once/chapters', '', `calls = [${once}]\n`), 'main = 1'],
+    [project('privacy', '', '[encryption]\ncipher = "aes-256-gcm"\nkey_id = "v1"\nkey_env = "AIV_CONTACT_SECRET"\n[postgres]\nrole = "aiv_contact_reader"\n'),
+      'main viewer email = privacy.reply(viewer,email)'],
+  ].map(async ([manifest, main]) => {
+    const {status, out, err} = await execute({manifest, modules: {main}}, ['context', 'main', '--types', '--json']);
+    if (status) throw Error('The Kit does not list its modules. ' + out + err);
+    return JSON.parse(out);
+  }));
+  const modules = new Map();
+  const add = (key, kind, value) => {
+    const [path, name] = key === 'print' ? ['aiv/console', key] : key.split(/\.(?=[^.]+$)/);
+    const id = path.replace(/^(aiv\/(?:store|once))\/.+/, '$1/NAME');
+    if (!modules.has(id)) modules.set(id, {functions: new Map(), types: new Map()});
+    modules.get(id)[kind].set(name, value);
+  };
+  for (const {available, types} of contexts) {
+    for (const [key, value] of Object.entries(available)) add(key, 'functions', value);
+    for (const [key, value] of Object.entries(types)) if (key.startsWith('aiv/')) add(key, 'types', value);
+  }
+  // Only the native Kit lists this module, and its signatures are in this file.
+  for (const [, name, inputs, result] of readFileSync(join(home, 'runtime/native/machine.gleam'), 'utf8').matchAll(/^pub fn (\w+)\((.*)\) -> (.+)$/gm))
+    add('aiv/machine.' + name, 'functions', {signature: `fn(${inputs.replace(/\w+: /g, '')}) -> ${result}`.replaceAll('json.', ''), effects: ['Machine']});
+  // The Kit leaves trace out of this list.
+  add('aiv/observe.trace', 'functions', {signature: 'fn(a) -> a', effects: ['Trace']});
+  return modules;
+}
+
+/** A signature as the reader writes it. A function without parameters and effects is a value. */
+export function signature(name, {signature: text, effects}) {
+  const rest = text.replace(/^fn/, '').replaceAll('<pages>', '<NAME>').replaceAll('<chapters>', '<NAME>');
+  return !effects.length && rest.startsWith('() -> ') ? `${name} ${rest.slice(6)}` : name + rest;
+}
+export function declaration(name, {constructors, opaque, parameters = []}) {
+  const head = name + (parameters.length ? `(${parameters.join(', ')})` : '');
+  if (opaque || !constructors.length) return head;
+  return constructors.length === 1 && constructors[0].startsWith(name + '(') && !parameters.length ? constructors[0]
+    : `${head} = ${constructors.join('\n  | ')}`;
+}

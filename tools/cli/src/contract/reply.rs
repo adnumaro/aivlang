@@ -269,11 +269,11 @@ fn read(d: &Destination, sample: &Sample) -> Vec<Shown> {
     let others = values(&body).saturating_sub(read);
     let mut lines = found.rows.end("values that the program reads");
     lines.push(shown![
-        "    The program reads ",
+        "    Values of the body that the program reads: ",
         read,
-        " values of the body. It does not read ",
+        ". Others: ",
         others,
-        " others."
+        "."
     ]);
     lines
 }
