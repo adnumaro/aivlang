@@ -336,7 +336,7 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
         <a href="#tour-inventory" data-view="inventory" aria-label="Syntax inventory">Syntax<span> inventory</span></a>
         <a href="#tour-rejected" data-view="rejected">Diagnostics</a>
       </div>
-      <span class="tour-version">Aiv 0.3.0-dev.18</span>
+      <span class="tour-version">Aiv 0.3.0-dev.19</span>
       <button type="button" class="open-index" aria-controls="tour-index" aria-expanded="false">Index ☰</button>
     </div></header>
     <div id="tour-lessons">
@@ -344,7 +344,7 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
         <label><span>Find a lesson</span><input type="search" placeholder="Find a lesson…" autocomplete="off"></label>
         <select aria-label="Jump to topic"><option value="">Jump to topic…</option><option value="hello">First expressions</option><option value="linear-chain">Functions &amp; flow</option><option value="explicit-parameters">Types &amp; inference</option><option value="results">Results</option><option value="string-templates">Data &amp; collections</option><option value="json-worker">Workers &amp; streams</option><option value="module-boundaries">Modules &amp; authority</option><option value="policy-module">Policy modules</option><option value="contract-inputs">Contracts &amp; services</option><option value="server-setup">Server setup</option><option value="postgres-ledger">PostgreSQL &amp; policies</option><option value="linked-lists">Documents &amp; collaboration</option><option value="ui-projection">Frontend &amp; live UI</option><option value="entity-schema">Infrastructure &amp; SQL</option><optgroup label="Field guides"><option value="reference">Types at a glance</option><option value="api">Imported types and calls</option><option value="syntax-review">When can parentheses go?</option><option value="deployment">Activate a PostgreSQL service</option><option value="privacy">Keep a reply opaque</option><option value="adapters">Call Gleam and Elixir packages</option><option value="native">Compile a native transition</option><option value="tooling">Ask the Kit about a function</option><option value="decisions">Check a finite decision</option></optgroup></select>
         <div class="rail-list"><div><h3>First expressions</h3><a href="#tour-hello"><span>01</span>Print a line</a><a href="#tour-expressions"><span>02</span>Print an expression</a><a href="#tour-print-text"><span>03</span>Print a string variable</a><a href="#tour-print-price"><span>04</span>Print a literal dollar</a><a href="#tour-truth"><span>05</span>Choose a Boolean</a><a href="#tour-precedence"><span>06</span>Group arithmetic</a><a href="#tour-integers"><span>07</span>Write the same integer</a><a href="#tour-division"><span>08</span>Split into whole groups</a><a href="#tour-floats"><span>09</span>Calculate with floats</a><a href="#tour-logic"><span>10</span>Combine conditions</a></div><div><h3>Functions &amp; flow</h3><a href="#tour-linear-chain"><span>11</span>Send a result forward</a><a href="#tour-chain-arguments"><span>12</span>Supply extra inputs</a><a href="#tour-no-arguments"><span>13</span>Name a value</a><a href="#tour-ordered-arguments"><span>14</span>Pass arguments in order</a><a href="#tour-local-types"><span>15</span>Leave out a parameter type</a><a href="#tour-local-bindings"><span>16</span>Name an intermediate value</a><a href="#tour-decision-rows"><span>17</span>Choose the first true row</a><a href="#tour-boolean-choice"><span>18</span>Express a two-way choice</a><a href="#tour-effectful-helper"><span>19</span>Sequence two effects</a><a href="#tour-nested-calls"><span>20</span>Call helpers inside a branch</a></div><div><h3>Types &amp; inference</h3><a href="#tour-explicit-parameters"><span>21</span>Take two typed inputs</a><a href="#tour-mixed-parameters"><span>22</span>Combine different types</a><a href="#tour-typed-pair"><span>23</span>Give a tuple its shape</a><a href="#tour-type-variables"><span>24</span>Reuse one helper for several types</a><a href="#tour-typed-result"><span>25</span>Type success and failure</a><a href="#tour-typed-dictionary"><span>26</span>Type keys and stored values</a><a href="#tour-named-parameters"><span>27</span>Keep two record types distinct</a><a href="#tour-codepoint-types"><span>28</span>Decode a single UTF-8 code point</a><a href="#tour-select-policy"><span>29</span>Switch a policy by value</a></div><div><h3>Results</h3><a href="#tour-results"><span>30</span>Return and match a failure</a></div><div><h3>Data &amp; collections</h3><a href="#tour-string-templates"><span>31</span>Write a ticket label</a><a href="#tour-unicode-length"><span>32</span>Measure a name</a><a href="#tour-tuple-fields"><span>33</span>Read a pair by position</a><a href="#tour-list-head"><span>34</span>Add someone to a queue</a><a href="#tour-list-recursion"><span>35</span>Visit each item once</a><a href="#tour-case-guards"><span>36</span>Refine a match</a><a href="#tour-string-prefix"><span>37</span>Split a ticket code</a><a href="#tour-local-variants"><span>38</span>Represent two states</a><a href="#tour-domain-records"><span>39</span>Share a record across modules</a><a href="#tour-dictionary"><span>40</span>Look up a booking</a><a href="#tour-json-objects"><span>41</span>Build a JSON object</a><a href="#tour-json-paths"><span>42</span>Follow a nested JSON path</a><a href="#tour-json-numbers"><span>43</span>Keep numeric input strict</a></div><div><h3>Workers &amp; streams</h3><a href="#tour-json-worker"><span>44</span>Read one JSON line at a time</a><a href="#tour-list-module"><span>45</span>Count items in a JSON array</a><a href="#tour-text-module"><span>46</span>Clean a gate code</a><a href="#tour-pure-flow"><span>47</span>Replay an event in memory</a></div><div><h3>Modules &amp; authority</h3><a href="#tour-module-boundaries"><span>48</span>Call an exported function</a><a href="#tour-required-call"><span>49</span>Require a direct call</a><a href="#tour-scoped-resource"><span>50</span>Scope an effect to a store</a><a href="#tour-view-generation"><span>51</span>Reject a late reply</a></div><div><h3>Policy modules</h3><a href="#tour-policy-module"><span>52</span>Swap the policy behind a call</a></div><div><h3>Contracts &amp; services</h3><a href="#tour-contract-inputs"><span>53</span>Bind a project contract</a><a href="#tour-trace-values"><span>54</span>Trace a value</a><a href="#tour-transaction-vote"><span>55</span>Vote on a write</a><a href="#tour-projected-query"><span>56</span>Limit an HTTP query</a><a href="#tour-server-form"><span>57</span>Render a form and apply an edit</a></div><div><h3>Server setup</h3><a href="#tour-server-setup"><span>58</span>Configure a server in aiv.toml</a><a href="#tour-publication"><span>59</span>Require independent approval</a></div><div><h3>PostgreSQL &amp; policies</h3><a href="#tour-postgres-ledger"><span>60</span>Append a revision</a><a href="#tour-postgres-reads"><span>61</span>Choose what each reader sees</a><a href="#tour-postgres-private"><span>62</span>Scope creation to an owner</a><a href="#tour-postgres-capacity"><span>63</span>Reserve units under a parent</a><a href="#tour-postgres-actor"><span>64</span>Restrict an edit to its author</a></div><div><h3>Documents &amp; collaboration</h3><a href="#tour-linked-lists"><span>65</span>Connect two lists in a single change</a><a href="#tour-document-roots"><span>66</span>Give each track its own revision</a><a href="#tour-track-rooms"><span>67</span>Share a live editing room</a></div><div><h3>Frontend &amp; live UI</h3><a href="#tour-ui-projection"><span>68</span>Keep a private note off the page</a><a href="#tour-ui-multiline"><span>69</span>Edit a paragraph</a><a href="#tour-ui-options"><span>70</span>Offer two editorial stages</a><a href="#tour-ui-feedback"><span>71</span>Show progress and optional help</a><a href="#tour-ui-partial-update"><span>72</span>Keep an unedited field</a><a href="#tour-ui-sharing"><span>73</span>Enable shared editing</a><a href="#tour-ui-autosave"><span>74</span>Try the autosave decision</a></div><div><h3>Infrastructure &amp; SQL</h3><a href="#tour-entity-schema"><span>75</span>Generate a SQL projection</a><a href="#tour-native-reads"><span>76</span>Compile a native read plan</a></div><div><h3>Field guides</h3><a href="#tour-reference"><span>↳</span>Types at a glance</a><a href="#tour-api"><span>↳</span>Imported types and calls</a><a href="#tour-syntax-review"><span>↳</span>When can parentheses go?</a><a href="#tour-deployment"><span>↳</span>Activate a PostgreSQL service</a><a href="#tour-privacy"><span>↳</span>Keep a reply opaque</a><a href="#tour-adapters"><span>↳</span>Call Gleam and Elixir packages</a><a href="#tour-native"><span>↳</span>Compile a native transition</a><a href="#tour-tooling"><span>↳</span>Ask the Kit about a function</a><a href="#tour-decisions"><span>↳</span>Check a finite decision</a></div><p hidden>No lessons found.</p></div>
-        <div class="rail-end">76 lessons · 9 guides<span>0.3.0-dev.18</span></div>
+        <div class="rail-end">76 lessons · 9 guides<span>0.3.0-dev.19</span></div>
       </div>
       <div class="reading">
         <h1 class="sr">Aiv language tour</h1>
@@ -1203,7 +1203,7 @@ check name <span class="lit-keyword">=</span>
       <p>Save the program as main.aivl. From the checkout with a built Kit and OTP, use</p><div class="program"><div class="file-line"><span>Shell</span>
     <button type="button" class="clip" aria-label="Copy Shell"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>bin/aivk single &lt; main.aivl</code></pre></div></details>
-      <a href="#tour-op-embed-name">Insert two variables <b>2 forms ↗</b></a><a href="#tour-op-text-join">Append a price label <b>2 forms ↗</b></a><a href="#tour-op-currency-literal">Write a literal dollar sign <b>3 forms ↗</b></a>
+      <a href="#tour-op-embed-name">Insert two variables <b>3 forms ↗</b></a><a href="#tour-op-text-join">Append a price label <b>2 forms ↗</b></a><a href="#tour-op-currency-literal">Write a literal dollar sign <b>3 forms ↗</b></a>
     </div>
   </section><section class="lesson" id="tour-unicode-length" tabindex="-1">
     <div class="overline">32 &nbsp; / &nbsp; Data &amp; collections</div>
@@ -3820,15 +3820,15 @@ must_allow <span class="lit-keyword">=</span> [{role<span class="lit-keyword">=<
     </div>
     <div id="tour-inventory" tabindex="-1">
       <div id="tour-rejected" tabindex="-1"></div><div id="tour-multiple" tabindex="-1"></div>
-      <div class="overline">Aiv 0.3.0-dev.18</div>
+      <div class="overline">Aiv 0.3.0-dev.19</div>
       <h1>Syntax inventory</h1>
       <p class="intro-line"><a href="#tour-multiple">30 of 172 operations</a> have multiple accepted forms in this sample.
         17 have an equivalent spelling beyond sugar. The other 13 have only sugar or its expansion as an alternative.</p>
       <div class="surface-counts"><span>Aiv source <strong>26 / 147</strong></span><span>Manifest <strong>4 / 21</strong></span><span>Infrastructure <strong>0 / 4</strong></span><a href="#tour-syntax-review">Review parentheses ↗</a></div>
       <details class="scope"><summary>How the counts work</summary>
-        <p>One row covers one operation in one fixed example. Count the recommended spelling once, then add 24 equivalent spellings and 17 cases of sugar or its expansion across all rows. Sugar is a shorthand for a longer form. This gives 213 counted spellings. A canonical spelling is the teaching choice when the Kit permits several. Literal forms count as written.</p>
-        <p>Exclude 66 spacing changes, 11 redundant groups, 61 programs with different meaning and 123 spellings that the Kit accepts and corrects, so aivk build leaves the canonical one. Equivalent means the same operation in the stated context. Running a sample alone cannot prove equivalence for every input.</p>
-        <p>76 base programs plus 602 single replacements give 678 checks. 307 ran on BEAM, 67 passed service inspection, 4 generated infrastructure and 300 failed.</p>
+        <p>One row covers one operation in one fixed example. Count the recommended spelling once, then add 24 equivalent spellings and 18 cases of sugar or its expansion across all rows. Sugar is a shorthand for a longer form. This gives 214 counted spellings. A canonical spelling is the teaching choice when the Kit permits several. Literal forms count as written.</p>
+        <p>Exclude 66 spacing changes, 11 redundant groups, 70 programs with different meaning and 125 spellings that the Kit accepts and corrects, so aivk build leaves the canonical one. Equivalent means the same operation in the stated context. Running a sample alone cannot prove equivalence for every input.</p>
+        <p>76 base programs plus 602 single replacements give 678 checks. 319 ran on BEAM, 67 passed service inspection, 4 generated infrastructure and 288 failed.</p>
         <p>Replace the exact canonical fragment once in the linked lesson. Diagnostics show the first Kit error and separate project results. Single input has extra restrictions. Use the canonical column for the repair, even when a lower-level message suggests another language’s syntax.</p>
         <p>The breakdown shows rows with multiple forms over all rows for that file family. Manifest means aiv.toml. Infrastructure means files under infra/. Source covers program modules. The 9 field guides, arbitrary rewrites, combinations, other profiles and live service behavior are outside the counts. Replay with <code>just tour-check</code>.</p>
       </details>
@@ -3837,7 +3837,7 @@ must_allow <span class="lit-keyword">=</span> [{role<span class="lit-keyword">=<
         <select aria-label="Topic"><option value="">All topics</option><option value="basics">First expressions</option><option value="functions">Functions &amp; flow</option><option value="types">Types &amp; inference</option><option value="results">Results</option><option value="data">Data &amp; collections</option><option value="streams">Workers &amp; streams</option><option value="authority">Modules &amp; authority</option><option value="strategies">Policy modules</option><option value="server">Contracts &amp; services</option><option value="setup">Server setup</option><option value="postgres">PostgreSQL &amp; policies</option><option value="documents">Documents &amp; collaboration</option><option value="frontend">Frontend &amp; live UI</option><option value="infrastructure">Infrastructure &amp; SQL</option></select>
         <select aria-label="Spelling filter">
           <option value="">All operations</option><option value="many">Multiple forms (30)</option>
-          <optgroup label="Counted spellings"><option value="1">1 form (142)</option><option value="2">2 forms (25)</option><option value="3">3 forms (2)</option><option value="4">4 forms (2)</option><option value="7">7 forms (1)</option></optgroup>
+          <optgroup label="Counted spellings"><option value="1">1 form (142)</option><option value="2">2 forms (24)</option><option value="3">3 forms (3)</option><option value="4">4 forms (2)</option><option value="7">7 forms (1)</option></optgroup>
           <optgroup label="Has an alternative"><option value="equivalent">Equivalent</option><option value="sugar">Sugar / expansion</option><option value="spacing">Spacing</option><option value="grouping">Grouping</option><option value="different">Different meaning</option><option value="corrected">Corrected by aivk build</option><option value="rejected">Rejected</option></optgroup>
         </select>
         <select aria-label="File family"><option value="">All files</option><option value="Aiv source">Aiv source (147)</option><option value="Manifest">Manifest (21)</option><option value="Infrastructure">Infrastructure (4)</option></select>
@@ -4123,7 +4123,10 @@ The custom type variant constructor `TRUE` is not in scope here.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>2 + 3 *. 4</code></div>
       <div><p>The dotted operator multiplies Floats.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:7</p><p class="message">Expected Int and found Float.</p>
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:5</p><p class="message">+ takes two Int values, and +. two Float values. Write 2.0 +. 3 *. 4 == 14.0 -&gt; print(&quot;fourteen&quot;)
+Then T001 at 2: Type mismatch
+  Use * instead
+  The *. operator can only be used on Floats.</p>
         
       </div>
     </div>
@@ -4162,7 +4165,7 @@ The custom type variant constructor `TRUE` is not in scope here.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-integer-literal" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="7" data-errors="2" data-kinds="equivalent equivalent equivalent equivalent equivalent equivalent rejected rejected">
+  </section><section class="operation" id="tour-op-integer-literal" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="7" data-errors="1" data-kinds="equivalent equivalent equivalent equivalent equivalent equivalent rejected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-integer-literal" class="op-title">Write one thousand</a>
       <a class="to-lesson" href="#tour-integers">Write the same integer ↗</a></div>
@@ -4170,7 +4173,7 @@ The custom type variant constructor `TRUE` is not in scope here.</p>
       <div class="canonical"><span>Canonical</span><code>1000</code></div>
       <div class="others"><div><code>1_000</code><small>Equivalent · Decimal with a digit separator.</small></div><div><code>01000</code><small>Equivalent · Decimal with a leading zero.</small></div><div><code>0b1111101000</code><small>Equivalent · Binary.</small></div><div><code>0o1750</code><small>Equivalent · Octal.</small></div><div><code>0x3e8</code><small>Equivalent · Hexadecimal.</small></div><div><code>0X3E8</code><small>Equivalent · Uppercase hexadecimal.</small></div></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 8 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 8 alternatives tested</summary>
       <p><b>main.aivl</b> · Digit separators, leading zeroes and base prefixes change the text of a literal, not its value. Other combinations exist.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>+1000</code></div>
@@ -4178,11 +4181,10 @@ The custom type variant constructor `TRUE` is not in scope here.</p>
       <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:3</p><p class="message">+ cannot stand here.</p>
         <p>Run aivk teach --error P003 for equation syntax.</p>
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>1000.0</code></div>
-      <div><p>A decimal point makes a Float, and an Int never equals a Float.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:13</p><p class="message">Expected Float and found Int.</p>
-        
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Different meaning</span><code>1000.0</code></div>
+      <div><p>A decimal point makes a Float. The Kit then writes the Int beside it as a Float too.</p>
+      <small>Output</small> <code>equal</code>
       </div>
     </div>
     </details>
@@ -4251,7 +4253,7 @@ The /. operator can only be used on Floats.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-float-literal" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="4" data-errors="2" data-kinds="equivalent equivalent equivalent rejected rejected">
+  </section><section class="operation" id="tour-op-float-literal" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="4" data-errors="1" data-kinds="equivalent equivalent equivalent rejected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-float-literal" class="op-title">Write a floating point value</a>
       <a class="to-lesson" href="#tour-floats">Calculate with floats ↗</a></div>
@@ -4259,7 +4261,7 @@ The /. operator can only be used on Floats.</p>
       <div class="canonical"><span>Canonical</span><code>2.5</code></div>
       <div class="others"><div><code>2.50</code><small>Equivalent</small></div><div><code>2.5e0</code><small>Equivalent</small></div><div><code>25.0e-1</code><small>Equivalent</small></div></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 5 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 5 alternatives tested</summary>
       <p><b>main.aivl</b> · Keep the decimal point. The accepted forms below represent exactly two and a half.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>25e-1</code></div>
@@ -4267,15 +4269,14 @@ The /. operator can only be used on Floats.</p>
       <p class="location"><strong>P003</strong> · &lt;stdin&gt;:2:5</p><p class="message">e cannot stand here.</p>
         <p>Run aivk teach --error P003 for equation syntax.</p>
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>2</code></div>
-      <div><p>Without a decimal point this is an Int.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:3</p><p class="message">Expected Float and found Int.</p>
-        
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Different meaning</span><code>2</code></div>
+      <div><p>The Kit writes this Int as 2.0, because a Float belongs here.</p>
+      <small>Output</small> <code>short</code>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-float-product" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing rejected">
+  </section><section class="operation" id="tour-op-float-product" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="spacing corrected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-float-product" class="op-title">Multiply floats</a>
       <a class="to-lesson" href="#tour-floats">Calculate with floats ↗</a></div>
@@ -4283,22 +4284,21 @@ The /. operator can only be used on Floats.</p>
       <div class="canonical"><span>Canonical</span><code>2.5 *. 2.0</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 2 alternatives tested</summary>
       <p><b>main.aivl</b> · The dot belongs to the operator.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>2.5*.2.0</code></div>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>2.5 * 2.0</code></div>
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>2.5 * 2.0</code></div>
       <div><p>The plain operator multiplies Ints.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:3</p><p class="message">Expected Float and found Int.</p>
-        
+      
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-float-order" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="rejected different">
+  </section><section class="operation" id="tour-op-float-order" tabindex="-1" data-part="basics" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-float-order" class="op-title">Compare floats inclusively</a>
       <a class="to-lesson" href="#tour-floats">Calculate with floats ↗</a></div>
@@ -4306,15 +4306,12 @@ The /. operator can only be used on Floats.</p>
       <div class="canonical"><span>Canonical</span><code>&gt;=.</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 2 alternatives tested</summary>
       <p><b>main.aivl</b> · Include equality at the boundary.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>&gt;=</code></div>
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Corrected by aivk build</span><code>&gt;=</code></div>
       <div><p>The plain operator compares Ints.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:14</p><p class="message">Type mismatch
-Use &gt;=. instead
-The &gt;= operator can only be used on Ints.</p>
-        
+      
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>&gt;.</code></div>
@@ -4756,8 +4753,8 @@ The &gt;= operator can only be used on Ints.</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>sign town Int =</code></div>
       <div><p>&lt;&gt; does not join an Int.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:1:24</p><p class="message">Expected fn(Int) -&gt; String and found fn(String) -&gt; String.
-Then T001 at 3: Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:3:26</p><p class="message">Expected String and found Int. Write sign town Int = &quot;To &quot; &lt;&gt; f&quot;$town:d&quot;
+Then T001 at 1: This stage gets another type than it takes. sign writes it as $town:d, and :d takes an Int.</p>
         
       </div>
     </div><div class="probe allowed">
@@ -4807,7 +4804,7 @@ Then T001 at 3: Expected String and found Int. A template writes an Int, as in f
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>label String = &quot;Gate &quot; &lt;&gt; gate</code></div>
       <div><p>A binding never holds a type.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:4:3</p><p class="message">A row names one value, as in total = n + 1. A function is an equation of its own, from column one. Write label = &quot;Gate &quot; &lt;&gt; gate</p>
+      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:4:3</p><p class="message">A row names one value, as in total = n + 1. Write a function as an equation of its own, from column one. Write label = &quot;Gate &quot; &lt;&gt; gate</p>
         
       </div>
     </div><div class="probe allowed">
@@ -4823,7 +4820,7 @@ Then T001 at 3: Expected String and found Int. A template writes an Int, as in f
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>(label) = &quot;Gate &quot; &lt;&gt; gate</code></div>
       <div><p>The name stands without parentheses.</p>
-      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:4:3</p><p class="message">A row names one value, as in total = n + 1. A function is an equation of its own, from column one.</p>
+      <p class="location"><strong>P003</strong> · &lt;stdin&gt;:4:3</p><p class="message">A row names one value, as in total = n + 1. Write a function as an equation of its own, from column one.</p>
         <p>Run aivk teach --error P003 for equation syntax.</p>
       </div>
     </div>
@@ -4891,7 +4888,7 @@ Then T001 at 3: Expected String and found Int. A template writes an Int, as in f
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-final-row" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="rejected corrected rejected">
+  </section><section class="operation" id="tour-op-final-row" tabindex="-1" data-part="functions" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="rejected corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-final-row" class="op-title">Supply a fallback</a>
       <a class="to-lesson" href="#tour-decision-rows">Choose the first true row ↗</a></div>
@@ -4899,7 +4896,7 @@ Then T001 at 3: Expected String and found Int. A template writes an Int, as in f
       <div class="canonical"><span>Canonical</span><code>_ -&gt; &quot;Check back&quot;</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · End the decision with one wildcard after all the conditions.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>True -&gt; &quot;Check back&quot;</code></div>
@@ -4912,11 +4909,10 @@ Then T001 at 3: Expected String and found Int. A template writes an Int, as in f
       <div><p>The word of other languages.</p>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>_ -&gt; 0</code></div>
-      <div><p>All rows give a result of one type.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:6:3</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
-        
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Different meaning</span><code>_ -&gt; 0</code></div>
+      <div><p>The other rows give a String, so the Kit writes this Int as &quot;0&quot;.</p>
+      <small>Output</small> <code>Board</code>
       </div>
     </div>
     </details>
@@ -5113,7 +5109,7 @@ Then T001 at 3: Expected String and found Int. A template writes an Int, as in f
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-typed-call" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="spacing corrected corrected rejected rejected">
+  </section><section class="operation" id="tour-op-typed-call" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing corrected corrected rejected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-typed-call" class="op-title">Pass values to typed parameters</a>
       <a class="to-lesson" href="#tour-explicit-parameters">Take two typed inputs ↗</a></div>
@@ -5121,7 +5117,7 @@ Then T001 at 3: Expected String and found Int. A template writes an Int, as in f
       <div class="canonical"><span>Canonical</span><code>board(&quot;Lima&quot;,&quot;B2&quot;)</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 5 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 5 alternatives tested</summary>
       <p><b>main.aivl</b> · Both arguments match the inputs in order.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>board(&quot;Lima&quot;, &quot;B2&quot;)</code></div>
@@ -5146,11 +5142,10 @@ This argument has been given a label but the function does
 not expect any. Please remove the label `town`.</p>
         
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>board(&quot;Lima&quot;,2)</code></div>
-      <div>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:1:45</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
-        
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Different meaning</span><code>board(&quot;Lima&quot;,2)</code></div>
+      <div><p>The gate is a String, so the Kit writes this Int as &quot;2&quot;.</p>
+      <small>Output</small> <code>Next: Lima at 2</code>
       </div>
     </div>
     </details>
@@ -5191,7 +5186,7 @@ The type `Boolean` is not defined or imported in this module.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-mixed-call" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="3" data-kinds="spacing different rejected rejected rejected">
+  </section><section class="operation" id="tour-op-mixed-call" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="spacing different different rejected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-mixed-call" class="op-title">Pass a flag, count and fare</a>
       <a class="to-lesson" href="#tour-mixed-parameters">Combine different types ↗</a></div>
@@ -5199,7 +5194,7 @@ The type `Boolean` is not defined or imported in this module.</p>
       <div class="canonical"><span>Canonical</span><code>True,2,1.5</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>3 rejected · 5 alternatives tested</summary>
+    <details class="comparison"><summary>2 rejected · 5 alternatives tested</summary>
       <p><b>main.aivl</b> · Check argument order and the numeric kind of each literal.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>True, 2, 1.5</code></div>
@@ -5211,11 +5206,10 @@ The type `Boolean` is not defined or imported in this module.</p>
       <div><p>The discount also requires the student flag.</p>
       <small>Output</small> <code>regular</code>
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>True,2,1</code></div>
-      <div>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:1:21</p><p class="message">Expected Float and found Int.</p>
-        
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Different meaning</span><code>True,2,1</code></div>
+      <div><p>The fare is a Float, so the Kit writes this Int as 1.0.</p>
+      <small>Output</small> <code>reduced</code>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>2,True,1.5</code></div>
@@ -5350,12 +5344,12 @@ Expected 3 arguments, got 2</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>first xs List(String) fallback =</code></div>
       <div><p>The second call passes an Int.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:3:16</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
+      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:4:8</p><p class="message">Expected Int and found String.</p>
         
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-generic-invocation" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="spacing rejected rejected">
+  </section><section class="operation" id="tour-op-generic-invocation" tabindex="-1" data-part="types" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing rejected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-generic-invocation" class="op-title">Use the helper with strings</a>
       <a class="to-lesson" href="#tour-type-variables">Reuse one helper for several types ↗</a></div>
@@ -5363,7 +5357,7 @@ Expected 3 arguments, got 2</p>
       <div class="canonical"><span>Canonical</span><code>first([&quot;Lima&quot;],&quot;?&quot;)</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · Supply ordinary values in the call. The compiler determines a from the list and the fallback.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>first([&quot;Lima&quot;], &quot;?&quot;)</code></div>
@@ -5377,11 +5371,10 @@ Expected 3 arguments, got 2</p>
 Expected 2 arguments, got 3</p>
         
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>first([&quot;Lima&quot;],0)</code></div>
-      <div>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:25</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
-        
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Different meaning</span><code>first([&quot;Lima&quot;],0)</code></div>
+      <div><p>The list holds Strings, so the Kit writes this Int as &quot;0&quot;.</p>
+      <small>Output</small> <code>Lima</code>
       </div>
     </div>
     </details>
@@ -5895,15 +5888,15 @@ Expected 1 argument, got 2</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-embed-name" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="2" data-errors="4" data-kinds="sugar corrected rejected rejected rejected corrected rejected">
+  </section><section class="operation" id="tour-op-embed-name" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="3" data-errors="3" data-kinds="sugar corrected rejected sugar rejected corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-embed-name" class="op-title">Insert two variables</a>
       <a class="to-lesson" href="#tour-string-templates">Write a ticket label ↗</a></div>
-      <div class="quantity"><b>2</b><span> accepted</span></div>
+      <div class="quantity"><b>3</b><span> accepted</span></div>
       <div class="canonical"><span>Canonical</span><code>f&quot;Seat $seat, gate $gate:d&quot;</code></div>
-      <div class="others"><div><code>&quot;Seat &quot; &lt;&gt; seat &lt;&gt; f&quot;, gate $gate:d&quot;</code><small>Sugar / expansion · This writes the join of the seat explicitly.</small></div></div>
+      <div class="others"><div><code>&quot;Seat &quot; &lt;&gt; seat &lt;&gt; f&quot;, gate $gate:d&quot;</code><small>Sugar / expansion · This writes the join of the seat explicitly.</small></div><div><code>&quot;Seat &quot; &lt;&gt; seat &lt;&gt; &quot;, gate &quot; &lt;&gt; gate</code><small>Sugar / expansion · This joins the parts explicitly. The Kit puts the Int into a template.</small></div></div>
     </div>
-    <details class="comparison"><summary>4 rejected · 7 alternatives tested</summary>
+    <details class="comparison"><summary>3 rejected · 7 alternatives tested</summary>
       <p><b>main.aivl</b> · The compiler expands the template to string concatenation.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>f&quot;Seat $seat, gate $gate&quot;</code></div>
@@ -5914,12 +5907,6 @@ Expected 1 argument, got 2</p>
       <div><span class="tag">Rejected</span><code>f&quot;Seat $seat:d, gate $gate:d&quot;</code></div>
       <div><p>The format :d writes an Int, and the seat is a String.</p>
       <p class="location"><strong>T001</strong> · &lt;stdin&gt;:4:16</p><p class="message">This input is String. A slot takes a String, or an Int with :d. Write print(f&quot;Seat $seat, gate $gate:d&quot; &lt;&gt; &quot; · $5&quot;)</p>
-        
-      </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>&quot;Seat &quot; &lt;&gt; seat &lt;&gt; &quot;, gate &quot; &lt;&gt; gate</code></div>
-      <div><p>&lt;&gt; never turns an Int into text.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:4:41</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
         
       </div>
     </div><div class="probe denied">
@@ -6100,7 +6087,7 @@ so the highest valid index is 1.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-list-literal" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="spacing corrected rejected">
+  </section><section class="operation" id="tour-op-list-literal" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="0" data-kinds="spacing corrected different">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-list-literal" class="op-title">Build a list</a>
       <a class="to-lesson" href="#tour-list-head">Add someone to a queue ↗</a></div>
@@ -6108,7 +6095,7 @@ so the highest valid index is 1.</p>
       <div class="canonical"><span>Canonical</span><code>[&quot;Bo&quot;,&quot;Cy&quot;]</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>0 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · Use commas between elements of the same type.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Spacing</span><code>[&quot;Bo&quot;, &quot;Cy&quot;]</code></div>
@@ -6120,11 +6107,10 @@ so the highest valid index is 1.</p>
       <div>
       
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>[&quot;Bo&quot;,2]</code></div>
-      <div>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:2:17</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
-        
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Different meaning</span><code>[&quot;Bo&quot;,2]</code></div>
+      <div><p>The Kit writes this Int as &quot;2&quot;, because the list holds Strings.</p>
+      <small>Output</small> <code>Ada</code>
       </div>
     </div>
     </details>
@@ -6450,7 +6436,7 @@ unknown size.</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-variant-build" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="2" data-kinds="rejected corrected rejected">
+  </section><section class="operation" id="tour-op-variant-build" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="1" data-kinds="different corrected rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-variant-build" class="op-title">Construct a reserved seat</a>
       <a class="to-lesson" href="#tour-local-variants">Represent two states ↗</a></div>
@@ -6458,13 +6444,12 @@ unknown size.</p>
       <div class="canonical"><span>Canonical</span><code>&quot;Ada&quot; |&gt; Held</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>2 rejected · 3 alternatives tested</summary>
+    <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
       <p><b>main.aivl</b> · A constructor with one field is a stage of a pipe like any function.</p>
-      <div class="probe denied">
-      <div><span class="tag">Rejected</span><code>7 |&gt; Held</code></div>
-      <div><p>The field is a String.</p>
-      <p class="location"><strong>T001</strong> · &lt;stdin&gt;:3:19</p><p class="message">Expected fn(String) -&gt; Seat and found fn(Int) -&gt; Seat.</p>
-        
+      <div class="probe allowed">
+      <div><span class="tag">Accepted · Different meaning</span><code>7 |&gt; Held</code></div>
+      <div><p>The field is a String, so the Kit writes this Int as &quot;7&quot;.</p>
+      <small>Output</small> <code>7</code>
       </div>
     </div><div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>&quot;Ada&quot; |&gt; Held()</code></div>
@@ -6626,7 +6611,7 @@ Expected 1 argument, got 2</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Seat(row: 7, number: &quot;B&quot;)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:1:24</p><p class="message">Expected String and found Int. A template writes an Int, as in f&quot;$n:d&quot;.</p>
+      <p class="location"><strong>T001</strong> · src/main.aivl:1:35</p><p class="message">Expected Int and found String.</p>
         
       </div>
     </div><div class="probe denied">
@@ -6637,7 +6622,7 @@ Expected 1 argument, got 2</p>
       </div>
     </div>
     </details>
-  </section><section class="operation" id="tour-op-record-field" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="5" data-kinds="rejected rejected rejected rejected rejected">
+  </section><section class="operation" id="tour-op-record-field" tabindex="-1" data-part="data" data-surface="Aiv source" data-forms="1" data-errors="4" data-kinds="rejected rejected rejected different rejected">
     <div class="op-grid">
       <div><small>Aiv source</small><a href="#tour-op-record-field" class="op-title">Select a field</a>
       <a class="to-lesson" href="#tour-domain-records">Share a record across modules ↗</a></div>
@@ -6645,7 +6630,7 @@ Expected 1 argument, got 2</p>
       <div class="canonical"><span>Canonical</span><code>seat.row</code></div>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
-    <details class="comparison"><summary>5 rejected · 5 alternatives tested</summary>
+    <details class="comparison"><summary>4 rejected · 5 alternatives tested</summary>
       <p><b>src/main.aivl</b> · The field name comes from the declaration of Seat.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>seat.0</code></div>
@@ -6665,11 +6650,10 @@ Expected 1 argument, got 2</p>
       <p class="location"><strong>A002</strong> · src/main.aivl:3:17</p><p class="message">JSON syntax requires an approved aiv/json import.</p>
         
       </div>
-    </div><div class="probe denied">
-      <div><span class="tag">Rejected</span><code>seat.number</code></div>
-      <div><p>The number is an Int, and print takes a String.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:1:47</p><p class="message">Expected fn(String) -&gt; String and found fn(Int) -&gt; a.</p>
-        
+    </div><div class="probe allowed">
+      <div><span class="tag">Accepted · Different meaning</span><code>seat.number</code></div>
+      <div><p>The number is an Int. The Kit puts it into a template, because print takes a String.</p>
+      <small>Output</small> <code>7</code>
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>seat.name</code></div>
@@ -9272,7 +9256,7 @@ Expected 5 arguments, got 4</p>
     </details>
   </section>
     </div>
-    <div class="tour-end">Aiv 0.3.0-dev.18 · Offline reference  <a href="#tour">Back to lessons ↑</a></div></main><script>;(() => {
+    <div class="tour-end">Aiv 0.3.0-dev.19 · Offline reference  <a href="#tour">Back to lessons ↑</a></div></main><script>;(() => {
   const root = document.getElementById('tour');
   const get = selector => root.querySelector(selector);
   const items = selector => Array.from(root.querySelectorAll(selector));
