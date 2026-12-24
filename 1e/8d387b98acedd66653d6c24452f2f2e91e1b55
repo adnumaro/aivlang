@@ -1,0 +1,73 @@
+CHANGELOG.md
+  s_d592aee6f8e30d::t_c684a695d28f11 9,13
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 5
+docs/research/handoff.md
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 28
+docs/research/Aiv.sha256
+  s_d592aee6f8e30d::t_58b215c544d794 1
+examples/values/src/shop/catalog.aivl
+  s_d592aee6f8e30d::t_c684a695d28f11 20,27-36
+pages/README.md
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 69
+tools/cli/tests/definitions.rs
+  s_d592aee6f8e30d::t_c684a695d28f11 2,23,62,66,83-95,99
+README.md
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 5
+docs/research/status.md
+  s_d592aee6f8e30d::t_c684a695d28f11 9,11
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 3,7
+docs/research/current.md
+  s_d592aee6f8e30d::t_c684a695d28f11 5
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 3
+Cargo.toml
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 8
+pages/render.mjs
+  s_d592aee6f8e30d::t_c684a695d28f11 7,167,171
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 5,166
+docs/research/README.md
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 32
+packages/postgres/README.md
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 3
+docs/research/tour.md
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 3
+docs/guide/pages/what-is-computed-and-when.md
+  s_d592aee6f8e30d::t_c684a695d28f11 61,63,76-78,81,83,98,100,104,118,198,271,277-278,280
+docs/research/roadmap.md
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 3
+examples/values/aiv.toml
+  s_d592aee6f8e30d::t_c684a695d28f11 10
+tools/cli/tests/fixtures/definitions.escript
+  s_d592aee6f8e30d::t_c684a695d28f11 4,34
+docs/guide/live.json
+  s_d592aee6f8e30d::t_58b215c544d794 2-16
+docs/research/Aiv-tour.sha256
+  s_d592aee6f8e30d::t_58b215c544d794 1
+docs/research/tour/adapter-evidence.json
+  s_d592aee6f8e30d::t_58b215c544d794 2
+docs/research/tour/evidence.json
+  s_d592aee6f8e30d::t_58b215c544d794 2-3
+docs/research/tour/native-evidence.json
+  s_d592aee6f8e30d::t_58b215c544d794 2
+pages/versions.json
+  s_d592aee6f8e30d::t_8ab8dd9030c8a7 2
+docs/guide/pages/trust-and-known-limits.md
+  s_d592aee6f8e30d::t_c684a695d28f11 39
+Cargo.lock
+  s_d592aee6f8e30d::t_62f871ca901bac 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1e8d387b98acedd66653d6c24452f2f2e91e1b55",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
