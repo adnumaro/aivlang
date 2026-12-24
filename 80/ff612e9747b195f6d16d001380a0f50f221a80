@@ -1,0 +1,85 @@
+CHANGELOG.md
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 5
+  s_d592aee6f8e30d::t_a7f32ffac63278 8,13,15,19
+docs/research/README.md
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 32
+docs/research/tour.md
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 3
+pages/README.md
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 69
+pages/render.mjs
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 5,7,166-167,171
+Cargo.toml
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 8
+docs/research/handoff.md
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 28
+packages/postgres/README.md
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 3
+README.md
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 5
+pages/versions.json
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 2
+docs/research/roadmap.md
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 3,88
+  s_d592aee6f8e30d::t_a47672402238d4 90,92-94
+docs/research/status.md
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 3,7,9,11,13
+docs/research/current.md
+  s_d592aee6f8e30d::t_4ce70a09ce6fe5 3,5
+Cargo.lock
+  s_d592aee6f8e30d::t_b481f207684e41 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+bench/uses/README.md
+  s_d592aee6f8e30d::t_0ead080633cb09 9,25,27,36,75,93
+docs/guide/live.json
+  s_6078c3192aa5e3::t_47b4440afca680 2-16
+docs/guide/pages/recursion.md
+  s_d592aee6f8e30d::t_1ace714ef39979 108
+docs/guide/pages/what-is-computed-and-when.md
+  s_d592aee6f8e30d::t_580296f0adc6b6 157
+docs/research/Aiv-tour.sha256
+  s_8f3ff5ff401ebc::t_77b7589a9d80fb 1
+docs/research/Aiv.sha256
+  s_d592aee6f8e30d::t_d6fe5a523ea0f8 1
+docs/research/evidence.md
+  s_d592aee6f8e30d::t_88632f1e978164 3,778,780,792,800
+docs/research/tour/adapter-evidence.json
+  s_6078c3192aa5e3::t_b72c5198b0d94e 2
+docs/research/tour/evidence.json
+  s_6078c3192aa5e3::t_0bfe10e25bed18 2-3
+docs/research/tour/native-evidence.json
+  s_6078c3192aa5e3::t_15af96d9a72e8c 2
+tools/cli/tests/delivery_postgres.rs
+  s_d592aee6f8e30d::t_b171d8c4e349b0 931,936
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "80ff612e9747b195f6d16d001380a0f50f221a80",
+  "prompts": {},
+  "sessions": {
+    "s_6078c3192aa5e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03d07baa-62a8-44d6-b6ae-fdc57a35bafc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_8f3ff5ff401ebc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d037ae46-ac74-4be1-8b72-733ce5f0ae79",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
