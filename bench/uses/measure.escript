@@ -6,7 +6,7 @@
 main(Asked) ->
     ok = io:setopts([{encoding, unicode}]),
     Parts = [{"cost", fun cost/0}, {"hash", fun hash/0}, {"memory", fun memory/0},
-             {"request", fun request/0}, {"repeats", fun repeats/0}],
+             {"request", fun request/0}, {"repeats", fun repeats/0}, {"places", fun places/0}],
     io:format("OTP ~s, ~b schedulers~n", [erlang:system_info(otp_release), erlang:system_info(schedulers_online)]),
     [begin io:format("~n== ~s~n", [Name]), Part() end || {Name, Part} <- Parts, Asked =:= [] orelse lists:member(Name, Asked)].
 
@@ -340,6 +340,39 @@ traced(Program, Request, Plain) when Program =:= "narrative"; Program =:= "value
     io:format("    trace        a message for each call: ~.1f times as slow~n", [Time / Plain]);
 %% The arguments are lists of hundreds of records. One message for each call would copy them.
 traced(_, _, _) -> ok.
+
+%% ---- The time of the functions that places.sh found, with everything that they call
+
+places() ->
+    [begin
+        {_, _, Request} = lists:keyfind(Program, 1, requests()),
+        load(Program, [], none()),
+        Plain = lists:min([time(Request) || _ <- lists:seq(1, 9)]),
+        Clock = fun() -> call(erlang, monotonic_time, []) end,
+        Count = fun(At, By) -> call(atomics, add, [reference(), {integer, 1, At}, By]) end,
+        [begin
+            Names = load(Program, [], none()),
+            [I] = [I || {I, {M, G, _}} <- lists:enumerate(Names), M =:= Module, G =:= F],
+            load(Program, [], fun
+                (At, _, Body) when At =:= I ->
+                    [{match, 1, {var, 1, 'Uses@A'}, Clock()}, {match, 1, {var, 1, 'Uses@V'}, {block, 1, Body}},
+                     Count(1, {op, 1, '-', Clock(), {var, 1, 'Uses@A'}}), Count(2, {integer, 1, 1}), {var, 1, 'Uses@V'}];
+                (_, _, Body) -> Body
+            end),
+            Times = [begin
+                Sum = atomics:new(2, []),
+                persistent_term:put(uses, Sum),
+                Request(),
+                {erlang:convert_time_unit(atomics:get(Sum, 1), native, nanosecond), atomics:get(Sum, 2)}
+            end || _ <- lists:seq(1, 9)],
+            {Time, Calls} = lists:min(Times),
+            io:format("  ~ts · ~s.~s · ~b calls · at most ~.1f % of the request~n",
+                [Program, lists:nthtail(8, atom_to_list(Module)), F, Calls, 100 * Time / Plain])
+        end || {Module, F} <- Functions]
+    end || {Program, Functions} <- [
+        {"prisma", [{'aivapp@@compose', rgb}, {'aivapp@@layout', bright}, {'aivapp@@compose', rule}, {'aivapp@@layout', caption}]},
+        {"savia", [{'aivapp@@screen', starred_nav}]},
+        {"slow", [{'aivapp@@price', fares}]}]].
 
 time(Work) ->
     Start = erlang:monotonic_time(nanosecond),

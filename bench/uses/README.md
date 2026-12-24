@@ -2,7 +2,7 @@
 
 This measurement asks whether Aiv should count the calls of a program's functions while it runs, and look for functions that compute the same result many times. It changes nothing in the compiler, the Kit or the runtime.
 
-`sh bench/uses/run.sh` runs all parts, and `sh bench/uses/run.sh cost` one of them. It needs `just build` and Erlang, and it downloads nothing. Set `AIVK` to use another Kit. All parts together take about four minutes.
+`sh bench/uses/run.sh` runs all parts, and `sh bench/uses/run.sh cost` one of them. It needs `just build` and Erlang, and it downloads nothing. Set `AIVK` to use another Kit. All parts together take about four minutes, without `places.sh`.
 
 A small `erlc` on the `PATH` keeps the Erlang that `aivk build` generates. [measure.escript](measure.escript) adds something at the start of each function of that Erlang, compiles it with the options of the Kit and loads it. So the numbers come from the code that the Kit really generates.
 
@@ -75,6 +75,24 @@ The first way knows the answer, and the others are compared with it. The table s
 - Only the slow program, which was written to waste work, has a function worth a change: `fares` builds the same table 99 times more than it has to.
 
 The time in repeated calls counts the outermost repeated call once. It leaves out the time of the hashes, and it still includes a few nanoseconds of the measurement in each call, so it is a little too high for short functions.
+
+## The same question asked of the source: `places.sh`
+
+A call can also be wasted in a way that the source shows: a loop calls a function, and the loop never changes the arguments. `sh bench/uses/places.sh` counts such calls in the projects of this repository. It takes about a minute and a half. A loop here is a function that calls itself. The called function has parameters and no effects, and each argument is a parameter that the loop passes on as it is, a definition without parameters or a constant. The script reads the Erlang that the Kit generates, and it takes the effects from `aivk inspect` and from the headers.
+
+It read 84 programs with 200 loops. 20 more projects do not build, and almost all of those are samples in `bench/escapes` that the Kit has to refuse.
+
+| Where the call is | Calls | How many repeat |
+|---|---|---|
+| In the loop, before the loop goes on | 0 | |
+| In the loop, only where it ends | 4 | None, because the loop ends once |
+| In a function that each step of the loop calls | 26 | 6 |
+
+The slow program of this folder is in the last row, because `add` calls `fare`, and `fare` calls `fares(each)`. The other calls that repeat are `bright` twice and `rule` twice in the interface library, and `fill` inside `fares`. The 20 that do not repeat are colours in `prisma`. Each stands in a row that the loop takes once.
+
+`sh bench/uses/run.sh places` measures the time of the functions with everything that they call: `fares` has nearly all of the slow program, `bright` at most 0.4 % of a picture of `prisma`, `rule` 0.2 % and `rgb` 0.8 %.
+
+The count leaves out 63 loops of several functions that call each other. It also leaves out an argument that is an expression, such as `n + 1`, and the runtime for Linux ARM64, whose functions read memory that changes.
 
 ## Not measured
 
