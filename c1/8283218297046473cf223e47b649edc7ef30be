@@ -1,0 +1,65 @@
+docs/research/tour/adapter-evidence.json
+  s_6078c3192aa5e3::t_8b5a21ce159a7d 3
+docs/research/tour/evidence.json
+  s_6078c3192aa5e3::t_4d79d9fef17b5c 3,1085,1282,1370,1380,1453,1463,1518,1541,4279
+docs/guide/live.json
+  s_6078c3192aa5e3::t_56c58a3ffaef15 8
+CHANGELOG.md
+  s_6078c3192aa5e3::t_34efb36a69a143 17-22
+backends/javascript/README.md
+  s_6078c3192aa5e3::t_bd80b612134ea0 7
+backends/javascript/src/lib.rs
+  s_6078c3192aa5e3::t_4ef09e5a34843a 61-68,74-84,89
+backends/javascript/src/value.mjs
+  s_6078c3192aa5e3::t_f3c0a8ca027cfd 1-35
+bench/arm64/check.sh
+  s_6078c3192aa5e3::t_222a26eba81d0e 67-73
+compiler/core/src/javascript.rs
+  s_6078c3192aa5e3::t_3660337cffa0fd 1232-1233,1235,1238-1241,1243
+docs/guide/pages/browser-clients.md
+  s_6078c3192aa5e3::t_6db508f8bbe526 47,52
+docs/guide/pages/what-is-computed-and-when.md
+  s_6078c3192aa5e3::t_a7676bd466bd96 190-191,194-196,366,368
+docs/research/current.md
+  s_6078c3192aa5e3::t_911bcf9d4c3a95 7
+docs/research/status.md
+  s_6078c3192aa5e3::t_45907117e59d80 13,15
+runtime/beam/aiv_value.erl
+  s_6078c3192aa5e3::t_ccb830926a4908 19,26-27,64-65,68-72,75-80,83-107
+runtime/native/mem.aivl
+  s_6078c3192aa5e3::t_b6ed70f8071cac 88-152
+tools/cli/src/arm64/emit.rs
+  s_6078c3192aa5e3::t_dba1e70487ce29 275-277,280-282,349-357
+tools/cli/src/backend.rs
+  s_6078c3192aa5e3::t_74671960ca1f39 404-435
+tools/cli/src/check_rule/targets.rs
+  s_6078c3192aa5e3::t_e6a633c90d76f7 805,1388
+tools/cli/src/javascript.rs
+  s_6078c3192aa5e3::t_a79824194f36b9 31,34,45-47
+tools/cli/src/runtime.rs
+  s_6078c3192aa5e3::t_ab901a9c5cbd96 512
+tools/cli/tests/definitions.rs
+  s_6078c3192aa5e3::t_62e8f48011830a 267-324
+tools/cli/tests/delivery.rs
+  s_6078c3192aa5e3::t_f6bbad12356c88 630-637,645-647,1024-1039
+tools/cli/tests/fixtures/kept.escript
+  s_6078c3192aa5e3::t_56c827a252c630 124-126,133-139
+tools/cli/tests/javascript.rs
+  s_6078c3192aa5e3::t_99d854a3ad5560 342,353,374-377,386
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c18283218297046473cf223e47b649edc7ef30be",
+  "prompts": {},
+  "sessions": {
+    "s_6078c3192aa5e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03d07baa-62a8-44d6-b6ae-fdc57a35bafc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
