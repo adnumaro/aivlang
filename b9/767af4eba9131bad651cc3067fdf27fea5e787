@@ -1,0 +1,21 @@
+tools/cli/src/equations/explain.rs
+  s_8f3ff5ff401ebc::t_5c3af7b92281e1 471
+tools/cli/tests/refusals.rs
+  s_8f3ff5ff401ebc::t_e6ed712925f2bb 259
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b9767af4eba9131bad651cc3067fdf27fea5e787",
+  "prompts": {},
+  "sessions": {
+    "s_8f3ff5ff401ebc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d037ae46-ac74-4be1-8b72-733ce5f0ae79",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
