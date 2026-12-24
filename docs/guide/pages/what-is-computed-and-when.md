@@ -60,7 +60,7 @@ Local functions
 
 `title` and `total` have the same shape in that list: `fn`, the types of the parameters, the type of the result, and the effects between braces. Aiv has one kind of definition, and a value is a function that takes nothing. So a use of `title` means a call.
 
-That does not mean that every use computes the value. The program computes it at most once.
+That does not mean that every use computes the value. The program computes it once, or not at all.
 
 ## A value that is written out
 
@@ -79,7 +79,7 @@ price.each is a constant
 
 The build multiplied `4 * 2`, and the built module holds `8`. A use hands over what is there. It computes nothing and takes no memory, however often the program uses the name. That is what the answer calls a constant.
 
-You can see in the source which definitions are constants. Their value is written out: strings, numbers, `True` and `False`, constructors, tuples, records, lists, and operators between them. It names no other definition and calls nothing. Its length makes no difference, and neither does whether the definition is exported.
+You can see in the source which definitions are constants. Their value is written out: strings, numbers, `True` and `False`, constructors, tuples, records, lists, and operators between them. It names no other definition, calls nothing, and has no `case` and no names of its own. Its length makes no difference, and neither does whether the definition is exported.
 
 ## A value that is computed once
 
@@ -95,7 +95,7 @@ price.fares is computed once
 price.fares calls aiv/dict.insert 3 times
 ```
 
-The first use computes the value and keeps it, and every later use finds it. `fares` needs a call. `label` only names two other definitions, and that is enough: a definition that names another one, calls a function or has a `case` is computed once.
+The first use computes the value and keeps it, and every later use finds it. `fares` needs a call. `label` only names two other definitions, and that is enough: every definition that is not written out is computed once.
 
 A definition with an effect is not one of these values, and that is also true while its header does not say the effect. We look at one [below](#a-name-that-changes).
 
@@ -284,7 +284,7 @@ left!Read = case store.get("seats")
 - A later use looks the value up. On a Mac with OTP 29 that took between 25 and 30 nanoseconds, and a constant took 1. A loop that uses the name millions of times can give it a name of its own before it starts.
 - The first uses of 10,000 small values took 11 milliseconds together. The last one took 1 microsecond, as the first did, and the longest took less than half a millisecond.
 - OTP reserves 1 GB for the constants of all modules and the kept values together. A program that needs more stops. The option `+MIscs` of Erlang reserves more.
-- One function can name about a thousand kept values in the same list, tuple or call. Above that, the Erlang compiler refuses the program with `B002`. It does the same with a list of a thousand calls.
+- A list can name about a thousand kept values. The Erlang compiler refuses a longer one, and the Kit reports `B002`. It does the same with a list of more than a thousand calls.
 
 `sh bench/values/check.sh` in the repository measures the times and the copy again.
 

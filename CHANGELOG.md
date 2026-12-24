@@ -6,9 +6,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 This version changes what a built program does with a definition without parameters. No source has to change.
 
-- On the Erlang virtual machine, a definition without parameters and without effects is computed at most once in a run of the program. The first use computes the value, and every later use in any process finds it. Until now the Erlang compiler decided which values it worked out, and the program computed the others again at each use. In `examples/values` a loop over a thousand orders uses a table of a thousand fares by its name. The program makes 1,000 insertions there, and it made 1,000,000. The page [What is computed and when](docs/guide/pages/what-is-computed-and-when.md) has the rule and the costs.
+- On the Erlang virtual machine, a definition without parameters and without effects is computed once in a run of the program. The first use computes the value, and every later use in any process finds it. Processes that reach the first use at the same moment each compute it, and then they share one value. Until now the Erlang compiler decided which values it worked out, and the program computed the others again at each use. In `examples/values` a loop over a thousand orders uses a table of a thousand fares by its name. The program makes 1,000 insertions there, and it made 1,000,000. The page [What is computed and when](docs/guide/pages/what-is-computed-and-when.md) has the rule and the costs.
 
-- A definition that is written out stays a constant of its module. Such a definition names no other definition and calls nothing. It has only literals, constructors, tuples, records, lists and operators. A value such as `label = title <> " of the day"`, which the Erlang compiler joined during the build, is now computed at its first use.
+- A definition that is written out stays a constant of its module. Such a definition has only literals, constructors, tuples, records, lists and operators. It names no other definition and calls nothing. A value such as `label = title <> " of the day"`, which the Erlang compiler joined during the build, is now computed at its first use.
 
 - A JavaScript client computes such a definition once too, and also a list or a record that is written out. Every use gives the same object, so JavaScript code that calls the client has to leave that object as it is. Until now each use built a new one.
 
@@ -18,7 +18,7 @@ This version changes what a built program does with a definition without paramet
 
 - A definition with an effect is never kept, also when it is private and its header does not name the effect. `aivk run`, `aivk build` and `aivk bundle` use the effects that the Kit works out.
 
-- One function can name about a thousand of these values in the same list, tuple or call. The Erlang compiler refuses a longer one, and the Kit reports `B002`. Until now that happened only with values that the Erlang compiler could not work out.
+- A list can name about a thousand of these values. The Erlang compiler refuses a longer one, and the Kit reports `B002`. Until now that happened only with values that the Erlang compiler could not work out.
 
 - `aiv_value` is a new module of the runtime, and it is the only one that reads and stores these values. A project cannot have a module with that name. The check of a program's compiled modules lets them call this module, and it still refuses a direct call of `persistent_term`, where a host keeps its own data.
 

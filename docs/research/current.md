@@ -4,7 +4,7 @@
 
 **New in this build** · The Kit asks with `E208` only about an effect that a change gave to a private function that was already there and does not name it, and it asks once. For that it keeps in the `build` folder which effects each function had when it last accepted the project. The page [Effects](../guide/pages/effects.md#when-a-private-function-does-not-say-it) has an example. The [changelog](../../CHANGELOG.md) lists each change.
 
-**Unreleased work** · A definition without parameters and without effects is computed at most once in a run of a program on the Erlang virtual machine. A value that is written out is a constant of its module. Every other one is computed at its first use and kept until the program ends. JavaScript clients and programs for Linux ARM64 compute it once too. The page [What is computed and when](../guide/pages/what-is-computed-and-when.md) has the rule, the costs and the exception.
+**Unreleased work** · A definition without parameters and without effects is computed once in a run of a program on the Erlang virtual machine. A value that is written out is a constant of its module. Every other one is computed at its first use and kept until the program ends. JavaScript clients and programs for Linux ARM64 compute it once too. The page [What is computed and when](../guide/pages/what-is-computed-and-when.md) has the rule, the costs and the exception.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
