@@ -558,6 +558,7 @@ pub fn card(
         let beside = project::Beside::read(root)?;
         project::check_open(&config, &mut sources.clone(), &beside)?
     };
+    app.corrections.apply_to(sources);
     checked_card(&app, op, is_gleam, reference, sources)
 }
 

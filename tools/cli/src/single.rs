@@ -76,12 +76,14 @@ pub fn run(
         .map_err(|_| Diagnostic::project("P003", "Single input must be UTF-8."))?;
     sources.insert("main".into(), source);
     if let Err(error) = require_profile(&sources["main"]) {
-        // The project check knows the finished line of a refused spelling.
-        let finished = project::check_config(CONFIG, &mut sources.clone(), &Default::default());
-        return Err(match finished {
-            Err(finished) if finished.code == error.code => finished,
-            _ => error,
-        });
+        // The project check corrects a refused spelling, or knows its finished line.
+        let mut corrected = sources.clone();
+        match project::check_config(CONFIG, &mut corrected, &Default::default()) {
+            Ok(app) => require_profile(&corrected["main"])
+                .map_err(|error| app.corrections.on_disk(error))?,
+            Err(finished) if finished.code == error.code => return Err(finished),
+            Err(_) => return Err(error),
+        }
     }
     let app = project::check_config(CONFIG, sources, &Default::default())?;
     if check {

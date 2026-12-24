@@ -494,7 +494,13 @@ fn headed(
 ) -> Result<project::Checked, Diagnostic> {
     loop {
         let error = match open(config, is_gleam, sources, beside) {
-            Ok(revised) => return Ok(revised),
+            Ok(revised) => {
+                revised.corrections.apply_to(sources);
+                for (edit, span) in expected {
+                    *span = revised.corrections.follow(edit.module, span.clone());
+                }
+                return Ok(revised);
+            }
             Err(error) => error,
         };
         let rows = project::mechanical(&error).filter(|_| error.code == "P010");
@@ -657,6 +663,7 @@ pub fn run(
         return Ok(());
     }
     let original = open(&config, is_gleam, sources, &beside)?;
+    original.corrections.apply_to(sources);
     let selection = select(&original, sources, operation)?;
     let Some(export) = emit else {
         let policy = &original.policies[module];

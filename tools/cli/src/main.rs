@@ -906,6 +906,9 @@ fn execute(
             show::warn(note);
         }
     }
+    if matches!(cmd, Build { .. } | Bundle { .. }) {
+        app.corrections.write(root)?;
+    }
     #[cfg(feature = "server")]
     if matches!(
         cmd,

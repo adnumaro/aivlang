@@ -1200,7 +1200,11 @@ fn refuse(module: &str, source: &str, issues: &[Issue]) -> Diagnostic {
     } else {
         json!({"declared_by":first.owners})
     };
-    report.because(Evidence::Edits { contract, options })
+    report.because(Evidence::Edits {
+        contract,
+        options,
+        known: false,
+    })
 }
 
 #[cfg(test)]

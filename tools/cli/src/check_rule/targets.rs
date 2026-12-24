@@ -1258,6 +1258,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
     let original = project::config(&args.path)?;
     let beside = project::Beside::read(&args.path)?;
     let app = project::check_config(&original, &mut sources.clone(), &beside)?;
+    app.corrections.apply_to(sources);
     let (suites, digest) = read(&args.cases)?;
     let mut names: Vec<(&Suite, &Case)> = Vec::new();
     let mut programs = Vec::new();

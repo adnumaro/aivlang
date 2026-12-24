@@ -1,7 +1,11 @@
 //! A hole is a `?` in an equation. It type-checks as whatever its place
 //! needs. A project with a hole is unfinished, so only the commands that help to fill
 //! one accept it.
-use crate::{Diagnostic, EXT, position, project::Checked};
+use crate::{
+    Diagnostic, EXT,
+    project::{Checked, Corrections},
+    repair::Evidence,
+};
 use aiv_core::{
     ast::{
         Statement, TodoKind, TypedAssignment, TypedClause, TypedExpr, TypedFunction,
@@ -15,7 +19,7 @@ use serde_json::json;
 use src_span::SrcSpan;
 use std::{collections::BTreeMap, sync::Arc};
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Hole {
     pub module: String,
     pub at: u32,
@@ -177,12 +181,21 @@ impl Hole {
     }
 }
 
+/// The holes that a report names.
+pub fn reported(error: &Diagnostic) -> Option<&[Hole]> {
+    match error.cause.as_ref()?.evidence.as_ref()? {
+        Evidence::Holes(holes) => Some(holes),
+        _ => None,
+    }
+}
+
 /// One report for all of them. Every other rule has passed.
-pub fn report(holes: &[Hole], sources: &BTreeMap<String, String>) -> Diagnostic {
-    let row = |hole: &Hole| {
-        let source = sources.get(&hole.module).map_or("", String::as_str);
-        position(source, hole.at as usize)
-    };
+pub fn report(
+    holes: &[Hole],
+    sources: &BTreeMap<String, String>,
+    corrections: &Corrections,
+) -> Diagnostic {
+    let row = |hole: &Hole| corrections.position(sources, &hole.module, hole.at as usize);
     let list: Vec<_> = holes
         .iter()
         .map(|hole| {
@@ -205,7 +218,8 @@ pub fn report(holes: &[Hole], sources: &BTreeMap<String, String>) -> Diagnostic 
             })
         }
     };
-    let mut report = Diagnostic::at("P011", &first.module, first.at, message);
+    let mut report = Diagnostic::at("P011", &first.module, first.at, message)
+        .because(Evidence::Holes(holes.to_vec()));
     report.details = Some(Box::new(json!({"holes":list})));
     report
 }
@@ -214,7 +228,10 @@ impl Checked {
     pub fn finished(self, sources: &BTreeMap<String, String>) -> Result<Self, Diagnostic> {
         match self.holes.is_empty() {
             true => Ok(self),
-            false => Err(report(&self.holes, sources)),
+            false => {
+                let error = report(&self.holes, sources, &self.corrections);
+                Err(self.corrections.on_disk(error))
+            }
         }
     }
 }

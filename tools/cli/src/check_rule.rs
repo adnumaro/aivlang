@@ -84,8 +84,18 @@ struct Snapshot {
     beside: project::Beside,
     settings: BTreeMap<String, Value>,
     base: String,
-    /// What `sources` has more than the files: where, and how many bytes.
+    /// What `sources` has more than the corrected text: where, and how many bytes.
     typed: BTreeMap<String, Vec<(usize, usize)>>,
+    corrections: project::Corrections,
+}
+
+impl Snapshot {
+    /// The line in the file.
+    fn line(&self, module: &str, offset: u32) -> usize {
+        let source = &self.sources[module];
+        let row = crate::position(source, offset as usize).0;
+        self.corrections.row(module, source, row)
+    }
 }
 
 /// Name every type in every header. A header says only what its body needs, so a deleted
@@ -119,6 +129,8 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
         &sources,
     );
     let mut app = project::check_config(&manifest, &mut sources.clone(), &beside)?;
+    let corrections = app.corrections.clone();
+    corrections.apply_to(&mut sources);
     let mut typed = BTreeMap::new();
     if app.transitions.is_empty() {
         let (full, places) = with_types(&app, &sources);
@@ -160,6 +172,7 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
         settings,
         base,
         typed,
+        corrections,
     })
 }
 
@@ -707,7 +720,7 @@ fn deleted(old: &Snapshot, new: &Snapshot, rules: &[Rule]) -> Result<Vec<Value>,
         }
         // A use out of sight could have been the check that is gone.
         if let Some((module, offset)) = &was.lost {
-            let line = line(&old.sources[module], *offset);
+            let line = old.line(module, *offset);
             rows.push(
                 json!({"operation":now.operation,"compared_with":null,"approved":null,
                 "file":format!("src/{module}.{EXT}"),"line":line}),
@@ -727,7 +740,7 @@ fn deleted(old: &Snapshot, new: &Snapshot, rules: &[Rule]) -> Result<Vec<Value>,
                 "compared_with":other.as_ref().map(|place| shown(place)),
                 "times":{"approved":times,"here":here},
                 "approved":&source[c.left.start as usize..c.right.end as usize],
-                "file":format!("src/{}.{EXT}", c.module),"line":line(source, c.left.start)}));
+                "file":format!("src/{}.{EXT}", c.module),"line":old.line(&c.module, c.left.start)}));
         }
     }
     Ok(rows)
@@ -735,10 +748,6 @@ fn deleted(old: &Snapshot, new: &Snapshot, rules: &[Rule]) -> Result<Vec<Value>,
 
 fn shown(place: &[String]) -> String {
     place.join(".").replace(".[]", "[]")
-}
-
-fn line(source: &str, offset: u32) -> usize {
-    source[..offset as usize].matches('\n').count() + 1
 }
 
 fn unusable(e: Diagnostic) -> Diagnostic {
@@ -1283,7 +1292,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             }
         }
         error.offset = at as u32;
-        error
+        new.corrections.on_disk(error)
     })
 }
 
@@ -1508,7 +1517,7 @@ fn review(args: &Args, new: &Snapshot) -> Result<(), Diagnostic> {
         let mut changed = runs[1..].iter();
         let mut rows = Vec::new();
         for target in targets {
-            let line = line(&new.sources[&target.module], target.start);
+            let line = new.line(&target.module, target.start);
             let file = format!("src/{}.{EXT}", target.module);
             let mut caught = json!({});
             for variant in &target.variants {
@@ -1592,7 +1601,7 @@ fn review(args: &Args, new: &Snapshot) -> Result<(), Diagnostic> {
     if let (Some(edits), Some(old)) = (&edits, &old) {
         let place = |change: &Change| {
             let source = new.sources.get(&change.module);
-            let line = source.map(|source| line(source, change.at.min(source.len()) as u32));
+            let line = source.map(|source| new.line(&change.module, change.at.min(source.len()) as u32));
             let mut row = json!({"kind":change.kind,"file":format!("src/{}.{EXT}", change.module),
                 "line":line,"approved":change.approved,"here":change.here});
             if matches!(change.kind, "always" | "never") {

@@ -203,14 +203,8 @@ pub(super) fn expand(
         let word = &source[body[split + 1].0 as usize..to];
         let changes = vec![(from..to, format!("{word}({inputs})"))];
         let why = "One stage is an ordinary call.";
-        return Err(respelled(
-            "P007",
-            module,
-            source,
-            marker as usize,
-            why,
-            changes,
-        ));
+        let refused = respelled("P007", module, source, marker as usize, why, changes);
+        return Err(refused.known());
     }
     // Data is built by nesting. A chain holds at least one step.
     if stages

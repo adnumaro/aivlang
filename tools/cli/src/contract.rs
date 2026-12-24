@@ -1134,6 +1134,16 @@ pub fn withdraw(root: &Path, why: &Diagnostic) {
     }
 }
 
+/// Every file of the program that a seal in contracts/ covers, with its digest. A signature
+/// is of these texts, so another text needs another approval.
+pub fn approved_files(root: &Path) -> Result<BTreeSet<(String, String)>, Diagnostic> {
+    let parts = load(root, &manifest(root)?)?;
+    let seals = parts
+        .iter()
+        .filter_map(|(name, parts)| Seal::read(name, parts.seal.as_ref()?));
+    Ok(seals.flat_map(|seal| seal.program).collect())
+}
+
 /// The files of one destination that a command names.
 fn named(root: &Path, name: &str) -> Result<Parts, Diagnostic> {
     load(root, &manifest(root)?)?.remove(name).ok_or_else(|| {

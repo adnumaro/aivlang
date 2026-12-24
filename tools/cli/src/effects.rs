@@ -777,14 +777,8 @@ pub fn uses(
             let changes = uses.calls.iter().map(|(_, _, change)| change.clone());
             let changes = changes.collect();
             let source = &sources[module];
-            return Err(respelled(
-                "P007",
-                module,
-                source,
-                *at as usize,
-                *why,
-                changes,
-            ));
+            let refused = respelled("P007", module, source, *at as usize, *why, changes);
+            return Err(refused.known());
         }
         if let Some((code, at, why)) = uses.issue {
             return Err(Diagnostic::at(code, module, at, why));

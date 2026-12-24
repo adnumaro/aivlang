@@ -97,6 +97,7 @@ pub fn ticket(
     let (config, loaded, beside, base) = read(root, is_gleam)?;
     *sources = loaded;
     let original = operation::open(&config, is_gleam, sources, &beside)?;
+    original.corrections.apply_to(sources);
     let card = teach::checked_card(&original, operation, is_gleam, false, sources)?;
     show::json(&json!({"operation":operation,"base":base,"version":VERSION,"markdown":card}));
     Ok(())
@@ -156,6 +157,7 @@ pub fn compose(
         ));
     }
     let original = operation::open(&config, is_gleam, sources, &beside)?;
+    original.corrections.apply_to(sources);
     let mut edits = authorized
         .into_iter()
         .map(|(op, (_, body))| Ok((operation::select(&original, sources, op)?, body)))

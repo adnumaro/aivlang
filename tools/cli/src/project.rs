@@ -21,8 +21,11 @@ use std::{
     path::Path,
 };
 
+#[path = "corrected.rs"]
+mod corrected;
 #[path = "privacy.rs"]
 mod privacy;
+pub(crate) use corrected::Corrections;
 
 #[derive(PartialEq, Eq)]
 pub enum Entry {
@@ -62,6 +65,9 @@ pub struct Checked {
     pub external: Vec<serde_json::Value>,
     /// An Aiv program. The other kind is stock Gleam under an Aiv policy.
     pub canonical: bool,
+    /// What the Kit corrected before this check passed. Every place in `modules` belongs
+    /// to the corrected text.
+    pub(crate) corrections: Corrections,
     /// The annotations that the equations do without.
     pub(crate) needless: Vec<Needless>,
     /// Where an equation still lacks an expression.
@@ -399,8 +405,7 @@ fn check_target(
     sources: &mut BTreeMap<String, String>,
     target: Target,
 ) -> Result<Checked, Diagnostic> {
-    let written = sources.clone();
-    check_rules(config, sources, target).map_err(|error| settle(config, written, target, error))
+    corrected::check(config, sources, target, check_rules)
 }
 
 /// Refuse the annotations that the project does without under every rule. This is the last
@@ -434,21 +439,17 @@ fn check_rules(
     }
 }
 
-/// A program whose text the Kit wrote or changed. Its author cannot remove the annotations,
-/// and P010 is the last rule, so a program that gets there has passed every other one.
+/// A program whose text the Kit wrote or changed. It keeps the annotations that it does
+/// without, because the places in it have to stay where they are.
 pub(crate) fn check_given(
     config: &str,
     sources: &mut BTreeMap<String, String>,
     beside: &Beside,
 ) -> Result<Checked, Diagnostic> {
-    let written = sources.clone();
-    match check_config(config, sources, beside) {
-        Err(error) if error.code == "P010" => {
-            *sources = written;
-            whole(check_once(config, sources, Target::Erlang)?, beside)
-        }
-        checked => checked,
-    }
+    let files = files(sources);
+    let mut app = corrected::check(config, sources, Target::Erlang, check_once)?;
+    app.files = files;
+    whole(app, beside)?.finished(sources)
 }
 
 /// Generated headers name every type. Remove the ones that the body already gives.
@@ -500,6 +501,7 @@ fn readings(error: &Diagnostic) -> Option<&[Reading]> {
 /// that it accepts, so place each one into the program first.
 fn shown(
     config: &str,
+    done: &Corrections,
     sources: &BTreeMap<String, String>,
     target: Target,
     mut error: Diagnostic,
@@ -507,7 +509,7 @@ fn shown(
     let Some(readings) = readings(&error) else {
         return error;
     };
-    let place = |edits: &Vec<Edit>| placed(config, sources, target, &error.module, edits);
+    let place = |edits: &Vec<Edit>| placed(config, done, sources, target, &error.module, edits);
     let worst = |placed: &Placed| (placed.here.is_some(), placed.faults.len());
     let best = |reading: &Reading| {
         let mut all: Vec<_> = reading.edits.iter().filter_map(place).collect();
@@ -565,6 +567,7 @@ struct Placed {
 
 fn placed(
     config: &str,
+    done: &Corrections,
     sources: &BTreeMap<String, String>,
     target: Target,
     module: &str,
@@ -632,7 +635,8 @@ fn placed(
             true => "Row".to_owned(),
             false => format!("src/{}.{EXT}", error.module),
         };
-        faults.push((format!("{file} {}", row(source, place)), why));
+        let place_of = done.row(&error.module, source, row(source, place));
+        faults.push((format!("{file} {place_of}"), why));
         // Another equation is at fault. Put a hole in its place and look again.
         let mut text = source.clone();
         if !closed.close(&mut text, place) || own && written(&text, at) != written(source, at) {
@@ -671,23 +675,27 @@ fn moved(at: usize, edit: &Edit) -> usize {
     }
 }
 
-/// Several rules can apply to one line, one rule to many, and an equation that is wrong
-/// says nothing about the next one. Apply every rewrite that needs no decision and put a
-/// hole in place of every other fault, so that one refusal shows all of them.
-fn settle(
-    config: &str,
-    written: BTreeMap<String, String>,
-    target: Target,
-    mut first: Diagnostic,
-) -> Diagnostic {
-    let module = first.module.clone();
-    // The clauses of a transition are no equations. Nothing here can close or respell them.
-    let clauses = |manifest: Manifest| {
+/// The clauses of a transition are no equations. Nothing here can close or respell them.
+fn clauses(config: &str, module: &str) -> bool {
+    manifest(config).is_ok_and(|manifest| {
         let mut operations = manifest.transitions.into_keys();
         operations.any(|op| op.split_once('.').is_some_and(|(name, _)| name == module))
-    };
-    first = shown(config, &written, target, first);
-    let (Some(before), false) = (written.get(&module), manifest(config).is_ok_and(clauses)) else {
+    })
+}
+
+/// Several rules can apply to one line, one rule to many, and an equation that is wrong
+/// says nothing about the next one. Apply every rewrite that needs no decision and put a
+/// hole in place of every other fault, so that one refusal shows all of them. After a
+/// correction nothing names it: neither the ones in `done` nor the ones that come up here.
+fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnostic) -> Diagnostic {
+    let written = done.text.clone();
+    let module = first.module.clone();
+    if let Some(holes) = crate::holes::reported(&first) {
+        let placed = crate::holes::report(holes, &written, done);
+        (first.message, first.details) = (placed.message, placed.details);
+    }
+    first = shown(config, done, &written, target, first);
+    let (Some(before), false) = (written.get(&module), clauses(config, &module)) else {
         return first;
     };
     let certain = mechanical(&first).is_some();
@@ -708,6 +716,9 @@ fn settle(
     };
     let mut written_at = own.map(start).min();
     let mut rewrite = None;
+    // Where the rewrites are that the refusal has to name.
+    let mut named: Vec<(String, std::ops::Range<usize>)> = Vec::new();
+    let (mut silent, mut hidden) = (false, false);
     if !certain
         && !open
             .get_mut(&module)
@@ -734,6 +745,17 @@ fn settle(
             {
                 fault.at = moved(fault.at, &edit);
             }
+            for (_, at) in named
+                .iter_mut()
+                .filter(|(module, _)| *module == edit.module)
+            {
+                *at = moved(at.start, &edit)..moved(at.end, &edit);
+            }
+            if !silent {
+                let (head, tail) = shared(&edit.from, &edit.to);
+                let end = edit.start + edit.to.len() - tail;
+                named.push((edit.module, edit.start + head..end));
+            }
         }
         // It is a place in the finished text, so its own edits do not move it.
         rewrite = rewrite.or(written_at.take());
@@ -752,9 +774,11 @@ fn settle(
         };
         edits = mechanical(&error).map(<[Edit]>::to_vec);
         if edits.is_some() {
+            silent = !first.is_known() && error.is_known();
+            hidden |= silent;
             continue;
         }
-        let error = shown(config, &open, target, error);
+        let error = shown(config, done, &open, target, error);
         let asks = readings(&error).is_some();
         let place = error.offset as usize;
         // What a hole leaves open can break a rule about the whole program.
@@ -803,7 +827,7 @@ fn settle(
                 first.message.and(next).and("  ").nest(&fault.message)
             }
         };
-        return with_faults(first, &written, &after, &faults);
+        return with_faults(first, done, &after, &faults);
     }
     let faulty: Vec<_> = faults
         .iter()
@@ -833,6 +857,11 @@ fn settle(
         let mut rows = text.iter().map(|row| Message::row(row));
         rows.try_fold(first, |all, row| Some(all.and(row?)))
     };
+    let asks = |path: &str, row: usize| {
+        let row_at = |at: usize| crate::position(&after[path], at).0;
+        let mut own = named.iter().filter(|(module, _)| module == path);
+        own.any(|(_, at)| (row_at(at.start)..=row_at(at.end.max(at.start + 1) - 1)).contains(&row))
+    };
     let own = std::iter::once((&module, before));
     for (path, old) in own.chain(written.iter().filter(|(path, _)| **path != module)) {
         // How far a row of the finished file is from its old place.
@@ -844,10 +873,15 @@ fn settle(
             if faulty.iter().any(|(p, n)| p == path && holds(*n)) {
                 continue;
             }
+            // The Kit corrects this row itself, so its author has nothing to do.
+            if hidden && !asks(path, start) && !(start..start + text.len()).any(|n| asks(path, n)) {
+                continue;
+            }
+            let place = |row: usize| done.row(path, old, row);
             let span = match rows.len() {
-                0 => format!("after {}", rows.start),
-                1 => format!("{}", rows.start + 1),
-                _ => format!("{}-{}", rows.start + 1, rows.end),
+                0 => format!("after {}", place(rows.start)),
+                1 => format!("{}", place(rows.start + 1)),
+                _ => format!("{}-{}", place(rows.start + 1), place(rows.end)),
             };
             // The first line of the message holds this row. Print several as they stand.
             if certain && *path == module && holds(row) {
@@ -880,7 +914,11 @@ fn settle(
         );
         let options = vec![(String::new(), rows(&module, before, source))];
         let contract = json!({"here":"aivk repair writes the rows."});
-        return first.because(Evidence::Edits { contract, options });
+        return first.because(Evidence::Edits {
+            contract,
+            options,
+            known: false,
+        });
     };
     if certain && changed(row) {
         first.message = first.message.more(finished);
@@ -891,12 +929,15 @@ fn settle(
     for line in promised {
         first.message = first.message.and(line);
     }
-    first = with_faults(first, &written, &after, &faults);
+    first = with_faults(first, done, &after, &faults);
     if !certain {
         return first;
     }
     let asked: Vec<_> = faults.iter().filter(|fault| fault.open).collect();
     let mut rows = rows(&module, before, source);
+    if hidden && before.lines().count() == source.lines().count() {
+        rows.retain(|edit| asks(&module, crate::position(before, edit.start).0));
+    }
     if !asked.is_empty() {
         // An edit of a row that has several readings would take their evidence away.
         let asks = |edit: &Edit| {
@@ -912,35 +953,21 @@ fn settle(
     first.because(Evidence::Edits {
         contract: json!({"line":line}),
         options: vec![(String::new(), rows)],
+        known: false,
     })
 }
 
 /// Name every other fault with its row in the source that the author has.
 fn with_faults(
     mut first: Diagnostic,
-    written: &BTreeMap<String, String>,
+    done: &Corrections,
     after: &BTreeMap<String, String>,
     faults: &[Fault],
 ) -> Diagnostic {
     let mut groups: Vec<(&Fault, Vec<String>)> = Vec::new();
     for fault in faults {
-        let (old, new) = (&written[&fault.module], &after[&fault.module]);
-        let row = crate::position(new, fault.at).0;
-        // Rows above can have come or gone. A row that changed starts where its group did.
-        let mut moved = 0isize;
-        let mut own = row as isize;
-        for (rows, text) in changes(old, new) {
-            let start = rows.start as isize + moved + 1;
-            if start > row as isize {
-                break;
-            }
-            let grown = text.len() as isize - rows.len() as isize;
-            own = match row as isize >= start + text.len() as isize {
-                true => row as isize - moved - grown,
-                false => rows.start as isize + 1,
-            };
-            moved += grown;
-        }
+        let new = &after[&fault.module];
+        let own = done.row(&fault.module, new, crate::position(new, fault.at).0);
         let file = match fault.module == first.module {
             true => String::new(),
             false => format!("src/{}.{EXT} ", fault.module),
@@ -1198,7 +1225,7 @@ pub(crate) fn check_modules_inner(
     ) {
         // The role of a program depends on types that a hole leaves open.
         Err(error) if !holes.is_empty() && mechanical(&error).is_none() => {
-            let mut report = crate::holes::report(&holes, sources);
+            let mut report = crate::holes::report(&holes, sources, &Default::default());
             report.hidden = Some(Box::new(error));
             Err(report)
         }
@@ -1613,6 +1640,7 @@ fn infer_modules(
         crate::protocol::verify(&entry, &modules, &effects)?;
     }
     Ok(Checked {
+        corrections: Default::default(),
         needless,
         holes: vec![],
         bundle: Default::default(),

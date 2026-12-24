@@ -44,6 +44,7 @@ pub(crate) fn respelled(
     Diagnostic::at(code, module, at as u32, why).because(Evidence::Edits {
         contract,
         options: vec![(String::new(), edits.collect())],
+        known: false,
     })
 }
 

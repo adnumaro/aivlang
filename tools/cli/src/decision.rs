@@ -230,6 +230,7 @@ fn revised(
     }
     if target.changed > 0 {
         let app = operation::check(&project.manifest, false, &project.sources, &project.beside)?;
+        app.corrections.apply_to(&mut project.sources);
         let edit = operation::select(&app, &project.sources, op)?;
         let body = emit::body(&plan, Some(&app.modules[edit.module]));
         operation::apply(

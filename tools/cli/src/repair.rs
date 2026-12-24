@@ -5,7 +5,11 @@
 //! belongs to the operator, so a missing approval is named and never written.
 //! Comparisons, connectives, negations and literals stay with the author.
 use crate::{
-    Diagnostic, EXT, MANIFEST, compose, operation::Sources, project, runtime, samples, teach,
+    Diagnostic, EXT, MANIFEST, compose,
+    holes::Hole,
+    operation::Sources,
+    project::{self, Corrections},
+    runtime, samples, teach,
 };
 use aiv_core::{
     parse::{Token, lexer::make_equation_tokenizer},
@@ -77,7 +81,11 @@ pub enum Evidence {
     Edits {
         contract: Value,
         options: Vec<(String, Vec<Edit>)>,
+        /// The only option is the only correction, and it does not choose what the program
+        /// does. Then the Kit accepts the program, see `corrected.rs`.
+        known: bool,
     },
+    Holes(Vec<Hole>),
     /// A row that can mean several programs. Only its author knows which one, so no repair
     /// writes any of them.
     Readings(Vec<Reading>),
@@ -115,6 +123,29 @@ enum Kind {
     Qualifier,
 }
 
+impl Evidence {
+    /// Give every place of the corrected text the one that it has in the files.
+    pub(crate) fn relocate(&mut self, corrections: &Corrections, module: &str) {
+        match self {
+            Self::Unknown(unknown) => {
+                let start = corrections.place(module, unknown.span.start as usize) as u32;
+                let end = start + (unknown.span.end - unknown.span.start);
+                unknown.span = SrcSpan::new(start, end);
+            }
+            Self::Edits { options, .. } => {
+                options
+                    .iter_mut()
+                    .for_each(|(_, edits)| corrections.edits(edits));
+            }
+            Self::Readings(readings) => {
+                let edits = readings.iter_mut().flat_map(|reading| &mut reading.edits);
+                edits.for_each(|edits| corrections.edits(edits));
+            }
+            Self::Contract(_) | Self::Manifest { .. } | Self::Holes(_) => {}
+        }
+    }
+}
+
 fn owned(path: &[&str]) -> Vec<String> {
     path.iter().map(ToString::to_string).collect()
 }
@@ -126,6 +157,23 @@ impl Diagnostic {
             others: Vec::new(),
         }));
         self
+    }
+
+    /// The Kit knows the correction: it is the only one, and it does not choose what the
+    /// program does. The check then goes on with it instead of refusing the program.
+    pub(crate) fn known(mut self) -> Self {
+        if let Some(Evidence::Edits { known, .. }) = self
+            .cause
+            .as_mut()
+            .and_then(|cause| cause.evidence.as_mut())
+        {
+            *known = true;
+        }
+        self
+    }
+
+    pub(crate) fn is_known(&self) -> bool {
+        matches!(known(self), Some(Evidence::Edits { known: true, .. }))
     }
 
     pub fn expects(self, contract: Value) -> Self {
@@ -664,7 +712,9 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
         }) => (contract.clone(), operator()),
         None if d.code == "A000" => (rule(d), operator()),
         Some(Evidence::Unknown(unknown)) => spell(project, before, own, unknown),
-        Some(Evidence::Edits { contract, options }) => {
+        Some(Evidence::Edits {
+            contract, options, ..
+        }) => {
             (contract.clone(), respell(project, before, own, options))
         }
         Some(Evidence::Readings(_)) => (
@@ -698,7 +748,7 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
                 "No edit of a source changes this. Correct the declaration, or ask the operator who recorded the reply.".into(),
             ),
         ),
-        None => (rule(d), decide()),
+        Some(Evidence::Holes(_)) | None => (rule(d), decide()),
     }
 }
 
@@ -1036,7 +1086,7 @@ fn stale() -> Diagnostic {
 }
 
 /// Repairs of one project take turns. The lock leaves no file and ends with this handle.
-fn lock(root: &Path) -> Result<fs::File, Diagnostic> {
+pub(crate) fn lock(root: &Path) -> Result<fs::File, Diagnostic> {
     let directory = fs::File::open(root)?;
     for _ in 0..LOCK_SECONDS * 10 {
         match directory.try_lock() {
@@ -1066,8 +1116,30 @@ fn apply(root: &Path, base: &str, id: &str, staged: impl FnOnce()) -> Result<(),
             "Unknown repair for this preview. Nothing was written. Use an id printed with this base.",
         )
     })?;
-    let path = root.join(edits[0].file());
     let next = project.edited(&edits);
+    replace(
+        root,
+        &edits[0].file(),
+        &next.sources[&edits[0].module],
+        || {
+            staged();
+            match Project::load(root)?.base == base {
+                true => Ok(()),
+                false => Err(stale()),
+            }
+        },
+    )
+}
+
+/// Write the complete new file beside the project's own and move it into place if `ready`
+/// finds nothing against it. The caller holds the lock.
+pub(crate) fn replace(
+    root: &Path,
+    file: &str,
+    text: &str,
+    ready: impl FnOnce() -> Result<(), Diagnostic>,
+) -> Result<(), Diagnostic> {
+    let path = root.join(file);
     // Every Kit project ignores `build`. An interrupted repair leaves this one file there,
     // and the lock makes it safe to remove.
     let build = root.join("build");
@@ -1087,16 +1159,13 @@ fn apply(root: &Path, base: &str, id: &str, staged: impl FnOnce()) -> Result<(),
         .prefix(STAGED)
         .rand_bytes(0)
         .tempfile_in(&build)?;
-    file.write_all(next.sources[&edits[0].module].as_bytes())?;
+    file.write_all(text.as_bytes())?;
     file.as_file()
         .set_permissions(fs::metadata(&path)?.permissions())?;
     file.as_file().sync_all()?;
-    staged();
     // shortcut: an editor ignores the lock, so a save between this check and the rename
     // is lost. Swap the files and compare if a platform call for it becomes worthwhile.
-    if Project::load(root)?.base != base {
-        return Err(stale());
-    }
+    ready()?;
     file.persist(path).map_err(|e| e.error)?;
     Ok(())
 }
