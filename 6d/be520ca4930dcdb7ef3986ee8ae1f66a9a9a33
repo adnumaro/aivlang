@@ -1,0 +1,77 @@
+docs/research/tour/adapter-evidence.json
+  s_99de0b69f91ee2::t_59b008798d4695 2-3
+docs/research/handoff.md
+  s_99de0b69f91ee2::t_c8478848f1ca7d 28
+pages/versions.json
+  s_99de0b69f91ee2::t_c8478848f1ca7d 2
+pages/render.mjs
+  s_99de0b69f91ee2::t_c8478848f1ca7d 5,166,171
+  s_99de0b69f91ee2::t_90eec2023f8d47 7,167
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_c8478848f1ca7d 3
+docs/guide/modules/kernel-forms.md
+  s_99de0b69f91ee2::t_90eec2023f8d47 75
+docs/guide/pages/syntax-reference.md
+  s_99de0b69f91ee2::t_90eec2023f8d47 17
+docs/research/tour/native-evidence.json
+  s_99de0b69f91ee2::t_59b008798d4695 2
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_59b008798d4695 1
+docs/research/tour/evidence.json
+  s_99de0b69f91ee2::t_59b008798d4695 2-3,349,352,355,358,361,375,391,394,403,406,409,422,441,444,453,467,788,791,794,797,809,829,885,888,891,897,906,909,912,918,921,924,969,972,975,981,984,987,990,1006,1009,1028,1074,1113,1129,1144,1158,1177,1180,1200,1231,1234,1237,1240,1243,1246,1252,1255,1281,1284,1359,1442,1516,1555,1594,1673,1676,1722-1726,1752,1775,1853,1883,1909,1928,1961,1980,1983,2051,2095,2317,2337,2340,2346,2349,2352,2365,2412,2415,2418,2427,2441,2444,2447,2450,2470,2561,2657,2733,2787-2791,2963,3063,3188,3300,3361,3370,3383,3386,3389,3419-3423,3474-3479,3482-3487,3501-3506,3542-3550,3643-3647,3944-3950,3953-3959,3997-4005,4019-4027,4401-4409,4606-4614,4785-4793
+packages/postgres/README.md
+  s_99de0b69f91ee2::t_c8478848f1ca7d 3
+docs/research/tour.md
+  s_99de0b69f91ee2::t_c8478848f1ca7d 3
+Cargo.toml
+  s_99de0b69f91ee2::t_c8478848f1ca7d 8
+docs/guide/pages/introduction.md
+  s_99de0b69f91ee2::t_90eec2023f8d47 43
+docs/research/current.md
+  s_99de0b69f91ee2::t_c8478848f1ca7d 3,5
+docs/research/status.md
+  s_99de0b69f91ee2::t_90eec2023f8d47 9,11
+  s_99de0b69f91ee2::t_c8478848f1ca7d 3,7
+docs/guide/pages/repairing-a-project.md
+  s_99de0b69f91ee2::t_90eec2023f8d47 7
+README.md
+  s_99de0b69f91ee2::t_c8478848f1ca7d 5
+docs/guide/pages/decision-rows-and-case.md
+  s_99de0b69f91ee2::t_90eec2023f8d47 54
+docs/guide/pages/functions.md
+  s_99de0b69f91ee2::t_90eec2023f8d47 63,100
+docs/guide/live.json
+  s_99de0b69f91ee2::t_59b008798d4695 2-16
+docs/research/Aiv-tour.sha256
+  s_99de0b69f91ee2::t_59b008798d4695 1
+docs/research/README.md
+  s_99de0b69f91ee2::t_c8478848f1ca7d 32
+pages/README.md
+  s_99de0b69f91ee2::t_c8478848f1ca7d 69
+CHANGELOG.md
+  s_99de0b69f91ee2::t_90eec2023f8d47 9,17
+  s_99de0b69f91ee2::t_c8478848f1ca7d 5,7
+  s_99de0b69f91ee2::t_c120cae652748d 8
+docs/guide/pages/introduction-to-the-kit.md
+  s_99de0b69f91ee2::t_90eec2023f8d47 65
+docs/guide/pages/cost-and-authorship.md
+  s_99de0b69f91ee2::t_90eec2023f8d47 35
+Cargo.lock
+  s_99de0b69f91ee2::t_bc8f729a846706 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6dbe520ca4930dcdb7ef3986ee8ae1f66a9a9a33",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
