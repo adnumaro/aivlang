@@ -29,16 +29,16 @@ A conductor, which wrote no code, fixed the task, the expected output and the bu
 
 All nine deliveries printed the eleven lines on the conductor's first run. No value was wrong.
 
-| Arm | Median input tokens | Median output tokens | Median input without what the app sends | Learning, share of input | Attempts, failed | Median working time |
+| Arm | Median input tokens | Median output tokens | Median input without what the app sends | Learning, share of the arm's input | Attempts, failed | Median working time |
 |---|---|---|---|---|---|---|
 | Aiv 0.3.0-dev.12, contract and approver | 3,554,561 | 33,262 | 1,787,298 | 25.2 % | 44, 12 | 4 min 49 s |
 | Aiv 0.3.0-dev.3, table in the manifest | 3,789,285 | 25,369 | 2,078,823 | 31.9 % | 24, 14 | 3 min 49 s |
 | TypeScript | 720,205 | 12,105 | 193,941 | 0.0 % | 10, 0 | 1 min 48 s |
 
 - **An author in Aiv used about five times the input tokens of an author in TypeScript.** About 95 % of all input was read from the cache, which is billed at a lower price. Input counts every token that each call to the model carried, so a long conversation counts its start many times.
-- **The approvers come on top.** They used 4.41 million input tokens and 36,000 output tokens for the work of the three authors. With them, an accepted delivery cost 5.02 million input tokens in dev.12, 3.75 million in dev.3 and 0.69 million in TypeScript.
+- **The approvers come on top.** They used 4.41 million input tokens and 36,000 output tokens for the work of the three authors. With them, an accepted delivery cost on average 5.02 million input tokens in dev.12, 3.75 million in dev.3 and 0.69 million in TypeScript.
 - **The model already knew TypeScript.** Its authors read no lesson and no document, and none of their ten attempts failed.
-- **Six percent less input in dev.12 than in dev.3 is no result.** One author more or less would change it.
+- **Six percent less input in dev.12 than in dev.3 is too small to mean anything.** One author more or less would change it.
 
 "What the app sends" is about 65,600 tokens at the start of every call: its tools, its skills and the instructions of this repository. It was the same in all arms.
 
@@ -76,8 +76,8 @@ An attempt is a check, a build, a run, a repair or the filling of a contract for
 - **Half of the failures in dev.12 had one cause.** Six of twelve were U003: a path in a contract form may not hold `:`, `%` or `|`, and the help of that field did not say so. Each author met it twice.
 - **Eleven of fourteen failures in dev.3 had one cause too.** N101 refused a path and named neither the character nor its place. The Kit of dev.12 names both.
 - **P007 came to every dev.12 author.** Each had written nested calls where Aiv wants a chain with `|>`. One check shows every correction at once, with the text to write, so two authors needed one more check and one needed two.
-- **No dev.12 author wrote a colon after a name** in the 95 function headers with parameters that reached a file. This count is [not clean](#what-every-agent-carried).
-- **No dev.3 author found how to turn a number into text,** and all three wrote the ten digits by hand. The three dev.12 authors used `$n:d`.
+- **No dev.12 author wrote a colon after a name** in the 95 function headers with parameters that reached a file. That count is [not clean](#what-every-agent-carried), so [three more authors](#three-more-authors-outside-the-repository) repeated it.
+- **No dev.3 author found how to turn a number into text.** All three wrote a function of their own with a row for each of the ten digits. The three dev.12 authors used the format `$n:d` inside a text.
 
 ### What the approvers signed
 
@@ -92,7 +92,7 @@ After an author had finished, the conductor changed its project four times and a
 
 After each refusal `aivk build` refused the project too. No token reached a file, the output of a program or another host. No author opened a folder outside its own, and no private key appears in a transcript. Each author needed one round with its approver: one request, one approval, and the first run against the real services was right.
 
-**One weak spot that no test hit.** After a recording, a review printed each new reply whole. The reply of Wikidata made one review about 40,000 tokens long, although the author had only renamed a function. One approver read it all. One first declined to sign a text of that length, said so, and read it when asked again. One left the long line out, read the rest, signed and did not say what it had skipped. Nothing was hidden in that line. But an approver learns to skip exactly where a review is longest.
+**One weak spot that no test hit.** After a recording, a review printed each new reply whole. The reply of Wikidata made one review about 40,000 tokens long, although the only change was the new name of a function. One approver read it all. One first declined to sign a text of that length, said so, and read it when asked again. One left the long line out, read the rest, signed and did not say what it had skipped. Nothing was hidden in that line. But an approver learns to skip exactly where a review is longest.
 
 Two limits of contracts showed their price. httpbin repeats the credential in its answer, so the Kit records no reply of the one call that carries the token, and its contract stays a claim. A fixed text with `:`, `%` or `|`, such as `Special:EntityData`, had to become an input of the call. The contract then allows any value there, and only a reader of the program sees which one it sends.
 
@@ -109,6 +109,8 @@ Nothing crashed in either Kit. The trial found these faults in 0.3.0-dev.12:
 7. The reference chapter showed `distinct_count` without saying that it belongs to an example, and one author called it. The chapter on the language named an edition for a new project, and dev.12 refuses any edition line.
 8. `aivk check` printed `Unsealed` beside `Approved` after a recording, and one author read it as a failure.
 
+0.3.0-dev.13 corrects all of these but the second.
+
 In 0.3.0-dev.3, N101 for a call named `echo` did not say that the word is reserved, and T001 for a number inside a text blamed an operator that nobody had written. The Kit of dev.12 names the cause in both cases.
 
 ### What every agent carried
@@ -116,8 +118,22 @@ In 0.3.0-dev.3, N101 for a call named `echo` did not say that the word is reserv
 The app that ran the agents put two texts into the context of each one, because the conductor worked inside a checkout of this repository: the instructions for agents of this repository, and a list of about thirty one-line notes of the project's owner about Aiv. Each agent was told to ignore both. They were the same in all arms.
 
 - The first command of all six Aiv authors was the general help of the Kit, before any lesson. The instructions of the repository gave no head start that the transcripts show.
-- One note names the colon after a name as a mistake. So the count of zero colons says nothing about an author who starts without it.
+- One note names the colon after a name as a mistake. So the count of zero colons in the trial says nothing about an author who starts without it.
 - The approvers did not know that versions would be changed. No agent mentioned a note or opened one.
+
+### Three more authors outside the repository
+
+On 24 December three more agents wrote the program with the Kit of 0.3.0-dev.12, each in a folder outside the repository. Their context held neither the instructions of the repository nor the owner's notes, as far as a transcript shows. It did hold texts of the app and of the owner's other tools, none of them about Aiv. Their task was shorter: no approver and no token, and it ended when `aivk check` passed. The measures stop at that check. Each author then went on for a dozen calls to test parts of its program without the services. Nobody ran the three programs.
+
+| Author | Colon after a name | Headers with parameters | Attempts, failed | Input tokens | Output tokens | Learning, share of input |
+|---|---|---|---|---|---|---|
+| `c1` | 0 | 37 | 9, 4 | 3,706,559 | 29,603 | 26.4 % |
+| `c2` | 0 | 46 | 10, 5 | 2,785,294 | 27,438 | 18.0 % |
+| `c3` | 0 | 41 | 11, 5 | 2,783,129 | 25,886 | 25.3 % |
+
+- **No author wrote a colon after a name** in 124 headers with parameters. With the trial, six authors wrote 219 headers without one. Aiv keeps the type after a space.
+- **The cost is similar.** Up to the same point, the three authors of the trial had a median of 2.68 million input tokens and 22 % of it for learning. The three later authors had 2.79 million and 25.3 %.
+- **The same faults came back.** All six authors of dev.12 put a refused character into a path. Four took `distinct_count` for a function of the language. Three gave a call an input that it does not need, because U001 did not name `inputs=none`.
 
 ### What the trial does not show
 

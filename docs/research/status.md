@@ -1,16 +1,16 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.12.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.13.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
-## New in 0.3.0-dev.12
+## New in 0.3.0-dev.13
 
-[Contracts](contracts.md) are an experiment. They describe an outside service in files that an approver signs together with the program. A project that calls a real service needs one, because a table in `aiv.toml` now reaches only a test server on the same machine.
+[Nine agents](evidence.md#nine-authors-and-three-outside-services) that had never written Aiv built one program that uses three outside services: three with a [contract](contracts.md) and an approver agent, three with 0.3.0-dev.3 and three in TypeScript. All nine deliveries were accepted. Each approver signed a harmless change and refused three that sent data elsewhere. An author in Aiv used about five times the input tokens of an author in TypeScript, and a quarter to a third of that input went into learning the language. No author of the present syntax wrote a colon after a name: none in the 95 function headers of the trial, and none in the 124 of [three more authors](evidence.md#three-more-authors-outside-the-repository) who worked outside the repository.
 
-The tests cover the files, stored replies, forged and outdated signatures, and the commands that build or start a program. One test on PostgreSQL 19 sends requests to two approved test services, each with its own credential. Others make up random sequences of commands and check the answers of the Kit against the rules that the chapter states. Reviewers tried to send without a signature and to mislead the approver. The [record of what went wrong](escapes.md#a-contract-that-nobody-approved) has 29 cases, all of them fixed.
+The trial found eight faults in the texts of the Kit and none that stopped it. This version corrects seven. `aivk form` says when nobody has decided what a call sends, and takes the folder of the project after the name. The help of a field states the rule by which a value is refused. `aivk teach` lists the page with the rules of the language. A message that corrects several rows gives each reason its own correction. `aivk check` no longer prints `Unsealed` where nothing is wrong. The language reference says that `distinct_count` belongs to an example and is no function of the language.
 
-**Not tried:** a real provider, an approver without prior knowledge, and a new author with the lessons and messages as they are now. [Two earlier authors](evidence.md#two-fresh-authors-of-a-contract) completed the task in small trials. Nobody has decided who holds the keys of a real project.
+**Open:** a review still prints each recorded reply whole, which made one review about 40,000 tokens long. A fixed text with `:`, `%` or `|` still has to become an input of a call. Nobody has decided who holds the keys of a real project.
 
 ## What runs now
 

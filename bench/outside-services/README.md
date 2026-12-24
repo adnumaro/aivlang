@@ -6,12 +6,13 @@ This is the record of a trial of 23 December 2026. Nine agents that had never wr
 
 | File | Holds |
 |---|---|
-| [TASK.txt](TASK.txt) | The task that every author got, word for word |
+| [TASK.txt](TASK.txt) | The task that each of the nine authors got, word for word |
 | [expected.txt](expected.txt) | The eleven lines that an accepted delivery prints. They come from the conductor's own requests on that day |
 | [PROTOCOL.md](PROTOCOL.md) | The protocol, frozen before the first of the nine authors started |
 | [VERSIONS.md](VERSIONS.md) | The four changed versions that each approver got after its author had finished |
 | [prompts/](prompts) | What each agent was told. `LAUNCH.txt` starts an author. Its rules are `common-head.txt`, then `aiv.txt` or `aiv-not.txt`, then `common-tail.txt` and `services.txt`. `APPROVER.txt` starts an approver, and `approval.txt` is the request of an author. `@DIR@`, `@KIT@`, `@TAG@`, `@VERSION@` and `@TOKEN@` stand for the folder, the Kit, the tag, the version and the invented token of one agent |
 | [tables.md](tables.md) | The measures of each author and each approver |
+| [outside.md](outside.md) | The measures of three more authors of 0.3.0-dev.12, who started on 24 December in folders outside the repository, with the same task and [shorter rules](prompts/RULES-outside.txt). They are measured until `aivk check` passed |
 
 File names in the protocol that start with `harness/` are the conductor's own. Its scripts read the transcript of an agent and count tokens, attempts and diagnostics. They are written in Python and stay outside this repository, as do the transcripts, the nine programs, the keys and the replies of the services.
 

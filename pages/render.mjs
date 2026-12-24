@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.12',
+  version: '0.3.0-dev.13',
   status: 'Development build',
-  notesDigest: '4382c7c42743c82a14d2920bc3028b2d8e3bc01f74220924b369ad08de8b1b02'
+  notesDigest: 'fb83b612e9690f5aa52501a2046d984dd469b81dd7ee21d2bc0ade650b909577'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -120,12 +120,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>A real service needs a signed contract</h3>
-        <p>Before a program can call a real outside service, somebody other than its author has to agree. The author describes the service in a contract: the address, the name of the credential, what each call sends and what the program reads of a reply. An approver, a person or another agent, reads a review of the contract and the program, and signs both with a key that the author does not have. Contracts are an experiment.</p>
+        <h3>Nine authors tried Aiv with three outside services</h3>
+        <p>Nine agents that had never written Aiv built the same program, which reads Wikipedia and Wikidata and posts a result with a secret token. Three used Aiv with a signed contract, three an earlier version of Aiv and three TypeScript. All nine finished programs gave the right output the first time they were tested, and no approver signed a change that sent data elsewhere. An author in Aiv used about five times the input tokens of an author in TypeScript. This version corrects seven faults of the Kit, the command-line tool of Aiv, that cost those authors time.</p>
       </div>
       <div>
-        <h3>Limits of the experiment</h3>
-        <p>No real provider was tried, and no approver without prior knowledge has read a review. An approver who signs without reading protects nobody. An older approval stays valid, so the Kit still accepts an older version of a project with its old signature. A contract cannot limit a value, such as the highest amount of a payment.</p>
+        <h3>Limits of the trial</h3>
+        <p>Three authors in each group, one model and one task show large differences and no small ones. The model already knew TypeScript, and its programs had no approver, so the trial does not measure what a signature is worth. The text that an approver reads before signing still shows each reply recorded from a service in full, and one approver signed without reading that part. Nobody hid a change inside such a reply or argued for one.</p>
       </div>
     </div>
   </div>
