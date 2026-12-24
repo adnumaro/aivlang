@@ -235,7 +235,7 @@ fn types_spelling_and_effects_are_checked_before_publishing() {
     let dir = client();
     let root = dir.path();
     for (body, code) in [
-        ("main = Model(3)", "T001"),
+        ("main = Model(True)", "T001"),
         ("main = true", "P007"),
         ("main!Print = 1", "J001"),
         ("main = 9007199254740993", "J002"),
@@ -286,7 +286,7 @@ fn preserve_previous_and_unmanaged_outputs() {
     success(root);
     let entry = js.join("app.mjs");
     let previous = fs::read(&entry).unwrap();
-    fs::write(root.join("src/app.aivl"), "main = Model(3)").unwrap();
+    fs::write(root.join("src/app.aivl"), "main = Model(True)").unwrap();
     refused(build(root).output().unwrap(), "T001");
     assert_eq!(fs::read(&entry).unwrap(), previous);
     fs::write(root.join("src/app.aivl"), "main = 8").unwrap();
