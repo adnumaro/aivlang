@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0-dev.16",
-  "fingerprint": "d05fb18d3fcf6febbadc03c8196f67d42cf63d7c717a99a3e42e9f0c4f1153eb",
+  "version": "0.3.0-dev.17",
+  "fingerprint": "bceeef756a6e30804bb928c4496e27c1919f18d58e10a013788ce1a2b2b24d2d",
   "reference": {
     "api": {
       "available": {
@@ -559,12 +559,12 @@
     },
     "terminal-print/2": {
       "diagnostic": {
-        "code": "P003",
-        "column": 23,
+        "code": "P007",
+        "column": 3,
         "file": "<stdin>",
-        "hint": "Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.",
+        "hint": "See aivk teach --error P007 for the layout of a source.",
         "line": 2,
-        "message": "Follow the bindings with an expression or decision rows.",
+        "message": "A body ends with its result, and this row only names a value. Write the result below it, or == to compare.",
         "ok": false
       }
     },
@@ -574,7 +574,7 @@
         "column": 3,
         "file": "<stdin>",
         "line": 2,
-        "message": "Put the expression or case header on the same line as '='. Write let s = \"Aiv\"",
+        "message": "A name needs no let. Write s = \"Aiv\"",
         "ok": false
       }
     },
@@ -726,7 +726,7 @@
     "quotient/1": {
       "diagnostic": {
         "code": "P003",
-        "column": 16,
+        "column": 12,
         "file": "<stdin>",
         "hint": "Run aivk teach --error P003 for equation syntax.",
         "line": 2,
@@ -737,7 +737,7 @@
     "quotient/2": {
       "diagnostic": {
         "code": "T001",
-        "column": 16,
+        "column": 12,
         "file": "<stdin>",
         "line": 2,
         "message": "Type mismatch\nUse / instead\nThe /. operator can only be used on Floats.",
@@ -753,7 +753,7 @@
     "remainder/1": {
       "diagnostic": {
         "code": "P003",
-        "column": 16,
+        "column": 12,
         "file": "<stdin>",
         "hint": "Run aivk teach --error P003 for equation syntax.",
         "line": 3,
@@ -764,7 +764,7 @@
     "remainder/2": {
       "diagnostic": {
         "code": "P003",
-        "column": 16,
+        "column": 12,
         "file": "<stdin>",
         "hint": "Run aivk teach --error P003 for equation syntax.",
         "line": 3,
@@ -1307,7 +1307,7 @@
         "column": 3,
         "file": "<stdin>",
         "line": 4,
-        "message": "Write one 'let name = expression' per line. Write let label = \"Gate \" <> gate",
+        "message": "A row names one value, as in total = n + 1. A function is an equation of its own, from column one. Write label = \"Gate \" <> gate",
         "ok": false
       }
     },
@@ -1317,7 +1317,7 @@
         "column": 3,
         "file": "<stdin>",
         "line": 4,
-        "message": "Put the expression or case header on the same line as '='. Write let label = \"Gate \" <> gate",
+        "message": "A name needs no let. Write label = \"Gate \" <> gate",
         "ok": false
       }
     },
@@ -1331,7 +1331,7 @@
         "file": "<stdin>",
         "hint": "Run aivk teach --error P003 for equation syntax.",
         "line": 4,
-        "message": "Write one 'let name = expression' per line.",
+        "message": "A row names one value, as in total = n + 1. A function is an equation of its own, from column one.",
         "ok": false
       }
     },
@@ -1357,7 +1357,7 @@
         "column": 3,
         "file": "<stdin>",
         "line": 6,
-        "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only. Write line <> \" \" <> line",
+        "message": "Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write line <> \" \" <> line",
         "ok": false
       }
     },
@@ -1858,7 +1858,7 @@
     "generic-list/1": {
       "diagnostic": {
         "code": "T001",
-        "column": 14,
+        "column": 10,
         "file": "<stdin>",
         "line": 2,
         "message": "Incorrect arity\nExpected 3 arguments, got 2",
@@ -1900,7 +1900,7 @@
     "generic-list/5": {
       "diagnostic": {
         "code": "T001",
-        "column": 20,
+        "column": 16,
         "file": "<stdin>",
         "line": 3,
         "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
@@ -1913,7 +1913,7 @@
     "generic-invocation/1": {
       "diagnostic": {
         "code": "T001",
-        "column": 14,
+        "column": 10,
         "file": "<stdin>",
         "line": 2,
         "message": "Incorrect arity\nExpected 2 arguments, got 3",
@@ -1923,7 +1923,7 @@
     "generic-invocation/2": {
       "diagnostic": {
         "code": "T001",
-        "column": 29,
+        "column": 25,
         "file": "<stdin>",
         "line": 2,
         "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
@@ -1995,10 +1995,10 @@
     "result-argument/2": {
       "diagnostic": {
         "code": "P005",
-        "column": 17,
+        "column": 13,
         "file": "<stdin>",
         "line": 5,
-        "message": "Aiv has no sigils. Write let missing = Error(Nil)",
+        "message": "Aiv has no sigils. Write missing = Error(Nil)",
         "ok": false
       }
     },
@@ -2596,17 +2596,17 @@
     "tuple-make/1": {
       "diagnostic": {
         "code": "P007",
-        "column": 27,
+        "column": 23,
         "file": "<stdin>",
         "line": 2,
-        "message": "Omit the trailing comma. Write let seat = #(\"B\",\"north\")",
+        "message": "Omit the trailing comma. Write seat = #(\"B\",\"north\")",
         "ok": false
       }
     },
     "tuple-make/2": {
       "diagnostic": {
         "code": "P003",
-        "column": 18,
+        "column": 14,
         "file": "<stdin>",
         "hint": "Run aivk teach --error P003 for equation syntax.",
         "line": 2,
@@ -2647,17 +2647,17 @@
     "list-literal/1": {
       "diagnostic": {
         "code": "P007",
-        "column": 25,
+        "column": 21,
         "file": "<stdin>",
         "line": 2,
-        "message": "Omit the trailing comma. Write let queue = [\"Bo\",\"Cy\"]",
+        "message": "Omit the trailing comma. Write queue = [\"Bo\",\"Cy\"]",
         "ok": false
       }
     },
     "list-literal/2": {
       "diagnostic": {
         "code": "T001",
-        "column": 21,
+        "column": 17,
         "file": "<stdin>",
         "line": 2,
         "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
@@ -2829,7 +2829,7 @@
         "column": 24,
         "file": "<stdin>",
         "line": 6,
-        "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only. Write section row = case row\nAlso replace\n  10: (remove)",
+        "message": "Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write section row = case row\nAlso replace\n  10: (remove)",
         "ok": false
       }
     },
@@ -3168,7 +3168,7 @@
         "column": 18,
         "file": "src/main.aivl",
         "line": 1,
-        "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only. Write main!Print = Seat(row: \"B\", number: 7) |> row print",
+        "message": "Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write main!Print = Seat(row: \"B\", number: 7) |> row print",
         "ok": false
       }
     },
@@ -3232,17 +3232,17 @@
     "dict-add/1": {
       "diagnostic": {
         "code": "P007",
-        "column": 35,
+        "column": 31,
         "file": "src/main.aivl",
         "line": 2,
-        "message": "A declaration without effects is a value. Write let seats = dict.insert(dict.new,\"B7\",\"Ada\")",
+        "message": "A declaration without effects is a value. Write seats = dict.insert(dict.new,\"B7\",\"Ada\")",
         "ok": false
       }
     },
     "dict-add/2": {
       "diagnostic": {
         "code": "T001",
-        "column": 20,
+        "column": 16,
         "file": "src/main.aivl",
         "line": 2,
         "message": "Unknown module value\nDid you mean `get`?\nThe module `aiv/dict` does not have a `set` value.",
@@ -3252,7 +3252,7 @@
     "dict-add/3": {
       "diagnostic": {
         "code": "T001",
-        "column": 27,
+        "column": 23,
         "file": "src/main.aivl",
         "line": 2,
         "message": "Expected Dict(String, Dict(a, b)) and found String.",
@@ -3290,7 +3290,7 @@
     "json-build/3": {
       "diagnostic": {
         "code": "P007",
-        "column": 16,
+        "column": 12,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P007 for the layout of a source.",
         "line": 2,
@@ -3301,7 +3301,7 @@
     "json-build/4": {
       "diagnostic": {
         "code": "P004",
-        "column": 30,
+        "column": 26,
         "file": "src/main.aivl",
         "line": 2,
         "message": "Expected ':' after the object key.",
@@ -3311,7 +3311,7 @@
     "json-build/5": {
       "diagnostic": {
         "code": "P004",
-        "column": 26,
+        "column": 22,
         "file": "src/main.aivl",
         "line": 2,
         "message": "Duplicate object key.",
@@ -3321,11 +3321,11 @@
     "json-build/6": {
       "diagnostic": {
         "code": "P007",
-        "column": 14,
+        "column": 10,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P007 for the layout of a source.",
         "line": 2,
-        "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only.",
+        "message": "Use indented case arms or leading bindings. Braces in equations are for #{...} only.",
         "ok": false
       }
     },
@@ -3335,17 +3335,17 @@
     "json-string/1": {
       "diagnostic": {
         "code": "P007",
-        "column": 20,
+        "column": 16,
         "file": "src/main.aivl",
         "line": 3,
-        "message": "A call has no space before (, as in row(x). Write let label = seat@row(\"?\")",
+        "message": "A call has no space before (, as in row(x). Write label = seat@row(\"?\")",
         "ok": false
       }
     },
     "json-string/2": {
       "diagnostic": {
         "code": "T001",
-        "column": 20,
+        "column": 16,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    Value\n\nIt does not have any fields.",
@@ -3355,7 +3355,7 @@
     "json-string/3": {
       "diagnostic": {
         "code": "P004",
-        "column": 23,
+        "column": 19,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Use one literal Int, String or Bool fallback.",
@@ -3371,7 +3371,7 @@
     "json-nested/1": {
       "diagnostic": {
         "code": "P007",
-        "column": 24,
+        "column": 20,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P007 for the layout of a source.",
         "line": 3,
@@ -3385,7 +3385,7 @@
     "json-nested/3": {
       "diagnostic": {
         "code": "P004",
-        "column": 20,
+        "column": 16,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Write the field without spaces, as in req@id.",
@@ -3395,7 +3395,7 @@
     "json-nested/4": {
       "diagnostic": {
         "code": "P004",
-        "column": 29,
+        "column": 25,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Use a field path with at most one final fallback.",
@@ -3405,7 +3405,7 @@
     "json-nested/5": {
       "diagnostic": {
         "code": "P004",
-        "column": 24,
+        "column": 20,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Expected a field name after '@'.",
@@ -3447,7 +3447,7 @@
     "json-integer/2": {
       "diagnostic": {
         "code": "P004",
-        "column": 21,
+        "column": 17,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Use one literal Int, String or Bool fallback.",
@@ -3457,7 +3457,7 @@
     "json-integer/3": {
       "diagnostic": {
         "code": "P004",
-        "column": 21,
+        "column": 17,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Use one literal Int, String or Bool fallback.",
@@ -3467,7 +3467,7 @@
     "json-integer/4": {
       "diagnostic": {
         "code": "P004",
-        "column": 21,
+        "column": 17,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Use one literal Int, String or Bool fallback.",
@@ -3500,7 +3500,7 @@
     "worker-entry/2": {
       "diagnostic": {
         "code": "T001",
-        "column": 13,
+        "column": 9,
         "file": "src/main.aivl",
         "line": 2,
         "message": "Expected Value and found String.",
@@ -3552,17 +3552,17 @@
     "json-items/2": {
       "diagnostic": {
         "code": "P004",
-        "column": 26,
+        "column": 22,
         "file": "src/main.aivl",
         "line": 2,
-        "message": "A field without a fallback gives its value, or null if it is absent. Write let names = json.items(json.items(row@names))\nThen T001 at 2: Expected Value and found List(Value).",
+        "message": "A field without a fallback gives its value, or null if it is absent. Write names = json.items(json.items(row@names))\nThen T001 at 2: Expected Value and found List(Value).",
         "ok": false
       }
     },
     "json-items/3": {
       "diagnostic": {
         "code": "T001",
-        "column": 26,
+        "column": 22,
         "file": "src/main.aivl",
         "line": 2,
         "message": "Expected Value and found String.",
@@ -3617,7 +3617,7 @@
     "trim-text/2": {
       "diagnostic": {
         "code": "T001",
-        "column": 14,
+        "column": 10,
         "file": "src/main.aivl",
         "line": 4,
         "message": "Reading raw.trim needs the type of raw. No type in scope has trim.",
@@ -3627,7 +3627,7 @@
     "trim-text/3": {
       "diagnostic": {
         "code": "T001",
-        "column": 19,
+        "column": 15,
         "file": "src/main.aivl",
         "line": 4,
         "message": "Unknown module value\nThe module `aiv/text` does not have a `strip` value.",
@@ -3719,7 +3719,7 @@
     "flow-replay/3": {
       "diagnostic": {
         "code": "P009",
-        "column": 25,
+        "column": 21,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 6,
@@ -3875,7 +3875,7 @@
     "resource-effect/0": {
       "diagnostic": {
         "code": "E201",
-        "column": 11,
+        "column": 7,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Write<pages> exceeds the contract of main.main (main.main → aiv/store/pages.put).",
@@ -3885,7 +3885,7 @@
     "resource-effect/1": {
       "diagnostic": {
         "code": "E201",
-        "column": 11,
+        "column": 7,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Write<pages> exceeds the contract of main.main (main.main → aiv/store/pages.put).",
@@ -3895,7 +3895,7 @@
     "resource-effect/2": {
       "diagnostic": {
         "code": "E201",
-        "column": 11,
+        "column": 7,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Write<pages> exceeds the contract of main.main (main.main → aiv/store/pages.put).",
@@ -3918,7 +3918,7 @@
     "resource-key/0": {
       "diagnostic": {
         "code": "T001",
-        "column": 21,
+        "column": 17,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Expected pages.Key and found String.",
@@ -3928,7 +3928,7 @@
     "resource-key/1": {
       "diagnostic": {
         "code": "T001",
-        "column": 18,
+        "column": 14,
         "file": "src/main.aivl",
         "line": 3,
         "message": "Expected pages.Key and found users.Key.",
@@ -3944,7 +3944,7 @@
     "open-request/0": {
       "diagnostic": {
         "code": "L003",
-        "column": 29,
+        "column": 25,
         "file": "src/main.aivl",
         "line": 10,
         "message": "main.answer · The handle was moved, consumed or invalidated. Use its live binding.",
@@ -3954,7 +3954,7 @@
     "open-request/1": {
       "diagnostic": {
         "code": "T001",
-        "column": 29,
+        "column": 25,
         "file": "src/main.aivl",
         "line": 10,
         "message": "Expected View and found String.",
@@ -3967,7 +3967,7 @@
     "reply-request/0": {
       "diagnostic": {
         "code": "L003",
-        "column": 31,
+        "column": 27,
         "file": "src/main.aivl",
         "line": 11,
         "message": "main.answer · The handle was moved, consumed or invalidated. Use its live binding.",
@@ -3977,7 +3977,7 @@
     "reply-request/1": {
       "diagnostic": {
         "code": "L003",
-        "column": 37,
+        "column": 33,
         "file": "src/main.aivl",
         "line": 12,
         "message": "main.answer · The handle was moved, consumed or invalidated. Use its live binding.",
@@ -4298,7 +4298,7 @@
     "ui-field/0": {
       "diagnostic": {
         "code": "P009",
-        "column": 15,
+        "column": 11,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 3,
@@ -4309,7 +4309,7 @@
     "ui-field/1": {
       "diagnostic": {
         "code": "P009",
-        "column": 21,
+        "column": 17,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 3,
@@ -4320,10 +4320,10 @@
     "ui-field/2": {
       "diagnostic": {
         "code": "P008",
-        "column": 15,
+        "column": 11,
         "file": "src/main.aivl",
         "line": 3,
-        "message": "aiv/ui is the only authorised module that declares Field, so Field needs no module. Write let title = Field(style: \"field\", name: \"title\", label: \"Title\", value: name, hint: \"\")",
+        "message": "aiv/ui is the only authorised module that declares Field, so Field needs no module. Write title = Field(style: \"field\", name: \"title\", label: \"Title\", value: name, hint: \"\")",
         "ok": false
       }
     },
@@ -4480,7 +4480,7 @@
         "column": 16,
         "file": "src/main.aivl",
         "line": 4,
-        "message": "main.main · Sequence protocol steps in let bindings, case subjects or direct expressions.",
+        "message": "main.main · Sequence protocol steps in bindings, case subjects or direct expressions.",
         "ok": false
       }
     },
@@ -5191,7 +5191,7 @@
     "heading-node/0": {
       "diagnostic": {
         "code": "P009",
-        "column": 22,
+        "column": 18,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 2,
@@ -5202,7 +5202,7 @@
     "heading-node/1": {
       "diagnostic": {
         "code": "P009",
-        "column": 17,
+        "column": 13,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 2,
@@ -5213,7 +5213,7 @@
     "heading-node/2": {
       "diagnostic": {
         "code": "T001",
-        "column": 52,
+        "column": 48,
         "file": "src/main.aivl",
         "line": 2,
         "message": "Unknown record field\nDid you mean `title`?\nThe value being accessed has this type:\n\n    Summary\n\nIt has these accessible fields:\n\n    .title",
@@ -5245,7 +5245,7 @@
     "area-node/0": {
       "diagnostic": {
         "code": "P009",
-        "column": 14,
+        "column": 10,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 2,
@@ -5256,7 +5256,7 @@
     "area-node/1": {
       "diagnostic": {
         "code": "T001",
-        "column": 88,
+        "column": 84,
         "file": "src/main.aivl",
         "line": 2,
         "message": "Expected String and found Nil.",
@@ -5308,7 +5308,7 @@
     "primary-action/0": {
       "diagnostic": {
         "code": "P009",
-        "column": 14,
+        "column": 10,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 3,
@@ -5319,7 +5319,7 @@
     "primary-action/1": {
       "diagnostic": {
         "code": "P007",
-        "column": 96,
+        "column": 92,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P007 for the layout of a source.",
         "line": 3,
@@ -5352,7 +5352,7 @@
     "option-pair/0": {
       "diagnostic": {
         "code": "P009",
-        "column": 22,
+        "column": 18,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 2,
@@ -5363,7 +5363,7 @@
     "option-pair/1": {
       "diagnostic": {
         "code": "P009",
-        "column": 15,
+        "column": 11,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 2,
@@ -5385,17 +5385,17 @@
     "select-node/0": {
       "diagnostic": {
         "code": "P009",
-        "column": 87,
+        "column": 83,
         "file": "src/main.aivl",
         "line": 5,
-        "message": "A variable with the name of its field needs no label. Write options once. Write let pick = Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options)",
+        "message": "A variable with the name of its field needs no label. Write options once. Write pick = Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options)",
         "ok": false
       }
     },
     "select-node/1": {
       "diagnostic": {
         "code": "T001",
-        "column": 96,
+        "column": 92,
         "file": "src/main.aivl",
         "line": 5,
         "message": "Expected List(Option) and found Option.",
@@ -5405,7 +5405,7 @@
     "select-node/2": {
       "diagnostic": {
         "code": "T001",
-        "column": 96,
+        "column": 92,
         "file": "src/main.aivl",
         "line": 5,
         "message": "Expected List(Option) and found List(String).",
@@ -5469,7 +5469,7 @@
     "meter-node/1": {
       "diagnostic": {
         "code": "P009",
-        "column": 21,
+        "column": 17,
         "file": "src/main.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 5,
@@ -5480,7 +5480,7 @@
     "meter-node/2": {
       "diagnostic": {
         "code": "T001",
-        "column": 45,
+        "column": 41,
         "file": "src/main.aivl",
         "line": 5,
         "message": "Expected Int and found String.",
@@ -5767,7 +5767,7 @@
     "autosave-idle/0": {
       "diagnostic": {
         "code": "T001",
-        "column": 14,
+        "column": 10,
         "file": "<stdin>",
         "line": 2,
         "message": "Incorrect arity\nExpected 5 arguments, got 4",

@@ -80,7 +80,7 @@ ticket gate =
 
 A value never changes once it has a name. A second line with the same name does not change the first value. It creates a new one, and the lines below see only that one.
 
-A function cannot end with a name, because nothing would be its result:
+A function cannot end with a line that names a value, because then it has no result:
 
 ```aiv
 main!Print =

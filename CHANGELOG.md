@@ -10,9 +10,19 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   A program stays refused if its author has to choose: a name, a row that nobody wrote, one of two types that fit, or a row that can mean two things. The message then has only what is left to correct, with its line and column in the file as it is. A build that ends in a refusal writes nothing. `aivk repair` lists only what the Kit does not correct itself. A file that is covered by the signature on a [contract](docs/guide/pages/contracts.md) stays as it was signed, and `aivk build` says so.
 
-- A name for a value inside a function is written `total = price + 2`, exactly as at the top of a file. Until now it was `let total = price + 2`. The word `let` is gone from the language, and `aivk build` takes it away where somebody still writes it. `let` stays reserved, so nothing can have that name. All programs, lessons and pages of this repository use the new form. The frozen chapters of the product book keep the old one.
+- A line that starts with `let` is accepted too, and `aivk build` takes the word away. 0.3.0-dev.17 refused it.
 
-- A function whose last line only gives a name to a value has no result. The error now says so, and names the usual slip, which is `n = 1` where `n == 1` was meant.
+- Two messages no longer name a row, because the name in them is enough: the one about a value that goes into a template of another function, and the one about a type that is declared in another form and used by position.
+
+## 0.3.0-dev.17
+
+This version removes the word `let` from the language.
+
+- A name for a value inside a function is written `total = price + 2`, exactly as at the top of a file. Until now it was `let total = price + 2`. `let` stays a reserved word, so nothing can have that name.
+- A line that starts with `let` is refused, and the message prints the line without it: `P007 · A name needs no let. Write total = price + 2`.
+- A function whose last line only gives a name to a value has no result. The error now says so. It also points to `==`, in case `n = 1` was written where `n == 1` was meant.
+- All programs, lessons and pages of this repository use the new form: 1,811 lines in 140 of the 319 Aiv files. The files shrink from 391,511 to 384,267 bytes, which is 1.9 %. In tokens of `o200k_base` they shrink from 140,730 to 138,919, which is 1.3 %. The frozen chapters of the product book keep the old form.
+- The product book no longer prints the current version above a frozen chapter.
 
 ## 0.3.0-dev.16
 

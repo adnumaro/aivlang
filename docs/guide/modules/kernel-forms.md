@@ -178,7 +178,7 @@ See [Patterns and guards](patterns-and-guards.md) for everything that can stand 
 
 ### Steps below an arrow
 
-A row can end with its arrow and continue below, two spaces further in, with lines that name a value, and a result.
+A row can end with its arrow. The lines below it go two spaces further in. They name values, and the last one is the result.
 
 ```aiv
 main!Print = [3, 4] |> sum show print

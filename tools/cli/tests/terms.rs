@@ -464,6 +464,10 @@ fn the_book_and_the_site_ask_the_kit() {
     assert!(!accepted(&node(Some(&terms), &docs)).contains(LOUD));
     assert!(!accepted(&node(None, &check)).contains(LOUD));
     let written = fs::read(&book).unwrap();
+    // Only a chapter that is not frozen shows the current version above its title.
+    let text = String::from_utf8_lossy(&written);
+    let above = |id: &str| text.split_once(&format!("<article id=\"{id}\" data-live")).unwrap().1.split_once("</span>").unwrap().0.contains(" Aiv ");
+    assert!(above("evidence") && !above("contracts"));
     for args in [&site[..], &["pages/build.mjs", "--check"]] {
         refused(&node(Some(Path::new("none")), args), &["cannot be none"]);
     }

@@ -247,11 +247,13 @@ function link(href, origin) {
 function chapterPage({id, file, group, label}, index) {
   if (id === 'tour') return tour.book;
   const {contents, body} = renderCurrent(read(file), href => link(href, file), id);
+  // A frozen chapter names its own version under the title.
+  const current = /^# .+\n\n> \*\*Frozen at /.test(read(file)) ? '' : ` <i>/</i> Aiv ${version}`;
   const next = chapters[index+1] ?? {id:'archive',label:'Source and evidence'};
   const previous = chapters[index-1] ?? {id:'archive',label:'Source and evidence'};
   const briefing = id === 'handoff' ? '<details class="entry"><summary>Copy the current briefing</summary>' + snippet(intro, 'Agent briefing') + '</details>' : '';
   return `<article id="${id}" data-live data-label="${label}" tabindex="-1">
-<header class="trail"><span>${group} <i>/</i> Aiv ${version}</span>${contents}</header>
+<header class="trail"><span>${group}${current}</span>${contents}</header>
 ${body}${briefing}
 <div class="original"><a href="#${sourceId(file)}">Embedded Markdown source</a><button type="button" class="js print">Print chapter</button></div>
 <footer><a href="#${previous.id}"><small>Previous</small>← ${previous.label}</a><a href="#${next.id}"><small>Next</small>${next.label} →</a></footer>

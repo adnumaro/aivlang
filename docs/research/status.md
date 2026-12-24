@@ -1,16 +1,16 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.16.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.17.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
-## New in 0.3.0-dev.16
+## New in 0.3.0-dev.17
 
-The chapters of this book that describe how to use Aiv are frozen at 0.3.0-dev.15. Each of the 33 says so under its title and names the page of the [documentation](../guide/pages/introduction.md) that describes the current version. From now on a change in what Aiv does is described in the documentation, and these chapters stay as they are. Two parts of them stay current, because tests compare them with the code: the list of types that the host cannot send, in the chapter on [contracts](contracts.md), and the table of the fixed numbers of the delivery queue, [What is beyond each number](outbound.md#what-is-beyond-each-number). This version changes nothing in the language, the compiler or the Kit.
+A name for a value inside a function is written `name = value`, as at the top of a file. The word `let` is gone from the language. It stays reserved. A line that starts with it is refused, and the message shows the line to write instead. A function whose last line only names a value gets an error of its own, which also names `==`. The programs of this repository, the lessons, the [documentation](../guide/pages/functions.md) and the [tour](tour.md) use the new form: 1,811 lines changed in 140 of the 319 Aiv files, which now have 1.3 % fewer tokens.
 
-**Open:** a frozen chapter falls behind the code with each version. Only the lines under its title say so, and a reader who follows a link to one of its sections does not see them. No approver has tried the [shortened review](contracts.md#long-replies) of a contract. It shows only a part of a long reply of a service, so an approver who wants the rest has to print the reply with `aivk contract show`. A call to an outside service counts as refused only if the answer has a JSON body, so a 404 with an HTML page gives the outcome `Unknown`. Nobody has decided who holds the signing keys of a real project.
+**Open:** no AI agent has written a program in a trial with this version. So nobody knows yet whether a name without `let` looks to an agent like a variable that can change later. The frozen chapters keep `let` in their examples, and this version refuses those examples. No approver has tried the [shortened review](contracts.md#long-replies) of a contract. It shows only a part of a long reply, so an approver who wants the rest has to print the reply. A contract recognises the refusal of a service only if the reply has a JSON body, so a 404 with an HTML page arrives as `Unknown`. Nobody has decided who holds the signing keys of a real project.
 
-**Not released yet:** a name for a value inside a function is written `name = value`, without the word `let`, and a function that ends with such a line gets an error of its own. The Kit [corrects a mistake itself](../guide/pages/repairing-a-project.md#what-the-kit-corrects-itself) if only one correction is possible, and `aivk build` leaves it in the files. No agent has tried this version yet, so nobody has measured how many rounds it saves.
+**Not released yet:** the Kit [corrects a mistake itself](../guide/pages/repairing-a-project.md#what-the-kit-corrects-itself) if only one correction is possible, and `aivk build` leaves it in the files. No agent has tried this, so nobody has measured how many rounds it saves.
 
 ## What runs now
 
@@ -88,7 +88,7 @@ The [Linux image](linux.md) compiles and runs Aiv. A [service bundle](bundle.md)
 
 The [starter](starter.md) runs outside the Kit checkout. Aiv handles the application logic. The Kit builds the server and manages temporary PostgreSQL, access, encryption and receipts. The default starter provisions one key per invocation. Private collections begin with a pair of owners and no records. Use the deployment commands for persistent storage. Deployment needs no separate database driver.
 
-The [compiler](../../tools/cli/src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. [Tests](../../tools/cli/tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. The Kit corrects a conflicting form, or reports it with P007 at source coordinates.
+The [compiler](../../tools/cli/src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. [Tests](../../tools/cli/tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. The Kit corrects a conflicting form, or reports it with P007 at source coordinates. This correction is not released yet.
 
 The [two-module service form](web.md#start-with-two-modules) fixes the domain module and derives the service entry, imports, exports and POST bindings. It has no effect grants or implicit queries. Use explicit modules for a different architecture. In the [inventory exercise](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) one unedited project passed 23 HTTP probes. Four others failed to compile.
 
