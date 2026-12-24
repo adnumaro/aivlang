@@ -1,5 +1,5 @@
 //! These tests need OTP. They ask a built program what each definition without
-//! parameters is: a value stored in its module, or a computation at each use.
+//! parameters is: a constant of its module, or a computation at each use.
 use std::{fs, path::Path, process::Command};
 use tempfile::tempdir;
 const CLI: &str = env!("CARGO_BIN_EXE_aivk");
@@ -20,7 +20,7 @@ fn copy(from: &Path, to: &Path) {
 }
 
 #[test]
-fn a_definition_is_stored_or_computed_at_each_use() {
+fn a_definition_is_a_constant_or_computed_at_each_use() {
     let dir = tempdir().unwrap();
     let project = dir.path();
     copy(Path::new("../../examples/values"), project);
@@ -59,10 +59,11 @@ fn a_definition_is_stored_or_computed_at_each_use() {
             // itself, and the length of a list that is written out is known.
             "shop/catalog.banner",
             "shop/catalog.size",
-            // A function of another module, or one that calls itself.
+            // A function of another module, one that calls itself, or a long one.
             "shop/catalog.letters",
             "shop/catalog.owners",
             "shop/catalog.ladder",
+            "shop/catalog.load",
             "shop/prices.table",
             "main.cover",
             // A name of the same module is worked out, and one of another module is called.
@@ -79,22 +80,23 @@ fn a_definition_is_stored_or_computed_at_each_use() {
     assert!(asked.status.success(), "{asked:?}");
     assert_eq!(
         String::from_utf8(asked.stdout).unwrap(),
-        "shop/catalog.title is stored
-shop/catalog.tax is stored
-shop/catalog.rate is stored
-shop/catalog.open is stored
-shop/catalog.pair is stored
-shop/catalog.label is stored
-shop/catalog.greeting is stored
-shop/catalog.level is stored
-shop/catalog.seat is stored
-shop/catalog.seats is stored
-shop/visits.limit is stored
-shop/catalog.banner is stored
-shop/catalog.size is stored
+        "shop/catalog.title is a constant
+shop/catalog.tax is a constant
+shop/catalog.rate is a constant
+shop/catalog.open is a constant
+shop/catalog.pair is a constant
+shop/catalog.label is a constant
+shop/catalog.greeting is a constant
+shop/catalog.level is a constant
+shop/catalog.seat is a constant
+shop/catalog.seats is a constant
+shop/visits.limit is a constant
+shop/catalog.banner is a constant
+shop/catalog.size is a constant
 shop/catalog.letters is computed at each use
 shop/catalog.owners is computed at each use
 shop/catalog.ladder is computed at each use
+shop/catalog.load is computed at each use
 shop/prices.table is computed at each use
 main.cover is computed at each use
 shop/catalog.label calls shop/catalog.title 0 times

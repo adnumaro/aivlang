@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.22.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.23.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 

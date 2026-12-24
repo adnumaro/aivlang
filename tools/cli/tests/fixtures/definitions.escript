@@ -1,7 +1,7 @@
 #!/usr/bin/env escript
 %% Says what a definition without parameters is in a built program.
 %% Usage: definitions.escript BUILD.escript MODULE.NAME ... MODULE.NAME=MODULE.CALLEE/ARITY ...
-%% MODULE.NAME prints whether a use finds the value in the module or computes it.
+%% MODULE.NAME prints whether the value is a constant of the built module or a use computes it.
 %% MODULE.NAME=MODULE.CALLEE/ARITY prints how often a use calls that function.
 -mode(compile).
 
@@ -31,7 +31,7 @@ answer(One, Modules) ->
             First = use(Module, Function, Modules),
             Calls = lists:sum([count(M, F, A) || M <- Modules, {F, A} <- M:module_info(functions), F =/= module_info]) - 1,
             Stored = Calls =:= 0 andalso erts_debug:same(First, Module:Function()),
-            io_lib:format("~s ~s", [Name, case Stored of true -> "is stored"; false -> "is computed at each use" end])
+            io_lib:format("~s ~s", [Name, case Stored of true -> "is a constant"; false -> "is computed at each use" end])
     end.
 
 use(Module, Function, Modules) ->

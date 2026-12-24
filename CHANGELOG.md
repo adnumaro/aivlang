@@ -2,15 +2,15 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.23
 
 This version changes no command and no rule of the language. It documents what a built program does with each definition, and it adds an example and a test that show it.
 
-- The documentation has the new page [What is computed and when](docs/guide/pages/what-is-computed-and-when.md). A definition without parameters is a function that takes nothing. If the build can work out its value from what is written in its module, the built module holds the value, and a use computes nothing. If the value needs a function of another module, or one that calls itself, the program computes it again at each use. The page also shows that a name cannot change, and where a value that changes lives.
+- The documentation has the new page [What is computed and when](docs/guide/pages/what-is-computed-and-when.md). A definition without parameters is a function that takes nothing. If the build can work out its value from what is written in its module, the built module holds the value, and a use computes nothing. If the value needs a function that calls itself, a long function of its own module or a function of another module, the program computes it again at each use. The page names the one exception that we know. The page also shows that a name cannot change, and where a value that changes lives.
 
 - The new example `examples/values` has one definition of each kind in four modules. The new test `tools/cli/tests/definitions.rs` builds it and asks the built program about each definition. In the example a function uses a table of a thousand fares once for each of a thousand orders, so the program builds the table a thousand times, with a million insertions. With the table as a parameter it builds it once.
 
-- `tools/cli/tests/fixtures/definitions.escript` is the program that asks. For a definition without parameters it says whether a use finds a stored value, and how often a use calls a function that you name.
+- `tools/cli/tests/fixtures/definitions.escript` is the program that asks. For a definition without parameters it says whether the built module holds the value as a constant, and how often a use calls a function that you name.
 
 - [What you trust and known limits](docs/guide/pages/trust-and-known-limits.md) names the limit: nothing reports a costly value that a program computes many times.
 

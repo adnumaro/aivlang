@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.22 · 24 December 2026**
+**0.3.0-dev.23 · 24 December 2026**
 
-**New in this build** · A function that `aiv.toml` does not export no longer has to name its effects. The Kit works them out. Where a header does not name one, the Kit asks the author with the notice `E208` whether the effect is intended, and `aivk build` writes the exact effects into the header. An exported function still has to name every effect. The [changelog](../../CHANGELOG.md) lists each change.
+**New in this build** · The documentation says what a built program does with each definition, on the page [What is computed and when](../guide/pages/what-is-computed-and-when.md). A value that the build can work out is a constant of its module. A value that needs a function that calls itself, a long function of its own module or a function of another module is computed again at each use, with one exception that the page names. No command and no rule of the language changes. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

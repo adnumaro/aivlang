@@ -7,7 +7,7 @@ grants = ["Print", "Read", "Write"]
 
 [modules."shop/catalog"]
 imports = ["aiv/dict", "aiv/list", "aiv/text"]
-exports = ["title", "tax", "rate", "open", "pair", "label", "greeting", "level", "seat", "seats", "banner", "size", "letters", "owners", "ladder", "price", "total"]
+exports = ["title", "tax", "rate", "open", "pair", "label", "greeting", "level", "seat", "seats", "banner", "size", "letters", "owners", "ladder", "load", "price", "total"]
 
 [modules."shop/prices"]
 imports = ["aiv/dict"]

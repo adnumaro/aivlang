@@ -58,9 +58,9 @@ Local functions
 ...
 ```
 
-`title` and `total` have the same shape in that list: `fn`, the types of the parameters, the type of the result, and the effects between braces. Aiv has one kind of definition, and a value is a function that takes nothing. So every use of `title` is a call.
+`title` and `total` have the same shape in that list: `fn`, the types of the parameters, the type of the result, and the effects between braces. Aiv has one kind of definition, and a value is a function that takes nothing. So a use of `title` means a call.
 
-That does not mean that every use computes the value.
+That does not mean that every use computes the value, or that the built program always makes the call.
 
 ## What the build works out
 
@@ -73,14 +73,14 @@ escript $AIV/tools/cli/tests/fixtures/definitions.escript shop/build/main.escrip
 
 ```output
 Built · …
-price.title is stored
-price.each is stored
-price.label is stored
+price.title is a constant
+price.each is a constant
+price.label is a constant
 ```
 
-The build multiplied `4 * 2` and joined the two strings of `label`. The built module holds `8` and `Fares of the day`, and a use hands over what is there. It computes nothing and takes no memory, however often the program uses the name.
+The build multiplied `4 * 2` and joined the two strings of `label`. The built module holds `8` and `Fares of the day`, and a use hands over what is there. It computes nothing and takes no memory, however often the program uses the name. That is what the answer calls a constant.
 
-`note` is private and `title` is exported, and that makes no difference here. The build works out a value from what is written in its module: strings, numbers, `True` and `False`, tuples, records and lists, and what operators, templates and decision rows make of them. A short function of the same module that does not call itself is no obstacle either, because the build puts its body in the place of the call. The test at the end of this page has one value of each kind.
+`note` is private and `title` is exported, and that makes no difference here. The build works out a value from what is written in its module: strings, numbers, `True` and `False`, tuples, records and lists, and what operators, [templates](strings-and-templates.md) and [decision rows](decision-rows-and-case.md) make of them. A short function of the same module that does not call itself is no obstacle either, because the build puts its body in the place of the call. The test at the end of this page has one value of each kind.
 
 ## What is computed at each use
 
@@ -95,12 +95,13 @@ price.fares is computed at each use
 price.fares calls aiv/dict.insert 3 times
 ```
 
-The second question counts how often one use of a name calls a function. `fares` builds its dictionary again every time the program uses the name.
+The second question has a `=`. It counts how often one use of the name before the `=` calls the function after it. The `/3` is the number of parameters of `dict.insert`, and not a number of calls. `fares` builds its dictionary again every time the program uses the name.
 
-Two things keep the build from working out a value:
+Three things keep the build from working out a value:
 
 - A function that calls itself, as `fill` does.
 - A function of another module. Aiv's own modules count too, and here it is `dict.insert`. We know one exception: the build works out `list.length` of a list that it has worked out.
+- A long function of the same module. The build puts the body of a short function in the place of the call, and it calls a long one. The Erlang compiler decides where short ends, and nothing in the program shows it. The question above answers it for one value.
 
 The build takes one module at a time. `label` joins the title to a string inside `price`, and `heading` does the same from `main`:
 
@@ -114,7 +115,7 @@ main.heading is computed at each use
 main.heading calls price.title 1 time
 ```
 
-Inside `price` the build knows what `title` is. From `main` it only knows that `price` has a function with that name. So `heading` calls it and joins the two strings at each use. The call is cheap, because `title` is stored.
+Inside `price` the build knows what `title` is. From `main` it only knows that `price` has a function with that name. So `heading` calls it and joins the two strings at each use. The call is cheap, because `title` is a constant.
 
 ## Where it counts
 
@@ -194,7 +195,7 @@ Built · …
 price.sum calls aiv/dict.insert 1000 times
 ```
 
-A [name inside a function](functions.md#names-inside-a-function) does the same as a parameter. Its value is computed once in each call of that function, and the lines below it use the result.
+The value of a [name inside a function](functions.md#names-inside-a-function) is computed once in each call of that function. So a name for the dictionary in `sum`, on a line before the call of `add`, builds it once too. A name in `fare` would not help, because `fare` runs once for each seat.
 
 ## A name that changes
 
@@ -267,16 +268,16 @@ left!Read = case store.get("seats")
 3 then 2
 ```
 
-The Kit saw that `left` reads the store and [asked whether we meant it](effects.md#when-a-private-function-does-not-say-it). The build then wrote `!Read` after the name and `()` at each use. A definition with an effect is never stored. Each `left()` reads the store again, and that is why the two uses give different answers.
+`aivk` saw that `left` reads the store and [asked whether we meant it](effects.md#when-a-private-function-does-not-say-it). The build then wrote `!Read` after the name and `()` at each use. A definition with an effect is never a constant. Each `left()` reads the store again, and that is why the two uses give different answers.
 
 ## In short
 
 | What you write | What it is in the built program | What a use does |
 |---|---|---|
-| A value that the build can work out | A value stored in its module | Hands it over |
-| A value that needs a function of another module, or one that calls itself | A function | Computes the value again |
+| A value that the build can work out | A function that returns a constant of its module | Takes the constant and computes nothing |
+| A value that needs a function that calls itself, a long function or a function of another module, apart from the exception above | A function that computes the value | Computes the value again |
 | A definition with parameters | A function | Computes its result |
-| A definition with an effect | A function that you call with `()` | Performs the effect again |
+| A definition with an effect and without parameters | A function that you call with `()` | Performs the effect again |
 | A name inside a function | The result of one line | Uses the result, which each call of the function computes once |
 | A name that changes | Nothing, because Aiv has none | |
 

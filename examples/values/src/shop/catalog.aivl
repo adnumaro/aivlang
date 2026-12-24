@@ -17,12 +17,23 @@ size = list.length(seats)
 letters = text.length(title)
 owners = dict.insert(dict.new, "B7", "Ada")
 ladder = climb(1000, [])
+load = weigh(3)
 
 price amount = amount * 2 + tax
 total amounts = sum(amounts, 0)
 
 shout text = text <> secret
 secret = " with every seat that is left"
+weigh n =
+  a = n * 2 + 1
+  b = a * a - n
+  c = b * 3 + a
+  d = c - b * 2
+  e = d * d + c
+  f = e - d * a
+  g = f * 2 + e
+  h = g - f + d
+  h * a + b - c
 climb n acc = case n
   0 -> acc
   _ -> climb(n - 1, [n, ..acc])
