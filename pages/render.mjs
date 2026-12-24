@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.14',
+  version: '0.3.0-dev.15',
   status: 'Development build',
-  notesDigest: '89277ea10028ea2a7ad327001550594dfe3b9470b0c77a61aa64a6f3d9a59912'
+  notesDigest: '3ee7670d384270730b9861588673955df532ff75c9f6158c7521dc6bee44a427'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>New documentation</h3>
-        <p>The documentation says what the current version of Aiv does. It has guides to the language, to the Kit and to services on PostgreSQL, a page for each module, and the known limits. Its builder runs the programs of every page and refuses a page whose program prints something else. This version changes nothing in the language or the Kit.</p>
+        <h3>A review short enough to read</h3>
+        <p>Before a program may call a real outside service, an approver reads a review of the program and of its contract, which is the description of that service, and signs both. That review used to print every reply recorded from the service in full. In a trial one review was about 40,000 tokens long, and an approver skipped the reply in it. Now, for a long reply, the review shows its digest, a fingerprint of the whole text, and a part of the values that the program reads. It marks every cut, and one command prints the reply in full. A fixed text with <code>:</code>, <code>,</code>, <code>@</code> or <code>|</code> can now stand in the path of a call, where the approver sees it.</p>
       </div>
       <div>
-        <h3>What nothing checks yet</h3>
-        <p>The builder checks the programs and what they print, not the sentences around them. Nothing runs the shell commands that ten pages show to the reader, and nobody has tried the installation from a fresh copy of the repository. Of the module <code>aiv/machine</code> one function runs in an example, and the rest is described from its source.</p>
+        <h3>Limits</h3>
+        <p>No approver has tried the shortened review yet. It shows only a part of a long reply, so an approver who wants the rest has to print the reply. A service has to refuse with a JSON body: a 404 with an HTML page reaches the program as an unknown outcome. Nobody has decided who holds the signing keys of a real project.</p>
       </div>
     </div>
   </div>
