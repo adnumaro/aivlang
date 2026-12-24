@@ -1,0 +1,189 @@
+tools/cli/src/teach.rs
+  s_8556525fa5ece8::t_62467c0cd3a837 215,255,777,780
+examples/outbound/contracts/outbound/shop.aivl
+  s_8556525fa5ece8::t_397785061e9aa5 1-8
+examples/payments/src/adapter.aivl
+  s_8556525fa5ece8::t_0a9ab7eddb0e7c 1,9
+tools/cli/tests/delivery_postgres/served.rs
+  s_8556525fa5ece8::t_1e934a9eced8af 358,685,687
+  s_d7e74acac0c60d::t_579250ade33e5e 688-689
+  s_8556525fa5ece8::t_81474ce0f9825a 691
+bench/escapes/outcome/tuple/contracts/outbound/shop.aivl
+  s_8556525fa5ece8::t_acec144ae45bbe 1-8
+bench/escapes/samples/length_text.toml
+  s_8556525fa5ece8::t_ef0012092b0708 3
+bench/escapes/samples/nothing.toml
+  s_8556525fa5ece8::t_9c1df2c6e86ad7 3
+compiler/transition/src/lib.rs
+  s_8556525fa5ece8::t_bc79c8f04f451f 21,24
+bench/escapes/outcome/one_path/src/orders.aivl
+  s_8556525fa5ece8::t_d0e99279ee42f1 1,3,12
+bench/escapes/outcome/guard/contracts/outbound/shop.aivl
+  s_8556525fa5ece8::t_fc5273c2549697 1-8
+bench/escapes/samples/renamed.toml
+  s_8556525fa5ece8::t_c21523d883e8df 3
+examples/checkout/samples/gateway.toml
+  s_8556525fa5ece8::t_261c0b867d784c 5,22,29,36,43,49,60
+bench/escapes/samples/nobody.toml
+  s_8556525fa5ece8::t_c114eed9d5d016 3
+examples/checkout/src/adapter.aivl
+  s_8556525fa5ece8::t_8f6362bfd2a24f 1,9
+bench/escapes/samples/null.toml
+  s_8556525fa5ece8::t_dedaa991ca8d9e 3
+bench/escapes/outcome/tuple/src/orders.aivl
+  s_8556525fa5ece8::t_c65ba1da07e1b7 1,3
+examples/outbound/src/orders.aivl
+  s_8556525fa5ece8::t_e6440e73ca742b 1,3
+bench/escapes/samples/answered.toml
+  s_8556525fa5ece8::t_9533d3f3b8229a 3
+bench/escapes/samples/headers.toml
+  s_8556525fa5ece8::t_28109fccdd78fe 3
+bench/escapes/samples/request_key.toml
+  s_8556525fa5ece8::t_8717d7ab5226fa 3
+tools/cli/tests/outbound.rs
+  s_8556525fa5ece8::t_4dde09a526466c 14-16,23,84,135,139-140,142,146,152-155,210,374-376
+tools/cli/tests/delivery_postgres/sequence.rs
+  s_8556525fa5ece8::t_e41c9926be383d 155,250,283,326,367,415,593
+tools/cli/tests/delivery.rs
+  s_8556525fa5ece8::t_bf2d45954b3674 16-18,28-32,58,60,124-125,167-168,175-185,207-210,652,711,716,852,866,981-982,1020,1022
+docs/research/tour/native-evidence.json
+  s_d592aee6f8e30d::t_bf7a93287eebf0 3
+bench/escapes/samples/forged.toml
+  s_8556525fa5ece8::t_b4541c02346075 3
+tools/cli/src/contract/evidence.rs
+  s_8556525fa5ece8::t_89d2400d6e6299 78-83
+tools/cli/src/contract/judge.rs
+  s_8556525fa5ece8::t_f1165bf4d7e847 9,133
+bench/escapes/samples/unseen.toml
+  s_8556525fa5ece8::t_1e5e636443d8cf 3
+tools/cli/tests/delivery_postgres/review.rs
+  s_8556525fa5ece8::t_fb25f390d57031 56,166
+examples/payments/samples/gateway.toml
+  s_8556525fa5ece8::t_13e7d080682052 5,22,29,36,43,49,60
+tools/cli/tests/delivery_postgres.rs
+  s_8556525fa5ece8::t_398e9fe4204f56 33-35,64-77,120-121,297-307,309,315-323,328-334,342,345,867,979-980,1694
+  s_d7e74acac0c60d::t_2757f5a108f0b7 1454
+  s_cbe35fd0f38c46::t_3f86eca6449b5b 957
+bench/escapes/outcome/base/src/orders.aivl
+  s_8556525fa5ece8::t_28dedc1e5b5283 1,3
+examples/feed/contracts/outbound/library.aivl
+  s_8556525fa5ece8::t_d0a6318f5006fc 1-6
+examples/payments/contracts/outbound/gateway.aivl
+  s_8556525fa5ece8::t_726d8f23345457 1-10
+tools/cli/tests/verdicts.rs
+  s_8556525fa5ece8::t_d40b2b5d42558e 14-15,98-100,106
+examples/outbound/samples/shop.toml
+  s_8556525fa5ece8::t_0bb1b9598e72fe 5,20,27,33,39
+bench/escapes/outcome/guard/src/orders.aivl
+  s_8556525fa5ece8::t_ccf69114f4cfbc 1,3
+tools/cli/src/delivery.rs
+  s_8556525fa5ece8::t_f3e762668e92dd 169
+bench/escapes/samples/state.toml
+  s_8556525fa5ece8::t_9adada24cd405f 3
+tools/cli/tests/delivery_postgres/routes.rs
+  s_8556525fa5ece8::t_269c9033e856f4 9,16-36,155
+bench/escapes/README.md
+  s_8556525fa5ece8::t_8a8be9085b2ad2 90,93,95,98,120
+compiler/transition/src/outbound.rs
+  s_8556525fa5ece8::t_1f0e0851a84a71 35,37
+bench/escapes/samples/good.toml
+  s_8556525fa5ece8::t_f5d39f0aa63d90 3
+compiler/transition/src/manifest.rs
+  s_8556525fa5ece8::t_a21d7e42f48479 663-684
+tools/cli/tests/outbound_samples.rs
+  s_8556525fa5ece8::t_67159393a2a149 7-9,13-18,21-27,30-43,45-50,52-54,62-64,75-76,89-91,110,125,139,157,161,173,200-201,203,205-213,215-218,228,231,233-242,255,258,300,304,326,355,365-367,370,372,384,395,407,671,679,697,704,749,763,765,769,773,809,859,868,874,894,903-907,1000,1055,1061,1066,1068-1069,1073-1074,1078-1079,1083-1084,1088-1089,1093-1094,1098-1099,1103-1105,1107-1111,1120,1125-1133,1135,1145,1150,1155,1160,1165,1173,1182,1191,1211,1237,1242,1256,1287,1304,1310,1312,1320-1340,1349,1399,1406,1410,1416-1425,1433-1434,1483-1484,1530,1546,1568,1587-1588,1605-1606,1679,1712-1713
+bench/escapes/samples/optional.toml
+  s_8556525fa5ece8::t_52b9c85b3b234f 3
+examples/checkout/contracts/outbound/gateway.aivl
+  s_8556525fa5ece8::t_9ac34c67ab1418 1-10
+docs/research/tour/evidence.json
+  s_8556525fa5ece8::t_66d628a38b25ab 3
+bench/escapes/samples/length.toml
+  s_8556525fa5ece8::t_c6187f3ab4dcfc 3
+docs/guide/pages/aiv-toml.md
+  s_8556525fa5ece8::t_a400916a1aa470 158
+bench/escapes/queue/beside_effect/src/adapter.aivl
+  s_8556525fa5ece8::t_09a56e00b36724 1,9
+runtime/beam/samples.escript
+  s_8556525fa5ece8::t_b06aa384765373 63,77-78,83,85,87-88,92,94,148
+bench/escapes/outcome/base/contracts/outbound/shop.aivl
+  s_8556525fa5ece8::t_cc237a4e7a3488 1-8
+bench/escapes/samples/dotted.toml
+  s_8556525fa5ece8::t_c953a5d5a611e9 3
+tools/cli/src/samples.rs
+  s_8556525fa5ece8::t_3e73db63c99840 14,34,138,168-188,223-224,226,243,357-358,372,382-388,391-393,399,405,425,518,545-547
+bench/escapes/queue/beside_effect/contracts/outbound/gateway.aivl
+  s_8556525fa5ece8::t_f72425c03949ae 1-10
+tools/cli/tests/delivery/child.escript
+  s_8556525fa5ece8::t_7ef7ef204c3869 47
+tools/cli/src/runtime.rs
+  s_8556525fa5ece8::t_2937a143d8ed11 585
+bench/escapes/outcome/one_path/contracts/outbound/shop.aivl
+  s_8556525fa5ece8::t_b25d12fb44c5c3 1-8
+tools/cli/tests/delivery/hostile.erl
+  s_8556525fa5ece8::t_e8375295042d8f 4,6,8,11,13-14,19
+tools/cli/src/contract.rs
+  s_8556525fa5ece8::t_b7e3c1ff24aa63 22,593-594,599,606-607,750,754,1320-1353,1412,1414
+examples/feed/src/reading.aivl
+  s_8556525fa5ece8::t_49326deb965f8c 1
+tools/cli/tests/contracts.rs
+  s_8556525fa5ece8::t_1a744cecb8af0a 262,268-272,274,278-279,281,3268,3808,3812-3816,3818-3819
+tools/cli/tests/delivery_postgres/promises.rs
+  s_8556525fa5ece8::t_ef79aa2310c9f8 71,276
+tools/cli/src/effects.rs
+  s_8556525fa5ece8::t_1d4f2f32698a84 572
+tools/cli/tests/outbound_tls.rs
+  s_8556525fa5ece8::t_e37fca3af714a6 12-13,103,161-162,189,195,203,206,210-220,226,425,458-459,461,465-467,469,473,583,599,669-670,672,675-676,693-695,714
+bench/escapes/replay.sh
+  s_8556525fa5ece8::t_4c7a35451019cf 95-96,98,101,103-105,107-108,110-111,113-114,122,135,354,357,363,372-373,381-396,400,411,421,432,450,499,1137,1139-1143,1145-1148,1150,1166,1184
+CHANGELOG.md
+  s_8556525fa5ece8::t_2884a209bd67f6 25-27
+bench/escapes/samples/framing.toml
+  s_8556525fa5ece8::t_8248eeda8440da 3
+tools/cli/src/outbound.rs
+  s_8556525fa5ece8::t_ab6323d314385e 57,80,93
+tools/cli/tests/projects/mod.rs
+  s_8556525fa5ece8::t_b96c8da6031440 1-94
+tools/cli/tests/delivery/oracle.aivl
+  s_8556525fa5ece8::t_7358c08691b89b 53-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "64166fd2075ca618184e9ca8563f4edc240e3507",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    },
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
