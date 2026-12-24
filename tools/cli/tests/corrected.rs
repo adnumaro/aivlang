@@ -580,8 +580,8 @@ fn prints_a_line_that_fits(main: &str) {
     let Some((_, line)) = message.rsplit_once(". Write ") else {
         return;
     };
-    // A hole waits for its author, so its row never passes.
-    if line.contains('?') {
+    // A sentence is no line, and a hole waits for its author.
+    if line.ends_with('.') || line.contains('?') {
         return;
     }
     let own = |(i, row): (usize, &str)| match i as u64 + 1 == at {
