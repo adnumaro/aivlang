@@ -1,6 +1,6 @@
 # What the trials establish
 
-These are development observations from builds up to 0.3.0-dev.2. The [trial with outside services](#nine-authors-and-three-outside-services) is the exception: it used 0.3.0-dev.12. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
+These are development observations from builds up to 0.3.0-dev.2. There are two exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, and the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
 
 ## Which objectives have evidence
 
@@ -772,6 +772,46 @@ On 22 December 2026 one Opus 5.6 agent got the Kit, a page of documentation of t
 Both met the same refusal: one value that goes to two places. The lesson, the refusal and the details of `inputs` say it.
 
 The second author's report led to a row for each state in the printed example, and to the order of its two effects. No fresh author has tried those texts, nor the types in the syntax of 0.3.0-dev.8. The second author never opened the raw `.aivf`. It saw the form only through `aivk form`.
+
+## Counting the uses of a function
+
+A program could count the calls of its functions while it runs, to find one that computes the same result many times. This [measurement](../../bench/uses/README.md) asked what that costs and what it finds. It changed nothing in the compiler, the Kit or the runtime. The verdict is to count nothing, neither in a service nor in a command for development.
+
+It ran on 24 December 2026 with the Kit 0.3.0-dev.26 and OTP 29.0.6 on an Apple computer with 10 cores. Another build ran beside it. Each time is the best one of three passes.
+
+**One counted call.** `sh bench/uses/run.sh cost` calls a function that adds one to a number.
+
+| Way of counting | 1 process | 10 processes, the same function |
+|---|---|---|
+| None | 1.4 ns | 1.1 ns |
+| `call_count` of OTP | 6.7 ns | 693 ns |
+| `call_time` of OTP | 81.7 ns | 193 ns |
+| `atomics` in the generated code | 15.8 ns | 771 ns |
+| `counters` with `write_concurrency` in the generated code | 20.0 ns | 38.7 ns |
+
+**The share of the rules.** `sh bench/uses/run.sh request` calls the pure rules of an example directly, without HTTP and without a database. So the share of a real request is lower. The table has the cheapest of the four ways, and its share of the longer time.
+
+| Rules | Calls | 1 process | All 10 cores busy |
+|---|---|---|---|
+| One vote of `narrative` | 10,596 | 43 % | 78 % |
+| One change and one page of `savia` | 67,898 | 25 % | 75 % |
+| One picture of `prisma` | 83,664 | 56 % | 83 % |
+
+A loop in Aiv is a function that calls itself. One step takes 4 to 13 ns in these examples, and a count takes as long or longer.
+
+**Repeated arguments.** `sh bench/uses/run.sh repeats` compares the arguments of every call in one request.
+
+| Program | Calls that repeat | Time in them | The function with the most of it |
+|---|---|---|---|
+| `narrative` | 20 % | 4.9 % | 4.9 % |
+| `savia` | 6 % | 2.8 % | 0.6 % |
+| `prisma` | 36 % | 12.2 % | 1.8 % |
+| `values` | 37 % | 8.7 % | 4.5 % |
+| A program written to waste work | 97 % | 94.9 % | 94.9 % |
+
+To find these calls the program has to compare arguments, which costs more than the count. With a hash of the arguments of every call, the programs ran 45 to 4,141 times as slow. The cheapest sample ran them 1.4 to 22 times as slow.
+
+These are four examples and one program made for the purpose. No service ran with its database, and no JavaScript client or program for Linux ARM64 was measured.
 
 ## Public evidence and its limits
 

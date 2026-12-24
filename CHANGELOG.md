@@ -16,6 +16,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - The question `E208` and its help text say in two sentences that `aivk build` writes the effect in the headers, and that the author can also write it there. The help text for `E201` puts the words that it quotes from the message in quotation marks. It also says why `aivk fill` needs another operation: it changes only the body.
 
+- `bench/uses` measures what it would cost to count the calls of a program's functions while it runs, and to look for calls that repeat their arguments. The cheapest way takes 25 to 56 % of the time of the rules in three examples, and no function of an example spends 5 % of the time in repeated calls, so Aiv does not count them.
+
 ## 0.3.0-dev.26
 
 - On the Erlang virtual machine, a value is computed once even if many processes reach its first use at the same moment. One process computes it, the others wait, and all of them go on with the one value. Until now each of them computed it. A thousand requests that arrive together when a service starts no longer build the same table a thousand times. The page [What is computed and when](docs/guide/pages/what-is-computed-and-when.md) has an example.
