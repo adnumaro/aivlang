@@ -63,7 +63,7 @@ A few more examples:
 
 When any of the three things is not true, the program is refused as always. So the Kit never invents a name, never chooses between two types that fit and never fills in a row that nobody wrote. If the program has another mistake, `aivk check` reports only that one, at its place in your file, and `aivk build` writes nothing.
 
-One refusal does not stop the corrections. If the program only lacks the signature on a [contract](contracts.md), `aivk build` writes them and then refuses the program. So the approver signs the corrected files. A file that somebody has already signed stays as it was signed, and `aivk build` says so and builds from the corrected text.
+`aivk build` writes no corrections if it refuses the program, with one exception. If the program only lacks the signature on a [contract](contracts.md), `aivk build` writes the corrections and then refuses the program. So the operator signs the corrected files. A file that somebody has already signed stays as it was signed, and `aivk build` says so and builds from the corrected text.
 
 The rest of this guide is about the mistakes that the Kit does not correct itself. We use this project:
 

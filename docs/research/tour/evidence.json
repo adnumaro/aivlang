@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0-dev.18",
-  "fingerprint": "54dd60f68885853c35cc118164175d12a91e764ab8f1459981a9d8150e3da3b3",
+  "version": "0.3.0-dev.19",
+  "fingerprint": "412b5061672491133e50851c81a4d011aadf570ce54e6d5b089eb46f5da7123b",
   "reference": {
     "api": {
       "available": {
@@ -530,10 +530,10 @@
     "arithmetic/3": {
       "diagnostic": {
         "code": "T001",
-        "column": 7,
+        "column": 5,
         "file": "<stdin>",
         "line": 2,
-        "message": "Expected Int and found Float.",
+        "message": "+ takes two Int values, and +. two Float values. Write 2.0 +. 3 *. 4 == 14.0 -> print(\"fourteen\")\nThen T001 at 2: Type mismatch\n  Use * instead\n  The *. operator can only be used on Floats.",
         "ok": false
       }
     },
@@ -596,14 +596,7 @@
       }
     },
     "integer-literal/7": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 13,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "Expected Float and found Int.",
-        "ok": false
-      }
+      "stdout": "equal\n"
     },
     "division": {
       "stdout": "2 full, 1 left\n"
@@ -684,37 +677,16 @@
       }
     },
     "float-literal/4": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "Expected Float and found Int.",
-        "ok": false
-      }
+      "stdout": "short\n"
     },
     "float-product/0": {
       "stdout": "enough\n"
     },
     "float-product/1": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "Expected Float and found Int.",
-        "ok": false
-      }
+      "stdout": "enough\n"
     },
     "float-order/0": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "Type mismatch\nUse >=. instead\nThe >= operator can only be used on Ints.",
-        "ok": false
-      }
+      "stdout": "enough\n"
     },
     "float-order/1": {
       "stdout": "short\n"
@@ -992,10 +964,10 @@
     "parameter-type/4": {
       "diagnostic": {
         "code": "T001",
-        "column": 24,
+        "column": 26,
         "file": "<stdin>",
-        "line": 1,
-        "message": "Expected fn(Int) -> String and found fn(String) -> String.\nThen T001 at 3: Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
+        "line": 3,
+        "message": "Expected String and found Int. Write sign town Int = \"To \" <> f\"$town:d\"\nThen T001 at 1: This stage gets another type than it takes. sign writes it as $town:d, and :d takes an Int.",
         "ok": false
       }
     },
@@ -1020,7 +992,7 @@
         "column": 3,
         "file": "<stdin>",
         "line": 4,
-        "message": "A row names one value, as in total = n + 1. A function is an equation of its own, from column one. Write label = \"Gate \" <> gate",
+        "message": "A row names one value, as in total = n + 1. Write a function as an equation of its own, from column one. Write label = \"Gate \" <> gate",
         "ok": false
       }
     },
@@ -1037,7 +1009,7 @@
         "file": "<stdin>",
         "hint": "Run aivk teach --error P003 for equation syntax.",
         "line": 4,
-        "message": "A row names one value, as in total = n + 1. A function is an equation of its own, from column one.",
+        "message": "A row names one value, as in total = n + 1. Write a function as an equation of its own, from column one.",
         "ok": false
       }
     },
@@ -1113,14 +1085,7 @@
       "stdout": "Board\n"
     },
     "final-row/2": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 6,
-        "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
-        "ok": false
-      }
+      "stdout": "Board\n"
     },
     "row-order/0": {
       "stdout": "Wait\n"
@@ -1265,14 +1230,7 @@
       }
     },
     "typed-call/4": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 45,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
-        "ok": false
-      }
+      "stdout": "Next: Lima at 2\n"
     },
     "mixed-parameters": {
       "stdout": "reduced\n"
@@ -1310,14 +1268,7 @@
       "stdout": "regular\n"
     },
     "mixed-call/2": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 21,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Expected Float and found Int.",
-        "ok": false
-      }
+      "stdout": "reduced\n"
     },
     "mixed-call/3": {
       "diagnostic": {
@@ -1466,10 +1417,10 @@
     "generic-list/5": {
       "diagnostic": {
         "code": "T001",
-        "column": 16,
+        "column": 8,
         "file": "<stdin>",
-        "line": 3,
-        "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
+        "line": 4,
+        "message": "Expected Int and found String.",
         "ok": false
       }
     },
@@ -1487,14 +1438,7 @@
       }
     },
     "generic-invocation/2": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 25,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
-        "ok": false
-      }
+      "stdout": "Lima\n"
     },
     "typed-result": {
       "stdout": "C / missing\n"
@@ -1938,14 +1882,7 @@
       }
     },
     "embed-name/3": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 41,
-        "file": "<stdin>",
-        "line": 4,
-        "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
-        "ok": false
-      }
+      "stdout": "Seat B7, gate 4 · $5\n"
     },
     "embed-name/4": {
       "diagnostic": {
@@ -2095,14 +2032,7 @@
       "stdout": "Ada\n"
     },
     "list-literal/2": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 17,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "list-prepend/0": {
       "stdout": "Ada\n"
@@ -2352,14 +2282,7 @@
       "stdout": "Ada\n"
     },
     "variant-build/0": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 19,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "Expected fn(String) -> Seat and found fn(Int) -> Seat.",
-        "ok": false
-      }
+      "stdout": "7\n"
     },
     "variant-build/1": {
       "stdout": "Ada\n"
@@ -2483,10 +2406,10 @@
     "record-construct/5": {
       "diagnostic": {
         "code": "T001",
-        "column": 24,
+        "column": 35,
         "file": "src/main.aivl",
         "line": 1,
-        "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
+        "message": "Expected Int and found String.",
         "ok": false
       }
     },
@@ -2532,14 +2455,7 @@
       }
     },
     "record-field/3": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 47,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "Expected fn(String) -> String and found fn(Int) -> a.",
-        "ok": false
-      }
+      "stdout": "7\n"
     },
     "record-field/4": {
       "diagnostic": {

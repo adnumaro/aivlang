@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.18',
+  version: '0.3.0-dev.19',
   status: 'Development build',
-  notesDigest: '756e4fd21f1fa743163cfe0552ec7f1c3617fed4bdeef2818997bbab8fe7b4e9'
+  notesDigest: '34c31c48bc0784e7ca62828c233bc5ac3f582625838368fd0f6eafe86e01a335'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>The Kit corrects what it knows</h3>
-        <p>The Kit accepts a program with a mistake if it knows the complete correction, only one correction is possible, and the correction does not decide what the program does. This saves the author from typing a line that the Kit already knows. In the latest trial 12 of 22 messages about the language had such a line. <code>aivk check</code> and <code>aivk run</code> go on and say nothing about it. <code>aivk build</code> writes the corrections into the files and prints one line for each file.</p>
+        <h3>An Int where a Float or a String is expected</h3>
+        <p>The Kit accepts a whole number where a <code>Float</code> or a <code>String</code> is expected, because nothing gets lost. <code>2 * 1.5</code> runs, and <code>aivk build</code> writes <code>2.0 *. 1.5</code> into the file. <code>board("Lima", 2)</code> runs, and a build writes <code>board("Lima", "2")</code> if <code>board</code> takes a string there. A <code>Float</code> never becomes an <code>Int</code>, and a <code>String</code> never becomes a number. The Kit refuses such a program.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>No AI agent has tried this version, so nobody has measured how many rounds it saves. A wrong rule would change a program without a refusal. So each correction has a test, and a build names each file that it rewrote. A file under the signature of a contract stays as it was signed. Some programs are still refused although they have one meaning: a form of another language over several lines, and an <code>Int</code> where a <code>Float</code> is expected.</p>
+        <p>The checker does not notice an <code>Int</code> that somebody passed by mistake where a <code>String</code> belongs. The next build writes the conversion into the file. An <code>Int</code> that is not a number in the source does not become a <code>Float</code>, so <code>gate * 1.5</code> stays refused, and an <code>Int</code> inside a list is not converted. No AI agent has tried this version, so nobody has measured whether it saves an agent any attempts at correcting a program.</p>
       </div>
     </div>
   </div>

@@ -1,6 +1,6 @@
 # Aiv language tour
 
-**0.3.0-dev.18.** Run `just docs` and open `docs/research/Aiv-tour.html`, or choose **Language tour** in `Aiv.html`. Both copies contain the same programs, output and comparisons. The browser does no compilation. Use `#tour-hello` for the first lesson, `#tour-op-print-dollar` for a comparison and `#tour-rejected` for diagnostics. Keep lesson and operation IDs stable when rearranging topics.
+**0.3.0-dev.19.** Run `just docs` and open `docs/research/Aiv-tour.html`, or choose **Language tour** in `Aiv.html`. Both copies contain the same programs, output and comparisons. The browser does no compilation. Use `#tour-hello` for the first lesson, `#tour-op-print-dollar` for a comparison and `#tour-rejected` for diagnostics. Keep lesson and operation IDs stable when rearranging topics.
 
 The continuous reading order and topic index take inspiration from the [Gleam language tour](https://tour.gleam.run/everything/#standard-library-option-module). All examples target Aiv. The [compiler attribution](../../compiler/README.md) applies to the upstream parser and its messages.
 
@@ -44,7 +44,7 @@ The [one-spelling principle](principles.md) asks how many ways an author can wri
 | Accepted and corrected by `aivk build` | 176 | No |
 | Rejected | 237 | No |
 
-**142 rows have one counted spelling and 30 have several.** Of those 30, 17 have an equivalent beyond syntactic sugar. The other 13 have only a shorthand or its expansion. There are 214 counted fragments, including alternative number literals. The denominator is selected operation contexts, never all possible programs. Formatting and literal spellings can vary further. A spelling in a pattern need not work as a constructor. A matching output alone cannot establish equivalence. Interpret the notes under the exact types, bindings, effects and evaluation order shown. Review the [language reference](reference.md) before generalizing.
+**142 rows have one counted spelling and 30 have several.** Of those 30, 17 have an equivalent beyond syntactic sugar. The other 13 have only a shorthand or its expansion. There are 214 counted fragments, including alternative number literals. These counts cover only the selected operations, not all possible programs. Formatting and literal spellings can vary further. A spelling in a pattern need not work as a constructor. A matching output alone cannot establish equivalence. Interpret the notes under the exact types, bindings, effects and evaluation order shown. Review the [language reference](reference.md) before generalizing.
 
 Open [multiple forms](Aiv-tour.html#tour-multiple) for all 30 rows. The count filter gives 24 operations with two forms, three with three, two with four and one with seven. The last is a literal for 1000. Its count includes alternative number formats.
 
