@@ -1,0 +1,14 @@
+bench/escapes/targets/src/project.aivl
+  h_24ea677fe7e1e8 49-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "da53257c27d6b35da2aef78e576620f5400f6cef",
+  "prompts": {},
+  "humans": {
+    "h_24ea677fe7e1e8": {
+      "author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
